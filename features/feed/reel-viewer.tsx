@@ -1715,7 +1715,17 @@ function ReelCard({
   //  • press-and-HOLD (~0.5s) → pauses AND opens the full options sheet, so one
   //    gesture reaches every action; release resumes UNLESS the sheet took over.
   //  • horizontal swipe (page variant only) → switch For You/Following instantly.
+  /*
+    🔴 THE TAP THAT BRINGS THE SOUND IN NEVER ALSO PAUSES (owner 2026-10-31: "reels shows tap for sound and when you tap,
+    the video pauses and needs another tap to play, instead of one tap to unmute and not pause"). After a refusal, the
+    page-wide unlock (lib/media/sound-preference.ts, a window CAPTURE listener on pointerdown) turns the sound on as the
+    finger lands — so by the finger's release this clip had re-rendered as not muted, and the release took the
+    single-tap path: pause 280 ms later. What the clip was AT THE PRESS decides: muted then, the tap is the unmute.
+  */
+  const mutedAtPress = useRef(false);
   const onPointerDown = (e: React.PointerEvent) => {
+    // `mutedAuto` here is this render's value — from before the unlock listener's state update lands
+    mutedAtPress.current = mutedAuto;
     startPt.current = { x: e.clientX, y: e.clientY };
     startedInEdgeZone.current = e.clientX <= EDGE_ZONE_PX;
     moved.current = false;
@@ -1817,7 +1827,8 @@ function ReelCard({
       return; // a scroll — leave vertical movement to the native scroller
     }
 
-    if (mutedAuto) {
+    if (mutedAuto || mutedAtPress.current) {
+      mutedAtPress.current = false;
       unmute();
       return;
     }

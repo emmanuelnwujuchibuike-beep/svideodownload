@@ -1,10 +1,11 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { metadataLimiter } from "@/lib/rate-limit";
 import { CAPTION_MAX_CHARS } from "@/lib/social/caption";
 import { CATEGORIES } from "@/lib/social/categories";
 import { publishPost } from "@/lib/social/posts";
+import { ingestPostToStream } from "@/lib/media/stream-ingest";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -85,5 +86,8 @@ export async function POST(request: Request) {
     const status = result.code === "forbidden" || result.code === "disabled" ? 403 : result.code === "duplicate" ? 409 : 400;
     return NextResponse.json({ error: result.error }, { status });
   }
+  // a published video plays through Stream (lib/media/stream-ingest.ts) — after the response. A Download publish whose
+  // file is still being stored is skipped here and reaches Stream from its store step.
+  if (parsed.data.mediaKind === "video") after(() => ingestPostToStream(result.id).then(() => undefined, () => undefined));
   return NextResponse.json({ ok: true, id: result.id });
 }

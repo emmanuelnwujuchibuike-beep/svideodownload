@@ -19,9 +19,18 @@ describe("AI Reels is a tab of the existing Reels deck, not a second product", (
     expect(feed).toContain('...(sort === "ai" ? { content: "ai" } : {}),');
     expect(code("app/api/reels/route.ts")).toContain('contentType: sp.get("content") === "ai" ? "ai_video" : undefined');
   });
-  it("the AI tab is NOT pre-fetched on mount (only Following is warmed) — no request until it is opened", () => {
+  it("the AI tab is never fetched AT mount — warmed a few seconds later so its tap is instant (owner 2026-10-31)", () => {
+    // was: never fetched until opened. Superseded by the owner's "the top nav in reels loads full loads while navigating,
+    // they should load like the bottom nav" — an AI tab fetched on tap blanked the deck behind a loader.
     const feed = code("features/reels/reels-feed.tsx");
-    expect(feed).not.toContain('fetchPage("ai", 0)');
+    const at = feed.indexOf('fetchPage("ai", 0)');
+    expect(at).toBeGreaterThan(-1);
+    // inside a delayed timer, never in the mount's first request alongside the first reel
+    const before = feed.slice(Math.max(0, at - 400), at);
+    expect(before).toContain("const t = window.setTimeout(() => {\n      if (cacheRef.current!.ai) return;\n      ");
+    expect(feed).toContain("    }, 4000);");
+    // teeth: a fetch of the AI tab straight in the mount (no timer) is caught by the timer check above
+    expect(feed.slice(feed.indexOf('fetchPage("following", 0)') - 200, feed.indexOf('fetchPage("following", 0)'))).not.toContain('fetchPage("ai"');
   });
   it("an empty AI Reels tab has its own premium empty state with one CTA", () => {
     const feed = code("features/reels/reels-feed.tsx");

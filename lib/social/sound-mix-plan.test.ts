@@ -93,10 +93,14 @@ describe("the Sounds library's vocabulary (design/frenz-sounds.html)", () => {
     expect(route).toMatch(/personal \? "private, no-store"/);
   });
 
-  it("the sound ring opens at once: a prefetching Link to the sound page, warmed only for the ACTIVE reel (owner, 2026-10-30)", () => {
+  it("the sound ring opens at once — its page warmed only for the ACTIVE reel, never for a reel swiped past (owner, 2026-10-30 / 2026-10-31)", () => {
     const src = readFileSync("features/feed/sound-ring-link.tsx", "utf8");
-    // the sound page is prefetched once its sound is known
-    expect(src).toMatch(/<Link href=\{href\} prefetch/);
+    // never a viewport prefetch (2026-10-31: one full prefetch per reel near the screen slowed every swipe's video)
+    expect(src).not.toMatch(/<Link href=\{href\} prefetch[ >]/);
+    expect(src).toMatch(/prefetch=\{false\}/);
+    // warmed once the reel is the one playing, and in full the moment a finger lands
+    expect(src).toMatch(/if \(!href \|\| !active\) return;\s*const t = window\.setTimeout\(\(\) => router\.prefetch\(href\), PREFETCH_AFTER_MS\);/);
+    expect(src).toMatch(/onPointerDown=\{\(\) => router\.prefetch\(href, \{ kind: "full" \}/);
     // teeth: the route that MAKES a sound is never a prefetching Link (a prefetch would make one per reel scrolled past)
     const fallback = src.slice(src.indexOf("/api/sounds/from-post/${postId}`} aria-label") - 40);
     expect(fallback).toMatch(/^[\s\S]*<a href=/);

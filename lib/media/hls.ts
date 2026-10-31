@@ -62,6 +62,9 @@ export interface HlsHandle {
 
 type HlsInstance = InstanceType<typeof import("hls.js").default>;
 
+/** The first bandwidth guess before anything is measured — a good mobile connection, not a pessimistic 1 Mbps. */
+const GOOD_CONNECTION_ESTIMATE_BPS = 8_000_000;
+
 /**
  * Picks the level index for a height cap by actual height, not array position —
  * hls.js doesn't guarantee `levels` is sorted ascending by height (it sorts by
@@ -125,9 +128,16 @@ export async function attachHls(
     maxBufferLength: opts.buffer?.forwardSec ?? 12, // seconds buffered ahead
     maxMaxBufferLength: opts.buffer?.maxForwardSec ?? 24,
     backBufferLength: opts.buffer?.backSec ?? 6, // drop already-watched buffer → stable memory on long scroll
-    capLevelToPlayerSize: true, // never fetch a level larger than the element
-    startLevel: -1, // auto-pick by measured bandwidth
-    abrEwmaDefaultEstimate: opts.buffer?.startBitrateEstimate ?? 1_000_000,
+    /*
+      🔴 NOT CAPPED TO THE PLAYER, NOT STARTED LOW (owner 2026-10-31: "play through streaming but not reduce the quality
+      when they watch it"). A feed card is a small element, and capping to its size served a phone a rung well below
+      the clip's own; a 1 Mbps first guess started every clip on a low rung and climbed in view. The top rendition is
+      chosen at MANIFEST_PARSED below (within the governor's ceiling — Data Saver, a slow radio, a struggling decoder),
+      and the estimate starts high. ABR still steps down on a connection that genuinely can't carry it.
+    */
+    capLevelToPlayerSize: false,
+    startLevel: -1,
+    abrEwmaDefaultEstimate: Math.max(opts.buffer?.startBitrateEstimate ?? 0, GOOD_CONNECTION_ESTIMATE_BPS),
     enableWorker: true, // parse segments off the main thread (CPU/thermal)
     lowLatencyMode: false,
     // Fail fast so a not-yet-ready Stream video falls back to MP4 quickly.
@@ -158,7 +168,13 @@ export async function attachHls(
   // faster than the manifest's network round-trip) isn't clobbered when this
   // handler fires afterward with the stale initial value.
   let desiredMaxHeight = opts.maxHeight;
-  hls.once(Hls.Events.MANIFEST_PARSED, () => applyHeightCap(hls, desiredMaxHeight));
+  hls.once(Hls.Events.MANIFEST_PARSED, () => {
+    applyHeightCap(hls, desiredMaxHeight);
+    // start on the top rung the ceiling allows (autoLevelCapping is -1 when nothing caps it)
+    const cap = hls.autoLevelCapping;
+    const top = cap >= 0 ? cap : (hls.levels?.length ?? 0) - 1;
+    if (top >= 0) hls.startLevel = top;
+  });
 
   hls.loadSource(url);
   hls.attachMedia(video);

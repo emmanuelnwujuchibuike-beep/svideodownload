@@ -32,8 +32,14 @@ export function streamIframeUrl(uid: string): string {
 export function streamHlsUrl(uid: string): string | null {
   const code = process.env.NEXT_PUBLIC_CF_STREAM_CUSTOMER_CODE;
   if (!code) return null;
-  return `https://customer-${code}.cloudflarestream.com/${encodeURIComponent(uid)}/manifest/video.m3u8`;
+  // `clientBandwidthHint` (Mbps): the rendition the player STARTS on (owner 2026-10-31: "play through streaming but not
+  // reduce the quality when they watch it"). Without it Safari's own HLS — every iPhone — opens on a low rung and climbs;
+  // with it the first segments are already the top rendition a good connection carries. A bad connection still steps down.
+  return `https://customer-${code}.cloudflarestream.com/${encodeURIComponent(uid)}/manifest/video.m3u8?clientBandwidthHint=${START_BANDWIDTH_HINT_MBPS}`;
 }
+
+/** The starting bandwidth Stream assumes (Mbps) — high enough for its 1080p rendition. */
+export const START_BANDWIDTH_HINT_MBPS = 10;
 
 /** Auto-generated poster/thumbnail for a Stream video (public). */
 export function streamThumbnailUrl(uid: string, opts: { time?: string } = {}): string | null {
@@ -213,18 +219,34 @@ export async function configureStreamWebhook(notificationUrl: string): Promise<{
  * gain instant adaptive playback without a re-upload from the client.
  */
 export async function copyToStream(sourceUrl: string, creatorId?: string): Promise<string | null> {
-  if (!hasStream) return null;
+  return (await copyToStreamDetailed(sourceUrl, creatorId)).uid;
+}
+
+/**
+ * The same copy, saying WHY when Cloudflare refuses (owner 2026-10-31: no published video had a Stream copy, and every
+ * refusal was swallowed — `if (!res.ok) return null`). The reason is Cloudflare's own message (a bad token, the
+ * account's storage limit, a URL it couldn't fetch); it is logged for the Vercel logs and returned to the admin
+ * backfill. No secret is ever part of it.
+ */
+export async function copyToStreamDetailed(sourceUrl: string, creatorId?: string): Promise<{ uid: string | null; error?: string }> {
+  if (!hasStream) return { uid: null, error: "Streaming isn't configured (CF_STREAM_ACCOUNT_ID / CF_STREAM_API_TOKEN)." };
   try {
     const res = await fetch(`${API_BASE}/accounts/${ACCOUNT_ID}/stream/copy`, {
       method: "POST",
       headers: { Authorization: `Bearer ${API_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify({ url: sourceUrl, ...(creatorId ? { creator: creatorId } : {}) }),
     });
-    if (!res.ok) return null;
-    const json = (await res.json()) as { result?: { uid?: string } };
-    return json.result?.uid ?? null;
-  } catch {
-    return null;
+    const json = (await res.json().catch(() => null)) as { result?: { uid?: string }; errors?: { code?: number; message?: string }[] } | null;
+    const uid = res.ok ? (json?.result?.uid ?? null) : null;
+    if (uid) return { uid };
+    const why = json?.errors?.map((e) => `${e.code ?? ""} ${e.message ?? ""}`.trim()).filter(Boolean).join("; ");
+    const error = `Cloudflare Stream refused the copy (HTTP ${res.status})${why ? `: ${why}` : ""}.`;
+    console.warn("[stream] copy refused", res.status, why ?? "");
+    return { uid: null, error };
+  } catch (e) {
+    const error = `Couldn't reach Cloudflare Stream: ${e instanceof Error ? e.message : "network error"}.`;
+    console.warn("[stream] copy failed", error);
+    return { uid: null, error };
   }
 }
 

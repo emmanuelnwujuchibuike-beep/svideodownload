@@ -95,6 +95,7 @@ import {
   SEO_ASSET_KINDS,
 } from "@/lib/platform/search-platform";
 import { MediaCatalog } from "@/features/admin/media-catalog";
+import { StreamBackfill } from "@/features/admin/stream-backfill";
 import {
   getDeliveryCapabilities as getMediaDelivery,
   getMediaAi,
@@ -691,6 +692,7 @@ export default async function AdminPage() {
               observability={getMediaObservability()}
               supported={getSupportedMedia()}
             />
+            <StreamBackfill />
           </AdminPanel>
 
           <AdminPanel id="notifications">

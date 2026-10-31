@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { TITLE_MAX_CHARS } from "@/lib/downloads/title";
 import { getHomeFeed, type HomeFeedSort } from "@/lib/social/home-feed";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { ingestPostToStream } from "@/lib/media/stream-ingest";
 import { clampedString } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -152,5 +153,8 @@ export async function POST(request: Request) {
     if (error.code === "23505") return NextResponse.json({ error: "You've already published this." }, { status: 409 });
     return NextResponse.json({ error: "Couldn't publish." }, { status: 500 });
   }
-  return NextResponse.json({ ok: true, postId: data?.id ?? null });
+  // every published reel plays through Stream — after the response, so publishing is never slower (lib/media/stream-ingest.ts)
+  const postId = data?.id as string | undefined;
+  if (postId) after(() => ingestPostToStream(postId).then(() => undefined, () => undefined));
+  return NextResponse.json({ ok: true, postId: postId ?? null });
 }

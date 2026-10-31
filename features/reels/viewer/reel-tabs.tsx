@@ -5,6 +5,9 @@ import { LayoutGrid } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { PressIcon } from "@/components/motion/press-icon";
+import { haptic } from "@/lib/motion/haptics";
+import { playSound } from "@/lib/notifications/sound-fx";
 import { cn } from "@/lib/utils";
 
 import { GLYPH_SHADOW, layer } from "./design";
@@ -208,21 +211,28 @@ export function ReelTabs({
             type="button"
             role="tab"
             aria-selected={on}
-            onClick={() => onChange(t.id)}
+            onClick={() => {
+              // the bottom nav's own feedback (owner 2026-10-31: "they should load like the bottom nav")
+              if (!on) {
+                haptic("light");
+                playSound("tap");
+              }
+              onChange(t.id);
+            }}
             className={cn(
               "relative flex h-[34px] shrink-0 items-center rounded-full px-[11px] outline-none transition active:scale-95",
               "focus-visible:ring-2 focus-visible:ring-white/80",
             )}
           >
-            <span
+            <PressIcon
               className={cn(
-                "relative z-[1] whitespace-nowrap text-[14.5px] font-semibold tracking-[-0.01em] transition-colors duration-200",
+                "relative z-[1] inline-block whitespace-nowrap text-[14.5px] font-semibold tracking-[-0.01em] transition-colors duration-200",
                 // "AI Reels" is plain text — the design's purple "AI" badge is left out (owner, 2026-10-28)
                 on ? "text-[#111]" : "text-white/[0.72]",
               )}
             >
               {t.label}
-            </span>
+            </PressIcon>
             {/*
               The premium indicator: a filled glass PILL that travels, with a
               hairline underline riding under the label.

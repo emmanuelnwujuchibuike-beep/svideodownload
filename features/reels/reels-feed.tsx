@@ -293,35 +293,61 @@ export function ReelsFeed({
     }
   }, [offset, tab, fetchPage, acceptPage]);
 
+  /*
+    🔴 THE TABS MOVE LIKE THE BOTTOM NAV (owner 2026-10-31: "the top nav in reels pages loads full loads while navigating,
+    they should load like the bottom nav"). A tab not yet loaded used to blank the deck behind a full-screen loader.
+    Now the pill moves at the tap (`pendingTab`), the reels on screen stay until the next tab's are in, and the swap is
+    one render. Following and AI Reels are both warmed in the background, so the loader-free swap is usually instant.
+  */
+  const [pendingTab, setPendingTab] = useState<Tab | null>(null);
+  const pendingTabRef = useRef<Tab | null>(null);
   const switchTab = useCallback(
     async (next: Tab) => {
-      if (next === tab || switching) return;
+      if (next === tab || switching || pendingTab === next) return;
       // Snapshot exactly where we're leaving so returning here is instant and
       // resumes on the same reel.
-      cacheRef.current![tab] = { items, offset, seen: seen.current };
-      setDirection(TAB_ORDER.indexOf(next) > TAB_ORDER.indexOf(tab) ? 1 : -1);
-      setTab(next);
       const cached = cacheRef.current![next];
       if (cached) {
         // Already loaded (or silently prefetched below) — instant, no
         // spinner, no reload, no jump to the first reel.
+        cacheRef.current![tab] = { items, offset, seen: seen.current };
+        setDirection(TAB_ORDER.indexOf(next) > TAB_ORDER.indexOf(tab) ? 1 : -1);
+        pendingTabRef.current = null;
+        setPendingTab(null);
+        setTab(next);
         seen.current = cached.seen;
         setItems(cached.items);
         setOffset(cached.offset);
         return;
       }
-      setSwitching(true);
-      seen.current = new Set();
-      setItems([]);
-      setOffset(null);
-      const d = await fetchPage(next, 0);
-      const fresh = acceptPage(d.items);
-      for (const i of fresh) seen.current.add(i.id);
-      setItems(fresh);
-      setOffset(d.nextOffset);
-      setSwitching(false);
+      // not loaded yet: the pill moves now, the reels on screen stay until the next tab's arrive
+      pendingTabRef.current = next;
+      setPendingTab(next);
+      try {
+        const d = await fetchPage(next, 0);
+        const freshSeen = new Set<string>();
+        const blocked = new Set(suppressedReels());
+        const fresh = (d.items ?? []).filter((i) => i.mediaKind === "video" && !freshSeen.has(i.id) && !blocked.has(i.id));
+        fresh.forEach((i) => freshSeen.add(i.id));
+        cacheRef.current![next] = { items: fresh, offset: d.nextOffset, seen: freshSeen };
+        // the member may have tapped elsewhere meanwhile — only the latest tap lands
+        if (pendingTabRef.current !== next) return;
+        cacheRef.current![tab] = { items, offset, seen: seen.current };
+        setDirection(TAB_ORDER.indexOf(next) > TAB_ORDER.indexOf(tab) ? 1 : -1);
+        setTab(next);
+        seen.current = freshSeen;
+        setItems(fresh);
+        setOffset(d.nextOffset);
+      } catch {
+        /* stays on the current tab; the pill comes back with it */
+      } finally {
+        if (pendingTabRef.current === next) {
+          pendingTabRef.current = null;
+          setPendingTab(null);
+        }
+      }
     },
-    [tab, switching, items, offset, fetchPage, acceptPage],
+    [tab, switching, pendingTab, items, offset, fetchPage],
   );
 
   /*
@@ -448,8 +474,23 @@ export function ReelsFeed({
       fresh.forEach((i) => freshSeen.add(i.id));
       cacheRef.current!.following = { items: fresh, offset: d.nextOffset, seen: freshSeen };
     })();
+    // AI Reels too — a little later, so it never runs against the first reel's own opening seconds
+    const t = window.setTimeout(() => {
+      if (cacheRef.current!.ai) return;
+      void fetchPage("ai", 0)
+        .then((d) => {
+          if (cancelled || cacheRef.current!.ai) return;
+          const blocked = new Set(suppressedReels());
+          const seenAi = new Set<string>();
+          const fresh = (d.items ?? []).filter((i) => i.mediaKind === "video" && !seenAi.has(i.id) && !blocked.has(i.id));
+          fresh.forEach((i) => seenAi.add(i.id));
+          cacheRef.current!.ai = { items: fresh, offset: d.nextOffset, seen: seenAi };
+        })
+        .catch(() => {});
+    }, 4000);
     return () => {
       cancelled = true;
+      window.clearTimeout(t);
     };
   }, [fetchPage, acceptPage]);
 
@@ -548,7 +589,7 @@ export function ReelsFeed({
         that opens an empty deck reads as broken rather than unbuilt.
       */}
       <ReelTabs
-        active={tab}
+        active={pendingTab ?? tab}
         onChange={(id) => switchTab(id as Tab)}
         available={["for_you", "following", "ai"]}
         className="lg:left-[calc(50%-4.5rem)]"

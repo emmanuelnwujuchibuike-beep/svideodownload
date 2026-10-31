@@ -200,7 +200,12 @@ export function ProfileTabs({
     const measure = () => {
       const el = tabBtns.current[active];
       // inset 12px each side — the same span the old per-tab underline (inset-x-3) drew
-      setBar(el ? { x: el.offsetLeft + 12, w: Math.max(0, el.offsetWidth - 24) } : null);
+      setBar((cur) => {
+        if (!el) return null;
+        const x = el.offsetLeft + 12;
+        const w = Math.max(0, el.offsetWidth - 24);
+        return cur && cur.x === x && cur.w === w ? cur : { x, w };
+      });
     };
     measure();
     const row = tabRow.current;

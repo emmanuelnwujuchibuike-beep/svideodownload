@@ -18,8 +18,8 @@ import { useHilltopFeedSlots } from "@/features/feed/use-hilltop-feed-slots";
 import { FeedPostCard } from "@/features/feed/feed-post-card";
 import { FeedSkeleton } from "@/features/feed/feed-skeleton";
 import { ImageOpenFallback } from "@/features/feed/image-open-fallback";
-import { FeedTopbarTabs, takeRequestedFeedTab, warmReelsFully } from "@/features/feed/feed-topbar-tabs";
-import { isSlowConnection } from "@/lib/pwa/use-network-status";
+import { FeedTopbarTabs, takeRequestedFeedTab } from "@/features/feed/feed-topbar-tabs";
+import { savePlaybackPosition } from "@/lib/media/resume-positions";
 import { FEED_TABS_SLOT_ID } from "@/features/feed/feed-tabs-slot";
 import { FEED_AD_INTERVAL } from "@/lib/feed/ad-slots";
 import { haptic } from "@/lib/motion/haptics";
@@ -54,6 +54,24 @@ const RESTORE_HOLD_MS = 2000;
 const tabScope = (sort: HomeFeedSort): ParentNode => document.querySelector(`[data-feed-tab="${sort}"]`) ?? document;
 /** The landing code, in its own chunk (the /home route weight is a ratchet) — warmed on the first scroll. */
 const loadAnchorRestore = () => import("@/lib/dom/scroll-anchor-restore");
+
+/*
+  🔴 THE FEED HANDS ITS CLIP TO REELS AT THE TAP (owner 2026-10-31: "the very first video can still buffer before it
+  plays … from tapping a video in the Feed"). The deck's own pause of the Feed came only after its first render, so
+  the reel read no saved moment and started from 0 — on segments the Feed never fetched — while the Feed's clip kept
+  streaming underneath. Now, at the tap: the exact second is saved (the reel seeks there on its first metadata, onto
+  segments the Feed just downloaded) and the Feed's clip pauses, so the reel has the connection to itself.
+*/
+function handOffFeedVideo(id: string) {
+  try {
+    const v = document.querySelector<HTMLVideoElement>(`video[data-post-video="${CSS.escape(id)}"]`);
+    if (!v) return;
+    savePlaybackPosition(id, v.currentTime, v.duration);
+    v.pause();
+  } catch {
+    /* never block the open */
+  }
+}
 
 function preloadReelsFeed() {
   void import("@/features/reels/reels-feed");
@@ -405,19 +423,15 @@ export function SmartFeed({
     const id = ric(() => {
       preloadReelsFeed();
       void preloadPostViewers().then(() => setViewerChunksReady(true));
-      // in full, except on a slow connection (there the plain prefetch it always had)
-      if (isSlowConnection()) router.prefetch("/reels");
-      else warmReelsFully(router);
+      router.prefetch("/reels");
     });
-    // the first feed video that plays warms Reels too (owner 2026-10-31: "warm up while a video in feed is playing")
-    const onPlay = (e: Event) => {
-      if (e.target instanceof HTMLVideoElement && !isSlowConnection()) warmReelsFully(router);
-    };
-    document.addEventListener("play", onPlay, true);
-    return () => {
-      cic(id);
-      document.removeEventListener("play", onPlay, true);
-    };
+    /*
+      🔴 NOTHING HEAVY WHILE THE FEED PLAYS (owner 2026-10-31, after 77d8f92: "the feed videos and cards now take time to
+      load and play while scrolling … revert it back how it was"). 77d8f92 prefetched the WHOLE /reels page (a server
+      render of 24 reels) once the Feed loaded and again on the first video play — on mobile data that ran right
+      against the Feed's own videos. Back to the light prefetch above; the full one happens only on a press of the tab.
+    */
+    return () => cic(id);
   }, [router]);
 
   // Videos open the full-screen reel INSTANTLY (client-side, no navigation/server
@@ -434,6 +448,7 @@ export function SmartFeed({
     // regardless of kind.
     const allVideo = isAlbum && it.mediaItems!.every((m) => m.kind === "video");
     if (it.mediaKind === "video" && (!isAlbum || allVideo)) {
+      if (!startIndex) handOffFeedVideo(it.id);
       setReel({ startId: it.id, commentsId: comments ? it.id : null, startSlideIndex: startIndex });
     } else if (isAlbum || it.mediaKind === "image") {
       // Photos (and photo/mixed albums) open full-screen + immersive

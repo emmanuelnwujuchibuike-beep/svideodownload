@@ -16,7 +16,10 @@ function holdNotDots(src: string): string[] {
   const problems: string[] = [];
   if (/MoreHorizontal/.test(src) || /aria-label="More options"/.test(src)) problems.push("a dotted options button is back on the card");
   if (!/import \{ useLongPress \} from "@\/lib\/dom\/use-long-press"/.test(src)) problems.push("not the chat's own hold");
-  if (!/onPointerDown=\{onHoldStart\}/.test(src) || !/onClickCapture=\{hold\.onClickCapture\}/.test(src)) problems.push("the card is not the hold target");
+  if (!/onPointerDown=\{onHoldStart\}/.test(src) || !/onClickCapture=\{onHoldClickCapture\}/.test(src)) problems.push("the card is not the hold target");
+  // the portaled menu's backdrop tap must reach the backdrop (owner 2026-10-31: tapping the background didn't close it)
+  if (!src.includes("e.currentTarget.contains(e.target as Node)") || !/if \(fromCard\(e\)\) hold\.onClickCapture\(e\)/.test(src))
+    problems.push("the card swallows the menu backdrop's tap");
   if (!/\[-webkit-touch-callout:none\]/.test(src)) problems.push("iOS link preview would cover the hold");
   return problems;
 }
@@ -29,6 +32,9 @@ describe("notifications: press and hold, organised in sections", () => {
   it("has teeth — a dotted button fails", () => {
     expect(holdNotDots(CARD + `\n<button aria-label="More options"><MoreHorizontal /></button>`).length).toBeGreaterThan(0);
     expect(holdNotDots(CARD.replace("onPointerDown={onHoldStart}", "")).length).toBeGreaterThan(0);
+    // the old wiring — every click through the card's tree, the portaled backdrop's included — fails
+    expect(holdNotDots(CARD.replace("onClickCapture={onHoldClickCapture}", "onClickCapture={hold.onClickCapture}"))).toContain("the card is not the hold target");
+    expect(holdNotDots(CARD.replace("if (fromCard(e)) hold.onClickCapture(e)", "hold.onClickCapture(e)"))).toContain("the card swallows the menu backdrop's tap");
   });
 
   it("the header is one row: title, mark all read, more — no tagline", () => {

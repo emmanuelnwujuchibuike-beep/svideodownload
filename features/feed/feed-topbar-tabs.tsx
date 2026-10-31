@@ -91,8 +91,11 @@ function ScrollUpTabs({ children }: { children: ReactNode }) {
               className={cn(
                 // from the very top, under the floating buttons (the header is z-30): the strip behind the buttons is the
                 // bar too, so a post never shows through between the clock, the buttons and the tabs (owner, 2026-10-29)
-                "fixed inset-x-0 top-0 z-[29] border-b border-white/60 bg-[linear-gradient(180deg,rgba(255,255,255,.72),rgba(255,255,255,.52))] pt-[calc(var(--frenz-safe-top)+3.5rem)] shadow-[0_1px_0_rgba(14,14,18,.04),0_10px_30px_-20px_rgba(40,30,90,.25)] backdrop-blur-[26px] backdrop-saturate-[1.9] dark:border-white/10 dark:bg-frenz-page/80 [&>nav]:!mx-0 transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none lg:hidden",
-                shown ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-full opacity-0",
+                "fixed inset-x-0 top-0 z-[29] border-b border-white/60 bg-[linear-gradient(180deg,rgba(255,255,255,.72),rgba(255,255,255,.52))] pt-[calc(var(--frenz-safe-top)+3.5rem)] shadow-[0_1px_0_rgba(14,14,18,.04),0_10px_30px_-20px_rgba(40,30,90,.25)] dark:border-white/10 dark:bg-frenz-page/80 [&>nav]:!mx-0 transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none lg:hidden",
+                // 🔴 the blur only while the bar is SHOWN (owner 2026-10-31: Feed and Exclusive "take time to load and
+                // autoplay while scrolling"). Hidden, it was only transparent — its 26px backdrop blur stayed live over
+                // the playing videos and was recomputed on every scrolled frame.
+                shown ? "translate-y-0 opacity-100 backdrop-blur-[26px] backdrop-saturate-[1.9]" : "pointer-events-none -translate-y-full opacity-0",
               )}
             >
               {children}
@@ -160,7 +163,8 @@ function warmExclusiveFully(router: ReturnType<typeof useRouter>) {
   "the reels should warm up while a video in feed is playing and on the reels button and open instant like the other
   buttons"). /reels is a dynamic page, so a plain Link prefetch stopped at its loading.tsx: every tap painted that black
   skeleton first and fetched the page after. A full prefetch caches the whole page, so the tap opens it at once.
-  Once per session — after the Feed has loaded, the first time a feed video plays, or when a finger lands on the tab.
+  Only when a finger lands on the tab — never in the background while the Feed is playing (owner 2026-10-31: the
+  background version slowed the Feed's own videos).
 */
 let reelsWarmed = false;
 export function warmReelsFully(router: { prefetch: ReturnType<typeof useRouter>["prefetch"] }) {
@@ -197,10 +201,7 @@ function FeedTabRow({
   // Exclusive, in full, before anyone taps it — once per session, after the Feed itself has loaded
   useEffect(() => {
     if (!onFeed || isSlowConnection()) return;
-    return afterPageLoad(() => {
-      warmReelsFully(router);
-      warmExclusiveFully(router);
-    });
+    return afterPageLoad(() => warmExclusiveFully(router));
   }, [onFeed, router]);
 
   // one underline, measured to the active tab, springing between tabs
@@ -215,7 +216,13 @@ function FeedTabRow({
   useLayoutEffect(() => {
     const measure = () => {
       const el = current ? tabRefs.current[current] : null;
-      setBar(el ? { x: el.offsetLeft, w: el.offsetWidth } : null);
+      // no re-render when nothing moved (a resize observer fires on every size change of the row)
+      setBar((cur) => {
+        if (!el) return null;
+        const x = el.offsetLeft;
+        const w = el.offsetWidth;
+        return cur && cur.x === x && cur.w === w ? cur : { x, w };
+      });
     };
     measure();
     const nav = navRef.current;
@@ -293,11 +300,10 @@ function FeedTabRow({
           {staticUnderline("recent")}
         </button>
       ) : (
-        // Reels is prefetched IN FULL (warmReelsFully) — a viewport prefetch only reached its black loading screen
+        // Reels keeps its light viewport prefetch; the full page is fetched the moment a finger lands (warmReelsFully)
         <Link
           ref={ref("recent")}
           href="/reels"
-          prefetch={false}
           onPointerDown={() => warmReelsFully(router)}
           onClick={() => {
             tap();

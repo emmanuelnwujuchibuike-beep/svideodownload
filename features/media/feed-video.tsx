@@ -677,6 +677,8 @@ export function FeedVideo({
       {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
       <video
         ref={video}
+        // the Reels hand-over finds the clip by this (smart-feed openViewer → handOffFeedVideo)
+        data-post-video={postId ?? undefined}
         // Source (HLS or MP4, seeked to a first frame when there's no poster) is
         // attached imperatively by useAdaptiveSource when near the viewport.
         //

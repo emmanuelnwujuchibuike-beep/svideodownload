@@ -130,11 +130,25 @@ function NotificationCardImpl({
   const hold = useLongPress((anchor) => {
     if (!selecting) openMenuAt(anchor);
   });
+  /*
+    🔴 ONLY EVENTS FROM THE CARD ITSELF (owner 2026-10-31: "the hold menu doesn't close when I tap the background, only
+    when I tap the same card"). The menu and its backdrop are portaled to <body>, but React bubbles their events through
+    THIS card — so the hold's "swallow the click after a hold" (still armed: iOS sends no click after a long hold) ate
+    the backdrop's tap. Events whose target isn't inside the card's own DOM are left alone.
+  */
+  const fromCard = (e: React.SyntheticEvent<HTMLElement>) => e.currentTarget.contains(e.target as Node);
   // a hold on the card's own controls (Accept, Follow back, the reply field…) stays theirs
   const onHoldStart = (e: React.PointerEvent<HTMLElement>) => {
-    if ((e.target as HTMLElement).closest?.("button, input, textarea")) return;
+    if (!fromCard(e) || (e.target as HTMLElement).closest?.("button, input, textarea")) return;
     hold.onPointerDown(e);
   };
+  const onHoldClickCapture = (e: React.MouseEvent<HTMLElement>) => {
+    if (fromCard(e)) hold.onClickCapture(e);
+  };
+  const onHoldContextMenu = (e: React.MouseEvent<HTMLElement>) => {
+    if (fromCard(e)) hold.onContextMenu(e);
+  };
+  const closeMenu = () => setMenu(false);
   const Icon = iconFor(group.type);
   const actor = group.actors[0] ?? null;
   const href = hrefFor(group);
@@ -493,8 +507,8 @@ function NotificationCardImpl({
       onPointerUp={hold.onPointerUp}
       onPointerCancel={hold.onPointerCancel}
       onPointerLeave={hold.onPointerLeave}
-      onContextMenu={selecting ? undefined : hold.onContextMenu}
-      onClickCapture={hold.onClickCapture}
+      onContextMenu={selecting ? undefined : onHoldContextMenu}
+      onClickCapture={onHoldClickCapture}
       onKeyDown={(e) => {
         // the keyboard's way in: the Menu key or Shift+F10, as a desktop context menu
         if (selecting || !(e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) return;
@@ -553,7 +567,7 @@ function NotificationCardImpl({
               <button
                 type="button"
                 aria-label="Close menu"
-                onClick={() => setMenu(false)}
+                onClick={closeMenu}
                 className="fixed inset-0 z-40 cursor-default"
               />
               <div

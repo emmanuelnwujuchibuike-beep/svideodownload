@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 
 import { AiStudioShell } from "@/features/ai/design/ai-studio-shell";
+// this section's full stylesheet — the group layout no longer imports it (lib/perf/critical-css.ts)
+import "../../entry.css";
 
 /**
  * The desktop shell for every `/ai/*` screen.

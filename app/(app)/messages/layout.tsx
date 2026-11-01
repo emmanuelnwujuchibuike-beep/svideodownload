@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { ModuleIconBadge } from "@/components/icons/module-icon-badge";
 import { InboxHeaderActions } from "@/features/social/inbox-header-actions";
 import { InstantInbox } from "@/features/social/instant-inbox";
+// this section's full stylesheet — the group layout no longer imports it (lib/perf/critical-css.ts)
+import "../../app.css";
 
 
 /**

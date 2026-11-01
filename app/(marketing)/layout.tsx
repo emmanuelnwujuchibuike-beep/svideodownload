@@ -7,7 +7,8 @@ import { PageRefresh } from "@/features/app-shell/page-refresh";
 import { getFeed } from "@/lib/social/feed";
 
 // the cold-entry stylesheet: globals.css compiled for only what this group reaches — see app/entry.css
-import "../entry.css";
+// No stylesheet here (2026-11-01): each section's own layout imports app/entry.css, and the fast pages (the landing,
+// the downloader pages, /profile) paint from CSS in their own HTML — lib/perf/critical-css.ts.
 
 /**
  * The first couple of reel VIDEO urls, so `ReelsWarmup` can buffer them ahead of a

@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { AppContent } from "@/features/app-shell/app-content";
 import { StudioNav } from "@/features/studio/studio-nav";
 import { createClient } from "@/lib/supabase/server";
+// this section's full stylesheet — the group layout no longer imports it (lib/perf/critical-css.ts)
+import "../../app.css";
 
 /**
  * Creator Studio shell (Feature 15 · Part 9).

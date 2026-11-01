@@ -32,6 +32,9 @@ import { platformContentFor } from "@/lib/seo/platform-content";
 import { getSeoPage, howToSteps, SEO_SLUGS } from "@/lib/seo/seo-pages";
 import { SITE_URL as siteUrl } from "@/lib/site";
 import { CATEGORIES, isCategory } from "@/lib/social/categories";
+import { CriticalStyles } from "@/features/perf/critical-styles";
+import { LateStylesheet } from "@/features/perf/late-stylesheet";
+import { CRITICAL_CSS as DOWNLOADER_CSS } from "@/lib/perf/critical/downloader";
 
 /*
  * Static by contract, not by inference. Vercel was building `/` as DYNAMIC while
@@ -102,6 +105,9 @@ export default async function DownloaderPage({
   if (isCategory(downloader) && !getSeoPage(downloader)) {
     return (
       <>
+        {/* first paint from CSS in this HTML; the full sheet after hydration (lib/perf/critical-css.ts) */}
+        <CriticalStyles name="downloader" css={DOWNLOADER_CSS} />
+        <LateStylesheet sheet="entry" />
         <SiteHeader />
         <CategoryHubView category={downloader} />
         <SiteFooter />
@@ -196,6 +202,9 @@ export default async function DownloaderPage({
 
   return (
     <>
+      {/* first paint from CSS in this HTML; the full sheet after hydration (lib/perf/critical-css.ts) */}
+      <CriticalStyles name="downloader" css={DOWNLOADER_CSS} />
+      <LateStylesheet sheet="entry" />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

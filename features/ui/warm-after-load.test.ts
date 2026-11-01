@@ -48,6 +48,7 @@ describe("route warm-ups wait for the page to load (2026-10-26)", () => {
 
   it("the landing's tool cards carry no viewport-prefetching Link", () => {
     expect(hasViewportPrefetchLink(code("features/downloads/home-screen.tsx"))).toBe(false);
+    expect(hasViewportPrefetchLink(code("features/downloads/tool-rows.tsx"))).toBe(false);
   });
 
   // owner 2026-10-27: "Download and landing must load below 2s in slow 4G" — /history was still warmed at mount

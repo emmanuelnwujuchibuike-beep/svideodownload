@@ -25,7 +25,8 @@ describe("a clip opened from a profile never restarts when the rest of the set a
 describe("the profile button follows the nav's Reels rule", () => {
   it("no live blur over a playing reel on the profile circle either (teeth: without the class it keeps the blur)", () => {
     const nav = read("features/app-shell/mobile-nav.tsx");
-    const ok = (src: string) => /"frenz-nav-glass pointer-events-auto relative flex h-\[66px\][\s\S]{0,400}immersive && "frenz-nav-glass--immersive",/.test(src);
+    // 58 px under 380 px wide, 66 px from there up (2026-11-01, "the bottom NAV feels a bit tight on small screen")
+    const ok = (src: string) => /"frenz-nav-glass pointer-events-auto relative flex h-\[58px\][\s\S]{0,400}immersive && "frenz-nav-glass--immersive",/.test(src);
     expect(ok(nav)).toBe(true);
     expect(ok(nav.replace(`          immersive && "frenz-nav-glass--immersive",\n          profileActive`, `          profileActive`))).toBe(false);
   });

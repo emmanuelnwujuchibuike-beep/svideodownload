@@ -59,10 +59,12 @@ describe("the tile's rotating names come from the existing tool registry (§2)",
 });
 
 describe("the landing pays nothing up front (§8–§9, §19)", () => {
-  it("the landing hero shows the Frenz AI tile with the promotion, read with its other cached settings", () => {
+  // 2026-11-01 (owner: "static and simple like the multi link card, no server or any weight"): the landing's Frenz AI
+  // door is a plain glass row now — the promotion is no longer read or played there (lib/perf/downloads-stream.test.ts)
+  it("the landing hero shows the Frenz AI row and reads no promotion for it", () => {
     const hero = read("components/landing/hero.tsx");
-    expect(hero).toContain("getAiPromo(),");
-    expect(hero).toContain("aiPromo={aiPromo}");
+    expect(hero).not.toContain("getAiPromo");
+    expect(hero).not.toContain("aiPromo");
     expect(hero).toMatch(/\n\s*showFrenzAi\n/);
   });
   it("the tile ships no client script and runs no animation at rest (2026-10-09)", () => {

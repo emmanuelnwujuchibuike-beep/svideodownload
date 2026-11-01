@@ -2,12 +2,12 @@
 
 import { DownloadDisclaimer } from "@/components/legal/download-disclaimer";
 import { RightsNotice } from "@/components/legal/rights-notice";
-import type { AiPromo } from "@/lib/ai/promo/config";
 import { HilltopSlot } from "@/features/monetization/hilltop-slot";
 import { LazyAdSurface } from "@/features/monetization/lazy-ad-surface";
 import { LazyExoClickSlot } from "@/features/monetization/lazy-exoclick-slot";
 import { DownloadBox } from "@/features/downloads/download-box";
-import { HomeHero, HomeTools, LiveDownloads, StorageRow } from "@/features/downloads/home-screen";
+import { ToolRows } from "@/features/downloads/tool-rows";
+import { HomeHero, LiveDownloads, StorageRow } from "@/features/downloads/home-screen";
 import { MultiLinkButton } from "@/features/downloader/multi-link/multi-link-button";
 import { Card } from "@/features/frenz-ui/primitives";
 import type { MultiLinkPublicConfig } from "@/lib/downloads/multi-link-config";
@@ -68,8 +68,6 @@ import { RotatingAdStack } from "@/features/monetization/rotating-ad-stack";
  */
 export function DownloadPageCore({
   platformStatus,
-  /** The last 10 wallpapers — the Wallpapers showcase card rotates through them (owner, 2026-08-16). */
-  rotateUrls,
   showDisclaimer = false,
   /** Admin "Feature visibility" for the Multi-Link batch downloader — read on
    *  the server page (this file and `DownloadBox` are both client components)
@@ -79,18 +77,16 @@ export function DownloadPageCore({
   multiFormatSlot = false,
   hideEmptyStats = false,
   /**
-   * 🔴 Whether the Tools section (Frenz AI, Wallpapers, Earn, Exclusive, Explore) appears.
+   * 🔴 Whether the Frenz AI and Wallpapers rows appear.
    * Default FALSE, deliberately: a caller that forgets to pass this gets no AI door rather than
    * accidentally advertising the feature. The landing passes it (owner, 2026-10-05).
    */
   showFrenzAi = false,
-  aiPromo = null,
   showStorage = true,
 }: {
   /** the Cloud storage row — off on the landing, where a guest has none (owner, 2026-10-28) */
   showStorage?: boolean;
   platformStatus?: PlatformStatusMap;
-  rotateUrls?: string[];
   showDisclaimer?: boolean;
   multiLink?: MultiLinkPublicConfig;
   /**
@@ -101,8 +97,6 @@ export function DownloadPageCore({
    */
   installBanner?: boolean;
   showFrenzAi?: boolean;
-  /** The landing promotion played over the Frenz AI card (Brief C). Landing only. */
-  aiPromo?: AiPromo | null;
   /**
    * Whether to render the multi-format slot. LANDING ONLY: one zone id cannot serve two
    * placements, so a slot that quietly follows the component onto another route is how the
@@ -123,11 +117,12 @@ export function DownloadPageCore({
       <Card as="section" raised id="download" aria-label="Download a link" className="mt-5 scroll-mt-20 rounded-[26px] p-3.5">
         <DownloadBox surface="frenz" platformStatus={platformStatus} multiLink={multiLink} afterForm={installBanner ? <InstallHeroBanner /> : null} />
       </Card>
+      {/* Frenz AI + Wallpapers, between the paste card and Batch download (owner, 2026-11-01) — static glass, no server read */}
+      {showFrenzAi ? <ToolRows className="mt-3" /> : null}
       <MultiLinkButton config={multiLink} surface="frenz" className="mt-3" />
       {/* the rights notice, directly under the tool (owner, 2026-10-29) — static text, nothing loaded for it */}
       <RightsNotice className="mt-3 px-2 text-frenz-muted" />
       <LiveDownloads />
-      {showFrenzAi ? <HomeTools aiPromo={aiPromo} rotateUrls={rotateUrls ?? []} /> : null}
       {/*
         The multi-format slot (owner, 2026-09-01: "below the explore feature and wallpaper button", above
         the storage card — and again 2026-10-19: under the Wallpaper and AI cards). `landing_under_wallpaper` is an ordinary ad

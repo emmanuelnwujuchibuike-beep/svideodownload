@@ -1,4 +1,6 @@
 import { DownloadsSkeleton } from "@/features/downloads/downloads-skeleton";
+import { CriticalStyles } from "@/features/perf/critical-styles";
+import { CRITICAL_CSS as DOWNLOADS_CSS } from "@/lib/perf/critical/downloads";
 
 /**
  * 🔴 /downloads gets a SHAPED skeleton, not the shared 2px stripe (owner,
@@ -20,5 +22,11 @@ import { DownloadsSkeleton } from "@/features/downloads/downloads-skeleton";
  * PageLoader, and the reason this is safe to make richer.
  */
 export default function Loading() {
-  return <DownloadsSkeleton />;
+  // the skeleton paints before the page streams in — from the same CSS (same href, written once; lib/perf/critical-css.ts)
+  return (
+    <>
+      <CriticalStyles name="downloads" css={DOWNLOADS_CSS} />
+      <DownloadsSkeleton />
+    </>
+  );
 }

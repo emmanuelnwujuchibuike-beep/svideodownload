@@ -6,6 +6,28 @@ governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
 ## 0 · Latest delta (2026-11-01 — uncommitted: the pre-commit build was stopped for low memory; build, budget-test, commit, then push only when the owner says)
 
+- **The fast pages paint from CSS in their own HTML (2026-11-01, later; owner: "LCP below 2s, FCP below 1s … the whole
+  app stylesheet should never load on landing").** Measured live: nothing painted until a 331 kB (52 kB brotli)
+  render-blocking stylesheet arrived — a second request after the HTML. Now the landing, the downloader pages, the guest
+  `/profile`, `/downloads` and `/u/<handle>` write ~14 kB brotli of first-paint CSS into the document
+  (`<CriticalStyles>`, hoisted to <head>) and load their old full sheet after hydration (`<LateStylesheet>`), never
+  blocking. The CSS is generated at the start of every `next build` by `scripts/critical-css.mjs` (run from
+  next.config.ts; Vercel's buildCommand is `next build`) into `lib/perf/critical/<page>.ts`: one Tailwind compile, then each
+  page keeps only rules naming classes its server-rendered files mention (`lib/perf/prune-css.mjs`; hand-written rules
+  too — Tailwind never purged those). Order is never changed, so the late full sheet cascades exactly as before.
+  **The group layouts `(marketing)` and `(app)` no longer import a stylesheet** — each section folder has a two-line
+  layout importing `entry.css` / `app.css` (41 of them). A new section folder needs one: `lib/perf/css-entry.test.ts`
+  fails on a page with no stylesheet. Guards: `lib/perf/critical-css.test.ts` (walk, pruning, wiring, no `@media`
+  range syntax — the minifier wrote `(width>=380px)` until given targets, unreadable before iOS 16.4; the generated files
+  are excluded from the walk — reading them back made the sheet grow every build, 90 → 103 kB).
+- **Frenz AI + Wallpapers are two static glass cards side by side above Batch download** on the landing and
+  `/downloads` (`features/downloads/tool-rows.tsx`; owner: "static and simple like the multi link card, no server or
+  any weight"). The Tools section, the AI promotion (getAiPromo + media driver) and the rotating wallpapers
+  (listWallpapers + RotatingWallpaperLayers + a preloaded up-to-1920 px photo) are gone from both pages — the admin's
+  AI promo no longer shows there. Never a sparkle icon (the guard now also catches a local `SparkleIcon`).
+- **Bottom nav under 380 px wide:** 10 px side margins, 6 px gap, 58 px profile circle, 11 px labels (owner: "feels a bit
+  tight on small screen"); unchanged from 380 px up.
+
 - **"The site opened as raw code" (owner screenshot 2026-11-01: `1:"$Sreact.fragment"`, `:HL[...]`):** that is Next's
   RSC payload (`text/x-component`) shown as the page. Cloudflare caches pages by URL and ignores `Vary: rsc`.
   ⚠ A middleware-level guard was tried (a8de374) and REVERTED: Next strips the `RSC` header and the `_rsc` query from

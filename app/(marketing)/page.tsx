@@ -17,6 +17,9 @@ import { SITE_URL } from "@/lib/site";
 import { AppBand, CreatorBand } from "@/components/landing/creator-app-bands";
 import { AdSurface } from "@/features/monetization/ad-surface";
 import { LazyAdSurface } from "@/features/monetization/lazy-ad-surface";
+import { CriticalStyles } from "@/features/perf/critical-styles";
+import { LateStylesheet } from "@/features/perf/late-stylesheet";
+import { CRITICAL_CSS as LANDING_CSS } from "@/lib/perf/critical/landing";
 
 /**
  * The marketing landing page — the first page a new visitor ever loads, and the
@@ -105,6 +108,9 @@ export default async function HomePage() {
   const ads = await getPublicAdSummary();
   return (
     <>
+      {/* first paint from CSS in this HTML; the full sheet after hydration (lib/perf/critical-css.ts) */}
+      <CriticalStyles name="landing" css={LANDING_CSS} />
+      <LateStylesheet sheet="entry" />
       {/*
         Instant return (2026-11-01, public/sw/strategies.js instantDocument): the service worker may answer `/` from its
         copy without asking the server, so the middleware rule "a signed-in member's / goes to /downloads" is applied

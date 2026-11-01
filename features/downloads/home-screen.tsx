@@ -4,9 +4,7 @@ import { X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useMemo, useState, type ReactNode } from "react";
 
-import { RotatingWallpaperLayers } from "@/components/wallpapers/wallpaper-cta-rotator";
 import { useEntitlements } from "@/features/auth/use-entitlements";
-import { AiPromoLoader } from "@/features/downloads/ai-promo-loader";
 import { ReportFailureButton } from "@/features/downloads/report-failure-button";
 import { useDownloadManager } from "@/features/downloads/use-download-manager";
 import type { DownloadTask } from "@/features/downloads/manager";
@@ -18,8 +16,6 @@ import {
 } from "@/features/frenz-ui/icons";
 import { Card } from "@/features/frenz-ui/primitives";
 import { totalUsedBytes, limitForPlan } from "@/features/history/usage";
-import { TapOnceLink } from "@/features/ui/tap-once-link";
-import { promoStages, type AiPromo } from "@/lib/ai/promo/config";
 import { BRAND_ICONS } from "@/lib/platform-icons";
 import { cn, formatBytes } from "@/lib/utils";
 import type { DownloadRecord } from "@/types";
@@ -27,9 +23,10 @@ import type { DownloadRecord } from "@/types";
 /*
   The redesigned Home / Download screen's own sections (design/Main.dc.html,
   2026-10-18). White page, white cards with the hairline; the brand gradient
-  only on the two showcase cards (Frenz AI, Wallpapers), progress, and badges.
-  Lightweight by rule: no animation library, the usage detail and the promo
-  media load only when needed.
+  only on progress and badges (Frenz AI and Wallpapers are glass rows,
+  tool-rows.tsx).
+  Lightweight by rule: no animation library, the usage detail loads only when
+  needed.
 */
 
 const UsageDashboard = dynamic(() => import("@/features/downloads/usage-dashboard").then((m) => m.UsageDashboard), { ssr: false });
@@ -193,65 +190,6 @@ function RoundButton({ label, onClick, children }: { label: string; onClick: () 
     </button>
   );
 }
-
-/* ───────────────────────────────── Tools ───────────────────────────────── */
-
-const SHOWCASE =
-  "relative flex h-[150px] flex-col justify-end gap-0.5 overflow-hidden rounded-[22px] p-3.5 text-white no-underline transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2";
-
-/**
- * Where Recent used to be: the two showcase cards the design draws — Frenz AI and Wallpapers. Earn, Exclusive and
- * Explore were removed (owner, 2026-10-29, AdSense review: "remove unnecessary buttons except the wallpaper and AI
- * button") — two doors, two cards, one full row of the grid, and less markup on the landing and the Download page.
- */
-export function HomeTools({ aiPromo, rotateUrls }: { aiPromo: AiPromo | null; rotateUrls: string[] }) {
-  const playsPromo = !!aiPromo && promoStages(aiPromo).length > 1;
-  return (
-    <section aria-labelledby="home-tools">
-      <div className="flex items-baseline justify-between px-4 pb-2 pt-[26px]">
-        <h2 id="home-tools" className="m-0 font-heading text-xl font-bold tracking-[-0.5px] text-frenz-ink">
-          Tools
-        </h2>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        {/*
-          Frenz AI must open on one tap (owner, 2026-09-09), and so must Wallpapers. Both are warmed once the page has
-          LOADED and again on press, never by Next's viewport prefetch: that ran while the landing was still loading
-          and held its load event back (2026-10-26, see tap-once-link.tsx).
-        */}
-        <TapOnceLink
-          href="/ai"
-          prefetch={false}
-          warmOnIdle
-          spinner={false}
-          data-track="ai_clicked"
-          // no purple gradient (owner, 2026-10-27: "remove this purple gradient slot from the AI button") — a plain dark
-          // base under the promo media, the same in both themes so the white words always read (--frenz-ink flips light in dark)
-          className={cn(SHOWCASE, "bg-neutral-900")}
-        >
-          {playsPromo ? <AiPromoLoader promo={aiPromo!} /> : null}
-          <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/55 to-transparent" />
-          <span className="relative font-heading text-[17px] font-bold">Frenz AI</span>
-          <span className="relative text-[13px] leading-snug text-white/85">Create amazing videos with AI</span>
-        </TapOnceLink>
-        <TapOnceLink
-          href="/wallpapers"
-          prefetch={false}
-          warmOnIdle
-          spinner={false}
-          data-track="wallpapers_clicked"
-          className={cn(SHOWCASE, "bg-[radial-gradient(circle_at_30%_20%,hsl(var(--frenz-blue)),hsl(var(--frenz-violet))_45%,hsl(var(--frenz-ink))_92%)]")}
-        >
-          {rotateUrls.length > 1 ? <RotatingWallpaperLayers urls={rotateUrls} sizes="50vw" /> : null}
-          <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/60 to-transparent" />
-          <span className="relative font-heading text-[17px] font-bold">Wallpapers</span>
-          <span className="relative text-[13px] leading-snug text-white/85">HD wallpapers for your screen</span>
-        </TapOnceLink>
-      </div>
-    </section>
-  );
-}
-
 
 /* ───────────────────────────── Cloud storage ───────────────────────────── */
 

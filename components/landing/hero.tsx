@@ -1,8 +1,6 @@
 import { DownloadPageCore } from "@/features/downloads/download-page-core";
 import { getMultiLinkSettings, publicMultiLinkConfig } from "@/lib/downloads/multi-link";
-import { getAiPromo } from "@/lib/ai/promo/server";
 import { getPlatformStatus } from "@/lib/platform-status-store";
-import { listWallpapers } from "@/lib/wallpapers-server";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -38,33 +36,21 @@ import { listWallpapers } from "@/lib/wallpapers-server";
  */
 export async function Hero() {
   /*
-    The last 10 published wallpapers, newest first — for the CTA tile's
-    rotation (owner, 2026-08-16: "wallpapers that will be changed will be the
-    last 10 wallpapers uploaded in wallpaper pages"). `/downloads` now passes
-    its own `rotateUrls` too (2026-08-17 fix, features/downloads/
-    downloads-page.tsx — it used to pass nothing, so its tile never rotated),
-    reusing its already-fetched gallery list instead of a second query like
-    this one. Best-effort here: an empty library or a read failure just means
-    the tile falls back to the admin's own static pick, exactly like before
-    this existed.
+    Two cached settings reads only. The wallpaper library (the last 10, for the Wallpapers card's rotation) and the
+    Frenz AI promotion are no longer read here (owner, 2026-11-01: "the plan is to reduce the landing and Download
+    weight" — the Wallpapers card is static, and Frenz AI is a plain glass row between the paste card and Batch
+    download, features/downloads/frenz-ai-row.tsx).
   */
-  const [platformStatus, recentWallpaperUrls, multiLink, aiPromo] = await Promise.all([
+  const [platformStatus, multiLink] = await Promise.all([
     getPlatformStatus(),
-    listWallpapers(null, 10)
-      .then((ws) => ws.map((w) => w.url).filter(Boolean))
-      .catch(() => [] as string[]),
-    // Joins the existing parallel fetch rather than adding a serial await —
-    // it is a cached settings read, so it adds no measurable time to the hero.
+    // a cached settings read, so it adds no measurable time to the hero
     getMultiLinkSettings(),
-    // Brief C: the landing promotion, baked into this static page (cached; refreshed only by an admin save).
-    getAiPromo(),
   ]);
 
   return (
     <section className="container px-3 pb-5 pt-[calc(var(--frenz-safe-top)+4.5rem)] text-foreground dark:text-white sm:pb-7 sm:pt-[calc(var(--frenz-safe-top)+5.5rem)]">
       <DownloadPageCore
         platformStatus={platformStatus}
-        rotateUrls={recentWallpaperUrls}
         showDisclaimer
         multiLink={publicMultiLinkConfig(multiLink)}
         /* The ExoClick multi-format slot is LANDING ONLY — see the note at the
@@ -90,10 +76,9 @@ export async function Hero() {
           frenz ai promo showcase, and it should be very noticeable"). The
           2026-09-09 "AI not publicly exposed" rule is REPLACED: guests may open
           /ai (the welcome page); every tool behind it still asks them to sign in.
-          Explore Features moves to the full-width bar below, as on /downloads.
+          2026-11-01: the door is the glass Frenz AI row under the paste card (frenz-ai-row.tsx).
         */
         showFrenzAi
-        aiPromo={aiPromo}
         showStorage={false}
         hideEmptyStats
         /* owner 2026-10-09: no Earn at the top of the landing — the bottom nav's Earn tab is enough */

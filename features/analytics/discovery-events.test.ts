@@ -31,7 +31,10 @@ describe("discovery analytics", () => {
     // doors were removed as duplicates — the hero's Wallpapers tile carries wallpapers_clicked
     const deferred = src("lib/landing/deferred-sections.ts");
     for (const t of ["ai_clicked", "ai_reels_clicked"]) expect(deferred).toContain(`data-track="${t}"`);
-    expect(src("features/downloads/home-screen.tsx")).toContain('data-track="wallpapers_clicked"');
+    // the Frenz AI and Wallpapers rows between the paste card and Batch download (2026-11-01)
+    const rows = src("features/downloads/tool-rows.tsx");
+    expect(rows).toContain("data-track={track}");
+    for (const t of ["ai_clicked", "wallpapers_clicked"]) expect(rows).toContain(`track="${t}"`);
   });
 
   it("the application reports when it starts and when it is submitted", () => {

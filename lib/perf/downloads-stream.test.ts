@@ -4,31 +4,64 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * A member's landing is /downloads, rendered on every entry. Its slowest read —
- * the wallpaper library (three round trips) — must not hold the page back.
+ * A member's landing is /downloads, rendered on every entry, and the guest landing's hero is the same top section.
+ * Owner, 2026-11-01: "the plan is to reduce the landing and Download weight" — the Wallpapers card is static and Frenz
+ * AI is a plain glass row, so neither page reads the wallpaper library or the Frenz AI promotion any more (the
+ * library streamed in since 2026-10-09; the promotion was a cached read plus a media driver on the client).
  */
 const code = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
-function streamsWallpapers(page: string): boolean {
-  const data = page.slice(page.indexOf("async function DownloadsData"));
-  return (
-    // 2026-10-18: only the Wallpapers card's 10 photos are read (the in-page gallery is gone)
-    /const wallpapers = listWallpapers\(null, 10\);/.test(data) &&
-    !/await[^;]*listWallpapers/.test(data) &&
-    !/Promise\.all\(\[[^\]]*listWallpapers/.test(data)
-  );
+const ENTRY_FILES = [
+  "app/(app)/downloads/page.tsx",
+  "components/landing/hero.tsx",
+  "features/downloads/downloads-page.tsx",
+  "features/downloads/download-page-core.tsx",
+  "features/downloads/home-screen.tsx",
+  "features/downloads/tool-rows.tsx",
+];
+
+/** every read or client driver that the static cards replaced */
+function heavyReads(src: string): string[] {
+  const hits: string[] = [];
+  if (/\blistWallpapers\b/.test(src)) hits.push("listWallpapers");
+  if (/\bgetAiPromo\b/.test(src)) hits.push("getAiPromo");
+  if (/\bAiPromoLoader\b|ai-promo-driver/.test(src)) hits.push("promo media");
+  if (/\bRotatingWallpaperLayers\b|wallpaper-cta-rotator/.test(src)) hits.push("wallpaper rotator");
+  return hits;
 }
 
-describe("/downloads streams the wallpaper library instead of waiting for it", () => {
-  it("the page starts the read and hands the promise down", () => {
-    expect(streamsWallpapers(code("app/(app)/downloads/page.tsx"))).toBe(true);
-    expect(code("features/downloads/downloads-page.tsx")).toContain("wallpapers: Wallpaper[] | Promise<Wallpaper[]>;");
+describe("the landing and /downloads read no wallpapers and no AI promotion", () => {
+  it("no entry file reads or drives them", () => {
+    const offenders = ENTRY_FILES.map((f) => ({ f, hits: heavyReads(code(f)) })).filter((x) => x.hits.length);
+    expect(offenders).toEqual([]);
   });
-  it("teeth: awaiting it inside the Promise.all again fails", () => {
-    const page = code("app/(app)/downloads/page.tsx").replace(
-      "const [profile, platformStatus, multiLink, aiPromo] = await Promise.all([",
-      "const [profile, platformStatus, multiLink, aiPromo, w] = await Promise.all([listWallpapers(null, 10),",
-    );
-    expect(streamsWallpapers(page)).toBe(false);
+  it("teeth: each way back in is caught", () => {
+    expect(heavyReads("const wallpapers = listWallpapers(null, 10);")).toEqual(["listWallpapers"]);
+    expect(heavyReads("const [a, aiPromo] = await Promise.all([x(), getAiPromo()]);")).toEqual(["getAiPromo"]);
+    expect(heavyReads("{playsPromo ? <AiPromoLoader promo={aiPromo!} /> : null}")).toEqual(["promo media"]);
+    expect(heavyReads('<RotatingWallpaperLayers urls={rotateUrls} sizes="50vw" />')).toEqual(["wallpaper rotator"]);
+  });
+  it("the Frenz AI and Wallpapers rows sit between the paste card and Batch download on both pages", () => {
+    for (const f of ["features/downloads/downloads-page.tsx", "features/downloads/download-page-core.tsx"]) {
+      const s = code(f);
+      const card = s.indexOf('id="download"');
+      const rows = s.indexOf("<ToolRows");
+      const batch = s.indexOf("<MultiLinkButton");
+      expect(card, f).toBeGreaterThan(-1);
+      expect(rows, f).toBeGreaterThan(card);
+      expect(batch, f).toBeGreaterThan(rows);
+      // the old showcase tiles are gone, not kept further down as well
+      expect(s, f).not.toContain("HomeTools");
+    }
+  });
+  it("the rows are static glass, warmed after load: no fetch, no timer, nothing that turns", () => {
+    const row = code("features/downloads/tool-rows.tsx");
+    expect(row).toContain("frenz-nav-glass frenz-nav-glass--static");
+    expect(row).toContain("spinner={false}");
+    // warmed once the page has LOADED (TapOnceLink's warmOnIdle → afterPageLoad), never by a viewport prefetch
+    expect(row).toContain("warmOnIdle");
+    expect(row).toContain("prefetch={false}");
+    for (const t of ["ai_clicked", "wallpapers_clicked"]) expect(row).toContain(`track="${t}"`);
+    expect(row).not.toMatch(/fetch\(|setInterval|setTimeout|animate-|useEffect|"use client"|<Image\b|<img\b/);
   });
 });

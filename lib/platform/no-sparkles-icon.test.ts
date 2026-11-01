@@ -40,6 +40,8 @@ export function sparkleUses(src: string): string[] {
   if (/\bicon\??\s*:\s*["'](Sparkles?|WandSparkles|Wand2)["']/.test(src)) hits.push("icon name string");
   if (/lucide-react\/dist\/esm\/icons\/(sparkles?|wand-sparkles|wand-2)/.test(src)) hits.push("deep import");
   if (/\bFrenzSparkle(Outline|Solid)?\b/.test(src)) hits.push("custom sparkle glyph");
+  // a hand-drawn one in a local icon set (2026-11-01: a `SparkleIcon` in features/frenz-ui/icons.tsx got past the names above)
+  if (/\b(?:Sparkles?|AiStar)(?:Icon|Glyph)\b/.test(src)) hits.push("local sparkle glyph");
   return hits;
 }
 
@@ -58,6 +60,8 @@ describe("🔴 the sparkle ('AI star') icon is used nowhere (owner rule)", () =>
 
   it("teeth: each way back in is caught", () => {
     expect(sparkleUses(`import { Bell, Sparkles } from "lucide-react";`)).toEqual(["import Sparkles"]);
+    expect(sparkleUses(`export const SparkleIcon = (p) => <Glyph {...p} />;`)).toEqual(["local sparkle glyph"]);
+    expect(sparkleUses(`import { SparklesIcon } from "@/features/frenz-ui/icons";`)).toEqual(["local sparkle glyph"]);
     expect(sparkleUses(`import {\n  WandSparkles,\n} from "lucide-react";`)).toEqual(["import WandSparkles"]);
     expect(sparkleUses(`import { Sparkle as Star2 } from "lucide-react";`)).toEqual(["import Sparkle"]);
     expect(sparkleUses(`const I = Icons.Sparkles;`)).toEqual(["namespace member"]);

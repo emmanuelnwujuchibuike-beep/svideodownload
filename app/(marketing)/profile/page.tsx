@@ -6,6 +6,9 @@ import { AnonymousProfile } from "@/features/profile-landing/anonymous-profile";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { cashOutLine, earnOpportunities } from "@/lib/profile-landing/earn";
 import { listWallpapers } from "@/lib/wallpapers-server";
+import { CriticalStyles } from "@/features/perf/critical-styles";
+import { LateStylesheet } from "@/features/perf/late-stylesheet";
+import { CRITICAL_CSS as PROFILE_DOOR_CSS } from "@/lib/perf/critical/profile-door";
 
 /*
   Static, refreshed the same way the rest of the landing is: the reward rules and
@@ -41,6 +44,9 @@ export default async function ProfilePage() {
   const sub = rewards.sub;
   return (
     <div className="bg-frenz-page text-frenz-ink">
+      {/* first paint from CSS in this HTML; the full sheet after hydration (lib/perf/critical-css.ts) */}
+      <CriticalStyles name="profile-door" css={PROFILE_DOOR_CSS} />
+      <LateStylesheet sheet="entry" />
       <SiteHeader />
       <main className="container max-w-3xl pb-[calc(var(--frenz-bottom-nav)+2.5rem)] pt-[calc(var(--frenz-safe-top)+4.75rem)] sm:pt-[calc(var(--frenz-safe-top)+5.75rem)]">
         <AnonymousProfile

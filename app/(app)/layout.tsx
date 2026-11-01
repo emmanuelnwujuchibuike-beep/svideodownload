@@ -16,7 +16,8 @@ import { InboxMobileChromeLazy } from "@/features/social/inbox-mobile-chrome-laz
 import { Toaster } from "@/features/ui/toast";
 
 // this group's stylesheet — the root layout no longer imports one (see app/layout.tsx)
-import "../app.css";
+// No stylesheet here (2026-11-01): each section's own layout imports app/app.css, and /downloads paints from CSS in
+// its own HTML — lib/perf/critical-css.ts.
 
 /** App-only (lib/auth/app-only-paths.ts): never indexed. Pages without their own `robots` inherit this. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };

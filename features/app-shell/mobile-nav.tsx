@@ -113,7 +113,7 @@ const GLYPH_INACTIVE = "nav-ink text-frenz-ink/80";
   ring inside the pill's curve.
 */
 const TAB_CLASS =
-  "relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-full px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary";
+  "relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-full px-0.5 min-[380px]:px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary";
 
 /**
  * `marketing` is still accepted from the marketing layout but no longer changes the
@@ -401,7 +401,7 @@ export function MobileNav({
       // off-screen on a creation screen: out of the tab order too
       inert={creationScreen || undefined}
       className={cn(
-        "pointer-events-none fixed inset-x-0 bottom-[var(--frenz-nav-gap)] z-40 mx-auto flex w-[calc(100%-1.75rem)] max-w-[560px] items-center gap-2.5 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:hidden motion-reduce:transition-none",
+        "pointer-events-none fixed inset-x-0 bottom-[var(--frenz-nav-gap)] z-40 mx-auto flex w-[calc(100%-1.25rem)] max-w-[560px] items-center gap-1.5 min-[380px]:w-[calc(100%-1.75rem)] min-[380px]:gap-2.5 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:hidden motion-reduce:transition-none",
         hideForScroll && "translate-y-[calc(100%+var(--frenz-nav-gap)+0.5rem)]",
       )}
     >
@@ -486,7 +486,7 @@ export function MobileNav({
         aria-label="Profile"
         aria-current={profileActive ? "page" : undefined}
         className={cn(
-          "frenz-nav-glass pointer-events-auto relative flex h-[66px] w-[66px] shrink-0 self-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2",
+          "frenz-nav-glass pointer-events-auto relative flex h-[58px] w-[58px] shrink-0 self-center rounded-full min-[380px]:h-[66px] min-[380px]:w-[66px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2",
           // the bar's Reels rule on this button too (owner, 2026-11-01: it "was exempt from the bottom NAV blur ban") —
           // the same dark glass with no live blur over the playing reel
           immersive && "frenz-nav-glass--immersive",
@@ -652,7 +652,7 @@ function NavTab({
 
 /** The tab's description under its glyph (owner, 2026-10-09: "add description to the landing bottom NAVs"). */
 function NavLabel({ active, children }: { active: boolean; children: ReactNode }) {
-  return <span className={cn("text-xs leading-none", active ? "font-bold" : "font-semibold", active ? GLYPH_ACTIVE : GLYPH_INACTIVE)}>{children}</span>;
+  return <span className={cn("text-[11px] leading-none min-[380px]:text-xs", active ? "font-bold" : "font-semibold", active ? GLYPH_ACTIVE : GLYPH_INACTIVE)}>{children}</span>;
 }
 
 /** A tap that never resolves (offline, a refused route) stops showing as pending after this. */

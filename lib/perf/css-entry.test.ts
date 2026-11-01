@@ -11,8 +11,9 @@ import { reachableFiles, writeEntryContent } from "./css-entry";
  *  · the reach walk follows static imports, re-exports and literal dynamic imports, and nothing else;
  *  · it actually reaches the landing's own components (a walk that silently found nothing would ship a landing
  *    with no utilities);
- *  · the root layout imports NO stylesheet, (marketing) imports entry.css, and EVERY other page has globals.css
- *    from itself or an ancestor layout — a page with neither would render unstyled.
+ *  · the root layout imports NO stylesheet, and EVERY page has one — its own or an ancestor layout's import of
+ *    entry.css / app.css, or (the fast pages, 2026-11-01) its first-paint CSS written into its HTML by <CriticalStyles>
+ *    (lib/perf/critical-css.ts). A page with none would render unstyled.
  */
 const ROOT = process.cwd();
 const rel = (f: string) => path.relative(ROOT, f).split(path.sep).join("/");
@@ -54,7 +55,8 @@ function pagesWithoutStylesheet(appDir: string): string[] {
     }
   };
   walk(appDir);
-  const importsCss = (file: string) => existsSync(file) && /^import\s+"[./]+(?:app|entry)\.css";/m.test(readFileSync(file, "utf8"));
+  // an import of a full sheet, or a fast page's first-paint CSS (lib/perf/critical-css.ts)
+  const importsCss = (file: string) => existsSync(file) && /^import\s+"[./]+(?:app|entry)\.css";|<CriticalStyles\b/m.test(readFileSync(file, "utf8"));
   return pages
     .filter((page) => {
       let d = path.dirname(page);
@@ -70,10 +72,15 @@ function pagesWithoutStylesheet(appDir: string): string[] {
 
 describe("every page gets a stylesheet", () => {
   const app = path.join(ROOT, "app");
-  it("the root layout carries none; (marketing) carries entry.css; the full sheet goes everywhere else", () => {
+  // 2026-11-01: the group layouts carry none either — each section's own layout imports its sheet, and the fast pages
+  // paint from CSS in their HTML (lib/perf/critical-css.ts). A group-level import would put the sheet back in front of
+  // the landing's first paint.
+  it("the root and group layouts carry none; each section imports its own; the sheets keep their own configs", () => {
     expect(readFileSync(path.join(app, "layout.tsx"), "utf8")).not.toMatch(/^import\s+"\.\/(globals|entry)\.css";/m);
-    expect(readFileSync(path.join(app, "(marketing)/layout.tsx"), "utf8")).toMatch(/^import "\.\.\/entry\.css";/m);
-    expect(readFileSync(path.join(app, "(app)/layout.tsx"), "utf8")).toMatch(/^import "\.\.\/app\.css";/m);
+    expect(readFileSync(path.join(app, "(marketing)/layout.tsx"), "utf8")).not.toMatch(/^import\s+"[./]+(?:app|entry|globals)\.css";/m);
+    expect(readFileSync(path.join(app, "(app)/layout.tsx"), "utf8")).not.toMatch(/^import\s+"[./]+(?:app|entry|globals)\.css";/m);
+    expect(readFileSync(path.join(app, "(marketing)/pricing/layout.tsx"), "utf8")).toMatch(/^import "\.\.\/\.\.\/entry\.css";/m);
+    expect(readFileSync(path.join(app, "(app)/home/layout.tsx"), "utf8")).toMatch(/^import "\.\.\/\.\.\/app\.css";/m);
     expect(readFileSync(path.join(app, "app.css"), "utf8")).toMatch(/@import "\.\/globals\.css";[\s\S]*@config "\.\.\/tailwind\.config\.ts";/);
     expect(readFileSync(path.join(app, "entry.css"), "utf8")).toMatch(/@import "\.\/globals\.css";[\s\S]*@config "\.\.\/tailwind\.entry\.config\.ts";/);
   });
@@ -99,6 +106,9 @@ describe("every page gets a stylesheet", () => {
     writeFileSync(path.join(dir, "styled/layout.tsx"), 'import "../app.css";\n');
     writeFileSync(path.join(dir, "styled/deep/page.tsx"), "export default 1;\n");
     writeFileSync(path.join(dir, "bare/page.tsx"), "export default 1;\n");
+    // a fast page carries its CSS in its own HTML
+    mkdirSync(path.join(dir, "fast"));
+    writeFileSync(path.join(dir, "fast/page.tsx"), 'export default () => <CriticalStyles name="x" css={X} />;\n');
     expect(pagesWithoutStylesheet(dir)).toEqual(["bare/page.tsx"]);
   });
 });
@@ -112,8 +122,9 @@ describe.skipIf(!existsSync(path.join(ROOT, ".next/app-build-manifest.json")))("
   const manifest = () => JSON.parse(readFileSync(path.join(ROOT, ".next/app-build-manifest.json"), "utf8")).pages as Record<string, string[]>;
   const cssOf = (key: string) => (manifest()[key] ?? []).filter((f) => f.endsWith(".css")).map((f) => readFileSync(path.join(ROOT, ".next", f), "utf8")).join("");
   it("the marketing sheet is smaller than the full one", () => {
-    const entry = cssOf("/(marketing)/layout");
-    const full = cssOf("/(app)/layout");
+    // a section layout of each group (the group layouts carry none since 2026-11-01)
+    const entry = cssOf("/(marketing)/pricing/layout");
+    const full = cssOf("/(app)/home/layout");
     expect(entry.length).toBeGreaterThan(50_000);
     expect(full.length).toBeGreaterThan(entry.length * 1.1);
     expect(cssOf("/layout").length).toBeLessThan(20_000);

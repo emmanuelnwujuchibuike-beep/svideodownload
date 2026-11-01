@@ -6,11 +6,12 @@ import { AppContent } from "@/features/app-shell/app-content";
 import { DownloadsPage } from "@/features/downloads/downloads-page";
 import { DownloadsSkeleton } from "@/features/downloads/downloads-skeleton";
 import { getHomeProfile } from "@/lib/social/home";
-import { getAiPromo } from "@/lib/ai/promo/server";
 import { getMultiLinkSettings, publicMultiLinkConfig } from "@/lib/downloads/multi-link";
 import { getPlatformStatus } from "@/lib/platform-status-store";
-import { listWallpapers } from "@/lib/wallpapers-server";
 import { createClient } from "@/lib/supabase/server";
+import { CriticalStyles } from "@/features/perf/critical-styles";
+import { LateStylesheet } from "@/features/perf/late-stylesheet";
+import { CRITICAL_CSS as DOWNLOADS_CSS } from "@/lib/perf/critical/downloads";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +75,9 @@ export const metadata: Metadata = {
 export default function Downloads() {
   return (
     <AppContent>
+      {/* first paint from CSS in this HTML; the full sheet after hydration (lib/perf/critical-css.ts) */}
+      <CriticalStyles name="downloads" css={DOWNLOADS_CSS} />
+      <LateStylesheet sheet="app" />
       {/*
         🔴 THE STUDIO TAB ROW IS DELIBERATELY *NOT* HERE.
 
@@ -122,32 +126,16 @@ async function DownloadsData() {
   if (!user) redirect("/login?next=/downloads");
 
   /*
-    🔴 THE WALLPAPERS ARE NOT AWAITED (2026-10-09, owner: "landing pages delays
-    to load on cold entry and every entry" — a member's landing IS this page).
-
-    `listWallpapers(user.id)` is the one uncached read here and the slowest: up
-    to 600 rows, then their uploaders, then this member's likes and saves —
-    three database round trips in a row, on every entry. Everything it feeds
-    (the rotating Wallpaper tile's photos, the gallery several screens down)
-    can arrive a moment later, so it is started now and handed to the client
-    as a PROMISE, which React streams in behind the page. The paste box, the
-    credits card and the tiles render as soon as the cached reads below are in.
+    Three cached reads, nothing else (owner, 2026-11-01: "the plan is to reduce the landing and Download weight"). The
+    wallpaper library (streamed since 2026-10-09 for the Wallpapers card's rotating photos) and the Frenz AI promotion
+    are gone with what they fed: the Wallpapers card is static and Frenz AI is a plain glass row.
   */
-  // 2026-10-18 (the redesign, owner: "everything must be light weight"): the in-page gallery is
-  // gone, so only the Wallpapers card's 10 rotating photos are read — not 600 rows plus this
-  // member's likes and saves. Still a streamed promise: nothing above waits for it.
-  const wallpapers = listWallpapers(null, 10);
-  const [profile, platformStatus, multiLink, aiPromo] = await Promise.all([
+  const [profile, platformStatus, multiLink] = await Promise.all([
     getHomeProfile(user.id),
-    // Same reason: the supported-platforms strip lives inside a client
-    // component, so its status has to arrive as a prop from this boundary.
+    // the supported-platforms strip lives inside a client component, so its status arrives as a prop from here
     getPlatformStatus(),
-    // Same reason again: the batch downloader's admin visibility switch.
+    // the batch downloader's admin visibility switch
     getMultiLinkSettings(),
-    // The Frenz AI promotion (owner, 2026-10-06: "the pwa frenz ai button doesnt
-    // show the promotion medias") — the same tile as the landing, the same media.
-    // Cached until an admin saves (lib/ai/promo/server.ts), so no read per visit.
-    getAiPromo(),
   ]);
   if (!profile?.handle) redirect("/welcome");
 
@@ -162,10 +150,8 @@ async function DownloadsData() {
     /* `AppContent` is on the synchronous shell above, so it flushes with the
        skeleton rather than waiting for this data. */
     <DownloadsPage
-      wallpapers={wallpapers}
       platformStatus={platformStatus}
       multiLink={publicMultiLinkConfig(multiLink)}
-      aiPromo={aiPromo}
     />
   );
 }

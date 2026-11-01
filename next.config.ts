@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+
 import { scanMigrations, scanRoutes } from "./lib/content/sync/scan";
 import type { NextConfig } from "next";
 
@@ -11,6 +13,16 @@ try {
   writeEntryContent(process.cwd());
 } catch {
   /* tailwind.entry.config.ts writes it again itself */
+}
+
+/*
+  The fast pages' first-paint CSS (lib/perf/critical-css.ts), regenerated before anything compiles on every
+  `next build` — locally and on Vercel (vercel.json runs `next build` itself). Once per build: the build workers load
+  this config again and inherit the flag. Fatal on purpose: a page painting from stale CSS must never ship quietly.
+*/
+if (process.argv.includes("build") && !process.env.FRENZ_CRITICAL_CSS_DONE) {
+  process.env.FRENZ_CRITICAL_CSS_DONE = "1";
+  execFileSync(process.execPath, ["scripts/critical-css.mjs"], { stdio: "inherit" });
 }
 
 // A per-deploy build stamp, baked into BOTH the client bundle and the server at

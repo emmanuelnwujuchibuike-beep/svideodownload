@@ -40,7 +40,8 @@ export const MegaphoneIcon = (p: GlyphProps) => <Glyph {...p}><path d="M3 10v4h3
 export const LinkIcon = (p: GlyphProps) => <Glyph {...p}><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></Glyph>;
 export const DownloadIcon = (p: GlyphProps) => <Glyph {...p}><path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 21h14" /></Glyph>;
 export const BatchIcon = (p: GlyphProps) => <Glyph {...p}><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><path d="M17.5 14v7" /><path d="M14 17.5h7" /></Glyph>;
-export const ChevronRightIcon = (p: GlyphProps) => <Glyph {...p}><path d="M9 6l6 6-6 6" /></Glyph>;
+export const ImageIcon = (p: GlyphProps) => <Glyph {...p}><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="9.5" r="1.8" /><path d="M21 15.5l-5-5-9 9.5" /></Glyph>;
+export const ChevronRightIcon =(p: GlyphProps) => <Glyph {...p}><path d="M9 6l6 6-6 6" /></Glyph>;
 export const ChevronLeftIcon = (p: GlyphProps) => <Glyph {...p}><path d="M15 5l-7 7 7 7" /></Glyph>;
 export const CloudIcon = (p: GlyphProps) => <Glyph {...p}><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z" /></Glyph>;
 export const CoinIcon = (p: GlyphProps) => <Glyph {...p}><circle cx="12" cy="12" r="9" /><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5" /></Glyph>;

@@ -1,12 +1,10 @@
 "use client";
 
-import type { AiPromo } from "@/lib/ai/promo/config";
-import { useEffect, useMemo, useState } from "react";
-
 import { AppBand, CreatorBand } from "@/components/landing/creator-app-bands";
 import { DownloadDisclaimer } from "@/components/legal/download-disclaimer";
 import { DownloadBox } from "@/features/downloads/download-box";
-import { HomeHero, HomeTools, LiveDownloads, StorageRow } from "@/features/downloads/home-screen";
+import { ToolRows } from "@/features/downloads/tool-rows";
+import { HomeHero, LiveDownloads, StorageRow } from "@/features/downloads/home-screen";
 import { MultiLinkButton } from "@/features/downloader/multi-link/multi-link-button";
 import { Card } from "@/features/frenz-ui/primitives";
 import { useHistory } from "@/features/history/use-history";
@@ -17,14 +15,13 @@ import { ExitIntent } from "@/features/monetization/exit-intent";
 import { TiredOfAds } from "@/features/monetization/tired-of-ads";
 import type { MultiLinkPublicConfig } from "@/lib/downloads/multi-link-config";
 import type { PlatformStatusMap } from "@/lib/platform-status";
-import type { Wallpaper } from "@/lib/wallpapers";
 
 /**
  * /downloads — the member's Home tab, rebuilt to design/Main.dc.html (2026-10-18).
  *
  * The page the design draws, top to bottom: the hero (the existing H1 and its line, owner), the
- * paste card, Batch download, the transfers in flight, Tools (Frenz AI, Wallpapers, Earn,
- * Exclusive, Explore — where Recent was; Recent lives in History now, owner), Cloud storage.
+ * paste card, the Frenz AI and Wallpapers rows, Batch download, the transfers in flight, Cloud storage
+ * (Recent lives in History now, owner).
  *
  * Kept from the old page because they are revenue or legal, not layout: the three ad zones
  * (each collapses when unfilled), "Tired of ads", the download interstitial, exit intent and the
@@ -33,38 +30,13 @@ import type { Wallpaper } from "@/lib/wallpapers";
  * one tap away) — and with the gallery, the 600-row wallpaper read on every visit.
  */
 export function DownloadsPage({
-  wallpapers,
   platformStatus,
   multiLink,
-  aiPromo = null,
 }: {
-  /** Up to 10 wallpapers for the showcase card, or a promise of them (streamed, never awaited). */
-  wallpapers: Wallpaper[] | Promise<Wallpaper[]>;
   platformStatus?: PlatformStatusMap;
   multiLink?: MultiLinkPublicConfig;
-  /** The Frenz AI promotion played over the Frenz AI card. */
-  aiPromo?: AiPromo | null;
 }) {
   const { items } = useHistory();
-
-  // The server streams the wallpapers as a promise so nothing above waits for them;
-  // until they land the Wallpapers card shows its own gradient.
-  const [walls, setWalls] = useState<Wallpaper[] | null>(() => (Array.isArray(wallpapers) ? wallpapers : null));
-  useEffect(() => {
-    if (Array.isArray(wallpapers)) {
-      setWalls(wallpapers);
-      return;
-    }
-    let alive = true;
-    wallpapers.then(
-      (list) => alive && setWalls(list),
-      () => alive && setWalls([]),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [wallpapers]);
-  const rotateUrls = useMemo(() => (walls ?? []).slice(0, 10).map((w) => w.url).filter(Boolean), [walls]);
 
   return (
     <div className="frenz-ui mx-auto max-w-2xl px-1 text-frenz-ink">
@@ -74,13 +46,14 @@ export function DownloadsPage({
         <DownloadBox surface="frenz" platformStatus={platformStatus} multiLink={multiLink} />
       </Card>
 
+      {/* Frenz AI + Wallpapers, between the paste card and Batch download (owner, 2026-11-01) — static glass, no server read */}
+      <ToolRows className="mt-3" />
+
       <MultiLinkButton config={multiLink} surface="frenz" className="mt-3" />
 
       <LiveDownloads />
 
-      <HomeTools aiPromo={aiPromo} rotateUrls={rotateUrls} />
-
-      {/* the ad sits UNDER the Frenz AI and Wallpapers cards, as on the landing (owner, 2026-10-19) */}
+      {/* the ad sits where the Frenz AI and Wallpapers cards were (owner, 2026-10-19); they are rows above Batch download now */}
       <AdSurface zone="under_download" fullBleed className="mt-6" />
 
       <StorageRow items={items} />

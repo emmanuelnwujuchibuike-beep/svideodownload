@@ -1,5 +1,8 @@
 "use client";
 
+// the group layout no longer imports the stylesheet (lib/perf/critical-css.ts); an error screen here may be the first page
+import "../app.css";
+
 import { ErrorFallback } from "@/features/app-shell/error-fallback";
 
 /** Fallback for every signed-in app route that doesn't define its own

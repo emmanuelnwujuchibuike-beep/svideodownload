@@ -28,11 +28,12 @@ const MANIFEST = path.join(ROOT, ".next/app-build-manifest.json");
 describe.skipIf(!existsSync(MANIFEST))("the built sheets", () => {
   const pages = () => JSON.parse(readFileSync(MANIFEST, "utf8")).pages as Record<string, string[]>;
   const sheet = (key: string) => (pages()[key] ?? []).filter((f) => f.endsWith(".css")).map((f) => readFileSync(path.join(ROOT, ".next", f), "utf8")).join("");
+  // a section layout of each group — the group layouts import no sheet since 2026-11-01 (lib/perf/critical-css.ts)
   it("the app sheet carries the header's phone rule as !important", () => {
-    expect(sheet("/(app)/layout")).toMatch(/\.max-lg\\:\\!fixed\{position:fixed!important\}/);
+    expect(sheet("/(app)/home/layout")).toMatch(/\.max-lg\\:\\!fixed\{position:fixed!important\}/);
   });
   it("why it must: the entry sheet has .sticky and no max-lg rules, so it can outrank a plain one", () => {
-    const entry = sheet("/(marketing)/layout");
+    const entry = sheet("/(marketing)/pricing/layout");
     expect(entry).toMatch(/\.sticky\{position:sticky\}/);
     expect(entry).not.toMatch(/max-lg\\:/);
   });

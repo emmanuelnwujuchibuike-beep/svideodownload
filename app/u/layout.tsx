@@ -5,9 +5,12 @@ import { AppOverlays } from "@/features/app-shell/app-overlays";
 import { AppSidebar } from "@/features/app-shell/app-sidebar";
 import { AppTopbar } from "@/features/app-shell/app-topbar";
 import { MobileNav } from "@/features/app-shell/mobile-nav";
+import { CriticalStyles } from "@/features/perf/critical-styles";
+import { LateStylesheet } from "@/features/perf/late-stylesheet";
+import { CRITICAL_CSS as PROFILE_CSS } from "@/lib/perf/critical/profile";
 
-// this group's stylesheet — the root layout no longer imports one (see app/layout.tsx)
-import "../app.css";
+// No stylesheet import (2026-11-01): profile pages paint from CSS in their own HTML and load app/app.css after
+// hydration — lib/perf/critical-css.ts.
 
 /** App-only (lib/auth/app-only-paths.ts): never indexed. Pages without their own `robots` inherit this. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -26,6 +29,9 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default function ProfileSectionLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen">
+      {/* first paint from CSS in this HTML; the full sheet after hydration (lib/perf/critical-css.ts) */}
+      <CriticalStyles name="profile" css={PROFILE_CSS} />
+      <LateStylesheet sheet="app" />
       <AppSidebar handle={null} />
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Desktop top bar — mobile uses the page's own SiteHeader instead */}

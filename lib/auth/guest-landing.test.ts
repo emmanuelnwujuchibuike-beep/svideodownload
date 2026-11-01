@@ -13,7 +13,7 @@ describe("a signed-out visitor lands on the landing, never a login wall", () => 
   });
   it("middleware sends a cookie-less /downloads to / before the member-page login rule", () => {
     const mw = read("middleware.ts");
-    const home = mw.indexOf('if (path === "/downloads") return redirect(new URL("/", request.url));');
+    const home = mw.indexOf('if (path === "/downloads") return NextResponse.redirect(new URL("/", request.url));');
     expect(home).toBeGreaterThan(0);
     expect(home).toBeLessThan(mw.indexOf("if (needsGuard || appOnly || guestMustLogin(path)) {"));
   });

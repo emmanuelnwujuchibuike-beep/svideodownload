@@ -9,7 +9,6 @@ import { CORS_HEADERS } from "@/lib/api/cors";
 import { SUPABASE_COOKIE_OPTIONS } from "@/lib/supabase/cookie-options";
 import { isLinkPreviewBot } from "@/lib/seo/link-preview-bots";
 import { profileRoute } from "@/lib/social/profile-url";
-import { bareRscTarget, isRscRequest, NO_STORE, rscSafeLocation, withoutRscParam } from "@/lib/http/rsc-redirect";
 import { KEEP_MARKER, sessionCookiesToKeep, sessionIsComfortablyFresh } from "@/lib/supabase/session-cookie";
 
 /**
@@ -19,8 +18,7 @@ import { KEEP_MARKER, sessionCookiesToKeep, sessionIsComfortablyFresh } from "@/
  * (lib/auth/safe-next.ts refuses anything over 512 characters and would fall back to /home).
  */
 function signInNext(url: URL): string {
-  // never Next's internal `_rsc` (lib/http/rsc-redirect.ts): after signing in it would load a real page at the RSC payload's address
-  const asked = withoutRscParam(`${url.pathname}${url.search}`);
+  const asked = `${url.pathname}${url.search}`;
   return asked.length <= 512 ? asked : url.pathname;
 }
 
@@ -34,25 +32,6 @@ export async function middleware(request: NextRequest) {
   if (request.nextUrl.pathname === "/api/health") return NextResponse.next();
 
   /*
-    🔴 The raw-RSC-text page (owner, 2026-11-01 — lib/http/rsc-redirect.ts). Every redirect below goes through
-    `redirect`: answering an RSC fetch, its Location keeps the request's `_rsc`, so the request the browser follows
-    (still carrying `RSC: 1`) is never made at a bare page address that a cache ignoring Vary would file as the page.
-    An RSC request that reaches a bare address anyway (another redirect, a bot) is sent to the same address with `_rsc`
-    before anything renders. Both are private, no-store.
-  */
-  const redirect = (to: URL, status?: number) => {
-    const res = NextResponse.redirect(rscSafeLocation(to, request.nextUrl, request.headers), status);
-    if (isRscRequest(request.headers)) res.headers.set("Cache-Control", NO_STORE);
-    return res;
-  };
-  const bareRsc = bareRscTarget(request.nextUrl, request.method, request.headers);
-  if (bareRsc) {
-    const res = NextResponse.redirect(bareRsc, 307);
-    res.headers.set("Cache-Control", NO_STORE);
-    return res;
-  }
-
-  /*
     ── PROFILES AT /:handle (owner, 2026-10-17) ─────────────────────────────
     `/chris` is served by app/u/[handle] through a REWRITE (the address bar keeps
     /chris); old `/u/chris` links get a permanent redirect with the query kept.
@@ -62,7 +41,7 @@ export async function middleware(request: NextRequest) {
     See lib/social/profile-url.ts.
   */
   const profile = profileRoute(request.nextUrl.pathname, request.nextUrl.search);
-  if (profile?.kind === "redirect") return redirect(new URL(profile.to, request.url), 308);
+  if (profile?.kind === "redirect") return NextResponse.redirect(new URL(profile.to, request.url), 308);
   const rewriteTo = profile?.kind === "rewrite" ? new URL(profile.to, request.url) : null;
   const proceed = (init?: Parameters<typeof NextResponse.next>[0]) => (rewriteTo ? NextResponse.rewrite(rewriteTo, init) : NextResponse.next(init));
   const path = rewriteTo ? rewriteTo.pathname : request.nextUrl.pathname;
@@ -174,7 +153,7 @@ export async function middleware(request: NextRequest) {
     path === "/" &&
     !request.nextUrl.searchParams.has("url") &&
     !request.nextUrl.searchParams.has("text");
-  const toHome = () => redirect(new URL("/downloads", request.url));
+  const toHome = () => NextResponse.redirect(new URL("/downloads", request.url));
   /*
     Signed in until the browser is cleared (owner, 2026-10-29): once a day, the session cookies go back out from the
     SERVER with their full 400 days — Safari caps the ones auth-js writes from the page at 7 days. Headers only: no
@@ -200,7 +179,7 @@ export async function middleware(request: NextRequest) {
     // See lib/auth/guest-login-paths.ts (and why it is NOT `needsGuard`).
     // owner, 2026-10-28: a guest asking for the member Home (/downloads — an old link, a bookmark, a nav tap) gets the
     // landing, which IS the downloader for guests — never a login wall in front of a free download
-    if (path === "/downloads") return redirect(new URL("/", request.url));
+    if (path === "/downloads") return NextResponse.redirect(new URL("/", request.url));
     // owner, 2026-10-31: a guest's Friends is the locked, empty hub — served from the static build (app/(app)/guest/
     // friends), not a per-request render; the address stays /friends
     if (path === "/friends") return NextResponse.rewrite(new URL("/guest/friends", request.url), { request });
@@ -222,7 +201,7 @@ export async function middleware(request: NextRequest) {
       }
       const redirectUrl = new URL("/login", request.url);
       redirectUrl.searchParams.set("next", signInNext(request.nextUrl));
-      return redirect(redirectUrl);
+      return NextResponse.redirect(redirectUrl);
     }
     return proceed({ request });
   }
@@ -309,7 +288,7 @@ export async function middleware(request: NextRequest) {
     // the middleware gate shouldn't silently disappear on a slow network);
     // everything else passes through and self-guards.
     if (path.startsWith("/admin") && !isAdminPublic) {
-      return redirect(new URL("/admin/login", request.url));
+      return NextResponse.redirect(new URL("/admin/login", request.url));
     }
     return response;
   }
@@ -333,7 +312,7 @@ export async function middleware(request: NextRequest) {
       "next",
       isProtectedAdmin ? (pathname.startsWith("/admin/unlock/") ? pathname + request.nextUrl.search : pathname) : signInNext(request.nextUrl),
     );
-    return redirect(redirectUrl);
+    return NextResponse.redirect(redirectUrl);
   }
 
   // Stale-token path: the session just refreshed above, so `user` is verified.
@@ -364,7 +343,7 @@ export async function middleware(request: NextRequest) {
       .eq("id", user.id)
       .single();
     if (!isAdmin(profile?.role, user.email)) {
-      return redirect(new URL("/", request.url));
+      return NextResponse.redirect(new URL("/", request.url));
     }
   }
 

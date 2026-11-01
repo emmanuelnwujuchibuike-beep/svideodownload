@@ -7,13 +7,17 @@ governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 ## 0 · Latest delta (2026-11-01 — uncommitted: the pre-commit build was stopped for low memory; build, budget-test, commit, then push only when the owner says)
 
 - **"The site opened as raw code" (owner screenshot 2026-11-01: `1:"$Sreact.fragment"`, `:HL[...]`):** that is Next's
-  RSC payload (`text/x-component`) shown as the page. Measured: Cloudflare caches pages by URL and ignores
-  `Vary: rsc`; when our middleware redirected an RSC fetch (guest /downloads → /, app pages → /login, /u/x → /x) the
-  browser followed it WITH `RSC: 1` but WITHOUT `_rsc`, i.e. it fetched the payload at the bare page address; and the
-  sign-in `next` copied `_rsc` into real page URLs. Fixed in `lib/http/rsc-redirect.ts` + `middleware.ts` (every
-  redirect keeps `_rsc`, a bare RSC request is re-keyed before render, both `private, no-store`, `next` never carries
-  `_rsc`) and in the worker (`public/sw/strategies.js`: a navigation answered with `text/x-component` is re-fetched,
-  never cached; v31 kept, rev line in sw.js). **Owner (Cloudflare):** add a Cache Rule "Bypass cache" when
+  RSC payload (`text/x-component`) shown as the page. Cloudflare caches pages by URL and ignores `Vary: rsc`.
+  ⚠ A middleware-level guard was tried (a8de374) and REVERTED: Next strips the `RSC` header and the `_rsc` query from
+  the request BEFORE middleware (server/web/adapter.js, FLIGHT_HEADERS + stripInternalSearchParams), so middleware can
+  never tell a payload fetch from a page load — and a guard keyed on anything else would loop. What protects: the
+  worker (`public/sw/strategies.js`: a navigation answered with `text/x-component` is re-fetched, never cached; v31
+  kept, rev line in sw.js) and the edge-header fix below. **The main trigger, caught live the same day:** the 2026-10-31 edge
+  header (`Cloudflare-CDN-Cache-Control`, lib/perf/edge-cache.ts) went on EVERY request to `/` and the downloader
+  pages — RSC payload fetches included — so when Cloudflare's 5-minute copy went stale and the next request was a
+  payload fetch, Cloudflare refreshed the PAGE with the payload (`/` → `text/x-component`, `cf-cache-status: HIT`,
+  `x-matched-path: /index.rsc`; Vercel itself served HTML). Now the header is sent only when the request has no `rsc`
+  header and no `_rsc` query (`EDGE_CACHE_MISSING`, tested with Next's own `matchHas`). **Owner (Cloudflare):** add a Cache Rule "Bypass cache" when
   `any(http.request.headers["rsc"][*] == "1")` or the query contains `_rsc`, and set Browser Cache TTL → "Respect
   Existing Headers" — then no cache in front of the site can file a payload as a page.
 - **Exclusive affiliate programme (migrations 0317 → 0318, apply by hand AFTER 0316):** owner spec + decisions D1–D7 (2026-11-01). Separate from the AI affiliate programme (nothing in it

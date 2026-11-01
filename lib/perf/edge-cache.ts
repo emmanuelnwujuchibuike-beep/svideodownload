@@ -18,5 +18,20 @@
  */
 export const EDGE_CACHE_HEADER = { key: "Cloudflare-CDN-Cache-Control", value: "max-age=300, stale-while-revalidate=86400" } as const;
 
+/**
+ * 🔴 ONLY FOR THE PAGE ITSELF, NEVER ITS RSC PAYLOAD (owner, 2026-11-01: "a cache error when I enter the website
+ * sometimes" — the screenshot was raw `1:"$Sreact.fragment"` text). A `headers()` source matches the PATH, so this header
+ * also went on every client-side navigation's RSC fetch of `/` (`?_rsc=…`, `RSC: 1`) and on an RSC request that reached
+ * `/` with no `_rsc` (a followed redirect). Cloudflare ignores `Vary: rsc`: whenever its copy went stale and the next
+ * request was such a payload fetch, it refreshed the PAGE's copy with the payload and served that to every visitor for
+ * up to five minutes. Measured on production 2026-11-01: `/` → `text/x-component`, `cf-cache-status: HIT`,
+ * `x-matched-path: /index.rsc`, while Vercel itself served the HTML. So the header is sent only when the request has
+ * no `rsc` header and no `_rsc` query — payload responses keep `max-age=0`, which Cloudflare does not store.
+ */
+export const EDGE_CACHE_MISSING = [
+  { type: "header", key: "rsc" },
+  { type: "query", key: "_rsc" },
+] as const;
+
 /** The landing and every downloader page (`<platform>-<video|reels|story>-downloader`, lib/seo/seo-pages.ts). */
 export const EDGE_CACHED_SOURCES = ["/", "/:page([a-z0-9-]+-downloader)"] as const;

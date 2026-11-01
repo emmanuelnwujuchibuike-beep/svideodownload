@@ -124,7 +124,7 @@ export interface RewardsConfig {
    * 0227 (owner brief 2026-10-11): SUB — paid subscriptions in money, never AI credits.
    * The subscriber pays the creator's price plus `purchaseFeePercent`; a SUB
    * withdrawal pays out less `withdrawalFeePercent`. Owner: SUB money from a
-   * verified Paystack payment is withdrawable at once (`holdDays` 0), paid straight
+   * verified payment is withdrawable after 24 working hours (`holdWorkingHours`, 0316; it was at once before 2026-11-01), paid straight
    * through Paystack (`autoPayout`), without the reward qualification
    * (`requireQualification` false) — each one an admin switch.
    */
@@ -165,6 +165,12 @@ export interface SubConfig {
   minWithdrawalCents: number;
   /** days a verified payment stays pending before it can be withdrawn (0 = at once) */
   holdDays: number;
+  /**
+   * 0316 (owner, 2026-11-01: "available for withdrawal after 24 working hours"): a new payment is also held this many
+   * hours counted on working days (Mon-Fri, Lagos time) before it can be withdrawn. 0 = no working-hours hold. Read by
+   * the database trigger when the payment settles (sub_purchase_working_hours_hold); the later of the two holds wins.
+   */
+  holdWorkingHours: number;
   /** days of access one payment buys */
   periodDays: number;
   /** pay SUB withdrawals through Paystack the moment they are requested */
@@ -226,7 +232,7 @@ export function normalizeFlatFees(raw: unknown): WithdrawalFlatFees {
   };
 }
 
-export const SUB_DEFAULTS: SubConfig = { purchasesEnabled: true, withdrawalsEnabled: true, purchaseFeePercent: 10, withdrawalFeePercent: 10, minPriceCents: 100, maxPriceCents: 100_000, minWithdrawalCents: 500, holdDays: 0, periodDays: 30, autoPayout: true, requireQualification: false, watermark: true, flatFees: FLAT_FEE_DEFAULTS, payoutProvider: "flutterwave", autoPayoutMaxCents: 50_000, autoPayoutDailyMaxCents: 100_000, newAccountHoldHours: 24 };
+export const SUB_DEFAULTS: SubConfig = { purchasesEnabled: true, withdrawalsEnabled: true, purchaseFeePercent: 10, withdrawalFeePercent: 10, minPriceCents: 100, maxPriceCents: 100_000, minWithdrawalCents: 500, holdDays: 0, holdWorkingHours: 24, periodDays: 30, autoPayout: true, requireQualification: false, watermark: true, flatFees: FLAT_FEE_DEFAULTS, payoutProvider: "flutterwave", autoPayoutMaxCents: 50_000, autoPayoutDailyMaxCents: 100_000, newAccountHoldHours: 24 };
 
 export function normalizeSubConfig(raw: unknown): SubConfig {
   const d = SUB_DEFAULTS;
@@ -242,6 +248,7 @@ export function normalizeSubConfig(raw: unknown): SubConfig {
     maxPriceCents: Math.max(minPriceCents, int(r.maxPriceCents, d.maxPriceCents, 1, 100_000_000)),
     minWithdrawalCents: int(r.minWithdrawalCents, d.minWithdrawalCents, 1, 100_000_000),
     holdDays: int(r.holdDays, d.holdDays, 0, 90),
+    holdWorkingHours: int(r.holdWorkingHours, d.holdWorkingHours, 0, 720),
     periodDays: int(r.periodDays, d.periodDays, 1, 366),
     autoPayout: bool(r.autoPayout, d.autoPayout),
     requireQualification: bool(r.requireQualification, d.requireQualification),

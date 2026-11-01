@@ -6,6 +6,11 @@ governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
 ## 0 · Latest delta (2026-11-01 — uncommitted: the pre-commit build was stopped for low memory; build, budget-test, commit, then push only when the owner says)
 
+- **Exclusive earnings held 24 WORKING hours (migration 0316, apply by hand):** a new payment clears Mon–Fri, Lagos
+  time (Fri 15:00 → Mon 15:00); Admin → Exclusive "Hold before withdrawable (working hours)", default 24, 0 = at once.
+  Amounts unchanged. Until 0316 runs, payments stay withdrawable at once. Harness: `supabase/tests/0316_sub_working_hours.pglite.mjs`.
+- **Exclusive upload "stuck" fix:** a piece with no progress for 45 s is resent (5 retries, then a real error); all
+  videos share 4 streams; big videos are no longer copied into memory at pick (`features/sub/sub-upload.ts`).
 - **Story settings (migration 0313, apply by hand on Supabase):** per-story audience (everyone / close friends =
   the author's favourite friends, green ring), "Hide story from", a replies rule (everyone / people you follow / off),
   default resharing. Settings → Stories (`/account/stories`), composer "Close friends" button, enforced in

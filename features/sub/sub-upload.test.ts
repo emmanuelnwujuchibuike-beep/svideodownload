@@ -8,15 +8,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const puts: { url: string; size: number }[] = [];
 let failOnce = new Set<string>();
+let failAlways = new Set<string>();
+// a piece whose connection hangs: no progress, no error — it ends only when it is aborted
+let hangOnce = new Set<string>();
+// every piece takes this long (fake time) when set, so pieces overlap and the lanes can be counted
+let pieceMs = 0;
+let inFlight = 0;
+let maxInFlight = 0;
 vi.mock("@/lib/storage/client-upload", async (orig) => {
   const real = await orig<typeof import("@/lib/storage/client-upload")>();
   return {
     ...real,
-    putSigned: vi.fn(async (url: string, data: Blob, _h: Record<string, string>, opts: { onProgress?: (f: number) => void } = {}) => {
-      if (failOnce.has(url)) {
+    putSigned: vi.fn(async (url: string, data: Blob, _h: Record<string, string>, opts: { onProgress?: (f: number) => void; signal?: AbortSignal } = {}) => {
+      if (failOnce.has(url) || failAlways.has(url)) {
         failOnce.delete(url);
         throw new real.UploadError("The upload was interrupted.", "put", 0, "NetworkError");
       }
+      if (hangOnce.has(url)) {
+        hangOnce.delete(url);
+        await new Promise((_, reject) => opts.signal?.addEventListener("abort", () => reject(new real.UploadError("Upload cancelled.", "put", 0, "AbortError"))));
+      }
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      if (pieceMs) await new Promise((r) => setTimeout(r, pieceMs));
+      inFlight--;
       puts.push({ url, size: data.size });
       opts.onProgress?.(1);
     }),
@@ -28,6 +43,11 @@ beforeEach(() => {
   puts.length = 0;
   calls.length = 0;
   failOnce = new Set();
+  hangOnce = new Set();
+  failAlways = new Set();
+  pieceMs = 0;
+  inFlight = 0;
+  maxInFlight = 0;
   vi.useFakeTimers();
   vi.stubGlobal("window", { setTimeout: (f: () => void, ms: number) => setTimeout(f, ms), clearTimeout, addEventListener: () => {}, removeEventListener: () => {} });
   vi.stubGlobal("navigator", { onLine: true });
@@ -87,6 +107,38 @@ describe("an exclusive original goes up fast", () => {
     await originalUpload(f, "video");
     expect(calls.filter((c) => c.action === "start")).toHaveLength(1);
     expect(puts).toHaveLength(4);
+  });
+
+  it("a piece whose connection hangs is cut off and sent again — the upload never waits forever (owner: 'just stuck')", async () => {
+    const { originalUpload, PART_STALL_MS } = await import("./sub-upload");
+    hangOnce = new Set(["https://r2/part2"]);
+    let key: string | null = null;
+    void originalUpload(bigFile(64), "video").then((k) => (key = k));
+    await vi.advanceTimersByTimeAsync(PART_STALL_MS - 1000);
+    expect(key).toBeNull(); // still waiting on the hung piece
+    await vi.advanceTimersByTimeAsync(5000); // the watchdog fires, the pause passes, the piece is resent
+    expect(key).toBe("sub/me/big.mp4");
+    expect(puts.filter((p) => p.url === "https://r2/part2")).toHaveLength(1);
+  });
+
+  it("two big videos share four connections, never eight (teeth: per-file lanes would open 8)", async () => {
+    const { originalUpload, LANES } = await import("./sub-upload");
+    pieceMs = 1000;
+    const both = Promise.all([originalUpload(bigFile(128, "a.mp4"), "video"), originalUpload(bigFile(128, "b.mp4"), "video")]);
+    await vi.runAllTimersAsync();
+    await both;
+    expect(puts).toHaveLength(16);
+    expect(maxInFlight).toBe(LANES);
+  });
+
+  it("a piece that keeps failing ends in an error, not a frozen bar", async () => {
+    const { originalUpload } = await import("./sub-upload");
+    failAlways = new Set(["https://r2/part1"]);
+    const done = originalUpload(bigFile(64), "video").then(() => "ok", (e: Error) => e.message);
+    await vi.runAllTimersAsync();
+    expect(await done).toMatch(/interrupted/);
+    expect(calls.some((c) => c.action === "abort")).toBe(true);
+    expect(calls.some((c) => c.action === "complete")).toBe(false);
   });
 
   it("a small file is still one request", async () => {

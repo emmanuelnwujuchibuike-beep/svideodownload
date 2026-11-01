@@ -85,10 +85,12 @@ export interface PeriodSummary {
 
 export interface Overview {
   balances: Balances;
+  /** when the earliest Clearing payment becomes withdrawable (0316: 24 working hours after it is paid); null when none */
+  nextClearAt: string | null;
   activeSubscribers: number;
   ending: number;
   posts: { published: number; locked: number; hidden: number };
-  withdrawal: { enabled: boolean; minCents: number; feePercent: number; flatFees: WithdrawalFlatFees; openRequest: boolean; reason: string | null };
+  withdrawal: { enabled: boolean; minCents: number; feePercent: number; flatFees: WithdrawalFlatFees; openRequest: boolean; reason: string | null; holdWorkingHours: number };
   period: PeriodSummary | null;
   /** step 21 (0265): visits to the creator's profile in the period; null when they can't be read */
   profileVisits: number | null;
@@ -166,10 +168,11 @@ export async function earningsOverview(creatorId: string, days: Period = 30, now
   ]);
   // step 21: the period before (the summary counts up to now, so the earlier window = twice the period minus this one),
   // profile visits and the top exclusive posts (0265) — each fails open to null, never to a wrong number
-  const [doubleR, visits, topPosts] = await Promise.all([
+  const [doubleR, visits, topPosts, clearR] = await Promise.all([
     days === 0 ? Promise.resolve(null) : db.rpc("sub_creator_summary", { p_creator: creatorId, p_since: periodStart((days * 2) as Period, now) }),
     profileVisitsSince(creatorId, since).catch(() => null),
     topSubPostsSince(creatorId, since).catch(() => null),
+    db.from("sub_purchases").select("available_at").eq("creator_id", creatorId).eq("status", "paid").is("released_at", null).order("available_at", { ascending: true }).limit(1).maybeSingle(),
   ]);
   const previousEarnedCents = !doubleR || doubleR.error || sumR.error ? null : Math.max(0, num((doubleR.data as Row | null)?.earned_cents) - num((sumR.data as Row | null)?.earned_cents));
   if (balR.error) return fail("Couldn't load your earnings.", 503);
@@ -184,11 +187,12 @@ export async function earningsOverview(creatorId: string, days: Period = 30, now
   return {
     ok: true,
     balances,
+    nextClearAt: clearR.error ? null : (((clearR.data as Row | null)?.available_at as string | undefined) ?? null),
     activeSubscribers: activeR.error ? 0 : (activeR.count ?? 0),
     // paid up but cancelled for the current period (0250) — counted in the database (0252), 0 before it runs
     ending: sumR.error ? 0 : num((sumR.data as Row | null)?.ending_now),
     posts: { published, locked: Math.max(0, published - hidden), hidden },
-    withdrawal: { enabled: cfg.withdrawalsEnabled, minCents: cfg.minWithdrawalCents, feePercent: cfg.withdrawalFeePercent, flatFees: cfg.flatFees, openRequest, reason },
+    withdrawal: { enabled: cfg.withdrawalsEnabled, minCents: cfg.minWithdrawalCents, feePercent: cfg.withdrawalFeePercent, flatFees: cfg.flatFees, openRequest, reason, holdWorkingHours: cfg.holdWorkingHours },
     period: analyticsReady ? toSummary(days, since, (sumR.data ?? {}) as Row, (dayR.data ?? []) as Row[], previousEarnedCents) : null,
     analyticsReady,
     profileVisits: visits,

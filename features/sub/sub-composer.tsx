@@ -1,6 +1,6 @@
 "use client";
 
-import { beginOriginalUpload, originalUpload } from "@/features/sub/sub-upload";
+import { beginOriginalUpload, MULTIPART_FROM, originalUpload } from "@/features/sub/sub-upload";
 import dynamic from "next/dynamic";
 import { ArrowLeft, Camera, EyeOff, Images, Loader2, Lock, X } from "lucide-react";
 import { useRef, useState } from "react";
@@ -88,14 +88,16 @@ export function SubComposer({ onClose, onPosted }: { onClose: () => void; onPost
 
   // owner, 2026-11-01 ("I can't post videos anywhere"): a picked VIDEO is copied into the page's memory before the input
   // is reset — iOS may delete its temporary copy of a library video, and the upload then failed with "Load failed"
+  // A video big enough to go in pieces is NOT copied: its upload starts reading it at once, and a copy of up to 150 MB
+  // per video held a phone's memory and made the pick itself slow (owner, 2026-11-01: "if I mark from gallery it doesn't
+  // click unless I wait for 30 seconds"). Each pick shows as soon as it is ready, not after the whole batch.
   const add = async (files: FileList | null) => {
     if (!files) return;
-    const next: Picked[] = [];
     for (const picked of Array.from(files).slice(0, 10 - items.length)) {
       const kind = picked.type.startsWith("video/") ? "video" : picked.type.startsWith("image/") ? "image" : null;
       if (!kind) continue;
       let f = picked;
-      if (kind === "video") {
+      if (kind === "video" && picked.size < MULTIPART_FROM) {
         try {
           f = await holdPickedFile(picked);
         } catch (e) {
@@ -104,11 +106,11 @@ export function SubComposer({ onClose, onPosted }: { onClose: () => void; onPost
           continue;
         }
       }
+      const item: Picked = { file: f, kind, preview: URL.createObjectURL(f), ...(await dims(f)) };
+      setItems((x) => [...x, item]);
       // it starts going up NOW, while the caption is written (features/sub/sub-upload.ts) — Post reuses this upload
       beginOriginalUpload(f, kind);
-      next.push({ file: f, kind, preview: URL.createObjectURL(f), ...(await dims(f)) });
     }
-    setItems((x) => [...x, ...next]);
   };
 
   const post = async () => {

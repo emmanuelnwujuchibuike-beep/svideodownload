@@ -18,10 +18,19 @@ import { putSigned, UploadError } from "@/lib/storage/client-upload";
 
 /** From this size a video goes in pieces. */
 export const MULTIPART_FROM = 48 * 1024 * 1024;
-/** Pieces in flight at once — several connections fill a phone's uplink better than one. */
+/**
+ * Pieces in flight at once ACROSS EVERY FILE being sent — several connections fill a phone's uplink better than one, but
+ * two big videos share these four instead of opening eight (owner, 2026-11-01: "now is just stuck").
+ */
 export const LANES = 4;
 /** A piece's own retries: these pauses, and while offline it waits for the connection first. */
-const PART_RETRY_PAUSES_MS = [1000, 3000, 8000] as const;
+const PART_RETRY_PAUSES_MS = [1000, 3000, 8000, 15000, 30000] as const;
+/**
+ * A piece that has reported no progress for this long is cut off and sent again. A connection that hangs (the phone
+ * changed network, or the app was in the background) never fires an error, so without this the bar waited forever —
+ * production 2026-11-01: two uploads stopped part-way and never finished.
+ */
+export const PART_STALL_MS = 45_000;
 
 type Kind = "image" | "video";
 interface Handle {
@@ -104,6 +113,56 @@ const multipart = (body: Record<string, unknown>): Promise<MultipartAnswer> =>
     .then((r) => r.json() as Promise<MultipartAnswer>)
     .catch((): MultipartAnswer => ({ ok: false, error: "Couldn't reach Frenzsave. Check your connection and try again." }));
 
+// the shared lanes: a piece waits for a free one, first come first served
+let free = LANES;
+const queue: (() => void)[] = [];
+function lane(): Promise<() => void> {
+  const take = () => {
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      const next = queue.shift();
+      if (next) next();
+      else free++;
+    };
+  };
+  if (free > 0) {
+    free--;
+    return Promise.resolve(take());
+  }
+  return new Promise((resolve) => queue.push(() => resolve(take())));
+}
+
+/** One piece, abandoned when it stops moving for PART_STALL_MS (the retry loop then sends it again). */
+async function sendPiece(url: string, piece: Blob, onFraction: (f: number) => void): Promise<void> {
+  const ctl = new AbortController();
+  let stalled = false;
+  let timer = 0;
+  const arm = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      stalled = true;
+      ctl.abort();
+    }, PART_STALL_MS);
+  };
+  arm();
+  try {
+    await putSigned(url, piece, {}, {
+      signal: ctl.signal,
+      onProgress: (f) => {
+        arm();
+        onFraction(f);
+      },
+    });
+  } catch (e) {
+    if (stalled) throw new UploadError("The upload stopped moving. Check your connection and try again.", "put", 0, "Stalled");
+    throw e;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 async function inPieces(file: File, onProgress: (p: number) => void): Promise<string> {
   const s = await multipart({ action: "start", ext: extOf(file), size: file.size, contentType: file.type || "video/mp4" });
   if (!s.ok || !s.key || !s.uploadId || !s.partBytes || !s.parts?.length) throw new Error(s.error ?? "Couldn't start the upload.");
@@ -112,34 +171,37 @@ async function inPieces(file: File, onProgress: (p: number) => void): Promise<st
   const show = () => onProgress(Math.min(0.99, sent.reduce((a, b) => a + b, 0) / file.size));
   let next = 0;
   let failed: unknown = null;
-  const lane = async () => {
+  const worker = async () => {
     while (!failed && next < parts.length) {
       const i = next++;
       const piece = file.slice(i * partBytes, Math.min(file.size, (i + 1) * partBytes));
       for (let attempt = 0; ; attempt++) {
+        const release = await lane();
         try {
-          await putSigned(parts[i]!, piece, {}, {
-            onProgress: (f) => {
-              sent[i] = f * piece.size;
-              show();
-            },
+          await sendPiece(parts[i]!, piece, (f) => {
+            sent[i] = f * piece.size;
+            show();
           });
           sent[i] = piece.size;
           show();
           break;
         } catch (e) {
           sent[i] = 0;
-          if (attempt >= PART_RETRY_PAUSES_MS.length) {
-            failed = e;
+          show();
+          if (failed || attempt >= PART_RETRY_PAUSES_MS.length) {
+            failed ??= e;
             throw e;
           }
-          await pause(PART_RETRY_PAUSES_MS[attempt]!);
+        } finally {
+          release();
         }
+        // the pause is taken OFF the lane, so another piece (or another file) uses the connection meanwhile
+        await pause(PART_RETRY_PAUSES_MS[attempt]!);
       }
     }
   };
   try {
-    await Promise.all(Array.from({ length: Math.min(LANES, parts.length) }, lane));
+    await Promise.all(Array.from({ length: Math.min(LANES, parts.length) }, worker));
   } catch (e) {
     void multipart({ action: "abort", key, uploadId });
     throw e;

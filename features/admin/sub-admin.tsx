@@ -93,6 +93,7 @@ export function SubAdmin({ settings }: { settings: LandingSettings }) {
     feeMidFrom: (c.flatFees.midFromCents / 100).toFixed(2),
     feeOverAbove: (c.flatFees.overAboveCents / 100).toFixed(2),
     holdDays: String(c.holdDays),
+    holdWorkingHours: String(c.holdWorkingHours),
     periodDays: String(c.periodDays),
     payoutProvider: c.payoutProvider,
     autoMax: (c.autoPayoutMaxCents / 100).toFixed(2),
@@ -147,6 +148,7 @@ export function SubAdmin({ settings }: { settings: LandingSettings }) {
         overAboveCents: cents(f.feeOverAbove, c.flatFees.overAboveCents),
       },
       holdDays: int(f.holdDays, c.holdDays, 0, 90),
+      holdWorkingHours: int(f.holdWorkingHours, c.holdWorkingHours, 0, 720),
       periodDays: int(f.periodDays, c.periodDays, 1, 366),
       payoutProvider: f.payoutProvider,
       autoPayoutMaxCents: cents(f.autoMax, c.autoPayoutMaxCents),
@@ -214,6 +216,7 @@ export function SubAdmin({ settings }: { settings: LandingSettings }) {
         <label className="text-xs text-muted-foreground">Second limit ($)<input inputMode="decimal" value={f.feeOverAbove} onChange={(e) => setF({ ...f, feeOverAbove: e.target.value })} className={cn(input, "mt-1 block")} /></label>
         <label className="text-xs text-muted-foreground">Flat fee above the second limit ($)<input inputMode="decimal" value={f.feeOver} onChange={(e) => setF({ ...f, feeOver: e.target.value })} className={cn(input, "mt-1 block")} /></label>
         <label className="text-xs text-muted-foreground">Hold before withdrawable (days)<input inputMode="numeric" value={f.holdDays} onChange={(e) => setF({ ...f, holdDays: e.target.value })} className={cn(input, "mt-1 block")} /></label>
+        <label className="text-xs text-muted-foreground">Hold before withdrawable (working hours, Mon–Fri)<input inputMode="numeric" value={f.holdWorkingHours} onChange={(e) => setF({ ...f, holdWorkingHours: e.target.value })} className={cn(input, "mt-1 block")} /></label>
         <label className="text-xs text-muted-foreground">Access per payment (days)<input inputMode="numeric" value={f.periodDays} onChange={(e) => setF({ ...f, periodDays: e.target.value })} className={cn(input, "mt-1 block")} /></label>
         {/* one clean path per withdrawal (owner, 2026-10-29): Flutterwave only by default; a backup only if picked */}
         <label className="text-xs text-muted-foreground">Payout provider — Exclusive and AI-credit withdrawals (Nigerian banks)

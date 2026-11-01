@@ -147,7 +147,8 @@ export function EarningsDashboard({ initial, initialLedger }: { initial: Overvie
         </h2>
         <dl className="m-0 divide-y divide-frenz-line overflow-hidden rounded-[20px] border border-frenz-line bg-frenz-card shadow-frenz-card">
           <MoneyRow label="Earned all time" note="Every subscription so far" value={usd(b.lifetimeCents)} />
-          <MoneyRow label="Clearing" note="Not yet available" value={usd(b.pendingCents)} />
+          {/* 0316: a payment clears 24 working hours (Mon–Fri) after it is paid */}
+          <MoneyRow label="Clearing" note={b.pendingCents > 0 && o.nextClearAt ? `Next available ${clearsAt(o.nextClearAt)}` : o.withdrawal.holdWorkingHours > 0 ? `Available ${o.withdrawal.holdWorkingHours} working hours after payment` : "Not yet available"} value={usd(b.pendingCents)} />
           <MoneyRow label="Withdrawn" note="Paid to your bank" value={usd(b.withdrawnCents)} />
           <MoneyRow label="Available to withdraw" note={`${o.withdrawal.feePercent}% fee applies when you withdraw`} value={usd(b.availableCents)} strong />
         </dl>
@@ -318,6 +319,8 @@ function Kpi({ label, value, note }: { label: string; value: string; note: strin
     </div>
   );
 }
+
+const clearsAt = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
 
 function MoneyRow({ label, note, value, strong = false }: { label: string; note: string; value: string; strong?: boolean }) {
   return (

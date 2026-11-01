@@ -507,6 +507,7 @@ const schema = z.object({
           maxPriceCents: z.number().int().min(1).max(100_000_000).optional(),
           minWithdrawalCents: z.number().int().min(1).max(100_000_000).optional(),
           holdDays: z.number().int().min(0).max(90).optional(),
+          holdWorkingHours: z.number().int().min(0).max(720).optional(),
           periodDays: z.number().int().min(1).max(366).optional(),
           autoPayout: z.boolean().optional(),
           // the payout rail (one clean path, 2026-10-29 — lib/rewards/payout-rail.ts) and the instant-payout fraud gates

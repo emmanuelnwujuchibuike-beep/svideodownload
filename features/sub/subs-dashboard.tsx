@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgePercent, BarChart3, Bell, Check, ChevronLeft, CirclePause, Loader2, Megaphone, Tag, Wallet } from "lucide-react";
+import { BadgePercent, BarChart3, Bell, Check, ChevronLeft, CirclePause, Handshake, Loader2, Megaphone, Tag, Wallet } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -134,6 +134,15 @@ export function SubsDashboard({ creatorId, handle, settings: initial, bounds }: 
           <BarChart3 className="h-[18px] w-[18px]" />
         </span>
         <span className="flex-1 text-[15px] font-bold">Earnings &amp; analytics</span>
+        <ChevronRightIcon size={15} strokeWidth={2.4} className="shrink-0 text-frenz-muted" />
+      </Link>
+
+      {/* 0317/0318: let approved affiliates promote this Exclusive (the switch is on the programme page) */}
+      <Link href="/exclusive/affiliate" prefetch={false} className="mt-3 flex min-h-[56px] items-center gap-3 rounded-[20px] border border-frenz-line bg-frenz-card px-3.5 text-frenz-ink no-underline shadow-frenz-card">
+        <span aria-hidden className="frenz-icon-glass text-frenz-violet flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]">
+          <Handshake className="h-[18px] w-[18px]" />
+        </span>
+        <span className="flex-1 text-[15px] font-bold">Affiliate programme</span>
         <ChevronRightIcon size={15} strokeWidth={2.4} className="shrink-0 text-frenz-muted" />
       </Link>
 

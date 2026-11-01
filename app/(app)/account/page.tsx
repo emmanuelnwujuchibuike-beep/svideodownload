@@ -27,6 +27,7 @@ import {
   UserCog,
   Users,
   LayoutDashboard,
+  Handshake,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -232,6 +233,8 @@ export default async function AccountPage() {
         { href: "/account/plan", Icon: Crown, title: "Plan", sub: `${planLabel} plan · billing`, tint: "amber" },
         { href: "/exclusive/favourites", Icon: Star, title: "Favourite creators", sub: "Creators you keep one tap away", tint: "amber" },
         { href: "/account/subscriptions", Icon: CreditCard, title: "Subscriptions", sub: "Creators you subscribe to, access dates & receipts", tint: "violet" },
+        // 0317/0318: the Exclusive affiliate programme — apply, links, commissions (separate from the AI affiliate programme)
+        { href: "/exclusive/affiliate", Icon: Handshake, title: "Affiliate programme", sub: "Share Exclusive creators, earn on new subscribers", tint: "emerald" },
         { href: "/account/developer", Icon: Code2, title: "Developer", sub: "API keys & usage", tint: "slate" },
       ],
     },

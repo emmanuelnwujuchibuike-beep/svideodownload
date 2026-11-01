@@ -134,6 +134,14 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     blurb: "Offers on the result page and the curated tool sections.",
   },
   {
+    // 0317/0318 (owner, 2026-11-01): affiliates earn on Exclusive subscriptions — separate from the AI affiliates in Rewards
+    id: "exclusive-affiliates",
+    label: "Exclusive affiliates",
+    category: "monetization",
+    icon: "Handshake",
+    blurb: "Applications to review, every affiliate and their commissions, programme analytics and the commission rules.",
+  },
+  {
     id: "pricing",
     label: "Pricing & plans",
     category: "monetization",

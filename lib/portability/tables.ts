@@ -104,6 +104,10 @@ export const NOT_EXPORTED: Record<string, string> = {
   asset_usage: "Links assets to places they appear. Not personal data.",
   post_media: "Attachments belonging to a post; the post itself is exported.",
   sub_balances: "Your private post balance is a running total of sub_ledger, which is exported; it is not a separate fact.",
+  exclusive_affiliate_clicks: "Counts of visits to an affiliate link (0317): which link, when, and the visitor once signed in. Bookkeeping for attribution; the commissions it led to are exported in exclusive_affiliate_commissions.",
+  exclusive_affiliate_attributions: "Which affiliate referred a subscriber to a creator (0317). It names a subscriber and an affiliate together, so it is not one member's to export; the commissions are exported to the affiliate in exclusive_affiliate_commissions.",
+  exclusive_affiliate_flags: "Admin review flags on affiliate commissions (0317). Operator-facing fraud review, not the member's to read.",
+  exclusive_affiliate_retry: "A queue of commission steps for the background sweep, keyed by purchase (0318). Not personal data.",
   sub_fanout_jobs: "The send queue for a creator's announcement or private-post alerts (0251): counts and a cursor. The announcements themselves are in creator_notes, which is exported.",
   sub_fanout_deliveries: "Bookkeeping that stops one alert being sent to you twice (0251). The alerts themselves are in your notifications, which are exported.",
   sub_membership_reminders: "Bookkeeping that stops a renewal reminder being sent twice (0250). The reminders themselves are in your notifications, which are exported.",
@@ -265,6 +269,10 @@ export const OWNER_COLUMN: Record<string, string> = {
   // 0308: the sounds a member saved
   sound_saves: "user_id",
   affiliate_commissions: "affiliate_id",
+  // 0317: your Exclusive affiliate application / status, your creator opt-in, and the commissions you earned
+  exclusive_affiliates: "user_id",
+  exclusive_affiliate_creator_optins: "creator_id",
+  exclusive_affiliate_commissions: "affiliate_id",
   reward_recompute_log: "user_id",
   withdrawal_requests: "user_id",
   // 0190: the optional plan survey - the member's own answers

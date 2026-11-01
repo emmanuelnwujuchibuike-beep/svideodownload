@@ -41,10 +41,11 @@ export type Period = (typeof PERIODS)[number];
 export const isPeriod = (v: unknown): v is Period => PERIODS.includes(Number(v) as Period);
 export const LEDGER_PAGE = 25;
 
-export const LEDGER_KINDS = ["earning", "clawback", "release", "withdrawal_hold", "withdrawal_paid", "withdrawal_return", "adjustment"] as const;
+// 0317: affiliate_commission / affiliate_reversal — Exclusive affiliate money in the same balance, never "earning"
+export const LEDGER_KINDS = ["earning", "clawback", "release", "withdrawal_hold", "withdrawal_paid", "withdrawal_return", "adjustment", "affiliate_commission", "affiliate_reversal"] as const;
 export type LedgerKind = (typeof LEDGER_KINDS)[number];
 /** The history filter's groups (one choice may cover several ledger kinds). */
-export const LEDGER_FILTERS = { all: null, earnings: ["earning"], refunds: ["clawback"], released: ["release"], withdrawals: ["withdrawal_hold", "withdrawal_paid", "withdrawal_return"], adjustments: ["adjustment"] } as const;
+export const LEDGER_FILTERS = { all: null, earnings: ["earning"], refunds: ["clawback"], released: ["release"], withdrawals: ["withdrawal_hold", "withdrawal_paid", "withdrawal_return"], adjustments: ["adjustment"], affiliate: ["affiliate_commission", "affiliate_reversal"] } as const;
 export type LedgerFilter = keyof typeof LEDGER_FILTERS;
 export const isLedgerFilter = (v: unknown): v is LedgerFilter => typeof v === "string" && v in LEDGER_FILTERS;
 
@@ -220,6 +221,8 @@ const KIND_LABEL: Record<LedgerKind, string> = {
   withdrawal_paid: "Withdrawal paid",
   withdrawal_return: "Withdrawal returned",
   adjustment: "Adjustment",
+  affiliate_commission: "Affiliate commission",
+  affiliate_reversal: "Affiliate commission reversed",
 };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

@@ -30,6 +30,8 @@ const FILTERS = [
   ["refunds", "Refunds"],
   ["withdrawals", "Withdrawals"],
   ["released", "Released"],
+  // 0317: Exclusive affiliate commissions paid into (and reversed from) this balance
+  ["affiliate", "Affiliate"],
 ] as const;
 type Filter = (typeof FILTERS)[number][0];
 

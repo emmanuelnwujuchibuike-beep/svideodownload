@@ -61,6 +61,21 @@ export const ADMIN_SETTING_ENTRIES: AdminSearchEntry[] = [
     hint: "Insight → Media → “Send videos to streaming” (top of the panel)",
     keywords: ["stream", "streaming", "backfill", "cloudflare stream", "hls", "stream_uid", "send videos", "old videos", "reels quality", "feed video"],
   },
+  /* ── 0317/0318: the Exclusive affiliate programme (separate from AI affiliates in Rewards) ── */
+  {
+    id: "exclusiveAffiliates.applications",
+    label: "Exclusive affiliate applications",
+    section: "exclusive-affiliates",
+    hint: "Monetization → Exclusive affiliates → Applications (pending first)",
+    keywords: ["exclusive affiliate", "affiliate application", "approve affiliate", "referral", "sub affiliate", "commission", "suspend affiliate"],
+  },
+  {
+    id: "exclusiveAffiliates.settings",
+    label: "Exclusive affiliate commission rules",
+    section: "exclusive-affiliates",
+    hint: "Monetization → Exclusive affiliates → Programme settings",
+    keywords: ["commission rate", "affiliate rate", "attribution window", "commission hold", "renewal commission", "payout threshold", "exclusive affiliate settings"],
+  },
   /* ── The VAST interstitial: the exact controls that prompted this ── */
   {
     id: "vast.enabledOnDownload",

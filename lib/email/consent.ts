@@ -86,6 +86,8 @@ export const MEMBER_EMAIL_KINDS = {
   // Frenz Coin Part 5 (owner, 2026-10-25): a receipt for every coin money movement — deposit, transfer sent / received,
   // withdrawal — to the member it belongs to (lib/coin/notify.ts). Money receipts are never optional.
   coin_transaction: "transactional",
+  // 0317/0318: the Exclusive affiliate programme — your application was approved / not approved / paused / active again
+  exclusive_affiliate_status: "transactional",
 } as const satisfies Record<string, EmailCategory>;
 export type MemberEmailKind = keyof typeof MEMBER_EMAIL_KINDS;
 

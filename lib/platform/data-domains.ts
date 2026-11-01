@@ -216,6 +216,17 @@ export const DATA_DOMAINS: DataDomain[] = [
       "sub_ledger",
       "sub_payout_accounts",
       "financial_audit_log",
+      // 0317/0318 (owner, 2026-11-01): the Exclusive affiliate programme — applications, creator opt-ins, link clicks,
+      // (subscriber, creator) attributions, the commission ledger (one per purchase), review flags, deferred steps.
+      // Commissions are paid into sub_balances / sub_ledger (kinds affiliate_commission / affiliate_reversal) by
+      // xaff_release; nothing here touches the AI affiliate tables (affiliate_accounts, affiliate_commissions).
+      "exclusive_affiliates",
+      "exclusive_affiliate_creator_optins",
+      "exclusive_affiliate_clicks",
+      "exclusive_affiliate_attributions",
+      "exclusive_affiliate_commissions",
+      "exclusive_affiliate_flags",
+      "exclusive_affiliate_retry",
       "sub_posts",
       "sub_post_media",
       "sub_post_likes",

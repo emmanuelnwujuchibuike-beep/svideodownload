@@ -531,6 +531,22 @@ const schema = z.object({
         })
         .strict()
         .optional(),
+      /** 0317/0318: the Exclusive affiliate programme (lib/exclusive-affiliate/config.ts normalises again; xaff_config clamps in SQL). */
+      exclusiveAffiliate: z
+        .object({
+          enabled: z.boolean().optional(),
+          rateBp: z.number().int().min(0).max(5000).optional(),
+          basis: z.enum(["price", "platform_fee", "fixed"]).optional(),
+          fixedCents: z.number().int().min(0).max(100_000).optional(),
+          subsequentPurchases: z.boolean().optional(),
+          attributionDays: z.number().int().min(1).max(365).optional(),
+          holdDays: z.number().int().min(0).max(365).optional(),
+          minTransactionCents: z.number().int().min(0).max(100_000_000).optional(),
+          payoutMinCents: z.number().int().min(0).max(10_000_000).optional(),
+          burstPerHour: z.number().int().min(1).max(1000).optional(),
+        })
+        .strict()
+        .optional(),
     })
     .strict()
     .optional(),

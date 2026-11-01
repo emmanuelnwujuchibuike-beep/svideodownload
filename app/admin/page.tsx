@@ -32,6 +32,7 @@ import { AdDeliveryMonitorLazy } from "@/features/admin/ad-delivery-monitor-lazy
 import { AdPlatformControlsLazy } from "@/features/admin/ad-platform-controls-lazy";
 import { AdSafetyCenterLazy } from "@/features/admin/ad-safety-center-lazy";
 import { AdminPanel, AdminShell } from "@/features/admin/admin-shell";
+import { ExclusiveAffiliatesAdminLazy } from "@/features/admin/exclusive-affiliates-admin-lazy";
 import { FrenzCoinAdminLazy } from "@/features/admin/frenz-coin-admin-lazy";
 import { pinPepper } from "@/lib/coin/pin";
 import { AdminSubsections } from "@/features/admin/section-tabs";
@@ -456,6 +457,13 @@ export default async function AdminPage() {
 
           <AdminPanel id="affiliates">
             <AffiliateManager affiliates={affiliates} />
+          </AdminPanel>
+
+          {/* 0317/0318: the Exclusive affiliate programme — applications, analytics, commissions, settings (its own chunk) */}
+          <AdminPanel id="exclusive-affiliates">
+            <Suspense fallback={<PanelSkeleton />}>
+              <ExclusiveAffiliatesSection />
+            </Suspense>
           </AdminPanel>
 
           <AdminPanel id="pricing">
@@ -926,6 +934,12 @@ async function FrenzCoinSection() {
   const landing = await getLandingSettings();
   // only WHETHER the transaction-PIN secret is configured — never the secret itself
   return <FrenzCoinAdminLazy config={landing.frenzCoin} pinConfigured={!!pinPepper()} />;
+}
+
+/** 0317/0318: the Exclusive affiliates console, given the current programme settings (read here, streamed with the panel). */
+async function ExclusiveAffiliatesSection() {
+  const landing = await getLandingSettings();
+  return <ExclusiveAffiliatesAdminLazy settings={landing} />;
 }
 
 async function LandingSection() {

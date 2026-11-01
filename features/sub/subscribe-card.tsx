@@ -2,10 +2,11 @@
 
 import { BadgeCheck, Check, Loader2, Lock, RotateCcw } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { EX_CARD, exPrimary } from "@/features/sub/ui";
 import { usd } from "@/lib/creator/membership/engine";
+import { withXrefParam, xrefFromSearch } from "@/lib/exclusive-affiliate/link";
 import { haptic } from "@/lib/motion/haptics";
 import { offerView, type OfferMembership, type OfferQuote } from "@/lib/sub/offer";
 import { durationLabel, savingsCents, savingsPercent, type SubOption } from "@/lib/sub/pricing";
@@ -98,6 +99,11 @@ export function CreatorSubscribeCard({
   const [note, setNote] = useState<string | null>(null);
   // Part 4: a synchronous latch — two taps in the same frame (before "busy" re-renders the button) start ONE checkout
   const starting = useRef(false);
+  // 0318: an Exclusive affiliate click this visit arrived through (/x/<code> adds ?xref=<click id>). It goes to checkout,
+  // which attributes it on the server before the payment opens, and rides through "Sign in to subscribe" — so an app or
+  // browser that doesn't share the click's cookie keeps it. It never changes the price; the server validates it.
+  const [xref, setXref] = useState<string | null>(null);
+  useEffect(() => setXref(xrefFromSearch(window.location.search)), []);
 
   const checkout = async () => {
     if (starting.current) return;
@@ -105,7 +111,7 @@ export function CreatorSubscribeCard({
     haptic("selection");
     setBusy(true);
     setNote(null);
-    const res = await fetch("/api/sub/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ creatorId, returnPath, ...(chosen ? { months: chosen.months, promotionId: chosen.promotion?.id ?? null } : {}) }) }).catch(() => null);
+    const res = await fetch("/api/sub/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ creatorId, returnPath, ...(chosen ? { months: chosen.months, promotionId: chosen.promotion?.id ?? null } : {}), ...(xref ? { xref } : {}) }) }).catch(() => null);
     const j = (await res?.json().catch(() => null)) as { url?: string; error?: string } | null;
     if (res?.ok && j?.url) {
       window.location.assign(j.url);
@@ -189,7 +195,7 @@ export function CreatorSubscribeCard({
       {pickable ? <OptionPicker options={options} selected={selected} onSelect={setSelected} /> : null}
       <div className="mt-4">
         {v.action === "sign_in" ? (
-          <Link href={`/login?next=${encodeURIComponent(returnPath)}`} prefetch={false} className="flex min-h-[50px] w-full items-center justify-center rounded-full bg-frenz-gradient text-[15px] font-bold text-white">
+          <Link href={`/login?next=${encodeURIComponent(withXrefParam(returnPath, xref))}`} prefetch={false} className="flex min-h-[50px] w-full items-center justify-center rounded-full bg-frenz-gradient text-[15px] font-bold text-white">
             {v.actionLabel}
           </Link>
         ) : (

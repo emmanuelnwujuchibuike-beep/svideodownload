@@ -735,3 +735,74 @@ Run order: 0253 → 0254 → 0255 → 0256 → 0257 → 0258.
 **Evidence** — PGlite financial invariants (real migration SQL incl. 0258): 135 ok, 3 mutants fail. Real Postgres concurrency (separate connections; loads 0227's request function, NOT 0258's body — 0258 keeps the same `for update` lock and one-open guard): ALL OK, 2 mutants fail. Vitest focused: Exclusive/rewards/security 504/504, Paystack/admin 141/141; flat fee 19/19 incl. the $9.80 → $10.00 needed → $8.82 paid example.
 
 **Still open (non-blocking)** — AI-credit withdrawal requests don't check `is_suspended` (admin pays them by hand); `ADMIN_EMAILS` admins aren't required to have a confirmed email; exports aren't rate-limited; a signed link keeps working for up to 5 minutes after access ends; no physical-phone test; no production time-to-first-card measurement; feed-card like/comment counts; gallery tiles not on the new preview logic.
+
+## Exclusive affiliate programme (0317 + 0318, 2026-11-01)
+
+Owner spec "FRENZSAVE — EXCLUSIVE AFFILIATE PROGRAMME" and decisions D1–D7. Audit before building: the AI affiliate
+tables (`affiliate_accounts`, `affiliate_commissions`, `referral_attributions`, `share_links`) can't be reused without
+changing how AI affiliates work (approval there unlocks AI cash-out; attribution there is new accounts only, one inviter
+for life), so the programme has its own tables and nothing in 0187 / 0255 / 0309 or `lib/rewards/affiliate-*` changed.
+
+**Decisions as built**
+
+| | Rule | Where |
+|---|---|---|
+| D1 | `/x/<code>` = the affiliate's own Exclusive; `/x/<code>/<handle>` = a creator who opted in (`exclusive_affiliate_creator_optins`, off by default). Every attribution and commission names the affiliate AND the creator | `xaff_record_click`, `app/x/[code]/[[...creator]]` |
+| D2 | Paid into the SUB balance: `sub_balances` / `sub_ledger` kinds `affiliate_commission` and `affiliate_reversal`. A member with no Exclusive page gets a balance row like anyone else and withdraws with `request_sub_withdrawal` (same % fee, flat fee, minimum, auto-withdraw, fraud gates). Never AI credits, never Frenz Coin | `xaff_release` |
+| D3 | `price_cents` × rate (default 10%). Admin: basis `platform_fee` (= `fee_cents`) or `fixed`, globally or per affiliate. ⚠ At today's 10% buyer fee the default commission EQUALS the buyer fee | `xaff_on_purchase_paid`, `config.ts` |
+| D4 | Pending for 14 calendar days from payment (`holdDays`), then available, then paid into the balance (debt first) once the affiliate's available total reaches `payoutMinCents` (0 = at once). Held while: under review, affiliate suspended, account suspended / restricted, or the purchase is no longer paid | `xaff_release` |
+| D5 | Last valid click wins while the pair is open; a click counts if checkout started within 30 days of it. The first settled purchase CONVERTS the (subscriber, creator) pair: later clicks from anyone never move it. Each creator is its own pair | `xaff_attribute`, `exclusive_affiliate_attributions` |
+| D6 | Anyone not suspended may apply; one row per member (no duplicate applications; a rejected member may re-apply); an admin approves; the code exists only from approval and never changes (trigger) | `xaff_apply`, `xaff_admin_decide` |
+| D7 | Only the pair's FIRST settled purchase earns (a member already paid up with that creator is not a referral; a 3/6/12-month bundle is one purchase). Admin switch `subsequentPurchases` pays the ESTABLISHED affiliate on later purchases | `xaff_on_purchase_paid` |
+
+**The integration point.** `AFTER UPDATE OF status ON sub_purchases` (`sub_purchases_exclusive_affiliate`):
+initiated/failed → paid = commission (pending); paid → refunded/disputed/reversed = reversal; disputed → paid
+(restore, 0254) = commission back to pending. It runs in the payment's own transaction, under the row lock settle /
+reverse already hold, reads the purchase and never writes `sub_purchases`, `creator_memberships`, the creator's
+balance or any price / fee / total. An error is caught: the payment goes on exactly as before and the step lands in
+`exclusive_affiliate_retry` for the 10-minute sweep. `settle_sub_purchase`, `reverse_sub_purchase`,
+`restore_disputed_sub_purchase`, `release_sub_earnings`, `request_sub_withdrawal` and `resolve_withdrawal` are NOT
+rewritten.
+
+**Money identity for an affiliate's balance** (creators' identity unchanged): pending + available + held + withdrawn −
+debt = lifetime + Σ affiliate ledger rows; lifetime = paid subscription prices only.
+
+**Attribution across login, sign-up, PWA.** `/x/…` records a click (only for an approved affiliate, programme on,
+creator opted in, never the affiliate's own visit) and, for a signed-in visitor, attributes it at once. The browser gets
+only the click's random id: an httpOnly `frenz_xref` cookie (≤ 5 ids, 30 days) and `?xref=` on the landing URL, which
+the subscribe card carries through "Sign in to subscribe" and sends to checkout. `POST /api/sub/checkout` attributes the
+cookie and URL ids in the database BEFORE opening the payment; it is fail-open and never changes the price.
+
+**Fraud and review.** Self-referral refused (and a table check); an affiliate's own clicks not counted; more than
+`burstPerHour` (5) referred purchases in an hour → held for review (`exclusive_affiliate_flags`, severity hold);
+new subscriber accounts and reversals within 3 days → info flags; suspended affiliates' links stop at once and their
+commissions are held. Admin: cancel (not yet paid in), reverse (money back, debt if spent), clear review — each a money
+action behind the fresh-password gate, audited in `financial_audit_log` by the SQL and the route.
+
+**Surfaces.** Member: `/exclusive/affiliate` (terms, apply, status + reason, links + copy/share, a link for any opted-in
+creator, figures, history naming the creator but never the subscriber, the creator opt-in switch); entries in Account
+and the creator's Subscriptions dashboard; `/exclusive/earnings` history shows "Affiliate commission" rows and an
+Affiliate filter. Admin: Monetization → Exclusive affiliates (analytics incl. outstanding liability and ranking,
+applications by status / @handle, approve / reject / suspend / reactivate with reasons and notes, per-affiliate terms,
+each affiliate's last 50 commissions with flags, programme settings). Emails: new application → `sendAdminEmail`
+(ADMIN_EMAILS / ALERT_EMAIL_TO, applicant text escaped); each decision → the member (`exclusive_affiliate_status`,
+transactional).
+
+**Evidence.** `supabase/tests/0318_exclusive_affiliate.pglite.mjs` — the real SUB migrations + 0277 + 0316, then
+0317/0318 twice; 117 checks across the owner's nine verification points; 9 mutants all fail. `supabase/tests/xaff_concurrency.pg.mjs`
+— real PostgreSQL, separate connections, forced lock overlaps and 16-connection bursts (duplicate settlement, two
+checkouts of one pair, replayed deferred steps, concurrent sweeps, refund vs sweep both orders); 2 mutants fail. The
+existing `sub_financial_invariants` (135) and `sub_concurrency` harnesses pass unchanged with 0317/0318 installed.
+Vitest: `lib/exclusive-affiliate/*.test.ts` (config ↔ SQL mirror with teeth, links, routes and gates, AI separation guard).
+
+**Not verified here.** Live Supabase (0317/0318 not applied), real payments through the trigger in production, email
+delivery, a physical phone / installed PWA. Flutterwave refunds and disputes are still reversed by an admin (no
+webhook), and the commission then reverses automatically through the trigger.
+
+| Piece | Where | State |
+|---|---|---|
+| Tables, ledger kinds | `supabase/migrations/0317_exclusive_affiliates.sql` | built, tested. **Not applied** — the owner runs it after 0316 |
+| Functions, trigger, sweep, analytics | `supabase/migrations/0318_exclusive_affiliate_functions.sql` | built, tested. **Not applied** — after 0317 |
+| Server + admin + emails | `lib/exclusive-affiliate/*` | built, tested |
+| Routes | `/x/<code>[/<handle>]`, `/api/exclusive-affiliate/*`, `/api/admin/exclusive-affiliates/*`, `/api/sub/checkout` (claim) | built, tested |
+| Member page, admin panel | `app/(app)/exclusive/affiliate`, `features/exclusive-affiliate/*`, `features/admin/exclusive-affiliates-admin.tsx` | built |

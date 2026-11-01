@@ -13,6 +13,7 @@ import { sweepAiJobs } from "@/lib/ai/recovery";
 import { awardClosedWeek } from "@/lib/ai/weekly-top";
 import { verifyProcessingPayouts } from "@/lib/rewards/paystack-payouts";
 import { sweepAffiliateCommissions, sweepFollowerMilestones } from "@/lib/rewards/v2-sweeps";
+import { sweepExclusiveAffiliates } from "@/lib/exclusive-affiliate/server";
 import { sweepAutoWithdrawals } from "@/lib/sub/payout-account";
 import { sweepFanout } from "@/lib/sub/fanout";
 import { sweepSubReminders } from "@/lib/sub/reminders";
@@ -53,7 +54,7 @@ async function run(request: Request) {
     claimed (compare-and-set) before its provider is asked, and settling is idempotent on the reference, so an overlap
     with a webhook, a return page or another run credits once. Aggregate counts only in the response.
   */
-  const [ai, adPayments, subPurchases, walletTopups, aiPlanPurchases, coinDeposits] = await Promise.all([
+  const [ai, adPayments, subPurchases, walletTopups, aiPlanPurchases, coinDeposits, exclusiveAffiliates] = await Promise.all([
     sweepAiJobs(),
     reconcilePendingAdPayments(createAdminClient()).catch((e: unknown) => ({ error: String(e).slice(0, 160) })),
     reconcilePendingSubPurchases().catch((e: unknown) => ({ error: String(e).slice(0, 160) })),
@@ -63,6 +64,9 @@ async function run(request: Request) {
       .catch(() => ({ error: "AI plan sweep failed" })),
     // Frenz Coin Part 4 (0280): coin deposits whose webhook never came, then every deposit whose hold is over
     reconcileCoinDeposits({ limit: 10, budgetMs: 20_000 }).catch(() => ({ error: "coin deposit sweep failed" })),
+    // 0318: Exclusive affiliate commissions — deferred steps, 14-day holds that ended, available money paid into SUB
+    // balances (before the auto-withdrawal sweep below, so it can include them)
+    sweepExclusiveAffiliates().catch((e: unknown) => ({ error: String(e).slice(0, 160) })),
   ]);
   // 0218: any payment alert a webhook did not send yet; and the weekly AI prizes once a week has closed
   const [fundingAlerts, weeklyAwards, payouts, autoWithdrawals, privacyExpiry, subReminders, subFanout, followerMilestones, affiliateCommissions, sitePlanExpiry, flutterwaveRenewals, coinNotifications, giftNotifications] = await Promise.all([
@@ -90,7 +94,7 @@ async function run(request: Request) {
     // Frenz Gift Coin Part 4.1 (0294): gift push / email the after-response dispatch never reached, failed sends (3 tries), stale claims
     sweepGiftNotifications(50).catch(() => ({ error: "gift notification sweep failed" })),
   ]);
-  return NextResponse.json({ ...ai, adPayments, subPurchases, walletTopups, aiPlanPurchases, coinDeposits, fundingAlerts, weeklyAwards, payouts, autoWithdrawals, privacyExpiry, subReminders, subFanout, followerMilestones, affiliateCommissions, sitePlanExpiry, flutterwaveRenewals, coinNotifications, giftNotifications });
+  return NextResponse.json({ ...ai, adPayments, subPurchases, walletTopups, aiPlanPurchases, coinDeposits, exclusiveAffiliates, fundingAlerts, weeklyAwards, payouts, autoWithdrawals, privacyExpiry, subReminders, subFanout, followerMilestones, affiliateCommissions, sitePlanExpiry, flutterwaveRenewals, coinNotifications, giftNotifications });
 }
 
 export const GET = run;

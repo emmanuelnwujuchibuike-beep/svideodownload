@@ -1,3 +1,4 @@
+import { EXCLUSIVE_AFFILIATE_DEFAULTS, normalizeExclusiveAffiliateConfig, type ExclusiveAffiliateConfig } from "@/lib/exclusive-affiliate/config";
 import { normalizePayoutRoute, type PayoutRoute } from "@/lib/rewards/payout-rail";
 import { normalizeQuests, QUESTS_DEFAULTS, type QuestsConfig } from "@/lib/rewards/quests";
 
@@ -142,6 +143,12 @@ export interface RewardsConfig {
    * private-post subscriptions) is paid to them as WITHDRAWABLE credits.
    */
   affiliate: { enabled: boolean; rateBp: number; minFollowers: number };
+  /**
+   * 0317/0318 (owner, 2026-11-01): the EXCLUSIVE affiliate programme — commissions on Exclusive (SUB) subscriptions, paid
+   * into the SUB balance. Separate from `affiliate` above (AI): no rate, member or commission is shared.
+   * lib/exclusive-affiliate/config.ts; the database reads it in xaff_config().
+   */
+  exclusiveAffiliate: ExclusiveAffiliateConfig;
   /** 0255: the weekly top-3 AI prizes (lib/ai/weekly-top.ts) — off under Rewards v2. */
   weeklyPrizes: { enabled: boolean };
   /** 0255 set the v2 rules once; never re-applied over the admin's later changes. */
@@ -279,6 +286,7 @@ export const REWARDS_DEFAULTS: RewardsConfig = {
   sub: SUB_DEFAULTS,
   followers: { enabled: true, minAccountAgeDays: 7, milestones: [{ followers: 100, credits: 5 }, { followers: 1000, credits: 50 }] },
   affiliate: { enabled: true, rateBp: 1000, minFollowers: 5000 },
+  exclusiveAffiliate: EXCLUSIVE_AFFILIATE_DEFAULTS,
   weeklyPrizes: { enabled: false },
   rulesV2Applied: false,
   version: 1,
@@ -366,6 +374,7 @@ export function normalizeRewardsConfig(raw: unknown): RewardsConfig {
       const af = isRecord(r.affiliate) ? r.affiliate : {};
       return { enabled: bool(af.enabled, d.affiliate.enabled), rateBp: int(af.rateBp, d.affiliate.rateBp, 0, 5000), minFollowers: int(af.minFollowers, d.affiliate.minFollowers, 1, 100_000_000) };
     })(),
+    exclusiveAffiliate: normalizeExclusiveAffiliateConfig(r.exclusiveAffiliate),
     weeklyPrizes: { enabled: bool(isRecord(r.weeklyPrizes) ? r.weeklyPrizes.enabled : undefined, d.weeklyPrizes.enabled) },
     rulesV2Applied: bool(r.rulesV2Applied, d.rulesV2Applied),
     version: int(r.version, d.version, 1, 1_000_000_000),
@@ -376,7 +385,7 @@ export function normalizeRewardsConfig(raw: unknown): RewardsConfig {
 /** A save that changes any amount or rule bumps the version stamped on every reward after it. */
 export function versionRewardsConfig(previous: RewardsConfig, next: RewardsConfig, now: Date = new Date()): RewardsConfig {
   // Frenz Coin Part 2 (M5): the SUB money settings (fees, flat-fee tiers, payout provider, automatic payout, fraud limits) count too
-  const fp = (c: RewardsConfig) => JSON.stringify({ e: c.enabled, ev: c.events, q: c.qualification, a: c.attribution, w: c.withdrawals, qs: c.quests, f: c.followers, af: c.affiliate, wp: c.weeklyPrizes, s: c.sub });
+  const fp = (c: RewardsConfig) => JSON.stringify({ e: c.enabled, ev: c.events, q: c.qualification, a: c.attribution, w: c.withdrawals, qs: c.quests, f: c.followers, af: c.affiliate, xa: c.exclusiveAffiliate, wp: c.weeklyPrizes, s: c.sub });
   if (fp(previous) === fp(next)) return { ...next, version: previous.version, updatedAt: previous.updatedAt };
   return { ...next, version: previous.version + 1, updatedAt: now.toISOString() };
 }

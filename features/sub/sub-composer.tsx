@@ -1,5 +1,6 @@
 "use client";
 
+import { beginOriginalUpload, originalUpload } from "@/features/sub/sub-upload";
 import dynamic from "next/dynamic";
 import { ArrowLeft, Camera, EyeOff, Images, Loader2, Lock, X } from "lucide-react";
 import { useRef, useState } from "react";
@@ -12,7 +13,7 @@ import { haptic } from "@/lib/motion/haptics";
 import { beginCriticalActivity } from "@/lib/pwa/activity-lock";
 import { makeBlurClip } from "@/lib/media/make-blur-clip";
 import { makeThumb } from "@/lib/media/make-thumb";
-import { holdPickedFile, presignUpload, putSigned, reportUploadFailure, UploadError, uploadWithPlan } from "@/lib/storage/client-upload";
+import { holdPickedFile, presignUpload, reportUploadFailure, uploadWithPlan } from "@/lib/storage/client-upload";
 import { BLUR_FRAME_CLASS, blurClipWidth, DEFAULT_BLUR_LEVEL, type BlurLevel } from "@/lib/sub/blur-level";
 import { cn } from "@/lib/utils";
 
@@ -38,7 +39,6 @@ async function dims(file: File): Promise<{ width: number | null; height: number 
   }
 }
 
-const extOf = (f: File) => (f.name.split(".").pop() || (f.type.split("/")[1] ?? "")).toLowerCase().slice(0, 8);
 
 // 0261: the age check, loaded only when Mature is switched on
 const AgeGateSheet = dynamic(() => import("@/features/age/age-gate-sheet").then((x) => x.AgeGateSheet), { ssr: false });
@@ -104,6 +104,8 @@ export function SubComposer({ onClose, onPosted }: { onClose: () => void; onPost
           continue;
         }
       }
+      // it starts going up NOW, while the caption is written (features/sub/sub-upload.ts) — Post reuses this upload
+      beginOriginalUpload(f, kind);
       next.push({ file: f, kind, preview: URL.createObjectURL(f), ...(await dims(f)) });
     }
     setItems((x) => [...x, ...next]);
@@ -152,45 +154,24 @@ export function SubComposer({ onClose, onPosted }: { onClose: () => void; onPost
                 .catch(() => null)
             : Promise.resolve(null);
 
-        const plan = await fetch("/api/sub/posts/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: it.kind, ext: extOf(it.file) }) })
-          .then((r) => r.json())
-          .catch(() => {
-            throw new Error("Couldn't reach Frenzsave. Check your connection and try again.");
-          });
-        if (!plan?.ok) throw new Error(plan?.error ?? "Couldn't upload.");
         /*
-          A network-level failure here is Safari's bare "Load failed" (owner, 2026-10-30: "is showing load fail when I want
-          to make an upload" — right away). On an iPhone the commonest cause is the PICKED FILE itself: Safari keeps only a
-          temporary copy of a photo or video from the library, and iOS may clear it while the app sits in the background —
-          the preview still shows, but the file can no longer be read. Say so, instead of the browser's two words.
+          The original: the upload that started when it was PICKED (features/sub/sub-upload.ts — owner, 2026-11-01:
+          "upload fast … so it can carry large file like 20 minutes"), or a new one if that failed. A big video goes in
+          pieces, each retried on its own. A network-level failure here is often the PICKED FILE itself on an iPhone
+          (Safari keeps only a temporary copy), so it is said plainly, never Safari's bare "Load failed".
         */
-        // one XHR path (a refusal comes back with its status, not "Load failed"), and one retry on a fresh link
-        const headers = { "Content-Type": it.file.type || "application/octet-stream", "Cache-Control": "private, no-store" };
         const onProgress = (p: number) => {
           sent[i] = p;
           showProgress();
         };
+        let key: string;
         try {
-          await putSigned(plan.uploadUrl as string, it.file, headers, { onProgress });
+          key = await originalUpload(it.file, it.kind, onProgress);
         } catch (e) {
-          const again = e instanceof UploadError && e.causeName !== "AbortError" && (e.status === 0 || e.status === 403 || e.status >= 500);
-          const fresh = again
-            ? await fetch("/api/sub/posts/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: it.kind, ext: extOf(it.file) }) })
-                .then((r) => r.json())
-                .catch(() => null)
-            : null;
-          if (!fresh?.ok) {
-            reportUploadFailure("exclusive", e, it.file);
-            throw new Error(`Couldn't send ${items.length > 1 ? `item ${i + 1}` : "your file"}. ${e instanceof Error ? e.message : "Check your connection and try again."}`);
-          }
-          try {
-            await putSigned(fresh.uploadUrl as string, it.file, headers, { onProgress });
-            plan.key = fresh.key;
-          } catch (e2) {
-            reportUploadFailure("exclusive", e2, it.file);
-            throw new Error(`Couldn't send ${items.length > 1 ? `item ${i + 1}` : "your file"}. ${e2 instanceof Error ? e2.message : "Check your connection and try again."}`);
-          }
+          reportUploadFailure("exclusive", e, it.file);
+          throw new Error(`Couldn't send ${items.length > 1 ? `item ${i + 1}` : "your file"}. ${e instanceof Error ? e.message : "Check your connection and try again."}`);
         }
+        const plan = { key };
         sent[i] = 1;
         showProgress();
         done += 1;

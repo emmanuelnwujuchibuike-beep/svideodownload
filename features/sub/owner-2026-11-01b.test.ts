@@ -38,8 +38,9 @@ describe("exclusive uploads: nothing waits its turn", () => {
   const c = read("features/sub/sub-composer.tsx");
   it("the thumbnail and the blurred preview start beside the upload, not after it", () => {
     const send = c.slice(c.indexOf("const sendOne = async"));
-    expect(send.indexOf("makeThumb(it.file)")).toBeLessThan(send.indexOf("await putSigned("));
-    expect(send.indexOf("makeBlurClip(it.file")).toBeLessThan(send.indexOf("await putSigned("));
+    // 2026-11-01 (later): the original itself started at pick (features/sub/sub-upload.ts); the side work still starts first here
+    expect(send.indexOf("makeThumb(it.file)")).toBeLessThan(send.indexOf("await originalUpload("));
+    expect(send.indexOf("makeBlurClip(it.file")).toBeLessThan(send.indexOf("await originalUpload("));
     expect(send).toMatch(/await Promise\.all\(\[thumbing, blurring\]\)/);
   });
   it("two items go up at once, and one failing stops the rest", () => {
@@ -47,7 +48,10 @@ describe("exclusive uploads: nothing waits its turn", () => {
     expect(c).toMatch(/while \(!failed && nextIndex < items\.length\)/);
   });
   it("the files are still sent exactly as picked (no re-encode)", () => {
-    expect(c).toMatch(/await putSigned\(plan\.uploadUrl as string, it\.file, headers/);
+    const up = read("features/sub/sub-upload.ts");
+    // one request (the file itself) or its own slices, never a re-encoded copy
+    expect(up).toMatch(/await putSigned\(p\.uploadUrl, file, headers, \{ onProgress \}\);/);
+    expect(up).toMatch(/const piece = file\.slice\(i \* partBytes, Math\.min\(file\.size, \(i \+ 1\) \* partBytes\)\);/);
   });
 });
 

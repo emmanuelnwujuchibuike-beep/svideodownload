@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { LIVE_MODULE_KEYS } from "@/lib/profile/modules";
 import { SELECTABLE_PROFILE_TYPE_KEYS } from "@/lib/profile/profile-types";
-import { normalizeHandle } from "@/lib/social/profile";
+import { forgetPublicProfile, normalizeHandle } from "@/lib/social/profile";
 import { PROFILE_ACCENT_KEYS, PROFILE_MOODS } from "@/lib/social/profile-moods";
 import { createClient } from "@/lib/supabase/server";
 
@@ -138,6 +138,10 @@ export async function PATCH(request: Request) {
       );
     }
   }
+
+  // the owner sees the change on their profile at once — not after the 30-second profile cache runs out
+  const { data: me } = await supabase.from("profiles").select("handle").eq("id", user.id).maybeSingle();
+  if (me?.handle) await forgetPublicProfile(me.handle as string, user.id);
 
   return NextResponse.json({ ok: true });
 }

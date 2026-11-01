@@ -189,6 +189,29 @@ describe("the Exclusive feed: who sees what", () => {
     expect(all.filter((p) => p.creatorId === VIEWER)).toHaveLength(60);
   });
 
+  // owner, 2026-11-01: the hero cards — cover, followers and likes, all real; likes summed in the database (0315)
+  it("the first page carries each creator's cover, followers and likes; a likes read that fails shows none, never a guess", async () => {
+    const julie = db.tables.profiles!.find((p) => p.id === C.active)!;
+    julie.banner_url = "https://cdn.example/banner.jpg";
+    julie.followers_count = 12500;
+    db.rpc.creator_like_totals = (args) => {
+      expect(args.p_ids).toContain(C.active);
+      return { data: [{ creator_id: C.active, likes: "2400" }], error: null };
+    };
+    const out = await feed.exclusiveFeed(VIEWER);
+    expect(out.ok && out.creators[C.active]).toMatchObject({ coverUrl: "https://cdn.example/banner.jpg", followers: 12500, likes: 2400 });
+
+    // before 0315 is applied (or any error): the creator has no likes figure at all
+    delete db.rpc.creator_like_totals;
+    const without = await feed.exclusiveFeed(VIEWER);
+    expect(without.ok && without.creators[C.active]?.likes).toBeUndefined();
+    expect(without.ok && without.creators[C.active]?.followers).toBe(12500);
+
+    // a later page carries no hero figures (one less read)
+    const next = await feed.exclusiveFeed(VIEWER, out.ok ? out.next : null);
+    expect(next.ok && Object.values(next.creators).every((c) => c.followers === undefined)).toBe(true);
+  });
+
   it("a viewer with no subscriptions gets an empty feed, not an error", async () => {
     db.tables.creator_memberships = [];
     const out = await feed.exclusiveFeed(VIEWER);

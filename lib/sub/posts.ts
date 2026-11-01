@@ -4,7 +4,8 @@ import { after } from "next/server";
 
 import { isAdult } from "@/lib/age/server";
 import { makeSizedWebp } from "@/lib/media/thumbnail";
-import { deletePrivate, deleteR2, hasPrivateR2, presignPrivateGet, presignPrivatePut, r2PublicUrl, readPrivatePrefix } from "@/lib/storage/r2";
+import { abortPrivateMultipart, completePrivateMultipart, deletePrivate, deleteR2, hasPrivateR2, presignPrivateGet, presignPrivatePart, presignPrivatePut, r2PublicUrl, readPrivatePrefix, startPrivateMultipart } from "@/lib/storage/r2";
+import { SUB_MAX_VIDEO_BYTES } from "@/lib/sub/upload-check";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { afterCursorFilter, audienceOf, decodeSubCursor, encodeSubCursor, isSubAudience, isUuid, type SubAudience, visibleTo } from "./guards";
@@ -91,6 +92,48 @@ export async function subUploadPlan(creatorId: string, kind: string, ext: string
   if (!((kind === "image" && IMAGE_EXT.has(e)) || (kind === "video" && VIDEO_EXT.has(e)))) return fail("That file type isn't supported.");
   const key = `sub/${creatorId}/${crypto.randomUUID()}.${e}`;
   return { ok: true, uploadUrl: await presignPrivatePut(key), key };
+}
+
+/** One piece of a multipart video (lib/storage/r2.ts): every piece but the last is exactly this size (R2's rule). */
+export const SUB_PART_BYTES = 16 * 1024 * 1024;
+
+/**
+ * A big video's upload in pieces (owner, 2026-11-01: "upload fast … so it can carry large file like 20 minutes"). The
+ * same folder and type rules as subUploadPlan; one signed link per piece; the size is the browser's claim, checked again
+ * on the finished object before anything is posted (createSubPost reads its real size and first bytes).
+ */
+export async function subMultipartStart(creatorId: string, ext: string, size: unknown, contentType: unknown): Promise<{ ok: true; key: string; uploadId: string; partBytes: number; parts: string[] } | Fail> {
+  if (!hasPrivateR2) return fail("Private storage isn't set up yet, so subscriber-only uploads are off. Nothing was uploaded.", 503);
+  const e = ext.toLowerCase().replace(/^\./, "");
+  if (!VIDEO_EXT.has(e)) return fail("That file type isn't supported.");
+  if (typeof size !== "number" || !Number.isFinite(size) || size <= 0) return fail("Bad request.");
+  if (size > SUB_MAX_VIDEO_BYTES) return fail("Videos can be up to 4 GB.");
+  const type = typeof contentType === "string" && /^video\/[a-z0-9.+-]{1,40}$/i.test(contentType) ? contentType : "video/mp4";
+  const key = `sub/${creatorId}/${crypto.randomUUID()}.${e}`;
+  const count = Math.max(1, Math.ceil(size / SUB_PART_BYTES));
+  try {
+    const uploadId = await startPrivateMultipart(key, type);
+    const parts = await Promise.all(Array.from({ length: count }, (_, i) => presignPrivatePart(key, uploadId, i + 1)));
+    return { ok: true, key, uploadId, partBytes: SUB_PART_BYTES, parts };
+  } catch {
+    return fail("Couldn't start the upload. Try again.", 502);
+  }
+}
+
+/** Only the creator's own folder: a key is "sub/<their id>/<uuid>.<ext>", nothing else. */
+const ownKey = (creatorId: string, key: unknown): key is string => typeof key === "string" && new RegExp(`^sub/${creatorId}/[0-9a-f-]{36}\\.[a-z0-9]{2,5}$`).test(key);
+
+export async function subMultipartComplete(creatorId: string, key: unknown, uploadId: unknown, parts: unknown): Promise<{ ok: true; key: string } | Fail> {
+  if (!hasPrivateR2) return fail("Private storage isn't set up yet.", 503);
+  if (!ownKey(creatorId, key) || typeof uploadId !== "string" || uploadId.length > 1024 || typeof parts !== "number" || !Number.isInteger(parts) || parts < 1 || parts > 10000) return fail("Bad request.");
+  const done = await completePrivateMultipart(key, uploadId, parts).catch(() => false);
+  return done ? { ok: true, key } : fail("Some of the upload is missing. Try again.", 409);
+}
+
+export async function subMultipartAbort(creatorId: string, key: unknown, uploadId: unknown): Promise<{ ok: true } | Fail> {
+  if (!ownKey(creatorId, key) || typeof uploadId !== "string" || uploadId.length > 1024) return fail("Bad request.");
+  await abortPrivateMultipart(key, uploadId).catch(() => {});
+  return { ok: true };
 }
 
 /** Only https covers on our own public media host — a cover is a public teaser, never the private file. */

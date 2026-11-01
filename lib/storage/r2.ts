@@ -156,6 +156,64 @@ export async function presignPrivatePut(key: string, expiresSeconds = 300): Prom
   return (await r2().sign(url.toString(), { method: "PUT", aws: { signQuery: true } })).url;
 }
 
+/*
+  ── A BIG PRIVATE FILE GOES UP IN PIECES (owner, 2026-11-01: "exclusive post should upload fast … so it can carry large
+  file like 20 minutes") ──────────────────────────────────────────────────────────────────────────────────────────
+  One PUT of a 1–2 GB video is one long request a phone connection rarely finishes. S3 multipart, straight from the
+  browser to the private bucket: the server opens the upload and signs one link per piece; the browser sends the pieces
+  in parallel (each retried on its own); the server then finishes it from storage's OWN list of pieces (ListParts) —
+  so the browser never needs to read an ETag header, and nothing passes through our server.
+*/
+const xmlTag = (xml: string, tag: string) => new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(xml)?.[1] ?? null;
+
+/** Opens a multipart upload in the private bucket; the object's type is set here. Returns its upload id. */
+export async function startPrivateMultipart(key: string, contentType: string): Promise<string> {
+  if (!hasPrivateR2) throw new Error("private storage is not configured");
+  const headers = { "Content-Type": contentType, "Cache-Control": "private, no-store" };
+  const signed = await r2().sign(`${privateEndpoint(key)}?uploads`, { method: "POST", headers });
+  const res = await fetch(signed.url, { method: "POST", headers: signed.headers });
+  const id = res.ok ? xmlTag(await res.text(), "UploadId") : null;
+  if (!id) throw new Error(`multipart start failed: ${res.status}`);
+  return id;
+}
+
+/** A link for one piece (1-based), valid `expiresSeconds` — long enough for a slow connection to send a big file. */
+export async function presignPrivatePart(key: string, uploadId: string, partNumber: number, expiresSeconds = 6 * 3600): Promise<string> {
+  if (!hasPrivateR2) throw new Error("private storage is not configured");
+  const url = new URL(privateEndpoint(key));
+  url.searchParams.set("partNumber", String(partNumber));
+  url.searchParams.set("uploadId", uploadId);
+  url.searchParams.set("X-Amz-Expires", String(expiresSeconds));
+  return (await r2().sign(url.toString(), { method: "PUT", aws: { signQuery: true } })).url;
+}
+
+/** Finishes from storage's own list of pieces. False when any piece is missing (the browser then retries them). */
+export async function completePrivateMultipart(key: string, uploadId: string, expectedParts: number): Promise<boolean> {
+  if (!hasPrivateR2) throw new Error("private storage is not configured");
+  const listUrl = `${privateEndpoint(key)}?uploadId=${encodeURIComponent(uploadId)}&max-parts=10000`;
+  const listed = await r2().sign(listUrl, { method: "GET" });
+  const lr = await fetch(listed.url, { headers: listed.headers });
+  if (!lr.ok) return false;
+  const xml = await lr.text();
+  const parts = [...xml.matchAll(/<Part>([\s\S]*?)<\/Part>/g)]
+    .map((m) => ({ n: Number(xmlTag(m[1]!, "PartNumber")), etag: xmlTag(m[1]!, "ETag") }))
+    .filter((p) => p.n > 0 && p.etag)
+    .sort((a, b) => a.n - b.n);
+  if (parts.length !== expectedParts || parts.some((p, i) => p.n !== i + 1)) return false;
+  const body = `<CompleteMultipartUpload>${parts.map((p) => `<Part><PartNumber>${p.n}</PartNumber><ETag>${p.etag}</ETag></Part>`).join("")}</CompleteMultipartUpload>`;
+  const doneUrl = `${privateEndpoint(key)}?uploadId=${encodeURIComponent(uploadId)}`;
+  const signed = await r2().sign(doneUrl, { method: "POST", body, headers: { "Content-Type": "application/xml" } });
+  const res = await fetch(signed.url, { method: "POST", headers: signed.headers, body });
+  return res.ok && !/<Error>/.test(await res.text());
+}
+
+/** Gives up an unfinished upload (its pieces are deleted by storage). Best effort. */
+export async function abortPrivateMultipart(key: string, uploadId: string): Promise<void> {
+  if (!hasPrivateR2) return;
+  const signed = await r2().sign(`${privateEndpoint(key)}?uploadId=${encodeURIComponent(uploadId)}`, { method: "DELETE" });
+  await fetch(signed.url, { method: "DELETE", headers: signed.headers }).catch(() => null);
+}
+
 /** A short-lived read URL for one private object. Call ONLY after an access check. */
 export async function presignPrivateGet(key: string, expiresSeconds = 600): Promise<string> {
   if (!hasPrivateR2) throw new Error("private storage is not configured");

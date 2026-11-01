@@ -60,3 +60,36 @@ describe("the download watermark chooser", () => {
     expect(auditMarkup(out)).toEqual([]);
   });
 });
+
+// owner, 2026-11-01: the Exclusive page's hero — "Your subscriptions" with Following / For You and tall creator cards
+describe("the Exclusive hero (Your subscriptions)", () => {
+  const julie = { id: "u-julie", handle: "julie", name: "Julie Ngozi", avatarUrl: null, verified: true, coverUrl: null, followers: 12500, likes: 2400 };
+  const chris = { id: "u-chris", handle: "chris", name: "Chris", avatarUrl: null, verified: true, coverUrl: "https://cdn.example/cover.jpg", followers: 9600 };
+  it("renders the switch, the cards with REAL figures only, Discover — and is accessible", async () => {
+    const { SubscriptionsRow } = await import("@/features/sub/exclusive-feed");
+    const out = html(createElement(SubscriptionsRow, { creators: { [julie.id]: julie, [chris.id]: chris }, posts: [], hasDiscover: true }));
+    expect(auditMarkup(out)).toEqual([]);
+    expect(out).toContain("Your subscriptions");
+    expect(out).toMatch(/role="tab" aria-selected="true"[^>]*>Following/);
+    expect(out).toContain(">2<"); // two subscriptions counted on the Following tab
+    expect(out).toContain("Julie Ngozi, 2.4K likes, 13K followers, open exclusive page"); // the app's one number format (formatCompactNumber)
+    // Chris's likes could not be read: no likes figure is shown, never a guessed one
+    expect(out).toContain("Chris, 9.6K followers, open exclusive page");
+    expect(out).toContain('href="#exclusive-discover-first"');
+    expect(out).toContain('src="https://cdn.example/cover.jpg"');
+  });
+  it("For You comes first and the page opens on it (owner, 2026-11-01)", async () => {
+    const { SubscriptionsRow } = await import("@/features/sub/exclusive-feed");
+    const both = html(createElement(SubscriptionsRow, { creators: { [julie.id]: julie }, posts: [], hasDiscover: false, forYou: { [chris.id]: { ...chris, priceCents: 500, feeCents: 50, feePercent: 10, totalCents: 550, periodDays: 30 } } }));
+    expect(both.indexOf(">For You<")).toBeLessThan(both.indexOf(">Following<"));
+    expect(both).toMatch(/role="tab" aria-selected="true"[^>]*>(<svg[\s\S]*?<\/svg>)?For You/);
+    expect(both).toContain("Exclusive creators for you");
+  });
+
+  it("with no subscriptions it opens on For You; with nothing at all it is not drawn", async () => {
+    const { SubscriptionsRow } = await import("@/features/sub/exclusive-feed");
+    const fy = html(createElement(SubscriptionsRow, { creators: {}, posts: [], hasDiscover: false, forYou: { [chris.id]: { ...chris, priceCents: 500, feeCents: 50, feePercent: 10, totalCents: 550, periodDays: 30 } } }));
+    expect(fy).toMatch(/role="tab" aria-selected="true"[^>]*>.*For You/s);
+    expect(html(createElement(SubscriptionsRow, { creators: {}, posts: [], hasDiscover: false }))).toBe("");
+  });
+});

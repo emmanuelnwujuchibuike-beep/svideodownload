@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, Clock, Compass, EyeOff, Film, ImageOff, Images, Loader2, Lock, RefreshCw } from "lucide-react";
+import { ArrowRight, Check, Clock, Compass, EyeOff, Film, Heart, ImageOff, Images, Loader2, Lock, RefreshCw, UserCheck } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -16,7 +16,8 @@ import { useSubscribeCheckout } from "@/features/sub/subscribe-checkout";
 import { PullToRefresh } from "@/features/ui/pull-to-refresh";
 import { newSeed } from "@/lib/sub/feed-order";
 import { usd } from "@/lib/creator/membership/engine";
-import { cn } from "@/lib/utils";
+import { haptic } from "@/lib/motion/haptics";
+import { cn, formatCompactNumber } from "@/lib/utils";
 import { profilePath } from "@/lib/social/profile-url";
 
 // step 13: subscribed posts are the Feed's own post card, in its exclusive mode (features/feed/feed-post-card.tsx)
@@ -60,6 +61,10 @@ export interface Creator {
   accessUntil?: string | null;
   /** the viewer's own account (lib/sub/feed.ts) — their posts show, but not in "Your subscriptions" */
   self?: true;
+  /** the hero cards (lib/sub/feed.ts, first page): cover, stored followers, likes summed in the database */
+  coverUrl?: string | null;
+  followers?: number;
+  likes?: number;
 }
 interface Post {
   id: string;
@@ -377,7 +382,7 @@ export function ExclusiveFeed({ initial = null, guest = false }: { initial?: Exc
           </button>
         </div>
       ) : (
-        <SubscriptionsRow creators={creators} posts={posts} hasDiscover={lockedCards.length > 0} />
+        <SubscriptionsRow creators={creators} posts={posts} hasDiscover={lockedCards.length > 0} forYou={discover?.creators} />
       )}
       {stream.length ? (
         <>
@@ -859,69 +864,182 @@ function ExclusivePost({ post, creator, priority, onOpen }: { post: Shown; creat
 }
 
 /**
- * "Your subscriptions" (step 13): the creators the viewer subscribes to, in identity rings, with how many
- * of their posts are new since this device last opened the feed (a real count, kept on the device), then
- * Manage and Discover. Favourites stays one tap away.
+ * "Your subscriptions" — the Exclusive page's hero (owner, 2026-11-01, from the design's hero section only).
+ *
+ * A heading with Favourites and Manage, a two-way switch — Following (the creators the viewer subscribes to, with how
+ * many) and For You (the exclusive creators the feed already suggests) — and a sideways row of tall creator cards:
+ * the profile's own cover (a brand gradient when they set none), the avatar in the gradient ring, the verified tick,
+ * the handle, and two REAL figures — likes over their published posts and their followers (lib/sub/feed.ts; a figure
+ * that could not be read is left off, never guessed). "N new" is the device's own count of their posts since the last
+ * visit, as before. The row ends on Discover. No live blur on the cards: the row scrolls (the overheating rule).
  */
-function SubscriptionsRow({ creators, posts, hasDiscover }: { creators: Record<string, Creator>; posts: Shown[]; hasDiscover: boolean }) {
+export function SubscriptionsRow({ creators, posts, hasDiscover, forYou }: { creators: Record<string, Creator>; posts: Shown[]; hasDiscover: boolean; forYou?: Record<string, DiscoverCreator> }) {
   const list = Object.values(creators).filter((c) => !c.self);
+  const suggested = Object.values(forYou ?? {});
   const [since, setSince] = useState<number | null>(null);
   // the same last visit the feed's order used (previousVisit — read once, so the two never disagree)
   useEffect(() => setSince(previousVisit() ?? 0), []);
-  if (!list.length) return null;
+  const [tab, setTab] = useState<"following" | "for_you" | null>(null);
+  // For You first, and the page opens on it (owner, 2026-11-01) — Following when there is nothing to suggest
+  const shownTab = tab ?? (suggested.length || !list.length ? "for_you" : "following");
+  if (!list.length && !suggested.length) return null;
   const fresh = new Map<string, number>();
   if (since) for (const p of posts) if (Date.parse(p.createdAt) > since) fresh.set(p.creatorId, (fresh.get(p.creatorId) ?? 0) + 1);
+  const cards = shownTab === "following" ? list : suggested;
+  const pick = (t: "following" | "for_you") => {
+    if (t === shownTab) return;
+    haptic("light");
+    setTab(t);
+  };
   return (
     <section aria-labelledby="your-subs" className="frenz-ui pt-3 text-frenz-ink">
-      <div className="flex items-center justify-between px-1">
-        <h2 id="your-subs" className="m-0 font-heading text-[17px] font-bold">
+      <div className="flex items-center justify-between gap-3 px-1">
+        <h2 id="your-subs" className="m-0 min-w-0 truncate whitespace-nowrap font-heading text-[22px] font-extrabold tracking-[-0.6px] max-[374px]:text-[19px]">
           Your subscriptions
         </h2>
-        <div className="flex items-center gap-1">
-          <Link href="/exclusive/favourites" prefetch={false} className="flex min-h-11 items-center px-2 text-[13px] font-bold text-frenz-muted">
+        <div className="flex shrink-0 items-center gap-1">
+          <Link href="/exclusive/favourites" prefetch={false} className="flex min-h-11 items-center px-2 text-[14px] font-bold text-[#5A5770] dark:text-frenz-muted">
             Favourites
           </Link>
-          <Link href="/account/subscriptions" prefetch={false} className="flex min-h-11 items-center px-2 text-[13px] font-bold text-frenz-blue">
+          <Link href="/account/subscriptions" prefetch={false} className="flex min-h-11 items-center px-2 text-[14px] font-bold text-[#3D5AFE]">
             Manage
           </Link>
         </div>
       </div>
-      <ul className="-mx-3 flex gap-3.5 overflow-x-auto px-4 pb-1 pt-1 [scrollbar-width:none] sm:-mx-4 [&::-webkit-scrollbar]:hidden">
-        {hasDiscover ? (
-          <li className="shrink-0">
-            <a href="#exclusive-discover-first" className="flex w-[64px] flex-col items-center gap-1.5 text-center text-xs font-semibold text-frenz-ink">
-              <span className="flex h-[60px] w-[60px] items-center justify-center rounded-full border-2 border-dashed border-frenz-line bg-frenz-fill text-frenz-violet">
-                <Compass className="h-6 w-6" aria-hidden />
-              </span>
-              Discover
-            </a>
-          </li>
-        ) : null}
-        {list.map((c) => {
-          const n = fresh.get(c.id) ?? 0;
+
+      <div role="tablist" aria-label="Exclusive creators" className="mt-2 grid h-12 grid-cols-2 gap-1 rounded-2xl bg-[#F1F0F6] p-1 dark:bg-white/[0.06]">
+        {(
+          [
+            ["for_you", "For You", 0],
+            ["following", "Following", list.length],
+          ] as const
+        ).map(([key, label, count]) => {
+          const on = shownTab === key;
           return (
-            <li key={c.id} className="shrink-0">
-              <Link href={`${profilePath(c.handle)}?tab=sub`} prefetch={false} className="flex w-[64px] flex-col items-center gap-1.5 text-center" aria-label={`${c.name}${n ? `, ${n} new` : ""}`}>
-                <span className="relative">
-                  <span className="flex h-[60px] w-[60px] items-center justify-center rounded-full bg-frenz-gradient p-[2.5px]">
-                    <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-frenz-page bg-frenz-fill">
-                      <Avatar c={c} size={50} />
-                    </span>
-                  </span>
-                  {n ? (
-                    <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-frenz-page bg-frenz-gradient px-1 text-[10px] font-extrabold text-white">
-                      {n > 9 ? "9+" : n}
-                    </span>
-                  ) : null}
-                </span>
-                <span className="w-full truncate text-xs font-semibold text-frenz-ink">{c.name}</span>
-              </Link>
-            </li>
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => pick(key)}
+              className={cn(
+                "flex items-center justify-center gap-1.5 rounded-xl font-heading text-[14px] transition-colors",
+                on ? "bg-white font-bold text-frenz-ink shadow-[0_6px_14px_-8px_rgba(30,20,80,0.4)] dark:bg-frenz-card" : "font-semibold text-[#5A5770] dark:text-frenz-muted",
+              )}
+            >
+              {/* the design's sparkle is left out: no sparkle icon anywhere (the owner's standing rule, no-sparkles-icon.test) */}
+              {label}
+              {key === "following" && count > 0 ? (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-[10px] bg-[#EEEBFD] px-1.5 text-[11px] font-extrabold text-[#3D2BB8]">{count}</span>
+              ) : null}
+            </button>
           );
         })}
+      </div>
+
+      <ul role="tabpanel" aria-label={shownTab === "following" ? "Creators you subscribe to" : "Exclusive creators for you"} className="-mx-3 flex gap-2.5 overflow-x-auto px-4 pb-5 pt-3.5 [scrollbar-width:none] sm:-mx-4 [&::-webkit-scrollbar]:hidden">
+        {cards.length ? (
+          cards.map((c) => (
+            <li key={c.id} className="shrink-0">
+              <CreatorHeroCard c={c} fresh={shownTab === "following" ? (fresh.get(c.id) ?? 0) : 0} />
+            </li>
+          ))
+        ) : (
+          <li className="flex h-[252px] w-[172px] shrink-0 items-center justify-center rounded-3xl border border-dashed border-frenz-line px-5 text-center text-[13px] font-semibold text-frenz-muted">
+            {shownTab === "following" ? "Subscribe to a creator to see them here." : "No suggestions right now."}
+          </li>
+        )}
+        <li className="shrink-0">
+          <a
+            href={hasDiscover ? "#exclusive-discover-first" : "/explore"}
+            className="flex h-[252px] w-[120px] flex-col justify-between rounded-3xl bg-[linear-gradient(160deg,#3D5AFE,#7B3FE4_55%,#C23FD1)] p-4 no-underline"
+          >
+            <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full border border-white/35 bg-white/20 text-white">
+              <Compass className="h-[22px] w-[22px]" />
+            </span>
+            <span className="flex flex-col gap-[3px]">
+              <span className="font-heading text-[17px] font-bold text-white">Discover</span>
+              <span className="text-[12px] text-[#F1E9FF]">More exclusive creators</span>
+            </span>
+          </a>
+        </li>
       </ul>
     </section>
   );
+}
+
+/** A creator's tall card in the hero (design: 172 × 252, the cover behind, the ring, the name, two figures). */
+function CreatorHeroCard({ c, fresh }: { c: Creator; fresh: number }) {
+  const figures = [
+    typeof c.likes === "number" ? `${formatCompactNumber(c.likes)} likes` : null,
+    typeof c.followers === "number" ? `${formatCompactNumber(c.followers)} followers` : null,
+  ].filter(Boolean);
+  return (
+    <Link
+      href={`${profilePath(c.handle)}?tab=sub`}
+      prefetch={false}
+      aria-label={`${c.name}${fresh ? `, ${fresh} new` : ""}${figures.length ? `, ${figures.join(", ")}` : ""}, open exclusive page`}
+      className="relative block h-[252px] w-[172px] overflow-hidden rounded-3xl no-underline shadow-[0_20px_32px_-22px_rgba(30,20,80,0.7)]"
+      style={c.coverUrl ? undefined : { background: heroGradient(c.id) }}
+    >
+      {c.coverUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- the profile's own cover at its CDN size
+        <img src={c.coverUrl} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+      ) : null}
+      <span aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(14,11,31,0)_35%,rgba(14,11,31,0.88)_100%)]" />
+      {fresh ? (
+        <span className="absolute left-2.5 top-2.5 rounded-full border border-white/35 bg-black/35 px-[9px] py-1 text-[11px] font-extrabold text-white">{fresh > 9 ? "9+" : fresh} new</span>
+      ) : null}
+      <span className="absolute left-1/2 top-[58px] flex h-[88px] w-[88px] -translate-x-1/2 rounded-full bg-[linear-gradient(135deg,#3D5AFE,#7B3FE4_55%,#C23FD1)] p-[3px] shadow-[0_12px_24px_-10px_rgba(14,11,31,0.7)]">
+        <span className="flex flex-1 items-center justify-center overflow-hidden rounded-full border-[3px] border-white" style={c.avatarUrl ? undefined : { background: heroGradient(c.id) }}>
+          {c.avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a profile photo at its own CDN size
+            <img src={c.avatarUrl} alt="" width={76} height={76} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+          ) : (
+            <span aria-hidden className="font-heading text-[26px] font-bold text-white">
+              {c.name.replace(/^@/, "").charAt(0).toUpperCase()}
+            </span>
+          )}
+        </span>
+      </span>
+      <span className="absolute inset-x-2.5 bottom-3 flex flex-col items-center gap-0.5 text-white">
+        <span className="flex max-w-full items-center gap-1">
+          <span className="truncate font-heading text-[16px] font-bold">{c.name}</span>
+          {c.verified ? <VerifiedTick size="sm" className="h-[15px] w-[15px] shrink-0" /> : null}
+        </span>
+        <span className="max-w-full truncate text-[12px] text-white/85">@{c.handle}</span>
+        {figures.length ? (
+          <span aria-hidden className="mt-1.5 flex items-center justify-center gap-3 text-[12px] font-bold">
+            {typeof c.likes === "number" ? (
+              <span className="flex items-center gap-1">
+                <Heart className="h-[13px] w-[13px] fill-white" strokeWidth={0} />
+                {formatCompactNumber(c.likes)}
+              </span>
+            ) : null}
+            {typeof c.followers === "number" ? (
+              <span className="flex items-center gap-1">
+                <UserCheck className="h-[13px] w-[13px]" strokeWidth={2.4} />
+                {formatCompactNumber(c.followers)}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
+      </span>
+    </Link>
+  );
+}
+
+/** A creator with no cover: one of the design's four grounds, the same one every visit (from the id). */
+const HERO_GROUNDS = [
+  "radial-gradient(circle at 70% 25%, #E0B25A, #7A4A1C 55%, #1E1208)",
+  "radial-gradient(circle at 30% 30%, #4E8A6C, #1E3D2E 55%, #0A140F)",
+  "radial-gradient(circle at 60% 30%, #C23FD1, #4A145A 55%, #12081A)",
+  "radial-gradient(circle at 60% 35%, #5C6FD6, #2B2E78 55%, #0E0B1F)",
+];
+function heroGradient(id: string): string {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return HERO_GROUNDS[h % HERO_GROUNDS.length]!;
 }
 
 export function FeedSkeleton() {

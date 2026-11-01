@@ -16,7 +16,9 @@
  */
 
 export const SUB_MAX_IMAGE_BYTES = 50 * 1024 * 1024;
-export const SUB_MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
+// 4 GB (owner, 2026-11-01: exclusive videos "like 20 minutes" — a phone's 20 minutes is often 1.2–2.6 GB); a big
+// file goes up in pieces (lib/storage/r2.ts startPrivateMultipart)
+export const SUB_MAX_VIDEO_BYTES = 4 * 1024 * 1024 * 1024;
 
 const ascii = (b: Uint8Array, at: number, s: string) => s.split("").every((ch, i) => b[at + i] === ch.charCodeAt(0));
 
@@ -43,6 +45,6 @@ export function checkUpload(kind: "image" | "video", head: { prefix: Uint8Array;
   if (!head) return { ok: false, error: "One of the files didn't finish uploading. Try again." };
   if (sniffMedia(head.prefix) !== kind) return { ok: false, error: "One of the files isn't a photo or video we can post." };
   const cap = kind === "image" ? SUB_MAX_IMAGE_BYTES : SUB_MAX_VIDEO_BYTES;
-  if (!Number.isFinite(head.size) || head.size <= 0 || head.size > cap) return { ok: false, error: kind === "image" ? "Photos can be up to 50 MB." : "Videos can be up to 1 GB." };
+  if (!Number.isFinite(head.size) || head.size <= 0 || head.size > cap) return { ok: false, error: kind === "image" ? "Photos can be up to 50 MB." : "Videos can be up to 4 GB." };
   return { ok: true };
 }

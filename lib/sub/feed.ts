@@ -103,6 +103,12 @@ export interface FeedCreator {
   accessUntil?: string | null;
   /** the viewer's own account — their posts are in the feed, but they are not one of "Your subscriptions" */
   self?: true;
+  /** the hero cards (owner, 2026-11-01): the profile's own cover, if they set one */
+  coverUrl?: string | null;
+  /** profiles.followers_count — a stored, real count */
+  followers?: number;
+  /** likes over their published posts (0315 creator_like_totals) — absent when it could not be read, never guessed */
+  likes?: number;
 }
 
 export interface FeedPost {
@@ -217,17 +223,50 @@ function previewKey(first: Row | null): string | null {
   return (first?.thumb_key as string | null | undefined) || (first?.media_kind === "image" ? (first.object_key as string) : null);
 }
 
-/** `selfId`: the viewer's own row is judged as "self" — a hidden account (which may still post) still sees its own posts. */
-async function creatorsById(ids: string[], selfId?: string): Promise<Map<string, FeedCreator>> {
+/**
+ * `selfId`: the viewer's own row is judged as "self" — a hidden account (which may still post) still sees its own posts.
+ * `stats`: the hero cards' cover, followers and likes (first page only — one more read, in parallel).
+ */
+async function creatorsById(ids: string[], selfId?: string, opts: { stats?: boolean } = {}): Promise<Map<string, FeedCreator>> {
   const out = new Map<string, FeedCreator>();
   if (!ids.length) return out;
-  const { data } = await createAdminClient().from("profiles").select("id, handle, display_name, avatar_url, is_verified, is_suspended, is_hidden").in("id", ids);
-  for (const p of (data ?? []) as Row[]) {
+  const [{ data }, likes] = await Promise.all([
+    createAdminClient().from("profiles").select(`id, handle, display_name, avatar_url, is_verified, is_suspended, is_hidden${opts.stats ? ", banner_url, followers_count" : ""}`).in("id", ids),
+    opts.stats ? creatorLikeTotals(ids) : Promise.resolve(null),
+  ]);
+  for (const p of (data ?? []) as unknown as Row[]) {
     // a suspended or hidden account's exclusive posts leave the feed with the account
     if (!p.handle || !isAccountVisibleTo(flagsOf(p), p.id === selfId ? "self" : "stranger")) continue;
-    out.set(p.id as string, { id: p.id as string, handle: p.handle as string, name: ((p.display_name as string | null) || `@${p.handle as string}`).slice(0, 60), avatarUrl: (p.avatar_url as string | null) ?? null, verified: !!p.is_verified });
+    out.set(p.id as string, {
+      id: p.id as string,
+      handle: p.handle as string,
+      name: ((p.display_name as string | null) || `@${p.handle as string}`).slice(0, 60),
+      avatarUrl: (p.avatar_url as string | null) ?? null,
+      verified: !!p.is_verified,
+      ...(opts.stats
+        ? {
+            coverUrl: (p.banner_url as string | null) ?? null,
+            ...(typeof p.followers_count === "number" ? { followers: p.followers_count } : {}),
+            ...(likes ? { likes: likes.get(p.id as string) ?? 0 } : {}),
+          }
+        : {}),
+    });
   }
   return out;
+}
+
+/**
+ * Likes per creator over their published posts, summed in the database (0315) — the profile page's own figure. Null
+ * when it cannot be read (before the migration, or an error): the cards then show no likes rather than a wrong one.
+ */
+async function creatorLikeTotals(ids: string[]): Promise<Map<string, number> | null> {
+  try {
+    const { data, error } = await createAdminClient().rpc("creator_like_totals", { p_ids: ids });
+    if (error) return null;
+    return new Map(((data ?? []) as { creator_id: string; likes: number | string }[]).map((r) => [r.creator_id, Number(r.likes) || 0]));
+  } catch {
+    return null;
+  }
 }
 
 /** Counts and the first item of each post — one read for the whole page. */
@@ -272,7 +311,8 @@ export async function exclusiveFeed(viewerId: string, cursor?: string | null, vi
     in exclusive feed … they should see theirs"). readAccess keeps the viewer out of subs.ids (that list is "creators I pay"),
     so the viewer is added here, for the post read only — marked self, so the "Your subscriptions" row and count skip them.
   */
-  const creators = await creatorsById([...subs.ids, viewerId], viewerId);
+  // the hero cards' cover, followers and likes on the first page only (a later page carries only the creators its posts need)
+  const creators = await creatorsById([...subs.ids, viewerId], viewerId, { stats: !c });
   for (const [id, cr] of creators) {
     if (id === viewerId) cr.self = true;
     else cr.accessUntil = subs.until.get(id) ?? null;
@@ -480,7 +520,7 @@ export async function discover(viewerId: string | null, subscribed: Set<string>,
   const live = [...price.keys()];
   if (!live.length) return empty;
   const [people, postsR] = await Promise.all([
-    creatorsById(live),
+    creatorsById(live, undefined, { stats: true }),
     // LOCKED only: a hidden post of a creator the viewer does not subscribe to never leaves the database
     (async () => {
       const q = (cols: string) => db.from("sub_posts").select(cols).in("creator_id", live).eq("status", "published").eq("audience", "locked").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(DISCOVER_CARDS * 4);

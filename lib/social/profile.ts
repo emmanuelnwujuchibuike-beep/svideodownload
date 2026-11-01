@@ -1,6 +1,21 @@
 import "server-only";
 
-import { getCached } from "@/lib/cache";
+import { cacheDelete, getCached } from "@/lib/cache";
+
+/** The 30-second profile cache's key, per (handle, viewer) — one place, so saving can clear exactly it. */
+function publicProfileKey(norm: string, viewerId: string | null): string {
+  return `pubprofile:${norm}:${viewerId ?? "anon"}`;
+}
+
+/**
+ * After the owner saves their profile, their own view and the signed-out view are read fresh at once (owner,
+ * 2026-11-01: a new cover "doesn't update until I leave the app and come back" — the owner's copy was cached for
+ * 30 s). Another viewer's copy still expires within those 30 seconds. Best effort.
+ */
+export async function forgetPublicProfile(handle: string, ownerId: string): Promise<void> {
+  const norm = handle.trim().toLowerCase().replace(/^@/, "");
+  await Promise.all([cacheDelete(publicProfileKey(norm, ownerId)), cacheDelete(publicProfileKey(norm, null))]).catch(() => {});
+}
 import type { BillingPlan } from "@/lib/monetization/types";
 import { flagsOf, isAccountVisibleTo, relationTo } from "@/lib/social/account-visibility";
 import type { RequestPolicy } from "@/lib/social/friend-requests/trust";
@@ -118,7 +133,7 @@ export async function getPublicProfile(
   // page after home, so this cuts a lot of repeat DB reads. Failures throw (below)
   // so a blip is never cached; the caller degrades to notFound for that render.
   try {
-    return await getCached(`pubprofile:${norm}:${viewerId ?? "anon"}`, 30, () => loadPublicProfile(norm, viewerId));
+    return await getCached(publicProfileKey(norm, viewerId), 30, () => loadPublicProfile(norm, viewerId));
   } catch {
     return null;
   }

@@ -24,16 +24,82 @@ export const FIRST_WARM_ROUTE = "/history";
 /** The latest the warm-up waits after the page shows (see afterPageLoad). */
 export const WARM_AFTER_MS = 1000;
 
-/** Run `fn` once the page has loaded (or a second has passed, or the first touch) and the browser is idle. Returns a cancel. */
+/*
+  🔴 ONE WARM-UP AT A TIME, NEVER UNDER A FINGER (owner, 2026-11-01: "the landing and Download page feels slow when
+  opening"). Measured on production (iPhone 13 profile, 4x CPU): once loaded, the landing warmed SEVEN other pages in one
+  burst — 108 requests after load, 55 of them scripts, 2.9 s of main-thread blocking — exactly while the visitor began to
+  scroll and tap. Every warm-up still happens (navigation stays instant), but through one queue: one page per idle
+  moment, WARM_SPACING_MS apart within a burst, and none while the person is touching, scrolling or typing (WARM_QUIET_MS).
+*/
+export const WARM_SPACING_MS = 600;
+export const WARM_QUIET_MS = 800;
+
+type IdleWindow = Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+
+const queue: (() => void)[] = [];
+let pumping = false;
+let lastTask = Number.NEGATIVE_INFINITY;
+let lastInput = Number.NEGATIVE_INFINITY;
+let listening = false;
+const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+const noteInput = () => {
+  lastInput = now();
+};
+
+function pump(): void {
+  if (pumping || !queue.length) return;
+  pumping = true;
+  if (!listening) {
+    listening = true;
+    for (const t of ["pointerdown", "touchmove", "wheel", "keydown", "scroll"]) window.addEventListener(t, noteInput, { capture: true, passive: true });
+  }
+  const w = window as IdleWindow;
+  const step = () => {
+    const wait = Math.max(lastTask + WARM_SPACING_MS - now(), lastInput + WARM_QUIET_MS - now());
+    if (wait > 0) {
+      setTimeout(step, wait);
+      return;
+    }
+    const run = () => {
+      // input arrived while waiting for idle: wait again
+      if (now() - lastInput < WARM_QUIET_MS) return step();
+      const task = queue.shift();
+      pumping = false;
+      if (task) {
+        lastTask = now();
+        try {
+          task();
+        } catch {
+          /* a warm-up is never worth an error */
+        }
+      }
+      pump();
+    };
+    if (w.requestIdleCallback) w.requestIdleCallback(run, { timeout: 3000 });
+    else setTimeout(run, 50);
+  };
+  step();
+}
+
+/** Tests only: a fresh queue between cases (the queue is module state). */
+export function resetWarmQueueForTests(): void {
+  queue.length = 0;
+  pumping = false;
+  lastTask = Number.NEGATIVE_INFINITY;
+  lastInput = Number.NEGATIVE_INFINITY;
+}
+
+/** Run `fn` once the page has loaded (or a second has passed, or the first touch) and the browser is idle — in the one
+ *  warm-up queue (above). Returns a cancel. */
 export function afterPageLoad(fn: () => void): () => void {
   let cancelled = false;
-  let idleId: number | null = null;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+  const task = () => {
+    if (!cancelled) fn();
+  };
   const go = () => {
     if (cancelled) return;
-    if (w.requestIdleCallback) idleId = w.requestIdleCallback(() => !cancelled && fn(), { timeout: 2000 });
-    else timer = setTimeout(() => !cancelled && fn(), 300);
+    queue.push(task);
+    pump();
   };
   /*
     Owner, 2026-10-28: "the Friends navigation and other navigation now load on tap instead of opening instantly".
@@ -62,8 +128,8 @@ export function afterPageLoad(fn: () => void): () => void {
     if (fallback) clearTimeout(fallback);
     window.removeEventListener("load", once);
     window.removeEventListener("pointerdown", once, true);
-    if (idleId !== null) w.cancelIdleCallback?.(idleId);
-    if (timer) clearTimeout(timer);
+    const i = queue.indexOf(task);
+    if (i >= 0) queue.splice(i, 1);
   };
 }
 

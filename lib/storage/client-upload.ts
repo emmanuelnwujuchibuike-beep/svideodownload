@@ -163,14 +163,44 @@ export async function uploadPostMedia(opts: {
   ext: string;
   contentType: string;
 }): Promise<string> {
-  const plan = await presignUpload(opts.kind, opts.ext);
-  try {
-    return await uploadWithPlan(plan, opts.data, opts.contentType);
-  } catch (e) {
-    if (!retryable(e)) throw e;
-    if (!(await readable(opts.data))) throw new UploadError(MSG_UNREADABLE, "read", 0, "NotReadableError");
-    return uploadWithPlan(await presignUpload(opts.kind, opts.ext), opts.data, opts.contentType);
+  let plan = await presignUpload(opts.kind, opts.ext);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await uploadWithPlan(plan, opts.data, opts.contentType);
+    } catch (e) {
+      if (!retryable(e) || attempt >= RETRY_PAUSES_MS.length) throw e;
+      if (!(await readable(opts.data))) throw new UploadError(MSG_UNREADABLE, "read", 0, "NotReadableError");
+      await settle(RETRY_PAUSES_MS[attempt]!);
+      plan = await presignUpload(opts.kind, opts.ext);
+    }
   }
+}
+
+/*
+  🔴 A SHORT DROP DOES NOT FAIL THE POST (owner, 2026-11-01: a reel failed with "The upload was interrupted" — the
+  production log shows the same 2.2 MB file refused five times in 26 seconds, then posted fine two minutes later). It was
+  one immediate retry; a phone on LTE can lose the connection for longer than that. Now: a pause, a fresh link, again —
+  up to RETRY_PAUSES_MS.length more tries — and while the phone reports itself offline, it waits for it to come back.
+*/
+const RETRY_PAUSES_MS = [1500, 4000] as const;
+/** The most a retry waits for the connection to return before trying anyway. */
+const OFFLINE_WAIT_MS = 15_000;
+
+function settle(pauseMs: number): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof navigator !== "undefined" && navigator.onLine === false && typeof window !== "undefined") {
+      const done = () => {
+        window.clearTimeout(cap);
+        window.removeEventListener("online", done);
+        // a beat after the radio is back, before the next try
+        window.setTimeout(resolve, 500);
+      };
+      const cap = window.setTimeout(done, OFFLINE_WAIT_MS);
+      window.addEventListener("online", done);
+      return;
+    }
+    setTimeout(resolve, pauseMs);
+  });
 }
 
 /**

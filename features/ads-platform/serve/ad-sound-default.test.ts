@@ -14,13 +14,52 @@ afterEach(() => {
 });
 
 describe("ad sound", () => {
-  it("starts OFF for every video ad, and only the person's own tap turns it on (for this session)", async () => {
+  // REVERSED 2026-11-01 (owner: "make video ad to play sound on default unless the device is on mute, users can mute
+  // manually, but history grid ads videos shouldn't play sounds")
+  it("starts ON for video ads; the person's mute holds for the session", async () => {
     const s = await import("./ad-sound");
-    expect(s.adSoundOn()).toBe(false);
-    s.setAdSound(true);
     expect(s.adSoundOn()).toBe(true);
+    s.setAdSound(false);
+    expect(s.adSoundOn()).toBe(false);
     vi.resetModules();
-    expect((await import("./ad-sound")).adSoundOn()).toBe(false); // a new page: muted again
+    expect((await import("./ad-sound")).adSoundOn()).toBe(true); // a new page: sound again
+  });
+
+  it("History grid ads never play sound and show no speaker (teeth: without the rule they would)", () => {
+    const c = readFileSync(join(process.cwd(), "features/ads-platform/serve/self-ad-creative.tsx"), "utf8");
+    const ok = (src: string) =>
+      /const SILENT_PLACEMENTS = new Set\(\["history_grid"\]\);/.test(src) &&
+      /v\.muted = silent \|\| !adSoundOn\(\);/.test(src) &&
+      /ad\.mediaType === "video" && !silent \? \(/.test(src);
+    expect(ok(c)).toBe(true);
+    expect(ok(c.replace('new Set(["history_grid"])', "new Set([])"))).toBe(false);
+  });
+
+  it("a refused sound falls back to muted playback; the silent switch is obeyed only while an ad is audible", async () => {
+    const { obeySilentSwitchWhileAudible, playAd } = await import("@/lib/media/ad-sound-play");
+    const listeners = new Map<string, () => void>();
+    const v = {
+      muted: false,
+      paused: true,
+      play: vi.fn(async function (this: { muted: boolean; paused: boolean }) {
+        if (!this.muted) throw new Error("NotAllowedError");
+        this.paused = false;
+      }),
+      addEventListener: (t: string, f: () => void) => listeners.set(t, f),
+      removeEventListener: (t: string) => listeners.delete(t),
+    };
+    expect(await playAd(v as unknown as HTMLVideoElement, true)).toBe("muted");
+    expect(v.muted).toBe(true);
+
+    const session = { type: "auto" };
+    vi.stubGlobal("navigator", { audioSession: session });
+    const audible = { muted: false, paused: false, addEventListener: (t: string, f: () => void) => listeners.set(t, f), removeEventListener: () => {} };
+    const release = obeySilentSwitchWhileAudible(audible as unknown as HTMLVideoElement);
+    expect(session.type).toBe("ambient");
+    audible.paused = true;
+    listeners.get("pause")!();
+    expect(session.type).toBe("auto"); // given back the moment it stops
+    release();
   });
 
   it("a dialog covers an ad that is not inside it — and never the full-screen ad's own video", async () => {

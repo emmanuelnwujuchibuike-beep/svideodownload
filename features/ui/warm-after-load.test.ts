@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { afterPageLoad } from "@/features/app-shell/warm-routes";
+import { afterPageLoad, resetWarmQueueForTests } from "@/features/app-shell/warm-routes";
 
 const code = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
@@ -26,7 +26,8 @@ function hasViewportPrefetchLink(src: string): boolean {
 
 /** The nav's warm-up effect calls router.prefetch on a line BEFORE it hands the rest to afterPageLoad. */
 function navPrefetchesAtMount(src: string): boolean {
-  const i = src.indexOf("return afterPageLoad(() => {");
+  // 2026-11-01: one afterPageLoad per tab (the warm-up queue) — the rule is unchanged: nothing prefetched before it
+  const i = src.indexOf("afterPageLoad(");
   if (i < 0) return true;
   const effectStart = src.lastIndexOf("useEffect(", i);
   return /router\.prefetch\(/.test(src.slice(Math.max(0, effectStart), i));
@@ -80,7 +81,10 @@ describe("route warm-ups wait for the page to load (2026-10-26)", () => {
 });
 
 describe("afterPageLoad", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetWarmQueueForTests();
+  });
 
   function stubPage(readyState: DocumentReadyState) {
     const listeners: Record<string, () => void> = {};
@@ -116,5 +120,62 @@ describe("afterPageLoad", () => {
     afterPageLoad(fn)();
     expect(listeners.load).toBeUndefined();
     expect(fn).not.toHaveBeenCalled();
+  });
+});
+
+/*
+  Owner, 2026-11-01: "the landing and Download page feels slow when opening" — the landing warmed seven pages in one
+  burst right after load (55 scripts, 2.9 s of main-thread blocking on a 4x-slowed phone). One queue now: one warm-up
+  per idle moment, spaced, and none while the person is touching or scrolling.
+*/
+describe("the warm-up queue", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  async function freshQueue() {
+    vi.useFakeTimers();
+    const listeners: Record<string, () => void> = {};
+    vi.stubGlobal("document", { readyState: "complete" });
+    vi.stubGlobal("window", {
+      addEventListener: (t: string, cb: () => void) => (listeners[t] = cb),
+      removeEventListener: () => {},
+      requestIdleCallback: (cb: () => void) => (cb(), 1),
+    });
+    vi.stubGlobal("performance", { now: () => Date.now() });
+    const m = await import("@/features/app-shell/warm-routes");
+    return { m, listeners };
+  }
+
+  it("runs one at a time, spaced — never the whole list in one burst (teeth: a burst would run all three at once)", async () => {
+    const { m } = await freshQueue();
+    const ran: string[] = [];
+    for (const r of ["/history", "/profile", "/messages"]) m.afterPageLoad(() => ran.push(r));
+    expect(ran).toEqual(["/history"]);
+    vi.advanceTimersByTime(m.WARM_SPACING_MS);
+    expect(ran).toEqual(["/history", "/profile"]);
+    vi.advanceTimersByTime(m.WARM_SPACING_MS);
+    expect(ran).toEqual(["/history", "/profile", "/messages"]);
+  });
+
+  it("waits while the person is scrolling or touching", async () => {
+    const { m, listeners } = await freshQueue();
+    const ran: string[] = [];
+    m.afterPageLoad(() => ran.push("a"));
+    m.afterPageLoad(() => ran.push("b"));
+    expect(ran).toEqual(["a"]);
+    listeners.scroll!(); // the person scrolls
+    vi.advanceTimersByTime(m.WARM_SPACING_MS);
+    expect(ran).toEqual(["a"]); // still quiet-waiting
+    vi.advanceTimersByTime(m.WARM_QUIET_MS);
+    expect(ran).toEqual(["a", "b"]);
+  });
+
+  it("the nav hands each tab to the queue on its own, History first", () => {
+    const nav = code("features/app-shell/mobile-nav.tsx");
+    expect(nav).toMatch(/const cancels = ordered\.map\(\(r\) => afterPageLoad\(\(\) => router\.prefetch\(r\)\)\);/);
+    expect(nav).toMatch(/const ordered = \[\.\.\.\(\(routes as readonly string\[\]\)\.includes\(FIRST_WARM_ROUTE\) \? \[FIRST_WARM_ROUTE\]/);
   });
 });

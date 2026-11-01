@@ -10,7 +10,15 @@ export const SOUND_MIX_AUDIO_BITRATE = "128k";
 /** No reel is longer than this; a cap keeps a looped sound from ever writing an endless file. */
 export const SOUND_MIX_MAX_SECONDS = 600;
 
-export function buildSoundMixArgs(video: string, sound: string, output: string): string[] {
+export function buildSoundMixArgs(video: string, sound: string, output: string, opts: { keepOriginal?: boolean } = {}): string[] {
+  /*
+    0314 (owner, 2026-11-01: the creator can keep the video's own sound): the two audio tracks MIXED — the video's sound
+    and the picked sound, each at full level, ending with the video's own track. A video with no audio track makes this
+    fail; the worker then replaces instead (sound-mix-service.ts).
+  */
+  const audio = opts.keepOriginal
+    ? ["-filter_complex", "[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]", "-map", "0:v:0", "-map", "[aout]"]
+    : ["-map", "0:v:0", "-map", "1:a:0"];
   return [
     "-hide_banner",
     "-loglevel",
@@ -23,11 +31,8 @@ export function buildSoundMixArgs(video: string, sound: string, output: string):
     "-1",
     "-i",
     sound,
-    // the reel's picture, the sound's audio — the reel's own audio is dropped
-    "-map",
-    "0:v:0",
-    "-map",
-    "1:a:0",
+    // the reel's picture; the sound's audio — replacing the reel's own, or mixed with it (above)
+    ...audio,
     "-c:v",
     "copy",
     "-c:a",

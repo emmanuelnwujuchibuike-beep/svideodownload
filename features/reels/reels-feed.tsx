@@ -548,10 +548,10 @@ export function ReelsFeed({
 
   /*
     A grid opens on the tapped clip at once and fills in its neighbours a beat later (use-profile-media-viewer).
-    `items` is state seeded once, so without this the deck stayed one clip long and could not scroll. ReelDeck
-    locks its index on mount, so it is remounted on the new list at the clip on screen, never a different one.
+    `items` is state seeded once, so without this the deck stayed one clip long and could not scroll. The deck is NOT
+    remounted for it (owner, 2026-11-01: the clip "reloads twice") — ReelDeck re-anchors on the clip on screen itself.
   */
-  const [deckKey, setDeckKey] = useState(0);
+  const [deckKey] = useState(0);
   const lastCollection = useRef(initialItems);
   useEffect(() => {
     if (!collection || initialItems === lastCollection.current) return;
@@ -562,7 +562,7 @@ export function ReelsFeed({
     lastIndexRef.current.for_you = at;
     forYouSeeded.current = true;
     setItems(initialItems);
-    setDeckKey((k) => k + 1);
+    // NOT remounted (2026-11-01): ReelDeck finds the clip on screen in the new list itself, so it keeps playing
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new set from the opener
   }, [collection, initialItems]);
 

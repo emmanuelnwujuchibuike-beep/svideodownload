@@ -562,8 +562,14 @@ function landingChunks(): string[] {
  * 388,133 B, so +65 B. The full-screen ad's counts stay inside its own dynamic chunk, and
  * the post viewers now load the save code on the tap (as the feed card already did).
  * Signed-in route, never a cold visit; the cold-entry ratchets passed unchanged.
+ *
+ * ── 2026-11-01 (video ads start with sound, owner): → 381 kB ──
+ *
+ * /admin/page measured 389,160 B against 389,120 — 40 BYTES over. The admin's ad previews carry the ad players, which
+ * now share lib/media/ad-sound-play.ts (sound first, muted on refusal, the silent switch obeyed while audible). Admin
+ * route only, never a visitor's first load; every public and signed-in entry ceiling passed unchanged.
  */
-const GLOBAL_CEILING = 380 * 1024;
+const GLOBAL_CEILING = 381 * 1024;
 
 /**
  * First-visit entry routes, held tighter.

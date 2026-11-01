@@ -1,5 +1,6 @@
 "use client";
 
+import { obeySilentSwitchWhileAudible } from "@/lib/media/ad-sound-play";
 import { Volume2, VolumeX } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
@@ -29,6 +30,9 @@ import { adSoundOn, setAdSound, useAdSound } from "./ad-sound";
  *
  * Each mount is a NEW view (a rotation to the next ad is a new view).
  */
+/** Placements whose video ads never play sound (owner, 2026-11-01: "history grid ads videos shouldn't play sounds"). */
+const SILENT_PLACEMENTS = new Set(["history_grid"]);
+
 export function SelfAdCreative({
   ad,
   placement,
@@ -113,10 +117,12 @@ export function SelfAdCreative({
   */
   const soundOn = useAdSound();
   const [soundBlocked, setSoundBlocked] = useState(false);
+  // the History grid's tiles never play sound and show no speaker (owner, 2026-11-01)
+  const silent = SILENT_PLACEMENTS.has(placement);
   useEffect(() => {
     const v = video.current;
-    if (v) v.muted = !soundOn || soundBlocked;
-  }, [soundOn, soundBlocked]);
+    if (v) v.muted = silent || !soundOn || soundBlocked;
+  }, [silent, soundOn, soundBlocked]);
   const toggleSound = (e: MouseEvent<HTMLButtonElement>) => {
     // the ad itself is a link — the speaker must never open it
     e.preventDefault();
@@ -142,7 +148,7 @@ export function SelfAdCreative({
         // never starts under a dialog that covers it (owner 2026-10-16: no sound in the background)
         if (e && e.isIntersecting && e.intersectionRatio >= 0.5 && document.visibilityState === "visible" && (ownsSurface || !isSuspended()) && !dialogCovers(v)) {
           claimPlayback(v);
-          v.muted = !adSoundOn();
+          v.muted = silent || !adSoundOn();
           void v.play().catch(() => {
             if (v.muted) return; // autoplay refused outright: the first frame stays, nothing is broken
             // sound refused without a tap: play muted and offer "Tap for sound"
@@ -155,6 +161,8 @@ export function SelfAdCreative({
       { threshold: [0, 0.5] },
     );
     io.observe(v);
+    // audible, it obeys the phone's silent switch where Safari allows it (lib/media/ad-sound-play.ts)
+    const releaseSession = obeySilentSwitchWhileAudible(v);
     /*
       Owner 2026-10-16: "no sounds should play in background". A full-screen surface over this ad (the History
       player, the post / image viewers, the reel deck) holds suspendPlayback(), which pauses this video at once
@@ -167,6 +175,7 @@ export function SelfAdCreative({
     return () => {
       unmounting.current = true;
       io.disconnect();
+      releaseSession();
       document.removeEventListener("visibilitychange", onHidden);
       v.pause();
       releasePlayback(v);
@@ -174,7 +183,7 @@ export function SelfAdCreative({
       v.removeAttribute("src");
       v.load();
     };
-  }, [view, ownsSurface]);
+  }, [view, ownsSurface, silent]);
 
   const fail = (e?: { currentTarget: HTMLVideoElement | HTMLImageElement }) => {
     const el = e?.currentTarget;
@@ -249,7 +258,7 @@ export function SelfAdCreative({
           onError={fail}
         />
       )}
-      {ad.mediaType === "video" ? (
+      {ad.mediaType === "video" && !silent ? (
         <button
           type="button"
           onClick={toggleSound}

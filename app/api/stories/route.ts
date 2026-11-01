@@ -99,6 +99,8 @@ const schema = z.object({
   /** Feature 15 Part 7: the sound picked in the Reel composer, if any — attached
    *  after the post exists so a bad/foreign id can never block publishing. */
   soundId: z.string().uuid().optional(),
+  /** 0314: with a sound, keep the video's own audio under it (mixed) — default false: the sound replaces it */
+  keepOriginalAudio: z.boolean().optional(),
   /** 0313: who this story reaches — omitted = the member's saved default (Settings → Stories). */
   audience: z.enum(["everyone", "close_friends"]).optional(),
 });
@@ -123,7 +125,7 @@ export async function POST(request: Request) {
   }
   const parsed = schema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Invalid upload." }, { status: 400 });
-  const { mediaUrl, mediaKind, caption, thumbnailUrl, mediaWidth, mediaHeight, soundId } = parsed.data;
+  const { mediaUrl, mediaKind, caption, thumbnailUrl, mediaWidth, mediaHeight, soundId, keepOriginalAudio } = parsed.data;
   // Every post carries a cover: the image itself, or the captured video frame.
   const cover = mediaKind === "image" ? mediaUrl : (thumbnailUrl ?? null);
   const destination = parsed.data.destination ?? (parsed.data.shareReel ? "both" : "post");
@@ -292,6 +294,13 @@ export async function POST(request: Request) {
           (r) => r,
           () => null,
         );
+        // 0314, its own write: before the column exists this fails alone, never costing the post its sound
+        if (keepOriginalAudio) {
+          await admin.from("posts").update({ sound_keep_original: true }).eq("id", postId).then(
+            (r) => r,
+            () => null,
+          );
+        }
         // 0308: a reel made with "Use this sound" PLAYS that sound — the worker replaces the video's own audio with it
         // (owner, 2026-10-30), after the response; until then the reel plays as uploaded
         if (format === "reel" && mediaKind === "video") {

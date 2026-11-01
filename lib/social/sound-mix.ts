@@ -30,27 +30,28 @@ export interface PendingSoundMix {
   publisherId: string;
   videoUrl: string;
   soundUrl: string;
+  /** 0314: mix the video's own audio under the sound instead of replacing it */
+  keepOriginal: boolean;
 }
 
 /** Reels waiting for their sound, oldest first. */
 export async function pendingSoundMixes(limit: number): Promise<PendingSoundMix[]> {
   try {
     const db = createAdminClient();
-    const { data, error } = await db
-      .from("posts")
-      .select("id, publisher_id, media_url, sound_id")
-      .eq("sound_mix_state", "pending")
-      .order("created_at", { ascending: true })
-      .limit(limit);
+    // 0314's column first; before it is applied, the same read without it (every reel then replaces, as before)
+    const read = (cols: string) => db.from("posts").select(cols).eq("sound_mix_state", "pending").order("created_at", { ascending: true }).limit(limit);
+    let res = await read("id, publisher_id, media_url, sound_id, sound_keep_original");
+    if (res.error) res = await read("id, publisher_id, media_url, sound_id");
+    const { data, error } = res;
     if (error || !data?.length) return [];
-    const rows = data as { id: string; publisher_id: string; media_url: string | null; sound_id: string | null }[];
+    const rows = data as unknown as { id: string; publisher_id: string; media_url: string | null; sound_id: string | null; sound_keep_original?: boolean | null }[];
     const ids = [...new Set(rows.map((r) => r.sound_id).filter((s): s is string => !!s))];
     const { data: sounds } = ids.length ? await db.from("sounds").select("id, audio_url").in("id", ids) : { data: [] };
     const audio = new Map(((sounds ?? []) as { id: string; audio_url: string | null }[]).map((s) => [s.id, s.audio_url]));
     const out: PendingSoundMix[] = [];
     for (const r of rows) {
       const soundUrl = r.sound_id ? audio.get(r.sound_id) : null;
-      if (r.media_url && soundUrl) out.push({ postId: r.id, publisherId: r.publisher_id, videoUrl: r.media_url, soundUrl });
+      if (r.media_url && soundUrl) out.push({ postId: r.id, publisherId: r.publisher_id, videoUrl: r.media_url, soundUrl, keepOriginal: r.sound_keep_original === true });
     }
     return out;
   } catch {

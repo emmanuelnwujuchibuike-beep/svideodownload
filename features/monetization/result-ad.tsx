@@ -1,5 +1,7 @@
 "use client";
 
+import { adSoundOn } from "@/features/ads-platform/serve/ad-sound";
+import { obeySilentSwitchWhileAudible, playAd } from "@/lib/media/ad-sound-play";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 
@@ -47,6 +49,16 @@ const SelfAdCard = dynamic(() => import("@/features/ads-platform/serve/self-ad-c
  * and retry stay above it and untouched. Only mounted where the result UI
  * exists, so it never initialises on the empty Download page.
  */
+/** A video ad's element as it mounts: started with sound (the session's choice), muted if refused, and while audible it
+ *  obeys the silent switch where Safari allows it. The listener is let go with the element. */
+function startAdVideo(v: HTMLVideoElement | null) {
+  if (!v || v.dataset.adStarted) return;
+  v.dataset.adStarted = "1";
+  const release = obeySilentSwitchWhileAudible(v);
+  v.addEventListener("emptied", release, { once: true });
+  void playAd(v, adSoundOn());
+}
+
 export function ResultAd({ className }: { className?: string }) {
   const { state, networkEmpty } = useSlotProvider("download_result_page", "download_result");
   if (state.status === "pending" || state.provider === null) return null;
@@ -181,10 +193,10 @@ function NetworkResultAd({ className, onEmpty }: { className?: string; onEmpty?:
           <p className="px-3 pt-2.5 text-[9px] font-medium tracking-wide text-muted-foreground/50">Ad</p>
           <div className="px-3 pb-3 pt-1.5">
             <video
+              // with sound first, muted when the browser refuses it (owner, 2026-11-01); its controls mute it
+              ref={startAdVideo}
               src={ad.scriptCode!}
               poster={ad.imageUrl ?? undefined}
-              autoPlay
-              muted
               playsInline
               controls
               className="h-[200px] w-full rounded-xl bg-black object-contain"

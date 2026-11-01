@@ -86,7 +86,8 @@ describe("admin test campaigns (owner, 2026-10-10: make an ad without paying, fo
 describe("video ad sound", () => {
   it("plays with sound when allowed, falls back to muted, and the speaker never opens the ad", () => {
     const c = src("features/ads-platform/serve/self-ad-creative.tsx");
-    expect(c).toContain("v.muted = !adSoundOn();");
+    // 2026-11-01: the History grid's tiles stay silent (SILENT_PLACEMENTS); every other ad plays with sound when allowed
+    expect(c).toContain("v.muted = silent || !adSoundOn();");
     expect(c).toContain("setSoundBlocked(true);");
     expect(c).toMatch(/const toggleSound = [\s\S]*?e\.preventDefault\(\);\s*e\.stopPropagation\(\);/);
     expect(c).toContain('aria-label={soundOn && !soundBlocked ? "Mute ad" : "Turn ad sound on"}');

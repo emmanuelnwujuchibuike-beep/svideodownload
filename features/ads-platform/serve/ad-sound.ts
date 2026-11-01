@@ -18,7 +18,14 @@ import { useSyncExternalStore } from "react";
   grid tile behind the viewer included. It turns on only when the person taps an ad's speaker, and stays
   their choice for the session.
 */
-let soundOn = false;
+/*
+  🔴 REVERSED 2026-11-01 (owner: "make video ad to play sound on default unless the device is on mute, users can mute
+  manually, but history grid ads videos shouldn't play sounds"). Sound starts ON; muting one ad mutes them all for the
+  session, as before. The History grid's tiles never play sound (self-ad-creative.tsx SILENT_PLACEMENTS), and an ad
+  still only plays at least half on screen, never under a dialog or in the background. While an ad is audible the
+  page's sound obeys the silent switch where Safari allows it (lib/media/ad-sound-play.ts).
+*/
+let soundOn = true;
 const listeners = new Set<() => void>();
 
 export function adSoundOn(): boolean {
@@ -37,6 +44,6 @@ export function useAdSound(): boolean {
       return () => listeners.delete(cb);
     },
     () => soundOn,
-    () => false,
+    () => true,
   );
 }

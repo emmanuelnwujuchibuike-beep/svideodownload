@@ -1,0 +1,82 @@
+/*
+  VIDEO ADS START WITH SOUND (owner, 2026-11-01: "make video ad to play sound on default unless the device is on mute,
+  users can mute manually, but history grid ads videos shouldn't play sounds" — this reverses 2026-10-16's "all video
+  ads stay mute in default").
+
+  · A browser may refuse sound without a tap: the ad then plays muted, and its speaker turns the sound on.
+  · "Unless the device is on mute": a page cannot read an iPhone's silent switch, and a <video>'s sound ignores it.
+    Safari 17+ offers one control — navigator.audioSession.type = "ambient" makes the page's sound obey the switch. It is
+    set ONLY while an ad is playing with sound, and given back when the last such ad stops, so a reel or a story the
+    person chose to watch keeps playing aloud as before. Elsewhere it does not exist and the ad simply plays with sound.
+*/
+
+type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
+
+let audibleAds = 0;
+let savedType: string | null = null;
+
+function session(): { type: string } | null {
+  if (typeof navigator === "undefined") return null;
+  return (navigator as AudioSessionNavigator).audioSession ?? null;
+}
+
+/** While this ad is audible, the page's sound obeys the silent switch (where the platform allows it). */
+export function obeySilentSwitchWhileAudible(v: HTMLVideoElement): () => void {
+  let counted = false;
+  const sync = () => {
+    const audible = !v.paused && !v.muted;
+    if (audible === counted) return;
+    counted = audible;
+    const s = session();
+    if (!s) return;
+    try {
+      if (audible) {
+        if (audibleAds++ === 0) {
+          savedType = s.type;
+          s.type = "ambient";
+        }
+      } else if (--audibleAds === 0 && savedType !== null) {
+        s.type = savedType;
+        savedType = null;
+      }
+    } catch {
+      /* an older Safari that lists audioSession but refuses the type: the ad just plays */
+    }
+  };
+  const events = ["play", "pause", "ended", "volumechange", "emptied"] as const;
+  for (const e of events) v.addEventListener(e, sync);
+  sync();
+  return () => {
+    for (const e of events) v.removeEventListener(e, sync);
+    if (counted) {
+      counted = false;
+      const s = session();
+      if (s && --audibleAds === 0 && savedType !== null) {
+        try {
+          s.type = savedType;
+        } catch {
+          /* ignore */
+        }
+        savedType = null;
+      }
+    }
+  };
+}
+
+/** Starts an ad: with sound when wanted, muted when the browser refuses it. Resolves to what actually happened. */
+export async function playAd(v: HTMLVideoElement, withSound: boolean): Promise<"sound" | "muted" | "blocked"> {
+  v.muted = !withSound;
+  try {
+    await v.play();
+    return withSound ? "sound" : "muted";
+  } catch {
+    if (!withSound) return "blocked";
+    v.muted = true;
+    try {
+      await v.play();
+      return "muted";
+    } catch {
+      return "blocked";
+    }
+  }
+}

@@ -490,6 +490,26 @@ export function ReelDeck({
 
   const start = slideIndexByItem[Math.min(Math.max(0, startIndex), items.length - 1)] ?? 0;
   const [active, setActive] = useState(start);
+  /*
+    🔴 A NEW LIST NEVER RESTARTS THE CLIP ON SCREEN (owner, 2026-11-01, screen recording: a video opened from a profile
+    played, then started over with a spinner). A grid opens on the tapped clip alone and hands over its whole set a beat
+    later; the deck used to be REMOUNTED for it, which reloaded the playing video. Now the list just changes: the clip
+    on screen is found in the new list IN THIS RENDER (so its card is never marked inactive, which would rewind it),
+    and the scroll position follows before the paint. Cards are keyed by post id, so its <video> is never touched.
+  */
+  const [prevSlides, setPrevSlides] = useState(slides);
+  const reanchorTo = useRef<number | null>(null);
+  if (slides !== prevSlides) {
+    const was = prevSlides[active];
+    setPrevSlides(slides);
+    if (was?.type === "post") {
+      const at = slides.findIndex((s) => s.type === "post" && s.data.id === was.data.id);
+      if (at >= 0 && at !== active) {
+        reanchorTo.current = at;
+        setActive(at);
+      }
+    }
+  }
   /**
    * Which REEL the viewer is on, tracked independently of the slide index.
    *
@@ -634,6 +654,15 @@ export function ReelDeck({
     positions of everything already on screen are stable and re-anchoring on
     every page load would be a scroll jump for no reason.
   */
+  // the scroll position follows a re-anchored list before the screen paints (see prevSlides above)
+  useLayoutEffect(() => {
+    const at = reanchorTo.current;
+    if (at === null) return;
+    reanchorTo.current = null;
+    activeItemRef.current = itemIndexBySlide[at] ?? activeItemRef.current;
+    const el = scroller.current;
+    if (el && el.clientHeight) el.scrollTop = at * el.clientHeight;
+  }, [active, itemIndexBySlide]);
   const anchoredFor = useRef(adSeeded);
   useEffect(() => {
     if (anchoredFor.current === adSeeded) return;

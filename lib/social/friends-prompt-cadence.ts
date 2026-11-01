@@ -1,14 +1,14 @@
 /*
-  WHEN THE FEED'S FULL-SCREEN "ADD FRIENDS" MAY OPEN (owner, 2026-11-01: "after a user scroll pass 5 feeds and shows only
-  twice a day … cools down after 8 hours and show the second for the day after 8 hours").
+  WHEN THE FEED'S "ADD FRIENDS" MAY SHOW (owner, 2026-11-01: "after a user scroll pass 5 feeds and shows only twice a day
+  … cools down after 8 hours"; revised the same day: "should show 5 times a day every 3 hours cool down").
 
   At most PER_DAY times in one local calendar day, and never within COOLDOWN_MS of the last time. A new day starts the
   count again — but still waits out the cooldown, so a late-evening showing is not followed by one just after midnight.
   Kept per device (localStorage, lib below); nothing here reaches the server.
 */
 
-export const FRIENDS_PROMPT_PER_DAY = 2;
-export const FRIENDS_PROMPT_COOLDOWN_MS = 8 * 60 * 60 * 1000;
+export const FRIENDS_PROMPT_PER_DAY = 5;
+export const FRIENDS_PROMPT_COOLDOWN_MS = 3 * 60 * 60 * 1000;
 /** How many posts the reader scrolls past before it may open. */
 export const FRIENDS_PROMPT_AFTER_POSTS = 5;
 

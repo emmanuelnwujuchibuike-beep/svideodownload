@@ -91,11 +91,11 @@ function ScrollUpTabs({ children }: { children: ReactNode }) {
               className={cn(
                 // from the very top, under the floating buttons (the header is z-30): the strip behind the buttons is the
                 // bar too, so a post never shows through between the clock, the buttons and the tabs (owner, 2026-10-29)
-                "fixed inset-x-0 top-0 z-[29] border-b border-white/60 bg-[linear-gradient(180deg,rgba(255,255,255,.72),rgba(255,255,255,.52))] pt-[calc(var(--frenz-safe-top)+3.5rem)] shadow-[0_1px_0_rgba(14,14,18,.04),0_10px_30px_-20px_rgba(40,30,90,.25)] dark:border-white/10 dark:bg-frenz-page/80 [&>nav]:!mx-0 transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none lg:hidden",
-                // 🔴 the blur only while the bar is SHOWN (owner 2026-10-31: Feed and Exclusive "take time to load and
-                // autoplay while scrolling"). Hidden, it was only transparent — its 26px backdrop blur stayed live over
-                // the playing videos and was recomputed on every scrolled frame.
-                shown ? "translate-y-0 opacity-100 backdrop-blur-[26px] backdrop-saturate-[1.9]" : "pointer-events-none -translate-y-full opacity-0",
+                // 🔴 PLAIN WHITE, NOT GLASS (owner, 2026-11-01: "change the glass underneath this feed top header to white") — and so no
+                // live blur over the feed's playing videos at all
+                "fixed inset-x-0 top-0 z-[29] border-b border-frenz-line bg-white pt-[calc(var(--frenz-safe-top)+3.5rem)] shadow-[0_1px_0_rgba(14,14,18,.04),0_10px_30px_-20px_rgba(40,30,90,.25)] dark:bg-frenz-page [&>nav]:!mx-0 transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none lg:hidden",
+                // slides in on the way up, tucks away on the way down (transform and opacity only)
+                shown ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-full opacity-0",
               )}
             >
               {children}

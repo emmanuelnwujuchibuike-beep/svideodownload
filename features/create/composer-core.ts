@@ -253,6 +253,7 @@ export async function publishComposition({
   caption,
   destination,
   soundId,
+  keepOriginalAudio,
   audience,
   onProgress,
 }: {
@@ -261,6 +262,8 @@ export async function publishComposition({
   destination: Destination;
   /** Feature 15 Part 7 — the sound picked for this Reel, if any. */
   soundId?: string | null;
+  /** 0314: with a sound, keep the video's own audio under it (mixed) — omitted/false: the sound replaces it */
+  keepOriginalAudio?: boolean;
   /** 0313: a story's audience — omitted = the member's saved default (Settings → Stories). */
   audience?: "everyone" | "close_friends";
   onProgress?: (text: string) => void;
@@ -378,6 +381,7 @@ export async function publishComposition({
       mediaWidth: cover.width,
       mediaHeight: cover.height,
       ...(soundId ? { soundId } : {}),
+      ...(soundId && keepOriginalAudio ? { keepOriginalAudio: true } : {}),
       ...(audience ? { audience } : {}),
       ...(uploaded.length > 1
         ? {

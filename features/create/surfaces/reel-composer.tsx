@@ -1,6 +1,6 @@
 "use client";
 
-import { Clapperboard, ChevronLeft, Images, Loader2, Music2, RotateCcw, Video, X } from "lucide-react";
+import { Clapperboard, ChevronLeft, Images, Loader2, Music2, Pause, Play, RotateCcw, Video, Volume2, VolumeX, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -61,14 +61,45 @@ export function ReelComposer() {
     fine either way.
   */
   const soundIdParam = searchParams.get("sound");
-  const [sound, setSound] = useState<{ id: string; title: string; artistLabel: string } | null>(null);
+  const [sound, setSound] = useState<{ id: string; title: string; artistLabel: string; audioUrl: string | null } | null>(null);
+  /*
+    THE SOUND EDITOR (owner, 2026-11-01: "Using sound should show an editor side where users can mute existing sound").
+    The video's own sound is muted by default — the picked sound replaces it, as before (0308) — and one switch keeps it
+    under the sound instead (0314: the worker mixes the two). Preview plays the sound over the video from the start, with
+    the video's own sound as set, so the creator hears the result before posting.
+  */
+  const [keepOriginal, setKeepOriginal] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  const previewVideo = useRef<HTMLVideoElement | null>(null);
+  const previewAudio = useRef<HTMLAudioElement | null>(null);
+  const stopPreview = () => {
+    setPreviewing(false);
+    previewAudio.current?.pause();
+    if (previewVideo.current) previewVideo.current.muted = true;
+  };
+  const startPreview = () => {
+    const v = previewVideo.current;
+    const a = previewAudio.current;
+    if (!v || !a) return;
+    haptic("selection");
+    setPreviewing(true);
+    v.currentTime = 0;
+    a.currentTime = 0;
+    v.muted = !keepOriginal;
+    void v.play().catch(() => {});
+    void a.play().catch(() => setPreviewing(false));
+  };
+  // the switch while previewing: heard at once
+  useEffect(() => {
+    if (previewing && previewVideo.current) previewVideo.current.muted = !keepOriginal;
+  }, [keepOriginal, previewing]);
   useEffect(() => {
     if (!soundIdParam) return;
     let alive = true;
     fetch(`/api/sounds/${soundIdParam}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((s) => {
-        if (alive && s) setSound({ id: s.id, title: s.title, artistLabel: s.artistLabel });
+        if (alive && s) setSound({ id: s.id, title: s.title, artistLabel: s.artistLabel, audioUrl: typeof s.audioUrl === "string" ? s.audioUrl : null });
       })
       .catch(() => {});
     return () => {
@@ -90,7 +121,8 @@ export function ReelComposer() {
     media.setErr(null);
     haptic("selection");
     try {
-      const res = await publishComposition({ items, caption, destination: "reel", soundId: sound?.id, onProgress: setBusyText });
+      stopPreview();
+      const res = await publishComposition({ items, caption, destination: "reel", soundId: sound?.id, keepOriginalAudio: keepOriginal, onProgress: setBusyText });
       clearDraft();
       setDoneUrl(res.link);
       router.refresh();
@@ -165,7 +197,7 @@ export function ReelComposer() {
         {active ? (
           <div className="relative flex h-full w-full max-w-[min(100%,calc((100vh-13rem)*9/16))] items-center justify-center overflow-hidden rounded-2xl bg-neutral-950 ring-1 ring-white/10">
             {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-            <video key={active.id} src={active.display} className="h-full w-full object-contain" autoPlay muted loop playsInline controls />
+            <video key={active.id} ref={previewVideo} src={active.display} className="h-full w-full object-contain" autoPlay muted loop playsInline controls />
             {/* A video is already uploading — see upload-ahead.ts. */}
             <UploadAheadStrip itemId={active.id} />
             <button
@@ -237,23 +269,60 @@ export function ReelComposer() {
           </div>
 
           {sound ? (
-            <div className="mt-2 inline-flex max-w-full items-center gap-2 rounded-full bg-white/10 py-1 pl-2.5 pr-1.5">
-              <Music2 className="h-3 w-3 shrink-0 text-white/70" aria-hidden />
-              <span className="min-w-0 truncate text-[11px] font-semibold text-white/85">
-                {sound.title} · {sound.artistLabel}
-              </span>
+            <section aria-label="Sound" className="mt-2 rounded-2xl bg-white/[0.06] p-3 ring-1 ring-inset ring-white/10">
+              <div className="flex items-center gap-2">
+                <Music2 className="h-4 w-4 shrink-0 text-white/70" aria-hidden />
+                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-white/90">
+                  {sound.title} · {sound.artistLabel}
+                </span>
+                {sound.audioUrl && active ? (
+                  <button
+                    type="button"
+                    onClick={previewing ? stopPreview : startPreview}
+                    aria-pressed={previewing}
+                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[12px] font-semibold text-white transition active:scale-95"
+                  >
+                    {previewing ? <Pause className="h-3.5 w-3.5" aria-hidden /> : <Play className="h-3.5 w-3.5" aria-hidden />}
+                    {previewing ? "Stop" : "Preview"}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopPreview();
+                    setSound(null);
+                  }}
+                  aria-label="Remove sound"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {/* the video's own sound: muted (the sound replaces it) or kept under the sound (0314: mixed) */}
               <button
                 type="button"
-                onClick={() => setSound(null)}
-                aria-label="Remove sound"
-                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
+                role="switch"
+                aria-checked={keepOriginal}
+                onClick={() => {
+                  haptic("selection");
+                  setKeepOriginal((k) => !k);
+                }}
+                className="mt-2 flex min-h-11 w-full items-center justify-between gap-3 text-left"
               >
-                <X className="h-3 w-3" />
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1.5 text-[13px] font-semibold text-white/90">
+                    {keepOriginal ? <Volume2 className="h-3.5 w-3.5" aria-hidden /> : <VolumeX className="h-3.5 w-3.5" aria-hidden />}
+                    Your video&apos;s sound
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-white/50">{keepOriginal ? "Plays under the added sound." : "Muted — only the added sound plays."}</span>
+                </span>
+                <span aria-hidden className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", keepOriginal ? "bg-[#7B5CF0]" : "bg-white/20")}>
+                  <span className={cn("absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-[left]", keepOriginal ? "left-[22px]" : "left-0.5")} />
+                </span>
               </button>
-            </div>
+              {sound.audioUrl ? <audio ref={previewAudio} src={sound.audioUrl} loop preload="none" /> : null}
+            </section>
           ) : null}
-          {/* 0308: a reel made with a sound PLAYS it — the worker replaces the video's own audio (owner, 2026-10-30) */}
-          {sound ? <p className="mt-1 text-[11px] text-white/50">This sound replaces your video&apos;s own audio once it&apos;s posted.</p> : null}
 
           <p className="mt-2 flex items-center gap-1.5 text-[11px] text-white/40">
             <Music2 className="h-3 w-3" /> Cover is taken from the first frame

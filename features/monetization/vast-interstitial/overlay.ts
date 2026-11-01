@@ -1,5 +1,7 @@
 "use client";
 
+import { adSoundOn, setAdSound } from "@/features/ads-platform/serve/ad-sound";
+import { obeySilentSwitchWhileAudible, playAd } from "@/lib/media/ad-sound-play";
 import { track } from "@/lib/analytics/client";
 import { allowWindowOpen } from "@/lib/monetization/popunder-guard";
 import type { VastCreative } from "@/lib/monetization/vast";
@@ -222,9 +224,10 @@ export function showInterstitial({
 
     const video = document.createElement("video");
     video.src = creative.mediaUrl;
-    // Muted is not a preference — it is the only autoplay browsers permit.
-    video.muted = true;
-    video.autoplay = true;
+    // with sound first (owner, 2026-11-01: video ads "play sound on default"); playAd below falls back to muted when the
+    // browser refuses sound without a tap. Not `autoplay`: that would start it before the sound is decided.
+    video.muted = !adSoundOn();
+    const releaseSession = obeySilentSwitchWhileAudible(video);
     video.playsInline = true;
     video.setAttribute("playsinline", "");
     video.setAttribute("webkit-playsinline", "");
@@ -282,8 +285,12 @@ export function showInterstitial({
 
     const mute = document.createElement("button");
     mute.type = "button";
-    mute.setAttribute("aria-label", "Unmute ad");
-    mute.textContent = "🔇";
+    const showMute = () => {
+      mute.textContent = video.muted ? "🔇" : "🔊";
+      mute.setAttribute("aria-label", video.muted ? "Unmute ad" : "Mute ad");
+    };
+    showMute();
+    video.addEventListener("volumechange", showMute);
     mute.style.cssText = [
       "position:absolute",
       "bottom:calc(env(safe-area-inset-bottom,0px) + 16px)",
@@ -346,6 +353,7 @@ export function showInterstitial({
       if (settled) return;
       settled = true;
       if (countdownTimer) clearInterval(countdownTimer);
+      releaseSession();
       try {
         video.pause();
         // Release the media so the file stops downloading the moment we are done.
@@ -397,8 +405,9 @@ export function showInterstitial({
     skipBtn.addEventListener("click", doSkip);
     mute.addEventListener("click", () => {
       video.muted = !video.muted;
-      mute.textContent = video.muted ? "🔇" : "🔊";
-      mute.setAttribute("aria-label", video.muted ? "Unmute ad" : "Mute ad");
+      // the person's choice holds for every ad this session (ads-platform/serve/ad-sound.ts)
+      setAdSound(!video.muted);
+      showMute();
       if (!video.muted) void video.play().catch(() => {});
       /*
         Both directions reported. An UNMUTE is the single strongest engagement
@@ -767,8 +776,8 @@ export function showInterstitial({
       for — the startup budget in `request.ts` is already running, and when it
       expires `onAbort` tears this down and the download proceeds.
     */
-    void video.play().catch(() => {
-      track("vast_error", { reason: "autoplay-blocked" });
+    void playAd(video, adSoundOn()).then((r) => {
+      if (r === "blocked") track("vast_error", { reason: "autoplay-blocked" });
     });
   });
 }

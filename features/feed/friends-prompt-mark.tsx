@@ -14,13 +14,13 @@ const KEY = "frenz-friends-prompt";
 const READY_AHEAD = "0px 0px 1500px 0px";
 
 /*
-  The Feed's "Add friends" (owner, 2026-11-01): it replaces the Discover card, after the 5th post, at most twice a day and
-  8 hours apart (lib/social/friends-prompt-cadence.ts).
+  The Feed's "Add friends" (owner, 2026-11-01): it replaces the Discover card, after the 5th post, up to 5 times a day,
+  3 hours apart (lib/social/friends-prompt-cadence.ts).
 
   🔴 A PAGE IN THE FEED, NOT A POP-UP (owner, same day, after seeing the first version — a full-screen sheet with ✕ that
   opened on its own: "too intrusive … it should show as a page or interstitial … like is a feed too, scrollable feed not a
   card"). This slot sits after the 5th post. As it comes within READY_AHEAD of the screen, and only if the cadence allows,
-  the suggestions are asked for once; a non-empty answer renders the full-screen Add friends page HERE, in the feed's own
+  the suggestions are asked for once; a non-empty answer renders the Add friends page HERE, in the feed's own
   flow — the reader scrolls into it and on past it like any post. Nothing opens over the feed, nothing has to be closed.
   If the reader has already scrolled past the slot by the time the answer arrives, it is not inserted (it would push the
   page under their finger) and that time does not count.
@@ -38,7 +38,7 @@ export function FriendsPromptMark({ enabled }: { enabled: boolean }) {
       try {
         state = parseFriendsPrompt(localStorage.getItem(KEY));
       } catch {
-        return; // storage blocked: no way to keep it to twice a day, so it does not show at all
+        return; // storage blocked: no way to keep to the daily limit, so it does not show at all
       }
       if (!mayShowFriendsPrompt(state, Date.now())) return;
       void import("./friends-prompt-page");

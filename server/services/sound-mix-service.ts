@@ -49,7 +49,12 @@ export async function runSoundMixes(): Promise<{ mixed: number; failed: number; 
         const dir = await mkdtemp(join(tmpdir(), "sound-mix-"));
         try {
           const out = join(dir, "reel.mp4");
-          await run(FFMPEG, buildSoundMixArgs(t.videoUrl, t.soundUrl, out), MIX_TIMEOUT_MS);
+          if (t.keepOriginal) {
+            // keep the video's own sound (0314) — a video with no audio track cannot be mixed: it gets the sound alone
+            await run(FFMPEG, buildSoundMixArgs(t.videoUrl, t.soundUrl, out, { keepOriginal: true }), MIX_TIMEOUT_MS).catch(() =>
+              run(FFMPEG, buildSoundMixArgs(t.videoUrl, t.soundUrl, out), MIX_TIMEOUT_MS),
+            );
+          } else await run(FFMPEG, buildSoundMixArgs(t.videoUrl, t.soundUrl, out), MIX_TIMEOUT_MS);
           const bytes = await readFile(out);
           if (!bytes.byteLength) throw new Error("empty output");
           const key = soundMixKey(t.postId, Date.now().toString(36));

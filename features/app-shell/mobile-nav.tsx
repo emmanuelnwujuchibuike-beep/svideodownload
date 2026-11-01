@@ -252,10 +252,12 @@ export function MobileNav({
       still loading. It now leads the queue the moment the page has loaded, so it still never waits behind the
       other tabs (the 2026-10-10 History-tap measurement), and the entry page gets the whole connection first.
     */
-    return afterPageLoad(() => {
-      if ((routes as readonly string[]).includes(FIRST_WARM_ROUTE)) router.prefetch(FIRST_WARM_ROUTE);
-      for (const r of routes) if (r !== FIRST_WARM_ROUTE) router.prefetch(r);
-    });
+    // one tab per warm-up slot (2026-11-01, warm-routes.ts): History first, then the rest — never all in one burst
+    const ordered = [...((routes as readonly string[]).includes(FIRST_WARM_ROUTE) ? [FIRST_WARM_ROUTE] : []), ...routes.filter((r) => r !== FIRST_WARM_ROUTE)];
+    const cancels = ordered.map((r) => afterPageLoad(() => router.prefetch(r)));
+    return () => {
+      for (const c of cancels) c();
+    };
   }, [router, profileHref, handle]);
 
   // Publish the nav's real height (already includes the home-indicator
@@ -485,6 +487,9 @@ export function MobileNav({
         aria-current={profileActive ? "page" : undefined}
         className={cn(
           "frenz-nav-glass pointer-events-auto relative flex h-[66px] w-[66px] shrink-0 self-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2",
+          // the bar's Reels rule on this button too (owner, 2026-11-01: it "was exempt from the bottom NAV blur ban") —
+          // the same dark glass with no live blur over the playing reel
+          immersive && "frenz-nav-glass--immersive",
           profileActive && "ring-[3px] ring-frenz-violet/25",
         )}
       >

@@ -35,5 +35,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     coverArtUrl: sound.coverArtUrl,
     sourceType: sound.sourceType,
     sourcePlatform: sound.sourcePlatform,
+    // the composer's sound editor previews it over the picked video (2026-11-01) — the same public file the sound page plays
+    audioUrl: sound.audioUrl,
   });
 }

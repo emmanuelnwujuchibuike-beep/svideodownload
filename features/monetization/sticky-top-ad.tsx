@@ -57,7 +57,7 @@ export function StickyTopAd() {
       className={cn("sticky top-[var(--frenz-safe-top)] z-20", !shown && "hidden")}
       aria-hidden={!shown}
     >
-      <div className="border-b border-border/60 bg-card/95 px-3 py-2 shadow-soft backdrop-blur-sm">
+      <div className="border-b border-border/60 bg-card/95 px-3 py-2 shadow-soft">
         <div className="mx-auto flex w-full max-w-3xl flex-col items-center">
           {/* the creative is keyed by the path: a fresh view (and impression) and the next creative per page view — see TopPageBannerAd */}
           <span className="mb-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/60">Sponsored</span>

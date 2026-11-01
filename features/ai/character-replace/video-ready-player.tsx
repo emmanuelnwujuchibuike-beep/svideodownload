@@ -299,7 +299,7 @@ export const VideoReadyPlayer = forwardRef<
         )}
 
         {badge ? (
-          <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-white backdrop-blur-sm" aria-live="polite">
+          <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-white" aria-live="polite">
             {badge}
           </span>
         ) : null}
@@ -318,7 +318,7 @@ export const VideoReadyPlayer = forwardRef<
             type="button"
             onClick={toggle}
             aria-label="Play"
-            className="absolute left-1/2 top-1/2 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/92 text-black shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)] backdrop-blur-sm transition active:scale-95"
+            className="absolute left-1/2 top-1/2 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/92 text-black shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)] transition active:scale-95"
           >
             <Play className="ml-1 h-7 w-7" fill="currentColor" aria-hidden />
           </button>

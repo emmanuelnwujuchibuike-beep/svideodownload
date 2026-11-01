@@ -77,7 +77,7 @@ export const CIRCLE_PERMISSIONS: readonly CirclePermissionSpec[] = [
     label: "Story audience",
     blurb: "Post a story to this circle only.",
     live: false,
-    needs: "Stories resolve their audience from friendship/following at read time; there is no per-story audience column to hold a circle.",
+    needs: "Stories have a per-story audience since 0313, but only everyone or close friends (your favourites); a circle audience needs a circle id on the story and a third rule in story_view_access.",
   },
   {
     key: "post_audience",

@@ -1,8 +1,26 @@
-# Hand-off — start here in a new session (updated 2026-10-09)
+# Hand-off — start here in a new session (updated 2026-10-09; latest delta 2026-11-01 below)
 
 For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
+
+## 0 · Latest delta (2026-11-01 — uncommitted: the pre-commit build was stopped for low memory; build, budget-test, commit, then push only when the owner says)
+
+- **Story settings (migration 0313, apply by hand on Supabase):** per-story audience (everyone / close friends =
+  the author's favourite friends, green ring), "Hide story from", a replies rule (everyone / people you follow / off),
+  default resharing. Settings → Stories (`/account/stories`), composer "Close friends" button, enforced in
+  `lib/social/stories.ts`, `story_view_access` (SQL), the reply and reshare routes. Without 0313 applied the app
+  behaves as before and a close-friends post is refused (never leaked). Harness: `supabase/tests/0313_story_settings.pglite.mjs`.
+- **Overheating scan:** live blur removed from everything over a playing video, full-screen scrims and anything that
+  scrolls (kept only on fixed/sticky bars + two owner asks); Reels letterbox is black (no blurred backdrop); the sound
+  disc no longer spins; decorative loops are finite; the sound-effects AudioContext suspends when idle; presence
+  re-renders are coalesced; at most 3 locked Exclusive clips decode at once. Guard: `features/ui/overheat-scan.test.ts`.
+- **PWA launch:** iOS launch images are logo + wordmark only (no bar); the bar takes no layout space and continues on
+  launch.html's clock in the app's BootSplash. Installs keep the old launch image until the app is re-added to the Home Screen.
+- **Exclusive watermark** = `frenzsave.com/<creator>` link (was the viewer's @handle).
+- **Admin:** Test types 14/14 live (component+a11y, Postgres integration, visual, cross-browser, load, chaos), secret
+  scan + a11y gates automated, stale catalogue rows re-audited with real sources. Streaming backfill is the first card
+  in Admin → Media (and in admin search: "streaming").
 
 ## 1 · Where things stand
 

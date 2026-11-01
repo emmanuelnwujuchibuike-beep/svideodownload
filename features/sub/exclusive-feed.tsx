@@ -716,7 +716,7 @@ export function LockedPreviewCard({ card, creator }: { card: Card; creator: Disc
           {total ? <span className={LOCK_CHIP}>1 / {total.toLocaleString()}</span> : null}
         </span>
         <span className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3.5 p-6 text-center text-white">
-          <span aria-hidden className="flex h-[66px] w-[66px] items-center justify-center rounded-full border border-white/45 bg-white/20 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.35)] backdrop-blur-[16px]">
+          <span aria-hidden className="flex h-[66px] w-[66px] items-center justify-center rounded-full border border-white/45 bg-white/20 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.35)]">
             <Lock className="h-[26px] w-[26px]" strokeWidth={2.2} />
           </span>
           <span className="text-[21px] font-extrabold tracking-[-0.02em]">Subscribers only</span>
@@ -758,7 +758,7 @@ export function LockedPreviewCard({ card, creator }: { card: Card; creator: Disc
 }
 
 /** The glass chips on a locked card's media (design/frenz-exclusive-feed.html .chip). */
-const LOCK_CHIP = "inline-flex h-[30px] items-center gap-1.5 rounded-full border border-white/35 bg-white/20 px-[11px] text-[12.5px] font-semibold text-white backdrop-blur-[14px]";
+const LOCK_CHIP = "inline-flex h-[30px] items-center gap-1.5 rounded-full border border-white/35 bg-white/20 px-[11px] text-[12.5px] font-semibold text-white";
 
 /**
  * A subscribed post as the Feed's own post card (step 13). The card gets a FeedItem built from what the

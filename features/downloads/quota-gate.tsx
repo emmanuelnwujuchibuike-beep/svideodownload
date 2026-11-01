@@ -80,7 +80,7 @@ export function QuotaGate({
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="absolute inset-0 bg-background/70 backdrop-blur-sm"
+            className="absolute inset-0 bg-background/70"
           />
           <motion.div
             role="dialog"

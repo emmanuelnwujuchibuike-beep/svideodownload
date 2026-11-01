@@ -60,12 +60,53 @@ function unlockOnFirstGesture(): void {
   if (typeof window === "undefined" || unlocked) return;
   unlocked = true;
   const resume = () => {
-    void getContext()?.resume().catch(() => {});
+    const audioCtx = getContext();
+    if (!audioCtx) return;
+    // woken by a tap: it still goes back to sleep if nothing plays (see scheduleSleep below)
+    void audioCtx
+      .resume()
+      .then(() => scheduleSleep(audioCtx))
+      .catch(() => {});
   };
   const events: (keyof WindowEventMap)[] = ["pointerdown", "keydown", "touchstart"];
   for (const type of events) window.addEventListener(type, resume, { once: true, passive: true });
 }
 unlockOnFirstGesture();
+
+/*
+  🔴 THE AUDIO ENGINE SLEEPS BETWEEN SOUNDS (overheating scan, owner 2026-11-01).
+
+  The context was resumed on the first tap and then left RUNNING for the rest of the session: a running AudioContext
+  keeps the device's audio hardware and its render thread processing silence every few milliseconds, whether or not a
+  tone ever plays again — a quiet, constant battery and heat cost on every page. It is now suspended once nothing has
+  played for IDLE_SUSPEND_MS (30 s — a chat in progress keeps it awake) or the app goes to the background, and woken again
+  by the next sound (playSound resumes it) or the next tap (the gesture listeners are re-armed on suspend).
+*/
+const IDLE_SUSPEND_MS = 30_000;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+function sleepNow(audioCtx: AudioContext): void {
+  if (idleTimer) {
+    clearTimeout(idleTimer);
+    idleTimer = null;
+  }
+  if (audioCtx.state !== "running") return;
+  void audioCtx
+    .suspend()
+    .then(() => {
+      unlocked = false;
+      unlockOnFirstGesture();
+    })
+    .catch(() => {});
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && ctx) sleepNow(ctx);
+  });
+}
+function scheduleSleep(audioCtx: AudioContext): void {
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => sleepNow(audioCtx), IDLE_SUSPEND_MS);
+}
 
 interface Note {
   freq: number;
@@ -262,12 +303,16 @@ export function playSound(type: SoundType): void {
       void audioCtx
         .resume()
         .then(() => {
-          if (audioCtx.state === "running") for (const note of TONES[type]) playNote(audioCtx, note);
+          if (audioCtx.state === "running") {
+            for (const note of TONES[type]) playNote(audioCtx, note);
+            scheduleSleep(audioCtx);
+          }
         })
         .catch(() => {});
       return;
     }
     for (const note of TONES[type]) playNote(audioCtx, note);
+    scheduleSleep(audioCtx);
   } catch {
     /* best-effort UI polish, never breaks the app */
   }

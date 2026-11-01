@@ -122,7 +122,7 @@ export function ProfileActions({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     onClick={() => setOpen(false)}
-                    className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm"
+                    className="fixed inset-0 z-[100] bg-black/50"
                   />
                   <motion.div
                     initial={{ y: "100%" }}

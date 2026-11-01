@@ -68,7 +68,7 @@ export default function BlogIndex() {
               >
                 <div className={`relative aspect-video bg-gradient-to-br ${COVER_GRADIENTS[i % COVER_GRADIENTS.length]}`}>
                   <span className="absolute inset-0 flex items-center justify-center">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/25 text-white backdrop-blur transition group-hover:bg-white/40">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/25 text-white transition group-hover:bg-white/40">
                       <BookOpen className="h-5 w-5" />
                     </span>
                   </span>

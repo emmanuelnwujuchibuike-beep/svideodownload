@@ -111,6 +111,7 @@ export function FullscreenInterstitial({
           inside a filtered ancestor is what trapped this overlay in a card
           three times before; portalling is what makes it safe here.
         */
+        // the blurred page behind the ad is the owner's own ask (2026-09-01: "show the main size and blur the background") — kept on purpose in the overheating scan
         "fixed inset-0 bg-black/80 backdrop-blur-md transition-opacity duration-200",
         z,
         shown ? "opacity-100" : "pointer-events-none opacity-0",
@@ -218,7 +219,7 @@ export function FullscreenInterstitial({
             }}
             aria-hidden={!shown}
             className={cn(
-              "flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/25 backdrop-blur-md",
+              "flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/25",
               !shown && "hidden",
             )}
           >
@@ -249,7 +250,7 @@ export function FullscreenInterstitial({
             tabIndex={shown ? 0 : -1}
             aria-label="Close advertisement"
             className={cn(
-              "flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/25 backdrop-blur-md transition hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
+              "flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/25 transition hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
               !shown && "hidden",
             )}
           >
@@ -258,7 +259,7 @@ export function FullscreenInterstitial({
         ) : (
           <span
             aria-live="polite"
-            className={cn("inline-flex h-11 items-center rounded-full bg-white/15 px-4 text-sm font-semibold text-white ring-1 ring-white/25 backdrop-blur-md", !shown && "hidden")}
+            className={cn("inline-flex h-11 items-center rounded-full bg-white/15 px-4 text-sm font-semibold text-white ring-1 ring-white/25", !shown && "hidden")}
           >
             Skip in {remaining}s
           </span>
@@ -271,7 +272,7 @@ export function FullscreenInterstitial({
           onClick={onClose}
           tabIndex={shown ? 0 : -1}
           className={cn(
-            "absolute inset-x-0 z-20 mx-auto flex w-fit items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-xs font-medium text-white/85 ring-1 ring-white/15 backdrop-blur-md transition hover:bg-white/20 hover:text-white",
+            "absolute inset-x-0 z-20 mx-auto flex w-fit items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-xs font-medium text-white/85 ring-1 ring-white/15 transition hover:bg-white/20 hover:text-white",
             !shown && "hidden",
           )}
           style={{ bottom: "calc(env(safe-area-inset-bottom) + 0.75rem)" }}

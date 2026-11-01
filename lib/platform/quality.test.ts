@@ -91,8 +91,11 @@ describe("Certification Engine — the real certifications reflect reality", () 
     const byId = new Map(certifyAll().map((s) => [s.cert.id, s]));
     // Architecture is fully machine-enforced.
     expect(byId.get("architecture")?.readiness).toBe("automated");
-    // Security has a planned gate (secret-detection) ⇒ an honest gap, not a badge.
-    expect(byId.get("security")?.readiness).toBe("gap");
+    // Security: secret detection is automated since 2026-10-31, but RLS / input validation / security review are
+    // human sign-offs ⇒ needs attestation, never a self-awarded "automated" badge.
+    expect(byId.get("security")?.readiness).toBe("attested");
+    // Accessibility: reduced-motion (config) + the automated a11y suite ⇒ fully machine-enforced.
+    expect(byId.get("accessibility")?.readiness).toBe("automated");
     // Production-ready leans on manual review gates ⇒ needs attestation.
     expect(byId.get("production-ready")?.readiness).toBe("attested");
   });

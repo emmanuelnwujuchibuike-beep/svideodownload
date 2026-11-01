@@ -343,7 +343,7 @@ export function DownloadCompleteAd({
         aria-hidden
         onClick={canSkip ? close : undefined}
         className={cn(
-          "absolute inset-0 bg-background/80 backdrop-blur-sm",
+          "absolute inset-0 bg-background/80",
           canSkip && "cursor-pointer",
         )}
       />

@@ -221,7 +221,7 @@ export function NotificationLiveToast() {
             setDragY(0);
             hideTimer.current = setTimeout(dismiss, SHOW_MS);
           }}
-          className="relative flex touch-none select-none items-center gap-3 rounded-[22px] bg-card/95 px-3.5 py-3 text-left shadow-[0_12px_32px_-12px_rgba(15,23,42,0.35)] ring-1 ring-inset ring-black/[0.06] backdrop-blur-xl outline-none focus-visible:ring-2 focus-visible:ring-primary dark:ring-white/10"
+          className="relative flex touch-none select-none items-center gap-3 rounded-[22px] bg-card/95 px-3.5 py-3 text-left shadow-[0_12px_32px_-12px_rgba(15,23,42,0.35)] ring-1 ring-inset ring-black/[0.06] outline-none focus-visible:ring-2 focus-visible:ring-primary dark:ring-white/10"
         >
           {/* the sender, wearing a small Frenz badge — or the Frenz logo for a system notice */}
           <span className="relative shrink-0">

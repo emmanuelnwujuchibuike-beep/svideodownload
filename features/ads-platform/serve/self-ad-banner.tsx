@@ -164,7 +164,7 @@ export function SelfAdBanner({
   const label = (
     <span
       className={cn(
-        "pointer-events-none absolute z-10 rounded-full bg-black/55 font-semibold uppercase tracking-[0.06em] text-white backdrop-blur-sm",
+        "pointer-events-none absolute z-10 rounded-full bg-black/55 font-semibold uppercase tracking-[0.06em] text-white",
         variant === "strip" ? "left-1 top-1/2 -translate-y-1/2 px-1.5 py-px text-[9px]" : variant === "tile" ? "left-1.5 top-1.5 px-2 py-0.5 text-[10px]" : "left-2 top-2 px-2 py-0.5 text-[10px]",
       )}
     >

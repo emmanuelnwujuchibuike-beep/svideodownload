@@ -89,7 +89,7 @@ export function ComposeLauncher({ className, iconClassName = "h-[18px] w-[18px]"
                 type="button"
                 aria-label="Close"
                 onClick={() => setOpen(false)}
-                className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm"
+                className="fixed inset-0 z-40 bg-black/40"
               />
               <div className="fixed inset-x-0 bottom-0 z-50 max-h-[80vh] overflow-y-auto rounded-t-3xl border-t border-border/70 bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-elevated">
                 <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" />

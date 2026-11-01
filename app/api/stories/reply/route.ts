@@ -4,6 +4,7 @@ import { z } from "zod";
 import { sendSmartPush } from "@/lib/notifications/smart-delivery";
 import { getOrCreateConversation, sendMessage } from "@/lib/social/messages";
 import { STORY_REPLY_PREFIX } from "@/lib/social/story-reply-text";
+import { readStorySettings, replyAllowed } from "@/lib/social/story-settings";
 import { SITE_URL } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -81,7 +82,12 @@ export async function POST(request: Request) {
     if (accessError || access !== "ok" || !story || story.user_id !== toUserId) {
       return NextResponse.json({ error: "That story isn't available." }, { status: 403 });
     }
-    if (story.allow_replies === false) {
+    // 0313: the author's replies rule (everyone / people they follow / off) AND this story's own switch
+    const [prefs, followBack] = await Promise.all([
+      readStorySettings(admin, toUserId),
+      admin.from("follows").select("follower_id").eq("follower_id", toUserId).eq("following_id", user.id).limit(1),
+    ]);
+    if (!replyAllowed({ rule: prefs.replies, storySwitch: story.allow_replies, authorFollowsViewer: (followBack.data ?? []).length > 0, self: false })) {
       return NextResponse.json({ error: "Replies are off for this story." }, { status: 403 });
     }
     storyCover = story.media_kind === "image" ? (story.media_url ?? null) : (story.thumbnail_url ?? null);

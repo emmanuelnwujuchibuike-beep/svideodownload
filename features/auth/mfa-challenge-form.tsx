@@ -100,7 +100,7 @@ export function MfaChallengeForm({ next }: { next: string }) {
   };
 
   return (
-    <div className="rounded-3xl border border-border/70 bg-card/80 p-7 text-center shadow-elevated backdrop-blur">
+    <div className="rounded-3xl border border-border/70 bg-card/80 p-7 text-center shadow-elevated">
       <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-violet-500/10 text-violet-500">
         <ShieldCheck className="h-6 w-6" />
       </div>

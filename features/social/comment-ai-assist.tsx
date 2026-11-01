@@ -44,7 +44,7 @@ export function CommentAiAssist({ text, onApply, onClose }: { text: string; onAp
   };
 
   return (
-    <div className="mb-2 rounded-2xl border border-border/60 bg-card/80 p-3 shadow-soft backdrop-blur-xl">
+    <div className="mb-2 rounded-2xl border border-border/60 bg-card/80 p-3 shadow-soft">
       {suggestion ? (
         <>
           <p className="text-sm leading-relaxed">{suggestion}</p>

@@ -148,7 +148,7 @@ export async function notifyNewPost(publisherId: string, postId: string, caption
 }
 
 /** Someone you asked to hear from added to their story. Stories have no audience setting: anyone not blocked or muting. */
-export async function notifyNewStory(publisherId: string, storyId?: string | null): Promise<void> {
+export async function notifyNewStory(publisherId: string, storyId?: string | null, audience: "everyone" | "close_friends" = "everyone"): Promise<void> {
   try {
     const db = createAdminClient();
     const subscribers = (await subscribersFor(publisherId, "stories")).slice(0, MAX_FANOUT);
@@ -164,6 +164,17 @@ export async function notifyNewStory(publisherId: string, storyId?: string | nul
       inChunks<{ user_id: string }>(subscribers, (c) => db.from("notifications").select("user_id").eq("type", "news_following").eq("actor_id", publisherId).is("post_id", null).in("data->>url", storyUrls).gte("created_at", since).in("user_id", c)),
     ]);
     for (const r of recent) excluded.add(r.user_id);
+    // 0313: never tell someone about a story they cannot open — "Hide story from", and a close-friends story's audience
+    const [hiddenRows, closeRows] = await Promise.all([
+      inChunks<{ hidden_id: string }>(subscribers, (c) => db.from("story_hidden_from").select("hidden_id").eq("owner_id", publisherId).in("hidden_id", c)).catch(() => null),
+      audience === "close_friends" ? inChunks<{ friend_id: string }>(subscribers, (c) => db.from("friend_favorites").select("friend_id").eq("user_id", publisherId).in("friend_id", c)).catch(() => null) : Promise.resolve([]),
+    ]);
+    if (hiddenRows === null || closeRows === null) return; // unknown audience: tell nobody rather than the wrong people
+    for (const r of hiddenRows) excluded.add(r.hidden_id);
+    if (audience === "close_friends") {
+      const close = new Set(closeRows.map((r) => r.friend_id));
+      for (const s of subscribers) if (!close.has(s)) excluded.add(s);
+    }
     const viewers = eligibleViewers({ publisherId, subscribers, visibility: "public", follows: new Set(), excluded });
     if (!viewers.length) return;
     await deliver(viewers, (userId) => ({

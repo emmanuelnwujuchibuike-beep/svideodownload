@@ -21,7 +21,17 @@ describe("the download watermark (feed, reels, posts — photos and videos)", ()
     expect(MARK).not.toContain("OG_ICON_BASE64");
     expect(MARK).not.toMatch(/>\s*Frenzsave\s*</);
     expect(MARK).not.toContain("@{handle}");
-    expect(MARK).toContain("return h && !isReservedHandle(h) ? `frenzsave.com${profilePath(h)}` : \"frenzsave.com\";");
+    // the words live in the browser-safe geometry module (2026-10-31) so the feed's exclusive mark can use them
+    // without pulling the next/og renderer into the page; the PNG renderer draws exactly those words
+    expect(src("lib/media/watermark-mark-geometry.ts")).toContain("return h && !isReservedHandle(h) ? `frenzsave.com${profilePath(h)}` : \"frenzsave.com\";");
+    expect(MARK).toContain("const text = watermarkText(handle);");
+  });
+
+  it("the exclusive post watermark in the Feed is the creator's address, a link — never the viewer's @handle (owner, 2026-10-31)", () => {
+    const card = src("features/feed/feed-post-card.tsx");
+    expect(card).toContain("<ExclusiveMarks creatorHandle={item.publisher.handle}");
+    expect(card).not.toContain("<ExclusiveMarks handle={exclusive.viewerHandle}");
+    expect(card).toMatch(/href=\{profilePath\(handle\)\}[\s\S]{0,600}\{watermarkText\(handle\)\}/);
   });
 
   it("the text is the /:handle address; a handle-less creator (the 'frenzsave' fallback) is just the domain", async () => {

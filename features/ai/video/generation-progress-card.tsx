@@ -143,7 +143,7 @@ export function AiGenerationProgressCard() {
         role="status"
         aria-live="polite"
       >
-        <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-card/95 p-3 shadow-elevated backdrop-blur">
+        <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-card/95 p-3 shadow-elevated">
           <span
             className={cn(
               "grid h-10 w-10 shrink-0 place-items-center rounded-full",

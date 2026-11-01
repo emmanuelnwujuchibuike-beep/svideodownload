@@ -36,7 +36,7 @@ export function CommentThreadSummary({ text, onClose }: { text: string; onClose:
   }, [text]);
 
   return (
-    <div className="mb-3 rounded-2xl border border-border/60 bg-card/80 p-3.5 shadow-soft backdrop-blur-xl">
+    <div className="mb-3 rounded-2xl border border-border/60 bg-card/80 p-3.5 shadow-soft">
       <div className="mb-1.5 flex items-center justify-between">
         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
           <AlignLeft className="h-3.5 w-3.5" /> Thread summary

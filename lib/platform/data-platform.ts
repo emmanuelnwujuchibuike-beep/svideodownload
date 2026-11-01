@@ -58,7 +58,7 @@ export const LIFECYCLE_POLICIES: LifecyclePolicy[] = [
   { id: "account-deletion", name: "Account deletion", stage: "deletion", mechanism: "app/api/cron/purge-deleted-accounts/route.ts", status: "live", note: "Requested via the deletion table; purged after the grace window by cron." },
   { id: "disappearing-messages", name: "Disappearing messages", stage: "deletion", mechanism: "app/api/cron/disappearing-messages/route.ts", status: "live" },
   { id: "push-log-retention", name: "Push-log retention", stage: "retention", mechanism: "app/api/cron/push-log-cleanup/route.ts", status: "live", note: "Delivery logs pruned on a schedule." },
-  { id: "data-export", name: "Personal data export", stage: "export", mechanism: "", status: "planned", note: "GDPR-style export is a declared obligation; not yet built (privacy_settings covers consent/visibility today)." },
+  { id: "data-export", name: "Personal data export", stage: "export", mechanism: "app/api/account/export/route.ts", status: "live", note: "Settings → Download your data (/account/data). Re-audited 2026-10-31." },
   { id: "cold-archive", name: "Archival", stage: "archive", mechanism: "", status: "planned", note: "Depends on the archive storage tier above." },
 ];
 

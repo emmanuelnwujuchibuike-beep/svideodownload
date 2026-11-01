@@ -101,6 +101,7 @@ import type { FeedItem } from "@/lib/social/home-feed";
 import { PostGiftButton } from "@/features/gift/post-gift-button";
 import type { SmartReason, SmartReasonTone } from "@/lib/social/smart-feed";
 import { cn, formatCompactNumber, formatDuration } from "@/lib/utils";
+import { watermarkText } from "@/lib/media/watermark-mark-geometry";
 import { profilePath } from "@/lib/social/profile-url";
 
 // The mockup's eyebrow keeps its text muted and carries the tone in the DOT
@@ -953,14 +954,14 @@ function FeedPostCardImpl({
                   were getting crowded.
                 */}
                 {item.durationSec ? (
-                  <span className="pointer-events-none absolute left-2.5 top-2.5 z-10 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur">
+                  <span className="pointer-events-none absolute left-2.5 top-2.5 z-10 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white">
                     {formatDuration(item.durationSec)}
                   </span>
                 ) : null}
-                {exclusive ? <ExclusiveMarks handle={exclusive.viewerHandle} items={item.mediaItems?.length ?? 0} /> : null}
+                {exclusive ? <ExclusiveMarks creatorHandle={item.publisher.handle} items={item.mediaItems?.length ?? 0} /> : null}
                 {/* the design's views chip: glass over the picture (glass is allowed over images) */}
                 {!exclusive && item.viewsCount > 0 ? (
-                  <span className="pointer-events-none absolute bottom-3 left-3 z-10 inline-flex items-center gap-[5px] rounded-full bg-black/55 px-2.5 py-1 text-xs font-bold text-white backdrop-blur-md">
+                  <span className="pointer-events-none absolute bottom-3 left-3 z-10 inline-flex items-center gap-[5px] rounded-full bg-black/55 px-2.5 py-1 text-xs font-bold text-white">
                     <PlayIcon size={11} />
                     {formatCompactNumber(item.viewsCount)} views
                   </span>
@@ -983,7 +984,7 @@ function FeedPostCardImpl({
                 }}
                 onExpand={() => open(item)}
               >
-                {exclusive ? <ExclusiveMarks handle={exclusive.viewerHandle} items={item.mediaItems?.length ?? 0} /> : null}
+                {exclusive ? <ExclusiveMarks creatorHandle={item.publisher.handle} items={item.mediaItems?.length ?? 0} /> : null}
               </FeedImage>
             </div>
           ) : item.mediaKind === "text" ? (
@@ -1038,12 +1039,12 @@ function FeedPostCardImpl({
             )}
             {item.mediaKind === "video" ? (
               <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/40 backdrop-blur">
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/40">
                   <Play className="h-6 w-6 fill-white text-white" />
                 </span>
               </span>
             ) : null}
-            <span className="absolute bottom-2 right-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur">
+            <span className="absolute bottom-2 right-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">
               {formatCompactNumber(item.viewsCount)} views
             </span>
           </div>
@@ -1186,10 +1187,14 @@ export const FeedPostCard = memo(
 
 /**
  * Over an exclusive post's media (step 13): the "Exclusive" tag, how many items it holds, and the
- * viewer's own @handle as a quiet watermark — the same deterrent the private viewer carries, so a
- * screen recording names who made it.
+ * creator's profile address as the corner watermark — `frenzsave.com/<creator>`, a link that opens
+ * the creator's PUBLIC profile (owner, 2026-10-31: "the watermark at the corner should be the link to
+ * the user not just Frenz. It should be Frenzsave.com/username"). The same words the private viewer's
+ * roving mark and every downloaded file carry (watermarkText), so a screenshot or screen recording
+ * always names whose post it is and where to find them.
  */
-function ExclusiveMarks({ handle, items }: { handle: string | null; items: number }) {
+function ExclusiveMarks({ creatorHandle, items }: { creatorHandle: string | null | undefined; items: number }) {
+  const handle = creatorHandle?.replace(/^@/, "") || null;
   return (
     <>
       <span className="pointer-events-none absolute left-3 top-3 z-10 inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold text-white">
@@ -1200,11 +1205,19 @@ function ExclusiveMarks({ handle, items }: { handle: string | null; items: numbe
         /*
           Bottom-LEFT, inside the frame (owner, 2026-10-31: "it should be at the left side visible at the very bottom
           corner but not covered by the edges"). Bottom-right sat under the video's own pause / sound buttons; the
-          left corner is free. `max-w` + truncate keep a long handle inside the frame.
+          left corner is free. `max-w` + truncate keep a long address inside the frame. A real link: the tap stops
+          here so it never also counts as the media's tap / double-tap-to-like.
         */
-        <span aria-hidden className="pointer-events-none absolute bottom-2.5 left-3 z-10 max-w-[60%] select-none truncate text-[12px] font-bold text-white/55 [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]">
-          @{handle}
-        </span>
+        <a
+          href={profilePath(handle)}
+          aria-label={`Open @${handle}'s profile`}
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute bottom-2.5 left-3 z-10 max-w-[70%] select-none truncate text-[12px] font-bold text-white/70 [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]"
+        >
+          {watermarkText(handle)}
+        </a>
       ) : null}
     </>
   );

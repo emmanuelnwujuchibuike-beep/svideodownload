@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --project=chromium",
     "test:e2e:ui": "playwright test --ui",
     "analyze": "cross-env ANALYZE=true next build",
     "backfill:stream": "node scripts/backfill-stream.mjs",
@@ -36,7 +36,11 @@
     "metrics:engineering": "node scripts/engineering-metrics.mjs",
     "seo:audit": "node scripts/seo-audit.mjs",
     "cron:token": "node scripts/cron-token.mjs",
-    "deps:audit": "npm audit --omit=dev --audit-level=high"
+    "deps:audit": "npm audit --omit=dev --audit-level=high",
+    "test:e2e:cross": "playwright test --project=webkit --project=firefox",
+    "test:a11y": "playwright test e2e/a11y.spec.ts --project=chromium",
+    "test:visual": "playwright test e2e/visual.spec.ts --project=chromium",
+    "test:load": "node scripts/load-test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.134.0",

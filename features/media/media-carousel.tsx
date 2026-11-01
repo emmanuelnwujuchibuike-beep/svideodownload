@@ -308,12 +308,12 @@ export function MediaCarousel({
       <WowBurst burstKey={burst} anchorRef={outerRef} />
 
       {/* Wow hint */}
-      <span className={cn("pointer-events-none absolute bottom-2 left-2.5 z-10 rounded-full bg-black/40 px-2 py-0.5 text-[10px] font-medium text-white/90 backdrop-blur", liked && "hidden")}>
+      <span className={cn("pointer-events-none absolute bottom-2 left-2.5 z-10 rounded-full bg-black/40 px-2 py-0.5 text-[10px] font-medium text-white/90", liked && "hidden")}>
         Double-tap to Wow
       </span>
 
       {/* page counter chip */}
-      <span className="pointer-events-none absolute right-2.5 top-[0.625rem] rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white backdrop-blur">
+      <span className="pointer-events-none absolute right-2.5 top-[0.625rem] rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white">
         {index + 1}/{items.length}
       </span>
 
@@ -330,7 +330,7 @@ export function MediaCarousel({
           else onExpand?.();
         }}
         aria-label="Open in fullscreen"
-        className="absolute bottom-2.5 right-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition hover:bg-black/65"
+        className="absolute bottom-2.5 right-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white transition hover:bg-black/65"
       >
         <Maximize2 className="h-4 w-4" />
       </button>

@@ -139,7 +139,7 @@ export function FriendsStories({
           return (
             <PressIcon key={g.handle} className="shrink-0">
               <button type="button" onPointerDown={preloadStoryViewer} onClick={() => setStart(groups.indexOf(g))} className="flex w-16 flex-col items-center gap-1.5">
-                <span className={cn("rounded-full p-0.5", unseen ? "bg-brand" : "ring-1 ring-inset ring-border/70")}>
+                <span className={cn("rounded-full p-0.5", unseen ? (g.stories.some((x) => x.audience === "close_friends") ? "bg-emerald-500" : "bg-brand") : "ring-1 ring-inset ring-border/70")}>
                   <span className="block overflow-hidden rounded-full bg-background p-0.5">
                     {cover?.mediaKind === "image" ? (
                       // eslint-disable-next-line @next/next/no-img-element

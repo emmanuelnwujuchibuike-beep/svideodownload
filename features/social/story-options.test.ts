@@ -66,7 +66,7 @@ describe("story options (the design's glass sheet)", () => {
     expect(o).toContain(": allowShare"); // someone else's story is sent or reshared only when its author allows it
     expect(o).toContain('<ReportSheet targetType="user" targetId={group.userId}');
     expect(o).toContain('role="switch" aria-checked={on}'); // the README's iOS-style toggles
-    expect(o).toContain('href="/account/privacy"');
+    expect(o).toContain('href="/account/stories"'); // Settings → Stories (0313): audience, hide-from, replies, resharing
   });
 
   it("the sheets that close Story options to open their own stay reachable (the options stay mounted once used)", () => {

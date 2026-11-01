@@ -220,7 +220,7 @@ function WaitTile({
       />
 
       {/* (4) Circular glass disc. */}
-      <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/25 ring-1 ring-inset ring-white/40 backdrop-blur-sm sm:h-11 sm:w-11">
+      <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/25 ring-1 ring-inset ring-white/40 sm:h-11 sm:w-11">
         {children}
       </span>
 
@@ -518,7 +518,7 @@ export function FloatingDownloadProgress({
       role="status"
       aria-live="polite"
     >
-        <div className="lux-enter relative overflow-hidden rounded-3xl border border-border/60 bg-card/95 p-4 shadow-elevated backdrop-blur-xl">
+        <div className="lux-enter relative overflow-hidden rounded-3xl border border-border/60 bg-card/95 p-4 shadow-elevated">
           {/* A hairline of brand light across the top edge — the whole card is
               otherwise white, so this is the only colour it needs to read as
               considered rather than plain. */}
@@ -783,7 +783,7 @@ export function FloatingDownloadProgress({
                   honour. Widening the card was the alternative and it is worse:
                   this thing floats over live content on every surface in the app.
                 */
-                <div className="frenz-wait mt-3 overflow-hidden rounded-[1.35rem] bg-gradient-to-b from-white/85 to-slate-50/70 p-3 ring-1 ring-inset ring-white/70 backdrop-blur-xl dark:from-white/[0.07] dark:to-white/[0.03] dark:ring-white/10">
+                <div className="frenz-wait mt-3 overflow-hidden rounded-[1.35rem] bg-gradient-to-b from-white/85 to-slate-50/70 p-3 ring-1 ring-inset ring-white/70 dark:from-white/[0.07] dark:to-white/[0.03] dark:ring-white/10">
                   {/* Header — glass badge + heading + explanation, per the reference. */}
                   <div className="flex items-start gap-2.5">
                     <span className="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/80 shadow-[0_2px_8px_rgba(15,23,42,0.10)] ring-1 ring-inset ring-white dark:bg-white/10 dark:ring-white/20">

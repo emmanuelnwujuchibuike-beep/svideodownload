@@ -1,8 +1,7 @@
 import { ImageResponse } from "next/og";
 
 import { OG_WORDMARK_FONT_BASE64 } from "@/components/og-font-data";
-import { MARK_SIZE } from "@/lib/media/watermark-mark-geometry";
-import { isReservedHandle, profilePath } from "@/lib/social/profile-url";
+import { MARK_SIZE, watermarkText } from "@/lib/media/watermark-mark-geometry";
 
 /**
  * The download watermark, as one transparent PNG. ONE renderer for both surfaces — the
@@ -19,19 +18,9 @@ import { isReservedHandle, profilePath } from "@/lib/social/profile-url";
  * fetch), the OG image's rule.
  */
 
-export { MARK_INSET, MARK_SHARE, MARK_SIZE } from "@/lib/media/watermark-mark-geometry";
+export { MARK_INSET, MARK_SHARE, MARK_SIZE, watermarkText } from "@/lib/media/watermark-mark-geometry";
 
 const FONT = "Bricolage Grotesque";
-
-/**
- * The words on the mark: the creator's profile address. A creator with no handle reaches here
- * as the route's "frenzsave" fallback (app/api/posts/[id]/download) — that, or any reserved
- * name, is just the domain: never a made-up profile link.
- */
-export function watermarkText(handle: string): string {
-  const h = handle.replace(/^@/, "");
-  return h && !isReservedHandle(h) ? `frenzsave.com${profilePath(h)}` : "frenzsave.com";
-}
 
 /** Fits the longest address (a 20-character handle) inside the canvas at one line. */
 export function watermarkFontSize(text: string): number {

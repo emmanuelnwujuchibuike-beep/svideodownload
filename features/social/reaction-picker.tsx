@@ -63,7 +63,7 @@ export function ReactionPicker({
           exit={{ opacity: 0, scale: 0.9 }}
           transition={{ type: "spring", stiffness: 500, damping: 30 }}
           className={cn(
-            "absolute z-40 flex items-center gap-0.5 rounded-full border border-border/60 bg-card/95 px-2 py-1.5 shadow-xl backdrop-blur-xl",
+            "absolute z-40 flex items-center gap-0.5 rounded-full border border-border/60 bg-card/95 px-2 py-1.5 shadow-xl",
             align === "up" ? "bottom-full left-0 mb-2 origin-bottom-left" : "right-full top-1/2 mr-2 -translate-y-1/2 origin-right flex-wrap justify-center",
             align === "left" && "w-44",
           )}

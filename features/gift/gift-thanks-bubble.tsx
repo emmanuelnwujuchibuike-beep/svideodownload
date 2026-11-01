@@ -60,7 +60,7 @@ export function GiftThanksBubble({ meta, mine, art, senderName, otherName }: { m
         for the {name}
         {count > 1 ? ` ×${count}` : ""}
       </span>
-      <span className="relative mt-2 rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md">{line}</span>
+      <span className="relative mt-2 rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-semibold">{line}</span>
     </div>
   );
 }

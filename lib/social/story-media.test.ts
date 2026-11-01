@@ -36,10 +36,9 @@ describe("checkStoryVideo", () => {
   it("🔴 over the limit: too_long — whatever the browser might have claimed", async () => {
     expect(await checkStoryVideo("x", reader(file(STORY_VIDEO_MAX_SECONDS + 5, "avc1")))).toMatchObject({ ok: false, reason: "too_long" });
   });
-  it("🔴 HEVC: refused with how to export it — the extension is never renamed", async () => {
-    const v = await checkStoryVideo("x", reader(file(10, "hvc1")));
-    expect(v).toMatchObject({ ok: false, reason: "codec" });
-    expect(!v.ok && v.message).toContain("Most Compatible");
+  it("🔴 HEVC is ACCEPTED (owner, 2026-11-01: original quality to every device — a member's own phone format is never refused)", async () => {
+    expect(await checkStoryVideo("x", reader(file(10, "hvc1")))).toMatchObject({ ok: true, codec: "hvc1" });
+    expect(await checkStoryVideo("x", reader(file(10, "hev1")))).toMatchObject({ ok: true, codec: "hev1" });
   });
   it("🔴 another codec (AV1, VP9…): refused; unreadable: refused, never published broken", async () => {
     expect(await checkStoryVideo("x", reader(file(10, "av01")))).toMatchObject({ ok: false, reason: "codec" });

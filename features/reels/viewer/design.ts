@@ -143,20 +143,20 @@ export const glass = {
    * that must be findable on any frame.
    */
   primary:
-    "bg-white/[0.13] ring-1 ring-inset ring-white/20 backdrop-blur-xl shadow-[0_4px_16px_-4px_rgba(0,0,0,0.5)]",
+    "bg-black/40 ring-1 ring-inset ring-white/20 shadow-[0_4px_16px_-4px_rgba(0,0,0,0.5)]",
 
   /**
    * SECONDARY — information surfaces: the caption panel, the music chip, the
    * time readout. Lighter, because these are read rather than aimed at, and a
    * heavy panel behind a paragraph starts to feel like a modal over the video.
    */
-  secondary: "bg-black/25 ring-1 ring-inset ring-white/10 backdrop-blur-md",
+  secondary: "bg-black/40 ring-1 ring-inset ring-white/10",
 
   /**
    * AMBIENT — Social Pulse™ and other transient overlays. The lightest, because
    * these arrive uninvited and must never read as something requiring an answer.
    */
-  ambient: "bg-black/30 ring-1 ring-inset ring-white/10 backdrop-blur-sm",
+  ambient: "bg-black/40 ring-1 ring-inset ring-white/10",
 } as const;
 
 /**

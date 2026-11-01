@@ -811,7 +811,7 @@ export function FeedVideo({
           aria-label={paused ? "Play" : "Pause"}
           className="group/ctl flex h-11 w-11 items-center justify-center rounded-full"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition group-hover/ctl:bg-black/65">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white transition group-hover/ctl:bg-black/65">
             {paused ? <Play className="ml-0.5 h-4 w-4 fill-white" /> : <Pause className="h-4 w-4 fill-white" />}
           </span>
         </button>
@@ -821,7 +821,7 @@ export function FeedVideo({
           aria-label={muted ? "Unmute" : "Mute"}
           className="group/ctl flex h-11 w-11 items-center justify-center rounded-full"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md transition group-hover/ctl:bg-black/65">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white transition group-hover/ctl:bg-black/65">
             {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </span>
         </button>

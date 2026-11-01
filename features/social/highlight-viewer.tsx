@@ -361,7 +361,7 @@ function OwnerMenu({ highlight, itemId, onClose, onDone }: { highlight: Highligh
   return (
     <div className="fixed inset-0 z-[110] text-[#12111A]" role="presentation">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-[rgba(5,4,15,0.5)]" />
-      <section role="dialog" aria-modal="true" aria-label="Highlight options" className="absolute inset-x-0 bottom-0 mx-auto flex max-w-lg flex-col gap-2.5 rounded-t-[32px] bg-[rgba(246,245,251,0.96)] px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 backdrop-blur animate-in slide-in-from-bottom duration-300 motion-reduce:animate-none">
+      <section role="dialog" aria-modal="true" aria-label="Highlight options" className="absolute inset-x-0 bottom-0 mx-auto flex max-w-lg flex-col gap-2.5 rounded-t-[32px] bg-[rgba(246,245,251,0.96)] px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 animate-in slide-in-from-bottom duration-300 motion-reduce:animate-none">
         {renaming ? (
           <form
             onSubmit={(e) => {

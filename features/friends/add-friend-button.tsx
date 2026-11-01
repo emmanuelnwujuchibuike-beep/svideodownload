@@ -302,7 +302,7 @@ function RequestModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 p-3 backdrop-blur-sm sm:items-center"
+          className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 p-3 sm:items-center"
           onClick={onClose}
           role="dialog"
           aria-modal="true"
@@ -314,7 +314,7 @@ function RequestModal({
             exit={{ y: 48, opacity: 0, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 380, damping: 32 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md overflow-hidden rounded-3xl border border-border/70 bg-card/95 p-5 shadow-elevated backdrop-blur-xl"
+            className="relative w-full max-w-md overflow-hidden rounded-3xl border border-border/70 bg-card/95 p-5 shadow-elevated"
           >
             <div aria-hidden className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-gradient-to-br from-blue-500/25 to-violet-500/25 blur-2xl" />
             <button

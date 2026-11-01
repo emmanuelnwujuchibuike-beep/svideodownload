@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 import { captureVideoPoster } from "@/lib/media/video-poster";
-import { presignUpload, uploadPostMedia, uploadWithPlanProgress } from "@/lib/storage/client-upload";
+import { presignUpload, reportUploadFailure, UploadError, uploadPostMedia, uploadWithPlanProgress } from "@/lib/storage/client-upload";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -92,13 +92,25 @@ export function startUploadAhead(id: string, file: File): void {
     const poster: Promise<string | null> = captured.blob
       ? putPoster(captured.blob).catch(() => putPoster(captured.blob!).catch(() => null))
       : Promise.resolve(null);
-    const url = await uploadWithPlanProgress(plan, file, contentType, {
-      signal: controller.signal,
-      onProgress: (fraction) => {
-        job.progress = fraction;
-        emit();
-      },
-    });
+    const send = (p: typeof plan) =>
+      uploadWithPlanProgress(p, file, contentType, {
+        signal: controller.signal,
+        onProgress: (fraction) => {
+          job.progress = fraction;
+          emit();
+        },
+      });
+    let url: string;
+    try {
+      url = await send(plan);
+    } catch (e) {
+      // a dropped connection or an expired link: once more on a fresh link (owner, 2026-11-01 — videos must upload)
+      const again = e instanceof UploadError && e.stage === "put" && e.causeName !== "AbortError" && (e.status === 0 || e.status === 403 || e.status >= 500);
+      if (!again || controller.signal.aborted) throw e;
+      job.progress = 0;
+      emit();
+      url = await send(await presignUpload("video", extOf(file)));
+    }
     const thumbnailUrl = await poster;
     return { url, thumbnailUrl, width: captured.width, height: captured.height };
   })();
@@ -108,9 +120,10 @@ export function startUploadAhead(id: string, file: File): void {
       job.progress = 1;
       emit();
     },
-    () => {
+    (e) => {
       job.status = "failed";
       emit();
+      if (!controller.signal.aborted) reportUploadFailure("upload-ahead", e, file);
     },
   );
   jobs.set(id, job);

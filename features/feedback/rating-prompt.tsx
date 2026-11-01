@@ -213,7 +213,7 @@ export function RatingPrompt({ surface = "downloads" }: { surface?: "landing" | 
       aria-label="Rate Frenz"
       className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[80] mx-auto max-w-md animate-in fade-in slide-in-from-bottom-4 duration-300 motion-reduce:animate-none lg:inset-x-auto lg:bottom-6 lg:right-6 lg:w-96"
     >
-      <div className="relative overflow-hidden rounded-3xl border border-border/70 bg-card/95 p-4 shadow-elevated backdrop-blur-xl">
+      <div className="relative overflow-hidden rounded-3xl border border-border/70 bg-card/95 p-4 shadow-elevated">
         <button
           type="button"
           onClick={dismiss}

@@ -8,7 +8,7 @@ export function DownloadDock() {
     <div className="pointer-events-none sticky bottom-4 z-20 mt-4 hidden justify-center px-4 lg:flex">
       <Link
         href="#download"
-        className="pointer-events-auto flex w-full max-w-2xl items-center gap-3 rounded-2xl border border-border/60 bg-card/95 p-2 pl-4 shadow-elevated backdrop-blur-xl transition hover:border-foreground/15"
+        className="pointer-events-auto flex w-full max-w-2xl items-center gap-3 rounded-2xl border border-border/60 bg-card/95 p-2 pl-4 shadow-elevated transition hover:border-foreground/15"
       >
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-violet-600 text-white">
           <Download className="h-4 w-4" />

@@ -56,14 +56,14 @@ export function GiftReveal({ meta, senderName, onClose, onSayThanks, onSendBack 
         ))}
       </svg>
 
-      <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="absolute right-[18px] top-[calc(var(--frenz-safe-top,0px)+14px)] z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 backdrop-blur-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+      <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="absolute right-[18px] top-[calc(var(--frenz-safe-top,0px)+14px)] z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
         <svg width="14" height="14" viewBox="0 0 14 14" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
           <path d="M2 2l10 10M12 2L2 12" />
         </svg>
       </button>
 
       <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col items-center px-6 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-[calc(var(--frenz-safe-top,0px)+70px)] text-center">
-        <p className="rounded-full bg-white/15 px-3.5 py-1.5 text-sm font-semibold backdrop-blur-md">{count > 1 ? `${senderName} sent you ${count} gifts` : `${senderName} sent you a gift`}</p>
+        <p className="rounded-full bg-white/15 px-3.5 py-1.5 text-sm font-semibold">{count > 1 ? `${senderName} sent you ${count} gifts` : `${senderName} sent you a gift`}</p>
         <div className="mt-6 flex h-56 w-56 items-center justify-center rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.35),transparent_68%)]">
           {art ? (
             // eslint-disable-next-line @next/next/no-img-element -- the sticker as it was when gifted (the message's snapshot)
@@ -86,14 +86,14 @@ export function GiftReveal({ meta, senderName, onClose, onSayThanks, onSendBack 
             Worth <strong className="text-white">{fgcText(worth)}</strong> Gift Coins
           </p>
         ) : null}
-        {meta.note ? <p className="mt-4 max-w-[300px] break-words rounded-[18px_18px_18px_6px] bg-white/15 px-4 py-3 text-[15px] leading-snug backdrop-blur-md">&ldquo;{meta.note}&rdquo;</p> : null}
+        {meta.note ? <p className="mt-4 max-w-[300px] break-words rounded-[18px_18px_18px_6px] bg-white/15 px-4 py-3 text-[15px] leading-snug">&ldquo;{meta.note}&rdquo;</p> : null}
         <div className="flex-1" />
         <div className="flex w-full flex-col gap-2.5">
           <button type="button" onClick={onSayThanks} className="h-[52px] rounded-full bg-white text-base font-bold text-frenz-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
             Say thanks
           </button>
           {onSendBack ? (
-            <button type="button" onClick={onSendBack} className="h-[52px] rounded-full bg-white/15 text-base font-semibold backdrop-blur-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+            <button type="button" onClick={onSendBack} className="h-[52px] rounded-full bg-white/15 text-base font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
               Send one back
             </button>
           ) : null}

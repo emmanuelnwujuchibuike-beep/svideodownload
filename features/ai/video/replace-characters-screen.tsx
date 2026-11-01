@@ -711,12 +711,12 @@ function VideoPreview({
       ) : null}
 
       {answer ? (
-        <span className="absolute right-3 top-3 rounded-full border border-white/30 bg-white/15 px-2.5 py-1 text-[12px] font-bold text-white backdrop-blur-[8px]">
+        <span className="absolute right-3 top-3 rounded-full border border-white/30 bg-white/15 px-2.5 py-1 text-[12px] font-bold text-white">
           {answer.people.length === 1 ? "1 person found" : `${answer.people.length} people found`}
         </span>
       ) : null}
 
-      <div className="absolute inset-x-3 bottom-3 flex h-11 items-center gap-2.5 rounded-full border border-white/25 bg-black/35 px-1.5 backdrop-blur-[8px]">
+      <div className="absolute inset-x-3 bottom-3 flex h-11 items-center gap-2.5 rounded-full border border-white/25 bg-black/35 px-1.5">
         <button type="button" onClick={toggle} aria-label={playing ? "Pause preview" : "Play preview"} className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-white text-frenz-ink">
           {playing ? <Pause className="h-3 w-3" fill="currentColor" aria-hidden /> : <Play className="h-3 w-3" fill="currentColor" aria-hidden />}
         </button>

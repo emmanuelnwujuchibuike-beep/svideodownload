@@ -1034,7 +1034,7 @@ function GalleryTile({
                 "overflow-hidden border border-border/70 text-left shadow-elevated",
                 frenz
                   ? "frenz-ui fixed inset-x-0 bottom-0 z-[80] mx-auto max-w-lg rounded-t-3xl bg-frenz-card p-2 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] animate-in slide-in-from-bottom-4 duration-200 motion-reduce:animate-none [&_[role=menuitem]]:min-h-12 [&_[role=menuitem]]:rounded-xl [&_[role=menuitem]]:text-[15px]"
-                  : "absolute right-1.5 top-10 z-20 w-40 rounded-xl bg-card/95 backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none",
+                  : "absolute right-1.5 top-10 z-20 w-40 rounded-xl bg-card/95 animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none",
               )}
             >
               {/* frenz: the caption the tile's face no longer shows, at the top of its long-press menu */}

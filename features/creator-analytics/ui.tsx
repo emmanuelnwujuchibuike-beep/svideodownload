@@ -102,7 +102,7 @@ export function PageHead({ title, sub, children }: { title: string; sub?: ReactN
 /** 7D / 30D / 90D / 1Y — the selected segment dark ink with white text. Changing it re-reads (or reuses the cache). */
 export function PeriodControl({ value, onChange, periods }: { value: AnalyticsPeriod; onChange: (p: AnalyticsPeriod) => void; periods: readonly AnalyticsPeriod[] }) {
   return (
-    <div role="tablist" aria-label="Time period" className="relative mx-4 mt-[18px] grid gap-1 rounded-2xl border border-white bg-white/60 p-1 backdrop-blur-xl" style={{ gridTemplateColumns: `repeat(${periods.length}, minmax(0,1fr))` }}>
+    <div role="tablist" aria-label="Time period" className="relative mx-4 mt-[18px] grid gap-1 rounded-2xl border border-white bg-white/60 p-1" style={{ gridTemplateColumns: `repeat(${periods.length}, minmax(0,1fr))` }}>
       {periods.map((p) => (
         <button
           key={p}

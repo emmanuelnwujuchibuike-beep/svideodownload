@@ -320,7 +320,7 @@ export function SubGallery({ creatorId, creatorName, quote, signedIn, loginNext,
                     covers are up, below). */}
                 {/* Part 4: the creator sees every tile's audience; a subscriber sees only the Hidden mark */}
                 {state.access && (state.isCreator || p.audience === "hidden") && !p.removed ? (
-                  <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm" title={p.audience === "hidden" ? "Visitors don't know this post exists" : "Visitors see a locked tile"}>
+                  <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white" title={p.audience === "hidden" ? "Visitors don't know this post exists" : "Visitors see a locked tile"}>
                     {p.audience === "hidden" ? <EyeOff className="h-3 w-3" aria-hidden /> : <Lock className="h-3 w-3" aria-hidden />}
                     {/* "Subs" — the design's tag for a subscribers-only post; Hidden stays Hidden */}
                     {p.audience === "hidden" ? "Hidden" : "Subs"}
@@ -333,7 +333,7 @@ export function SubGallery({ creatorId, creatorName, quote, signedIn, loginNext,
                   </span>
                 ) : null}
                 {!state.access ? (
-                  <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/35 text-white backdrop-blur-[2px]">
+                  <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/35 text-white">
                     <Lock className="h-5 w-5" aria-hidden />
                     <span className="text-[10.5px] font-bold uppercase tracking-[0.08em]">Subscriber only</span>
                   </span>
@@ -822,13 +822,13 @@ function PrivateInteractions({ postId, isCreator, giftTo }: { postId: string; is
       {/* the engagement rail — frosted discs with a hairline ring, the reels rail's look */}
       <div className="absolute bottom-28 right-3 z-[4] flex flex-col items-center gap-4">
         <button type="button" onClick={toggleLike} aria-pressed={sum.liked} aria-label={sum.liked ? "Unlike" : "Like"} className="group flex flex-col items-center gap-1 text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]">
-          <span className={cn("flex h-12 w-12 items-center justify-center rounded-full bg-black/30 ring-1 ring-inset ring-white/15 backdrop-blur transition group-active:scale-90 motion-reduce:transition-none", sum.liked && "bg-rose-500/20 ring-rose-400/40")}>
+          <span className={cn("flex h-12 w-12 items-center justify-center rounded-full bg-black/40 ring-1 ring-inset ring-white/15 transition group-active:scale-90 motion-reduce:transition-none", sum.liked && "bg-rose-500/20 ring-rose-400/40")}>
             <Heart className={cn("h-6 w-6 transition-transform motion-reduce:transition-none", sum.liked && "scale-110 fill-rose-500 text-rose-500")} aria-hidden />
           </span>
           <span className="text-[12px] font-semibold tabular-nums">{formatCompactNumber(sum.likes)}</span>
         </button>
         <button type="button" onClick={openPanel} aria-label="Comments" className="group flex flex-col items-center gap-1 text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/30 ring-1 ring-inset ring-white/15 backdrop-blur transition group-active:scale-90 motion-reduce:transition-none">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/40 ring-1 ring-inset ring-white/15 transition group-active:scale-90 motion-reduce:transition-none">
             <MessageCircle className="h-6 w-6" aria-hidden />
           </span>
           <span className="text-[12px] font-semibold tabular-nums">{formatCompactNumber(sum.comments)}</span>

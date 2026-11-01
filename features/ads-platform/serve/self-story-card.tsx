@@ -37,7 +37,7 @@ export function SelfStoryCard({ ad, onDone }: { ad: EligibleAd; onDone: () => vo
         imageMs={IMAGE_MS}
         imageEnds
         topRight={
-          <button type="button" onClick={onDone} aria-label="Continue to the next story" className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-inset ring-white/20 backdrop-blur-md">
+          <button type="button" onClick={onDone} aria-label="Continue to the next story" className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-inset ring-white/20">
             <X className="h-[18px] w-[18px]" aria-hidden />
           </button>
         }

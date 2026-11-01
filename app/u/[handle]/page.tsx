@@ -452,7 +452,7 @@ async function ProfileData({
                   {/* Desktop keeps a plain Edit Cover — the floating controls are the mobile chrome. */}
                   <Link
                     href="/account/identity"
-                    className="absolute bottom-3.5 right-4 hidden h-9 items-center gap-1.5 rounded-full border border-white/30 bg-black/45 px-3 text-[13px] font-bold text-white backdrop-blur-md transition hover:bg-black/55 lg:inline-flex"
+                    className="absolute bottom-3.5 right-4 hidden h-9 items-center gap-1.5 rounded-full border border-white/30 bg-black/45 px-3 text-[13px] font-bold text-white transition hover:bg-black/55 lg:inline-flex"
                   >
                     <Camera className="h-4 w-4" /> Edit cover
                   </Link>

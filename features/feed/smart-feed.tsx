@@ -1108,7 +1108,7 @@ export function SmartFeed({
               spinner). Rotates a touch with the pull; gently pulses while working. */}
           <span
             className={cn(
-              "relative flex h-9 w-9 items-center justify-center rounded-full bg-secondary/60 ring-1 ring-border/50 backdrop-blur",
+              "relative flex h-9 w-9 items-center justify-center rounded-full bg-secondary/60 ring-1 ring-border/50",
               refreshing && "motion-safe:animate-pulse",
             )}
             style={{ transform: `rotate(${pull * 2}deg)` }}

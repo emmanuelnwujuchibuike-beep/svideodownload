@@ -5,6 +5,8 @@
  * so the browser never imports the `next/og` renderer next to it.
  */
 
+import { isReservedHandle, profilePath } from "@/lib/social/profile-url";
+
 /** The mark's width as a share of the media's SHORTER side. */
 export const MARK_SHARE = 0.46;
 /** Inset from the left and bottom edges, as a share of the media's width/height. */
@@ -27,3 +29,13 @@ export const MARK_SIZE = { width: 1000, height: 220 };
 export const WATERMARK_CORNERS = ["bottom-left", "top-left", "bottom-right", "top-right"] as const;
 export type WatermarkCorner = (typeof WATERMARK_CORNERS)[number];
 export const WATERMARK_CORNER_SECONDS = 3;
+
+/**
+ * The words on the mark: the creator's profile address. A creator with no handle reaches here
+ * as the route's "frenzsave" fallback (app/api/posts/[id]/download) — that, or any reserved
+ * name, is just the domain: never a made-up profile link.
+ */
+export function watermarkText(handle: string): string {
+  const h = handle.replace(/^@/, "");
+  return h && !isReservedHandle(h) ? `frenzsave.com${profilePath(h)}` : "frenzsave.com";
+}

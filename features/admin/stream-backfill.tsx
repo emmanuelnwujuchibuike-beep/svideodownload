@@ -50,10 +50,10 @@ export function StreamBackfill() {
   };
 
   return (
-    <div className="mt-4 rounded-2xl border border-border p-3">
+    <div id="stream-backfill" className="mb-4 rounded-2xl border-2 border-primary/40 bg-primary/5 p-3">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold">Streaming</p>
+          <p className="text-sm font-semibold">Streaming backfill</p>
           <p className="text-xs text-muted-foreground">New videos stream on their own. This sends the older ones to Cloudflare Stream.</p>
         </div>
         <button type="button" onClick={() => void run()} disabled={busy} className="h-9 shrink-0 rounded-xl bg-foreground px-3 text-xs font-semibold text-background disabled:opacity-50">

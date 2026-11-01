@@ -789,6 +789,13 @@ export function StoryViewer({
               <span className="truncate text-[15px] font-extrabold">{group.displayName}</span>
               {group.isVerified ? <VerifiedMark /> : null}
               <span className="shrink-0 text-[13px] font-semibold text-white/[0.82]">{shortAgo(story.createdAt)}</span>
+              {/* 0313: shared with close friends only */}
+              {story.audience === "close_friends" ? (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500 px-2 py-0.5 text-[11px] font-bold text-white [text-shadow:none]">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" /></svg>
+                  Close friends
+                </span>
+              ) : null}
             </span>
             {story.mediaKind === "video" ? (
               <span className="flex min-w-0 items-center gap-[5px] text-[12px] font-semibold text-white/[0.88]">
@@ -950,7 +957,8 @@ export function StoryViewer({
           story={story}
           group={group}
           isOwn={isOwn}
-          allowShare={effectiveAllow}
+          // 0313: someone else's close-friends story can never be passed on (the server refuses it too)
+          allowShare={effectiveAllow && (isOwn || story.audience !== "close_friends")}
           allowReplies={allowReplies}
           onToggleReshare={() => void toggleAllowReshare()}
           onToggleReplies={() => void toggleAllowReplies()}

@@ -169,7 +169,7 @@ export function ReelTabs({
           mask is only applied to an edge that actually overflows.
         */
         /* design/frenz-reels.html (owner, 2026-10-28): ONE glass pill holding the tabs, a white pill sliding under the active one */
-        "fixed left-1/2 top-[max(1rem,var(--frenz-safe-top))] flex max-w-[min(calc(100vw_-_7.5rem),26rem)] -translate-x-1/2 items-center overflow-x-auto rounded-full border border-white/[0.16] bg-[rgba(20,20,28,0.38)] p-[3px] backdrop-blur-[20px] backdrop-saturate-[1.7]",
+        "fixed left-1/2 top-[max(1rem,var(--frenz-safe-top))] flex max-w-[min(calc(100vw_-_7.5rem),26rem)] -translate-x-1/2 items-center overflow-x-auto rounded-full border border-white/[0.16] bg-[rgba(20,20,28,0.5)] p-[3px]",
         "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         "data-[edge-end]:[mask-image:linear-gradient(to_right,#000_calc(100%_-_1.75rem),transparent)]",
         "data-[edge-start]:[mask-image:linear-gradient(to_right,transparent,#000_1.75rem)]",

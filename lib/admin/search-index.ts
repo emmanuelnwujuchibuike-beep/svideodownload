@@ -53,6 +53,14 @@ export interface AdminSearchEntry {
  * things that change what visitors see.
  */
 export const ADMIN_SETTING_ENTRIES: AdminSearchEntry[] = [
+  /* ── Streaming backfill (owner, 2026-10-31: couldn't find it) ── */
+  {
+    id: "media.streamBackfill",
+    label: "Send videos to streaming (backfill)",
+    section: "media",
+    hint: "Insight → Media → “Send videos to streaming” (top of the panel)",
+    keywords: ["stream", "streaming", "backfill", "cloudflare stream", "hls", "stream_uid", "send videos", "old videos", "reels quality", "feed video"],
+  },
   /* ── The VAST interstitial: the exact controls that prompted this ── */
   {
     id: "vast.enabledOnDownload",

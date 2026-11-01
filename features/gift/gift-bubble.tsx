@@ -69,7 +69,7 @@ export function GiftBubble({ meta, mine, viewerIsRecipient, senderName, recipien
         }}
         aria-haspopup={canReveal ? "dialog" : undefined}
         aria-label={`${line}${meta.name ? `: ${meta.name}` : ""}${count > 1 ? `, ${count} times` : ""}${meta.note ? `. Note: ${meta.note}` : ""}${canReveal ? ". Open the gift" : ""}`}
-        className="flex w-56 max-w-full flex-col items-center gap-1.5 rounded-[22px] border border-white/60 bg-white/80 p-3 text-center text-neutral-900 shadow-frenz-card backdrop-blur"
+        className="flex w-56 max-w-full flex-col items-center gap-1.5 rounded-[22px] border border-white/60 bg-white/80 p-3 text-center text-neutral-900 shadow-frenz-card"
       >
         <span className="relative">
           {art ? (

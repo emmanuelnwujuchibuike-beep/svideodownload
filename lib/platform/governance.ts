@@ -73,14 +73,14 @@ export const GATES: GovernanceGate[] = [
   { id: "rate-limit", name: "Rate limiting", requirement: "Mutations and the public API are rate-limited.", domain: "api", kind: "config", enforcer: "lib/rate-limit.ts" },
   { id: "security-review", name: "Security review", requirement: "Auth/data/endpoint changes get a security review before ship.", domain: "security", kind: "manual", enforcer: "docs/SECURITY.md" },
   { id: "dependency-audit", name: "Dependency audit", requirement: "Dependencies are audited for known high/critical advisories.", domain: "security", kind: "command", enforcer: "deps:audit" },
-  { id: "secret-detection", name: "Secret detection", requirement: "No credentials/keys committed to the repo.", domain: "security", kind: "planned", enforcer: "" },
+  { id: "secret-detection", name: "Secret detection", requirement: "No credentials/keys committed to the repo.", domain: "security", kind: "test", enforcer: "lib/platform/secret-scan.test.ts" },
 
   /* ── performance & a11y ── */
   { id: "two-second-budget", name: "2-second page budget", requirement: "Cold entry to any page renders in ≤2s; measured on the live site.", domain: "performance", kind: "manual", enforcer: "docs/PERFORMANCE.md" },
   { id: "reduced-motion", name: "Reduced-motion baseline", requirement: "Every animation respects prefers-reduced-motion (app-wide MotionConfig).", domain: "accessibility", kind: "config", enforcer: "app/layout.tsx" },
-  { id: "a11y-automation", name: "Automated accessibility checks", requirement: "Key screens pass automated a11y assertions (axe).", domain: "accessibility", kind: "planned", enforcer: "" },
+  { id: "a11y-automation", name: "Automated accessibility checks", requirement: "Key components and screens pass automated a11y assertions (lib/a11y/audit.ts rules).", domain: "accessibility", kind: "test", enforcer: "features/component-a11y.test.ts" },
   { id: "localization", name: "Localization catalogue", requirement: "Locale routing + translation catalogue stay consistent and measured.", domain: "documentation", kind: "test", enforcer: "lib/i18n/i18n.test.ts" },
-  { id: "visual-regression", name: "Visual regression", requirement: "Critical screens are diffed against approved snapshots.", domain: "testing", kind: "planned", enforcer: "" },
+  { id: "visual-regression", name: "Visual regression", requirement: "Critical screens are diffed against approved snapshots.", domain: "testing", kind: "command", enforcer: "test:visual" },
   { id: "design-tokens", name: "Design tokens single-source", requirement: "globals.css custom properties are generated from lib/platform/design-tokens.ts, never hand-drifted.", domain: "architecture", kind: "command", enforcer: "tokens:check" },
 
   /* ── change management & observability ── */

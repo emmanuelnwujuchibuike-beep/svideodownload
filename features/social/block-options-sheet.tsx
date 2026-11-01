@@ -151,7 +151,7 @@ export function BlockOptionsSheet({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/55 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/55"
           />
           <motion.div
             initial={{ y: "100%" }}
@@ -170,7 +170,7 @@ export function BlockOptionsSheet({
               aria-label="Close"
               whileTap={{ scale: 0.88 }}
               transition={springs.press}
-              className="absolute right-4 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-secondary/80 text-muted-foreground backdrop-blur transition hover:text-foreground"
+              className="absolute right-4 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-secondary/80 text-muted-foreground transition hover:text-foreground"
             >
               <X className="h-4 w-4" />
             </motion.button>

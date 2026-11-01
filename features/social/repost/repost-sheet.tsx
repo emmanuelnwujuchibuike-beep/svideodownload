@@ -187,7 +187,7 @@ export function RepostSheet({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-black/60 backdrop-blur-md"
+            className="absolute inset-0 bg-black/60"
           />
           <motion.div
             initial={reduceMotion ? { opacity: 0 } : { y: 28, opacity: 0 }}
@@ -197,7 +197,7 @@ export function RepostSheet({
             role="dialog"
             aria-modal="true"
             aria-label="Repost"
-            className="relative m-2 w-full max-w-md overflow-hidden rounded-3xl border border-border/60 bg-card/95 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-2xl backdrop-blur-2xl"
+            className="relative m-2 w-full max-w-md overflow-hidden rounded-3xl border border-border/60 bg-card/95 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-2xl"
           >
             <div className="mx-auto mb-2 mt-2.5 h-1 w-9 rounded-full bg-border" />
 

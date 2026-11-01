@@ -6,6 +6,7 @@ import { z } from "zod";
 import { cacheDelete, getCached } from "@/lib/cache";
 import { CAPTION_MAX_CHARS, normalizeCaption } from "@/lib/social/caption";
 import { notifyNewStory } from "@/lib/social/creator-notify-emit";
+import { parseAudience, readStorySettings } from "@/lib/social/story-settings";
 import { bustHomeFeedCache } from "@/lib/social/home-feed";
 import { ensureOriginalSound } from "@/lib/social/original-sound";
 import { markSoundMix } from "@/lib/social/sound-mix";
@@ -98,6 +99,8 @@ const schema = z.object({
   /** Feature 15 Part 7: the sound picked in the Reel composer, if any — attached
    *  after the post exists so a bad/foreign id can never block publishing. */
   soundId: z.string().uuid().optional(),
+  /** 0313: who this story reaches — omitted = the member's saved default (Settings → Stories). */
+  audience: z.enum(["everyone", "close_friends"]).optional(),
 });
 
 /**
@@ -136,6 +139,8 @@ export async function POST(request: Request) {
   const format = destination === "reel" && !isAlbum ? "reel" : "feed";
 
   let storyId: string | null = null;
+  /** Why the story half of a "post + story" publish was skipped — the post still goes out (owner, 2026-11-01). */
+  let storySkipped: string | null = null;
   if (wantStory) {
     /*
       🔴 Stories Part 1 (2026-10-26, audit S3). A story's media must be THIS
@@ -161,42 +166,59 @@ export async function POST(request: Request) {
       never from anything the browser says. Refused before any row exists; a story-only upload that nothing else
       uses is then deleted, so a refusal leaves no orphan file behind. Feed posts and reels keep their own rules.
     */
+    let storyRefused = false;
     if (mediaKind === "video") {
       const verdict = await checkStoryVideo(mediaUrl);
       if (!verdict.ok) {
-        if (!wantPost) await releaseUnreferencedUploads([mediaUrl, thumbnailUrl ?? null], bases);
-        return NextResponse.json({ error: verdict.message, reason: verdict.reason }, { status: 400 });
+        if (!wantPost) {
+          await releaseUnreferencedUploads([mediaUrl, thumbnailUrl ?? null], bases);
+          return NextResponse.json({ error: verdict.message, reason: verdict.reason }, { status: 400 });
+        }
+        // "Also share to your story": the story is skipped, never the post (owner, 2026-11-01 — videos must post)
+        storySkipped = verdict.message;
+        storyRefused = true;
       }
     }
-
-    // `thumbnail_url` (0083) is what stops the story ring streaming this MP4 on
-    // every mount just to paint a 68px circle. The client already captures and
-    // uploads this poster and has always sent it — it was being dropped here for
-    // want of a column.
-    //
-    // Written by the SERVER: since 0285 a member session cannot insert a story at
-    // all, and the database stamps every story with its own 24 hour life.
-    const { data: story, error } = await createAdminClient()
-      .from("stories")
-      .insert({
+    if (!storyRefused) {
+      // `thumbnail_url` (0083) is what stops the story ring streaming this MP4 on
+      // every mount just to paint a 68px circle. The client already captures and
+      // uploads this poster and has always sent it — it was being dropped here for
+      // want of a column.
+      //
+      // Written by the SERVER: since 0285 a member session cannot insert a story at
+      // all, and the database stamps every story with its own 24 hour life.
+      // 0313: the member's story settings fill what the composer did not say — audience, resharing, replies
+      const prefs = await readStorySettings(createAdminClient(), user.id);
+      const audience = parseAudience(parsed.data.audience) ?? prefs.defaultAudience;
+      const base = {
         user_id: user.id,
         media_url: mediaUrl,
         media_kind: mediaKind,
         caption: caption ?? null,
         thumbnail_url: mediaKind === "video" ? (thumbnailUrl ?? null) : null,
-      })
-      .select("id")
-      .single();
-    if (error) return NextResponse.json({ error: "Couldn't post story." }, { status: 500 });
-    storyId = story.id as string;
+      };
+      let { data: story, error } = await createAdminClient()
+        .from("stories")
+        .insert({ ...base, audience, allow_reshare: prefs.allowReshare, allow_replies: prefs.replies !== "off" })
+        .select("id")
+        .single();
+      // 0313 not applied: a close-friends story must NOT go out to everyone — refuse it; an everyone story posts as before
+      if (error && /audience|42703|does not exist|schema cache/.test(error.message ?? "")) {
+        if (audience === "close_friends") return NextResponse.json({ error: "Close friends stories aren't available yet." }, { status: 503 });
+        ({ data: story, error } = await createAdminClient().from("stories").insert(base).select("id").single());
+      }
+      if (!story) return NextResponse.json({ error: "Couldn't post story." }, { status: 500 });
+      if (error) return NextResponse.json({ error: "Couldn't post story." }, { status: 500 });
+      storyId = story.id as string;
 
-    /* Notify anyone who explicitly asked to hear about this person's stories
-       (owner, 2026-08-23). Opt-in only, so this is a no-op unless someone
-       deliberately turned it on. Fire-and-forget — a story must never fail to
-       post because a notification could not be delivered. */
-    // after(): the fan-out finishes even though the response has gone (a bare void could be frozen mid-way)
-    const sid = storyId;
-    after(() => notifyNewStory(user.id, sid).catch(() => {}));
+      /* Notify anyone who explicitly asked to hear about this person's stories
+         (owner, 2026-08-23). Opt-in only, so this is a no-op unless someone
+         deliberately turned it on. Fire-and-forget — a story must never fail to
+         post because a notification could not be delivered. */
+      // after(): the fan-out finishes even though the response has gone (a bare void could be frozen mid-way)
+      const sid = storyId;
+      after(() => notifyNewStory(user.id, sid, audience).catch(() => {}));
+    }
   }
 
   // Publish a public post backed by the upload (photo or video).
@@ -300,5 +322,5 @@ export async function POST(request: Request) {
     ).catch(() => {});
   }
 
-  return NextResponse.json({ ok: true, storyId, postId });
+  return NextResponse.json({ ok: true, storyId, postId, ...(storySkipped ? { storySkipped } : {}) });
 }

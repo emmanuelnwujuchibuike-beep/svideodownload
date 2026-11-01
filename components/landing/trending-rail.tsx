@@ -106,16 +106,16 @@ export function TrendingRail({ posts }: { posts: PostCard[] }) {
               />
 
               <span className="absolute inset-0 flex items-center justify-center">
-                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/40 backdrop-blur transition-all duration-300 [transition-timing-function:var(--ease-spring)] group-hover:scale-110 group-hover:bg-white/35">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/40 transition-all duration-300 [transition-timing-function:var(--ease-spring)] group-hover:scale-110 group-hover:bg-white/35">
                   <Play className="ml-0.5 h-5 w-5 fill-white text-white" />
                 </span>
               </span>
               {p.category ? (
-                <span className="absolute left-2 top-2 rounded-md bg-black/50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white backdrop-blur">
+                <span className="absolute left-2 top-2 rounded-md bg-black/50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white">
                   {categoryLabel(p.category)}
                 </span>
               ) : null}
-              <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-md bg-black/50 px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur">
+              <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-md bg-black/50 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                 <Play className="h-2.5 w-2.5 fill-white" /> {formatCompactNumber(p.viewsCount)}
               </span>
             </Link>

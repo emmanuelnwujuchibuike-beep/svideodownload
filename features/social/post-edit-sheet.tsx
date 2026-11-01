@@ -91,7 +91,7 @@ export function PostEditSheet({
             exit={{ opacity: 0 }}
             aria-label="Close editor"
             onClick={onClose}
-            className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 z-[90] bg-black/60"
           />
           <motion.div
             initial={{ y: "100%" }}

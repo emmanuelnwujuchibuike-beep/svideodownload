@@ -110,7 +110,7 @@ export function ProfileMediaGrid({
               ) : (
                 <Link href={`/p/${p.id}`} className="relative block aspect-[4/5] overflow-hidden bg-neutral-950">
                   <PostCover post={p} sizes="(max-width: 768px) 100vw, 640px" className="h-full w-full object-cover transition duration-500 ease-out group-hover:scale-[1.02]" />
-                  <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur">
+                  <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold text-white">
                     <Images className="h-3 w-3" /> Photo
                   </span>
                 </Link>
@@ -223,7 +223,7 @@ function Tile({ post }: { post: PostCard }) {
 
       {/* Pinned repost badge (top-left, Reposts tab only) */}
       {post.repost?.pinned ? (
-        <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur">
+        <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white">
           <Pin className="h-3 w-3" /> Pinned
         </span>
       ) : null}
@@ -235,7 +235,7 @@ function Tile({ post }: { post: PostCard }) {
       </span>
 
       {/* Hover reveal (desktop): likes + comments centered (Instagram style) */}
-      <div className="absolute inset-0 flex items-center justify-center gap-5 bg-black/45 opacity-0 backdrop-blur-[1px] transition-opacity duration-200 group-hover:opacity-100">
+      <div className="absolute inset-0 flex items-center justify-center gap-5 bg-black/45 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
         <span className="inline-flex items-center gap-1.5 text-sm font-bold text-white">
           <Heart className="h-4 w-4 fill-white" /> {formatCompactNumber(post.likesCount)}
         </span>

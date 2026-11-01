@@ -260,7 +260,7 @@ export function VoiceRecorder({
   if (phase === "preview" || phase === "uploading") {
     const maxPeak = Math.max(1, ...peaks);
     return (
-      <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={springs.press} className="flex items-center gap-2 rounded-3xl border border-border/60 bg-card/70 p-2 shadow-soft backdrop-blur-xl">
+      <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={springs.press} className="flex items-center gap-2 rounded-3xl border border-border/60 bg-card/70 p-2 shadow-soft">
         <button type="button" onClick={discard} aria-label="Discard voice note" disabled={phase === "uploading"} className="shrink-0 rounded-full p-2 text-muted-foreground transition hover:bg-secondary hover:text-rose-500 disabled:opacity-40">
           <Trash2 className="h-5 w-5" />
         </button>
@@ -308,7 +308,7 @@ export function VoiceRecorder({
   if (holdGesture && !holdGesture.locked && !holdGesture.canceled && (phase === "starting" || phase === "recording")) {
     const lockProgress = Math.min(1, Math.max(0, -holdGesture.dragY / 80));
     return (
-      <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="relative flex items-center gap-2 rounded-3xl border border-border/60 bg-card/70 p-2 shadow-soft backdrop-blur-xl">
+      <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="relative flex items-center gap-2 rounded-3xl border border-border/60 bg-card/70 p-2 shadow-soft">
         <span
           aria-hidden
           className={cn(
@@ -337,7 +337,7 @@ export function VoiceRecorder({
 
   // "starting" and "recording"
   return (
-    <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={springs.press} className="flex items-center gap-2 rounded-3xl border border-border/60 bg-card/70 p-2 shadow-soft backdrop-blur-xl">
+    <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={springs.press} className="flex items-center gap-2 rounded-3xl border border-border/60 bg-card/70 p-2 shadow-soft">
       <button type="button" onClick={onCancel} aria-label="Cancel recording" className="shrink-0 rounded-full p-2 text-muted-foreground transition hover:bg-secondary hover:text-rose-500">
         <Trash2 className="h-5 w-5" />
       </button>

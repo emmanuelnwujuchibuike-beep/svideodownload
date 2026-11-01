@@ -35,8 +35,10 @@ export function ContinueInReels({ onOpen }: { onOpen: () => void }) {
       <motion.span
         aria-hidden
         animate={{ y: [0, -5, 0] }}
-        transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
-        className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-inset ring-white/25 backdrop-blur"
+        // three bobs, then still — framer drives this from JS every frame, so "forever" kept the main thread busy for as
+        // long as the end of the Feed stayed on screen (overheating scan, owner 2026-11-01)
+        transition={{ duration: 1.6, repeat: 2, ease: "easeInOut" }}
+        className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-inset ring-white/25"
       >
         <Play className="h-5 w-5 fill-white" />
       </motion.span>

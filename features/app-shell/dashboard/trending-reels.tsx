@@ -104,7 +104,7 @@ export function TrendingReels({ initialItems }: { initialItems?: FeedItem[] }) {
                 )}
                 <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
                 <span className="absolute inset-0 flex items-center justify-center opacity-0 transition group-hover:opacity-100">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/25 backdrop-blur"><Play className="h-5 w-5 fill-white text-white" /></span>
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/25"><Play className="h-5 w-5 fill-white text-white" /></span>
                 </span>
                 <span className="absolute inset-x-2 bottom-2 text-white">
                   <span className="flex items-center gap-1 text-xs font-semibold">

@@ -150,7 +150,7 @@ export function MessagePostEmbed({ postId, mine }: { postId: string; mine: boole
           <Image src={preview.thumbnailUrl} alt="" fill sizes="352px" className="object-cover" />
           {preview.mediaKind === "video" ? (
             <span className="absolute inset-0 flex items-center justify-center">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white">
                 <Play className="ml-0.5 h-5 w-5 fill-white" />
               </span>
             </span>

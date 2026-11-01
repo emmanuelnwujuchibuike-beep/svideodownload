@@ -265,7 +265,7 @@ export function VideoComment({
           fix to the videos in chat" — as on the feed). The frame stays clean;
           a small play mark rides with the duration so it still reads as video.
         */}
-        <span className="pointer-events-none absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
+        <span className="pointer-events-none absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white">
           <Play className="h-2.5 w-2.5 fill-white" aria-hidden />
           {durationMs ? fmtDuration(durationMs) : null}
         </span>
@@ -290,7 +290,7 @@ function VideoLightbox({ src, poster, onClose }: { src: string; poster: string |
   }, [onClose]);
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Video reply" onClick={onClose} className="fixed inset-0 z-[120] flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm">
+    <div role="dialog" aria-modal="true" aria-label="Video reply" onClick={onClose} className="fixed inset-0 z-[120] flex items-center justify-center bg-black/90 p-4">
       <button type="button" onClick={onClose} aria-label="Close" className="absolute right-4 top-[calc(var(--frenz-safe-top,0px)+0.75rem)] z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20">
         <X className="h-5 w-5" />
       </button>

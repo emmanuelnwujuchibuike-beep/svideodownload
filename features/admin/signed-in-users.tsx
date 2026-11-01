@@ -411,7 +411,7 @@ function MemberDetail({ user, hours, onClose }: { user: SignedInUser; hours: num
           44px for the installed app because iOS reports env() as 0 there. The
           bottom uses env() directly for the home indicator.
         */
-        className="fixed inset-0 z-[2147483000] flex items-stretch justify-center bg-black/55 backdrop-blur-sm"
+        className="fixed inset-0 z-[2147483000] flex items-stretch justify-center bg-black/55"
         style={{
           paddingTop: "calc(0.5rem + var(--frenz-safe-top))",
           paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom))",

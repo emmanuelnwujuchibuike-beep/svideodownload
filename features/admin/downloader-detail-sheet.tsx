@@ -67,7 +67,7 @@ export function DownloaderDetailSheet({ userId, onClose }: { userId: string; onC
         role="dialog"
         aria-modal="true"
         aria-label="Downloader details"
-        className="fixed inset-0 z-[120] flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4"
+        className="fixed inset-0 z-[120] flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
         onClick={(e) => e.target === e.currentTarget && onClose()}
       >
         <div className="max-h-[88vh] w-full overflow-y-auto rounded-t-3xl border border-border bg-card shadow-2xl sm:max-w-lg sm:rounded-3xl">

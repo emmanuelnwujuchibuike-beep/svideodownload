@@ -103,7 +103,7 @@ export function CreatorNotificationsSheet({
       aria-label={`Notification settings for @${handle}`}
       className="fixed inset-0 z-[120] flex items-end justify-center sm:items-center"
     >
-      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 cursor-default bg-black/50 backdrop-blur-[2px]" />
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 cursor-default bg-black/50" />
       <div className="relative w-full max-w-md rounded-t-3xl border border-border/70 bg-card p-4 pb-[max(env(safe-area-inset-bottom),1rem)] shadow-elevated sm:rounded-3xl sm:pb-4">
         <div className="mb-3 flex items-start gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-violet-600 text-white">

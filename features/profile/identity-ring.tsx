@@ -96,7 +96,7 @@ export function IdentityRing({
         {children}
         {online ? (
           <span aria-label="Online" className="absolute bottom-1 right-1 flex h-4 w-4 items-center justify-center">
-            <span className="absolute h-full w-full animate-ping rounded-full bg-emerald-400/60 motion-reduce:hidden" />
+            <span className="absolute h-full w-full animate-[ping_1s_cubic-bezier(0,0,0.2,1)_3_forwards] rounded-full bg-emerald-400/60 motion-reduce:hidden" />
             <span className="relative h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-background" />
           </span>
         ) : null}

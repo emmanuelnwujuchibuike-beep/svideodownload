@@ -575,7 +575,7 @@ export function HistoryPanel({
           "Delete" can never be a surprise. */}
       {selecting ? (
         <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] z-30 mx-auto mt-4 max-w-6xl px-2 sm:px-4">
-          <div className="relative overflow-hidden rounded-2xl border border-border/70 bg-card/95 p-3 shadow-elevated backdrop-blur-xl">
+          <div className="relative overflow-hidden rounded-2xl border border-border/70 bg-card/95 p-3 shadow-elevated">
             {/* The same hairline of brand light the download card uses, so the
                 two floating surfaces in this app read as one family. */}
             <span

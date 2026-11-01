@@ -70,7 +70,7 @@ export function ViewerCommentBar({
         // The glass itself: a dark, heavily blurred pane with a single hairline
         // on top. No rounded corners — a radius here would stop it reading as
         // part of the screen's edge.
-        "border-t border-white/10 bg-black/35 backdrop-blur-2xl",
+        "border-t border-white/10 bg-black/35",
         "pb-[env(safe-area-inset-bottom)]",
         className,
       )}
@@ -87,7 +87,7 @@ export function ViewerCommentBar({
         ) : (
           <span
             aria-hidden
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-400/30 to-fuchsia-400/20 ring-1 ring-inset ring-white/25 backdrop-blur-md"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-400/30 to-fuchsia-400/20 ring-1 ring-inset ring-white/25"
           >
             <UserRound className="h-4 w-4 text-white/90" />
           </span>
@@ -100,7 +100,7 @@ export function ViewerCommentBar({
           onClick={() => onOpen("text")}
           disabled={!canComment}
           className={cn(
-            "flex min-w-0 flex-1 items-center gap-2 rounded-full bg-white/10 px-3.5 py-2 text-left ring-1 ring-inset ring-white/15 backdrop-blur-md transition",
+            "flex min-w-0 flex-1 items-center gap-2 rounded-full bg-black/40 px-3.5 py-2 text-left ring-1 ring-inset ring-white/15 transition",
             canComment ? "hover:bg-white/15 active:scale-[0.99]" : "opacity-60",
           )}
         >
@@ -146,7 +146,7 @@ function BarButton({
       disabled={disabled}
       aria-label={label}
       className={cn(
-        "flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-1 ring-inset backdrop-blur-md transition active:scale-90",
+        "flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-1 ring-inset transition active:scale-90",
         tone === "primary"
           ? "bg-gradient-to-br from-violet-500/70 to-fuchsia-500/60 text-white ring-white/25"
           : "bg-white/10 text-white/85 ring-white/15 hover:bg-white/15",

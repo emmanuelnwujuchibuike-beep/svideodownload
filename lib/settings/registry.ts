@@ -132,15 +132,12 @@ export const SETTINGS: readonly SettingEntry[] = [
     id: "creator.monetisation",
     category: "creator",
     label: "Creator earnings",
-    description: "Payouts, revenue share and tips.",
-    keywords: ["earnings", "revenue", "payout", "money", "monetisation", "monetization", "tips"],
-    // null, enforced by the suite: a planned setting that links somewhere sends
-    // a member to a screen that cannot answer them.
-    href: null,
-    status: "planned",
-    /* Honest, not hidden — the same discipline every other `planned` row here
-       keeps. Naming what is missing is what makes this registry worth reading. */
-    note: "No payout rails exist: lib/platform/commerce-platform.ts lists the Creator Payout Service as planned, and there is no earnings ledger to report from.",
+    description: "Your Exclusive earnings, gifts, balance and withdrawals to your bank.",
+    keywords: ["earnings", "revenue", "payout", "money", "monetisation", "monetization", "tips", "withdraw", "exclusive", "gifts"],
+    /* Re-audited 2026-10-31: this said "no payout rails exist" — Exclusive earnings, the settlement ledger (0247) and
+       Flutterwave withdrawals have shipped since (lib/platform/commerce-platform.ts: payouts + settlement are live). */
+    href: "/exclusive/earnings",
+    status: "live",
   },
   { id: "profile.creator-lounge", category: "profile", label: "Creator Lounge", description: "Unanswered questions, active discussions, and top-reacted comments on your posts.", keywords: ["comments", "questions", "discussions", "engagement", "creator lounge", "moderation"], href: "/account/creator-lounge", status: "live" },
   { id: "profile.versions", category: "profile", label: "Layout history", description: "Restore a previous profile layout.", keywords: ["history", "undo", "restore", "previous", "version", "revert"], href: "/account/layout-studio", status: "backend-only", note: "Part 20 built version history (migration 0114); it has no screen of its own yet and 0114 is unapplied." },
@@ -178,13 +175,14 @@ export const SETTINGS: readonly SettingEntry[] = [
 
   /* ───────────────────────────────── stories ────────────────────────────── */
   /*
-    Stories EXIST as a product; their settings do not live here yet — audience
-    is chosen in the composer, per story. Declared so "story privacy" resolves
-    to an honest answer instead of returning nothing, which is the whole reason
-    planned entries are in the registry at all.
+    Stories settings (0313, 2026-10-31 — owner: "some story features is showing not built, build it perfectly").
+    All four live on /account/stories and are enforced server-side: the rings (lib/social/stories.ts), views and
+    reshares (story_view_access) and replies (POST /api/stories/reply) read the same rows.
   */
-  { id: "stories.privacy", category: "stories", label: "Story privacy", description: "Who can see your stories by default.", keywords: ["story privacy", "who can see my story", "story audience", "close friends", "hide story"], href: null, status: "planned", note: "Story audience is chosen per story in the composer; there is no saved default to edit here yet.", affectsOthers: true },
-  { id: "stories.replies", category: "stories", label: "Story replies", description: "Who can reply to your stories.", keywords: ["story replies", "reply to story", "story messages"], href: null, status: "planned", note: "Replies follow your message-request setting; there is no separate story control yet.", affectsOthers: true },
+  { id: "stories.privacy", category: "stories", label: "Story privacy", description: "Who sees your stories by default: everyone who can see them, or close friends.", keywords: ["story privacy", "who can see my story", "story audience", "close friends", "green ring", "default audience"], href: "/account/stories", status: "live", affectsOthers: true },
+  { id: "stories.hide", category: "stories", label: "Hide story from", description: "People who never see your stories, even if they follow you.", keywords: ["hide story", "hide my story from", "block story", "story hidden", "who can't see"], href: "/account/stories", status: "live", affectsOthers: true },
+  { id: "stories.replies", category: "stories", label: "Story replies", description: "Who can reply to and react to your stories: everyone, people you follow, or nobody.", keywords: ["story replies", "reply to story", "story messages", "story reactions", "turn off replies"], href: "/account/stories", status: "live", affectsOthers: true },
+  { id: "stories.reshare", category: "stories", label: "Story resharing", description: "Whether new stories can be added to other people's stories or sent in a chat.", keywords: ["reshare story", "share my story", "add to story", "story sharing"], href: "/account/stories", status: "live", affectsOthers: true },
 
   /* ────────────────────────────────── feed ──────────────────────────────── */
   { id: "feed.preferences", category: "feed", label: "Feed preferences", description: "What the home feed shows you first.", keywords: ["feed", "timeline", "home", "sort", "algorithm", "for you"], href: "/account/appearance", status: "live" },

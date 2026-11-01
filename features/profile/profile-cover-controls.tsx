@@ -95,7 +95,7 @@ export function ProfileCoverControls({ user }: { user: MenuUser }) {
         already. With `<body>` as the only ancestor they are pinned to the
         viewport, unconditionally. See components/ui/portal.tsx.
 
-        Their existing `bg-black/40 backdrop-blur-md` was already built to sit
+        Their existing `bg-black/40` was already built to sit
         on a cover photo of any brightness, so it reads correctly over page
         content too once they are no longer over the artwork.
       */}

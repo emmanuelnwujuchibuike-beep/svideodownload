@@ -227,13 +227,13 @@ export function StoryOptions({
               <div className="overflow-hidden rounded-[20px] bg-white shadow-[0_1px_2px_rgba(30,20,80,0.06)]">
                 <SwitchRow icon={<IconReshare size={17} />} label="Allow resharing" detail="People can add this to their story" on={allowShare} onToggle={onToggleReshare} />
                 <SwitchRow icon={<IconReply />} label="Allow replies" detail="Everyone who can see it" on={allowReplies} onToggle={onToggleReplies} divider />
-                <PendingLink href="/account/privacy" className="block border-t border-[#F0EEF8] px-3.5 py-3 text-[#12111A]" inner="flex items-center gap-3">
+                <PendingLink href="/account/stories" className="block border-t border-[#F0EEF8] px-3.5 py-3 text-[#12111A]" inner="flex items-center gap-3">
                   <RowIcon>
                     <IconPeople />
                   </RowIcon>
                   <span className="flex min-w-0 flex-1 flex-col gap-px">
                     <span className="text-[15px] font-bold">Who can see this</span>
-                    <span className="truncate text-[12px] text-[#5A5770]">{AUDIENCE_LABEL[group.audience ?? "public"]}</span>
+                    <span className="truncate text-[12px] text-[#5A5770]">{story.audience === "close_friends" ? "Close friends only" : AUDIENCE_LABEL[group.audience ?? "public"]}</span>
                   </span>
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8A879C" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                     <path d="M9 6l6 6-6 6" />

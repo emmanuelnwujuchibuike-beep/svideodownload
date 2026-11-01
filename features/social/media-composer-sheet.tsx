@@ -89,7 +89,7 @@ export function MediaComposerSheet({
             // swallowed, so the backdrop feels dead. pointerdown fires on
             // contact and always closes.
             onPointerDown={onClose}
-            className="absolute inset-0 bg-black/55 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/55"
           />
           <motion.div
             initial={{ y: "100%" }}

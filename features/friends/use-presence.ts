@@ -53,6 +53,8 @@ export function myOnlineDevices(uid: string): ("phone" | "tablet" | "desktop")[]
 
 let channel: RealtimeChannel | null = null;
 let started = false;
+/** At most one presence re-render per this many ms (see the coalescing note in ensureStarted). */
+const PRESENCE_COALESCE_MS = 2_000;
 let lastBeat = 0;
 const BEAT_MS = 3 * 60_000;
 let current = new Set<string>();
@@ -67,10 +69,28 @@ function ensureStarted(): void {
     if (!uid || channel) return;
     const myStatus = await ensureMyPresenceStatusLoaded(uid);
     channel = supabase.channel("presence:online", { config: { presence: { key: uid } } });
+    /*
+      🔴 COALESCED (overheating scan, owner 2026-11-01). This channel is shared by every signed-in member, so a `sync`
+      arrives for every join and leave ANYWHERE in the app — and each one rebuilt the whole online set and re-rendered
+      every ring, list row and chat header listening to it. Now: the first sync applies at once, later ones at most every
+      PRESENCE_COALESCE_MS, and listeners hear only when the set really changed.
+    */
+    let lastApply = 0;
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    const apply = () => {
+      pending = null;
+      lastApply = Date.now();
+      const next = new Set(Object.keys(channel?.presenceState() ?? {}));
+      if (next.size === current.size && [...next].every((id) => current.has(id))) return;
+      current = next;
+      listeners.forEach((fn) => fn(current));
+    };
     channel
       .on("presence", { event: "sync" }, () => {
-        current = new Set(Object.keys(channel?.presenceState() ?? {}));
-        listeners.forEach((fn) => fn(current));
+        if (pending) return;
+        const wait = PRESENCE_COALESCE_MS - (Date.now() - lastApply);
+        if (wait <= 0) apply();
+        else pending = setTimeout(apply, wait);
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED" && myStatus !== "invisible" && getCachedMyPresenceStatus() !== "invisible") {

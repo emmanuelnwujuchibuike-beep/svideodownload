@@ -90,13 +90,18 @@ export const ShareGlyph = () => (
   </svg>
 );
 
-/** The sound disc: a record that turns while the reel plays. */
-export function SoundDisc({ playing, thumbnailUrl }: { playing: boolean; thumbnailUrl: string | null }) {
+/**
+ * The sound disc: a still record with the creator's picture.
+ *
+ * 🔴 IT DOES NOT SPIN (owner, 2026-11-01: "Make the sound disc not to spin"). It turned while the reel played — an
+ * endless animation on top of a playing video, which kept the compositor busy every frame during the overheating scan.
+ * `playing` is kept in the signature so the call site stays unchanged.
+ */
+export function SoundDisc({ thumbnailUrl }: { playing?: boolean; thumbnailUrl: string | null }) {
   return (
     <span
       aria-hidden
-      style={{ animationPlayState: playing ? "running" : "paused" }}
-      className="mt-1.5 block h-[42px] w-[42px] rounded-full bg-[radial-gradient(circle,#2A2A33_0_40%,#121218_41%_100%)] p-2 shadow-[0_0_0_2px_rgba(255,255,255,0.18),0_4px_12px_rgba(0,0,0,0.35)] motion-safe:animate-[spin_6s_linear_infinite]"
+      className="mt-1.5 block h-[42px] w-[42px] rounded-full bg-[radial-gradient(circle,#2A2A33_0_40%,#121218_41%_100%)] p-2 shadow-[0_0_0_2px_rgba(255,255,255,0.18),0_4px_12px_rgba(0,0,0,0.35)]"
     >
       {thumbnailUrl ? (
         // eslint-disable-next-line @next/next/no-img-element

@@ -76,13 +76,13 @@ export function PostEditButton({
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Edit post"
-        className="inline-flex h-11 items-center gap-2 rounded-2xl border border-border/70 bg-card/70 px-4 text-sm font-semibold shadow-sm backdrop-blur transition-all duration-200 hover:-translate-y-px hover:border-border hover:bg-secondary/70 hover:shadow-md active:translate-y-0 active:scale-[0.98]"
+        className="inline-flex h-11 items-center gap-2 rounded-2xl border border-border/70 bg-card/70 px-4 text-sm font-semibold shadow-sm transition-all duration-200 hover:-translate-y-px hover:border-border hover:bg-secondary/70 hover:shadow-md active:translate-y-0 active:scale-[0.98]"
       >
         <Pencil className="h-[18px] w-[18px]" /> Edit
       </button>
 
       {open ? (
-        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Edit post">
+        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Edit post">
           <div className="relative w-full max-w-lg overflow-hidden rounded-t-3xl border border-border bg-card shadow-luxury sm:rounded-3xl">
             <div aria-hidden className="pointer-events-none absolute -right-14 -top-16 h-44 w-44 rounded-full bg-gradient-to-br from-blue-600/20 to-violet-600/20 blur-3xl" />
             <div className="relative flex items-center justify-between px-5 py-4">

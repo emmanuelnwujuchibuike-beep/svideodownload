@@ -79,7 +79,7 @@ export function WalletDeposit({ summary, providers = [] }: { summary: WalletSumm
         {quick.length ? (
           <div className="flex flex-wrap justify-center gap-2" aria-label="Quick amounts">
             {quick.map((q) => (
-              <button key={q} type="button" disabled={busy} onClick={() => setRaw(String(q / 100))} aria-pressed={cents === q} className="h-9 rounded-full border border-white/20 bg-white/10 px-4 text-[13px] font-bold outline-none backdrop-blur-md focus-visible:ring-2 focus-visible:ring-white aria-pressed:bg-white aria-pressed:text-frenz-ink">
+              <button key={q} type="button" disabled={busy} onClick={() => setRaw(String(q / 100))} aria-pressed={cents === q} className="h-9 rounded-full border border-white/20 bg-white/10 px-4 text-[13px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-white aria-pressed:bg-white aria-pressed:text-frenz-ink">
                 {coins(q)}
               </button>
             ))}

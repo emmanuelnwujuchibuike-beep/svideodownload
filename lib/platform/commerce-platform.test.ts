@@ -69,20 +69,19 @@ describe("Commerce Registry", () => {
     }
   });
 
-  it("subscriptions + payments + analytics are live; marketplace/payouts/promotions stay planned", () => {
+  it("what shipped is live, what is half-built is partial, the marketplace stays planned (re-audited 2026-10-31)", () => {
     const svc = new Map(getCommerceServices().map((s) => [s.id, s.status]));
-    expect(svc.get("payments")).toBe("live");
-    expect(svc.get("subscription")).toBe("live");
-    expect(svc.get("analytics")).toBe("live");
-    for (const planned of ["marketplace-tx", "payouts", "settlement", "invoice", "promotions", "fraud", "refunds"]) {
-      expect(svc.get(planned), `${planned} should be planned`).toBe("planned");
-    }
+    for (const live of ["payments", "subscription", "analytics", "payouts", "settlement", "promotions"]) expect(svc.get(live), live).toBe("live");
+    // refunds start at the provider, receipts have no tax invoices, fraud is rules not ML — never claimed as done
+    for (const part of ["refunds", "invoice", "fraud"]) expect(svc.get(part), part).toBe("partial");
+    expect(svc.get("marketplace-tx")).toBe("planned");
   });
 
-  it("the three real plans are live and the AI layer is honestly planned", () => {
+  it("the three real plans are live and no AI capability is claimed live", () => {
     const tiers = new Map(getSubscriptionTiers().map((t) => [t.id, t.status]));
     for (const real of ["free", "pro", "business"]) expect(tiers.get(real)).toBe("live");
-    for (const ai of getCommerceAi()) expect(ai.status, `${ai.id} should be planned`).toBe("planned");
+    // rule-based fraud gates and creator analytics are PARTIAL stand-ins; nothing in this layer is ML, so nothing is live
+    for (const ai of getCommerceAi()) expect(ai.status, ai.id).not.toBe("live");
   });
 });
 

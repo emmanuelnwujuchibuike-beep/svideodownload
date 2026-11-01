@@ -64,6 +64,9 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   { id: "accessibility", label: "Accessibility", blurb: "Motion, contrast and reading comfort.", icon: "Accessibility", tint: "purple", status: "live" },
   { id: "devices", label: "Connected devices", blurb: "Where you are signed in.", icon: "MonitorSmartphone", tint: "cyan", status: "live" },
 
+  // Stories settings live on /account/stories since 0313 (2026-10-31)
+  { id: "stories", label: "Stories", blurb: "Who sees your stories, who can reply, and resharing.", icon: "Clapperboard", tint: "rose", status: "live" },
+
   /*
     ── Declared, not built ────────────────────────────────────────────────────
     Each of these is a product Frenz has not shipped. They are listed so a
@@ -73,7 +76,6 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
     `note` says what is actually missing — never "out of scope", which tells a
     reader nothing and ages badly.
   */
-  { id: "stories", label: "Stories", blurb: "Who sees your stories, and for how long.", icon: "Clapperboard", tint: "rose", status: "planned", note: "Stories exist; their settings still live inside the composer rather than here." },
   { id: "music", label: "Music", blurb: "Playback, audio quality and library.", icon: "Music", tint: "violet", status: "planned", note: "No music product yet." },
   { id: "live", label: "Live streaming", blurb: "Stream quality, moderation and replays.", icon: "Radio", tint: "rose", status: "planned", note: "No live product yet." },
   { id: "communities", label: "Communities", blurb: "Membership, roles and community alerts.", icon: "Users", tint: "blue", status: "planned", note: "No communities product yet." },

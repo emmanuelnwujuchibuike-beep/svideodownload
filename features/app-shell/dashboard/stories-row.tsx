@@ -89,7 +89,8 @@ function StoryRing({
     <PressIcon className="shrink-0">
       <button type="button" onPointerDown={preloadStoryViewer} onClick={onOpen} className={cn("flex flex-col items-center", col, compact ? "gap-1" : "gap-1.5")}>
         {/* unseen: the brand-gradient ring (identity — allowed); seen: the hairline */}
-        <span className={cn("rounded-full p-[2.5px]", unseen ? "bg-frenz-gradient" : "ring-1 ring-inset ring-frenz-line")}>
+        {/* 0313: a close-friends story is drawn with a GREEN ring (Instagram's convention), so the viewer knows it was shared with them on purpose */}
+        <span className={cn("rounded-full p-[2.5px]", unseen ? (group.stories.some((s) => s.audience === "close_friends") ? "bg-emerald-500" : "bg-frenz-gradient") : "ring-1 ring-inset ring-frenz-line")}>
           <span className="block overflow-hidden rounded-full bg-frenz-page p-[2.5px]">
             {/* One <Image> for BOTH image stories and video stories (via the
                 stored first-frame poster, 0083). `bg-secondary` paints a neutral

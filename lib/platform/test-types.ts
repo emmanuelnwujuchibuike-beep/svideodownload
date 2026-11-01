@@ -28,14 +28,14 @@ export const TEST_TYPES: TestType[] = [
   { id: "offline", name: "Offline behaviour", scope: "The offline action queue's decisions.", harness: "lib/offline/action-queue.test.ts", status: "live" },
   { id: "e2e", name: "End-to-end smoke", scope: "Critical journeys in a real browser.", harness: "playwright.config.ts", status: "live" },
 
-  /* ── decided, not built (see Infrastructure Decisions where infra-backed) ── */
-  { id: "component", name: "Component", scope: "Rendered React components in isolation.", harness: "", status: "planned", note: "React Testing Library not set up; unit + E2E cover the gap today." },
-  { id: "integration", name: "Integration (DB)", scope: "Server logic against a real database.", harness: "", status: "planned", note: "Needs an ephemeral Supabase/Postgres in CI." },
-  { id: "accessibility", name: "Accessibility (automated)", scope: "axe assertions on key screens.", harness: "", status: "planned" },
-  { id: "visual-regression", name: "Visual regression", scope: "Screenshot diffs of critical screens.", harness: "", status: "planned", note: "Playwright supports it; awaiting a baseline decision." },
-  { id: "cross-browser", name: "Cross-browser", scope: "Webkit + Firefox alongside Chromium.", harness: "", status: "planned", note: "Playwright projects; Chromium-only smoke today." },
-  { id: "load", name: "Load / stress / soak", scope: "Throughput + endurance under traffic.", harness: "", status: "planned" },
-  { id: "chaos", name: "Chaos / recovery", scope: "Failure injection + recovery validation.", harness: "", status: "planned" },
+  /* ── built 2026-10-31 (owner: "build all … update the planned") ── */
+  { id: "component", name: "Component", scope: "Rendered React components in isolation (react-dom/server, no DOM), asserted on and a11y-audited.", harness: "features/component-a11y.test.ts", status: "live" },
+  { id: "integration", name: "Integration (DB)", scope: "Migrations + SQL functions run against a real Postgres (PGlite), with mutants that must fail.", harness: "supabase/tests/0313_story_settings.pglite.mjs", status: "live", note: "One harness per migration in supabase/tests/ (0247 → 0313). Run: copy the harness to a folder with @electric-sql/pglite and run node <file> supabase/migrations." },
+  { id: "accessibility", name: "Accessibility (automated)", scope: "Markup a11y rules (alt text, control names, labels, switch state, hidden focus, lang, duplicate ids) on components and on key pages in a real browser.", harness: "e2e/a11y.spec.ts", status: "live", note: "Rules: lib/a11y/audit.ts (not axe-core — no colour-contrast check). Components: features/component-a11y.test.ts. Pages: npm run test:a11y." },
+  { id: "visual-regression", name: "Visual regression", scope: "Pixel diffs of stable critical screens (login, privacy, terms) against approved snapshots.", harness: "e2e/visual.spec.ts", status: "live", note: "npm run test:visual; approve a new look with -- --update-snapshots and commit the PNGs. The first run records the baseline." },
+  { id: "cross-browser", name: "Cross-browser", scope: "WebKit (iPhone) + Firefox alongside Chromium, the same specs.", harness: "playwright.config.ts", status: "live", note: "npm run test:e2e:cross (needs npx playwright install webkit firefox once per machine)." },
+  { id: "load", name: "Load / stress / soak", scope: "Real requests at the public entry routes; p50/p95/p99, error rate, pass/fail thresholds.", harness: "scripts/load-test.mjs", status: "live", note: "npm run test:load -- --url=… [--mode=stress|soak]. Verdict logic unit-tested in lib/perf/load-stats.test.ts." },
+  { id: "chaos", name: "Chaos / recovery", scope: "Failure injection on Redis and the database; asserts fail-open for caches and fail-closed for privacy.", harness: "lib/platform/chaos.test.ts", status: "live" },
 ];
 
 export function getTestTypes(): TestType[] {

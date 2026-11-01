@@ -29,11 +29,15 @@
  * nothing visible, which is the rule `3c892c2` already set for the other two
  * surfaces.
  *
- * 🔴 The track is drawn EMPTY, and the sweeping bar is not drawn at all. A
- * frozen bar baked into an image would be a progress indicator that is not
- * reporting anything — a fabricated statistic in picture form. The empty track
- * is simply the state before the bar arrives, and it reserves the bar's space
- * so nothing shifts when `launch.html` takes over.
+ * 🔴 NO TRACK AT ALL (owner, 2026-10-31: "it shows the brand loader first and
+ * then the wordmark and then back to the loader … it suppose to show the brand
+ * wordmark … then after the wordmark it can show the brand loader"). The empty
+ * track baked in here read as "the loader", then launch.html's first 0.6 s (the
+ * track not yet faded in) read as "the wordmark", then the loader again — one
+ * loader shown twice. The image is now the logo + wordmark alone; the track in
+ * launch.html / boot-splash takes NO layout space (a negative bottom margin the
+ * size of the gap + its height), so the lockup sits on the same pixels with or
+ * without it and the bar simply fades in underneath.
  *
  * ⚠️ KEEP IN STEP WITH `SPLASH_SCREENS` in `app/layout.tsx` AND the
  * `apple-touch-startup-image` list in `public/launch.html`. A size added to
@@ -80,12 +84,10 @@ html,body{height:100%;background:${THEMES[theme].bg}}
 .fx__mark img{display:block;width:100%;height:100%}
 .fx__word{font:italic 700 30px/1.08 Georgia,"Times New Roman","Hoefler Text",Didot,"Palatino Linotype",serif;letter-spacing:.004em;color:${THEMES[theme].fallback}}
 @supports ((-webkit-background-clip:text) or (background-clip:text)){.fx__word{background:linear-gradient(100deg,#3b82f6 0%,#8b5cf6 38%,#d946ef 74%,#f472b6 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}}
-.fx__track{width:132px;height:3px;border-radius:999px;background:rgba(99,102,241,.16)}
 </style></head><body>
 <div class="fx">
 <span class="fx__mark"><img src="${markDataUri}" alt=""></span>
 <span class="fx__word">Frenz<b>Save</b></span>
-<span class="fx__track"></span>
 </div></body></html>`;
 
 const browser = await chromium.launch();

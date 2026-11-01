@@ -72,7 +72,7 @@ export function UploadSoundSheet({ open, onClose, onPublished }: { open: boolean
 
   return createPortal(
     <div className="fixed inset-0 z-[95] flex items-end justify-center">
-      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/60 backdrop-blur-md" />
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/60" />
       <div role="dialog" aria-modal="true" aria-label="Upload a sound" className="relative m-2 max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-frenz-line bg-frenz-card text-frenz-ink shadow-2xl">
         <div className="mx-auto mb-1 mt-2.5 h-1 w-9 rounded-full bg-frenz-line" />
         <div className="flex items-center justify-between px-4 pt-2">

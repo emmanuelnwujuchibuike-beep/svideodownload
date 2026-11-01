@@ -135,7 +135,8 @@ describe("the blurred slideshow and tiles (owner, 2026-10-30)", () => {
     expect(clip).not.toMatch(/\n\s+autoPlay\n/);
     expect(clip).toMatch(/\n\s+muted\n\s+loop\n\s+playsInline/);
     expect(clip).toContain("if (inView) tryPlay();");
-    expect(clip).toContain("else v.pause();");
+    // leaving the screen pauses AND frees its slot (at most three play at once — overheating scan, 2026-11-01)
+    expect(clip).toMatch(/else \{\s*v\.pause\(\);\s*release\(v\);\s*\}/);
   });
 });
 

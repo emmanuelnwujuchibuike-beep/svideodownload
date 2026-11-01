@@ -59,7 +59,7 @@ export function WhyThisChip({
         className={cn(
           "inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition active:scale-[0.98]",
           tone === "dark"
-            ? "bg-white/12 text-white/90 ring-1 ring-inset ring-white/20 backdrop-blur-md hover:bg-white/20"
+            ? "bg-white/12 text-white/90 ring-1 ring-inset ring-white/20 hover:bg-white/20"
             : "bg-secondary/70 text-muted-foreground ring-1 ring-inset ring-border/60 hover:bg-secondary",
           className,
         )}
@@ -100,7 +100,7 @@ export function WhyThisSheet({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-black/60 backdrop-blur-md"
+            className="absolute inset-0 bg-black/60"
           />
           <motion.div
             initial={reduceMotion ? { opacity: 0 } : { y: 24, opacity: 0 }}
@@ -110,7 +110,7 @@ export function WhyThisSheet({
             role="dialog"
             aria-modal="true"
             aria-label="Why am I seeing this?"
-            className="relative m-2 w-full max-w-md overflow-hidden rounded-3xl border border-border/60 bg-card/95 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl backdrop-blur-2xl"
+            className="relative m-2 w-full max-w-md overflow-hidden rounded-3xl border border-border/60 bg-card/95 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl"
           >
             <div className="mx-auto mb-2 mt-2.5 h-1 w-9 rounded-full bg-border" />
             <div className="flex items-start gap-3 px-5 pb-1">

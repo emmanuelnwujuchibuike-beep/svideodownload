@@ -38,7 +38,7 @@ export function PostPollInline({ postId, loggedIn = true, compact = false }: { p
         className={cn(
           "inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition active:scale-[0.98]",
           compact
-            ? "border-white/20 bg-black/40 text-white backdrop-blur-md hover:bg-black/55"
+            ? "border-white/20 bg-black/40 text-white hover:bg-black/55"
             : "border-border/60 bg-secondary/50 text-foreground hover:bg-secondary",
         )}
       >
@@ -53,7 +53,7 @@ export function PostPollInline({ postId, loggedIn = true, compact = false }: { p
   }
 
   return (
-    <div className={cn(compact ? "[&>div]:mt-0 [&>div]:bg-black/40 [&>div]:p-3 [&>div]:backdrop-blur-md" : "[&>div]:mt-0")}>
+    <div className={cn(compact ? "[&>div]:mt-0 [&>div]:bg-black/40 [&>div]:p-3" : "[&>div]:mt-0")}>
       <PostPoll initial={poll} loggedIn={loggedIn} />
       <button
         type="button"

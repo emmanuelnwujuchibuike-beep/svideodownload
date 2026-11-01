@@ -295,13 +295,13 @@ export function CharacterReplaceSettingsStep({
                   aria-label={playing ? "Pause" : "Play the kept range"}
                   aria-pressed={playing}
                   className={cn(
-                    "absolute bottom-3 left-3 flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm transition",
+                    "absolute bottom-3 left-3 flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white transition",
                     "hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80",
                   )}
                 >
                   {playing ? <Pause className="h-5 w-5" aria-hidden /> : <Play className="ml-0.5 h-5 w-5" aria-hidden />}
                 </button>
-                <span className="pointer-events-none absolute bottom-4 right-3 rounded-full bg-black/55 px-2.5 py-1 text-[11.5px] font-semibold tabular-nums text-white backdrop-blur-sm">
+                <span className="pointer-events-none absolute bottom-4 right-3 rounded-full bg-black/55 px-2.5 py-1 text-[11.5px] font-semibold tabular-nums text-white">
                   {formatClock(now ?? start)} / {formatClock(duration)}
                 </span>
               </div>

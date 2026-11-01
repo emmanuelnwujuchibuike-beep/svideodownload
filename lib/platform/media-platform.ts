@@ -139,7 +139,7 @@ export const DELIVERY_CAPABILITIES: DeliveryCapability[] = [
   { id: "signed-upload", name: "Signed upload URLs", source: "lib/storage/r2.ts", status: "live", description: "Short-lived presigned PUT URLs so clients upload directly without seeing credentials." },
   { id: "poster-rehost", name: "CDN poster re-hosting", source: "lib/media/poster-host.ts", status: "live", description: "External thumbnails are copied onto our own CDN so playback never depends on a third-party host." },
   { id: "prefetch", name: "Predictive prefetch", source: "lib/media/prefetch-image.ts", status: "live", description: "Warms the next media so open feels instant." },
-  { id: "signed-playback", name: "Signed playback URLs", source: "", status: "planned", description: "Token-gated delivery for private media.", note: "All served media is public today; private-media tokening is deferred until a private surface needs it." },
+  { id: "signed-playback", name: "Signed playback URLs", source: "lib/storage/r2.ts", status: "live", description: "Token-gated delivery for private media.", note: "Exclusive (subscriber-only) media lives in a private R2 bucket and is served only through short-lived presigned links minted after the access check (presignPrivateGet). Re-audited 2026-10-31." },
 ];
 
 /* ─────────────────────────────── media AI ───────────────────────────────────
@@ -162,8 +162,8 @@ export const MEDIA_AI: MediaAiCapability[] = [
   { id: "object-detection", name: "Object / face detection", source: "", status: "planned", description: "Policy-gated frame analysis." },
   { id: "smart-crop", name: "Smart cropping", source: "", status: "planned", description: "Saliency-aware framing for thumbnails and responsive art." },
   { id: "ai-tagging", name: "AI tagging & semantic analysis", source: "", status: "planned", description: "Auto tags + embeddings for media search/recommendation." },
-  { id: "tts", name: "Text-to-speech", source: "", status: "planned", description: "Synthesised voice-over." },
-  { id: "ai-generation", name: "AI media generation", source: "", status: "planned", description: "Generated images/video/audio.", note: "No generation surface exists; the `smart` module is concept-stage in the Product Genome." },
+  { id: "tts", name: "Text-to-speech", source: "app/api/ai/text-to-audio/jobs/route.ts", status: "live", description: "Synthesised voice-over (Frenz AI text-to-audio, voice clones)." },
+  { id: "ai-generation", name: "AI media generation", source: "app/api/ai/video/jobs/route.ts", status: "live", description: "Generated video and audio (Frenz AI: text/image-to-video, character replace, lip-sync, text-to-audio).", note: "Image generation is not offered. Re-audited 2026-10-31." },
 ];
 
 /* ─────────────────────────────── observability ──────────────────────────────
@@ -214,8 +214,8 @@ export const SUPPORTED_MEDIA: SupportedMedia[] = [
   { id: "cover", label: "Cover photos", handledBy: "storage-router", status: "live" },
   { id: "marketplace", label: "Marketplace galleries", handledBy: "", status: "planned", note: "Image handling exists, but the Marketplace surface is concept-stage in the Product Genome." },
   { id: "ai-image", label: "AI-generated images", handledBy: "", status: "planned" },
-  { id: "ai-video", label: "AI-generated video", handledBy: "", status: "planned" },
-  { id: "ai-audio", label: "AI-generated audio", handledBy: "", status: "planned" },
+  { id: "ai-video", label: "AI-generated video", handledBy: "storage-router", status: "live", note: "Frenz AI results, stored and played like any upload." },
+  { id: "ai-audio", label: "AI-generated audio", handledBy: "storage-router", status: "live", note: "Frenz AI text-to-audio and voice-clone results." },
   { id: "3d", label: "3D assets", handledBy: "", status: "planned" },
   { id: "ar", label: "AR assets", handledBy: "", status: "planned" },
   { id: "vr", label: "VR assets", handledBy: "", status: "planned" },

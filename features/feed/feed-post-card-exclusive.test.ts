@@ -24,8 +24,8 @@ const rules = (src: string) => ({
   noPublicLink: /\{exclusive \? \(\s*<button type="button" onClick=\{\(\) => open\(item\)\}/.test(src),
   // no public view / watch counting for a private video
   noPublicViews: src.includes("postId={exclusive ? undefined : item.id}"),
-  // the viewer's watermark over the media
-  watermark: /function ExclusiveMarks[\s\S]*?@\{handle\}/.test(src),
+  // the creator's address over the media, a link to their profile (owner, 2026-10-31: "Frenzsave.com/username")
+  watermark: /function ExclusiveMarks[\s\S]*?\{watermarkText\(handle\)\}/.test(src),
   // no public comments prefetch or repost attribution
   noPublicPrefetch: src.includes("if (!el || exclusive) return;") && src.includes("if (exclusive) return;\n    attributeRepost"),
 });

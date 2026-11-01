@@ -115,7 +115,7 @@ export function PublishButton({ metadata, highlight = false }: { metadata: Video
       </button>
 
       {open ? (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4">
           <div className="w-full max-w-md overflow-hidden rounded-t-3xl border border-border bg-card shadow-luxury sm:rounded-3xl">
             <div className="flex items-center justify-between border-b border-border/60 px-5 py-4">
               <h3 className="font-semibold">Publish to your profile</h3>

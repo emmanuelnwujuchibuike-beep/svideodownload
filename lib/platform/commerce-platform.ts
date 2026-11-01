@@ -68,13 +68,13 @@ export const COMMERCE_SERVICES: CommerceService[] = [
   { id: "api-billing", name: "Developer / API Billing", source: "lib/api/keys.ts", status: "live", capability: "API keys + per-key daily usage metering against the plan's API limit." },
   { id: "analytics", name: "Commerce Analytics", source: "lib/monetization/stats.ts", status: "live", capability: "Revenue/MRR (derived from the admin price, not a guessed env), subscribers, ad engagement." },
   { id: "admin", name: "Commerce Administration", source: "features/admin/revenue-overview.tsx", status: "live", capability: "Revenue overview + plan/pricing/limits/affiliate management, no code change." },
-  { id: "refunds", name: "Refund workflow", source: "", status: "planned", capability: "In-app refund / partial-refund request + approval flow.", note: "Refunds are possible today from the Paystack dashboard; an in-app workflow with an audit trail is deferred." },
+  { id: "refunds", name: "Refund workflow", source: "app/api/admin/wallet/topup-reversals/route.ts", status: "partial", capability: "Provider refunds and chargebacks are recorded in-app with an audit trail: held disputes, shortfalls and admin resolution (wallet top-ups, coin deposits).", note: "A member-initiated refund REQUEST flow (ask → approve → partial refund) is not built; refunds start at the provider." +" Verified in code 2026-10-31." },
   { id: "marketplace-tx", name: "Marketplace Transaction Service", source: "", status: "planned", capability: "Orders, inventory, checkout, shipping, returns, buyer protection, disputes.", note: "The Marketplace product is concept-stage in the Product Genome." },
-  { id: "payouts", name: "Creator Payout Service", source: "", status: "planned", capability: "Creator earnings, revenue sharing, tips, settlements.", note: "The Creator Economy is concept-stage; no payout rails are wired." },
-  { id: "settlement", name: "Settlement Service", source: "", status: "planned", capability: "Seller/creator settlement runs + reconciliation." },
-  { id: "invoice", name: "Invoice / Receipt Service", source: "", status: "planned", capability: "Formal invoices, receipts and tax calculation hooks.", note: "Paystack emails a payment receipt today; a branded invoice/receipt store with tax hooks is deferred." },
-  { id: "promotions", name: "Promotion Service", source: "", status: "planned", capability: "Coupons, discounts, credits, referrals, loyalty, bundles." },
-  { id: "fraud", name: "Fraud Integration", source: "", status: "planned", capability: "Transaction risk scoring + promo-abuse detection.", note: "Paystack runs provider-side fraud checks; an in-app risk layer is deferred." },
+  { id: "payouts", name: "Creator Payout Service", source: "app/api/sub/withdraw/route.ts", status: "live", capability: "Exclusive creator earnings, gifts and withdrawals to a verified bank account (Flutterwave transfers), with an instant-payout risk gate (lib/sub/payout-risk.ts).", note: "Verified in code 2026-10-31." },
+  { id: "settlement", name: "Settlement Service", source: "lib/sub/earnings.ts", status: "live", capability: "Creator settlement: earnings ledger, platform share, release holds and balances (migration 0247).", note: "Verified in code 2026-10-31." },
+  { id: "invoice", name: "Invoice / Receipt Service", source: "app/(app)/account/subscriptions/receipt/[id]/page.tsx", status: "partial", capability: "In-app receipts for creator subscriptions.", note: "Receipts exist; formal tax invoices with tax calculation hooks do not." +" Verified in code 2026-10-31." },
+  { id: "promotions", name: "Promotion Service", source: "lib/sub/promotions.ts", status: "live", capability: "Creator time-boxed offers and bundles (0277), the admin free-Pro promo (lib/monetization/promo.ts) and referral claims (app/api/referrals/claim).", note: "Verified in code 2026-10-31." },
+  { id: "fraud", name: "Fraud Integration", source: "lib/sub/payout-risk.ts", status: "partial", capability: "Rule-based risk gates on payouts (new account holds, daily caps, shared mule accounts, unconfirmed email) and Flutterwave fraud checks.", note: "Rules, not ML scoring; promo-abuse detection is not built." +" Verified in code 2026-10-31." },
 ];
 
 /* ─────────────────────────── supported commerce types ───────────────────────
@@ -97,11 +97,11 @@ export const COMMERCE_TYPES: CommerceType[] = [
   { id: "affiliate", label: "Affiliate revenue", poweredBy: "affiliates", status: "live" },
   { id: "api", label: "Developer / API billing", poweredBy: "api-billing", status: "live" },
   { id: "marketplace", label: "Marketplace purchases", poweredBy: "", status: "planned" },
-  { id: "digital-products", label: "Digital products", poweredBy: "", status: "planned" },
+  { id: "digital-products", label: "Digital products", poweredBy: "payouts", status: "partial", note: "Exclusive posts are sold as subscription access; one-off digital product sales are not built." },
   { id: "physical-products", label: "Physical products", poweredBy: "", status: "planned" },
   { id: "business-services", label: "Business services", poweredBy: "", status: "planned" },
-  { id: "creator", label: "Creator monetization", poweredBy: "", status: "planned" },
-  { id: "premium-ai", label: "Premium AI usage", poweredBy: "", status: "planned", note: "No metered AI product exists (the `smart` module is concept-stage)." },
+  { id: "creator", label: "Creator monetization", poweredBy: "payouts", status: "live", note: "Exclusive subscriptions, bundles, gifts and payouts." },
+  { id: "premium-ai", label: "Premium AI usage", poweredBy: "checkout", status: "live", note: "Frenz AI plans and credit top-ups (lib/ai/credits), charged per job." },
   { id: "cloud-upgrade", label: "Cloud storage upgrades", poweredBy: "", status: "planned", note: "Storage tiers are a plan entitlement today, not a standalone purchase." },
   { id: "enterprise", label: "Enterprise billing", poweredBy: "", status: "planned" },
 ];
@@ -126,8 +126,8 @@ export const PAYMENT_CAPABILITIES: PaymentCapability[] = [
   { id: "one-time", name: "One-time payments", source: "app/api/checkout/route.ts", status: "live", description: "A single hosted-checkout charge." },
   { id: "regional", name: "Regional methods (bank, USSD, mobile money)", source: "lib/paystack/paystack.ts", status: "partial", description: "Offered by Paystack at checkout.", note: "Availability is an account-level Paystack config, not code — hence partial." },
   { id: "wallets", name: "Digital wallets", source: "lib/paystack/paystack.ts", status: "partial", description: "Apple/Google Pay where the Paystack account enables them.", note: "Dashboard-gated, not code-gated." },
-  { id: "multi-provider", name: "Multiple payment providers", source: "", status: "planned", description: "A provider-abstraction over more than Paystack (Stripe, etc.).", note: "The plan/webhook seams are provider-shaped, but only Paystack is wired." },
-  { id: "refunds", name: "Refunds / partial refunds", source: "", status: "planned", description: "In-app initiated (provider dashboard handles them today)." },
+  { id: "multi-provider", name: "Multiple payment providers", source: "lib/flutterwave/client.ts", status: "live", description: "Flutterwave (primary) and Paystack (backup) behind the same plan/checkout/webhook seams.", note: "Verified in code 2026-10-31." },
+  { id: "refunds", name: "Refunds / partial refunds", source: "app/api/admin/wallet/topup-reversals/route.ts", status: "partial", description: "Provider refunds/chargebacks are reconciled in-app (admin reversals); starting a refund from the app is not built.", note: "Verified in code 2026-10-31." },
   { id: "split", name: "Split payments", source: "", status: "planned", description: "Marketplace split between platform + seller." },
 ];
 
@@ -148,12 +148,12 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
   { id: "pro", label: "Pro", source: "lib/monetization/plan.ts", status: "live", note: "Ad-free, higher limits, 50 GB private cloud." },
   { id: "business", label: "Business", source: "lib/monetization/plan.ts", status: "live", note: "Unlimited storage, highest limits." },
   { id: "trials", label: "Trials", source: "", status: "planned" },
-  { id: "creator-plan", label: "Creator plan", source: "", status: "planned" },
+  { id: "creator-plan", label: "Creator plan", source: "lib/sub/pricing.ts", status: "live", note: "A creator's own Exclusive subscription price + 3/6/12-month bundles." },
   { id: "professional-plan", label: "Professional plan", source: "", status: "planned" },
   { id: "enterprise-plan", label: "Enterprise plan", source: "", status: "planned" },
   { id: "family", label: "Family plans", source: "", status: "planned" },
   { id: "org-billing", label: "Organization billing", source: "", status: "planned" },
-  { id: "usage-based", label: "Usage-based plans", source: "", status: "planned", note: "API usage is metered against a daily limit; true metered billing is deferred." },
+  { id: "usage-based", label: "Usage-based plans", source: "lib/ai/credits/engine.ts", status: "live", note: "Frenz AI is billed per use from a credit balance (per second of video, per job)." },
 ];
 
 /* ────────────────────────── billing + promotions ────────────────────────────
@@ -172,13 +172,13 @@ export const BILLING_AND_PROMOTIONS: BillingCapability[] = [
   { id: "payment-history", name: "Payment & subscription history", kind: "billing", source: "lib/monetization/stats.ts", status: "live", description: "Subscriber + revenue history from the `subscriptions` domain." },
   { id: "renewal", name: "Renewal handling", kind: "billing", source: "app/api/paystack/webhook/route.ts", status: "live", description: "Renewals settle via the webhook; a lapsed charge downgrades the plan." },
   { id: "billing-analytics", name: "Billing analytics", kind: "billing", source: "lib/monetization/stats.ts", status: "live", description: "MRR/revenue derived from the real admin-set price, never a guessed env." },
-  { id: "receipts", name: "Receipts", kind: "billing", source: "", status: "planned", description: "A branded in-app receipt/invoice store.", note: "Paystack emails a provider payment receipt today; an in-app receipt store is deferred (grouped with invoices)." },
+  { id: "receipts", name: "Receipts", kind: "billing", source: "app/(app)/account/subscriptions/receipt/[id]/page.tsx", status: "live", description: "An in-app receipt for every creator subscription payment.", note: "Verified in code 2026-10-31." },
   { id: "invoices", name: "Invoices + tax hooks", kind: "billing", source: "", status: "planned", description: "Formal invoices with tax calculation hooks." },
   { id: "dunning", name: "Failed-payment recovery (dunning)", kind: "billing", source: "", status: "planned", description: "Retry + reminder sequence on a failed charge.", note: "A failed renewal downgrades today; an active recovery sequence is deferred." },
-  { id: "coupons", name: "Coupons & discounts", kind: "promotion", source: "", status: "planned", description: "Percentage/fixed codes at checkout." },
-  { id: "referrals", name: "Referral rewards", kind: "promotion", source: "", status: "planned", description: "Give/get credit for referrals." },
-  { id: "loyalty", name: "Loyalty & credits", kind: "promotion", source: "", status: "planned", description: "Credit balance + loyalty tiers." },
-  { id: "campaigns", name: "Campaigns & bundles", kind: "promotion", source: "", status: "planned", description: "Limited-time offers + bundle pricing." },
+  { id: "coupons", name: "Coupons & discounts", kind: "promotion", source: "lib/sub/promotions.ts", status: "partial", description: "Creator percentage discounts for a time window (0277) and the admin free-Pro promo.", note: "Typed coupon CODES at checkout are not built." },
+  { id: "referrals", name: "Referral rewards", kind: "promotion", source: "app/api/referrals/claim/route.ts", status: "live", description: "Referral links that are claimed and credited.", note: "Verified in code 2026-10-31." },
+  { id: "loyalty", name: "Loyalty & credits", kind: "promotion", source: "lib/coin/config.ts", status: "partial", description: "Frenz Coin wallet and Frenz AI credit balances.", note: "Credit balances exist; loyalty TIERS do not." },
+  { id: "campaigns", name: "Campaigns & bundles", kind: "promotion", source: "lib/sub/pricing.ts", status: "live", description: "Limited-time creator promotions and 3/6/12-month bundle pricing (0277).", note: "Verified in code 2026-10-31." },
 ];
 
 /* ─────────────────────────── AI (Commerce Intelligence) ──────────────────────
@@ -192,8 +192,8 @@ export interface CommerceAiCapability extends CatalogueEntry {
 }
 
 export const COMMERCE_AI: CommerceAiCapability[] = [
-  { id: "fraud-analysis", name: "Fraud analysis", source: "", status: "planned", description: "ML risk scoring on transactions + promo abuse." },
-  { id: "insights", name: "Commerce insights", source: "", status: "planned", description: "Narrated trends beyond the raw dashboards." },
+  { id: "fraud-analysis", name: "Fraud analysis", source: "lib/sub/payout-risk.ts", status: "partial", description: "Rule-based transaction risk on payouts — no ML risk scoring, no promo-abuse model yet." },
+  { id: "insights", name: "Commerce insights", source: "app/api/creator-analytics/[section]/route.ts", status: "partial", description: "Creator earnings and funnel analytics (previews seen → subscribe tapped → paid); narrated AI trends are not built." },
   { id: "promo-recs", name: "Promotion recommendations", source: "", status: "planned", description: "Which offer to show whom." },
   { id: "sub-optimization", name: "Subscription optimization", source: "", status: "planned", description: "Churn-risk + best-plan nudges." },
   { id: "forecasting", name: "Revenue forecasting", source: "", status: "planned", description: "Predicted MRR / growth." },

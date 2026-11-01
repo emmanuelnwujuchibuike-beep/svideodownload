@@ -169,7 +169,7 @@ export function ImageCropper({
       role="dialog"
       aria-modal="true"
       aria-label="Position your photo"
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4"
     >
       <div className="w-full max-w-sm rounded-3xl border border-border/70 bg-card p-4 shadow-elevated">
         <h2 className="text-base font-bold tracking-tight">Position your photo</h2>

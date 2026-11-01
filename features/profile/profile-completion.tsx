@@ -31,7 +31,7 @@ export function ProfileCompletion({
   return (
     <Link
       href="/account#profile"
-      className="mt-5 block rounded-3xl border border-border/70 bg-card/70 p-4 backdrop-blur transition hover:bg-card"
+      className="mt-5 block rounded-3xl border border-border/70 bg-card/70 p-4 transition hover:bg-card"
     >
       <div className="flex items-center justify-between gap-3">
         <p className="flex items-center gap-1.5 text-sm font-semibold">

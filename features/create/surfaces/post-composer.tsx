@@ -96,11 +96,15 @@ export function PostComposer({
   const captionWords = countWords(caption);
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    media.accept(e.target.files);
-    e.target.value = "";
+    // reset the input only once the picked video is held in memory (composer-core accept — iOS may drop its temp copy)
+    const input = e.currentTarget;
+    void media.accept(input.files).finally(() => {
+      input.value = "";
+    });
   };
 
   const destination: Destination = alsoStory && !isAlbum ? "both" : "post";
+  const [storySkipped, setStorySkipped] = useState(false);
 
   const publish = async () => {
     if (items.length === 0 || busy) return;
@@ -115,6 +119,11 @@ export function PostComposer({
         onProgress: setBusyText,
       });
       clearDraft();
+      // the post went out; the story half was refused — say why rather than claim "shared to Story"
+      if (res.storySkipped) {
+        setStorySkipped(true);
+        toast(`Posted. Not added to your story: ${res.storySkipped}`, "error");
+      }
       setDoneUrl(res.link);
       router.refresh();
     } catch (e) {
@@ -143,9 +152,9 @@ export function PostComposer({
   if (doneUrl) {
     return (
       <CreateDone
-        title={destination === "both" ? "Posted & shared to Story" : isAlbum ? "Your album is live" : "Posted"}
+        title={destination === "both" && !storySkipped ? "Posted & shared to Story" : isAlbum ? "Your album is live" : "Posted"}
         subtitle={
-          destination === "both"
+          destination === "both" && !storySkipped
             ? "Live on your profile; the story vanishes in 24h."
             : isAlbum
               ? "Swipe through it on your profile and the feed."
@@ -208,7 +217,7 @@ export function PostComposer({
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          media.accept(e.dataTransfer.files);
+          void media.accept(e.dataTransfer.files);
         }}
       >
         {editing && active && active.kind === "image" ? (
@@ -317,13 +326,13 @@ export function PostComposer({
                     <button
                       type="button"
                       onClick={() => setEditing(true)}
-                      className="absolute right-2.5 top-2.5 rounded-lg bg-black/55 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur transition hover:bg-black/70"
+                      className="absolute right-2.5 top-2.5 rounded-lg bg-black/55 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-black/70"
                     >
                       {active.display !== active.preview ? "Edit again" : "Edit"}
                     </button>
                   ) : null}
                   {isAlbum ? (
-                    <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white backdrop-blur">
+                    <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white">
                       {activeIdx + 1}/{items.length}
                     </span>
                   ) : null}

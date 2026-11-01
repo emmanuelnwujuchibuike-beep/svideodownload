@@ -154,7 +154,7 @@ export function CollectionsTab({ ownerId, isOwner, emptyText }: { ownerId: strin
                 </span>
               )}
               {(isOwner || c.visibility !== "public") ? (
-                <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur">
+                <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-semibold text-white">
                   <V className="h-3 w-3" />
                 </span>
               ) : null}

@@ -27,7 +27,17 @@ export default defineConfig({
     trace: "on-first-retry",
     navigationTimeout: 60_000,
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  /*
+    Cross-browser (2026-10-31, the admin Quality page's planned "Cross-browser" test type): the same specs run in
+    WebKit (Safari's engine — most of this app's members are on iPhone) and Firefox alongside Chromium.
+    `npm run test:e2e` stays Chromium-only (fast); `npm run test:e2e:cross` runs WebKit + Firefox
+    (`npx playwright install webkit firefox` once per machine).
+  */
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "webkit", use: { ...devices["iPhone 14 Pro Max"] } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+  ],
   // Start the app for the tests unless one is already running (or E2E_BASE_URL
   // points at a deployed environment).
   webServer: process.env.E2E_BASE_URL

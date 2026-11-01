@@ -170,7 +170,7 @@ export function PostMedia({ item }: { item: FeedItem }) {
 
 function ImageZoom({ src, onClose }: { src: string; onClose: () => void }) {
   return (
-    <div role="dialog" aria-modal="true" onClick={onClose} className="fixed inset-0 z-[120] flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm">
+    <div role="dialog" aria-modal="true" onClick={onClose} className="fixed inset-0 z-[120] flex items-center justify-center bg-black/90 p-4">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt="" onClick={(e) => e.stopPropagation()} className="max-h-[92vh] max-w-full rounded-xl object-contain shadow-2xl" />
     </div>

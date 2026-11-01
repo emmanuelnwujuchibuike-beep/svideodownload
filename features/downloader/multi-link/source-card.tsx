@@ -410,7 +410,7 @@ function PostTile({
               "absolute left-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-md ring-1 transition",
               item.selected
                 ? "bg-primary text-primary-foreground ring-primary"
-                : "bg-background/80 text-transparent ring-border backdrop-blur-sm",
+                : "bg-background/80 text-transparent ring-border",
             )}
           >
             <Check className="h-3 w-3" strokeWidth={3} />

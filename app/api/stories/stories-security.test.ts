@@ -158,9 +158,12 @@ describe("B7 · story videos: length and playback, decided by the server", () =>
     expect(deleted).toEqual([]);
   });
 
-  it("story + feed post: refused as a whole, but the file is kept for the member to post to the feed", async () => {
-    videoVerdict = { ok: false, reason: "too_long", message: "x" };
-    expect((await postVideo({ destination: "both" })).status).toBe(400);
+  it("story + feed post: the POST still goes out, only the story is skipped — and the file is kept (owner, 2026-11-01)", async () => {
+    videoVerdict = { ok: false, reason: "too_long", message: "Story videos can be up to 60 seconds. Trim it and try again." };
+    const res = await postVideo({ destination: "both" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ storyId: null, storySkipped: "Story videos can be up to 60 seconds. Trim it and try again." });
+    expect(storyInserts()).toHaveLength(0);
     expect(deleted).toEqual([]);
   });
 

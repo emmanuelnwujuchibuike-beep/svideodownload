@@ -133,7 +133,7 @@ export function LoginForm({
 
   if (status === "sent") {
     return (
-      <div className="rounded-3xl border border-border/70 bg-card/80 p-7 text-center shadow-elevated backdrop-blur">
+      <div className="rounded-3xl border border-border/70 bg-card/80 p-7 text-center shadow-elevated">
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-green-500/10 text-green-500">
           <CheckCircle2 className="h-6 w-6" />
         </div>
@@ -154,7 +154,7 @@ export function LoginForm({
   }
 
   return (
-    <div className="rounded-3xl border border-border/70 bg-card/80 p-5 shadow-elevated backdrop-blur sm:p-6">
+    <div className="rounded-3xl border border-border/70 bg-card/80 p-5 shadow-elevated sm:p-6">
       {/*
         GOOGLE SIGN-IN — TEMPORARILY HIDDEN (owner, 2026-07-26) until Google OAuth
         is configured in Supabase + Google console. Nothing removed — un-comment

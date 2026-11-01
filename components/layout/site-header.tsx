@@ -578,7 +578,7 @@ export function SiteHeader({
             aria-label="Close menu"
             onClick={closeMenu}
             className={cn(
-              "fixed inset-0 z-[65] bg-background/60 backdrop-blur-sm transition-opacity duration-300",
+              "fixed inset-0 z-[65] bg-background/60 transition-opacity duration-300",
               shown ? "opacity-100" : "opacity-0",
             )}
           />

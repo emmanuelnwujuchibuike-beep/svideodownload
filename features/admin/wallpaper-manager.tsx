@@ -191,7 +191,7 @@ export function WallpaperManager({ wallpapers }: { wallpapers: AdminWallpaper[] 
                   </span>
                 ) : null}
                 {w.likes > 0 ? (
-                  <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-md">
+                  <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white">
                     <Heart className="h-2.5 w-2.5" /> {w.likes}
                   </span>
                 ) : null}

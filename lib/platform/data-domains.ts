@@ -126,6 +126,9 @@ export const DATA_DOMAINS: DataDomain[] = [
       "story_highlight_items",
       // 0312: who opened a highlight (first view per person) — read by the highlight's owner only, gone with it.
       "story_highlight_views",
+      // 0313: a member's story settings (default audience, replies rule, resharing) and their "Hide story from" list
+      "story_settings",
+      "story_hidden_from",
       "user_stickers",
       // 0303: a member's 3-second video stickers (vs:<uuid> in post_comments.sticker / user_stickers.sticker)
       "video_stickers",

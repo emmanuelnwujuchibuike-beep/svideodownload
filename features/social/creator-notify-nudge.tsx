@@ -151,7 +151,7 @@ export function CreatorNotifyNudgeHost() {
           style={{ top: "calc(var(--frenz-safe-top, 0px) + 0.5rem)" }}
           role="status"
         >
-          <div className="pointer-events-auto w-full max-w-md overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-elevated backdrop-blur-xl">
+          <div className="pointer-events-auto w-full max-w-md overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-elevated">
             <div className="flex items-start gap-3 p-3">
               <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-violet-600 text-white">
                 <Bell className="h-4 w-4" />

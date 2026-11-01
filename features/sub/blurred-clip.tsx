@@ -28,6 +28,38 @@ import { cn } from "@/lib/utils";
   · Low Power Mode refuses every autoplay: the viewer's next touch anywhere starts the clips on screen.
   · Reduce Motion no longer stops it — feed videos autoplay under it too, and the owner asked for the same behaviour.
 */
+/*
+  🔴 AT MOST THREE PLAY AT ONCE (overheating scan, owner 2026-11-01). Every locked clip that was a quarter on screen
+  started — a three-column grid of locked posts decoded six to nine videos at once, each under a live CSS blur on every
+  frame. Now the first MAX_PLAYING clips in view play; the others hold their first frame and take a slot the moment one
+  scrolls away. Each still plays while it is on screen, so the movement the owner asked for still shows.
+*/
+const MAX_PLAYING = 3;
+const playing = new Set<HTMLVideoElement>();
+const waiting = new Map<HTMLVideoElement, () => void>();
+
+function claim(v: HTMLVideoElement, retry: () => void): boolean {
+  if (playing.has(v)) return true;
+  if (playing.size >= MAX_PLAYING) {
+    waiting.set(v, retry);
+    return false;
+  }
+  waiting.delete(v);
+  playing.add(v);
+  return true;
+}
+
+function release(v: HTMLVideoElement) {
+  waiting.delete(v);
+  if (!playing.delete(v)) return;
+  // hand the freed slot to a clip still waiting on screen
+  const next = waiting.entries().next().value as [HTMLVideoElement, () => void] | undefined;
+  if (next) {
+    waiting.delete(next[0]);
+    next[1]();
+  }
+}
+
 export function BlurredClip({ src, poster, level, className }: { src: string; poster?: string | null; level?: unknown; className?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -41,7 +73,7 @@ export function BlurredClip({ src, poster, level, className }: { src: string; po
 
     let inView = typeof IntersectionObserver === "undefined";
     const tryPlay = () => {
-      if (inView && v.paused) void v.play().catch(() => {});
+      if (inView && v.paused && claim(v, tryPlay)) void v.play().catch(() => {});
     };
     v.addEventListener("loadeddata", tryPlay);
     v.addEventListener("canplay", tryPlay);
@@ -56,7 +88,10 @@ export function BlurredClip({ src, poster, level, className }: { src: string; po
         ([e]) => {
           inView = !!e?.isIntersecting;
           if (inView) tryPlay();
-          else v.pause();
+          else {
+            v.pause();
+            release(v);
+          }
         },
         { threshold: 0.25 },
       );
@@ -69,6 +104,7 @@ export function BlurredClip({ src, poster, level, className }: { src: string; po
       document.removeEventListener("pointerdown", tryPlay);
       document.removeEventListener("touchend", tryPlay);
       v.pause();
+      release(v);
     };
   }, [src]);
   return (

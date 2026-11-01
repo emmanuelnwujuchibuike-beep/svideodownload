@@ -218,6 +218,11 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
   /* ── story highlights (Stories Part 5, 0289 — lib/social/story-highlights.ts) ── */
   { method: "POST", path: "/api/stickers/video", auth: "session", category: "feed", description: "0303: save a video sticker the member made in the browser (a ≤3 s square silent clip + poster, both their own uploads); it goes into their sticker library." },
   { method: "POST", path: "/api/stories/[id]/gift-conversation", auth: "session", category: "feed", description: "The 1:1 chat a sticker gift for this story is sent into, found or created only when Send is pressed. The same gates as a story reply: the caller can see the story, it is not their own, and every direct-message rule applies." },
+  { method: "GET", path: "/api/stories/settings", auth: "session", category: "feed", description: "The caller's story settings (0313): default audience, who may reply, resharing — the defaults when never saved." },
+  { method: "PATCH", path: "/api/stories/settings", auth: "session", category: "feed", description: "Change the caller's story settings: defaultAudience (everyone | close_friends), replies (everyone | following | off), allowReshare." },
+  { method: "GET", path: "/api/stories/hidden", auth: "session", category: "feed", description: "The people the caller hides their stories from (Hide story from), newest first." },
+  { method: "POST", path: "/api/stories/hidden", auth: "session", category: "feed", description: "Hide the caller's stories from one person (up to 1000)." },
+  { method: "DELETE", path: "/api/stories/hidden", auth: "session", category: "feed", description: "Show the caller's stories to one person again." },
   { method: "GET", path: "/api/stories/highlights", auth: "session-optional", category: "feed", description: "A member's highlights as the caller may see them (the stories visibility rule); empty, never an error, when they may not." },
   { method: "POST", path: "/api/stories/highlights", auth: "session", category: "feed", description: "A new highlight from the caller's own stories (title up to 30 characters)." },
   { method: "GET", path: "/api/stories/highlights/[id]", auth: "session-optional", category: "feed", description: "One highlight with its stories, if the caller may see its owner's stories." },

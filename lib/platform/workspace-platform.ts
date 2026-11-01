@@ -186,7 +186,7 @@ export const NAVIGATION_ENGINE: NavigationCapability[] = [
   { id: "history-restoration", name: "History restoration", source: "features/app-shell/page-transition.tsx", status: "partial", description: "Directional page transitions + edge-swipe-back preserve a sense of the nav stack.", note: "Scroll/position restoration is the router's default; a full saved-history model per workspace is planned." },
   { id: "offline-nav", name: "Offline navigation", source: "features/app-shell/offline-queue-sync.tsx", status: "partial", description: "PWA service worker + an offline banner + a queued-write sync keep the shell usable offline.", note: "Cached shell + queue are real; full offline route pre-caching per workspace is planned." },
   { id: "quick-actions", name: "Quick actions", source: "lib/navigation/registry.ts", status: "live", description: "Create/command entries surfaced in the palette and the shell." },
-  { id: "universal-links", name: "Universal links", source: "", status: "planned", description: "OS-level app links / deep-link resolver — needs a native app, which does not exist (PWA)." },
+  { id: "universal-links", name: "Universal links", source: "app/.well-known/assetlinks.json/route.ts", status: "partial", description: "Android App Links for the Play Store app (Digital Asset Links); iOS has no native app, so no apple-app-site-association." },
   { id: "breadcrumbs", name: "Breadcrumbs", source: "", status: "planned", description: "A derived breadcrumb trail from the nav registry hierarchy." },
 ];
 

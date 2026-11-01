@@ -277,7 +277,7 @@ function PostCardItem({
     >
       <div className="relative aspect-video overflow-hidden bg-neutral-950">
         <PostCover post={post} className={cn("h-full w-full object-cover opacity-90 transition group-hover:scale-105 group-hover:opacity-100", loading && "opacity-50")} />
-        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-md">
+        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-white">
           <Eye className="h-3 w-3" /> {formatCompactNumber(post.viewsCount)}
         </span>
       </div>

@@ -56,7 +56,7 @@ export function ContactPickerSheet({ open, onClose, onPick }: { open: boolean; o
             // onPointerDown, not onClick — see media-composer-sheet.tsx's
             // backdrop for why `click` gets swallowed on touch.
             onPointerDown={onClose}
-            className="absolute inset-0 bg-black/55 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/55"
           />
           <motion.div
             initial={{ y: "100%" }}

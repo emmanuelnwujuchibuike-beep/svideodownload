@@ -468,7 +468,7 @@ function ImageStage({
           its own. Absolute children position relative to this padding box, so
           the image/caption also recenter within the narrower space. */}
       <div className="relative h-full flex-1 lg:pr-24">
-        <button type="button" onClick={onClose} aria-label="Close" className="absolute left-4 top-[max(1rem,var(--frenz-safe-top))] z-[60] flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition hover:bg-black/60 active:scale-95">
+        <button type="button" onClick={onClose} aria-label="Close" className="absolute left-4 top-[max(1rem,var(--frenz-safe-top))] z-[60] flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/60 active:scale-95">
           <X className="h-5 w-5" />
         </button>
 
@@ -478,7 +478,7 @@ function ImageStage({
           type="button"
           onClick={() => setMoreOpen(true)}
           aria-label="More options"
-          className="absolute right-4 top-[max(1rem,var(--frenz-safe-top))] z-[60] flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition hover:bg-black/60 active:scale-95"
+          className="absolute right-4 top-[max(1rem,var(--frenz-safe-top))] z-[60] flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/60 active:scale-95"
         >
           <MoreVertical className="h-5 w-5" />
         </button>
@@ -735,7 +735,7 @@ function ImageStage({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-black/60 backdrop-blur-md"
+              className="absolute inset-0 bg-black/60"
             />
             <motion.div
               role="menu"
@@ -743,7 +743,7 @@ function ImageStage({
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 24, opacity: 0 }}
               transition={springs.sheet}
-              className="relative m-2 w-full max-w-md overflow-hidden rounded-3xl border border-border/60 bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-2xl backdrop-blur-2xl"
+              className="relative m-2 w-full max-w-md overflow-hidden rounded-3xl border border-border/60 bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-2xl"
             >
               <div className="mx-auto mt-2.5 mb-1 h-1 w-9 rounded-full bg-border" />
               <div className="max-h-[70vh] overflow-y-auto p-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -1072,7 +1072,7 @@ function AlbumSwipe({
       {/* Counter + dots — placed just under the top X / More buttons so they
           never collide with the bottom caption/action rail. */}
       <div className="pointer-events-none absolute inset-x-0 top-[calc(max(1rem,var(--frenz-safe-top))+3.25rem)] z-[55] flex flex-col items-center gap-2">
-        <span className="rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white backdrop-blur">
+        <span className="rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white">
           {index + 1}/{items.length}
         </span>
         <div className="flex items-center gap-1.5">
@@ -1141,7 +1141,7 @@ function Act({
 function RailBtn({ icon: Icon, count, active, fill, activeClass, label, onClick }: { icon: typeof Heart; count?: number; active?: boolean; fill?: boolean; activeClass?: string; label: string; onClick: (e: React.MouseEvent) => void }) {
   return (
     <motion.button type="button" onClick={onClick} aria-label={label} aria-pressed={active} whileTap={{ scale: 0.86 }} transition={{ type: "spring", stiffness: 520, damping: 22 }} className="flex flex-col items-center gap-1 text-white">
-      <span className={cn("flex h-12 w-12 items-center justify-center rounded-full bg-white/10 ring-1 ring-inset ring-white/15 backdrop-blur-md transition-colors", active && "bg-white/15 ring-white/25")}>
+      <span className={cn("flex h-12 w-12 items-center justify-center rounded-full bg-white/10 ring-1 ring-inset ring-white/15 transition-colors", active && "bg-white/15 ring-white/25")}>
         <Icon className={cn("h-6 w-6 drop-shadow-[0_1px_3px_rgba(0,0,0,0.5)]", fill && "fill-current", active && activeClass)} strokeWidth={2.1} />
       </span>
       {count !== undefined && count > 0 ? <AnimatedCount value={count} className="text-[11px] font-bold tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" /> : null}

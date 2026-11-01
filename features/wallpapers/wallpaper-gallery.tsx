@@ -163,7 +163,7 @@ function WallpaperTile({ wp, onOpen }: { wp: Wallpaper; onOpen: () => void }) {
           ) : null}
         </span>
       </span>
-      <span className="pointer-events-none absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white opacity-0 backdrop-blur-md transition group-hover:opacity-100">
+      <span className="pointer-events-none absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white opacity-0 transition group-hover:opacity-100">
         <Download className="h-4 w-4" />
       </span>
     </button>
@@ -266,7 +266,7 @@ export function WallpaperInterstitial({ onClose }: { onClose: () => void }) {
   const canSkip = left <= 0;
 
   return (
-    <div data-media-protected className="fixed inset-0 z-[120] flex flex-col bg-black/95 backdrop-blur-sm">
+    <div data-media-protected className="fixed inset-0 z-[120] flex flex-col bg-black/95">
       <div className="flex justify-end p-4" style={{ paddingTop: "calc(var(--frenz-safe-top, 0px) + 1rem)" }}>
         <button
           type="button"

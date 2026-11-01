@@ -661,7 +661,7 @@ export function WallpaperReels({
         type="button"
         onClick={onClose}
         aria-label="Close"
-        className="absolute left-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition active:scale-90"
+        className="absolute left-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white transition active:scale-90"
         style={{ top: "calc(var(--frenz-safe-top, 0px) + 0.75rem)" }}
       >
         <X className="h-5 w-5" />
@@ -669,7 +669,7 @@ export function WallpaperReels({
       {/* your own share can be deleted (owner, 2026-10-26) — the route checks ownership again */}
       {current.mine ? <DeleteOwnWallpaper wallpaper={current} onDeleted={onClose} /> : null}
       <span
-        className="absolute right-4 z-10 rounded-full bg-black/40 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md"
+        className="absolute right-4 z-10 rounded-full bg-black/40 px-2.5 py-1 text-xs font-semibold text-white"
         style={{ top: "calc(var(--frenz-safe-top, 0px) + 0.9rem)" }}
       >
         {index + 1} / {items.length}
@@ -752,7 +752,7 @@ export function WallpaperReels({
           {(() => {
             const badge = resolutionBadge(current.width, current.height);
             return badge ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-1 text-[11px] font-bold text-white ring-1 ring-inset ring-white/20 backdrop-blur-md">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-black/40 px-2.5 py-1 text-[11px] font-bold text-white ring-1 ring-inset ring-white/20">
                 {badge.short}
                 <span aria-hidden className="text-white/35">
                   |
@@ -772,7 +772,7 @@ export function WallpaperReels({
             <button
               type="button"
               onClick={() => setUpgradeOpen(true)}
-              className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400/25 to-amber-200/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 ring-1 ring-inset ring-amber-300/35 backdrop-blur-md transition active:scale-95"
+              className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400/25 to-amber-200/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 ring-1 ring-inset ring-amber-300/35 transition active:scale-95"
             >
               <Crown className="h-3 w-3" /> Pro
             </button>
@@ -869,12 +869,12 @@ function RailButton({
     <button
       type="button"
       onClick={onClick}
-      className="relative flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-white ring-1 ring-inset ring-white/15 backdrop-blur-md transition active:scale-90"
+      className="relative flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white ring-1 ring-inset ring-white/15 transition active:scale-90"
       {...rest}
     >
       {children}
       {count !== undefined && count > 0 ? (
-        <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-black/65 px-1.5 text-[10px] font-bold leading-4 tabular-nums backdrop-blur-md">
+        <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-black/65 px-1.5 text-[10px] font-bold leading-4 tabular-nums">
           {formatCompactNumber(count)}
         </span>
       ) : null}
@@ -894,7 +894,7 @@ function RailButton({
 function UpgradeSheet({ onClose, fourK = false }: { onClose: () => void; fourK?: boolean }) {
   return (
     <div
-      className="absolute inset-0 z-30 flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center"
+      className="absolute inset-0 z-30 flex items-end justify-center bg-black/60 p-4 sm:items-center"
       onClick={onClose}
     >
       <div
@@ -954,7 +954,7 @@ function DeleteOwnWallpaper({ wallpaper, onDeleted }: { wallpaper: Wallpaper; on
       onClick={() => void remove()}
       aria-label="Delete your wallpaper"
       disabled={busy}
-      className="absolute left-16 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition active:scale-90 disabled:opacity-70"
+      className="absolute left-16 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white transition active:scale-90 disabled:opacity-70"
       style={{ top: "calc(var(--frenz-safe-top, 0px) + 0.75rem)" }}
     >
       {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Trash2 className="h-5 w-5" />}
@@ -965,7 +965,7 @@ function DeleteOwnWallpaper({ wallpaper, onDeleted }: { wallpaper: Wallpaper; on
 /** Sign-in nudge — shown instead of silently ignoring a tap. */
 function SignInPrompt({ onClose }: { onClose: () => void }) {
   return (
-    <div className="absolute inset-0 z-20 flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center" onClick={onClose}>
+    <div className="absolute inset-0 z-20 flex items-end justify-center bg-black/60 p-4 sm:items-center" onClick={onClose}>
       <div className="w-full max-w-sm rounded-3xl bg-card p-5 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <Heart className="mx-auto h-8 w-8 text-rose-500" />
         <p className="mt-3 font-bold">Sign in to like and save</p>

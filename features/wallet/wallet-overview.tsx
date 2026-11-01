@@ -107,7 +107,7 @@ function DepositReturn({ reference }: { reference: string }) {
 }
 
 function ActionButton({ href, label, primary, children, disabled }: { href: string; label: string; primary?: boolean; children: React.ReactNode; disabled?: boolean }) {
-  const circle = cn("flex h-14 w-14 items-center justify-center rounded-full transition motion-reduce:transition-none", primary ? "bg-white text-frenz-ink shadow-[0_10px_22px_-10px_rgb(0_0_0/0.6)]" : "border border-white/20 bg-white/10 text-white backdrop-blur-md");
+  const circle = cn("flex h-14 w-14 items-center justify-center rounded-full transition motion-reduce:transition-none", primary ? "bg-white text-frenz-ink shadow-[0_10px_22px_-10px_rgb(0_0_0/0.6)]" : "border border-white/20 bg-white/10 text-white");
   if (disabled)
     return (
       <span aria-disabled className="flex flex-col items-center gap-1.5 opacity-45">
@@ -226,7 +226,7 @@ export function WalletOverview({ summary, history, depositRef, loadedAt }: { sum
           ) : null}
         </div>
 
-        <nav aria-label="Wallet actions" className="grid grid-cols-3 gap-2 rounded-[24px] border border-white/10 bg-white/[0.06] px-2 py-3 backdrop-blur-md">
+        <nav aria-label="Wallet actions" className="grid grid-cols-3 gap-2 rounded-[24px] border border-white/10 bg-white/[0.06] px-2 py-3">
           <ActionButton href="/wallet/deposit" label="Deposit" primary disabled={!summary.deposits.enabled}>
             <DepositIcon size={22} />
           </ActionButton>

@@ -13,7 +13,8 @@ const card = readFileSync("features/feed/feed-post-card.tsx", "utf8");
 const oneBleed = (src: string) => /<div className="max-sm:px-3">\s*<ExclusivePost /.test(src) && /<ul className="-mx-3 sm:-mx-4">/.test(src);
 const watermarkBottomLeft = (src: string) => {
   const marks = src.slice(src.indexOf("function ExclusiveMarks"));
-  return /absolute bottom-2\.5 left-3 [^"]*truncate[^"]*">\s*@\{handle\}/.test(marks) && !/bottom-3 right-3[^"]*">\s*@\{handle\}/.test(marks);
+  // the creator's address (owner, 2026-10-31: "Frenzsave.com/username"), bottom-left, a link
+  return /absolute bottom-2\.5 left-3 [^"]*truncate[^"]*"\s*>\s*\{watermarkText\(handle\)\}/.test(marks) && !/bottom-3 right-3[^"]*"\s*>\s*\{watermarkText\(handle\)\}/.test(marks);
 };
 
 describe("an Exclusive post stays inside the screen", () => {

@@ -119,7 +119,7 @@ export function ActivityDetail({ item, onClose }: { item: ActivityItem; onClose:
         onMouseDown={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
-        className="fixed inset-0 z-[120] flex items-end justify-center bg-slate-950/55 p-3 backdrop-blur-sm sm:items-center"
+        className="fixed inset-0 z-[120] flex items-end justify-center bg-slate-950/55 p-3 sm:items-center"
       >
         <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-3xl border border-border/60 bg-card p-4 shadow-2xl sm:p-5">
           <div className="flex items-start justify-between gap-3">

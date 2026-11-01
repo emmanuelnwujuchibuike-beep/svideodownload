@@ -160,7 +160,7 @@ export function ConnectionMap({
             {/* Reuses Tailwind's `spin` keyframes rather than adding a global
                 one — 150s is slow enough to read as drift, not rotation. */}
             <g
-              className="motion-safe:animate-[spin_150s_linear_infinite] motion-reduce:animate-none"
+              className="motion-safe:animate-[spin_150s_linear_1] motion-reduce:animate-none"
               style={{ transformOrigin: `${CENTER}px ${CENTER}px` }}
             >
               {nodes.map((n) => (

@@ -175,7 +175,7 @@ export function CommandCenter({ open, onClose }: { open: boolean; onClose: () =>
         type="button"
         aria-label="Close command center"
         onClick={close}
-        className="absolute inset-0 bg-background/70 backdrop-blur-sm"
+        className="absolute inset-0 bg-background/70"
       />
 
       <div className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">

@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Images, Loader2, Send, X, LayoutTemplate } from "lucide-react";
+import { Camera, Images, Loader2, Send, Star, X, LayoutTemplate } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
@@ -47,19 +47,25 @@ export function StoryComposer({ avatarUrl }: { avatarUrl: string | null }) {
   const [busyText, setBusyText] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [sent, setSent] = useState(false);
+  /** Which of the two send buttons is running (0313): "Your story" (everyone) or "Close friends". */
+  const [sending, setSending] = useState<"everyone" | "close_friends" | null>(null);
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    media.accept(e.target.files);
-    e.target.value = "";
+    // reset the input only once the picked video is held in memory (composer-core accept — iOS may drop its temp copy)
+    const input = e.currentTarget;
+    void media.accept(input.files).finally(() => {
+      input.value = "";
+    });
   };
 
-  const publish = async () => {
+  const publish = async (audience: "everyone" | "close_friends") => {
     if (!active || busy) return;
     setBusy(true);
+    setSending(audience);
     media.setErr(null);
     haptic("selection");
     try {
-      await publishComposition({ items, caption, destination: "story", onProgress: setBusyText });
+      await publishComposition({ items, caption, destination: "story", audience, onProgress: setBusyText });
       clearDraft();
       setSent(true);
       // Refresh the STORY RINGS, not the route (owner, 2026-07-16: the share
@@ -86,6 +92,8 @@ export function StoryComposer({ avatarUrl }: { avatarUrl: string | null }) {
       setBusyText(null);
     }
   };
+  const closeBusy = sending === "close_friends" && (busy || sent);
+  const everyoneBusy = sending === "everyone" && (busy || sent);
 
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-black text-white">
@@ -97,7 +105,7 @@ export function StoryComposer({ avatarUrl }: { avatarUrl: string | null }) {
           type="button"
           onClick={() => router.back()}
           aria-label="Close"
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 backdrop-blur transition hover:bg-white/20"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition hover:bg-white/20"
         >
           <X className="h-5 w-5" />
         </button>
@@ -136,7 +144,7 @@ export function StoryComposer({ avatarUrl }: { avatarUrl: string | null }) {
                 <button
                   type="button"
                   onClick={() => setEditing(true)}
-                  className="rounded-lg bg-black/60 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur transition hover:bg-black/80"
+                  className="rounded-lg bg-black/60 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-black/80"
                 >
                   {active.display !== active.preview ? "Edit again" : "Edit"}
                 </button>
@@ -145,7 +153,7 @@ export function StoryComposer({ avatarUrl }: { avatarUrl: string | null }) {
                 type="button"
                 onClick={() => media.remove(active.id)}
                 aria-label="Remove"
-                className="rounded-lg bg-black/60 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur transition hover:bg-black/80"
+                className="rounded-lg bg-black/60 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-black/80"
               >
                 Replace
               </button>
@@ -216,7 +224,24 @@ export function StoryComposer({ avatarUrl }: { avatarUrl: string | null }) {
 
           {err ? <p className="mt-2 text-sm text-rose-400">{err}</p> : null}
 
-          <div className="mt-3 flex items-center justify-end">
+          <div className="mt-3 flex items-center justify-end gap-2">
+            {/*
+              Close friends (0313, owner 2026-10-31: "build all story features professionally") — Instagram's pair:
+              the story goes only to the friends you starred as favourites, and they see it with a green ring.
+              Same fixed-size rules as the button beside it, so neither twitches while uploading.
+            */}
+            <button
+              type="button"
+              onClick={() => void publish("close_friends")}
+              disabled={busy || sent}
+              aria-label="Share to close friends"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-emerald-500 py-2 pl-2 pr-4 text-sm font-bold tabular-nums text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+            >
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/25">
+                {closeBusy && !sent ? <Loader2 className="h-4 w-4 animate-spin" /> : <Star className="h-4 w-4 fill-white" />}
+              </span>
+              <span className="whitespace-nowrap">{closeBusy && sent ? "Shared" : "Close friends"}</span>
+            </button>
             {/*
               ── 🔴 THE BUTTON WAS RE-MEASURING ON EVERY PERCENT (owner,
                  2026-10-04: "the post story button is glitching when it's
@@ -243,9 +268,9 @@ export function StoryComposer({ avatarUrl }: { avatarUrl: string | null }) {
             */}
             <button
               type="button"
-              onClick={publish}
+              onClick={() => void publish("everyone")}
               disabled={busy || sent}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white py-2 pl-2 pr-4 text-sm font-bold tabular-nums text-black transition-opacity hover:opacity-90 disabled:opacity-60 sm:w-auto sm:min-w-[11.5rem]"
+              className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-white py-2 pl-2 pr-4 text-sm font-bold tabular-nums text-black transition-opacity hover:opacity-90 disabled:opacity-60 sm:flex-none sm:min-w-[11.5rem]"
             >
               <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-blue-500 to-violet-600">
                 {avatarUrl ? (
@@ -253,9 +278,9 @@ export function StoryComposer({ avatarUrl }: { avatarUrl: string | null }) {
                   <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
                 ) : null}
               </span>
-              <span className="min-w-0 truncate">{sent ? "Shared" : busy ? (busyText ?? "Sharing…") : "Your story"}</span>
+              <span className="min-w-0 truncate">{everyoneBusy && sent ? "Shared" : everyoneBusy && busy ? (busyText ?? "Sharing…") : "Your story"}</span>
               <span aria-hidden className="flex h-4 w-4 shrink-0 items-center justify-center">
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : sent ? null : <Send className="h-4 w-4" />}
+                {everyoneBusy && !sent ? <Loader2 className="h-4 w-4 animate-spin" /> : sent ? null : <Send className="h-4 w-4" />}
               </span>
             </button>
           </div>

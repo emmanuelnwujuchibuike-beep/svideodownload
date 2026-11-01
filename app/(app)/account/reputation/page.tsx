@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Reputation & transparency", robots: { index: false, follow: false } };
 
-const GLASS = "border border-black/[0.06] bg-card/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] backdrop-blur dark:border-white/[0.08]";
+const GLASS = "border border-black/[0.06] bg-card/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/[0.08]";
 
 /**
  * /account/reputation — Relationship Reputation™ and the Transparency Center™

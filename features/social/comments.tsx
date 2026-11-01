@@ -70,7 +70,7 @@ import { profilePath } from "@/lib/social/profile-url";
 const VoiceRecorder = dynamic(() => import("@/features/social/voice-recorder").then((m) => m.VoiceRecorder), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[52px] items-center gap-2 rounded-3xl border border-border/60 bg-card/70 px-4 shadow-soft backdrop-blur-xl">
+    <div className="flex h-[52px] items-center gap-2 rounded-3xl border border-border/60 bg-card/70 px-4 shadow-soft">
       <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
       <span className="text-sm text-muted-foreground">Getting the mic ready…</span>
     </div>
@@ -427,7 +427,7 @@ export function Comments({
           </button>
         ) : null}
         {nodes.length > 1 ? (
-          <div className="flex items-center gap-0.5 rounded-full border border-border/60 bg-secondary/40 p-0.5 text-xs font-semibold backdrop-blur">
+          <div className="flex items-center gap-0.5 rounded-full border border-border/60 bg-secondary/40 p-0.5 text-xs font-semibold">
             {SORTS.map((s) => (
               <button
                 key={s.id}
@@ -876,7 +876,7 @@ function Composer({
       {/* Mood chooser */}
       <AnimatePresence>
         {showMoods ? (
-          <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} className="mb-2 flex flex-wrap gap-1.5 rounded-2xl border border-border/60 bg-card/70 p-2 backdrop-blur-xl">
+          <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} className="mb-2 flex flex-wrap gap-1.5 rounded-2xl border border-border/60 bg-card/70 p-2">
             {COMMENT_MOODS.map((m) => (
               <button
                 key={m.id}
@@ -959,7 +959,7 @@ function Composer({
           onCancel={() => setShowVoiceRecorder(false)}
         />
       ) : (
-      <div className="group flex flex-col rounded-3xl border border-border/60 bg-card/70 p-2 shadow-soft backdrop-blur-xl transition focus-within:border-primary/50 focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.15),0_8px_30px_-12px_rgba(124,58,237,0.5)]">
+      <div className="group flex flex-col rounded-3xl border border-border/60 bg-card/70 p-2 shadow-soft transition focus-within:border-primary/50 focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.15),0_8px_30px_-12px_rgba(124,58,237,0.5)]">
         {/*
           🔴 Two rows (owner, 2026-10-14: "text in comment placeholder should go below the icon
           buttons, not flex by the side of it"). In one row the six icons left the text a narrow
@@ -1026,7 +1026,7 @@ function Composer({
                 // composer (the wrapper is flex-1/min-w-0). The old fixed
                 // width, anchored left-0 after several icon buttons, could
                 // extend well past a narrow phone's viewport.
-                className="absolute inset-x-0 bottom-full z-30 mb-2 max-w-sm overflow-hidden rounded-2xl border border-border/60 bg-card/95 py-1 shadow-elevated backdrop-blur-xl"
+                className="absolute inset-x-0 bottom-full z-30 mb-2 max-w-sm overflow-hidden rounded-2xl border border-border/60 bg-card/95 py-1 shadow-elevated"
               >
                 {mentionResults.map((p, i) => (
                   <li key={p.id}>
@@ -1142,7 +1142,7 @@ function ImageLightbox({ src, onClose }: { src: string; onClose: () => void }) {
     };
   }, [onClose]);
   return (
-    <div role="dialog" aria-modal="true" aria-label="Image" onClick={onClose} className="fixed inset-0 z-[120] flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm">
+    <div role="dialog" aria-modal="true" aria-label="Image" onClick={onClose} className="fixed inset-0 z-[120] flex items-center justify-center bg-black/90 p-4">
       <button type="button" onClick={onClose} aria-label="Close" className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"><X className="h-5 w-5" /></button>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt="" onClick={(e) => e.stopPropagation()} className="max-h-[90vh] max-w-full rounded-xl object-contain shadow-2xl" />
@@ -1164,12 +1164,12 @@ function ReactionInsights({ commentId, onClose }: { commentId: string; onClose: 
 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center" onClick={onClose}>
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px]" />
+      <div className="absolute inset-0 bg-black/50" />
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         onClick={(e) => e.stopPropagation()}
-        className="relative m-3 max-h-[70vh] w-full max-w-sm overflow-y-auto rounded-3xl border border-border/60 bg-card/95 p-4 shadow-elevated backdrop-blur-xl"
+        className="relative m-3 max-h-[70vh] w-full max-w-sm overflow-y-auto rounded-3xl border border-border/60 bg-card/95 p-4 shadow-elevated"
       >
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-sm font-bold">Reactions</h3>
@@ -1238,7 +1238,7 @@ function ReactionBar({ node, loggedIn, onReact }: { node: CommentNode; loggedIn:
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9 }}
               transition={{ duration: 0.12 }}
-              className="absolute bottom-7 left-0 z-50 flex items-center gap-0.5 rounded-full border border-border/60 bg-card/95 px-1.5 py-1 shadow-elevated backdrop-blur-xl"
+              className="absolute bottom-7 left-0 z-50 flex items-center gap-0.5 rounded-full border border-border/60 bg-card/95 px-1.5 py-1 shadow-elevated"
             >
               {COMMENT_REACTIONS.map((e) => (
                 <button
@@ -1485,7 +1485,7 @@ function CommentItemImpl({
           onPointerUp={onBubblePointerUp}
           className={cn(
             // touch-manipulation: a double tap here likes the comment, it never zooms the page
-            "touch-manipulation rounded-3xl rounded-tl-lg border px-3.5 py-2.5 shadow-soft backdrop-blur-sm transition",
+            "touch-manipulation rounded-3xl rounded-tl-lg border px-3.5 py-2.5 shadow-soft transition",
             node.isBest
               ? "border-emerald-500/40 bg-emerald-500/[0.06] ring-1 ring-emerald-500/20"
               : a?.isFriend
@@ -1516,7 +1516,7 @@ function CommentItemImpl({
               <AnimatePresence>
                 {menuOpen ? (
                   <AnchoredMenu key="menu" anchor={menuAnchorRef} onClose={() => setMenuOpen(false)}>
-                    <motion.div initial={{ opacity: 0, scale: 0.95, y: -4 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.12 }} className="w-48 overflow-hidden rounded-2xl border border-border/60 bg-card/95 py-1 shadow-elevated backdrop-blur-xl">
+                    <motion.div initial={{ opacity: 0, scale: 0.95, y: -4 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.12 }} className="w-48 overflow-hidden rounded-2xl border border-border/60 bg-card/95 py-1 shadow-elevated">
                       {node.canModerate ? (
                         <>
                           <MenuRow

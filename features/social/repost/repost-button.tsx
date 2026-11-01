@@ -120,8 +120,8 @@ export function RepostButton({
           // Static shadow — layered, never animated.
           "shadow-[0_1px_2px_rgba(8,10,30,0.16),0_8px_24px_-8px_rgba(59,130,246,0.35)]",
           variant === "glass"
-            ? "bg-white/12 ring-1 ring-white/25 backdrop-blur-xl"
-            : "bg-secondary/70 ring-1 ring-border/70 backdrop-blur-sm",
+            ? "bg-white/12 ring-1 ring-white/25"
+            : "bg-secondary/70 ring-1 ring-border/70",
           active && "ring-white/40",
           "group-focus-visible/rp:ring-2 group-focus-visible/rp:ring-blue-400",
         )}

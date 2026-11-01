@@ -14,14 +14,19 @@ import { httpRangeReader, probeMp4, type RangeRead } from "@/lib/media/mp4-probe
  * never the whole video, never a number the browser sent):
  *
  *   length   up to STORY_VIDEO_MAX_SECONDS (60 s — one story segment, as the big apps cut them)
- *   format   MP4 or QuickTime (.mov) holding H.264 video ("avc1"/"avc3") — the one codec every browser and phone
- *            plays. HEVC, AV1, VP9 and anything else gets a clear message saying how to export it instead. No
- *            transcoding exists in this architecture to convert it (and renaming a file converts nothing).
+ *   format   MP4 or QuickTime (.mov) holding H.264 ("avc1"/"avc3") or HEVC ("hvc1"/"hev1"). AV1, VP9 and anything
+ *            else gets a clear message saying how to export it instead.
+ *
+ * 🔴 HEVC IS ACCEPTED (owner, 2026-11-01: "I can't post videos anywhere, story, feed, reels exclusive, only image can
+ * post" — the story refused an iPhone/downloaded HEVC clip). It was refused because some browsers can't decode it; the
+ * owner's standing rule is the ORIGINAL quality, HEVC included, to every device (downloads, 2026-10-30), and every iPhone,
+ * every Mac and Chrome on hardware with an HEVC decoder (most Android phones since ~2016, Windows/macOS with one) play it.
+ * A member's own video is never refused for being the format their own phone records in.
  *
  * A file that cannot be read is refused rather than published broken.
  */
 export const STORY_VIDEO_MAX_SECONDS = 60;
-const PLAYABLE = new Set(["avc1", "avc3"]);
+const PLAYABLE = new Set(["avc1", "avc3", "hvc1", "hev1"]);
 
 export type StoryVideoVerdict = { ok: true; durationSec: number | null; codec: string } | { ok: false; reason: "too_long" | "codec" | "unreadable" | "no_video"; message: string };
 

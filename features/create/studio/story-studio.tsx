@@ -427,7 +427,7 @@ function IconBtn({ icon: Icon, label, onClick, disabled, danger }: { icon: typeo
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className={cn("flex h-7 w-7 items-center justify-center rounded-lg bg-card/90 text-muted-foreground ring-1 ring-border/60 backdrop-blur transition hover:text-foreground disabled:opacity-30", danger && "hover:text-rose-500")}
+      className={cn("flex h-7 w-7 items-center justify-center rounded-lg bg-card/90 text-muted-foreground ring-1 ring-border/60 transition hover:text-foreground disabled:opacity-30", danger && "hover:text-rose-500")}
     >
       <Icon className="h-3.5 w-3.5" />
     </button>

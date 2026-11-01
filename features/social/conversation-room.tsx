@@ -2217,7 +2217,7 @@ export function ConversationRoom({
                         const bubble = e.currentTarget.parentElement?.querySelector<HTMLElement>("[data-message-id]");
                         toggleMessageMenu(m.id, bubble ?? e.currentTarget);
                       }}
-                      className="order-last mb-1 inline-flex h-9 w-9 shrink-0 items-center justify-center self-center rounded-full bg-black/25 text-white backdrop-blur-sm"
+                      className="order-last mb-1 inline-flex h-9 w-9 shrink-0 items-center justify-center self-center rounded-full bg-black/25 text-white"
                     >
                       <MoreHorizontal className="h-4 w-4" aria-hidden />
                     </button>

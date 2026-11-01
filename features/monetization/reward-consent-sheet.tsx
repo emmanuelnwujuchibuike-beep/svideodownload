@@ -87,7 +87,7 @@ export function RewardConsentSheet({
         aria-label="Dismiss"
         onClick={busy ? undefined : onSecondary}
         disabled={busy}
-        className={`fixed inset-0 z-[140] cursor-default bg-black/50 backdrop-blur-sm transition-opacity duration-200 ${shown ? "opacity-100" : "opacity-0"}`}
+        className={`fixed inset-0 z-[140] cursor-default bg-black/50 transition-opacity duration-200 ${shown ? "opacity-100" : "opacity-0"}`}
       />
       <div
         role="dialog"

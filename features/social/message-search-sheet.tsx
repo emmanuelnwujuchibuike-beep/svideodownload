@@ -96,7 +96,7 @@ export function MessageSearchSheet({ open, onClose, conversationId }: { open: bo
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/55 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/55"
           />
           <motion.div
             initial={{ y: "100%" }}

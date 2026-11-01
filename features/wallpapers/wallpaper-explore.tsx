@@ -114,11 +114,11 @@ const WallpaperProSheet = dynamic(
 );
 
 /** Glass over an image: translucent fill, hairline, blur. Never on a white surface. */
-const GLASS = "border border-white/30 bg-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_24px_rgba(10,6,30,0.25)] backdrop-blur-xl backdrop-saturate-[1.8]";
+const GLASS = "border border-white/30 bg-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_24px_rgba(10,6,30,0.25)]";
 /* the fixed buttons over the picture: the same see-through white, WITHOUT the live blur (a fixed bar over a scrolling
    page would re-blur it every frame); a touch more tint so the icons hold on a bright picture */
 const GLASS_OVER_IMAGE = "border border-white/35 bg-white/[0.22] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_24px_rgba(10,6,30,0.25)]";
-const GLASS_SOFT = "border border-white/30 bg-white/[0.16] backdrop-blur-xl";
+const GLASS_SOFT = "border border-white/30 bg-white/[0.16]";
 
 /** How many the Popular section shows before "View all" opens the rest. */
 const POPULAR_PREVIEW = 12;
@@ -782,7 +782,7 @@ export function WallpaperExplore({
 function UploadSignInPrompt({ onClose }: { onClose: () => void }) {
   return (
     <div
-      className="fixed inset-0 z-[110] flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-[110] flex items-end justify-center bg-black/60 p-4 sm:items-center"
       onClick={onClose}
     >
       <div
@@ -929,7 +929,7 @@ function ExploreTile({
       <button type="button" onClick={onOpen} onPointerDown={() => warmWallpaper(wp.url)} onFocus={() => warmWallpaper(wp.url)} aria-label={`Open ${wp.name} full screen`} className="absolute inset-0 z-10" />
 
       {/* the frosted name plate (glass over the image): name, resolution, and the credit */}
-      <span className="pointer-events-none absolute inset-x-1.5 bottom-1.5 z-20 flex flex-col gap-px rounded-[15px] border border-white/20 bg-[rgba(15,12,30,0.38)] px-2 py-[7px] backdrop-blur-lg backdrop-saturate-[1.6]">
+      <span className="pointer-events-none absolute inset-x-1.5 bottom-1.5 z-20 flex flex-col gap-px rounded-[15px] border border-white/20 bg-[rgba(15,12,30,0.38)] px-2 py-[7px]">
         <span className="flex items-center justify-between gap-1">
           <span className="truncate text-xs font-bold text-white">{wp.name}</span>
           {badge ? <span className="shrink-0 rounded-[5px] bg-white/[0.22] px-[5px] py-px text-[9px] font-extrabold text-white">{badge.short}</span> : null}
@@ -947,7 +947,7 @@ function ExploreTile({
       >
         <span
           className={cn(
-            "flex h-[34px] w-[34px] items-center justify-center rounded-full border backdrop-blur-md",
+            "flex h-[34px] w-[34px] items-center justify-center rounded-full border",
             // A Pro wallpaper (admin upload, owner 2026-10-18) wears the gold crown.
             wp.proOnly ? "border-amber-300/60 bg-black/80 text-amber-300" : "border-white/35 bg-[rgba(15,12,30,0.32)] text-white",
           )}

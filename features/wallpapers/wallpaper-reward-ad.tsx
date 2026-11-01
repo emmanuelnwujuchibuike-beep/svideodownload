@@ -68,7 +68,7 @@ export function WallpaperRewardAd({
   const done = left <= 0;
 
   return (
-    <div className="fixed inset-0 z-[130] flex flex-col bg-neutral-950/97 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[130] flex flex-col bg-neutral-950/97">
       <div
         className="flex items-center justify-between gap-3 px-4 pb-3"
         style={{ paddingTop: "calc(var(--frenz-safe-top, 0px) + 1rem)" }}
@@ -131,7 +131,7 @@ export function WallpaperProSheet({ onClose }: { onClose: () => void }) {
 
 function WallpaperUpgradeSheet({ title, body, onClose }: { title: string; body: string; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-[130] flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-[130] flex items-end justify-center bg-black/60 p-4 sm:items-center" onClick={onClose}>
       <div
         className="w-full max-w-sm animate-in fade-in slide-in-from-bottom-4 rounded-3xl bg-card p-5 shadow-2xl duration-200 motion-reduce:animate-none"
         onClick={(e) => e.stopPropagation()}

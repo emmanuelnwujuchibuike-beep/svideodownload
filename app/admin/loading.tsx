@@ -24,7 +24,7 @@ export default function AdminLoading() {
           aria-hidden
           className="absolute inset-2 rounded-full border-2 border-transparent border-t-primary/80 border-r-primary/30 motion-safe:animate-spin [animation-duration:1.1s]"
         />
-        <div className="relative rounded-2xl bg-background/70 p-3 shadow-xl ring-1 ring-inset ring-border/60 backdrop-blur-sm">
+        <div className="relative rounded-2xl bg-background/70 p-3 shadow-xl ring-1 ring-inset ring-border/60">
           <FrenzMark size={44} priority />
         </div>
       </div>

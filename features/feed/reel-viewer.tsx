@@ -166,7 +166,13 @@ interface CommentsData {
 }
 
 /**
- * ── 🔴 THE LETTERBOX HAS A BLURRED BACKDROP AGAIN (owner, 2026-08-17) ───────
+ * ── 🔴 PLAIN BLACK AGAIN (owner, 2026-11-01) — supersedes the 2026-08-17 note below ──
+ * "The reels background where videos doesn't reach can use black Chrome instead of blur if also the reason." The
+ * overheating scan found the blurred backdrop on every mounted reel (a full-screen image under a 40 px blur, up to five
+ * at once, re-composited behind a playing video), so the bands around a clip are LETTERBOX black now. The picture itself
+ * is unchanged: never cropped, always `object-contain` (fit.ts).
+ *
+ * ── THE LETTERBOX HAS A BLURRED BACKDROP AGAIN (owner, 2026-08-17 — superseded) ───────
  *
  * A full "premium edge-to-edge media viewer" spec makes "never crop any part
  * of the user's original media" priority #1 — see `features/reels/viewer/
@@ -1904,19 +1910,12 @@ function ReelCard({
           goes under the notch and the home indicator, which is the ask.
         */
         <div className={cn("absolute inset-0 overflow-hidden", !tall && "flex items-center justify-center", LETTERBOX)}>
-          {/* Blurred backdrop only makes sense when there's letterbox space
-              LEFT to fill — a reels-shaped poster below fills the section
-              completely on its own via `object-cover`, so the backdrop would
-              just be an invisible, wasted layer underneath it. */}
-          {!tall ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={slidePoster}
-              alt=""
-              aria-hidden
-              className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-2xl"
-            />
-          ) : null}
+          {/*
+            🔴 NO BLURRED BACKDROP — the space the picture doesn't reach is plain black (owner, 2026-11-01: "The reels
+            background where videos doesn't reach can use black Chrome instead of blur"). It was a full-screen image under
+            a 40 px blur on EVERY mounted reel (up to five at once), re-composited behind a playing video on every frame —
+            one of the overheating causes the scan found. LETTERBOX (bg-black) is the background now.
+          */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={slidePoster}
@@ -2012,7 +2011,7 @@ function ReelCard({
         {native && dur > 0 ? (
           <div
             className={cn(
-              "rounded-full bg-black/40 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white backdrop-blur transition-opacity duration-200",
+              "rounded-full bg-black/40 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white transition-opacity duration-200",
               ui ? "opacity-100" : "opacity-0",
             )}
           >
@@ -2025,7 +2024,7 @@ function ReelCard({
           <button
             type="button"
             onClick={unmute}
-            className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-md"
+            className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-black/40 px-3.5 py-1.5 text-xs font-semibold text-white"
           >
             <VolumeX className="h-4 w-4" /> Tap for sound
           </button>
@@ -2115,7 +2114,7 @@ function ReelCard({
         aria-label="Close reels"
         className={cn(
           // design/frenz-reels.html: a 40 px glass circle
-          "absolute left-4 top-[max(1rem,var(--frenz-safe-top))] z-40 flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.16] bg-[rgba(20,20,28,0.38)] text-white backdrop-blur-[20px] backdrop-saturate-[1.7] transition-[opacity,transform] duration-200 active:scale-[0.92]",
+          "absolute left-4 top-[max(1rem,var(--frenz-safe-top))] z-40 flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.16] bg-[rgba(20,20,28,0.5)] text-white transition-[opacity,transform] duration-200 active:scale-[0.92]",
           ui ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       >
@@ -2131,7 +2130,7 @@ function ReelCard({
         href="/search"
         aria-label="Search"
         className={cn(
-          "absolute right-4 top-[max(1rem,var(--frenz-safe-top))] z-40 flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.16] bg-[rgba(20,20,28,0.38)] text-white backdrop-blur-[20px] backdrop-saturate-[1.7] transition-[opacity,transform] duration-200 active:scale-[0.92] lg:-right-[4.5rem]",
+          "absolute right-4 top-[max(1rem,var(--frenz-safe-top))] z-40 flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.16] bg-[rgba(20,20,28,0.5)] text-white transition-[opacity,transform] duration-200 active:scale-[0.92] lg:-right-[4.5rem]",
           ui ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       >
@@ -2385,7 +2384,7 @@ function ReelCard({
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
               className={cn(
-                "pointer-events-none absolute top-1/2 z-20 flex -translate-y-1/2 items-center gap-1 rounded-full bg-black/45 px-4 py-2 text-sm font-bold text-white backdrop-blur",
+                "pointer-events-none absolute top-1/2 z-20 flex -translate-y-1/2 items-center gap-1 rounded-full bg-black/45 px-4 py-2 text-sm font-bold text-white",
                 seekFlash.side === "back" ? "left-[12%]" : "right-[12%]",
               )}
             >
@@ -2574,7 +2573,7 @@ function ReelCard({
           // Fades but never disappears in immersive mode — a viewer who has hidden
           // the overlay still needs the one control that brings it back, and a
           // hidden exit is how someone gets stuck.
-          immersive ? "bg-black/30 opacity-60 backdrop-blur-sm hover:opacity-100" : glass.primary,
+          immersive ? "bg-black/40 opacity-60 hover:opacity-100" : glass.primary,
           railBottom,
         )}
       >
@@ -3142,10 +3141,7 @@ function AlbumNeighborPreview({
       style={{ x }}
       aria-hidden
     >
-      {!tall ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={thumbnailUrl} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-2xl" />
-      ) : null}
+      {/* no blurred backdrop: plain black around the picture (owner, 2026-11-01 — overheating scan) */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={thumbnailUrl}

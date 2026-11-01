@@ -279,7 +279,7 @@ export function WallpaperCta({
       ) : null}
       {/* Legibility layer — see the SCRIM notes. Only when there is a photo to darken. */}
       {backgroundUrl ? <span aria-hidden className={cn(SCRIM_ROW, "pointer-events-none")} /> : null}
-      <span className="frenz-wp-icon relative z-[1] flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/20 text-white ring-1 ring-inset ring-white/25 backdrop-blur-sm">
+      <span className="frenz-wp-icon relative z-[1] flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/20 text-white ring-1 ring-inset ring-white/25">
         <ImageIcon className="relative h-5 w-5" />
         <span
           aria-hidden
@@ -406,7 +406,7 @@ function WallpaperCard({
         paint over it.
       */}
       <span className="relative z-[1] flex items-start justify-end gap-2">
-        <span className="frenz-wp-cue inline-flex items-center gap-1.5 rounded-full bg-black/35 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-white ring-1 ring-inset ring-white/30 backdrop-blur-sm">
+        <span className="frenz-wp-cue inline-flex items-center gap-1.5 rounded-full bg-black/35 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-white ring-1 ring-inset ring-white/30">
           <span className="frenz-wp-icon relative flex h-3.5 w-3.5 items-center justify-center overflow-hidden rounded-[4px]">
             <Microscope className="h-3 w-3" />
             <span

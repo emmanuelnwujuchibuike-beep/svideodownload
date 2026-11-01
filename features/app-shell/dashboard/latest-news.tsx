@@ -54,7 +54,7 @@ export function LatestNewsTabs() {
         {items.map((n) => (
           <button key={n.title} type="button" onClick={() => setActive(n)} className="group w-44 shrink-0 overflow-hidden rounded-xl border border-border/60 bg-background text-left transition hover:-translate-y-1 hover:shadow-card">
             <div className={`relative aspect-video bg-gradient-to-br ${n.gradient}`}>
-              <span className="absolute left-2 top-2 rounded-md bg-black/40 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white backdrop-blur">{n.cat}</span>
+              <span className="absolute left-2 top-2 rounded-md bg-black/40 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white">{n.cat}</span>
             </div>
             <div className="p-2.5">
               <p className="line-clamp-2 text-xs font-semibold leading-snug text-foreground group-hover:text-primary">{n.title}</p>
@@ -83,14 +83,14 @@ function NewsViewer({ item, onClose }: { item: NewsItem; onClose: () => void }) 
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[92] flex flex-col bg-black/95 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={item.title}>
+    <div className="fixed inset-0 z-[92] flex flex-col bg-black/95" role="dialog" aria-modal="true" aria-label={item.title}>
       <button type="button" onClick={onClose} aria-label="Close" className="fixed left-4 top-[calc(1rem+var(--frenz-safe-top))] z-10 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20">
         <X className="h-4 w-4" /> Close
       </button>
       <div className="flex min-h-0 flex-1 items-center justify-center p-4">
         <div className="w-full max-w-2xl overflow-hidden rounded-3xl bg-card shadow-elevated">
           <div className={`relative aspect-video bg-gradient-to-br ${item.gradient}`}>
-            <span className="absolute left-4 top-4 rounded-md bg-black/40 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white backdrop-blur">{item.cat}</span>
+            <span className="absolute left-4 top-4 rounded-md bg-black/40 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white">{item.cat}</span>
           </div>
           <div className="p-6">
             <h2 className="text-xl font-extrabold tracking-[-0.02em] text-foreground sm:text-2xl">{item.title}</h2>

@@ -1,4 +1,5 @@
 import { NO_TIES, rankStoryGroups, storyTier, storyVisibleTo, type StoryAuthorFacts, type StoryTier, type ViewerTies } from "@/lib/social/story-audience";
+import { replyAllowed, storyItemVisible, viewerStoryRules, type StoryAudienceChoice, type ViewerStoryRules } from "@/lib/social/story-settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { paginatedSelect } from "@/lib/supabase/paginate";
 import { withTimeout } from "@/lib/utils";
@@ -35,8 +36,13 @@ export interface StoryItem {
   seen?: boolean;
   /** When the story ends (`stories.expires_at`, stamped by the database since 0285). */
   expiresAt?: string | null;
-  /** The author's "Allow replies" switch (0288). Absent or unapplied = on, the column's own default. */
+  /**
+   * May THIS viewer reply/react: the author's "Allow replies" switch (0288) AND their replies rule (0313: everyone /
+   * people they follow / off). For the author's own ring it is just the switch, so Story options shows it truthfully.
+   */
   allowReplies?: boolean;
+  /** 0313: "close_friends" stories reach only the friends the author starred — drawn with a green ring. */
+  audience?: StoryAudienceChoice;
 }
 
 /** Who a story reaches — the author's profile visibility (Part 2's rule). Sent for the viewer's OWN ring only. */
@@ -178,6 +184,7 @@ type StoryRow = {
   allow_reshare?: boolean | null;
   allow_replies?: boolean | null;
   thumbnail_url?: string | null;
+  audience?: string | null;
 };
 type ProfileRow = { id: string; handle: string | null; display_name: string | null; avatar_url: string | null; is_verified: boolean | null; visibility: string | null; is_suspended: boolean | null; is_hidden: boolean | null };
 
@@ -197,8 +204,13 @@ type Authors = { in: readonly string[] } | { one: string } | "everyone";
   every ring load. The tier that worked is kept for 10 minutes, then the full set is tried again (so a migration
   applied while the process runs is picked up without a restart). Fewer columns only ever means fewer fields.
 */
-const STORY_COL_TIERS = [`${STORY_COLS}, allow_reshare, thumbnail_url, allow_replies`, `${STORY_COLS}, allow_reshare, thumbnail_url`, STORY_COLS] as const;
-const MISSING_COLUMN = /allow_reshare|thumbnail_url|allow_replies|42703|does not exist/;
+const STORY_COL_TIERS = [
+  `${STORY_COLS}, allow_reshare, thumbnail_url, allow_replies, audience`,
+  `${STORY_COLS}, allow_reshare, thumbnail_url, allow_replies`,
+  `${STORY_COLS}, allow_reshare, thumbnail_url`,
+  STORY_COLS,
+] as const;
+const MISSING_COLUMN = /allow_reshare|thumbnail_url|allow_replies|audience|42703|does not exist/;
 const COL_TIER_RETRY_MS = 10 * 60_000;
 let colTier: { tier: number; at: number } = { tier: 0, at: 0 };
 
@@ -250,7 +262,25 @@ async function watchedBy(db: Db, viewerId: string | null, storyIds: readonly str
 
 const facts = (p: ProfileRow): StoryAuthorFacts => ({ id: p.id, handle: p.handle, visibility: p.visibility, isSuspended: !!p.is_suspended, isHidden: !!p.is_hidden });
 
-const toItem = (r: StoryRow, watched: ReadonlySet<string>): StoryItem => ({
+const audienceOf = (r: StoryRow): StoryAudienceChoice => (r.audience === "close_friends" ? "close_friends" : "everyone");
+
+/**
+ * 0313: may this viewer see THIS story (audience + hide-from), and may they reply to it. A close-friends story also
+ * reaches a starred friend of a private / followers-only author (the author chose them by hand) — story_view_access's rule.
+ */
+function itemRule(r: StoryRow, viewerId: string | null, authorVisible: boolean, isFriend: boolean, rules: ViewerStoryRules): { visible: boolean; replies: boolean } {
+  const self = !!viewerId && r.user_id === viewerId;
+  if (self) return { visible: true, replies: r.allow_replies ?? true };
+  if (!rules.known) return { visible: false, replies: false };
+  const closeFriend = rules.closeFriendOf.has(r.user_id);
+  const audience = audienceOf(r);
+  const reachable = authorVisible || (audience === "close_friends" && closeFriend && isFriend);
+  const visible = reachable && storyItemVisible({ audience, self, hidden: rules.hiddenBy.has(r.user_id), closeFriend });
+  const replies = replyAllowed({ rule: rules.replyRule.get(r.user_id) ?? "everyone", storySwitch: r.allow_replies, authorFollowsViewer: rules.followsViewer.has(r.user_id), self });
+  return { visible, replies };
+}
+
+const toItem = (r: StoryRow, watched: ReadonlySet<string>, replies?: boolean): StoryItem => ({
   id: r.id,
   mediaUrl: r.media_url,
   mediaKind: r.media_kind,
@@ -261,7 +291,8 @@ const toItem = (r: StoryRow, watched: ReadonlySet<string>): StoryItem => ({
   thumbnailUrl: r.thumbnail_url ?? null,
   seen: watched.has(r.id),
   expiresAt: r.expires_at ?? null,
-  allowReplies: r.allow_replies ?? true,
+  allowReplies: replies ?? r.allow_replies ?? true,
+  audience: audienceOf(r),
 });
 
 function groupOf(p: ProfileRow, stories: StoryItem[], viewerId: string | null = null): StoryGroup {
@@ -328,20 +359,22 @@ export async function getActiveStories(viewerId: string | null, limit = 50, scop
     if (rows.length === 0) return [];
 
     const authors = [...new Set(rows.map((r) => r.user_id))];
-    const [profiles, watched] = await Promise.all([profilesFor(db, authors), watchedBy(db, viewerId, rows.map((r) => r.id))]);
+    const [profiles, watched, rules] = await Promise.all([profilesFor(db, authors), watchedBy(db, viewerId, rows.map((r) => r.id)), viewerStoryRules(db, viewerId, authors)]);
 
     const grouped = new Map<string, { group: StoryGroup; tier: StoryTier; unwatched: boolean; newestAt: string }>();
     for (const r of rows.sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0))) {
       const p = profiles.get(r.user_id);
       if (!p) continue;
       const t = viewerId ? tiesFor(r.user_id, ties, exclude) : NO_TIES;
-      if (!storyVisibleTo(facts(p), viewerId, t)) continue;
+      if (t.excluded) continue;
+      const rule = itemRule(r, viewerId, storyVisibleTo(facts(p), viewerId, t), t.friend, rules);
+      if (!rule.visible) continue;
       let g = grouped.get(r.user_id);
       if (!g) {
         g = { group: groupOf(p, [], viewerId), tier: storyTier(r.user_id, viewerId, t), unwatched: false, newestAt: r.created_at };
         grouped.set(r.user_id, g);
       }
-      g.group.stories.push(toItem(r, watched));
+      g.group.stories.push(toItem(r, watched, rule.replies));
       if (!watched.has(r.id)) g.unwatched = true;
     }
 
@@ -376,10 +409,13 @@ export async function getActiveStoryForUser(userId: string, viewerId?: string | 
     ]);
     const p = profiles.get(userId);
     if (!p || rows.length === 0) return null;
-    if (!storyVisibleTo(facts(p), viewer, { ...ties, excluded: false })) return null;
+    const authorVisible = storyVisibleTo(facts(p), viewer, { ...ties, excluded: false });
+    const rules = await viewerStoryRules(db, viewer, [userId]);
+    const kept = rows.map((r) => ({ r, rule: itemRule(r, viewer, authorVisible, ties.friend, rules) })).filter((x) => x.rule.visible);
+    if (kept.length === 0) return null;
     // Part 3: the viewer's own views of these stories, one batched read — only once they may see them
-    const watched = await watchedBy(db, viewer, rows.map((r) => r.id));
-    return groupOf(p, rows.map((r) => toItem(r, watched)), viewer);
+    const watched = await watchedBy(db, viewer, kept.map((x) => x.r.id));
+    return groupOf(p, kept.map((x) => toItem(x.r, watched, x.rule.replies)), viewer);
   } catch {
     return null;
   }

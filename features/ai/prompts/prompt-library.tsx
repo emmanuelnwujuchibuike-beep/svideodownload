@@ -183,7 +183,7 @@ export function PromptLibrary({ mode, currentPrompt, max, assets, onChoose, onCl
   if (typeof document === "undefined") return null;
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-6" onKeyDown={onKeyDown}>
-      <button type="button" aria-label="Close prompt ideas" onClick={onClose} className="absolute inset-0 cursor-default bg-black/45 backdrop-blur-[2px] animate-in fade-in duration-150 motion-reduce:animate-none" />
+      <button type="button" aria-label="Close prompt ideas" onClick={onClose} className="absolute inset-0 cursor-default bg-black/45 animate-in fade-in duration-150 motion-reduce:animate-none" />
       <div
         ref={panel}
         role="dialog"

@@ -683,6 +683,8 @@ export default async function AdminPage() {
           </AdminPanel>
 
           <AdminPanel id="media">
+            {/* First in the panel, above the catalogue (owner, 2026-10-31: "I couldn't find the place … backfill post for streaming"). */}
+            <StreamBackfill />
             <MediaCatalog
               services={getMediaServices()}
               storage={getStorageTiers()}
@@ -692,7 +694,6 @@ export default async function AdminPage() {
               observability={getMediaObservability()}
               supported={getSupportedMedia()}
             />
-            <StreamBackfill />
           </AdminPanel>
 
           <AdminPanel id="notifications">

@@ -268,7 +268,7 @@ export default async function DownloaderPage({
               <div aria-hidden className="pointer-events-none absolute -bottom-16 -left-16 h-56 w-56 rounded-full bg-black/10 blur-3xl" />
               <div className="relative flex flex-col items-center text-center">
                 <span
-                  className={`mb-6 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold ring-1 ring-inset backdrop-blur ${
+                  className={`mb-6 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold ring-1 ring-inset ${
                     onDark
                       ? "bg-white/15 text-white ring-white/25"
                       : "bg-black/10 text-black ring-black/20"

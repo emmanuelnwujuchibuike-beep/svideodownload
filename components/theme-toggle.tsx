@@ -86,7 +86,7 @@ export function ThemeToggle({ size = "md", variant = "icons", className }: { siz
     <div
       role="radiogroup"
       aria-label="Theme"
-      className="inline-flex items-center gap-1 rounded-full border border-border bg-secondary/60 p-1 backdrop-blur"
+      className="inline-flex items-center gap-1 rounded-full border border-border bg-secondary/60 p-1"
     >
       {OPTIONS.map(({ value, label, icon: Icon }) => {
         const active = mode === value;

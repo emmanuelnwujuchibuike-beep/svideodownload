@@ -337,6 +337,9 @@ export const OWNER_COLUMN: Record<string, string> = {
   story_views: "viewer_id",
   // 0288: the reactions THIS member gave — never who reacted to theirs (the story_views reasoning above)
   story_reactions: "reactor_id",
+  // 0313: this member's own story settings, and the people THEY hide their stories from (never who hides from them)
+  story_settings: "user_id",
+  story_hidden_from: "owner_id",
   // 0289: the member's own highlights and the stories kept in them
   story_highlights: "user_id",
   story_highlight_items: "user_id",

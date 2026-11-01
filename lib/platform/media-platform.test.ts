@@ -80,10 +80,10 @@ describe("Media Registry", () => {
     expect(byId.get("object-store")).toBe("live");
   });
 
-  it("the AI enhancement/detection stack is honestly planned, captions are live", () => {
+  it("the AI enhancement/detection stack is honestly planned; captions, TTS and generation (Frenz AI) are live", () => {
     const byId = new Map(getMediaAi().map((c) => [c.id, c.status]));
-    expect(byId.get("captions")).toBe("live");
-    for (const future of ["bg-removal", "upscaling", "object-detection", "smart-crop", "tts", "ai-generation"]) {
+    for (const live of ["captions", "tts", "ai-generation"]) expect(byId.get(live), live).toBe("live");
+    for (const future of ["bg-removal", "upscaling", "object-detection", "smart-crop"]) {
       expect(byId.get(future), `${future} should be planned`).toBe("planned");
     }
   });

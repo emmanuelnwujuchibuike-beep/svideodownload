@@ -106,7 +106,7 @@ export function PullToRefresh({
         <div className="relative flex items-center justify-center" style={{ transform: `translateY(${pull - 40}px)` }}>
           <span
             className={cn(
-              "relative flex h-9 w-9 items-center justify-center rounded-full bg-secondary/60 ring-1 ring-border/50 backdrop-blur",
+              "relative flex h-9 w-9 items-center justify-center rounded-full bg-secondary/60 ring-1 ring-border/50",
               refreshing && "motion-safe:animate-pulse",
             )}
             style={{ transform: `rotate(${pull * 2}deg)` }}

@@ -59,7 +59,7 @@ export function SuggestionsLauncher({
       onPointerDown={warm}
       onClick={tap}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card/70 px-3.5 py-2 text-sm font-semibold text-foreground shadow-soft backdrop-blur transition hover:border-primary/40 active:scale-95",
+        "inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card/70 px-3.5 py-2 text-sm font-semibold text-foreground shadow-soft transition hover:border-primary/40 active:scale-95",
         className,
       )}
     >

@@ -226,7 +226,7 @@ function ViewerInner({
       transition={{ duration: 0.2 }}
       // On large screens this sits BESIDE the app sidebar (which stays visible +
       // scrollable, same as every other page) instead of covering it.
-      className="fixed inset-0 z-[80] flex flex-col bg-black/95 backdrop-blur-sm lg:left-64 lg:flex-row"
+      className="fixed inset-0 z-[80] flex flex-col bg-black/95 lg:left-64 lg:flex-row"
       role="dialog"
       aria-modal="true"
       aria-label={item.title}
@@ -236,7 +236,7 @@ function ViewerInner({
         type="button"
         onClick={onClose}
         aria-label="Back"
-        className="fixed left-4 top-[max(1rem,var(--frenz-safe-top))] z-[90] inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur-md transition hover:bg-white/20 active:scale-95"
+        className="fixed left-4 top-[max(1rem,var(--frenz-safe-top))] z-[90] inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-white/20 active:scale-95"
       >
         <ArrowLeft className="h-4 w-4" /> Back
       </button>
@@ -283,7 +283,7 @@ function ViewerInner({
               <img src={item.thumbnailUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-60" />
             ) : null}
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/45 text-white">
-              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/20 backdrop-blur">
+              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/20">
                 <Play className="h-7 w-7 fill-white" />
               </span>
               <p className="text-sm font-medium">Preparing this video for playback…</p>

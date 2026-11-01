@@ -216,7 +216,7 @@ export function FullscreenVideoAd({
         {/* tap to pause / play, as on TikTok — under the caller's tap zones, the rail and the text */}
         {isVideo ? <button type="button" aria-label={paused ? "Play the ad" : "Pause the ad"} onClick={togglePause} className="absolute inset-0 z-[5] cursor-default" /> : null}
         {paused ? (
-          <span className="pointer-events-none absolute left-1/2 top-1/2 z-[6] flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 backdrop-blur-sm animate-in zoom-in-75 fade-in duration-150 motion-reduce:animate-none" aria-hidden>
+          <span className="pointer-events-none absolute left-1/2 top-1/2 z-[6] flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 animate-in zoom-in-75 fade-in duration-150 motion-reduce:animate-none" aria-hidden>
             <Play className="ml-1 h-8 w-8 fill-white text-white" />
           </span>
         ) : null}
@@ -268,7 +268,7 @@ export function FullscreenVideoAd({
               {!expanded && clipped ? <span className="font-semibold text-white/70">more</span> : null}
             </button>
           ) : null}
-          <span className="mt-2 inline-flex items-center gap-1 rounded-[4px] bg-white/20 px-1.5 py-0.5 text-[11px] font-semibold text-white/90 backdrop-blur-sm">
+          <span className="mt-2 inline-flex items-center gap-1 rounded-[4px] bg-white/20 px-1.5 py-0.5 text-[11px] font-semibold text-white/90">
             {header ? null : <span className="font-extrabold uppercase tracking-[0.06em]">Ad ·</span>}
             Sponsored
           </span>
@@ -286,7 +286,7 @@ export function FullscreenVideoAd({
           }}
           className={cn(
             "pointer-events-auto relative mt-3 flex min-h-[3.25rem] w-full touch-manipulation select-none items-center justify-between overflow-hidden rounded-lg px-4 text-[15px] font-semibold transition-[background-color,box-shadow] duration-500 active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
-            ctaLit ? "bg-gradient-to-r from-indigo-500 to-violet-600 shadow-[0_10px_28px_-12px_rgba(99,102,241,0.95)]" : "bg-white/20 backdrop-blur-md",
+            ctaLit ? "bg-gradient-to-r from-indigo-500 to-violet-600 shadow-[0_10px_28px_-12px_rgba(99,102,241,0.95)]" : "bg-white/20",
           )}
         >
           <span className="truncate">{host ? `Visit ${host}` : "Learn more"}</span>

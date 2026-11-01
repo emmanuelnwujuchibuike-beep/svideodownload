@@ -191,7 +191,7 @@ function GridCell({
         <div className="pointer-events-none h-full w-full bg-gradient-to-br from-blue-600/25 to-violet-600/25" />
       )}
       {media.kind === "video" ? (
-        <span className="pointer-events-none absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/50 backdrop-blur">
+        <span className="pointer-events-none absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/50">
           <Play className="h-3 w-3 fill-white text-white" />
         </span>
       ) : null}

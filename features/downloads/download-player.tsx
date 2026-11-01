@@ -1201,7 +1201,7 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
           onClick={() => setCaptionOpen(false)}
           aria-label="Hide caption"
           className={cn(
-            "absolute inset-x-3 top-[calc(5.1rem+var(--frenz-safe-top))] z-20 max-h-[40vh] overflow-y-auto overscroll-contain rounded-2xl bg-black/70 p-3 text-left backdrop-blur-md transition-opacity duration-150",
+            "absolute inset-x-3 top-[calc(5.1rem+var(--frenz-safe-top))] z-20 max-h-[40vh] overflow-y-auto overscroll-contain rounded-2xl bg-black/70 p-3 text-left transition-opacity duration-150",
             holding && "pointer-events-none opacity-0",
           )}
         >
@@ -1342,7 +1342,7 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
               transition={springs.press}
               className="pointer-events-none absolute inset-0 z-[6] flex items-center justify-center"
             >
-              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md">
+              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/45 text-white">
                 <Play className="ml-0.5 h-7 w-7 fill-white" />
               </span>
             </motion.span>
@@ -1396,7 +1396,7 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-black/60 backdrop-blur-md"
+              className="absolute inset-0 bg-black/60"
             />
             <motion.div
               role="menu"
@@ -1404,7 +1404,7 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 24, opacity: 0 }}
               transition={springs.sheet}
-              className="relative m-2 w-full max-w-md overflow-hidden rounded-3xl border border-border/60 bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-2xl backdrop-blur-2xl"
+              className="relative m-2 w-full max-w-md overflow-hidden rounded-3xl border border-border/60 bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-2xl"
             >
               <div className="mx-auto mt-2.5 mb-1 h-1 w-9 rounded-full bg-border" />
               <div className="p-1.5">

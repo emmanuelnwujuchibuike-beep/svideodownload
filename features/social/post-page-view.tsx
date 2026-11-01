@@ -286,7 +286,7 @@ export async function PostPageView({
         ) : null}
 
         {/* Engagement + reach — one premium glass panel */}
-        <div className="mt-6 rounded-3xl border border-border/60 bg-gradient-to-b from-card/80 to-card/40 p-4 shadow-soft ring-1 ring-inset ring-white/5 backdrop-blur sm:p-5">
+        <div className="mt-6 rounded-3xl border border-border/60 bg-gradient-to-b from-card/80 to-card/40 p-4 shadow-soft ring-1 ring-inset ring-white/5 sm:p-5">
           <PostEngagement
             postId={post.id}
             loggedIn={!!me}

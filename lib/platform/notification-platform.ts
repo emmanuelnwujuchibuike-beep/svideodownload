@@ -140,7 +140,7 @@ export const NOTIFICATION_SOURCES: NotifSource[] = [
   { id: "news", label: "News & recommendations", category: "news", status: "live" },
   { id: "system", label: "System & maintenance", category: "system", status: "live" },
   { id: "marketplace", label: "Marketplace & orders", category: "", status: "planned", note: "Marketplace is concept-stage in the Product Genome." },
-  { id: "ai-studio", label: "AI Studio completions", category: "", status: "planned", note: "No AI generation surface exists yet (the `smart` module is concept-stage)." },
+  { id: "ai-studio", label: "AI Studio completions", category: "downloads", status: "live", note: "Frenz AI job finished / failed — pushed by the worker through app/api/internal/ai/notify. Re-audited 2026-10-31." },
   { id: "cloud-sync", label: "Cloud synchronization", category: "", status: "planned" },
   { id: "org", label: "Organizations & business workspace", category: "", status: "planned" },
 ];

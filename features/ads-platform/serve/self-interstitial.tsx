@@ -171,7 +171,7 @@ export function SelfInterstitial({
         aria-label={reward ? "Close the sponsored video" : "Close the ad"}
         className={cn(
           "inline-flex h-9 w-9 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500",
-          dark ? "bg-black/45 text-white backdrop-blur-md ring-1 ring-inset ring-white/20 hover:bg-black/60" : "bg-muted text-foreground hover:bg-muted/70",
+          dark ? "bg-black/45 text-white ring-1 ring-inset ring-white/20 hover:bg-black/60" : "bg-muted text-foreground hover:bg-muted/70",
         )}
       >
         <X className="h-[18px] w-[18px]" aria-hidden />
@@ -182,7 +182,7 @@ export function SelfInterstitial({
         aria-live="polite"
         className={cn(
           "inline-flex h-9 items-center rounded-full px-3 text-[12px] font-semibold tabular-nums",
-          dark ? "bg-black/45 text-white/90 backdrop-blur-md ring-1 ring-inset ring-white/20" : "bg-muted text-muted-foreground",
+          dark ? "bg-black/45 text-white/90 ring-1 ring-inset ring-white/20" : "bg-muted text-muted-foreground",
         )}
       >
         Skip in {left}
@@ -231,7 +231,7 @@ export function SelfInterstitial({
             <button
               type="button"
               onClick={onClose}
-              className="mt-2.5 flex min-h-[2.75rem] w-full items-center justify-center rounded-full bg-white/15 text-[14px] font-semibold text-white ring-1 ring-inset ring-white/25 backdrop-blur-md transition active:scale-[0.98] motion-reduce:active:scale-100"
+              className="mt-2.5 flex min-h-[2.75rem] w-full items-center justify-center rounded-full bg-white/15 text-[14px] font-semibold text-white ring-1 ring-inset ring-white/25 transition active:scale-[0.98] motion-reduce:active:scale-100"
             >
               Continue
             </button>

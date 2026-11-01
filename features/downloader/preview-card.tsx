@@ -826,7 +826,7 @@ export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
 
         {/* photo counter (image only) */}
         {isImageTab && imageFormats.length > 1 ? (
-          <span className="absolute left-1/2 top-4 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-xs font-medium text-white backdrop-blur-md">
+          <span className="absolute left-1/2 top-4 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-xs font-medium text-white">
             {photoIndex + 1} / {imageFormats.length}
           </span>
         ) : null}
@@ -845,12 +845,12 @@ export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
         {/* duration / hd chip */}
         <div className="absolute right-4 top-4 flex items-center gap-2">
           {tab === "video" ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white backdrop-blur-md ring-1 ring-white/20">
+            <span className="inline-flex items-center gap-1 rounded-full bg-black/40 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white ring-1 ring-white/20">
               <BadgeCheck className="h-3 w-3" /> Original quality
             </span>
           ) : null}
           {tab === "video" && metadata.durationSeconds ? (
-            <span className="rounded-md bg-black/65 px-2 py-0.5 text-xs font-semibold tabular-nums text-white backdrop-blur-md">
+            <span className="rounded-md bg-black/65 px-2 py-0.5 text-xs font-semibold tabular-nums text-white">
               {formatDuration(metadata.durationSeconds)}
             </span>
           ) : null}
@@ -1085,7 +1085,7 @@ export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
                       )}
                     />
 
-                    <span className="absolute left-1 top-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-black/65 px-1 text-[10px] font-bold tabular-nums text-white backdrop-blur">
+                    <span className="absolute left-1 top-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-black/65 px-1 text-[10px] font-bold tabular-nums text-white">
                       {i + 1}
                     </span>
 
@@ -1104,7 +1104,7 @@ export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
                     {/* A video says so in a corner rather than under a badge
                         covering the frame. */}
                     {f.kind === "video" ? (
-                      <span className="pointer-events-none absolute bottom-1 left-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm">
+                      <span className="pointer-events-none absolute bottom-1 left-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white">
                         <Play className="h-2.5 w-2.5 fill-white" />
                       </span>
                     ) : null}

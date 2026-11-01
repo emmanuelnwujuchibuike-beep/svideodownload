@@ -154,7 +154,7 @@ export function CharacterReplacePhotoStep({
                   type="button"
                   onClick={() => onRemoveReference(i)}
                   aria-label={`Remove reference photo ${i + 2}`}
-                  className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition hover:bg-black/80"
+                  className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden />
                 </button>

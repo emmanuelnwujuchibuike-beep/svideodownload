@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
  *     solid primary action per row at most.
  */
 export const GLASS =
-  "bg-white/75 backdrop-blur-xl ring-1 ring-black/[0.06] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_30px_-14px_rgba(15,23,42,0.18)] dark:bg-white/[0.05] dark:ring-white/10 dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.6)]";
+  "bg-white/75 ring-1 ring-black/[0.06] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_30px_-14px_rgba(15,23,42,0.18)] dark:bg-white/[0.05] dark:ring-white/10 dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.6)]";
 
 /**
  * The soft colour behind the glass — two blurred tints at the top of the page; static, no animation.

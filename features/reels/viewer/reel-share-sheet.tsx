@@ -81,7 +81,7 @@ export function ReelShareSheet({
         role="dialog"
         aria-modal="true"
         aria-label="Share"
-        className="absolute inset-x-0 bottom-0 mx-auto max-w-[430px] rounded-t-[28px] border-t border-white/[0.16] bg-[rgba(22,22,30,0.86)] px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pt-2.5 text-white backdrop-blur-[28px] backdrop-saturate-[1.7] motion-safe:animate-in motion-safe:slide-in-from-bottom motion-safe:duration-300"
+        className="absolute inset-x-0 bottom-0 mx-auto max-w-[430px] rounded-t-[28px] border-t border-white/[0.16] bg-[rgba(22,22,30,0.86)] px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pt-2.5 text-white motion-safe:animate-in motion-safe:slide-in-from-bottom motion-safe:duration-300"
       >
         <div className="mx-auto mb-3 h-[5px] w-10 rounded-full bg-white/[0.28]" />
         <h2 className="mb-3 text-center text-base font-bold">Share</h2>

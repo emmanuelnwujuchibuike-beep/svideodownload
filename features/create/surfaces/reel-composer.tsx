@@ -77,8 +77,11 @@ export function ReelComposer() {
   }, [soundIdParam]);
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    media.accept(e.target.files);
-    e.target.value = "";
+    // reset the input only once the picked video is held in memory (composer-core accept — iOS may drop its temp copy)
+    const input = e.currentTarget;
+    void media.accept(input.files).finally(() => {
+      input.value = "";
+    });
   };
 
   const publish = async () => {
@@ -140,7 +143,7 @@ export function ReelComposer() {
           type="button"
           onClick={() => router.back()}
           aria-label="Back"
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 backdrop-blur transition hover:bg-white/20"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition hover:bg-white/20"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
@@ -168,7 +171,7 @@ export function ReelComposer() {
             <button
               type="button"
               onClick={() => media.remove(active.id)}
-              className="absolute right-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-lg bg-black/60 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur transition hover:bg-black/80"
+              className="absolute right-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-lg bg-black/60 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-black/80"
             >
               <RotateCcw className="h-3.5 w-3.5" /> Replace
             </button>

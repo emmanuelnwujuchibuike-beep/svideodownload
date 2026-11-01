@@ -175,12 +175,13 @@ const config: Config = {
         // the gift sheet's grid: one play per turn (gift-sheet.tsx moves the turn every 3 s)
         "sticker-once": "sticker-play 3s ease-in-out 1",
         "fade-up": "fade-up 0.5s ease-out both",
-        float: "float 3.5s ease-in-out infinite",
+        // decorative loops are finite (overheating scan, owner 2026-11-01): a few cycles on view, then still
+        float: "float 3.5s ease-in-out 4",
         "pulse-glow": "pulse-glow 3s ease-in-out infinite",
-        drift: "drift 16s ease-in-out infinite",
-        "drift-slow": "drift-slow 22s ease-in-out infinite",
+        drift: "drift 16s ease-in-out 2",
+        "drift-slow": "drift-slow 22s ease-in-out 2",
         // Login hero constellation — keyframes in globals.css.
-        "login-float": "login-float 6s ease-in-out infinite",
+        "login-float": "login-float 6s ease-in-out 4",
         "login-pulse": "login-pulse 7s ease-in-out infinite",
       },
     },

@@ -416,7 +416,7 @@ export function DownloadBox({
           </button>
         </form>
       ) : (
-        <form onSubmit={onSubmit} className={cn(onCard ? "" : "rounded-2xl bg-white/10 p-1.5 ring-1 ring-inset ring-white/15 backdrop-blur")}>
+        <form onSubmit={onSubmit} className={cn(onCard ? "" : "rounded-2xl bg-white/10 p-1.5 ring-1 ring-inset ring-white/15")}>
           <div className={cn("flex flex-col sm:flex-row", onCard ? "gap-3" : "gap-2")}>
             {/*
               🔴 THE PURPLE STRIPE GOES AROUND THE PLACEHOLDER (owner, 2026-08-11:

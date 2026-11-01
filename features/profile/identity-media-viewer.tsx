@@ -61,7 +61,7 @@ export function IdentityMediaViewer({
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  className="fixed inset-0 z-[200] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
+                  className="fixed inset-0 z-[200] flex items-center justify-center bg-black/85 p-4"
                   onClick={() => setOpen(false)}
                   role="dialog"
                   aria-modal="true"
@@ -71,7 +71,7 @@ export function IdentityMediaViewer({
                     type="button"
                     onClick={() => setOpen(false)}
                     aria-label="Close"
-                    className="absolute right-4 top-[calc(1rem+var(--frenz-safe-top))] flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20"
+                    className="absolute right-4 top-[calc(1rem+var(--frenz-safe-top))] flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
                   >
                     <X className="h-5 w-5" />
                   </button>

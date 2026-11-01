@@ -6,7 +6,7 @@ import { NEUTRAL_EDIT, type PhotoEdit } from "@/features/create/photo-editor";
 import { captureVideoPoster } from "@/lib/media/video-poster";
 import { readImageSize } from "@/lib/media/read-image-size";
 import { markJustPublished } from "@/lib/social/just-published";
-import { uploadPostMedia } from "@/lib/storage/client-upload";
+import { holdPickedFile, reportUploadFailure, uploadPostMedia } from "@/lib/storage/client-upload";
 import { createClient } from "@/lib/supabase/client";
 
 import { cancelUploadAhead, getUploadAhead, releaseUploadAhead, startUploadAhead } from "./upload-ahead";
@@ -106,12 +106,31 @@ export function useComposerMedia(rules: MediaRules) {
     [],
   );
 
+  /*
+    🔴 ASYNC NOW, AND THE CALLER RESETS ITS FILE INPUT ONLY AFTER THIS RESOLVES (owner, 2026-11-01: "I can't post
+    videos anywhere … only image can post"). A picked VIDEO is copied into the page's memory first
+    (lib/storage/client-upload.ts holdPickedFile): iOS hands the page a temporary copy of a library video and may delete
+    it before the upload runs — the preview kept playing while the upload failed with Safari's bare "Load failed".
+  */
   const accept = useCallback(
-    (files: FileList | File[] | null | undefined) => {
+    async (files: FileList | File[] | null | undefined): Promise<void> => {
       if (!files || files.length === 0) return;
-      const list = Array.from(files);
-      const fresh: AlbumItem[] = [];
+      const picked = Array.from(files);
+      const list: File[] = [];
       let localErr: string | null = null;
+      for (const f of picked) {
+        if (!f.type.startsWith("video/")) {
+          list.push(f);
+          continue;
+        }
+        try {
+          list.push(await holdPickedFile(f));
+        } catch (e) {
+          localErr = e instanceof Error ? e.message : "Couldn't read that video. Pick it again.";
+          reportUploadFailure("compose-pick", e, f);
+        }
+      }
+      const fresh: AlbumItem[] = [];
 
       for (const f of list) {
         const isVideo = f.type.startsWith("video/");
@@ -218,6 +237,8 @@ export interface PublishResult {
   postId: string | null;
   storyId: string | null;
   link: string;
+  /** "Post + story": why the story half was skipped (the post went out). */
+  storySkipped?: string | null;
 }
 
 /**
@@ -232,6 +253,7 @@ export async function publishComposition({
   caption,
   destination,
   soundId,
+  audience,
   onProgress,
 }: {
   items: AlbumItem[];
@@ -239,6 +261,8 @@ export async function publishComposition({
   destination: Destination;
   /** Feature 15 Part 7 — the sound picked for this Reel, if any. */
   soundId?: string | null;
+  /** 0313: a story's audience — omitted = the member's saved default (Settings → Stories). */
+  audience?: "everyone" | "close_friends";
   onProgress?: (text: string) => void;
 }): Promise<PublishResult> {
   if (items.length === 0) throw new Error("Pick something to share first.");
@@ -330,6 +354,7 @@ export async function publishComposition({
         contentType: it.file.type || (it.kind === "video" ? "video/mp4" : "image/jpeg"),
       });
     } catch (e) {
+      reportUploadFailure(`compose-${destination}`, e, it.file);
       throw new Error(
         e instanceof Error ? e.message : `Upload failed on item ${i + 1}. Try a smaller file.`,
       );
@@ -340,6 +365,7 @@ export async function publishComposition({
 
   onProgress?.("Publishing…");
   const cover = uploaded[0]!;
+  // the publish itself: a dropped connection here says so (and is reported), never Safari's bare "Load failed"
   const res = await fetch("/api/stories", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -352,6 +378,7 @@ export async function publishComposition({
       mediaWidth: cover.width,
       mediaHeight: cover.height,
       ...(soundId ? { soundId } : {}),
+      ...(audience ? { audience } : {}),
       ...(uploaded.length > 1
         ? {
             media: uploaded.map((u) => ({
@@ -364,9 +391,12 @@ export async function publishComposition({
           }
         : {}),
     }),
+  }).catch((e: unknown) => {
+    reportUploadFailure(`publish-${destination}`, e);
+    throw new Error("Couldn't reach Frenzsave to publish. Check your connection and try again.");
   });
 
-  let json: { error?: string; postId?: string | null; storyId?: string | null };
+  let json: { error?: string; postId?: string | null; storyId?: string | null; storySkipped?: string | null };
   try {
     json = await res.json();
   } catch {
@@ -380,6 +410,7 @@ export async function publishComposition({
   return {
     postId,
     storyId: json.storyId ?? null,
+    storySkipped: json.storySkipped ?? null,
     link: postId ? `${window.location.origin}/p/${postId}` : `${window.location.origin}/home`,
   };
 }

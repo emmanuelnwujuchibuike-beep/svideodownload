@@ -9,6 +9,7 @@ import {
   type ReshareDestination,
   type ReshareSource,
 } from "@/lib/social/reshare-rules";
+import { readStorySettings } from "@/lib/social/story-settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -120,11 +121,15 @@ async function resolveMessageMedia(viewerId: string, messageId: string, attachme
  */
 async function resolveStoryMedia(viewerId: string, storyId: string): Promise<SourceMedia | { error: ReshareResult }> {
   const db = createAdminClient();
-  const { data: story } = await db
+  // 0313's audience rides along; an unapplied 0313 answers without it (every story is then "everyone")
+  const first = await db
     .from("stories")
-    .select("id, user_id, media_url, media_kind, allow_reshare, expires_at")
+    .select("id, user_id, media_url, media_kind, allow_reshare, expires_at, audience")
     .eq("id", storyId)
     .maybeSingle();
+  const story = first.error
+    ? (await db.from("stories").select("id, user_id, media_url, media_kind, allow_reshare, expires_at").eq("id", storyId).maybeSingle()).data
+    : first.data;
   if (!story) return { error: { ok: false, reason: "not-found" } };
   if (new Date(story.expires_at as string).getTime() <= Date.now()) {
     return { error: { ok: false, reason: "not-found" } };
@@ -133,6 +138,8 @@ async function resolveStoryMedia(viewerId: string, storyId: string): Promise<Sou
   const isAuthor = (story.user_id as string) === viewerId;
   const allowed = story.allow_reshare === undefined || story.allow_reshare === null ? true : !!story.allow_reshare;
   if (!isAuthor && !allowed) return { error: { ok: false, reason: "not-allowed" } };
+  // 0313: a close-friends story was shared with a hand-picked few — nobody else may pass it on
+  if (!isAuthor && (story as { audience?: string | null }).audience === "close_friends") return { error: { ok: false, reason: "not-allowed" } };
   /*
     🔴 Stories Part 1 (2026-10-26, audit S4): only a story the viewer may SEE can
     be reshared — the rings' own rules (`story_view_access`, 0285: blocks and
@@ -315,9 +322,14 @@ export async function reshare(input: ReshareInput): Promise<ReshareResult> {
   }
 
   if (destination === "story") {
+    // 0313: the resharer's own story settings apply to their new story, as they do in the composer
+    const prefs = await readStorySettings(db, viewerId);
     const { data: created, error } = await db
       .from("stories")
       .insert({
+        audience: prefs.defaultAudience,
+        allow_reshare: prefs.allowReshare,
+        allow_replies: prefs.replies !== "off",
         user_id: viewerId,
         media_url: resolved.mediaUrl,
         media_kind: resolved.mediaKind,
@@ -335,7 +347,7 @@ export async function reshare(input: ReshareInput): Promise<ReshareResult> {
     // 42703 = the provenance columns (0081) aren't applied yet — retry without
     // them so the reshare itself still works, same stance as /api/stories'
     // `format` insert.
-    if (error?.code === "42703") {
+    if (error?.code === "42703" && prefs.defaultAudience !== "close_friends") {
       const { data: plain } = await db
         .from("stories")
         .insert({

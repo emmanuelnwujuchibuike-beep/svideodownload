@@ -58,12 +58,12 @@ export function NearbyDiscovery({ items, nextOffset }: { items: DiscoveryItem[];
                   }
                 />
                 {it.mediaKind === "video" ? (
-                  <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur">
+                  <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/55 text-white">
                     <Play className="h-3 w-3 fill-current" />
                   </span>
                 ) : null}
                 {it.nearby ? (
-                  <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur">
+                  <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                     <MapPin className="h-2.5 w-2.5" /> Near you
                   </span>
                 ) : null}

@@ -97,7 +97,7 @@ export function PostEngagement({
       </Pill>
       <a
         href="#comments"
-        className="inline-flex h-10 items-center gap-1.5 rounded-2xl border border-border/70 bg-card/70 px-4 text-sm font-semibold text-muted-foreground shadow-sm backdrop-blur transition-all duration-200 hover:-translate-y-px hover:text-foreground hover:shadow-md active:translate-y-0"
+        className="inline-flex h-10 items-center gap-1.5 rounded-2xl border border-border/70 bg-card/70 px-4 text-sm font-semibold text-muted-foreground shadow-sm transition-all duration-200 hover:-translate-y-px hover:text-foreground hover:shadow-md active:translate-y-0"
       >
         <MessageSquareText className="h-[18px] w-[18px]" /> {formatCompactNumber(initial.comments)}
       </a>
@@ -133,7 +133,7 @@ function Pill({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "inline-flex h-10 items-center gap-1.5 rounded-2xl border px-4 text-sm font-semibold tabular-nums shadow-sm backdrop-blur transition-all duration-200 hover:-translate-y-px active:translate-y-0 active:scale-95",
+        "inline-flex h-10 items-center gap-1.5 rounded-2xl border px-4 text-sm font-semibold tabular-nums shadow-sm transition-all duration-200 hover:-translate-y-px active:translate-y-0 active:scale-95",
         active && activeClass
           ? activeClass
           : "border-border/70 bg-card/70 text-muted-foreground hover:text-foreground hover:shadow-md",

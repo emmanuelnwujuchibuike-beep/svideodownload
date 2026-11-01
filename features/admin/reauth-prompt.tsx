@@ -125,7 +125,7 @@ export function ReauthPrompt({ onDone }: { onDone: (ok: boolean) => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="Confirm your password"
-        className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+        className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4"
       >
         <div className="w-full max-w-sm rounded-3xl border border-border bg-card p-5 shadow-2xl">
           <div className="flex items-start gap-3">

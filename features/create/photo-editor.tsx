@@ -106,7 +106,7 @@ export function PhotoEditor({
             style={{ opacity: view.vignetteOpacity, background: "radial-gradient(ellipse at center, transparent 42%, rgba(0,0,0,0.75) 100%)" }}
           />
         </div>
-        <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-lg bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur">
+        <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-lg bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white">
           {comparing ? "Original" : "Hold to compare"}
         </span>
       </div>

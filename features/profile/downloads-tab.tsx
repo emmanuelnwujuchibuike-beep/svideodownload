@@ -114,10 +114,10 @@ export function DownloadsTab({ emptyText }: { emptyText: string }) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search your downloads…"
             aria-label="Search your downloads"
-            className="w-full rounded-2xl border border-border/60 bg-card/60 py-2.5 pl-9 pr-3 text-sm outline-none backdrop-blur transition placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
+            className="w-full rounded-2xl border border-border/60 bg-card/60 py-2.5 pl-9 pr-3 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
           />
         </div>
-        <div className="flex shrink-0 items-center gap-0.5 self-start rounded-2xl border border-border/60 bg-card/60 p-0.5 backdrop-blur sm:self-auto">
+        <div className="flex shrink-0 items-center gap-0.5 self-start rounded-2xl border border-border/60 bg-card/60 p-0.5 sm:self-auto">
           {RANGES.map((r) => (
             <button
               key={r.id}
@@ -185,11 +185,11 @@ export function DownloadsTab({ emptyText }: { emptyText: string }) {
                   className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                   fallback={<IoPlay className="h-8 w-8" />}
                 />
-                <span className={cn("absolute bottom-1.5 right-1.5 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur")}>
+                <span className={cn("absolute bottom-1.5 right-1.5 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-white")}>
                   {r.qualityLabel || r.kind}
                 </span>
                 {r.platformName ? (
-                  <span className="absolute left-1.5 top-1.5 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur">
+                  <span className="absolute left-1.5 top-1.5 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                     {r.platformName}
                   </span>
                 ) : null}

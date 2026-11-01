@@ -320,6 +320,63 @@ async function fetchDocument(request, preload, preloadWaitMs = PRELOAD_WAIT_MS) 
   the copy is made FROM the request. A rejection falls back to the plain
   fetch so an offline member sees Next's own recovery, not a blank.
 */
+/*
+  ── INSTANT RETURN (owner, 2026-11-01) ──────────────────────────────────────
+  "Instant landing after a user has opened the landing in the last 1hr." The landing and /history are the same for
+  every visitor, so the worker keeps the last document it fetched for them, stamped with the time it arrived. A
+  navigation within INSTANT_MAX_AGE_MS of that is answered from the copy at once — its stylesheets and scripts are
+  already in STATIC_CACHE from that visit, so the page paints without waiting on the network — and the copy is refreshed
+  in the background for next time. Older than that, or none: exactly the network-first path above.
+  Only a real document is ever stored (200, HTML, not redirected, never an RSC payload). A signed-in member is sent on
+  from the landing by the page itself (the middleware that would have redirected them doesn't see a cached answer).
+*/
+const INSTANT_STAMP = "x-frenz-sw-stored-at";
+
+async function storeInstant(cacheName, url, res) {
+  try {
+    if (!res || !res.ok || res.redirected || res.status !== 200 || isFlightPayload(res)) return;
+    if (!String(res.headers.get("content-type") || "").toLowerCase().includes("text/html")) return;
+    const headers = new Headers(res.headers);
+    headers.set(INSTANT_STAMP, String(Date.now()));
+    const body = await res.blob();
+    await SWX.safePut(cacheName, url, new Response(body, { status: 200, statusText: res.statusText, headers }));
+  } catch {
+    // a copy that could not be stored only means the next visit uses the network
+  }
+}
+
+SWX.instantDocument = async function instantDocument(request, { cacheName, preload, offlineFallback, waitUntil, maxAgeMs = SWX.INSTANT_MAX_AGE_MS }) {
+  const url = new URL(request.url);
+  const key = url.origin + url.pathname;
+  let copy = null;
+  try {
+    copy = await (await caches.open(cacheName)).match(key);
+  } catch {
+    copy = null;
+  }
+  const at = copy ? Number(copy.headers.get(INSTANT_STAMP)) : 0;
+  if (copy && at && Date.now() - at < maxAgeMs && !isFlightPayload(copy)) {
+    // refresh for next time, after the page has its answer (and let the preload settle so it is not reported as cancelled)
+    const refresh = (async () => {
+      try {
+        if (preload) await Promise.resolve(preload).catch(() => null);
+        const fresh = await fetch(revalidatingRequest(request));
+        await storeInstant(cacheName, key, fresh);
+      } catch {
+        // offline: the copy stays until it ages out
+      }
+    })();
+    if (waitUntil) waitUntil(refresh);
+    return copy;
+  }
+  const res = await SWX.networkFirst(request, { cacheName: null, preload, offlineFallback });
+  if (res && res.ok && !res.redirected) {
+    const stored = storeInstant(cacheName, key, res.clone());
+    if (waitUntil) waitUntil(stored);
+  }
+  return res;
+};
+
 SWX.fetchRevalidated = async function fetchRevalidated(request) {
   try {
     return await fetch(new Request(request, { cache: "no-cache" }));

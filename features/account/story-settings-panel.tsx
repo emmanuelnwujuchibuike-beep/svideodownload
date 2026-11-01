@@ -15,6 +15,7 @@ import {
 } from "@/lib/social/story-settings";
 import { cn } from "@/lib/utils";
 
+import { useRefreshAfterSave } from "@/features/app-shell/use-refresh-after-save";
 /**
  * Settings → Stories (0313, owner 2026-10-31: "build all story features professionally").
  *
@@ -27,6 +28,7 @@ import { cn } from "@/lib/utils";
  * state it has not persisted (the Discovery settings' rule).
  */
 export function StorySettingsPanel({ initial }: { initial: StorySettings }) {
+  const refreshAfterSave = useRefreshAfterSave();
   const [value, setValue] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +42,7 @@ export function StorySettingsPanel({ initial }: { initial: StorySettings }) {
       try {
         const res = await fetch("/api/stories/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
         if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Couldn't save that.");
+        refreshAfterSave();
       } catch (e) {
         setValue(previous);
         setError(e instanceof Error ? e.message : "Couldn't save that.");
@@ -47,7 +50,7 @@ export function StorySettingsPanel({ initial }: { initial: StorySettings }) {
         setBusy(null);
       }
     },
-    [value],
+    [value, refreshAfterSave],
   );
 
   return (

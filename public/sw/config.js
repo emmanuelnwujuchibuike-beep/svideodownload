@@ -247,6 +247,12 @@ SWX.PAGE_CACHE_ALLOWLIST_PREFIXES = ["/blog", "/contact", "/developers", "/dmca"
 // screen a cold launch must never wait on the network for.
 SWX.PAGE_CACHE_ALLOWLIST_EXACT = ["/", "/launch.html"];
 
+// Instant return (owner, 2026-11-01: "instant landing after a user has opened the landing in the last 1hr"): these
+// pages are the same for every visitor, so a copy the worker stored less than INSTANT_MAX_AGE_MS ago is shown at once
+// and refreshed in the background (strategies.js instantDocument). Never a member page, never an address with a query.
+SWX.INSTANT_PATHS = ["/", "/history"];
+SWX.INSTANT_MAX_AGE_MS = 60 * 60 * 1000;
+
 // Dev-only diagnostics. sw.js is a static file (no bundler env-var inlining
 // like the rest of the app gets), so this checks the actual hostname at
 // runtime instead of process.env.

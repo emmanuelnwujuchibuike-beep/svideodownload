@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { RelationshipPrivacy } from "@/lib/social/graph/store";
 import { cn } from "@/lib/utils";
 
+import { useRefreshAfterSave } from "@/features/app-shell/use-refresh-after-save";
 /**
  * Relationship privacy — three independent controls (Part 17).
  *
@@ -33,6 +34,7 @@ const FOLLOWING_OPTIONS = [
 ] as const;
 
 export function RelationshipPrivacyPanel({ initial }: { initial: RelationshipPrivacy }) {
+  const refreshAfterSave = useRefreshAfterSave();
   const [value, setValue] = useState(initial);
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +51,7 @@ export function RelationshipPrivacyPanel({ initial }: { initial: RelationshipPri
         body: JSON.stringify(patch),
       });
       if (!res.ok) throw new Error("save failed");
+      refreshAfterSave();
     } catch {
       // Revert — a privacy control must never show a state it did not save.
       setValue(previous);

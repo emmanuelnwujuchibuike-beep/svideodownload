@@ -569,6 +569,8 @@ export async function listUserPosts(
 ): Promise<PostCard[]> {
   if (!hasSupabase) return [];
   try {
+    // your OWN posts on your profile are never cached: a post you just published, edited or deleted shows at once
+    if (viewerId && viewerId === publisherId) return await loadUserPosts(publisherId, viewerId, limit);
     return await getCached(`userposts:${publisherId}:${viewerId ?? "anon"}:${limit}`, 30, () =>
       loadUserPosts(publisherId, viewerId, limit),
     );

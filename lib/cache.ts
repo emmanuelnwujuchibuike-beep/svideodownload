@@ -110,4 +110,20 @@ export async function getCached<T>(key: string, ttlSeconds: number, loader: () =
   return promise;
 }
 
+/**
+ * `getCached`, except a value that `isOwn` says belongs to the person asking is never served from the cache and never
+ * written to it (owner, 2026-11-01: "I added a profile link but it didn't change after saving — it changed when I
+ * left the app and came back"). Deleting the key on save is not enough on its own: a read that started just BEFORE
+ * the save (the bottom nav warms your profile in the background) finishes after the delete and writes the old copy
+ * back for the whole TTL. The owner's own view is therefore always read fresh; everyone else keeps the short cache.
+ */
+export async function getCachedUnlessOwn<T>(key: string, ttlSeconds: number, loader: () => Promise<T>, isOwn: (value: T) => boolean): Promise<T> {
+  const cached = await cacheGet<T>(key);
+  if (cached !== null && !isOwn(cached)) return cached;
+  if (cached !== null) void cacheDelete(key);
+  const value = await loader();
+  if (value !== null && value !== undefined && !isOwn(value)) await cacheSet(key, value, ttlSeconds);
+  return value;
+}
+
 export const cacheBackend = redis ? "redis" : "memory";

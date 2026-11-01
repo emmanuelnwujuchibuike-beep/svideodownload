@@ -8,6 +8,7 @@ import { ProfileMediaGrid } from "@/features/social/profile-media-grid";
 import { toast } from "@/features/ui/toast";
 import type { PostCard } from "@/lib/social/posts";
 
+import { useRefreshAfterSave } from "@/features/app-shell/use-refresh-after-save";
 type Vis = "public" | "followers" | "private";
 interface CollectionCard {
   id: string;
@@ -27,6 +28,7 @@ const VIS_ICON: Record<Vis, typeof Lock> = { private: Lock, followers: Users, pu
  * only ever shows what the viewer is allowed to see.
  */
 export function CollectionsTab({ ownerId, isOwner, emptyText }: { ownerId: string; isOwner: boolean; emptyText: string }) {
+  const refreshAfterSave = useRefreshAfterSave();
   const [loading, setLoading] = useState(true);
   const [collections, setCollections] = useState<CollectionCard[]>([]);
   const [open, setOpen] = useState<CollectionCard | null>(null);
@@ -66,6 +68,7 @@ export function CollectionsTab({ ownerId, isOwner, emptyText }: { ownerId: strin
       const r = await fetch(`/api/collections/${c.id}`, { method: "DELETE" });
       if (!r.ok) throw new Error();
       setCollections((cs) => cs.filter((x) => x.id !== c.id));
+      refreshAfterSave();
       setOpen(null);
       toast("Collection deleted.", "success");
     } catch {

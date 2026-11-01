@@ -3,6 +3,8 @@
 import { Dna, Eye, EyeOff, Globe2, Loader2, PauseCircle, RotateCcw, ShieldAlert, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useState } from "react";
 
+import { useRefreshAfterSave } from "@/features/app-shell/use-refresh-after-save";
+
 import { LANGUAGES } from "@/lib/i18n/languages";
 import { categoryLabel, type Category } from "@/lib/social/categories";
 import type { InterestWeight } from "@/lib/social/frenz-dna";
@@ -23,6 +25,8 @@ export function DiscoveryControls({
   preferences: HomePreferences;
   interests: InterestWeight[];
 }) {
+  // the feed and Home are kept in the app's page cache: a saved preference shows on the next tap (2026-11-01)
+  const refreshAfterSave = useRefreshAfterSave();
   const [boosted, setBoosted] = useState<Category[]>(preferences.boostedCategories);
   const [muted, setMuted] = useState<Category[]>(preferences.mutedCategories);
   const [paused, setPaused] = useState(preferences.personalizationPaused);
@@ -39,6 +43,7 @@ export function DiscoveryControls({
       body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error();
+    refreshAfterSave();
   };
 
   /** A topic is in exactly one state: boosted, muted, or neutral (in

@@ -6,6 +6,7 @@ import { useCallback, useState } from "react";
 import { SEARCH_FIELDS, type DiscoverySettings, type SearchFieldKey } from "@/lib/discovery/fields";
 import { cn } from "@/lib/utils";
 
+import { useRefreshAfterSave } from "@/features/app-shell/use-refresh-after-save";
 /**
  * Who can find you, and by what (Part 18).
  *
@@ -20,6 +21,7 @@ import { cn } from "@/lib/utils";
  * has not persisted — every toggle reverts visibly if the write fails.
  */
 export function DiscoverySettingsPanel({ initial }: { initial: DiscoverySettings }) {
+  const refreshAfterSave = useRefreshAfterSave();
   const [value, setValue] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +42,7 @@ export function DiscoverySettingsPanel({ initial }: { initial: DiscoverySettings
           const json = (await res.json().catch(() => ({}))) as { error?: string };
           throw new Error(json.error ?? "Couldn't save that.");
         }
+        refreshAfterSave();
       } catch (e) {
         setValue(previous);
         setError(e instanceof Error ? e.message : "Couldn't save that.");
@@ -47,7 +50,7 @@ export function DiscoverySettingsPanel({ initial }: { initial: DiscoverySettings
         setBusy(null);
       }
     },
-    [value],
+    [value, refreshAfterSave],
   );
 
   const toggleField = (key: SearchFieldKey) => {

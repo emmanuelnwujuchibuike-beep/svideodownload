@@ -243,6 +243,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // instant return for the pages that are the same for everyone (config.js INSTANT_PATHS) — no query, same origin
+  if (req.mode === "navigate" && url.origin === self.location.origin && !url.search && SWX.INSTANT_PATHS.includes(url.pathname)) {
+    event.respondWith(SWX.instantDocument(req, { cacheName: SWX.PAGE_CACHE, preload: event.preloadResponse, offlineFallback, waitUntil: (p) => event.waitUntil(p) }));
+    return;
+  }
+
   if (req.mode === "navigate") {
     const sameOrigin = url.origin === self.location.origin;
     const cacheable =

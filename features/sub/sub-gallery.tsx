@@ -488,6 +488,20 @@ export function PrivateViewer({ postId, initial, isCreator, blurLevel, onBlurLev
     if (!dataRef.current) void load();
   }, [load]);
 
+  /*
+    Owner, 2026-11-01: "exclusive videos I made show black like they're broken, and tapping shows the play sign with a
+    line through it — when I leave the app and come back it plays". That glyph is iOS refusing the video's link (a
+    five-minute private link that ran out, or was handed over close to its end); coming back fetched fresh links. So a
+    video that fails to load fetches fresh links ONCE per open and plays — no leaving the app needed.
+  */
+  const relinked = useRef(false);
+  const relinkOnce = useCallback(() => {
+    if (relinked.current) return;
+    relinked.current = true;
+    openedCache.delete(postId);
+    void load();
+  }, [load, postId]);
+
   // lock the page behind the viewer while it is open
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -607,7 +621,7 @@ export function PrivateViewer({ postId, initial, isCreator, blurLevel, onBlurLev
                     // eslint-disable-next-line @next/next/no-img-element -- a five-minute private link; next/image would cache it on our server
                     <img src={m.url} alt={data.caption ?? "Subscriber photo"} draggable={false} onContextMenu={block} onLoad={(e) => measure(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)} className={cn("pointer-events-none absolute inset-0 h-full w-full", fit)} />
                   ) : (
-                    <video src={m.url} controls playsInline autoPlay={i === 0} preload="metadata" controlsList="nodownload noplaybackrate noremoteplayback" disablePictureInPicture disableRemotePlayback onContextMenu={block} onLoadedMetadata={(e) => measure(e.currentTarget.videoWidth, e.currentTarget.videoHeight)} className={cn("absolute inset-0 h-full w-full bg-black", fit)} />
+                    <video src={m.url} controls playsInline autoPlay={i === 0} preload="metadata" controlsList="nodownload noplaybackrate noremoteplayback" disablePictureInPicture disableRemotePlayback onContextMenu={block} onError={relinkOnce} onLoadedMetadata={(e) => measure(e.currentTarget.videoWidth, e.currentTarget.videoHeight)} className={cn("absolute inset-0 h-full w-full bg-black", fit)} />
                   )}
                 </div>
               );

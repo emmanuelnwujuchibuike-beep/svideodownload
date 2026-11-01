@@ -4,6 +4,8 @@ import { Reorder, useDragControls } from "framer-motion";
 import { ChevronDown, ChevronUp, Clock, Eye, EyeOff, Flame, GripVertical, Loader2, RotateCcw, ThumbsDown, ThumbsUp, Users, VolumeX, X, LayoutGrid, CircleDashed } from "lucide-react";
 import { useState } from "react";
 
+import { useRefreshAfterSave } from "@/features/app-shell/use-refresh-after-save";
+
 import { categoryLabel, type Category } from "@/lib/social/categories";
 import {
   DEFAULT_HOME_PREFERENCES,
@@ -31,6 +33,8 @@ const MODULE_ICON: Record<HomeModuleKey, typeof Clock> = {
  * everywhere else, so no new package).
  */
 export function HomeModulesEditor({ preferences }: { preferences: HomePreferences }) {
+  // Home is kept in the app's page cache: after a save it must show the new layout on the next tap (2026-11-01)
+  const refreshAfterSave = useRefreshAfterSave();
   const [order, setOrder] = useState<HomeModuleKey[]>(preferences.moduleOrder);
   const [hidden, setHidden] = useState<Set<HomeModuleKey>>(new Set(preferences.hiddenModules));
   const [preferFriends, setPreferFriends] = useState(preferences.preferFriends);
@@ -87,6 +91,7 @@ export function HomeModulesEditor({ preferences }: { preferences: HomePreference
         }),
       });
       setMsg(res.ok ? { ok: true, text: "Home preferences saved." } : { ok: false, text: "Couldn't save." });
+      if (res.ok) refreshAfterSave();
     } catch {
       setMsg({ ok: false, text: "Network error." });
     } finally {
@@ -110,6 +115,7 @@ export function HomeModulesEditor({ preferences }: { preferences: HomePreference
         body: JSON.stringify(list === "muted" ? { mutedCategories: next } : { boostedCategories: next }),
       });
       if (!res.ok) throw new Error();
+      refreshAfterSave();
     } catch {
       setList(prev); // rollback
     }

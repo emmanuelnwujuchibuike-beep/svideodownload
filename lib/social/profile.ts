@@ -1,6 +1,6 @@
 import "server-only";
 
-import { cacheDelete, getCached } from "@/lib/cache";
+import { cacheDelete, getCachedUnlessOwn } from "@/lib/cache";
 
 /** The 30-second profile cache's key, per (handle, viewer) — one place, so saving can clear exactly it. */
 function publicProfileKey(norm: string, viewerId: string | null): string {
@@ -14,7 +14,8 @@ function publicProfileKey(norm: string, viewerId: string | null): string {
  */
 export async function forgetPublicProfile(handle: string, ownerId: string): Promise<void> {
   const norm = handle.trim().toLowerCase().replace(/^@/, "");
-  await Promise.all([cacheDelete(publicProfileKey(norm, ownerId)), cacheDelete(publicProfileKey(norm, null))]).catch(() => {});
+  // the signed-out copy, the owner's (never written any more, cleared for a copy left from before), and their Home header
+  await Promise.all([cacheDelete(publicProfileKey(norm, ownerId)), cacheDelete(publicProfileKey(norm, null)), cacheDelete(`home:profile:${ownerId}`)]).catch(() => {});
 }
 import type { BillingPlan } from "@/lib/monetization/types";
 import { flagsOf, isAccountVisibleTo, relationTo } from "@/lib/social/account-visibility";
@@ -133,7 +134,8 @@ export async function getPublicProfile(
   // page after home, so this cuts a lot of repeat DB reads. Failures throw (below)
   // so a blip is never cached; the caller degrades to notFound for that render.
   try {
-    return await getCached(publicProfileKey(norm, viewerId), 30, () => loadPublicProfile(norm, viewerId));
+    // the owner's own view is never cached (getCachedUnlessOwn): a save is visible on their very next look
+    return await getCachedUnlessOwn(publicProfileKey(norm, viewerId), 30, () => loadPublicProfile(norm, viewerId), (p) => !!viewerId && !!p && p.id === viewerId);
   } catch {
     return null;
   }

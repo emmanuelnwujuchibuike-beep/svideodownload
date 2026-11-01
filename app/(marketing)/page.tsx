@@ -106,6 +106,17 @@ export default async function HomePage() {
   return (
     <>
       {/*
+        Instant return (2026-11-01, public/sw/strategies.js instantDocument): the service worker may answer `/` from its
+        copy without asking the server, so the middleware rule "a signed-in member's / goes to /downloads" is applied
+        here too — before anything else runs. Same exception as the middleware: a shared ?url= / ?text= stays.
+        Supabase's session cookies are readable by the page (lib/supabase/cookie-options.ts).
+      */}
+      <script
+        dangerouslySetInnerHTML={{
+          __html: `try{if(document.cookie.indexOf("-auth-token")>-1&&!/[?&](url|text)=/.test(location.search))location.replace("/downloads")}catch(e){}`,
+        }}
+      />
+      {/*
         Product entities, emitted from the Product Genome so the machine-readable
         description and the human-readable copy cannot drift — they are one record.
         Only CLAIMABLE products appear: `productJsonLd` filters on veracity, so an

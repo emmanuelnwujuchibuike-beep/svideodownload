@@ -48,3 +48,18 @@ export function shouldAutoReload(lastReloadAt: string | null, now: number): bool
 export function isNewDeploy(bakedBuild: string, serverBuild: string | undefined): boolean {
   return !!bakedBuild && !!serverBuild && serverBuild !== bakedBuild;
 }
+
+/*
+  🔴 A DROPPED CONNECTION IS NOT A BROKEN PAGE (owner, 2026-11-01: "pages show this error a lot on idle navigation" — the
+  error screen with Safari's bare "Load failed"). After the phone has been idle, the first navigation's data can fail —
+  before the response (Next then loads the page itself) or mid-stream, which reaches the error boundary as a TypeError.
+  The words differ by browser: Safari "Load failed", Chrome "Failed to fetch" / "network error", Firefox
+  "NetworkError when attempting to fetch resource.", iOS "The network connection was lost."
+*/
+export const NETWORK_RETRY_KEY = "frenz:network-error-reload";
+
+export function isNetworkError(error: Error): boolean {
+  return /^(load failed|failed to fetch|network ?error|networkerror when attempting to fetch resource|the network connection was lost|the internet connection appears to be offline)\.?$/i.test(
+    (error.message ?? "").trim(),
+  );
+}

@@ -107,7 +107,9 @@ describe("no ad loads while a link or a file is downloading", () => {
 describe("SUB tiles load a small preview, not the original", () => {
   it("the composer makes and uploads a ~480 px preview beside each file", () => {
     const c = code("features/sub/sub-composer.tsx");
-    expect(c).toContain("const thumb = await makeThumb(it.file);");
+    // 2026-11-01: started beside the upload (not after it), and still uploaded with the post
+    expect(c).toContain("const thumbing = makeThumb(it.file).then(");
+    expect(c).toMatch(/\.\.\.\(thumbKey \? \{ thumbKey \} : \{\}\)/);
     expect(code("lib/media/make-thumb.ts")).toContain("export const THUMB_EDGE = 480;");
   });
   it("the server only accepts a preview from the creator's own folder, signs it for those with access, and deletes it with the post", () => {

@@ -88,6 +88,7 @@ import type { PulseEvent } from "@/features/reels/viewer/social-pulse";
 import { useAdaptiveRail, type RailLayout } from "@/features/reels/viewer/use-adaptive-rail";
 import { useLivingInterface } from "@/features/reels/viewer/use-living-interface";
 import { cancelWarm, warmVideo } from "@/lib/media/warm-video";
+import { repaintFixedChrome } from "@/features/app-shell/repaint-chrome";
 
 import { RichText } from "@/components/social/rich-text";
 import { SmartVideo } from "@/features/media/smart-video";
@@ -603,6 +604,8 @@ export function ReelDeck({
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflowY = prevOverflow;
+      // iOS can leave the page's fixed header unpainted once the lock is lifted (repaint-chrome.ts)
+      repaintFixedChrome();
       window.removeEventListener("keydown", onKey);
       if (raf.current) cancelAnimationFrame(raf.current);
     };

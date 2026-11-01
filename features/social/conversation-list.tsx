@@ -486,14 +486,12 @@ export function ConversationList({
     }
   };
 
+  /*
+    An empty inbox keeps its search and its All / Unread / Groups / Requests / Channels row (owner, 2026-11-01: an empty
+    chat "doesn't show the top nav or message request and all"). It used to return this message INSTEAD of the whole
+    inbox; the message is now the All tab's own empty state, below the row.
+  */
   const empty = conversations.length === 0 && requests.length === 0;
-  if (empty) {
-    return (
-      <div className={cn("rounded-[22px] border border-frenz-line bg-frenz-card p-10 text-center text-sm text-frenz-muted", pane && "m-3")}>
-        No conversations yet. Open someone&apos;s profile and tap Message to start one.
-      </div>
-    );
-  }
 
   const unreadChats = notArchived.filter((c) => c.unread).length;
   const tabs: { id: InboxTab; label: string; badge: number }[] = [
@@ -786,7 +784,9 @@ export function ConversationList({
                       ? "You're all caught up."
                       : tab === "groups"
                         ? "No group chats yet."
-                        : "No conversations here yet."}
+                        : empty
+                          ? "No conversations yet. Open someone’s profile and tap Message to start one."
+                          : "No conversations here yet."}
             </li>
           ) : null}
         </ul>

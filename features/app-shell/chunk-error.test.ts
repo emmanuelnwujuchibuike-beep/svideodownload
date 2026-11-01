@@ -30,3 +30,18 @@ describe("chunk-error decisions", () => {
     expect(shouldAutoReload(String(now - 5_000), now)).toBe(false);
   });
 });
+
+describe("a dropped connection is told apart from a real error (2026-11-01)", () => {
+  it("knows every browser's words for a failed request", async () => {
+    const { isNetworkError } = await import("./chunk-error");
+    for (const m of ["Load failed", "Failed to fetch", "network error", "NetworkError when attempting to fetch resource.", "The network connection was lost.", "The Internet connection appears to be offline."]) {
+      expect(isNetworkError(new TypeError(m)), m).toBe(true);
+    }
+  });
+  it("has teeth: a real error is not mistaken for one", async () => {
+    const { isNetworkError } = await import("./chunk-error");
+    for (const m of ["Cannot read properties of undefined (reading 'id')", "Load failed to parse JSON", "Unauthorized"]) {
+      expect(isNetworkError(new Error(m)), m).toBe(false);
+    }
+  });
+});

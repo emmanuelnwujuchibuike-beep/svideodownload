@@ -1,13 +1,20 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { startTransition, useEffect, useState } from "react";
 
 import { logError } from "@/lib/observability/log-error";
 import { BAKED_APP_BUILD, fetchServerBuild } from "@/lib/pwa/app-version";
 
-import { CHUNK_RELOAD_KEY, isChunkLoadError, isNewDeploy, shouldAutoReload } from "./chunk-error";
+import { CHUNK_RELOAD_KEY, isChunkLoadError, isNetworkError, isNewDeploy, NETWORK_RETRY_KEY, shouldAutoReload } from "./chunk-error";
+
+/** The last quiet retry after a dropped connection — a second failure soon after it means the page needs a full load. */
+let softRetry: { path: string; at: number } | null = null;
+const SOFT_RETRY_WINDOW_MS = 20_000;
+/** A moment for the radio to settle after the phone wakes, before asking again. */
+const SOFT_RETRY_DELAY_MS = 400;
 
 /*
  * 🔴 A stale tab's #1 source of "something went wrong": every deploy ships new
@@ -52,6 +59,51 @@ export function ErrorFallback({
   // "A new version is ready" only when the server confirms a different build.
   // Otherwise it was a connection blip (see chunk-error.ts).
   const [newDeploy, setNewDeploy] = useState(false);
+  const networkError = !chunkError && isNetworkError(error);
+  const router = useRouter();
+  // a real retry: fetch the page's data again, THEN draw it — reset() alone re-renders the same failed data
+  const retry = () =>
+    startTransition(() => {
+      router.refresh();
+      reset();
+    });
+  const [networkRecovering, setNetworkRecovering] = useState(networkError);
+
+  /*
+    🔴 A DROPPED CONNECTION RECOVERS BY ITSELF (owner, 2026-11-01: "pages show this error a lot on idle navigation, many
+    things is broke in navigation" — the screen with Safari's "Load failed"). First a quiet retry — the data again, a
+    moment after the phone wakes, or the moment it is back online. Failing again within SOFT_RETRY_WINDOW_MS, one full
+    load of the same page (at most once a minute, the chunk rule). Only after that does this screen show.
+  */
+  useEffect(() => {
+    if (!networkError) return;
+    const path = window.location.pathname + window.location.search;
+    const now = Date.now();
+    const again = softRetry && softRetry.path === path && now - softRetry.at < SOFT_RETRY_WINDOW_MS;
+    if (!again) {
+      softRetry = { path, at: now };
+      const go = () => retry();
+      if (!navigator.onLine) {
+        window.addEventListener("online", go, { once: true });
+        return () => window.removeEventListener("online", go);
+      }
+      const t = window.setTimeout(go, SOFT_RETRY_DELAY_MS);
+      return () => window.clearTimeout(t);
+    }
+    let reload = false;
+    try {
+      reload = shouldAutoReload(sessionStorage.getItem(NETWORK_RETRY_KEY), now);
+      if (reload) sessionStorage.setItem(NETWORK_RETRY_KEY, String(now));
+    } catch {
+      reload = false;
+    }
+    if (reload && navigator.onLine) {
+      window.location.reload();
+      return;
+    }
+    setNetworkRecovering(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per caught error
+  }, [error, networkError]);
 
   useEffect(() => {
     logError(logLabel, error);
@@ -91,6 +143,14 @@ export function ErrorFallback({
   }, [chunkError]);
 
   if (autoRecovering && navigator.onLine) return null; // reloading — nothing to flash on screen
+  // recovering from a dropped connection: a quiet spinner, never the error screen first
+  if (networkError && networkRecovering) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center" role="status" aria-label="Loading">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden />
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">
@@ -117,7 +177,7 @@ export function ErrorFallback({
       <div className="mt-6 flex items-center gap-3">
         <button
           type="button"
-          onClick={chunkError ? () => window.location.reload() : reset}
+          onClick={chunkError ? () => window.location.reload() : retry}
           className="rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition hover:opacity-95"
         >
           {chunkError ? "Refresh" : "Try again"}

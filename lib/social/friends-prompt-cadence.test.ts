@@ -62,11 +62,21 @@ describe("the Feed wires it in place of the Discover card", () => {
     expect(feed).toMatch(/\[FRIENDS_PROMPT_AFTER_POSTS - 1\]\?\.item\.id/);
     expect(feed).toMatch(/<FriendsPromptMark key="friends-prompt" enabled=\{!quietMode\} \/>/);
   });
-  it("asks for suggestions only once scrolled past and allowed, and only a non-empty answer counts", () => {
+  it("asks for suggestions only as the reader nears the slot and only when allowed; only a shown page counts", () => {
     // nothing is fetched before the cadence check
-    const open = mark.slice(mark.indexOf("const open = async"));
-    expect(open.indexOf("mayShowFriendsPrompt")).toBeLessThan(open.indexOf("fetch("));
-    expect(open).toMatch(/if \(!found\.length\) return;\s*try \{\s*localStorage\.setItem\(KEY/);
-    expect(mark).toMatch(/e\.isIntersecting \|\| e\.boundingClientRect\.top > 0/);
+    const prepare = mark.slice(mark.indexOf("const prepare = async"));
+    expect(prepare.indexOf("mayShowFriendsPrompt")).toBeLessThan(prepare.indexOf("fetch("));
+    // empty, or already scrolled past (it would push the page): not inserted and not counted
+    expect(prepare).toMatch(/if \(!found\.length \|\| el\.getBoundingClientRect\(\)\.top < 0\) return;\s*try \{\s*localStorage\.setItem\(KEY/);
+    expect(mark).toMatch(/rootMargin: READY_AHEAD/);
+  });
+
+  // owner, 2026-11-01, on the first version: "too intrusive … it should show as a page … scrollable feed not a card"
+  it("is a page in the feed's own flow — no pop-up, no close button, no scroll lock (teeth: the sheet fails)", () => {
+    const page = readFileSync("features/feed/friends-prompt-page.tsx", "utf8");
+    const inFlow = (src: string) => /min-h-\[100dvh\]/.test(src) && !/createPortal|aria-modal|aria-label="Close"|overflow = "hidden"|fixed inset-0/.test(src);
+    expect(inFlow(page)).toBe(true);
+    expect(mark).toMatch(/<div ref=\{ref\}>\{people \? <FriendsPromptPage people=\{people\} \/> : null\}<\/div>/);
+    expect(inFlow(`${page}\n<div role="dialog" aria-modal="true" className="fixed inset-0" />`)).toBe(false);
   });
 });

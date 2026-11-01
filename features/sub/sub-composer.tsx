@@ -115,11 +115,43 @@ export function SubComposer({ onClose, onPosted }: { onClose: () => void; onPost
     setError(null);
     const end = beginCriticalActivity();
     try {
-      const media: { key: string; kind: "image" | "video"; width: number | null; height: number | null; thumbKey?: string; blurVideoUrl?: string }[] = [];
-      for (let i = 0; i < items.length; i++) {
-        const it = items[i]!;
-        setBusy(`Uploading ${i + 1} of ${items.length}…`);
-        setProgress(i / items.length);
+      /*
+        🔴 NOTHING WAITS ITS TURN (owner, 2026-11-01: "uploading exclusive videos takes too long, it should never take
+        long"). Each item used to go strictly in a row: the original, THEN its thumbnail (up to 8 s to make), and only
+        after every item was up, each locked video's blurred preview — recorded in real time, 4 s or more apiece — then
+        its upload. The thumbnail and the blurred clip only read the file on this device, so they are now made WHILE the
+        original uploads, and two items go up at once. The files are sent exactly as picked — same quality — so what is
+        left is the upload of the original itself.
+      */
+      const media: ({ key: string; kind: "image" | "video"; width: number | null; height: number | null; thumbKey?: string; blurVideoUrl?: string } | undefined)[] = [];
+      const sent = new Array<number>(items.length).fill(0);
+      const showProgress = () => setProgress(Math.min(0.99, sent.reduce((a, b) => a + b, 0) / items.length));
+      let done = 0;
+      setBusy(items.length > 1 ? `Uploading 1 of ${items.length}…` : "Uploading…");
+      const sendOne = async (it: (typeof items)[number], i: number) => {
+        // the side work starts at once, beside the upload — best effort, never blocks the post
+        const thumbing = makeThumb(it.file).then(async (thumb) => {
+          let thumbKey: string | undefined;
+          if (thumb.blob) {
+            const tp = await fetch("/api/sub/posts/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "image", ext: "jpg" }) }).then((r) => r.json()).catch(() => null);
+            if (tp?.ok) {
+              const tput = await fetch(tp.uploadUrl as string, { method: "PUT", body: thumb.blob, headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, no-store" } }).catch(() => null);
+              if (tput?.ok) thumbKey = tp.key as string;
+            }
+          }
+          return { thumb, thumbKey };
+        }).catch(() => ({ thumb: { blob: null, width: null, height: null }, thumbKey: undefined as string | undefined }));
+        // a locked video plays BLURRED for non-subscribers (owner, 2026-10-28): a 24 px clip made here, the detail gone
+        // before it leaves this device (lib/media/make-blur-clip.ts). EVERY video gets one (0306); without one, that
+        // slide shows its still preview. At the size the chosen blur level stores (lib/sub/blur-level.ts).
+        const blurring =
+          audience === "locked" && it.kind === "video"
+            ? makeBlurClip(it.file, blurClipWidth(blurLevel))
+                .catch(() => null)
+                .then(async (clip) => (clip ? await uploadWithPlan(await presignUpload("video", clip.ext), clip.blob, clip.type).catch(() => null) : null))
+                .catch(() => null)
+            : Promise.resolve(null);
+
         const plan = await fetch("/api/sub/posts/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: it.kind, ext: extOf(it.file) }) })
           .then((r) => r.json())
           .catch(() => {
@@ -134,8 +166,12 @@ export function SubComposer({ onClose, onPosted }: { onClose: () => void; onPost
         */
         // one XHR path (a refusal comes back with its status, not "Load failed"), and one retry on a fresh link
         const headers = { "Content-Type": it.file.type || "application/octet-stream", "Cache-Control": "private, no-store" };
+        const onProgress = (p: number) => {
+          sent[i] = p;
+          showProgress();
+        };
         try {
-          await putSigned(plan.uploadUrl as string, it.file, headers, { onProgress: (p) => setProgress((i + p) / items.length) });
+          await putSigned(plan.uploadUrl as string, it.file, headers, { onProgress });
         } catch (e) {
           const again = e instanceof UploadError && e.causeName !== "AbortError" && (e.status === 0 || e.status === 403 || e.status >= 500);
           const fresh = again
@@ -148,45 +184,43 @@ export function SubComposer({ onClose, onPosted }: { onClose: () => void; onPost
             throw new Error(`Couldn't send ${items.length > 1 ? `item ${i + 1}` : "your file"}. ${e instanceof Error ? e.message : "Check your connection and try again."}`);
           }
           try {
-            await putSigned(fresh.uploadUrl as string, it.file, headers, { onProgress: (p) => setProgress((i + p) / items.length) });
+            await putSigned(fresh.uploadUrl as string, it.file, headers, { onProgress });
             plan.key = fresh.key;
           } catch (e2) {
             reportUploadFailure("exclusive", e2, it.file);
             throw new Error(`Couldn't send ${items.length > 1 ? `item ${i + 1}` : "your file"}. ${e2 instanceof Error ? e2.message : "Check your connection and try again."}`);
           }
         }
-        // a ~480 px preview beside it, so the gallery tile loads instantly (best-effort: never blocks the post)
-        let thumbKey: string | undefined;
-        const thumb = await makeThumb(it.file);
-        if (thumb.blob) {
-          const tp = await fetch("/api/sub/posts/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "image", ext: "jpg" }) }).then((r) => r.json()).catch(() => null);
-          if (tp?.ok) {
-            const tput = await fetch(tp.uploadUrl as string, { method: "PUT", body: thumb.blob, headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, no-store" } }).catch(() => null);
-            if (tput?.ok) thumbKey = tp.key as string;
+        sent[i] = 1;
+        showProgress();
+        done += 1;
+        if (done < items.length) setBusy(`Uploading ${done + 1} of ${items.length}…`);
+        else if (audience === "locked" && items.some((x) => x.kind === "video")) setBusy("Finishing the blurred previews…");
+        const [{ thumb, thumbKey }, blurUrl] = await Promise.all([thumbing, blurring]);
+        media[i] = { key: plan.key as string, kind: it.kind, width: it.width ?? thumb.width, height: it.height ?? thumb.height, ...(thumbKey ? { thumbKey } : {}), ...(blurUrl ? { blurVideoUrl: blurUrl } : {}) };
+      };
+      // two at a time: enough to overlap one item's side work with the next one's upload, without splitting a slow
+      // connection so thin that both crawl
+      let nextIndex = 0;
+      let failed = false;
+      const lane = async () => {
+        // one item failing stops the other lane taking more: the post is not published, so nothing more is sent
+        while (!failed && nextIndex < items.length) {
+          const i = nextIndex++;
+          try {
+            await sendOne(items[i]!, i);
+          } catch (e) {
+            failed = true;
+            throw e;
           }
         }
-        media.push({ key: plan.key as string, kind: it.kind, width: it.width ?? thumb.width, height: it.height ?? thumb.height, ...(thumbKey ? { thumbKey } : {}) });
-      }
+      };
+      await Promise.all([lane(), lane()]);
       setProgress(1);
-      // a locked video plays BLURRED for non-subscribers (owner, 2026-10-28): a 24 px clip made here, the detail gone
-      // before it leaves this device (lib/media/make-blur-clip.ts). EVERY video gets one (0306, owner 2026-10-29: an album
-      // slides sideways, blurred, no cover needed). Best effort — without one, that slide shows its still preview.
-      let blurVideoUrl: string | null = null;
-      if (audience === "locked") {
-        const videos = items.map((it, i) => ({ it, i })).filter(({ it }) => it.kind === "video");
-        for (const [n, { it, i }] of videos.entries()) {
-          setBusy(videos.length > 1 ? `Making the blurred previews… ${n + 1} of ${videos.length}` : "Making the blurred preview…");
-          // at the size the chosen blur level stores (lib/sub/blur-level.ts — 24 px unless Light)
-          const clip = await makeBlurClip(it.file, blurClipWidth(blurLevel)).catch(() => null);
-          const url = clip ? await uploadWithPlan(await presignUpload("video", clip.ext), clip.blob, clip.type).catch(() => null) : null;
-          if (!url) continue;
-          media[i]!.blurVideoUrl = url;
-          // the post's own clip (0305) stays the first item's, as before
-          if (i === 0) blurVideoUrl = url;
-        }
-      }
+      // the post's own clip (0305) stays the first item's, as before
+      const blurVideoUrl: string | null = media[0]?.blurVideoUrl ?? null;
       setBusy("Publishing…");
-      const res = await fetch("/api/sub/posts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caption: caption.trim() || null, media, audience, mature, ...(blurVideoUrl ? { blurVideoUrl } : {}), ...(audience === "locked" ? { blurLevel } : {}) }) });
+      const res = await fetch("/api/sub/posts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caption: caption.trim() || null, media: media.filter((m) => !!m), audience, mature, ...(blurVideoUrl ? { blurVideoUrl } : {}), ...(audience === "locked" ? { blurLevel } : {}) }) });
       const j = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
       // the server checks the creator's age too: show the check rather than a dead end
       if (res.status === 403 && j?.code === "age_required") {

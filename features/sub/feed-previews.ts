@@ -99,3 +99,18 @@ async function flush() {
   inFlight = false;
   if (waiting.size) schedule();
 }
+
+/**
+ * A fresh link for a feed card's own media (owner, 2026-11-01: an exclusive video "doesn't play, it shows like
+ * corrupted" — its 15-minute link had run out). Asked for only when a card with an expired link comes near the screen;
+ * the same access-checked, rate-limited route as the previews. Null = no access any more, or the request failed.
+ */
+export async function refreshMedia(postId: string): Promise<{ url: string; birth: LinkBirth } | null> {
+  type Answer = { media?: Record<string, string>; issuedAt?: number; mediaTtl?: number };
+  const answer = await fetch("/api/sub/feed/previews", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [postId] }) })
+    .then((res) => (res.ok ? (res.json() as Promise<Answer>) : null))
+    .catch(() => null);
+  const url = answer?.media?.[postId];
+  if (!url || !answer?.issuedAt || !answer.mediaTtl) return null;
+  return { url, birth: { issuedAt: answer.issuedAt, receivedAt: typeof performance !== "undefined" ? performance.now() : 0, ttl: answer.mediaTtl } };
+}

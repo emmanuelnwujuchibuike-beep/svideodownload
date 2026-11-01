@@ -31,6 +31,8 @@ import { cn } from "@/lib/utils";
  */
 
 const PAGE = 10;
+/** What a server action that never reached the server answers here. */
+const OFFLINE = { ok: false as const, error: "Couldn't reach Frenzsave. Check your connection and try again." };
 const REFILL_AT = 3;
 
 type Op = { type: "remove"; id: string } | { type: "restore"; person: PersonSuggestion };
@@ -124,7 +126,9 @@ export function SuggestionDeck({ initial, variant, seeAllHref, onWarmSeeAll }: {
     leave(person, dir);
     startTransition(async () => {
       apply({ type: "remove", id: person.id });
-      const res = dir === "add" ? await addFriendAction(person.id) : await skipSuggestionAction(person.id);
+      // a dropped connection REJECTS the action — inside a transition that would take the whole page to the error
+      // screen (2026-11-01: this deck now sits in the Feed); it is this card's own failure, said in its toast
+      const res = await (dir === "add" ? addFriendAction(person.id) : skipSuggestionAction(person.id)).catch(() => OFFLINE);
       if (!res.ok) {
         show(res.error, { tone: "error" });
         return; // nothing committed: the optimistic removal falls away and the person is back on top
@@ -138,7 +142,7 @@ export function SuggestionDeck({ initial, variant, seeAllHref, onWarmSeeAll }: {
   const undoAdd = (person: PersonSuggestion) => {
     startTransition(async () => {
       apply({ type: "restore", person });
-      const res = await cancelFriendAction(person.id);
+      const res = await cancelFriendAction(person.id).catch(() => OFFLINE);
       if (!res.ok) {
         show(res.error, { tone: "error" });
         return;

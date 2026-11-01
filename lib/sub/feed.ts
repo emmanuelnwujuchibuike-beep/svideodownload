@@ -172,6 +172,8 @@ export interface ExclusiveFeedPage {
   /** when this page's preview links were signed (server ms), and how long they last (seconds) */
   issuedAt: number;
   previewTtl: number;
+  /** how long each post's `mediaUrl` lives (MEDIA_TTL_SECONDS) — the card renews it before then (2026-11-01) */
+  mediaTtl?: number;
   /** the visit's shuffle (lib/sub/feed-order.ts): the client keeps it to resume the same order, and drops it to reshuffle */
   seed?: string;
 }
@@ -371,6 +373,7 @@ export async function exclusiveFeed(viewerId: string, cursor?: string | null, vi
     ready: subs.ready,
     issuedAt,
     previewTtl: SIGNED_TTL_SECONDS,
+    mediaTtl: MEDIA_TTL_SECONDS,
     seed,
   };
   if (discovering) out.discover = await discovering;
@@ -397,12 +400,19 @@ export async function publicExclusiveFeed(): Promise<ExclusiveFeedPage> {
  * the viewer may no longer see — or that is gone — is simply absent from the answer; a post
  * with no preview (a video with no thumb yet) answers null. At most PREVIEW_REFRESH_MAX ids.
  */
-export async function feedPreviews(viewerId: string, ids: unknown): Promise<({ ok: true; previews: Record<string, string | null>; issuedAt: number; previewTtl: number }) | Fail> {
+export async function feedPreviews(viewerId: string, ids: unknown): Promise<({ ok: true; previews: Record<string, string | null>; media: Record<string, string>; issuedAt: number; previewTtl: number; mediaTtl: number }) | Fail> {
   if (!isUuid(viewerId)) return { ok: false, error: "Sign in to see your exclusive feed.", status: 401 };
   if (!Array.isArray(ids) || !ids.length || ids.length > PREVIEW_REFRESH_MAX || !ids.every((x) => typeof x === "string" && isUuid(x))) return { ok: false, error: "Bad request.", status: 400 };
   const issuedAt = Date.now();
   const previews: Record<string, string | null> = {};
-  const answer = { ok: true as const, previews, issuedAt, previewTtl: SIGNED_TTL_SECONDS };
+  /*
+    🔴 THE FIRST ITEM'S OWN LINK TOO (owner, 2026-11-01: "playing your own exclusive video doesn't play, it shows like
+    corrupted"). A feed card plays its first item from `mediaUrl`, signed for MEDIA_TTL_SECONDS — and nothing renewed
+    it, so a card from a cached feed page, or one scrolled back to after 15 minutes, held a dead link: the video would
+    not load. Same access check as the previews (this function's whole read), same rate limit.
+  */
+  const media: Record<string, string> = {};
+  const answer = { ok: true as const, previews, media, issuedAt, previewTtl: SIGNED_TTL_SECONDS, mediaTtl: MEDIA_TTL_SECONDS };
   const subs = await readAccess(viewerId);
   // the viewer's own posts are on their feed (exclusiveFeed), so their tiles are re-signed too
   const allowed = [...(await creatorsById([...subs.ids, viewerId], viewerId)).keys()];
@@ -416,11 +426,17 @@ export async function feedPreviews(viewerId: string, ids: unknown): Promise<({ o
   const all = (res.data ?? []) as unknown as Row[];
   const adult = all.some((r) => r.mature === true) ? await isAdult(viewerId).catch(() => false) : true;
   const rows = all.filter((r) => adult || r.mature !== true);
-  const media = await mediaOf(rows.map((r) => r.id as string), true);
+  const items = await mediaOf(rows.map((r) => r.id as string), true);
   await Promise.all(
     rows.map(async (r) => {
-      const key = previewKey(media.get(r.id as string)?.first ?? null);
-      previews[r.id as string] = key ? await presignPrivateGet(key, SIGNED_TTL_SECONDS) : null;
+      const first = items.get(r.id as string)?.first ?? null;
+      const key = previewKey(first);
+      const [preview, file] = await Promise.all([
+        key ? presignPrivateGet(key, SIGNED_TTL_SECONDS) : Promise.resolve(null),
+        (first?.media_kind === "video" || first?.media_kind === "image") && typeof first.object_key === "string" ? presignPrivateGet(first.object_key, MEDIA_TTL_SECONDS) : Promise.resolve(null),
+      ]);
+      previews[r.id as string] = preview;
+      if (file) media[r.id as string] = file;
     }),
   );
   return answer;

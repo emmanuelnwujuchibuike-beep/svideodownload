@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { VerifiedTick } from "@/components/badges/identity-badges";
 import { itemsLabel, lockedKindLabel, membershipChip, unlockLine } from "@/features/sub/exclusive-labels";
-import { firstPageIsReplay, type LinkBirth, mayAutoRefresh, refreshPreview } from "@/features/sub/feed-previews";
+import { firstPageIsReplay, type LinkBirth, mayAutoRefresh, refreshMedia, refreshPreview } from "@/features/sub/feed-previews";
 import { cancelOpening, startOpening } from "@/features/sub/opened-cache";
 import { exQuiet } from "@/features/sub/ui";
 import { GuestLock } from "@/features/social/guest-chat";
@@ -108,10 +108,12 @@ export interface ExclusiveFeedPageView {
   ready: boolean;
   issuedAt: number;
   previewTtl: number;
+  /** how long each post's mediaUrl lives (lib/sub/feed.ts MEDIA_TTL_SECONDS); absent from an older server = 15 min */
+  mediaTtl?: number;
   /** the visit's shuffle (lib/sub/feed-order.ts) */
   seed?: string;
 }
-type Shown = Post & { birth: LinkBirth };
+type Shown = Post & { birth: LinkBirth; mediaBirth: LinkBirth };
 
 /** first pages already shown in this tab — one replayed from the router cache is asked for again */
 const shownPages = new Set<number>();
@@ -174,7 +176,7 @@ const ago = (iso: string) => {
 };
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : 0);
-const born = (page: ExclusiveFeedPageView, receivedAt: number) => (p: Post): Shown => ({ ...p, birth: { issuedAt: page.issuedAt, receivedAt, ttl: page.previewTtl } });
+const born = (page: ExclusiveFeedPageView, receivedAt: number) => (p: Post): Shown => ({ ...p, birth: { issuedAt: page.issuedAt, receivedAt, ttl: page.previewTtl }, mediaBirth: { issuedAt: page.issuedAt, receivedAt, ttl: page.mediaTtl ?? 900 } });
 
 /**
  * `guest`: a SIGNED-OUT visitor (owner, 2026-10-22: "make anonymous users able to see the exclusive
@@ -772,6 +774,44 @@ const LOCK_CHIP = "inline-flex h-[30px] items-center gap-1.5 rounded-full border
  */
 function ExclusivePost({ post, creator, priority, onOpen }: { post: Shown; creator: Creator | undefined; priority: boolean; onOpen: (id: string) => void }) {
   const { handle } = useEntitlements();
+  /*
+    🔴 THE CARD'S OWN LINK IS RENEWED BEFORE IT RUNS OUT (owner, 2026-11-01: "playing your own exclusive video doesn't
+    play, it shows like corrupted"). `mediaUrl` is signed for 15 minutes and the app keeps this page cached for hours, so
+    a card from an older page, or one scrolled back to later, held a dead link. When a card with an expired link comes
+    near the screen (or the app comes back to it), it asks for a fresh one first — only then, never on a timer, and at
+    most once per link lifetime (mayAutoRefresh: a phone clock that is wrong cannot make it loop).
+  */
+  const [media, setMedia] = useState<{ url: string | null; birth: LinkBirth }>({ url: post.mediaUrl ?? null, birth: post.mediaBirth });
+  const box = useRef<HTMLDivElement>(null);
+  const lastRenew = useRef<number | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !media.url || typeof IntersectionObserver === "undefined") return;
+    let near = false;
+    let busy = false;
+    const renew = () => {
+      if (!near || busy || document.hidden || !mayAutoRefresh(media.birth, lastRenew.current)) return;
+      busy = true;
+      lastRenew.current = performance.now();
+      void refreshMedia(post.id).then((r) => {
+        busy = false;
+        if (r) setMedia(r);
+      });
+    };
+    const io = new IntersectionObserver(
+      ([e]) => {
+        near = !!e?.isIntersecting;
+        renew();
+      },
+      { rootMargin: "600px 0px" },
+    );
+    io.observe(el);
+    document.addEventListener("visibilitychange", renew);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", renew);
+    };
+  }, [media, post.id]);
   const item = useMemo<FeedItem | null>(
     () =>
       creator && post.mediaKind
@@ -783,7 +823,7 @@ function ExclusivePost({ post, creator, priority, onOpen }: { post: Shown; creat
             mediaKind: post.mediaKind,
             thumbnailUrl: post.previewUrl,
             sourceUrl: "",
-            mediaUrl: post.mediaUrl ?? null,
+            mediaUrl: media.url,
             streamUid: null,
             category: null,
             durationSec: null,
@@ -805,13 +845,17 @@ function ExclusivePost({ post, creator, priority, onOpen }: { post: Shown; creat
             mediaHeight: post.mediaHeight ?? undefined,
           } as FeedItem)
         : null,
-    [post, creator],
+    [post, creator, media.url],
   );
   const exclusive = useMemo(() => ({ viewerHandle: handle ?? null, onOpen: () => onOpen(post.id) }), [handle, onOpen, post.id]);
   const noop = useCallback(() => {}, []);
   const noopOpen = useCallback(() => onOpen(post.id), [onOpen, post.id]);
   if (!item) return null;
-  return <FeedPostCard item={item} exclusive={exclusive} onRemove={noop} onOpen={noopOpen} priority={priority} />;
+  return (
+    <div ref={box}>
+      <FeedPostCard item={item} exclusive={exclusive} onRemove={noop} onOpen={noopOpen} priority={priority} />
+    </div>
+  );
 }
 
 /**

@@ -154,8 +154,8 @@ describe("review fixes", () => {
   it("a clip still warming when it comes on screen claims the page's player", () => {
     expect(car).toMatch(/cancelWarm\(v\);\s*claimPlayback\(v\);/);
   });
-  it("both new full-screen overlays pause the video underneath while open", () => {
-    expect(readFileSync("features/feed/friends-prompt-sheet.tsx", "utf8")).toMatch(/useLayoutEffect\(\(\) => suspendPlayback\(\), \[\]\);/);
+  // (the Add friends sheet became a page in the feed's own flow the same day — nothing over the feed to pause it)
+  it("the blurred Reels overlay pauses the video underneath while open", () => {
     const reels = readFileSync("features/sub/locked-reels.tsx", "utf8");
     expect(reels).toMatch(/const release = suspendPlayback\(\);[\s\S]{0,80}setClipLayer\(null\);\s*release\(\);/);
   });

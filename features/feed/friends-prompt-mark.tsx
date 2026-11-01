@@ -6,17 +6,24 @@ import { useEffect, useRef, useState } from "react";
 import { mayShowFriendsPrompt, parseFriendsPrompt, recordFriendsPrompt } from "@/lib/social/friends-prompt-cadence";
 import type { PersonSuggestion } from "@/lib/social/people/engine";
 
-// the sheet and the friends deck are their own chunk, fetched only when the prompt is about to open
-const FriendsPromptSheet = dynamic(() => import("./friends-prompt-sheet").then((m) => m.FriendsPromptSheet), { ssr: false });
+// the page and the friends deck are their own chunk, fetched only as the reader nears it
+const FriendsPromptPage = dynamic(() => import("./friends-prompt-page").then((m) => m.FriendsPromptPage), { ssr: false });
 
 const KEY = "frenz-friends-prompt";
+/** How far below the screen the slot starts getting ready, so the page is in place before the reader arrives. */
+const READY_AHEAD = "0px 0px 1500px 0px";
 
 /*
-  The full-screen "Add friends" in the Feed (owner, 2026-11-01: it replaces the Discover card — "after a user scroll pass 5
-  feeds and shows only twice a day … cools down after 8 hours"). A 1 px mark sits after the 5th post; when it has gone
-  above the top of the screen the reader has scrolled past five posts. Only then, and only if the cadence allows
-  (lib/social/friends-prompt-cadence.ts), are suggestions asked for — one request, never on load or idle — and only a
-  non-empty answer opens the sheet and counts as one of the day's two.
+  The Feed's "Add friends" (owner, 2026-11-01): it replaces the Discover card, after the 5th post, at most twice a day and
+  8 hours apart (lib/social/friends-prompt-cadence.ts).
+
+  🔴 A PAGE IN THE FEED, NOT A POP-UP (owner, same day, after seeing the first version — a full-screen sheet with ✕ that
+  opened on its own: "too intrusive … it should show as a page or interstitial … like is a feed too, scrollable feed not a
+  card"). This slot sits after the 5th post. As it comes within READY_AHEAD of the screen, and only if the cadence allows,
+  the suggestions are asked for once; a non-empty answer renders the full-screen Add friends page HERE, in the feed's own
+  flow — the reader scrolls into it and on past it like any post. Nothing opens over the feed, nothing has to be closed.
+  If the reader has already scrolled past the slot by the time the answer arrives, it is not inserted (it would push the
+  page under their finger) and that time does not count.
 */
 export function FriendsPromptMark({ enabled }: { enabled: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -26,19 +33,20 @@ export function FriendsPromptMark({ enabled }: { enabled: boolean }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || !enabled || tried.current || typeof IntersectionObserver === "undefined") return;
-    const open = async () => {
+    const prepare = async () => {
       let state = null;
       try {
         state = parseFriendsPrompt(localStorage.getItem(KEY));
       } catch {
-        return; // storage blocked: no way to keep it to twice a day, so it does not open at all
+        return; // storage blocked: no way to keep it to twice a day, so it does not show at all
       }
       if (!mayShowFriendsPrompt(state, Date.now())) return;
-      void import("./friends-prompt-sheet");
+      void import("./friends-prompt-page");
       const res = await fetch("/api/people/suggestions?filter=all&limit=10").catch(() => null);
       const j = res?.ok ? ((await res.json().catch(() => null)) as { people?: PersonSuggestion[] } | null) : null;
       const found = j?.people ?? [];
-      if (!found.length) return;
+      // nothing to suggest, or the reader is already past this point: leave the feed as it is
+      if (!found.length || el.getBoundingClientRect().top < 0) return;
       try {
         localStorage.setItem(KEY, JSON.stringify(recordFriendsPrompt(state, Date.now())));
       } catch {
@@ -46,21 +54,18 @@ export function FriendsPromptMark({ enabled }: { enabled: boolean }) {
       }
       setPeople(found);
     };
-    const io = new IntersectionObserver(([e]) => {
-      // still below, or on screen: not yet scrolled past
-      if (!e || e.isIntersecting || e.boundingClientRect.top > 0 || tried.current) return;
-      tried.current = true;
-      io.disconnect();
-      void open();
-    });
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e?.isIntersecting || tried.current) return;
+        tried.current = true;
+        io.disconnect();
+        void prepare();
+      },
+      { rootMargin: READY_AHEAD },
+    );
     io.observe(el);
     return () => io.disconnect();
   }, [enabled]);
 
-  return (
-    <>
-      <div ref={ref} aria-hidden className="h-px" />
-      {people ? <FriendsPromptSheet people={people} onClose={() => setPeople(null)} /> : null}
-    </>
-  );
+  return <div ref={ref}>{people ? <FriendsPromptPage people={people} /> : null}</div>;
 }

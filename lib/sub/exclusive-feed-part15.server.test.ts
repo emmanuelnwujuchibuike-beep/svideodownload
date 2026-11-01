@@ -261,7 +261,12 @@ describe("refreshing an expired preview: access decided again, nothing leaks", (
     expect(out.previews[P.photo]).toMatch(/photo-thumb\.jpg/);
     expect(out.previews[P.videoThumb]).toMatch(/v-thumb\.jpg/);
     expect(out.previews[P.videoBare]).toBeNull();
-    expect(presign.mock.calls.map((c) => c[0])).not.toContain("sub/a/bare-orig.mp4");
+    // a tile's PREVIEW is never the original file…
+    expect(Object.values(out.previews).join(" ")).not.toMatch(/bare-orig\.mp4/);
+    // …but the card's own media link is renewed (2026-11-01): the same original the feed page already signs as
+    // mediaUrl for a viewer with access, on the same 15-minute life — so a cached card's video still plays
+    expect(out.media[P.videoBare]).toMatch(/bare-orig\.mp4/);
+    expect(out.mediaTtl).toBe(feed.MEDIA_TTL_SECONDS);
   });
 
   it("a post the viewer may NOT see — expired, blocked, suspended, archived, never subscribed — is absent and never signed", async () => {

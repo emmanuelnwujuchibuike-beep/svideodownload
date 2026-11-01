@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { VerifiedTick } from "@/components/badges/identity-badges";
-import { itemsLabel, membershipChip } from "@/features/sub/exclusive-labels";
+import { itemsLabel, lockedKindLabel, membershipChip, unlockLine } from "@/features/sub/exclusive-labels";
 import { firstPageIsReplay, type LinkBirth, mayAutoRefresh, refreshPreview } from "@/features/sub/feed-previews";
 import { cancelOpening, startOpening } from "@/features/sub/opened-cache";
 import { exQuiet } from "@/features/sub/ui";
@@ -434,7 +434,7 @@ export function ExclusiveFeed({ initial = null, guest = false }: { initial?: Exc
       ) : null}
 
 
-      {open ? <PrivateViewer postId={open} initial={null} isCreator={openIsMine} giftTo={openGiftTo} onClose={() => setOpen(null)} onDeleted={() => setOpen(null)} /> : null}
+      {open ? <PrivateViewer postId={open} initial={null} isCreator={openIsMine} giftTo={openGiftTo} onClose={() => setOpen(null)} onDeleted={(id) => { seen.current.delete(id); setPosts((cur) => cur.filter((p) => p.id !== id)); setOpen(null); }} onEdited={(id, caption) => setPosts((cur) => cur.map((p) => (p.id === id ? { ...p, caption } : p)))} /> : null}
       {reel && discover ? <LockedReels cards={lockedCards} creators={discover.creators} startId={reel} onClose={() => setReel(null)} /> : null}
       {ageGate ? (
         <AgeGateSheet
@@ -673,7 +673,7 @@ export function LockedPreviewCard({ card, creator, onOpen }: { card: Card; creat
   if (!creator) return null;
   const subscribe = () => checkout(creator.id);
   const total = creator.totalPosts ?? null;
-  const kindChip = card.hasVideo ? (card.items > 1 ? `Video · ${card.items} items` : "Video") : card.items > 1 ? `Photo set · ${card.items}` : "Photo";
+  const kindChip = lockedKindLabel(card);
   /*
     design/frenz-exclusive-feed.html (owner, 2026-10-31): edge to edge, the creator above, a square of the post's own
     BLURRED preview with the lock in the middle, the real price under it and a black Subscribe pill. The blur is still the
@@ -725,7 +725,7 @@ export function LockedPreviewCard({ card, creator, onOpen }: { card: Card; creat
             <Lock className="h-[26px] w-[26px]" strokeWidth={2.2} />
           </span>
           <span className="text-[21px] font-extrabold tracking-[-0.02em]">Subscribers only</span>
-          <span className="-mt-2 text-[14px] opacity-90">{total && total > 1 ? `Subscribe to unlock all ${total.toLocaleString()} posts` : "Subscribe to unlock it"}</span>
+          <span className="-mt-2 text-[14px] opacity-90">{unlockLine(total)}</span>
         </span>
       </div>
       {/* the creator's real price and period, and the existing checkout */}
@@ -798,7 +798,8 @@ function ExclusivePost({ post, creator, priority, onOpen }: { post: Shown; creat
             viewerLiked: !!post.viewerLiked,
             viewerSaved: false,
             isFollowing: true,
-            isOwner: false,
+            // the viewer's own post (lib/sub/feed.ts marks the creator self): their handle, not "Subscribed"
+            isOwner: !!creator.self,
             hasPoll: false,
             mediaWidth: post.mediaWidth ?? undefined,
             mediaHeight: post.mediaHeight ?? undefined,

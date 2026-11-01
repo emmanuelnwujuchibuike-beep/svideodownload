@@ -166,6 +166,29 @@ describe("the Exclusive feed: who sees what", () => {
     expect(fresh.ok && Object.keys(fresh.previews)).toEqual([P(70)]);
   });
 
+  // review 2026-11-01: a hidden account may still post (account-visibility.ts) — it is judged as "self", not "stranger"
+  it("a creator whose account is hidden still sees their own posts", async () => {
+    db.tables.creator_memberships = [];
+    db.tables.profiles!.find((p) => p.id === VIEWER)!.is_hidden = true;
+    db.tables.sub_posts!.push({ id: P(72), creator_id: VIEWER, caption: "mine", cover_url: null, status: "published", audience: "locked", created_at: ts(40) });
+    const out = await feed.exclusiveFeed(VIEWER);
+    expect(out.ok && out.posts.map((p) => p.id)).toEqual([P(72)]);
+    // a suspended one does not — suspension still takes everything
+    db.tables.profiles!.find((p) => p.id === VIEWER)!.is_suspended = true;
+    const gone = await feed.exclusiveFeed(VIEWER);
+    expect(gone.ok && gone.posts).toEqual([]);
+  });
+
+  // review 2026-11-01: the viewer's own posts have their own window, so a prolific creator never crowds out who they pay for
+  it("the viewer's own posts never push the subscribed creators' posts out of the feed", async () => {
+    for (let i = 0; i < 70; i++) db.tables.sub_posts!.push({ id: `30000000-0000-4000-8000-${String(i).padStart(12, "0")}`, creator_id: VIEWER, caption: `own ${i}`, cover_url: null, status: "published", audience: "locked", created_at: "2026-10-30T10:00:00.000000+00:00" });
+    const all = (await allPages()).flatMap((p) => (p.ok ? p.posts : []));
+    // every one of the subscribed creator's 30 published posts is still there…
+    expect(all.filter((p) => p.creatorId === C.active)).toHaveLength(30);
+    // …and the viewer's own come from a bounded window of 60
+    expect(all.filter((p) => p.creatorId === VIEWER)).toHaveLength(60);
+  });
+
   it("a viewer with no subscriptions gets an empty feed, not an error", async () => {
     db.tables.creator_memberships = [];
     const out = await feed.exclusiveFeed(VIEWER);

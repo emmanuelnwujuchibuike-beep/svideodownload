@@ -19,7 +19,8 @@ const rules = (src: string) => ({
   noSend: src.includes("{exclusive ? null : <ActionButton\n          icon={FrenzSendIcon as typeof Heart}"),
   noSave: src.includes(`{exclusive ? null : <ActionButton active={saved} onClick={() => react("save")}`),
   // the menu offers only Hide — no Share, Copy link, Download or Save to collection
-  menuOnlyHide: /\{exclusive \? \(\s*<MenuItem icon=\{EyeOff\} label="Hide this post"[\s\S]{0,120}\) : \(<>\s*<MenuItem icon=\{Share2\} label="Share"/.test(src),
+  // the exclusive menu is ONE item — Hide, or for the creator's own post (2026-11-01) Manage, which opens its viewer — never Share/Copy/Download
+  menuOnlyHide: /\{exclusive \? \(\s*item\.isOwner \? \([\s\S]{0,200}label="Manage post"[\s\S]{0,160}\) : \(\s*<MenuItem icon=\{EyeOff\} label="Hide this post"[\s\S]{0,160}\) : \(<>\s*<MenuItem icon=\{Share2\} label="Share"/.test(src),
   // the caption opens the private viewer, never a public post URL
   noPublicLink: /\{exclusive \? \(\s*<button type="button" onClick=\{\(\) => open\(item\)\}/.test(src),
   // no public view / watch counting for a private video

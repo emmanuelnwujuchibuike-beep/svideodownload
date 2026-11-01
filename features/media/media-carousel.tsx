@@ -405,10 +405,13 @@ function CarouselVideo({
         if (!entry) return;
         setOnScreen(entry.isIntersecting);
         if (entry.isIntersecting && !isSuspended()) {
-          // a warm-up still running would pause this clip on its first frame — it is the one on screen now
+          // a warm-up still running would pause this clip on its first frame — it is the one on screen now. It may
+          // already be playing from that warm-up (no second "play" event), so it claims the page's player here.
           cancelWarm(v);
+          claimPlayback(v);
           setStalled(v.readyState < 3);
-          v.play().catch(() => {});
+          // refused (Low Power Mode, data saver): not waiting on data — the poster stays, no spinner (review, 2026-11-01)
+          v.play().catch(() => setStalled(false));
         } else if (!isWarming(v)) v.pause();
       },
       { threshold: 0.55 },
@@ -445,7 +448,10 @@ function CarouselVideo({
         className="h-full w-full object-contain"
         // a warm-up is not the viewer watching: it must not pause the clip that is (lib/media/video-coordinator.ts)
         onPlay={(e) => isWarming(e.currentTarget) || claimPlayback(e.currentTarget)}
-        onPause={(e) => releasePlayback(e.currentTarget)}
+        onPause={(e) => {
+          releasePlayback(e.currentTarget);
+          setStalled(false);
+        }}
         onLoadedData={() => setHasFrame(true)}
         onWaiting={(e) => !e.currentTarget.paused && setStalled(true)}
         onPlaying={() => setStalled(false)}

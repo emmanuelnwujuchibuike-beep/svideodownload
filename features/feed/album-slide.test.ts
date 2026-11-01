@@ -130,12 +130,67 @@ describe("Feed: the album carousel warms its neighbours", () => {
     expect(car).toMatch(/snap-center snap-always/);
   });
   it("the slide coming on screen cancels its warm-up first, and a warm-up never takes the page's player", () => {
-    expect(car).toMatch(/cancelWarm\(v\);[\s\S]{0,80}v\.play\(\)/);
+    expect(car).toMatch(/cancelWarm\(v\);[\s\S]{0,400}v\.play\(\)/);
     expect(car).toMatch(/onPlay=\{\(e\) => isWarming\(e\.currentTarget\) \|\| claimPlayback\(e\.currentTarget\)\}/);
     expect(car).toMatch(/else if \(!isWarming\(v\)\) v\.pause\(\);/);
   });
   it("not ready on screen: the spinner, on black until there is a frame", () => {
     expect(car).toMatch(/onScreen && stalled \?/);
     expect(car).toMatch(/!hasFrame && "bg-black"/);
+  });
+});
+
+/*
+  The cloud review of cb7de93 (2026-11-01) — each fix held in place.
+*/
+describe("review fixes", () => {
+  const car = readFileSync("features/media/media-carousel.tsx", "utf8");
+  it("a refused play() leaves the poster — no endless spinner on black (Low Power Mode)", () => {
+    expect(car).toMatch(/v\.play\(\)\.catch\(\(\) => setStalled\(false\)\)/);
+    expect(car).toMatch(/releasePlayback\(e\.currentTarget\);\s*setStalled\(false\);/);
+    // teeth: the empty catch that shipped
+    expect(car).not.toMatch(/setStalled\(v\.readyState < 3\);\s*v\.play\(\)\.catch\(\(\) => \{\}\)/);
+  });
+  it("a clip still warming when it comes on screen claims the page's player", () => {
+    expect(car).toMatch(/cancelWarm\(v\);\s*claimPlayback\(v\);/);
+  });
+  it("both new full-screen overlays pause the video underneath while open", () => {
+    expect(readFileSync("features/feed/friends-prompt-sheet.tsx", "utf8")).toMatch(/useLayoutEffect\(\(\) => suspendPlayback\(\), \[\]\);/);
+    const reels = readFileSync("features/sub/locked-reels.tsx", "utf8");
+    expect(reels).toMatch(/const release = suspendPlayback\(\);[\s\S]{0,80}setClipLayer\(null\);\s*release\(\);/);
+  });
+  it("the viewer's own exclusive post: deleting or editing it updates the feed; its card is the creator's, not 'Subscribed'", () => {
+    const ex = readFileSync("features/sub/exclusive-feed.tsx", "utf8");
+    expect(ex).toMatch(/onDeleted=\{\(id\) => \{ seen\.current\.delete\(id\); setPosts\(\(cur\) => cur\.filter\(\(p\) => p\.id !== id\)\);/);
+    expect(ex).toMatch(/onEdited=\{\(id, caption\) => setPosts/);
+    expect(ex).toMatch(/isOwner: !!creator\.self,/);
+    const card = readFileSync("features/feed/feed-post-card.tsx", "utf8");
+    expect(card).toMatch(/\{exclusive && !item\.isOwner \? \(\s*<span[^>]*>Subscribed<\/span>/);
+    expect(card).toMatch(/label="Manage post" onClick=\{\(\) => \{ setMenuOpen\(false\); exclusive\.onOpen\(\); \}\}/);
+  });
+  it("one copy of a locked post's labels, used by the feed card and its Reels view", () => {
+    for (const f of ["features/sub/exclusive-feed.tsx", "features/sub/locked-reels.tsx"]) {
+      const src = readFileSync(f, "utf8");
+      expect(src, f).toMatch(/lockedKindLabel\(card\)/);
+      expect(src, f).toMatch(/\{unlockLine\(total\)\}/);
+      expect(src, f).not.toMatch(/`Photo set · \$\{card\.items\}`/);
+    }
+  });
+  it("no spark render branch is left in the feed stream", () => {
+    const feed = readFileSync("features/feed/smart-feed.tsx", "utf8");
+    expect(feed).not.toMatch(/<SparkCard card=\{slot\.card\} \/>/);
+  });
+});
+
+describe("locked post labels", () => {
+  it("say what the post holds, and what subscribing unlocks", async () => {
+    const { lockedKindLabel, unlockLine } = await import("@/features/sub/exclusive-labels");
+    expect(lockedKindLabel({ hasVideo: true, items: 1 })).toBe("Video");
+    expect(lockedKindLabel({ hasVideo: true, items: 3 })).toBe("Video · 3 items");
+    expect(lockedKindLabel({ hasVideo: false, items: 4 })).toBe("Photo set · 4");
+    expect(lockedKindLabel({ hasVideo: false, items: 1 })).toBe("Photo");
+    expect(unlockLine(1200)).toBe("Subscribe to unlock all 1,200 posts");
+    expect(unlockLine(1)).toBe("Subscribe to unlock it");
+    expect(unlockLine(null)).toBe("Subscribe to unlock it");
   });
 });

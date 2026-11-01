@@ -732,7 +732,7 @@ function FeedPostCardImpl({
             {item.publisher.isVerified ? <VerifiedBadge size={15} /> : null}
             <span className="shrink-0 text-[13px] text-frenz-muted">· {timeAgo(item.createdAt)}</span>
           </div>
-          {exclusive ? (
+          {exclusive && !item.isOwner ? (
             <span className="self-start rounded-full bg-frenz-violet/10 px-2 py-px text-[11px] font-bold text-frenz-violet">Subscribed</span>
           ) : item.isOwner ? (
             <span className="truncate text-xs text-frenz-muted">@{item.publisher.handle}</span>
@@ -769,7 +769,12 @@ function FeedPostCardImpl({
                       className="absolute right-0 z-50 mt-1 w-48 overflow-hidden rounded-xl border border-border/70 bg-card py-1 shadow-elevated"
                     >
                       {exclusive ? (
-                        <MenuItem icon={EyeOff} label="Hide this post" onClick={() => { setMenuOpen(false); onRemove(item.id); }} />
+                        item.isOwner ? (
+                          // the creator's own exclusive post: edit and delete live in its viewer (PrivateViewer, creator controls)
+                          <MenuItem icon={Pencil} label="Manage post" onClick={() => { setMenuOpen(false); exclusive.onOpen(); }} />
+                        ) : (
+                          <MenuItem icon={EyeOff} label="Hide this post" onClick={() => { setMenuOpen(false); onRemove(item.id); }} />
+                        )
                       ) : (<>
                       <MenuItem icon={Share2} label="Share" onClick={() => { setMenuOpen(false); setShareReady(true); setShareOpen(true); }} />
                       <MenuItem icon={LinkIcon} label="Copy link" onClick={copyLink} />

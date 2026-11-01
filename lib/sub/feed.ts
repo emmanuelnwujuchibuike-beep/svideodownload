@@ -67,6 +67,8 @@ const MISSING = (m: string) => /schema cache|does not exist|column/i.test(m);
 export const FEED_PAGE = 12;
 /** how many of the newest subscribed posts one visit's order is made from (lib/sub/feed-order.ts) — far beyond any scroll */
 const FEED_CANDIDATES = 400;
+/** The viewer's own posts are read apart, under their own bound, so they never take the subscribed creators' window. */
+const OWN_CANDIDATES = 60;
 /** at most this many subscribed creators feed one page (an `in (…)` list must fit in a request URL) */
 export const FEED_MAX_CREATORS = 150;
 /*
@@ -213,13 +215,14 @@ function previewKey(first: Row | null): string | null {
   return (first?.thumb_key as string | null | undefined) || (first?.media_kind === "image" ? (first.object_key as string) : null);
 }
 
-async function creatorsById(ids: string[]): Promise<Map<string, FeedCreator>> {
+/** `selfId`: the viewer's own row is judged as "self" — a hidden account (which may still post) still sees its own posts. */
+async function creatorsById(ids: string[], selfId?: string): Promise<Map<string, FeedCreator>> {
   const out = new Map<string, FeedCreator>();
   if (!ids.length) return out;
   const { data } = await createAdminClient().from("profiles").select("id, handle, display_name, avatar_url, is_verified, is_suspended, is_hidden").in("id", ids);
   for (const p of (data ?? []) as Row[]) {
     // a suspended or hidden account's exclusive posts leave the feed with the account
-    if (!p.handle || !isAccountVisibleTo(flagsOf(p), "stranger")) continue;
+    if (!p.handle || !isAccountVisibleTo(flagsOf(p), p.id === selfId ? "self" : "stranger")) continue;
     out.set(p.id as string, { id: p.id as string, handle: p.handle as string, name: ((p.display_name as string | null) || `@${p.handle as string}`).slice(0, 60), avatarUrl: (p.avatar_url as string | null) ?? null, verified: !!p.is_verified });
   }
   return out;
@@ -267,7 +270,7 @@ export async function exclusiveFeed(viewerId: string, cursor?: string | null, vi
     in exclusive feed … they should see theirs"). readAccess keeps the viewer out of subs.ids (that list is "creators I pay"),
     so the viewer is added here, for the post read only — marked self, so the "Your subscriptions" row and count skip them.
   */
-  const creators = await creatorsById([...subs.ids, viewerId]);
+  const creators = await creatorsById([...subs.ids, viewerId], viewerId);
   for (const [id, cr] of creators) {
     if (id === viewerId) cr.self = true;
     else cr.accessUntil = subs.until.get(id) ?? null;
@@ -280,17 +283,30 @@ export async function exclusiveFeed(viewerId: string, cursor?: string | null, vi
   let next: string | null = null;
   if (allowed.length) {
     // newest schema first: Mature (0261) + audience (0248), then audience only, then neither
-    const read = (level: number) => {
+    /*
+      Two reads, one per window (review, 2026-11-01): the creators the viewer pays for keep their newest FEED_CANDIDATES,
+      and the viewer's own posts come from a separate, smaller window — a prolific creator's own posts can no longer
+      push their subscriptions out of the feed.
+    */
+    const subscribedIds = allowed.filter((id) => id !== viewerId);
+    const ownIds = creators.has(viewerId) ? [viewerId] : [];
+    type Read = { data: unknown[] | null; error: { message: string } | null };
+    const readOf = async (level: number, ids: string[], limit: number): Promise<Read> => {
+      if (!ids.length) return { data: [], error: null };
       const extra = ["mature, audience", "audience", ""][level]!;
-      return db
+      return (await db
         .from("sub_posts")
         .select(`id, creator_id, caption, created_at${extra ? `, ${extra}` : ""}`)
-        .in("creator_id", allowed)
+        .in("creator_id", ids)
         .eq("status", "published")
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
-        // the newest FEED_CANDIDATES, ordered here (new first, then the visit's shuffle) and paged by offset
-        .limit(FEED_CANDIDATES);
+        // the newest of each window, ordered here (new first, then the visit's shuffle) and paged by offset
+        .limit(limit)) as unknown as Read;
+    };
+    const read = async (level: number): Promise<Read> => {
+      const [paid, own] = await Promise.all([readOf(level, subscribedIds, FEED_CANDIDATES), readOf(level, ownIds, OWN_CANDIDATES)]);
+      return { data: [...(paid.data ?? []), ...(own.data ?? [])], error: paid.error ?? own.error };
     };
     let res = await read(0);
     if (res.error && MISSING(res.error.message)) res = await read(1);
@@ -389,7 +405,7 @@ export async function feedPreviews(viewerId: string, ids: unknown): Promise<({ o
   const answer = { ok: true as const, previews, issuedAt, previewTtl: SIGNED_TTL_SECONDS };
   const subs = await readAccess(viewerId);
   // the viewer's own posts are on their feed (exclusiveFeed), so their tiles are re-signed too
-  const allowed = [...(await creatorsById([...subs.ids, viewerId])).keys()];
+  const allowed = [...(await creatorsById([...subs.ids, viewerId], viewerId)).keys()];
   if (!allowed.length || !hasPrivateR2) return answer;
   const wanted = [...new Set(ids as string[])];
   const pick = (cols: string) => createAdminClient().from("sub_posts").select(cols).in("id", wanted).in("creator_id", allowed).eq("status", "published");

@@ -7,8 +7,10 @@ import { createPortal } from "react-dom";
 
 import { VerifiedTick } from "@/components/badges/identity-badges";
 import { setClipLayer } from "@/features/sub/blurred-clip";
+import { suspendPlayback } from "@/lib/media/video-coordinator";
 import { BlurredSlides } from "@/features/sub/blurred-slides";
 import type { Card, DiscoverCreator } from "@/features/sub/exclusive-feed";
+import { lockedKindLabel, unlockLine } from "@/features/sub/exclusive-labels";
 import { useSubscribeCheckout } from "@/features/sub/subscribe-checkout";
 import { usd } from "@/lib/creator/membership/engine";
 import { profilePath } from "@/lib/social/profile-url";
@@ -40,7 +42,12 @@ export function LockedReels({ cards, creators, startId, onClose }: { cards: Card
     const el = scroller.current;
     if (el) el.scrollTop = start * el.clientHeight;
     setClipLayer(root.current);
-    return () => setClipLayer(null);
+    // a subscribed post's video in the feed underneath pauses too (it is not a blurred clip, so the layer alone misses it)
+    const release = suspendPlayback();
+    return () => {
+      setClipLayer(null);
+      release();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on open
   }, []);
 
@@ -87,7 +94,7 @@ export function LockedReels({ cards, creators, startId, onClose }: { cards: Card
 function LockedPage({ card, creator, near }: { card: Card; creator: DiscoverCreator; near: boolean }) {
   const { state, subscribe } = useSubscribeCheckout();
   const total = creator.totalPosts ?? null;
-  const kind = card.hasVideo ? (card.items > 1 ? `Video · ${card.items} items` : "Video") : card.items > 1 ? `Photo set · ${card.items}` : "Photo";
+  const kind = lockedKindLabel(card);
   return (
     <section aria-label={`${creator.name}, locked ${kind.toLowerCase()}`} className="relative h-full w-full snap-start snap-always overflow-hidden bg-[#1A1430]">
       {near ? <BlurredSlides slides={card.slides} cover={card.coverUrl} fallbackStill={card.blurUrl} fallbackClip={card.blurVideoUrl} level={card.blurLevel} /> : null}
@@ -102,7 +109,7 @@ function LockedPage({ card, creator, near }: { card: Card; creator: DiscoverCrea
           <Lock className="h-[26px] w-[26px]" strokeWidth={2.2} />
         </span>
         <span className="text-[21px] font-extrabold tracking-[-0.02em]">Subscribers only</span>
-        <span className="-mt-2 text-[14px] opacity-90">{total && total > 1 ? `Subscribe to unlock all ${total.toLocaleString()} posts` : "Subscribe to unlock it"}</span>
+        <span className="-mt-2 text-[14px] opacity-90">{unlockLine(total)}</span>
       </span>
       {/* the creator, their real price and the card's own checkout, over the foot like a reel's caption */}
       <div className="absolute inset-x-0 bottom-0 px-4 pb-8">

@@ -201,7 +201,7 @@ describe("6 · locked Exclusive clips: a few at a time", () => {
     expect(clip).toMatch(/const allowed = \(\) => !layer \|\| layer\.contains\(v\);/);
     expect(clip).toMatch(/layerWatchers\.delete\(onLayer\)/);
     const reels = read("features/sub/locked-reels.tsx");
-    expect(reels).toMatch(/setClipLayer\(root\.current\);\s*return \(\) => setClipLayer\(null\);/);
+    expect(reels).toMatch(/setClipLayer\(root\.current\);[\s\S]{0,200}return \(\) => \{\s*setClipLayer\(null\);/);
     // only the pages near the one on screen mount their media
     expect(reels).toMatch(/near=\{Math\.abs\(i - at\) <= NEAR\}/);
     expect(reels).toMatch(/\{near \? <BlurredSlides/);

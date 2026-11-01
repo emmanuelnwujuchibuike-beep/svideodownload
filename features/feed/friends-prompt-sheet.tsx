@@ -1,13 +1,14 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { PendingLink } from "@/features/frenz-ui/pending";
 import { SearchIcon } from "@/features/frenz-ui/icons";
 import { SuggestionDeck } from "@/features/friends/suggestion-deck";
 import { haptic } from "@/lib/motion/haptics";
+import { suspendPlayback } from "@/lib/media/video-coordinator";
 import type { PersonSuggestion } from "@/lib/social/people/engine";
 
 /** A pull this far down (px), or a flick this fast (px/ms), closes the sheet. */
@@ -27,6 +28,8 @@ export function FriendsPromptSheet({ people, onClose }: { people: PersonSuggesti
   const scroller = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
   const closing = useRef(false);
+  // the feed video under this opaque sheet pauses, and stays paused while it is open (post-viewer.tsx's rule)
+  useLayoutEffect(() => suspendPlayback(), []);
 
   const close = () => {
     if (closing.current) return;

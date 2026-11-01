@@ -1207,10 +1207,9 @@ export function SmartFeed({
                 apart evenly is gone — a `FeedPostCard` now supplies its own
                 separation (a hairline `border-b`, see that component), so
                 posts sit flush against each other with no visible gap, the
-                border itself reading as the seam. `SparkCard` is deliberately
-                NOT a timeline post — a distinct, gradient-tinted discovery
-                card woven between posts on purpose — so it keeps its own
-                vertical margin to stay visually set apart, same as before.
+                border itself reading as the seam. (Spark discovery cards no
+                longer sit between posts — 2026-11-01, replaced by the
+                full-screen Add friends after the 5th post, FriendsPromptMark.)
               */
               <div>
                 <AnimatePresence initial={false}>
@@ -1253,11 +1252,7 @@ export function SmartFeed({
                         until the reader is within ~600px; see feed-ad-slot.tsx.
                       */
                       <FeedAdSlot key={`ad-${slot.anchorId}`} slotId={slot.slotId} />
-                    ) : (
-                      <div key={slot.card.id} className="my-4 first:mt-0">
-                        <SparkCard card={slot.card} />
-                      </div>
-                    ),
+                    ) : null /* no spark slots between posts since 2026-11-01 — the Spark deck is only the empty feed's (ZeroEmptyFeed) */,
                   )}
                 </AnimatePresence>
               </div>

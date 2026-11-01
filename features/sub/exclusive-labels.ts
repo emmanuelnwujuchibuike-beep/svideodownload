@@ -38,3 +38,14 @@ export function membershipChip(accessUntil: string | null | undefined, now = Dat
 export function priceLine(c: { totalCents: number; periodDays: number }): string {
   return `${usd(c.totalCents)} for ${c.periodDays} days`;
 }
+
+/** A locked post's chip — "Video", "Video · 3 items", "Photo set · 4", "Photo". One copy for the feed card and its Reels view. */
+export function lockedKindLabel(card: { hasVideo: boolean; items: number }): string {
+  if (card.hasVideo) return card.items > 1 ? `Video · ${card.items} items` : "Video";
+  return card.items > 1 ? `Photo set · ${card.items}` : "Photo";
+}
+
+/** The line under a locked post's lock, from the creator's real post count. */
+export function unlockLine(total: number | null | undefined): string {
+  return total && total > 1 ? `Subscribe to unlock all ${total.toLocaleString()} posts` : "Subscribe to unlock it";
+}

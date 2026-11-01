@@ -112,7 +112,7 @@ describe("the middleware wiring", () => {
   const mw = readFileSync(join(ROOT, "middleware.ts"), "utf8");
   it("decides before the prefetch shortcut and the auth path; redirects are permanent (308)", () => {
     expect(mw.indexOf("profileRoute(")).toBeLessThan(mw.indexOf('next-router-prefetch'));
-    expect(mw).toContain("return NextResponse.redirect(new URL(profile.to, request.url), 308);");
+    expect(mw).toContain("return redirect(new URL(profile.to, request.url), 308);");
   });
   it("every pass-through carries the rewrite (no bare NextResponse.next({ request }) left)", () => {
     expect(mw).not.toContain("NextResponse.next({ request })");

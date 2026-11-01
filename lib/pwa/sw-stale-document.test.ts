@@ -278,3 +278,37 @@ describe("networkFirst — a hung request never holds a navigation forever", () 
     expect(h.fetchCalls).toHaveLength(1);
   });
 });
+
+describe("🔴 a navigation is never answered with an RSC payload (owner, 2026-11-01: the raw `1:\"$Sreact.fragment\"` page)", () => {
+  const flight = (): ResponseLike => {
+    const res: ResponseLike = { ok: true, status: 200, type: "basic", body: '1:"$Sreact.fragment"', headers: { get: (k) => (k.toLowerCase() === "content-type" ? "text/x-component" : k.toLowerCase() === "date" ? new Date().toUTCString() : null) }, clone: () => ({ ...res }) };
+    return res;
+  };
+
+  it("a payload answered for a page load is replaced by the document, fetched with cache: reload", async () => {
+    const h = loadStrategies((req) => (req.cache === "reload" ? doc("<!DOCTYPE html>", 0) : flight()));
+    const res = await h.networkFirst(navigation(), { cacheName: "pages", offlineFallback: () => doc("offline", 0) });
+    expect(res.body).toBe("<!DOCTYPE html>");
+    expect(h.fetchCalls[1]!.cache).toBe("reload");
+    expect(h.fetchCalls[1]!.mode).not.toBe("navigate");
+  });
+
+  it("the same when it arrived through navigation preload", async () => {
+    const h = loadStrategies(() => doc("<!DOCTYPE html>", 0));
+    const res = await h.networkFirst(navigation(), { cacheName: "pages", preload: Promise.resolve(flight()), offlineFallback: () => doc("offline", 0) });
+    expect(res.body).toBe("<!DOCTYPE html>");
+  });
+
+  it("a payload is never written to the page cache, nor served from it offline", async () => {
+    const h = loadStrategies(() => flight());
+    await h.networkFirst(navigation(), { cacheName: "pages", offlineFallback: () => doc("offline", 0) });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(h.store.has(`${ORIGIN}/`)).toBe(false);
+    const off = loadStrategies(() => {
+      throw new TypeError("Load failed");
+    });
+    off.store.set(`${ORIGIN}/`, flight());
+    const res = await off.networkFirst(navigation(), { cacheName: "pages", offlineFallback: () => doc("offline", 0) });
+    expect(res.body).toBe("offline");
+  });
+});

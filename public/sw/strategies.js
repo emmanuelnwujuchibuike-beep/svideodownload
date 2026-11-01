@@ -208,6 +208,18 @@ SWX.staleWhileRevalidate = async function staleWhileRevalidate(request, cacheNam
 */
 const STALE_DOCUMENT_MS = 5 * 60 * 1000;
 
+/*
+  🔴 (owner, 2026-11-01, v31 kept — see sw.js): the page opened as raw text — `1:"$Sreact.fragment"`, `:HL[...]`. That is Next's RSC
+  payload (Content-Type text/x-component) answered for a DOCUMENT: a cache that ignores `Vary: rsc` had filed the payload
+  under the page's own address (lib/http/rsc-redirect.ts has the chain, and the middleware fix that stops new ones). A
+  navigation is never answered with one: it is re-fetched from the network with cache "reload", and a payload is never
+  written to, or served from, the page cache.
+*/
+function isFlightPayload(res) {
+  return !!res && String((res.headers && res.headers.get("content-type")) || "").toLowerCase().includes("text/x-component");
+}
+SWX.isFlightPayload = isFlightPayload;
+
 function documentLooksStale(res) {
   if (!res || !res.ok) return false;
   const stamped = Date.parse(res.headers.get("date") || "");
@@ -263,6 +275,14 @@ async function fetchDocument(request, preload, preloadWaitMs = PRELOAD_WAIT_MS) 
       res = await fetch(revalidatingRequest(request));
     } else {
       throw err;
+    }
+  }
+  if (request.mode === "navigate" && isFlightPayload(res)) {
+    try {
+      const fresh = await fetch(new Request(request.url, { method: "GET", cache: "reload", credentials: "same-origin", redirect: "follow", headers: { Accept: "text/html,application/xhtml+xml" } }));
+      if (fresh && fresh.ok && !isFlightPayload(fresh)) return fresh;
+    } catch {
+      // fall through: the stale check and the caller handle what we have
     }
   }
   if (request.mode === "navigate" && documentLooksStale(res)) {
@@ -408,10 +428,10 @@ SWX.networkFirst = async function networkFirst(request, { cacheName, preload, of
       its headers arrive, and the clone fills the cache in the background at its
       own pace. `safePut` already swallows its own failures.
     */
-    if (cacheName && res.ok) void SWX.safePut(cacheName, request, res.clone());
+    if (cacheName && res.ok && !isFlightPayload(res)) void SWX.safePut(cacheName, request, res.clone());
     return res;
   } catch {
     const cached = await caches.match(request);
-    return cached || offlineFallback();
+    return cached && !isFlightPayload(cached) ? cached : offlineFallback();
   }
 };

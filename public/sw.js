@@ -24,6 +24,10 @@
  * versioned ?v= launch images). A new worker's install re-fetches it into PAGE_CACHE (lifecycle.js, cache: no-store),
  * so installed apps get it on the update this line triggers — without renaming any cache.
  *
+ * rev 2026-11-01 b (v31 kept, same reason): strategies.js never answers a navigation with an RSC payload
+ * (text/x-component — the raw `1:"$Sreact.fragment"` page the owner saw), re-fetching the document instead, and never
+ * writes or serves one from the page cache. Behaviour only added; no cache renamed.
+ *
  *   config.js          cache names, versioning, limits, allowlists
  *   log.js              dev-only diagnostics
  *   cache-utils.js       trim / quota-safe write / cacheable-response checks

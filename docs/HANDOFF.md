@@ -6,6 +6,30 @@ governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
 ## 0 · Latest delta (2026-11-01 — uncommitted: the pre-commit build was stopped for low memory; build, budget-test, commit, then push only when the owner says)
 
+- **"The site opened as raw code" (owner screenshot 2026-11-01: `1:"$Sreact.fragment"`, `:HL[...]`):** that is Next's
+  RSC payload (`text/x-component`) shown as the page. Measured: Cloudflare caches pages by URL and ignores
+  `Vary: rsc`; when our middleware redirected an RSC fetch (guest /downloads → /, app pages → /login, /u/x → /x) the
+  browser followed it WITH `RSC: 1` but WITHOUT `_rsc`, i.e. it fetched the payload at the bare page address; and the
+  sign-in `next` copied `_rsc` into real page URLs. Fixed in `lib/http/rsc-redirect.ts` + `middleware.ts` (every
+  redirect keeps `_rsc`, a bare RSC request is re-keyed before render, both `private, no-store`, `next` never carries
+  `_rsc`) and in the worker (`public/sw/strategies.js`: a navigation answered with `text/x-component` is re-fetched,
+  never cached; v31 kept, rev line in sw.js). **Owner (Cloudflare):** add a Cache Rule "Bypass cache" when
+  `any(http.request.headers["rsc"][*] == "1")` or the query contains `_rsc`, and set Browser Cache TTL → "Respect
+  Existing Headers" — then no cache in front of the site can file a payload as a page.
+- **Exclusive affiliate programme (migrations 0317 → 0318, apply by hand AFTER 0316):** owner spec + decisions D1–D7 (2026-11-01). Separate from the AI affiliate programme (nothing in it
+  changed). Members apply at `/exclusive/affiliate` (anyone; Account → Affiliate programme); an admin approves in
+  Admin → Monetization → **Exclusive affiliates**, which issues a permanent code: `/x/<code>` (own Exclusive) and
+  `/x/<code>/<handle>` (creators who switched "Let affiliates promote your Exclusive" on). Last click wins for 30 days
+  until the first paid purchase, then the (subscriber, creator) pair is the affiliate's for good. A trigger on
+  `sub_purchases` writes ONE pending commission per eligible purchase (10% of price_cents by default, first purchase
+  only, a bundle = one purchase) in the payment's transaction and never fails it; refunds / disputes / reversals
+  reverse it (debt if already withdrawn), a won dispute restores it. After 14 days the 10-minute reconcile pays it
+  into the affiliate's **SUB balance** (ledger kinds `affiliate_commission` / `affiliate_reversal`; `lifetime_cents`
+  untouched) — withdrawn from `/exclusive/earnings` with the existing fees, creator or not. Every setting is in the
+  admin panel (saved through the audited money-settings path). Before 0317/0318 run, the pages say the programme
+  "arrives with the next update" and checkout is unaffected. Proof: `supabase/tests/0318_exclusive_affiliate.pglite.mjs`
+  (117 checks, 9 mutants), `supabase/tests/xaff_concurrency.pg.mjs` (real Postgres, 2 mutants),
+  `lib/exclusive-affiliate/*.test.ts`. Full write-up: `docs/SUB_MONETIZATION.md` → "Exclusive affiliate programme".
 - **Exclusive earnings held 24 WORKING hours (migration 0316, apply by hand):** a new payment clears Mon–Fri, Lagos
   time (Fri 15:00 → Mon 15:00); Admin → Exclusive "Hold before withdrawable (working hours)", default 24, 0 = at once.
   Amounts unchanged. Until 0316 runs, payments stay withdrawable at once. Harness: `supabase/tests/0316_sub_working_hours.pglite.mjs`.

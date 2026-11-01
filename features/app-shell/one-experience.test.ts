@@ -39,7 +39,7 @@ describe("one experience", () => {
     for (const f of ["features/app-shell/use-app-mode.ts", "features/app-shell/app-mode-switcher.tsx", "features/app-shell/switch-mode-prompt.tsx", "lib/app-mode.ts"]) expect(existsSync(join(process.cwd(), f)), f).toBe(false);
     const mw = code("middleware.ts");
     expect(mw).not.toContain("frenz_mode");
-    expect(mw).toContain('const toHome = () => NextResponse.redirect(new URL("/downloads", request.url));');
+    expect(mw).toContain('const toHome = () => redirect(new URL("/downloads", request.url));');
     expect(code("public/launch.html")).not.toContain("frenz_mode=");
     expect(code("features/app-shell/app-topbar.tsx")).not.toContain('mode !== "downloader"');
   });

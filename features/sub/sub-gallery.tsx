@@ -993,7 +993,12 @@ function RovingWatermark({ creatorHandle }: { creatorHandle: string }) {
   const cls = cn(
     "absolute z-[2] select-none whitespace-nowrap rounded-full bg-black/30 px-2.5 py-1 text-[12px] font-semibold text-white/75 [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]",
     corner.startsWith("top") ? "top-16" : "bottom-28",
-    corner.endsWith("left") ? "left-3" : "right-3",
+    /*
+      Right-hand corners stand LEFT of the like / comment rail (owner, 2026-11-01: the mark "is hiding under the comment"
+      when it moves to the engagement tray). The rail is `right-3` + 48 px discs from bottom-28 up, under z-[4]; at
+      right-3 the mark sat in that same box. 4.5rem = the rail's 3.75rem + a 0.75rem gap.
+    */
+    corner.endsWith("left") ? "left-3" : "right-[4.5rem]",
   );
   return (
     <a href={profilePath(creatorHandle)} aria-label={`Open @${creatorHandle}'s profile`} className={cls}>

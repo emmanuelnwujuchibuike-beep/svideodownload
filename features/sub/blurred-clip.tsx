@@ -52,12 +52,25 @@ function claim(v: HTMLVideoElement, retry: () => void): boolean {
 function release(v: HTMLVideoElement) {
   waiting.delete(v);
   if (!playing.delete(v)) return;
-  // hand the freed slot to a clip still waiting on screen
-  const next = waiting.entries().next().value as [HTMLVideoElement, () => void] | undefined;
-  if (next) {
-    waiting.delete(next[0]);
-    next[1]();
+  // hand the freed slot to a clip still waiting on screen — the first that may take it (one under a viewer may not)
+  for (const [w, retry] of waiting) {
+    waiting.delete(w);
+    retry();
+    if (playing.has(w)) break;
   }
+}
+
+/*
+  🔴 A FULL-SCREEN VIEWER OWNS THE SLOTS (owner, 2026-11-01: a blurred post opens "in reels … scrollable like normal
+  reels"). The feed's clips under a full-screen viewer still intersect the viewport, so they kept playing and kept the
+  MAX_PLAYING slots — decoding unseen, and the viewer's own clip held on its first frame. While a layer is set, only the
+  clips inside it may play; the rest pause and give their slots back, and take them again when the layer is cleared.
+*/
+let layer: Element | null = null;
+const layerWatchers = new Set<() => void>();
+export function setClipLayer(el: Element | null) {
+  layer = el;
+  for (const w of layerWatchers) w();
 }
 
 export function BlurredClip({ src, poster, level, className }: { src: string; poster?: string | null; level?: unknown; className?: string }) {
@@ -72,9 +85,16 @@ export function BlurredClip({ src, poster, level, className }: { src: string; po
     v.setAttribute("webkit-playsinline", "");
 
     let inView = typeof IntersectionObserver === "undefined";
+    const allowed = () => !layer || layer.contains(v);
     const tryPlay = () => {
-      if (inView && v.paused && claim(v, tryPlay)) void v.play().catch(() => {});
+      if (inView && allowed() && v.paused && claim(v, tryPlay)) void v.play().catch(() => {});
     };
+    const onLayer = () => {
+      if (allowed()) return tryPlay();
+      v.pause();
+      release(v);
+    };
+    layerWatchers.add(onLayer);
     v.addEventListener("loadeddata", tryPlay);
     v.addEventListener("canplay", tryPlay);
     // autoplay refused (Low Power Mode, a data saver): the next touch on the page is a gesture, and play() is allowed
@@ -99,6 +119,7 @@ export function BlurredClip({ src, poster, level, className }: { src: string; po
     }
     return () => {
       io?.disconnect();
+      layerWatchers.delete(onLayer);
       v.removeEventListener("loadeddata", tryPlay);
       v.removeEventListener("canplay", tryPlay);
       document.removeEventListener("pointerdown", tryPlay);

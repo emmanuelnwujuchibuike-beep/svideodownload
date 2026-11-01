@@ -69,6 +69,8 @@ const NEUTRAL: LivingPalette = { accent: null, luminance: 0.35 };
 const SAMPLES = 4;
 /** Gap between samples, ms. Spread across the opening seconds of the clip. */
 const SAMPLE_EVERY_MS = 700;
+/** Waits for a first frame before giving up on a tint (a stalled clip): ~14 s at SAMPLE_EVERY_MS. */
+const MAX_NOT_READY = 20;
 /** Square edge of the sampling canvas. 16×16 = 256 pixels to average. */
 const N = 16;
 
@@ -113,20 +115,27 @@ export function useLivingInterface(
     }
 
     let taken = 0;
+    let notReady = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
+    // overheating audit (2026-11-01): a hidden tab used to re-check every 700 ms for as long as it stayed hidden
+    const onVisible = () => {
+      if (document.hidden) return;
+      document.removeEventListener("visibilitychange", onVisible);
+      sample();
+    };
 
     const sample = () => {
       if (cancelled) return;
-      // Never sample a hidden tab: the frame is stale and the work is pure waste.
+      // Never sample a hidden tab: the frame is stale and the work is pure waste. Wait for it to come back.
       if (document.hidden) {
-        timer = setTimeout(sample, SAMPLE_EVERY_MS);
+        document.addEventListener("visibilitychange", onVisible);
         return;
       }
       try {
-        // `readyState < 2` means there is no current frame to draw yet.
+        // `readyState < 2` means there is no current frame to draw yet — bounded, so a stalled clip stops asking.
         if (video.readyState < 2 || video.videoWidth === 0) {
-          timer = setTimeout(sample, SAMPLE_EVERY_MS);
+          if (++notReady < MAX_NOT_READY) timer = setTimeout(sample, SAMPLE_EVERY_MS);
           return;
         }
         if (!canvas.current) {
@@ -217,6 +226,7 @@ export function useLivingInterface(
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [video, active, enabled]);
 

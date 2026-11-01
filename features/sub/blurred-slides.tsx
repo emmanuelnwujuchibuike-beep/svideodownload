@@ -55,7 +55,6 @@ export function BlurredSlides({ slides, cover, fallbackStill, fallbackClip, leve
     // flush on the first slide, whatever a previous layout or restore left behind
     el.scrollLeft = 0;
     if (count < 2) return;
-    let visible = false;
     let holding = false;
     let last = Date.now();
     let gliding = false;
@@ -82,18 +81,39 @@ export function BlurredSlides({ slides, cover, fallbackStill, fallbackClip, leve
         el.style.scrollSnapType = "";
       }, GLIDE_SETTLE_MS);
     };
+    /*
+      The clock runs only while the album is on screen (overheating audit, 2026-11-01): it was a 250 ms timer per album
+      for as long as the card was mounted — a feed of locked albums woke the phone four times a second per card, off
+      screen included.
+    */
+    let tick = 0;
+    const step = () => {
+      if (holding || document.hidden || gliding || Date.now() - last < SLIDE_MS) return;
+      const w = el.clientWidth;
+      if (!w) return;
+      glide(((Math.round(el.scrollLeft / w) + 1) % count) * w);
+      last = Date.now();
+    };
+    const run = (on: boolean) => {
+      if (on && !tick) tick = window.setInterval(step, 250);
+      else if (!on && tick) {
+        window.clearInterval(tick);
+        tick = 0;
+      }
+    };
     const io =
       typeof IntersectionObserver === "undefined"
         ? null
         : new IntersectionObserver(
             ([e]) => {
-              visible = !!e?.isIntersecting;
+              const visible = !!e?.isIntersecting;
               if (visible) last = Date.now();
+              run(visible);
             },
             { threshold: 0.5 },
           );
     if (io) io.observe(el);
-    else visible = true;
+    else run(true);
     const hold = () => {
       holding = true;
       // the finger wins: an unfinished glide gives the row back to the snap at once
@@ -107,15 +127,8 @@ export function BlurredSlides({ slides, cover, fallbackStill, fallbackClip, leve
     el.addEventListener("pointerup", release, { passive: true });
     el.addEventListener("pointercancel", release, { passive: true });
     el.addEventListener("touchend", release, { passive: true });
-    const tick = window.setInterval(() => {
-      if (!visible || holding || document.hidden || gliding || Date.now() - last < SLIDE_MS) return;
-      const w = el.clientWidth;
-      if (!w) return;
-      glide(((Math.round(el.scrollLeft / w) + 1) % count) * w);
-      last = Date.now();
-    }, 250);
     return () => {
-      window.clearInterval(tick);
+      run(false);
       stopGlide();
       io?.disconnect();
       el.removeEventListener("pointerdown", hold);

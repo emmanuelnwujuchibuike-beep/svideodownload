@@ -323,6 +323,13 @@ export const viewport: Viewport = {
   Keep the two lists in step. If a size is added here it must be added there,
   or that device silently goes back to the white default.
 */
+/*
+  🔴 A REDRAWN LAUNCH IMAGE NEEDS A NEW ADDRESS (owner, 2026-11-01: still "the brand loader … before the wordmark").
+  /splash/* is cached for 7 days (+30 stale) under the same URL, so phones kept the old image with the empty loader
+  track: old image (track) → launch.html's first 0.6 s (no track) → the loader. Bump this, and the matching ?v= in
+  public/launch.html, whenever scripts/gen-splash.mjs redraws the images.
+*/
+const SPLASH_IMAGE_VERSION = "20261101";
 const SPLASH_SCREENS: { file: string; width: number; height: number; ratio: number }[] = [
   { file: "1170x2532", width: 390, height: 844, ratio: 3 }, // iPhone 12/13/14
   { file: "1179x2556", width: 393, height: 852, ratio: 3 }, // iPhone 14 Pro/15/16
@@ -496,7 +503,7 @@ export default function RootLayout({
             <link
               key={`${theme}-${file}`}
               rel="apple-touch-startup-image"
-              href={`/splash/${theme}-${file}.png`}
+              href={`/splash/${theme}-${file}.png?v=${SPLASH_IMAGE_VERSION}`}
               media={`(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait) and (prefers-color-scheme: ${theme})`}
             />
           )),

@@ -193,7 +193,47 @@ describe("6 · locked Exclusive clips: a few at a time", () => {
   const clip = read("features/sub/blurred-clip.tsx");
   it("at most three decode at once; a freed slot goes to a clip still on screen", () => {
     expect(clip).toMatch(/const MAX_PLAYING = 3;/);
-    expect(clip).toMatch(/if \(inView && v\.paused && claim\(v, tryPlay\)\)/);
+    expect(clip).toMatch(/if \(inView && allowed\(\) && v\.paused && claim\(v, tryPlay\)\)/);
     expect(clip).toMatch(/v\.pause\(\);\s*release\(v\);/);
+  });
+  // 2026-11-01 audit: a full-screen viewer over the feed — the feed's clips still "intersect", so they kept the slots
+  it("a full-screen viewer owns the slots: clips outside its layer may not play, and it clears the layer on close", () => {
+    expect(clip).toMatch(/const allowed = \(\) => !layer \|\| layer\.contains\(v\);/);
+    expect(clip).toMatch(/layerWatchers\.delete\(onLayer\)/);
+    const reels = read("features/sub/locked-reels.tsx");
+    expect(reels).toMatch(/setClipLayer\(root\.current\);\s*return \(\) => setClipLayer\(null\);/);
+    // only the pages near the one on screen mount their media
+    expect(reels).toMatch(/near=\{Math\.abs\(i - at\) <= NEAR\}/);
+    expect(reels).toMatch(/\{near \? <BlurredSlides/);
+  });
+});
+
+/*
+  2026-11-01, the verification audit (owner: "Complete verification of the overheating optimisation batch"): more work
+  that never idled, found after the first scan.
+*/
+describe("7 · the post-batch audit", () => {
+  it("a locked album's slide clock runs only while the album is on screen", () => {
+    const slides = read("features/sub/blurred-slides.tsx");
+    const ok = (src: string) => /run\(visible\);/.test(src) && !/const tick = window\.setInterval/.test(src);
+    expect(ok(slides)).toBe(true);
+    // teeth: the always-on clock that shipped fails
+    expect(ok(`${slides}\n    const tick = window.setInterval(() => {}, 250);`)).toBe(false);
+  });
+
+  it("the Reels colour sampler waits for a hidden tab to come back instead of polling, and gives up on a stalled clip", () => {
+    const living = read("features/reels/viewer/use-living-interface.ts");
+    const at = living.indexOf("if (document.hidden) {");
+    const hiddenBranch = living.slice(at, living.indexOf("}", at));
+    expect(hiddenBranch).toMatch(/addEventListener\("visibilitychange", onVisible\)/);
+    expect(hiddenBranch).not.toMatch(/setTimeout/);
+    expect(living).toMatch(/if \(\+\+notReady < MAX_NOT_READY\)/);
+    expect(living).toMatch(/removeEventListener\("visibilitychange", onVisible\)/);
+  });
+
+  it("wallpaper Reels: the button sheen is finite and only nearby wallpapers mount their full image", () => {
+    const wr = read("features/wallpapers/wallpaper-reels.tsx");
+    expect(wr).not.toMatch(/animate-\[shimmer_[^\]]*infinite\]/);
+    expect(wr).toMatch(/\{Math\.abs\(i - index\) <= 2 \? \(\s*\/\/ eslint-disable-next-line @next\/next\/no-img-element\s*<img\s*src=\{w\.url\}/);
   });
 });

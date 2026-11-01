@@ -99,6 +99,8 @@ export interface FeedCreator {
   verified: boolean;
   /** feed creators only: when the viewer's paid access ends (the membership's period_end) */
   accessUntil?: string | null;
+  /** the viewer's own account — their posts are in the feed, but they are not one of "Your subscriptions" */
+  self?: true;
 }
 
 export interface FeedPost {
@@ -260,9 +262,18 @@ export async function exclusiveFeed(viewerId: string, cursor?: string | null, vi
   // first page: discover starts now, alongside the feed's reads (the no-op catch keeps an early return from leaving it unhandled)
   const discovering = c ? null : discover(viewerId, new Set(subs.ids), subs.blocked, { seed, since });
   discovering?.catch(() => {});
-  const creators = await creatorsById(subs.ids);
-  for (const [id, cr] of creators) cr.accessUntil = subs.until.get(id) ?? null;
+  /*
+    The viewer's OWN exclusive posts are in their feed too (owner, 2026-11-01: "why is user not sees their own exclusive post
+    in exclusive feed … they should see theirs"). readAccess keeps the viewer out of subs.ids (that list is "creators I pay"),
+    so the viewer is added here, for the post read only — marked self, so the "Your subscriptions" row and count skip them.
+  */
+  const creators = await creatorsById([...subs.ids, viewerId]);
+  for (const [id, cr] of creators) {
+    if (id === viewerId) cr.self = true;
+    else cr.accessUntil = subs.until.get(id) ?? null;
+  }
   const allowed = [...creators.keys()];
+  const subscribedCount = allowed.filter((id) => id !== viewerId).length;
   const issuedAt = Date.now();
 
   let posts: FeedPost[] = [];
@@ -284,7 +295,7 @@ export async function exclusiveFeed(viewerId: string, cursor?: string | null, vi
     let res = await read(0);
     if (res.error && MISSING(res.error.message)) res = await read(1);
     if (res.error && MISSING(res.error.message)) res = await read(2);
-    if (res.error) return { ok: true, posts: [], creators: {}, next: null, subscriptions: allowed.length, ready: false, issuedAt, previewTtl: SIGNED_TTL_SECONDS };
+    if (res.error) return { ok: true, posts: [], creators: {}, next: null, subscriptions: subscribedCount, ready: false, issuedAt, previewTtl: SIGNED_TTL_SECONDS };
     const rows = (res.data ?? []) as unknown as Row[];
     const ordered = exclusiveOrder(
       rows.map((r) => ({ id: r.id as string, creatorId: r.creator_id as string, createdAt: r.created_at as string, row: r })),
@@ -340,7 +351,7 @@ export async function exclusiveFeed(viewerId: string, cursor?: string | null, vi
     // a later page only the ones its posts need
     creators: Object.fromEntries([...creators].filter(([id]) => !c || used.has(id))),
     next,
-    subscriptions: allowed.length,
+    subscriptions: subscribedCount,
     ready: subs.ready,
     issuedAt,
     previewTtl: SIGNED_TTL_SECONDS,
@@ -377,7 +388,8 @@ export async function feedPreviews(viewerId: string, ids: unknown): Promise<({ o
   const previews: Record<string, string | null> = {};
   const answer = { ok: true as const, previews, issuedAt, previewTtl: SIGNED_TTL_SECONDS };
   const subs = await readAccess(viewerId);
-  const allowed = [...(await creatorsById(subs.ids)).keys()];
+  // the viewer's own posts are on their feed (exclusiveFeed), so their tiles are re-signed too
+  const allowed = [...(await creatorsById([...subs.ids, viewerId])).keys()];
   if (!allowed.length || !hasPrivateR2) return answer;
   const wanted = [...new Set(ids as string[])];
   const pick = (cols: string) => createAdminClient().from("sub_posts").select(cols).in("id", wanted).in("creator_id", allowed).eq("status", "published");

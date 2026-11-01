@@ -87,6 +87,7 @@ import { usePinchZoom } from "@/features/reels/viewer/use-pinch-zoom";
 import type { PulseEvent } from "@/features/reels/viewer/social-pulse";
 import { useAdaptiveRail, type RailLayout } from "@/features/reels/viewer/use-adaptive-rail";
 import { useLivingInterface } from "@/features/reels/viewer/use-living-interface";
+import { cancelWarm, warmVideo } from "@/lib/media/warm-video";
 
 import { RichText } from "@/components/social/rich-text";
 import { SmartVideo } from "@/features/media/smart-video";
@@ -955,6 +956,8 @@ function ReelCard({
   // current slide's transform directly; framer-motion updates it imperatively
   // (no React re-render per pointermove), so this stays smooth at 60fps+.
   const dragX = useMotionValue(0);
+  // an album touch's axis, decided by the native touch listener on its first few pixels (see that listener)
+  const touchAxis = useRef<"h" | "v" | null>(null);
   const dragActive = useRef(false);
   const dragLastX = useRef(0);
   const dragLastT = useRef(0);
@@ -1149,6 +1152,25 @@ function ReelCard({
   const [slide, setSlide] = useState(() =>
     initialSlide !== undefined ? Math.max(0, Math.min(albumVideos.length - 1, initialSlide)) : 0,
   );
+  /*
+    The album slide that just committed, while its warmed neighbour element (AlbumNeighbor, same key) covers the card's
+    player — cleared once that player is playing. And every mounted neighbour's <video>, by album index, so the player can
+    start where the neighbour already got to.
+  */
+  const [handoff, setHandoff] = useState<number | null>(null);
+  const neighborEls = useRef(new Map<number, HTMLVideoElement>());
+  // the player has the slide (its crossfade back in is 200 ms): the neighbour steps away; leaving the reel ends it too
+  useEffect(() => {
+    if (handoff === null) return;
+    if (handoff !== slide || !isActive) return setHandoff(null);
+    if (slideFade) return;
+    const t = window.setTimeout(() => setHandoff(null), 260);
+    return () => window.clearTimeout(t);
+  }, [handoff, slide, slideFade, isActive]);
+  const registerNeighbor = useCallback((i: number, el: HTMLVideoElement | null) => {
+    if (el) neighborEls.current.set(i, el);
+    else neighborEls.current.delete(i);
+  }, []);
   const goSlide = useCallback(
     (dir: "left" | "right") => {
       setSlide((s) => {
@@ -1756,7 +1778,8 @@ function ReelCard({
         moved.current = true;
         // Lock the gesture to whichever axis was dominant the moment it crossed
         // the threshold — avoids a diagonal drag being ambiguous later.
-        axisLock.current = dx > dy ? "h" : "v";
+        // the touch listener below may already have decided (it must, before the browser commits to a vertical scroll)
+        axisLock.current = touchAxis.current ?? (dx > dy ? "h" : "v");
         if (holdTimer.current) clearTimeout(holdTimer.current);
         // ALBUM + horizontal → a live, finger-tracked slide starts here (see
         // the drag-tracking block below); everything else (native vertical
@@ -1812,8 +1835,12 @@ function ReelCard({
       // threshold a native carousel/story deck uses, not a single hard cutoff.
       const shouldAdvance = canAdvance && (Math.abs(rawDx) > w * 0.22 || Math.abs(dragVelocity.current) > 0.5);
       if (shouldAdvance) {
+        const target = dir === "left" ? slide + 1 : slide - 1;
         void animate(dragX, dir === "left" ? -w : w, springs.press).then(() => {
-          goSlide(dir); // swaps the real video source — happens fully off-screen
+          // the neighbour that slid in stays exactly where it is (same element, offset 0) and plays at once, while the
+          // card's player swaps to its source behind it
+          setHandoff(target);
+          goSlide(dir);
           dragX.set(0);
         });
       } else {
@@ -1867,14 +1894,51 @@ function ReelCard({
   // never steal the gesture mid-swipe; every other gesture (vertical
   // reel-to-reel scroll, non-album swipes) is untouched since this only ever
   // calls preventDefault while dragActive is true.
+  /*
+    🔴 DECIDED ON THE FIRST FEW PIXELS, NOT TEN (owner, 2026-11-01: a multi-video post "doesn't slide smoothly to left or
+    right … without breaking the Y axis scroll in the reels"). Only preventing scroll once `dragActive` was set (after a
+    10 px pointer move) was too late: the browser had usually committed the touch to the deck's vertical scroll on its
+    first touchmove, cancelled our pointers, and the sideways swipe became a jerk of the deck. The axis is now read from
+    the first ~4 px of the touch itself: sideways → this touch never scrolls the deck (and the pointer handlers follow
+    the same decision); up or down → it is the deck's, untouched. Two fingers are the pinch's.
+  */
   useEffect(() => {
     const el = mediaStage.current;
     if (!el || !isAlbum) return;
-    const onTouchMoveNative = (e: TouchEvent) => {
-      if (dragActive.current) e.preventDefault();
+    let sx = 0;
+    let sy = 0;
+    const onTouchStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      touchAxis.current = e.touches.length > 1 ? "v" : null;
+      if (t) {
+        sx = t.clientX;
+        sy = t.clientY;
+      }
     };
+    const onTouchMoveNative = (e: TouchEvent) => {
+      if (dragActive.current) return e.preventDefault();
+      const t = e.touches[0];
+      if (touchAxis.current === null && t && e.touches.length === 1) {
+        const dx = Math.abs(t.clientX - sx);
+        const dy = Math.abs(t.clientY - sy);
+        if (dx < 4 && dy < 4) return;
+        touchAxis.current = dx > dy ? "h" : "v";
+      }
+      if (touchAxis.current === "h" && e.cancelable) e.preventDefault();
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (!e.touches.length) touchAxis.current = null;
+    };
+    el.addEventListener("touchstart", onTouchStart, { passive: true });
     el.addEventListener("touchmove", onTouchMoveNative, { passive: false });
-    return () => el.removeEventListener("touchmove", onTouchMoveNative);
+    el.addEventListener("touchend", onTouchEnd, { passive: true });
+    el.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    return () => {
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchmove", onTouchMoveNative);
+      el.removeEventListener("touchend", onTouchEnd);
+      el.removeEventListener("touchcancel", onTouchEnd);
+    };
   }, [isAlbum]);
 
   return (
@@ -2140,16 +2204,24 @@ function ReelCard({
       {/* The incoming neighbor's poster — sits behind the current slide, always
           mounted (cheap: just images) but off-screen at rest (dragX === 0), so
           there's zero mount delay the instant a drag actually starts. */}
-      {isAlbum ? (
-        <>
-          {slide > 0 ? (
-            <AlbumNeighborPreview dragX={dragX} direction={-1} thumbnailUrl={albumVideos[slide - 1]?.thumbnailUrl ?? null} />
-          ) : null}
-          {slide < albumVideos.length - 1 ? (
-            <AlbumNeighborPreview dragX={dragX} direction={1} thumbnailUrl={albumVideos[slide + 1]?.thumbnailUrl ?? null} />
-          ) : null}
-        </>
-      ) : null}
+      {isAlbum
+        ? [slide - 1, slide + 1, handoff]
+            .filter((i, k, all): i is number => i !== null && i >= 0 && i < albumVideos.length && all.indexOf(i) === k && (i !== slide || i === handoff))
+            .map((i) => (
+              <AlbumNeighbor
+                key={i}
+                index={i}
+                dragX={dragX}
+                offset={i === slide ? 0 : i < slide ? -1 : 1}
+                src={albumVideos[i]?.url ?? null}
+                poster={albumVideos[i]?.thumbnailUrl ?? null}
+                // warm the neighbours once this reel's own clip is on screen and playing
+                warm={isActive && srcReady && !slideFade}
+                handoff={i === handoff && i === slide}
+                register={registerNeighbor}
+              />
+            ))
+        : null}
 
       {/* Media — pan-y explicit here too (not just on the deck scroller above):
           gesture priority is JS-computed (axisLock), not native horizontal
@@ -2307,6 +2379,9 @@ function ReelCard({
                 // switching For You/Following continues, never restarts.
                 const resumeAt = getPlaybackPosition(playbackKey);
                 if (resumeAt !== null && Math.abs(v.currentTime - resumeAt) > 1) v.currentTime = resumeAt;
+                // an album slide that came in playing (AlbumNeighbor): carry on from its frame, no restart
+                const came = handoff === slide ? neighborEls.current.get(slide) : undefined;
+                if (came && came.currentTime > 0.2) v.currentTime = came.currentTime;
               }}
               onTimeUpdate={(e) => {
                 const v = e.currentTarget;
@@ -3105,58 +3180,112 @@ function ReelCard({
 }
 
 /**
- * The neighbor slide's poster, positioned exactly one viewport-width to the
- * side and re-derived from the SAME `dragX` the current slide's video uses —
- * so as the current video slides away under the finger, this slides into the
- * space it vacates in perfect lockstep, exactly like a real native carousel.
- * Purely a poster (no video element): swapping the real, adaptively-streamed
- * `<video>` source only happens once a slide change actually commits (see
- * `goSlide`), never mid-drag — this is what makes the live drag possible at
- * all without juggling N buffered HLS sources per reel.
+ * An album neighbour — the clip one viewport-width to the side, moved by the SAME `dragX` the current slide uses, so it
+ * slides in under the finger in lockstep like a native carousel.
+ *
+ * 🔴 A REAL, WARMED VIDEO, KEYED BY ITS ALBUM INDEX (owner, 2026-11-01: multi-video posts must "slide smoothly … warm up
+ * the next as the first is playing … slide smooth and instant even if the next haven't fully loaded … if it has already
+ * warm up before sliding it shouldn't have to load when entering the next"). It used to be the poster only, and the
+ * card's one <video> swapped its source after the slide committed — so every slide started loading only on arrival.
+ * Now, while the reel plays, each neighbour is a <video> warmed to its first frame (lib/media/warm-video.ts). When a
+ * slide commits, the SAME element (same key, never remounted) becomes `offset 0` and plays muted at once, covering the
+ * card's player until that player is ready and playing — then it steps away. A clip that is not ready yet shows the
+ * spinner on black, never a blank.
  */
-function AlbumNeighborPreview({
+function AlbumNeighbor({
   dragX,
-  direction,
-  thumbnailUrl,
+  offset,
+  src,
+  poster,
+  warm,
+  handoff,
+  register,
+  index,
 }: {
   dragX: MotionValue<number>;
-  direction: 1 | -1;
-  thumbnailUrl: string | null;
+  /** -1 / 1: waiting at the side; 0: covering the card while its player takes over */
+  offset: -1 | 0 | 1;
+  src: string | null;
+  poster: string | null;
+  /** the reel is on screen and its own clip is playing — the time to warm up */
+  warm: boolean;
+  handoff: boolean;
+  register: (index: number, el: HTMLVideoElement | null) => void;
+  index: number;
 }) {
-  const x = useTransform(dragX, (v) => v + direction * (typeof window !== "undefined" ? window.innerWidth : 0));
-  // Same true-aspect (or, once reels-shaped, edge-to-edge crop) treatment as
-  // the active card — see `isReelsShaped` above — fitted by the SAME
-  // mechanism so the ground behind it doesn't visibly change shape halfway
-  // through the drag.
+  const x = useTransform(dragX, (v) => v + offset * (typeof window !== "undefined" ? window.innerWidth : 0));
   const [ratio, setRatio] = useState<number | null>(null);
+  const [ready, setReady] = useState(false);
+  const el = useRef<HTMLVideoElement | null>(null);
   const tall = isReelsShaped(ratio);
   const mediaFitClassName = tall
     ? "relative z-10 h-full w-full object-cover"
     : "relative z-10 h-auto max-h-full w-auto max-w-full object-contain";
   const mediaFitStyle = tall ? undefined : ratio ? { aspectRatio: ratio } : undefined;
-  if (!thumbnailUrl) return null;
+  const asVideo = !!src && (warm || handoff);
+
+  useEffect(() => {
+    const v = el.current;
+    if (!v) return;
+    if (handoff) {
+      cancelWarm(v);
+      v.muted = true;
+      void v.play().catch(() => {});
+    } else if (warm) warmVideo(v);
+  }, [warm, handoff, asVideo]);
+
+  if (!asVideo && !poster) return null;
   return (
     <motion.div
       className={cn("pointer-events-none absolute inset-0 overflow-hidden", !tall && "flex items-center justify-center", LETTERBOX)}
       style={{ x }}
       aria-hidden
     >
-      {/* no blurred backdrop: plain black around the picture (owner, 2026-11-01 — overheating scan) */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={thumbnailUrl}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        style={mediaFitStyle}
-        onLoad={(e) => {
-          const img = e.currentTarget;
-          if (img.naturalWidth && img.naturalHeight) {
-            setRatio(clampFeedRatio(img.naturalWidth, img.naturalHeight));
-          }
-        }}
-        className={mediaFitClassName}
-      />
+      {asVideo ? (
+        // eslint-disable-next-line jsx-a11y/media-has-caption
+        <video
+          ref={(v) => {
+            el.current = v;
+            register(index, v);
+          }}
+          src={src!}
+          poster={poster ?? undefined}
+          muted
+          loop
+          playsInline
+          preload="auto"
+          style={mediaFitStyle}
+          className={mediaFitClassName}
+          onLoadedMetadata={(e) => {
+            const v = e.currentTarget;
+            if (v.videoWidth && v.videoHeight) setRatio(clampFeedRatio(v.videoWidth, v.videoHeight));
+          }}
+          onLoadedData={() => setReady(true)}
+          onCanPlay={() => setReady(true)}
+          onWaiting={(e) => e.currentTarget.readyState < 2 && setReady(false)}
+        />
+      ) : (
+        /* no blurred backdrop: plain black around the picture (owner, 2026-11-01 — overheating scan) */
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={poster!}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          style={mediaFitStyle}
+          onLoad={(e) => {
+            const img = e.currentTarget;
+            if (img.naturalWidth && img.naturalHeight) setRatio(clampFeedRatio(img.naturalWidth, img.naturalHeight));
+          }}
+          className={mediaFitClassName}
+        />
+      )}
+      {/* entered before it had a frame: black and the spinner, never a blank (owner, 2026-11-01) */}
+      {handoff && !ready ? (
+        <span className="absolute inset-0 z-20 flex items-center justify-center bg-black">
+          <Loader2 className="h-8 w-8 animate-spin text-white/85" aria-label="Loading" />
+        </span>
+      ) : null}
     </motion.div>
   );
 }

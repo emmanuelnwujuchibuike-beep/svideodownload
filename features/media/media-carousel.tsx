@@ -1,6 +1,6 @@
 "use client";
 
-import { Maximize2 } from "lucide-react";
+import { Loader2, Maximize2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { FadeImage } from "@/features/ui/fade-image";
@@ -8,6 +8,7 @@ import { fireWowFeedback, WowBurst } from "@/features/ui/wow-burst";
 import { useTapOrDoubleTap } from "@/lib/hooks/use-tap-or-double-tap";
 import { prefetchImage } from "@/lib/media/prefetch-image";
 import { claimPlayback, isSuspended, releasePlayback } from "@/lib/media/video-coordinator";
+import { cancelWarm, isWarming, warmVideo } from "@/lib/media/warm-video";
 import { cn } from "@/lib/utils";
 
 export interface CarouselMedia {
@@ -91,6 +92,17 @@ export function MediaCarousel({
   // the state above) so the slide you're actually swiping onto never has a
   // one-render lag waiting for the effect to catch up.
   const isNear = (i: number) => Math.abs(i - index) <= 1;
+
+  // the post is on screen — only then are the neighbouring videos warmed (owner, 2026-11-01: "warm up the next as the
+  // first is playing"), so a feed full of albums never buffers clips nobody is looking at
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = outerRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setInView(!!e?.isIntersecting), { threshold: 0.55 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   // The thumbnail above only ever fetches next/image's resized variant — a
   // different URL than the RAW one the fullscreen album viewer requests via
@@ -224,7 +236,7 @@ export function MediaCarousel({
         {items.map((m, i) => {
           const loaded = isNear(i) || unlocked.has(i);
           return (
-            <div key={i} className="relative h-full w-full shrink-0 snap-center">
+            <div key={i} className="relative h-full w-full shrink-0 snap-center snap-always">
               {!loaded ? (
                 <div className="absolute inset-0 bg-neutral-900" />
               ) : (
@@ -245,6 +257,7 @@ export function MediaCarousel({
                     <CarouselVideo
                       src={m.url}
                       poster={m.thumbnailUrl}
+                      warm={inView && Math.abs(i - index) === 1}
                       tabIndex={i === index ? 0 : -1}
                       onKeyDown={onSlideKeyDown(i, m)}
                       onPointerDown={onSlidePointerDown(i, m)}
@@ -355,6 +368,7 @@ export function MediaCarousel({
 function CarouselVideo({
   src,
   poster,
+  warm,
   tabIndex,
   onKeyDown,
   onPointerDown,
@@ -365,6 +379,8 @@ function CarouselVideo({
 }: {
   src: string;
   poster: string | null;
+  /** the slide next to the one on screen, while the post is on screen: buffer it and decode its first frame */
+  warm: boolean;
   tabIndex: number;
   onKeyDown: (e: React.KeyboardEvent) => void;
   onPointerDown: (e: React.PointerEvent) => void;
@@ -374,14 +390,26 @@ function CarouselVideo({
   onPointerCancel: (e: React.PointerEvent) => void;
 }) {
   const ref = useRef<HTMLVideoElement | null>(null);
+  // on screen with no frame / stalled: the spinner (on black when there is nothing to show yet)
+  const [onScreen, setOnScreen] = useState(false);
+  const [stalled, setStalled] = useState(false);
+  const [hasFrame, setHasFrame] = useState(false);
+  useEffect(() => {
+    if (warm && ref.current) warmVideo(ref.current);
+  }, [warm]);
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
     const obs = new IntersectionObserver(
       ([entry]) => {
         if (!entry) return;
-        if (entry.isIntersecting && !isSuspended()) v.play().catch(() => {});
-        else v.pause();
+        setOnScreen(entry.isIntersecting);
+        if (entry.isIntersecting && !isSuspended()) {
+          // a warm-up still running would pause this clip on its first frame — it is the one on screen now
+          cancelWarm(v);
+          setStalled(v.readyState < 3);
+          v.play().catch(() => {});
+        } else if (!isWarming(v)) v.pause();
       },
       { threshold: 0.55 },
     );
@@ -413,11 +441,21 @@ function CarouselVideo({
         muted
         loop
         playsInline
-        preload="metadata"
+        preload={warm ? "auto" : "metadata"}
         className="h-full w-full object-contain"
-        onPlay={(e) => claimPlayback(e.currentTarget)}
+        // a warm-up is not the viewer watching: it must not pause the clip that is (lib/media/video-coordinator.ts)
+        onPlay={(e) => isWarming(e.currentTarget) || claimPlayback(e.currentTarget)}
         onPause={(e) => releasePlayback(e.currentTarget)}
+        onLoadedData={() => setHasFrame(true)}
+        onWaiting={(e) => !e.currentTarget.paused && setStalled(true)}
+        onPlaying={() => setStalled(false)}
+        onCanPlay={(e) => e.currentTarget.paused || setStalled(false)}
       />
+      {onScreen && stalled ? (
+        <span aria-hidden className={cn("pointer-events-none absolute inset-0 flex items-center justify-center", !hasFrame && "bg-black")}>
+          <Loader2 className="h-7 w-7 animate-spin text-white/85" />
+        </span>
+      ) : null}
     </div>
   );
 }

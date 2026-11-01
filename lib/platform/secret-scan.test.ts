@@ -12,7 +12,8 @@ describe("secret detection — the rules have teeth", () => {
   it("catches each kind of credential on a fixture", () => {
     const jwt = ["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9", "eyJyb2xlIjoic2VydmljZV9yb2xlIiwiaXNzIjoic3VwYWJhc2UifQ", "abcdefghijklmnopqrstuvwxyz012345"].join(".");
     const fixtures: [string, string][] = [
-      ["private-key", "-----BEGIN PRIVATE KEY-----"],
+      // built from two halves so this fixture is not itself a committed key header (the scan reads this file too)
+      ["private-key", `-----BEGIN ${"PRIVATE"} KEY-----`],
       ["supabase-service-role-jwt", `key: "${jwt}"`],
       ["stripe-live", "sk_live_" + "a".repeat(24)],
       ["flutterwave-secret", "FLWSECK-" + "b".repeat(32) + "-X"],

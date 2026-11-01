@@ -542,14 +542,21 @@ export function WallpaperReels({
             {/* the grid's thumbnail (already in cache) holds the screen until the full wallpaper arrives — never a blank */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={w.thumbUrl} alt="" aria-hidden loading={Math.abs(i - index) <= 2 ? "eager" : "lazy"} className="absolute inset-0 h-full w-full object-cover" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={w.url}
-              alt={w.name}
-              loading={Math.abs(i - index) <= 1 ? "eager" : "lazy"}
-              decoding="async"
-              className="relative h-full w-full object-cover"
-            />
+            {/*
+              The full wallpaper only within two of the one on screen (overheating audit, 2026-11-01): every wallpaper in
+              the list kept its full-size image once it had loaded, so a long scroll held dozens of decoded wallpapers in
+              memory. Further away the thumbnail above holds the frame, as it already does while the full one loads.
+            */}
+            {Math.abs(i - index) <= 2 ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={w.url}
+                alt={w.name}
+                loading={Math.abs(i - index) <= 1 ? "eager" : "lazy"}
+                decoding="async"
+                className="relative h-full w-full object-cover"
+              />
+            ) : null}
             {/* Scrims exist to keep the controls legible over a light image, so
                 they leave with the controls — a darkened band over an
                 unobstructed wallpaper would be dimming it for no reason. */}
@@ -792,10 +799,10 @@ export function WallpaperReels({
             onClick={() => (planReady && !isPremium ? setUpgrade4k(true) : setPendingDownload(current))}
             className="group pointer-events-auto relative mt-3 flex w-full items-center justify-center gap-2.5 overflow-hidden rounded-2xl bg-gradient-to-b from-neutral-900 to-black px-5 py-3.5 text-base font-bold text-amber-100 shadow-[0_10px_34px_-10px_rgba(245,158,11,0.85)] ring-1 ring-inset ring-amber-300/60 transition active:scale-[0.98]"
           >
-            {/* a slow gold sheen across the face */}
+            {/* a slow gold sheen across the face — three passes, then it rests (overheating audit, 2026-11-01: it looped over the reel forever) */}
             <span
               aria-hidden
-              className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-amber-200/20 to-transparent motion-safe:animate-[shimmer_3.2s_ease-in-out_infinite]"
+              className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-amber-200/20 to-transparent motion-safe:animate-[shimmer_3.2s_ease-in-out_3]"
             />
             <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-200/70 to-transparent" />
             <Crown className="relative h-5 w-5 text-amber-300" />

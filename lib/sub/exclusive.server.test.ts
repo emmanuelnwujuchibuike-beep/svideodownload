@@ -149,6 +149,23 @@ describe("the Exclusive feed: who sees what", () => {
     expect(second.ok && second.posts).toEqual([]);
   });
 
+  // owner, 2026-11-01: "why is user not sees their own exclusive post in exclusive feed … they should see theirs"
+  it("the viewer's OWN published posts are in their feed — marked self, not counted as a subscription", async () => {
+    db.tables.creator_memberships = [];
+    db.tables.sub_posts!.push(
+      { id: P(70), creator_id: VIEWER, caption: "my own", cover_url: null, status: "published", audience: "locked", created_at: ts(40) },
+      { id: P(71), creator_id: VIEWER, caption: "my archived", cover_url: null, status: "archived", audience: "locked", created_at: ts(41) },
+    );
+    const out = await feed.exclusiveFeed(VIEWER);
+    expect(out.ok && out.posts.map((p) => p.id)).toEqual([P(70)]);
+    expect(out.ok && out.creators[VIEWER]).toMatchObject({ id: VIEWER, self: true });
+    expect(out.ok && out.creators[VIEWER]?.accessUntil).toBeUndefined();
+    expect(out).toMatchObject({ subscriptions: 0 });
+    // and their tile's link can be re-signed like any other on the page
+    const fresh = await feed.feedPreviews(VIEWER, [P(70), P(71)]);
+    expect(fresh.ok && Object.keys(fresh.previews)).toEqual([P(70)]);
+  });
+
   it("a viewer with no subscriptions gets an empty feed, not an error", async () => {
     db.tables.creator_memberships = [];
     const out = await feed.exclusiveFeed(VIEWER);

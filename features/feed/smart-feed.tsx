@@ -108,6 +108,8 @@ import { cn } from "@/lib/utils";
 /* Shown only at the end of the feed, or between some posts: their code comes when one is on the page (2026-10-31, the
    Feed's first load stays under its ceiling). Server-rendered as before. */
 const ContinueInReels = dynamic(() => importWithRetry(() => import("@/features/feed/continue-in-reels")).then((m) => m.ContinueInReels));
+import { FriendsPromptMark } from "@/features/feed/friends-prompt-mark";
+import { FRIENDS_PROMPT_AFTER_POSTS } from "@/lib/social/friends-prompt-cadence";
 const SparkCard = dynamic(() => importWithRetry(() => import("@/features/feed/spark-card")).then((m) => m.SparkCard));
 const PAGE = 8;
 const SEEN_KEY = "frenz:feed-seen-at";
@@ -1035,9 +1037,14 @@ export function SmartFeed({
     Deps are unchanged apart from `adInterval`, so this recomputes exactly as
     often as it did before — appending a page, not on every render.
   */
+  /*
+    🔴 NO DISCOVERY CARDS BETWEEN POSTS (owner, 2026-11-01: "replace this discovery card section in the feed" with the Add
+    friends section, full screen). The Spark deck stays only where the feed is empty (ZeroEmptyFeed); in the stream its
+    place is taken by FriendsPromptMark after the FRIENDS_PROMPT_AFTER_POSTS-th post (below).
+  */
   const stream = useMemo(
-    () => buildSmartStream(items, { deck, sparkEvery: 6, balance: false, adEvery: adInterval }),
-    [items, deck, adInterval],
+    () => buildSmartStream(items, { balance: false, adEvery: adInterval }),
+    [items, adInterval],
   );
 
   /*
@@ -1061,6 +1068,8 @@ export function SmartFeed({
   const hilltopAnchors = useHilltopFeedSlots(
     useMemo(() => stream.flatMap((x) => (x.type === "post" ? [x.item.id] : [])), [stream]),
   );
+  // the post the full-screen Add friends waits behind — once the reader has scrolled past it (FriendsPromptMark)
+  const friendsPromptAfter = useMemo(() => stream.filter((x) => x.type === "post")[FRIENDS_PROMPT_AFTER_POSTS - 1]?.item.id ?? null, [stream]);
   const composed = useMemo<ComposedSlot[]>(
     () =>
       stream.flatMap((slot): ComposedSlot[] =>
@@ -1216,16 +1225,19 @@ export function SmartFeed({
                       */
                       <HilltopFeedAd key={`hilltop-${slot.anchorId}`} anchorId={slot.anchorId} />
                     ) : slot.type === "post" ? (
-                      <FeedPostCard
-                        key={slot.item.id}
-                        item={slot.item}
-                        reason={slot.reason}
-                        onRemove={remove}
-                        onOpen={openViewer}
-                        priority={index < 2}
-                        enter={!instant}
-                        nextVideoSrc={nextVideoSrcById.get(slot.item.id)}
-                      />
+                      [
+                        <FeedPostCard
+                          key={slot.item.id}
+                          item={slot.item}
+                          reason={slot.reason}
+                          onRemove={remove}
+                          onOpen={openViewer}
+                          priority={index < 2}
+                          enter={!instant}
+                          nextVideoSrc={nextVideoSrcById.get(slot.item.id)}
+                        />,
+                        slot.item.id === friendsPromptAfter ? <FriendsPromptMark key="friends-prompt" enabled={!quietMode} /> : null,
+                      ]
                     ) : slot.type === "ad" ? (
                       /*
                         🔴 KEYED ON `anchorId`, NEVER ON THE INDEX OR THE

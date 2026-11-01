@@ -12,6 +12,7 @@ import { cancelOpening, startOpening } from "@/features/sub/opened-cache";
 import { exQuiet } from "@/features/sub/ui";
 import { GuestLock } from "@/features/social/guest-chat";
 import { BlurredSlides, type BlurSlideView } from "@/features/sub/blurred-slides";
+import { useSubscribeCheckout } from "@/features/sub/subscribe-checkout";
 import { PullToRefresh } from "@/features/ui/pull-to-refresh";
 import { newSeed } from "@/lib/sub/feed-order";
 import { usd } from "@/lib/creator/membership/engine";
@@ -26,6 +27,8 @@ import type { FeedItem } from "@/lib/social/home-feed";
 
 // the existing private viewer (access re-checked by /api/sub/posts/[id] on open), loaded on the first tap
 const PrivateViewer = dynamic(() => import("./sub-gallery").then((m) => m.PrivateViewer), { ssr: false });
+// the blurred Reels viewer for locked posts, loaded on the first tap of one
+const LockedReels = dynamic(() => import("./locked-reels").then((m) => m.LockedReels), { ssr: false });
 // 0261: the age check, loaded only when a Mature post is tapped
 const AgeGateSheet = dynamic(() => import("@/features/age/age-gate-sheet").then((m) => m.AgeGateSheet), { ssr: false });
 
@@ -55,6 +58,8 @@ export interface Creator {
   avatarUrl: string | null;
   verified: boolean;
   accessUntil?: string | null;
+  /** the viewer's own account (lib/sub/feed.ts) — their posts show, but not in "Your subscriptions" */
+  self?: true;
 }
 interface Post {
   id: string;
@@ -76,7 +81,7 @@ interface Post {
   mediaHeight?: number | null;
   viewerLiked?: boolean;
 }
-interface Card {
+export interface Card {
   id: string;
   creatorId: string;
   createdAt: string;
@@ -93,7 +98,7 @@ interface Card {
   /** 0307: how blurry the creator wants it (lib/sub/blur-level.ts) */
   blurLevel?: string;
 }
-type DiscoverCreator = Creator & { priceCents: number; feeCents: number; feePercent: number; totalCents: number; periodDays: number; totalPosts?: number | null };
+export type DiscoverCreator = Creator & { priceCents: number; feeCents: number; feePercent: number; totalCents: number; periodDays: number; totalPosts?: number | null };
 export interface ExclusiveFeedPageView {
   posts: Post[];
   creators: Record<string, Creator>;
@@ -194,8 +199,12 @@ export function ExclusiveFeed({ initial = null, guest = false }: { initial?: Exc
   const [open, setOpen] = useState<string | null>(null);
   // the open post's creator, for a sticker gift from its comments (owner, 2026-10-28)
   const openCreatorId = open ? posts.find((p) => p.id === open)?.creatorId ?? null : null;
-  const openGiftTo = openCreatorId && creators[openCreatorId] ? { userId: openCreatorId, name: creators[openCreatorId]!.name, avatarUrl: creators[openCreatorId]!.avatarUrl ?? null } : null;
+  // the viewer's own post (lib/sub/feed.ts marks it self) opens with the creator's controls, and nobody gifts themselves
+  const openIsMine = !!(openCreatorId && creators[openCreatorId]?.self);
+  const openGiftTo = openCreatorId && creators[openCreatorId] && !openIsMine ? { userId: openCreatorId, name: creators[openCreatorId]!.name, avatarUrl: creators[openCreatorId]!.avatarUrl ?? null } : null;
   const [ageGate, setAgeGate] = useState(false);
+  // the locked post opened in the blurred Reels viewer
+  const [reel, setReel] = useState<string | null>(null);
   const busy = useRef(false);
   const abort = useRef<AbortController | null>(null);
   const seen = useRef(new Set<string>(initial?.posts.map((p) => p.id) ?? []));
@@ -397,7 +406,7 @@ export function ExclusiveFeed({ initial = null, guest = false }: { initial?: Exc
               </li>
             ) : (
               <li key={`locked-${entry.card.id}`} id={entry.card.id === lockedCards[0]?.id ? "exclusive-discover-first" : undefined} className="scroll-mt-20 border-t border-frenz-line">
-                <LockedPreviewCard card={entry.card} creator={discover?.creators[entry.card.creatorId]} />
+                <LockedPreviewCard card={entry.card} creator={discover?.creators[entry.card.creatorId]} onOpen={() => setReel(entry.card.id)} />
                 {/* the creators rail, once, after the first entry (design/frenz-exclusive-feed.html) */}
                 {at === 0 ? <CreatorsRail creators={discover?.creators} /> : null}
               </li>
@@ -425,7 +434,8 @@ export function ExclusiveFeed({ initial = null, guest = false }: { initial?: Exc
       ) : null}
 
 
-      {open ? <PrivateViewer postId={open} initial={null} isCreator={false} giftTo={openGiftTo} onClose={() => setOpen(null)} onDeleted={() => setOpen(null)} /> : null}
+      {open ? <PrivateViewer postId={open} initial={null} isCreator={openIsMine} giftTo={openGiftTo} onClose={() => setOpen(null)} onDeleted={() => setOpen(null)} /> : null}
+      {reel && discover ? <LockedReels cards={lockedCards} creators={discover.creators} startId={reel} onClose={() => setReel(null)} /> : null}
       {ageGate ? (
         <AgeGateSheet
           onClose={() => setAgeGate(false)}
@@ -658,23 +668,10 @@ function EmptyFeed({ subscribed }: { subscribed: boolean }) {
  * Part 15: a light tile (no saturated gradient), one lock mark, the standard item wording, and the
  * total the subscriber pays. The fee breakdown is shown at checkout only (owner, 2026-10-17).
  */
-export function LockedPreviewCard({ card, creator }: { card: Card; creator: DiscoverCreator | undefined }) {
-  const [state, setState] = useState<"idle" | "busy" | { error: string }>("idle");
+export function LockedPreviewCard({ card, creator, onOpen }: { card: Card; creator: DiscoverCreator | undefined; onOpen?: () => void }) {
+  const { state, subscribe: checkout } = useSubscribeCheckout();
   if (!creator) return null;
-  const subscribe = async () => {
-    setState("busy");
-    const res = await fetch("/api/sub/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ creatorId: creator.id, returnPath: "/exclusive" }) }).catch(() => null);
-    const j = (await res?.json().catch(() => null)) as { url?: string; error?: string } | null;
-    if (res?.status === 401) {
-      window.location.href = "/login?next=/exclusive";
-      return;
-    }
-    if (res?.ok && j?.url) {
-      window.location.href = j.url;
-      return;
-    }
-    setState({ error: j?.error ?? "Couldn't open the payment. Try again." });
-  };
+  const subscribe = () => checkout(creator.id);
   const total = creator.totalPosts ?? null;
   const kindChip = card.hasVideo ? (card.items > 1 ? `Video · ${card.items} items` : "Video") : card.items > 1 ? `Photo set · ${card.items}` : "Photo";
   /*
@@ -704,7 +701,15 @@ export function LockedPreviewCard({ card, creator }: { card: Card; creator: Disc
         </div>
       </div>
       {/* the server's blurred preview (0263) — every item, a video playing (0305/0306); never the file */}
-      <div className="relative isolate aspect-square w-full overflow-hidden bg-[#1A1430]">
+      {/* a tap opens it in the blurred Reels viewer (owner, 2026-11-01) — still blurred there, swiping on through the others */}
+      <div
+        role={onOpen ? "button" : undefined}
+        tabIndex={onOpen ? 0 : undefined}
+        aria-label={onOpen ? `Open ${creator.name}'s locked post in Reels` : undefined}
+        onClick={onOpen}
+        onKeyDown={onOpen ? (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen()) : undefined}
+        className={cn("relative isolate aspect-square w-full overflow-hidden bg-[#1A1430]", onOpen && "cursor-pointer")}
+      >
         <BlurredSlides slides={card.slides} cover={card.coverUrl} fallbackStill={card.blurUrl} fallbackClip={card.blurVideoUrl} level={card.blurLevel} />
         <span aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(14,14,18,.08),rgba(14,14,18,0)_35%,rgba(14,14,18,.5))]" />
         <span className="pointer-events-none absolute inset-x-3.5 top-3.5 flex justify-between gap-2">
@@ -814,7 +819,7 @@ function ExclusivePost({ post, creator, priority, onOpen }: { post: Shown; creat
  * Manage and Discover. Favourites stays one tap away.
  */
 function SubscriptionsRow({ creators, posts, hasDiscover }: { creators: Record<string, Creator>; posts: Shown[]; hasDiscover: boolean }) {
-  const list = Object.values(creators);
+  const list = Object.values(creators).filter((c) => !c.self);
   const [since, setSince] = useState<number | null>(null);
   // the same last visit the feed's order used (previousVisit — read once, so the two never disagree)
   useEffect(() => setSince(previousVisit() ?? 0), []);

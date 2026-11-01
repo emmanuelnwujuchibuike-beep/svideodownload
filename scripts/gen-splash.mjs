@@ -39,6 +39,11 @@
  * size of the gap + its height), so the lockup sits on the same pixels with or
  * without it and the bar simply fades in underneath.
  *
+ * 🔴 AFTER A REDRAW, BUMP `SPLASH_IMAGE_VERSION` in `app/layout.tsx` and the
+ * matching `?v=` on every launch image in `public/launch.html` (2026-11-01):
+ * /splash/* is cached for 7 days under the same address, so phones keep
+ * painting the OLD image otherwise. ios-launch-image.test.ts checks the two agree.
+ *
  * ⚠️ KEEP IN STEP WITH `SPLASH_SCREENS` in `app/layout.tsx` AND the
  * `apple-touch-startup-image` list in `public/launch.html`. A size added to
  * either without being generated here silently falls back to iOS's plain white

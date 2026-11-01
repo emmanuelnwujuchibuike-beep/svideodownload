@@ -165,8 +165,10 @@ describe("the blurred slideshow", () => {
     expect(src).toMatch(/window\.setInterval\(/);
     expect(src).toMatch(/\+ 1\) % count/);
     expect(src).toMatch(/addEventListener\("pointerdown", hold/);
-    // only while on screen and the tab is visible — nothing runs for a card off screen
-    expect(src).toMatch(/!visible \|\| holding \|\| document\.hidden/);
+    // only while on screen and the tab is visible — nothing runs for a card off screen (2026-11-01: the clock itself is
+    // started and stopped by the album's visibility, features/ui/overheat-scan.test.ts section 7)
+    expect(src).toMatch(/if \(holding \|\| document\.hidden \|\| gliding/);
+    expect(src).toMatch(/run\(visible\);/);
   });
 });
 

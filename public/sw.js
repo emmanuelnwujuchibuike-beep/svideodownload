@@ -20,6 +20,10 @@
  * rev 2026-10-31 (v31 kept, same reason): lifecycle.js answers "warm" on the port /launch.html sends, so the launch
  * screen stays up until the app's stylesheet is cached instead of leaving the app blank while it downloads.
  *
+ * rev 2026-11-01 (v31 kept, same reason): /launch.html changed (logo + wordmark first, the loader under it after, and
+ * versioned ?v= launch images). A new worker's install re-fetches it into PAGE_CACHE (lifecycle.js, cache: no-store),
+ * so installed apps get it on the update this line triggers — without renaming any cache.
+ *
  *   config.js          cache names, versioning, limits, allowlists
  *   log.js              dev-only diagnostics
  *   cache-utils.js       trim / quota-safe write / cacheable-response checks

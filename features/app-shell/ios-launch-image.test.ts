@@ -47,6 +47,24 @@ describe("the iOS launch image can be used", () => {
     // teeth: the comment that shipped breaks it
     expect(ok(launch.replace("the inline script right after this style block", "the script just below </style>"))).toBe(false);
   });
+  /*
+    2026-11-01 (owner: still "the brand loader … then the wordmark … then the loader"): the redrawn images (no track)
+    kept the old URLs under a 7-day cache, so phones painted the OLD image with the empty track first. Every launch
+    image address carries the same ?v= in both lists, and launch.html's version is the layout's.
+  */
+  it("every launch image URL carries the layout's SPLASH_IMAGE_VERSION, in both lists", () => {
+    const launch = readFileSync("public/launch.html", "utf8");
+    const version = /const SPLASH_IMAGE_VERSION = "([^"]+)"/.exec(layout)?.[1];
+    const ok = (html: string, v: string | undefined) => {
+      const hrefs = [...html.matchAll(/rel="apple-touch-startup-image" href="([^"]+)"/g)].map((m) => m[1]);
+      return !!v && hrefs.length === 16 && hrefs.every((h) => h?.endsWith(`.png?v=${v}`));
+    };
+    expect(ok(launch, version)).toBe(true);
+    expect(layout).toContain("href={`/splash/${theme}-${file}.png?v=${SPLASH_IMAGE_VERSION}`}");
+    // teeth: the unversioned URLs that shipped fail, and so does a version the layout does not carry
+    expect(ok(launch.replaceAll(`?v=${version}`, ""), version)).toBe(false);
+    expect(ok(launch, "19990101")).toBe(false);
+  });
   it("teeth: relying on appleWebApp.capable alone fails", () => {
     expect(declaresIt(layout.replace(/\s*["']apple-mobile-web-app-capable["']\s*:\s*["']yes["'],?/, ""))).toBe(false);
   });

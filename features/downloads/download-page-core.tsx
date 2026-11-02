@@ -116,7 +116,7 @@ export function DownloadPageCore({
         <DownloadBox surface="frenz" platformStatus={platformStatus} multiLink={multiLink} afterForm={installBanner ? <InstallHeroBanner /> : null} />
       </Card>
       {/* Frenz AI + Wallpapers, between the paste card and Batch download (owner, 2026-11-01) — static glass, no server read */}
-      {showFrenzAi ? <ToolRows className="mt-3" /> : null}
+      {showFrenzAi ? <ToolRows className="mt-4" /> : null}
       <MultiLinkButton config={multiLink} surface="frenz" className="mt-3" />
       {/* the rights notice, directly under the tool (owner, 2026-10-29) — static text, nothing loaded for it */}
       <RightsNotice className="mt-3 px-2 text-frenz-muted" />

@@ -1106,19 +1106,17 @@
     opacity: 0.12;
   }
 
-  /* Frenz AI + Wallpapers cards (features/downloads/tool-rows.tsx; owner, 2026-11-01: "a small gradient glow shadow
-     with purple and blue at the bottom … it doesn't have to be moving … never affect the landing LCP or FCP").
-     Two coloured outer shadows, blue under the left half and violet under the right, read as one blue→violet glow
-     along the bottom edge. Plain box-shadow: painted once with the card, no blur layer, no animation, no request.
-     The glass's own inset edges are repeated so they survive the override. */
+  /* Frenz AI + Wallpapers cards (features/downloads/tool-rows.tsx). Owner, 2026-11-02: "the glow is too much, I said a
+     stripe line" and "they are floating too much, they should come down a little". So: one thin blue→violet line along
+     the bottom edge (a painted pseudo-element — no blur, no animation, no request), and a short, soft lift in place of
+     the glass's 24 px float. The glass's own inset edges are repeated so they survive the override. */
   .frenz-nav-glass.frenz-tool-glow {
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.85),
       inset 1px 0 0 rgb(255 255 255 / 0.28),
       inset -1px 0 0 rgb(255 255 255 / 0.28),
       inset 0 -1px 0 rgb(255 255 255 / 0.4),
-      -14px 12px 22px -14px hsl(var(--frenz-blue) / 0.6),
-      14px 12px 22px -14px hsl(var(--frenz-violet) / 0.6);
+      0 2px 6px rgb(14 14 20 / 0.06);
   }
   .dark .frenz-nav-glass.frenz-tool-glow {
     box-shadow:
@@ -1126,8 +1124,18 @@
       inset 1px 0 0 rgb(255 255 255 / 0.07),
       inset -1px 0 0 rgb(255 255 255 / 0.07),
       inset 0 -1px 0 rgb(255 255 255 / 0.08),
-      -14px 12px 24px -14px hsl(var(--frenz-blue) / 0.7),
-      14px 12px 24px -14px hsl(var(--frenz-violet) / 0.7);
+      0 2px 8px rgb(0 0 0 / 0.3);
+  }
+  .frenz-tool-glow::after {
+    content: "";
+    position: absolute;
+    left: 22%;
+    right: 22%;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px;
+    pointer-events: none;
+    background: linear-gradient(90deg, hsl(var(--frenz-blue)), hsl(var(--frenz-violet)));
   }
 
   /* The LENS — one glass drop behind the active tab that springs between tabs (mobile-nav.tsx sets --i, the active

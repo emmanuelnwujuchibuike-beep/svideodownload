@@ -70,13 +70,20 @@ export async function GET(request: Request) {
   let avatarUrl: string | null = null;
   let displayName: string | null = null;
   let verified = false;
+  /*
+    True only when the profile read ANSWERED and the member has no handle yet — /downloads is a static page now
+    (2026-11-02) and sends such a member to /welcome from the browser on this signal. A failed read is not "no handle":
+    it stays false, so an outage never bounces anyone to onboarding.
+  */
+  let needsHandle = false;
   if (userId) {
     try {
-      const { data } = await createAdminClient()
+      const { data, error } = await createAdminClient()
         .from("profiles")
         .select("handle, avatar_url, display_name, is_verified")
         .eq("id", userId)
         .maybeSingle();
+      needsHandle = !error && !data?.handle;
       handle = (data?.handle as string | null) ?? null;
       avatarUrl = (data?.avatar_url as string | null) ?? null;
       displayName = (data?.display_name as string | null) ?? null;
@@ -114,6 +121,7 @@ export async function GET(request: Request) {
       authenticated: !!userId,
       plan,
       handle,
+      needsHandle,
       avatarUrl,
       displayName,
       verified,

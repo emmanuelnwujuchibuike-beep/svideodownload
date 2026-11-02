@@ -12,9 +12,11 @@ import { CRITICAL_CSS as DOWNLOADS_CSS } from "@/lib/perf/critical/downloads";
  * COLD entry there is nothing underneath: the visitor gets a white document with
  * a hairline on it until `auth.getUser()` and three DB reads finish.
  *
- * This route is the worst place for that. It is `force-dynamic` and behind a
- * sign-in redirect, so unlike the landing it can never be served from the CDN —
- * every cold entry pays the full origin round trip, and PWA launches land here.
+ * This route WAS the worst place for that: `force-dynamic` behind a sign-in
+ * redirect, so every cold entry paid the full origin round trip. Since
+ * 2026-11-02 it is static and CDN-served like the landing (see page.tsx), so a
+ * cold entry gets the real page; the skeleton still covers a client navigation
+ * whose RSC payload is in flight.
  *
  * `loading.tsx` is Next's Suspense fallback and is completely isolated from
  * prefetch, `<Link>` and the page-transition system, so changing what it renders

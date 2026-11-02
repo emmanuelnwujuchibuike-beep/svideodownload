@@ -318,6 +318,17 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
+  /*
+    /downloads is a static page (2026-11-02), so the sign-in check it used to make on every visit lives here, on the
+    stale-token path only: a session the auth server just said "no" to goes to sign in, as the page itself used to send
+    it. A fresh token never gets here, and an unreachable Supabase took the catch above — the member keeps the page.
+  */
+  if (!user && pathname === "/downloads") {
+    const redirectUrl = new URL("/login", request.url);
+    redirectUrl.searchParams.set("next", "/downloads");
+    return NextResponse.redirect(redirectUrl);
+  }
+
   // Stale-token path: the session just refreshed above, so `user` is verified.
   // A cookie that turned out to be dead falls through to the static landing —
   // same as before this moved out of app/page.tsx.

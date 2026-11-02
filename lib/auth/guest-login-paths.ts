@@ -20,7 +20,8 @@
  */
 export const GUEST_LOGIN_PREFIXES = [
   "/create",
-  "/downloads",
+  // not "/downloads": static since 2026-11-02, it makes no sign-in check of its own — middleware sends a guest's
+  // /downloads to the landing before this list is read (lib/auth/guest-landing.test.ts)
   "/exclusive", // Frenz Exclusive Part 3: the Exclusive feed (posts from creators you subscribe to)
   "/friends",
   "/home",

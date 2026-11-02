@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -46,6 +47,8 @@ export async function POST(request: Request) {
 
   try {
     await setMultiLinkSettings(parsed.data);
+    // the landing, every downloader page and /downloads are static and bake this switch in: drop their cached HTML
+    revalidatePath("/", "layout");
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "Couldn't save." }, { status: 500 });

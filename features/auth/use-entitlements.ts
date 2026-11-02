@@ -17,6 +17,8 @@ export interface Entitlements {
   isBusiness: boolean;
   showAds: boolean;
   handle: string | null;
+  /** Signed in, and the profile read answered with no handle yet — onboarding isn't finished (/api/me's `needsHandle`). */
+  needsHandle: boolean;
   /** The real Frenz profile picture (profiles.avatar_url) — NOT the auth record's own user_metadata.avatar_url, which is only ever set by an OAuth provider and can be stale/absent even when a real profile picture is set. */
   avatarUrl: string | null;
   /** profiles.display_name — for the header profile menu's identity card. */
@@ -34,6 +36,7 @@ const FREE: Omit<Entitlements, "ready"> = {
   isBusiness: false,
   showAds: true,
   handle: null,
+  needsHandle: false,
   avatarUrl: null,
   displayName: null,
   verified: false,
@@ -130,6 +133,7 @@ export function useEntitlements(): Entitlements {
           isBusiness: plan === "business",
           showAds: d?.showAds ?? true,
           handle: (d?.handle as string | null) ?? null,
+          needsHandle: d?.needsHandle === true,
           avatarUrl: (d?.avatarUrl as string | null) ?? null,
           displayName: (d?.displayName as string | null) ?? null,
           verified: Boolean(d?.verified),

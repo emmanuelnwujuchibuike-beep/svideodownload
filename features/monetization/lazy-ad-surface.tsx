@@ -6,6 +6,7 @@ import type { AdZone } from "@/lib/monetization/types";
 import { cn } from "@/lib/utils";
 
 import { AdSurface } from "./ad-surface";
+import { useFirstInteraction } from "./first-interaction";
 import { useShowAds } from "./use-show-ads";
 
 /**
@@ -64,9 +65,11 @@ export function LazyAdSurface({
    * every unit the reader scrolls past twice.
    */
   const [eligible, setEligible] = useState(false);
+  // never before the first scroll/tap — an ad on the first screen was the landing's 10 s LCP (first-interaction.ts)
+  const interacted = useFirstInteraction();
 
   useEffect(() => {
-    if (eligible || !ready || !showAds) return;
+    if (eligible || !ready || !showAds || !interacted) return;
     const el = host.current;
     if (!el) return;
 
@@ -90,7 +93,7 @@ export function LazyAdSurface({
     );
     obs.observe(el);
     return () => obs.disconnect();
-  }, [eligible, ready, showAds, rootMargin]);
+  }, [eligible, ready, showAds, rootMargin, interacted]);
 
   // Premium members and an unresolved plan render nothing at all — `ready`
   // matters, since rendering early would flash an ad-shaped gap at a subscriber.

@@ -4,7 +4,6 @@ import { DownloadDisclaimer } from "@/components/legal/download-disclaimer";
 import { RightsNotice } from "@/components/legal/rights-notice";
 import { HilltopSlot } from "@/features/monetization/hilltop-slot";
 import { LazyAdSurface } from "@/features/monetization/lazy-ad-surface";
-import { LazyExoClickSlot } from "@/features/monetization/lazy-exoclick-slot";
 import { DownloadBox } from "@/features/downloads/download-box";
 import { ToolRows } from "@/features/downloads/tool-rows";
 import { HomeHero, LiveDownloads, StorageRow } from "@/features/downloads/home-screen";
@@ -13,7 +12,6 @@ import { Card } from "@/features/frenz-ui/primitives";
 import type { MultiLinkPublicConfig } from "@/lib/downloads/multi-link-config";
 import { DownloadStats } from "@/features/downloads/downloads-sections";
 import { useHistory } from "@/features/history/use-history";
-import { AdSurface } from "@/features/monetization/ad-surface";
 import { InstallHeroBanner } from "@/features/pwa/install-button";
 import type { PlatformStatusMap } from "@/lib/platform-status";
 import { RotatingAdStack } from "@/features/monetization/rotating-ad-stack";
@@ -135,13 +133,13 @@ export function DownloadPageCore({
           <RotatingAdStack>
             <LazyAdSurface zone="landing_under_wallpaper" />
             <HilltopSlot slot="landing" lazy />
-            <LazyExoClickSlot slot="landing" />
           </RotatingAdStack>
         </div>
       ) : null}
       {showStorage ? <StorageRow items={items} /> : null}
       {/* below Cloud storage, given room (owner, 2026-08-30); fullBleed — no white frame round the unit */}
-      <AdSurface zone="under_download" fullBleed className="mt-6" />
+      {/* waits for the first scroll/tap like every first-screen ad (features/monetization/first-interaction.ts) */}
+      <LazyAdSurface zone="under_download" fullBleed className="mt-6" />
       {hideEmptyStats && items.length === 0 ? null : (
         <div className="mt-3">
           <DownloadStats items={items} />

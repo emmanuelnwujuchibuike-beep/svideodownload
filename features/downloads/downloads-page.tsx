@@ -8,7 +8,7 @@ import { HomeHero, LiveDownloads, StorageRow } from "@/features/downloads/home-s
 import { MultiLinkButton } from "@/features/downloader/multi-link/multi-link-button";
 import { Card } from "@/features/frenz-ui/primitives";
 import { useHistory } from "@/features/history/use-history";
-import { AdSurface } from "@/features/monetization/ad-surface";
+import { LazyAdSurface } from "@/features/monetization/lazy-ad-surface";
 import { DownloadHistoryAd } from "@/features/monetization/download-history-ad";
 import { DownloadInterstitial } from "@/features/monetization/download-interstitial";
 import { ExitIntent } from "@/features/monetization/exit-intent";
@@ -54,7 +54,8 @@ export function DownloadsPage({
       <LiveDownloads />
 
       {/* the ad sits where the Frenz AI and Wallpapers cards were (owner, 2026-10-19); they are rows above Batch download now */}
-      <AdSurface zone="under_download" fullBleed className="mt-6" />
+      {/* waits for the first scroll/tap like every first-screen ad (features/monetization/first-interaction.ts) */}
+      <LazyAdSurface zone="under_download" fullBleed className="mt-6" />
 
       <StorageRow items={items} />
 

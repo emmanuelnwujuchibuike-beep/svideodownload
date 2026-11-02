@@ -4,7 +4,7 @@ import { AlertTriangle, Check, Loader2, ToggleLeft, ToggleRight } from "lucide-r
 import { useRouter } from "next/navigation";
 
 import { AdminSubsections } from "@/features/admin/section-tabs";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   DEFAULT_HILLTOP,
@@ -18,9 +18,6 @@ import {
 import type { AdRecord } from "@/lib/monetization/ads";
 import {
   AD_ZONE_META,
-  AD_ZONES,
-  zoneSurface,
-  isExoClickZone,
   type AdZoneId,
 } from "@/lib/monetization/ad-schema";
 import {
@@ -30,7 +27,6 @@ import {
   parseMonetagSnippet,
   type MonetagUnit,
 } from "@/lib/monetization/monetag";
-import { parseExoClickSticky } from "@/lib/monetization/exoclick-sticky";
 import {
   HILLTOP_BANNER_SLOTS,
   parseHilltopTag,
@@ -63,7 +59,6 @@ const HILLTOP_SLOT_LABELS: Record<string, string> = {
   landing: "Landing — under the wallpaper button",
   feed: "Feed — in-feed banner",
 };
-const MULTI_FORMAT_PLACEHOLDER = String.raw`<ins class="eas6a97888e38" data-zoneid="6017110"></ins>`;
 
 type ToggleKey = {
   [K in keyof MonetizationSettings]: MonetizationSettings[K] extends boolean ? K : never;
@@ -90,11 +85,6 @@ const ROWS: { key: ToggleKey; label: string; hint: string }[] = [
     */
     label: "In-page scripts",
     hint: "Enables self-injecting scripts — Social Bar, Native, OnClick. It does NOT create a pop-under by itself; that depends on which network zone you paste. Off by default.",
-  },
-  {
-    key: "exoclick",
-    label: "ExoClick",
-    hint: "Master switch for the five vertical-video zones. Turn it on to reveal a per-page switch for each, so AdSense pages can stay clean while Reels keeps earning. Seed each zone's ID in Ad placements first. Off by default.",
   },
   {
     key: "interstitial",
@@ -138,14 +128,9 @@ const DAILY_LIMIT_OPTIONS = [0, 3, 5, 10, 20, 50] as const;
 
 export function MonetizationSettings({
   settings,
-  /**
-   * The ad rows, read ONLY to decide which zones get a per-page ExoClick
-   * switch. Defaulted so any caller that has not been updated still renders the
-   * five built-in zones rather than crashing.
-   */
-  ads = [],
 }: {
   settings: MonetizationSettings;
+  /** No longer read (the ExoClick per-page switches were its only use); accepted so callers need not change. */
   ads?: Pick<AdRecord, "zone" | "format">[];
 }) {
   const router = useRouter();
@@ -163,15 +148,6 @@ export function MonetizationSettings({
       | "offeriumSdkUrl"
       | "offeriumPublisherId"
       | "offeriumPlacementId"
-      | "exoclickStickySnippet"
-      | "exoclickBottomNavSnippet"
-      | "exoclickHistorySnippet"
-      | "exoclickMultiFormatSnippet"
-      | "exoclickHistoryFeedSnippet"
-      | "exoclickHistoryFeedLastWeekSnippet"
-      | "exoclickLandingSnippet"
-      | "exoclickInterstitialSnippet"
-      | "exoclickInterstitialFallbackSnippet"
       | "hilltopBannerSnippet"
       | "hilltopVideoSliderSnippet"
       | "hilltopVastUrl",
@@ -227,36 +203,6 @@ export function MonetizationSettings({
    * write an explicit `false` rather than deleting a key — deleting it would
    * read back as enabled and the switch would spring straight back.
    */
-  /**
-   * Which zones get a per-page switch.
-   *
-   * 🔴 The five ExoClick shipped with, PLUS every zone that actually has an
-   * ExoClick row (2026-08-30). It was the fixed five, and that left a hole the
-   * owner fell into within a day: an ExoClick row placed on `result_top` had no
-   * switch here, and — worse — the server refused to serve it at all. Serving
-   * any zone is the fix on that side; this is the other half, so a zone that can
-   * serve can also be turned off.
-   *
-   * Sorted by the registry's own order rather than by discovery, so the list
-   * does not reshuffle as rows are added.
-   */
-  const switchableZones = useMemo(() => {
-    const placed = new Set<string>(
-      ads.filter((a) => a.format === "exoclick").map((a) => a.zone),
-    );
-    return AD_ZONES.filter((z) => isExoClickZone(z) || placed.has(z));
-  }, [ads]);
-
-  const toggleExoClickZone = async (zone: AdZoneId) => {
-    const currentlyOn = state.exoclickZones?.[zone] !== false;
-    const next: MonetizationSettings = {
-      ...state,
-      exoclickZones: { ...state.exoclickZones, [zone]: !currentlyOn },
-    };
-    setState(next);
-    const ok = await persist(next);
-    if (!ok) setState((s) => ({ ...s, exoclickZones: state.exoclickZones })); // roll back
-  };
 
   /*
     The interstitial block, and one writer for it.
@@ -265,11 +211,6 @@ export function MonetizationSettings({
     written before this feature shipped carries no `vastInterstitial` at all,
     and reading a field off undefined would take the whole admin panel down.
   */
-  /* Parsed for the operator's benefit only — the server parses it again on
-     the way out, so this can never be the thing that decides what renders. */
-  const stickyTag = parseExoClickSticky(state.exoclickStickySnippet ?? "");
-  const bottomNavTag = parseExoClickSticky(state.exoclickBottomNavSnippet ?? "");
-  const interstitialTag = parseExoClickSticky(state.exoclickInterstitialSnippet ?? "");
   /*
     The HilltopAds config writer. Persists on every change like `setVast` beside
     it — these are switches and numbers, not free text, so a Save button would
@@ -352,116 +293,6 @@ export function MonetizationSettings({
             ))}
           </div>
 
-          {/*
-            Per-page ExoClick switches (owner, 2026-08-30).
-
-            Shown only while the master switch is on — five sub-switches under a
-            network that is off would be five controls with no effect, which is the
-            dead-affordance pattern this admin keeps having to remove.
-
-            Grouped by whether a Google reviewer would see the page, because that is
-            the only question being answered here. The order matters: the AdSense
-            surfaces are listed first, since those are the ones being turned OFF.
-          */}
-          {state.exoclick ? (
-            <div className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
-              {/*
-                One id for everything, or a row per placement.
-
-                Owner: "put a way i can select to use one ad zone id link for all ad
-                slots or not." Presented as the FIRST thing under the master switch
-                because it decides whether the Ad-placements tab is involved at all —
-                with a shared id set, there are no rows to create.
-              */}
-              <div className="mb-4 rounded-xl border border-border/70 bg-background/60 p-3">
-                <label className="mb-1 block text-sm font-semibold" htmlFor="exo-shared">
-                  One Zone ID for all ExoClick slots
-                </label>
-                <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">
-                  Paste one numeric Zone ID and every ExoClick placement below uses it — no ad rows to
-                  create. Leave it <strong>empty</strong> to configure each placement separately in{" "}
-                  <em>Ad placements</em> instead. A placement that has its own row always wins, so you
-                  can still point one slot somewhere else.
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    id="exo-shared"
-                    inputMode="numeric"
-                    value={state.exoclickSharedZoneId}
-                    disabled={busy}
-                    onChange={(e) =>
-                      setState((s) => ({ ...s, exoclickSharedZoneId: e.target.value.trim() }))
-                    }
-                    placeholder="6015286"
-                    className="h-10 w-40 rounded-xl bg-background px-3 font-mono text-sm outline-none ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary"
-                  />
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void persist(state)}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
-                  >
-                    Save
-                  </button>
-                  {state.exoclickSharedZoneId ? (
-                    <span className="text-[11px] font-medium text-green-600 dark:text-green-400">
-                      Shared mode on — all placements use this ID.
-                    </span>
-                  ) : (
-                    <span className="text-[11px] text-muted-foreground">
-                      Off — using per-placement rows.
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <p className="text-sm font-semibold">ExoClick — which pages</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                Turn off the pages AdSense reviews and keep the rest earning. A zone that is off stays
-                configured and serves nothing.
-              </p>
-
-              {(["marketing", "app"] as const).map((surface) => {
-                const zones = switchableZones.filter((z) => zoneSurface(z) === surface);
-                if (zones.length === 0) return null;
-                return (
-                  <div key={surface} className="mt-3">
-                    <p
-                      className={cn(
-                        "mb-1.5 text-[11px] font-bold uppercase tracking-[0.08em]",
-                        surface === "marketing"
-                          ? "text-amber-600 dark:text-amber-400"
-                          : "text-muted-foreground",
-                      )}
-                    >
-                      {surface === "marketing"
-                        ? "Public pages · AdSense reviews these"
-                        : "Signed-in app · no AdSense here"}
-                    </p>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {zones.map((zone) => (
-                        <button
-                          key={zone}
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void toggleExoClickZone(zone)}
-                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-background/60 p-3 text-left transition hover:border-foreground/20 disabled:opacity-70"
-                        >
-                          <span className="min-w-0">
-                            <span className="block text-xs font-semibold">
-                              {AD_ZONE_META[zone].label}
-                            </span>
-                          </span>
-                          {/* Absent means on — the opt-out default. */}
-                          <Switch on={state.exoclickZones?.[zone] !== false} />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : null}
 
               </>
             ),
@@ -715,8 +546,8 @@ export function MonetizationSettings({
             <p className="text-sm font-semibold">HilltopAds — MultiTag Banner 300x250</p>
             <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
               Paste the <strong>MultiTag: Banner 300x250</strong> snippet from the Hilltop
-              dashboard. It runs in <strong>all three</strong> of the positions the ExoClick
-              units use — above the History grid, between the History time periods, and on
+              dashboard. It runs in <strong>all three</strong> of these positions
+              — above the History grid, between the History time periods, and on
               the landing page under the wallpaper button — and one tag in all three is
               fine, because Hilltop makes a separate request at each. Each position
               reports separately in the activity feed, so you can see which one earns.
@@ -833,548 +664,6 @@ export function MonetizationSettings({
               )}
             </div>
           </div>
-
-              </>
-            ),
-          },
-          {
-            id: "exoclick",
-            label: "ExoClick",
-            content: (
-              <>
-          {/*
-            EXOCLICK STICKY BANNER (owner, 2026-08-30: "set a slot in admin
-            dashboard where i can configure exoclick sticky banner, separate it
-            from other banners").
-
-            Its own field rather than an ad row, because it is a different product:
-            ExoClick's DISPLAY zone, which PLACES ITSELF against the viewport. It
-            has no slot in any page's layout, so it does not belong in the zone
-            registry alongside placements that do.
-          */}
-          <div className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
-            <p className="text-sm font-semibold">ExoClick sticky banner</p>
-            <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
-              Paste the whole zone snippet from ExoClick (the one with
-              {" "}<code className="font-mono">&lt;ins class=&quot;eas…&quot;&gt;</code>). It is parsed into a
-              real tag — the markup itself never reaches the page. Leave empty to
-              turn the sticky banner off. Gated by the <strong>ExoClick</strong> switch above.
-            </p>
-            <textarea
-              value={state.exoclickStickySnippet ?? ""}
-              disabled={busy}
-              onChange={(e) => setText("exoclickStickySnippet", e.target.value)}
-              placeholder={'<script async src="https://a.magsrv.com/ad-provider.js"></script>\n<ins class="eas6a97888e17" data-zoneid="6015556"></ins>'}
-              className="min-h-[80px] w-full rounded-xl bg-background p-3 font-mono text-xs outline-none ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary"
-            />
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void persist(state)}
-                className="inline-flex h-9 items-center rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
-              >
-                Save
-              </button>
-              {/*
-                Parsed feedback, because the failure mode here is silent: an <ins>
-                whose class ExoClick does not recognise is simply left unfilled,
-                with no error anywhere. Showing what was actually read back is the
-                difference between a typo caught now and a banner that never
-                appears for a week.
-              */}
-              {stickyTag ? (
-                <span className="text-[11px] font-medium text-green-600 dark:text-green-400">
-                  Read zone {stickyTag.zoneId} · class {stickyTag.cls}
-                </span>
-              ) : state.exoclickStickySnippet?.trim() ? (
-                <span className="flex items-center gap-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                  <AlertTriangle className="h-3.5 w-3.5" /> Could not read a zone id and an
-                  eas… class from that — the banner will not show.
-                </span>
-              ) : (
-                <span className="text-[11px] text-muted-foreground">Off — nothing pasted.</span>
-              )}
-            </div>
-          </div>
-
-          {/*
-            🔴 THE BOTTOM-NAV BANNER, SEPARATE FROM THE ZONE (owner, 2026-08-31:
-            "configure the bottom nav to use this exoclick banner link and separate
-            it with others network banner like adsterra").
-
-            The bottom bar already serves the `bottom_banner` AD ZONE, which is
-            where the Adsterra row and every other network row lives. Running an
-            ExoClick <ins> through that same zone would make the two networks
-            compete for one placement, so an operator could not run both at once.
-            Its own key and its own field — the same shape the sticky and history
-            ExoClick banners already use.
-          */}
-          <div className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
-            <p className="text-sm font-semibold">ExoClick bottom-nav banner</p>
-            <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
-              The banner docked directly above the bottom navigation. Paste the whole
-              zone snippet from ExoClick (the one with
-              {" "}<code className="font-mono">&lt;ins class=&quot;eas…&quot;&gt;</code>). Parsed into a real
-              tag — the markup never reaches the page. This runs <strong>alongside</strong> the
-              Adsterra / other-network banner in that bar, not instead of it. Leave empty
-              to turn it off. Gated by the <strong>ExoClick</strong> switch above.
-            </p>
-            <textarea
-              value={state.exoclickBottomNavSnippet ?? ""}
-              disabled={busy}
-              onChange={(e) => setText("exoclickBottomNavSnippet", e.target.value)}
-              placeholder={'<script async src="https://a.magsrv.com/ad-provider.js"></script>\n<ins class="eas6a97888e2" data-zoneid="6016480"></ins>'}
-              className="min-h-[80px] w-full rounded-xl bg-background p-3 font-mono text-xs outline-none ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary"
-            />
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void persist(state)}
-                className="inline-flex h-9 items-center rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
-              >
-                Save
-              </button>
-              {/* Same silent-failure guard as the sticky field: an <ins> whose class
-                  ExoClick does not recognise is simply never filled, with no error
-                  anywhere, so what was actually parsed is shown back. */}
-              {bottomNavTag ? (
-                <span className="text-[11px] font-medium text-green-600 dark:text-green-400">
-                  Read zone {bottomNavTag.zoneId} · class {bottomNavTag.cls}
-                </span>
-              ) : state.exoclickBottomNavSnippet?.trim() ? (
-                <span className="flex items-center gap-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                  <AlertTriangle className="h-3.5 w-3.5" /> Could not read a zone id and an
-                  eas… class from that — the banner will not show.
-                </span>
-              ) : (
-                <span className="text-[11px] text-muted-foreground">Off — nothing pasted.</span>
-              )}
-            </div>
-          </div>
-
-          {/*
-            HISTORY OUTSTREAM VIDEO. Same <ins> mechanism as the sticky banner
-            above, different ExoClick product and a different zone — outstream is
-            filled and played by their loader, so it does not go through the VAST
-            pipeline the five vertical zones use.
-          */}
-          {/*
-            🔴 THE ONE MEASURED TO RENDER ON ITS OWN (owner, 2026-09-01, with the
-            tag). Verified on production BEFORE being wired, with
-            `scripts/exoclick-try-tag.mjs eas6a97888e38 6017110`:
-
-                html=582  host=250px  processed=true  biggest=DIV 300x250 static
-                🟢 RENDERS ON ITS OWN — no scroll needed
-
-            Listed FIRST and above the outstream field because it is the one that
-            works without the reader doing anything, and because it takes precedence
-            over that field above the history grid.
-          */}
-          {/*
-            The two placements added 2026-09-01: between the history time periods,
-            and on the landing page under the wallpaper button. Both take ANY
-            ExoClick zone — multi-format, display banner or outstream — because the
-            mechanism is one `<ins>` their loader fills and only the zone type
-            differs. The guidance says which behaves how; the choice is the
-            operator's.
-          */}
-          {/*
-        🔴 THE WALLPAPER DOWNLOAD-STARTED HOLD (owner, 2026-09-01: "reduce
-        wallpaper download started interstilla from 30secs to 10 secs and put in
-        admin dashboard where i can always set it").
-
-        It was not settable at all: the gate took a `seconds` prop with a
-        hard-coded default and no caller passed one, so changing the wallpaper
-        hold meant editing the component. Every other gate duration on this site
-        is admin-set, and this is the one a visitor meets most often.
-      */}
-      <div className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
-        <p className="text-sm font-semibold">Timers</p>
-        <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
-          Every hold and gap the full-screen video uses, in one place. All are
-          <strong> ceilings</strong>: a moment opens early when the creative ends, because
-          holding someone in front of a finished video is the bug this rule exists to
-          prevent.
-        </p>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <HilltopNumber
-            label="Batch / HD / top-quality — skip after (s)"
-            value={state.batchGateSeconds ?? 30}
-            min={0}
-            max={60}
-            busy={busy}
-            onCommit={(n) => void persist({ ...state, batchGateSeconds: n })}
-          />
-          <HilltopNumber
-            label="Batch / HD / top-quality complete — skip after (s)"
-            value={state.batchCompleteSeconds ?? 5}
-            min={0}
-            max={30}
-            busy={busy}
-            onCommit={(n) => void persist({ ...state, batchCompleteSeconds: n })}
-          />
-          {/*
-            🔴 The DISCOUNTED completion hold (owner, 2026-09-02: "when a
-            download started reward video is shown, the download completed video
-            vast should [be] in a different lesser timer from normal download
-            completed 15secs timer").
-
-            Its own control because it is a different bargain, not a different
-            moment: someone who already sat through a gate video to unlock this
-            download has paid once, and charging the full hold again turns one
-            file into ~45 seconds of advertising.
-          */}
-          <HilltopNumber
-            label="Download complete AFTER a gate ad — skip after (s)"
-            value={state.completeAfterRewardSeconds ?? 7}
-            min={0}
-            max={30}
-            busy={busy}
-            onCommit={(n) => void persist({ ...state, completeAfterRewardSeconds: n })}
-          />
-          <HilltopNumber
-            label="Idle / back-swipe — skip after (s)"
-            value={state.ambientSkipSeconds ?? 5}
-            min={0}
-            max={60}
-            busy={busy}
-            onCommit={(n) => void persist({ ...state, ambientSkipSeconds: n })}
-          />
-          <HilltopNumber
-            label="Idle / back-swipe — cooldown (s)"
-            value={state.ambientCooldownSeconds ?? 300}
-            min={0}
-            max={3600}
-            busy={busy}
-            onCommit={(n) => void persist({ ...state, ambientCooldownSeconds: n })}
-          />
-        </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-          The normal <strong>download-complete</strong> skip and the shared{" "}
-          <strong>cooldown</strong> are set in the full-screen video block under
-          <strong> Interstitials and rewards</strong> — one control each, deliberately not
-          repeated here.
-        </p>
-        <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-          The gesture moment keeps its own skip and cooldown so it can be gentler than the
-          download ones: a download ad is the price of a file the visitor asked for, and an
-          idle ad interrupts them doing nothing in particular.
-        </p>
-      </div>
-
-      <div className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
-        <p className="text-sm font-semibold">Idle interstitial — how long before it fires</p>
-        <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
-          Seconds without interaction before the full-screen video opens. It was fixed at
-          45, which on a phone is long enough that the moment looked broken.
-          <strong> Low numbers are aggressive</strong>: at 5 seconds, with the interstitial
-          cooldown at 0, a reader who stops scrolling to read something meets an ad. The
-          back-swipe and return-to-site triggers share this placement, so the real
-          frequency is higher than this number alone.
-        </p>
-        <HilltopNumber
-          label="Seconds idle"
-          value={state.idleInterstitialSeconds ?? 5}
-          min={3}
-          max={600}
-          busy={busy}
-          onCommit={(n) => void persist({ ...state, idleInterstitialSeconds: n })}
-        />
-      </div>
-
-      <div className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
-        <p className="text-sm font-semibold">Wallpaper — hold before download starts</p>
-        <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
-          How long the ad is held on screen after a wallpaper download is tapped, before
-          it can be dismissed. A <strong>ceiling, not a floor</strong>: the gate opens
-          early the moment the creative finishes, so a shorter ad releases sooner. If the
-          zone has nothing to show, the download is released immediately and this never
-          applies.
-        </p>
-        <HilltopNumber
-          label="Seconds"
-          value={state.wallpaperGateSeconds ?? 10}
-          min={3}
-          max={60}
-          busy={busy}
-          onCommit={(n) => void persist({ ...state, wallpaperGateSeconds: n })}
-        />
-      </div>
-
-      <DuplicateZoneWarning
-            fields={[
-              { label: "Sticky banner", snippet: state.exoclickStickySnippet ?? "" },
-              { label: "Bottom banner", snippet: state.exoclickBottomNavSnippet ?? "" },
-              { label: "Multi-format (above the History grid)", snippet: state.exoclickMultiFormatSnippet ?? "" },
-              { label: "History outstream", snippet: state.exoclickHistorySnippet ?? "" },
-              { label: "History in-feed (Yesterday)", snippet: state.exoclickHistoryFeedSnippet ?? "" },
-              { label: "History in-feed (Last week)", snippet: state.exoclickHistoryFeedLastWeekSnippet ?? "" },
-              { label: "Landing page", snippet: state.exoclickLandingSnippet ?? "" },
-              { label: "Full-page interstitial", snippet: state.exoclickInterstitialSnippet ?? "" },
-              { label: "Interstitial fallback (multi-format)", snippet: state.exoclickInterstitialFallbackSnippet ?? "" },
-            ]}
-          />
-
-          {/*
-            🔴 TWO FIELDS FOR THE TWO IN-FEED POSITIONS, AND THEY NEED TWO DIFFERENT
-            ZONE IDS (owner, 2026-09-01: "exoclick requires each link, each page").
-
-            One field used to feed both. ExoClick batches every placement on a page
-            into one request and will not serve a zone twice in it, so the second
-            slot could never fill whatever was pasted. Pasting the SAME snippet in
-            both of these is therefore not a shortcut — it is the original bug, and
-            the duplicate-zone warning above will say so.
-          */}
-          <div className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
-            <p className="text-sm font-semibold">History in-feed — after Yesterday</p>
-            <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
-              Inside the History feed, where <strong>Yesterday</strong> gives way to the
-              week. Multi-format, display banner or outstream video all work here — an
-              outstream is a good fit, because the reader is scrolling past it by
-              definition. Needs its <strong>own zone id</strong>, different from every
-              other field on this page. Gated by the <strong>ExoClick</strong> switch.
-            </p>
-            <SnippetField
-              value={state.exoclickHistoryFeedSnippet ?? ""}
-              busy={busy}
-              placeholder={MULTI_FORMAT_PLACEHOLDER}
-              onChange={(next) => setText("exoclickHistoryFeedSnippet", next)}
-              onSave={() => void persist(state)}
-            />
-          </div>
-
-          <div className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
-            <p className="text-sm font-semibold">History in-feed — after Last week</p>
-            <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
-              The second in-feed position, where <strong>Last week</strong> gives way to
-              Earlier. A <strong>separate ExoClick zone</strong> from the one above:
-              the same zone in both serves nothing in either. Left empty, this
-              position simply shows no ad. Gated by the <strong>ExoClick</strong> switch.
-            </p>
-            <SnippetField
-              value={state.exoclickHistoryFeedLastWeekSnippet ?? ""}
-              busy={busy}
-              placeholder={MULTI_FORMAT_PLACEHOLDER}
-              onChange={(next) => setText("exoclickHistoryFeedLastWeekSnippet", next)}
-              onSave={() => void persist(state)}
-            />
-          </div>
-
-          <div className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
-            <p className="text-sm font-semibold">Landing page — under the wallpaper button</p>
-            <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
-              Sits on the landing page directly below the feature cards and the
-              Explore-wallpapers button. Loaded lazily and code-split, so it stays off
-              the landing page&apos;s first-load budget and only mounts as the reader
-              approaches it. Gated by the <strong>ExoClick</strong> switch.
-            </p>
-            <SnippetField
-              value={state.exoclickLandingSnippet ?? ""}
-              busy={busy}
-              placeholder={MULTI_FORMAT_PLACEHOLDER}
-              onChange={(next) => setText("exoclickLandingSnippet", next)}
-              onSave={() => void persist(state)}
-            />
-          </div>
-
-          <div className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
-            <p className="text-sm font-semibold">Multi-format — above the History grid</p>
-            <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
-              Paste an ExoClick <strong>Multi-format</strong> zone snippet (class ending
-              <code className="mx-1 rounded bg-background px-1 py-0.5 font-mono text-[10px]">38</code>).
-              It renders as soon as it loads — no scrolling needed — so this is the
-              recommended unit for above the History grid. When set it is used
-              <strong> instead of</strong> the outstream field below. Gated by the
-              {" "}<strong>ExoClick</strong> switch above.
-            </p>
-            <SnippetField
-              value={state.exoclickMultiFormatSnippet ?? ""}
-              busy={busy}
-              placeholder={MULTI_FORMAT_PLACEHOLDER}
-              onChange={(next) => setText("exoclickMultiFormatSnippet", next)}
-              onSave={() => void persist(state)}
-            />
-
-            {/*
-              🔴 ONE SLOT, ONE TAG — and the operator can SEE which (owner,
-              2026-09-01: "put a switch in admin dashboard to turn off and on so one
-              link can serve in one slot position in the history page").
-
-              There is exactly one placement above the history grid and two tags that
-              could fill it. This switch is the choice, resolved server-side in
-              /api/ads/config so the page is never handed both — stacking them is
-              what produced the wrong-shaped double slot on 2026-08-30.
-
-              It goes through `toggle()` like every other switch here, so it writes
-              immediately with an optimistic flip and a rollback if the write fails.
-              A switch that looks flipped but has not persisted is how an operator
-              ends up debugging the wrong configuration — which is the note on
-              `toggle` itself.
-            */}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void toggle("exoclickHistoryUseMultiFormat")}
-              className="mt-2.5 flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-background/60 p-3 text-left transition hover:border-foreground/20 disabled:opacity-70"
-            >
-              <span className="min-w-0">
-                <span className="block text-xs font-semibold">
-                  Use the multi-format tag above the History grid
-                </span>
-                <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">
-                  {state.exoclickHistoryUseMultiFormat !== false
-                    ? "On — the multi-format tag serves. The outstream tag below is ignored."
-                    : "Off — the outstream tag below serves instead. It only appears once the reader scrolls."}
-                </span>
-              </span>
-              {/* Absent means on — the default, and the unit measured to render. */}
-              <Switch on={state.exoclickHistoryUseMultiFormat !== false} />
-            </button>
-          </div>
-
-          <div className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
-            <p className="text-sm font-semibold">History — above the grid</p>
-            <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
-              Shown full width on the History page, directly under the column-count control.
-              Paste <strong>any</strong> ExoClick zone snippet — a display banner or an
-              Outstream Video. Gated by the <strong>ExoClick</strong> switch above.
-            </p>
-            {/*
-              🔴 THE ZONE TYPE DECIDES WHETHER THIS EVER APPEARS, AND NOTHING WE DO
-              CAN CHANGE THAT (measured on production, 2026-09-01).
-
-              The owner reported this slot blank through many rounds of fixes while
-              the bottom-nav banner — the SAME component, the same host, the same
-              width — rendered fine. The difference is not our code, it is the zone:
-
-                • a display banner (class ending 2) paints as soon as it arrives;
-                • an OUTSTREAM VIDEO (class ending 37) is held shut by ExoClick's
-                  own CSS — `._effect { max-height: 0 }`, released only by the class
-                  `exo_wrapper_show` that THEIR script adds, and only when its own
-                  viewability test passes:
-
-                      m = ceil(video.top);  m > 0 && m + halfHeight < innerHeight
-
-                  evaluated ONLY on scroll/resize/focus, never polled. Measured, an
-                  outstream on /history opened after one 120px scroll and stayed shut
-                  until then. A reader who lands and does not scroll sees nothing,
-                  and that is by the network's design.
-
-              So this field takes any snippet, and the guidance says which is which,
-              because the reliable fix here is choosing the zone — not another change
-              on our side.
-            */}
-            <p className="mb-2 rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
-              <strong>Outstream zones only open after the reader scrolls.</strong> That is
-              ExoClick&apos;s own viewability rule, not something this app can override — the
-              player stays collapsed until its slot is properly in view. For a unit that shows
-              as soon as it loads, paste a <strong>display banner</strong> zone here instead
-              (the same kind as the bottom-nav banner).
-            </p>
-            <SnippetField
-              value={state.exoclickHistorySnippet ?? ""}
-              busy={busy}
-              placeholder={'<ins class="eas6a97888e37" data-zoneid="6015590"></ins>'}
-              onChange={(next) => setText("exoclickHistorySnippet", next)}
-              onSave={() => void persist(state)}
-            />
-          </div>
-
-          <div className="rounded-2xl bg-secondary/40 p-4 ring-1 ring-inset ring-border/60">
-            <p className="text-sm font-semibold">Full-page interstitial</p>
-            <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
-              Paste the ExoClick <strong>Fullpage Interstitial</strong> zone snippet. Once set,
-              it is used for <strong>every</strong> interstitial moment — idle, back-swipe, the
-              download start and the download completion — in place of the VAST interstitial
-              below, which stays as the fallback when this is empty. ExoClick owns the whole
-              takeover, including its own close control, so there is no skip timer to set here.
-              The cooldown and the per-moment switches below still apply.
-            </p>
-            <textarea
-              value={state.exoclickInterstitialSnippet ?? ""}
-              disabled={busy}
-              onChange={(e) => setText("exoclickInterstitialSnippet", e.target.value)}
-              placeholder={'<ins class="eas6a97888e33" data-zoneid="6016704"></ins>'}
-              className="min-h-[70px] w-full rounded-xl bg-background p-3 font-mono text-xs outline-none ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary"
-            />
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <button type="button" disabled={busy} onClick={() => void persist(state)} className="inline-flex h-9 items-center rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60">Save</button>
-              {interstitialTag ? (
-                <span className="text-[11px] font-medium text-green-600 dark:text-green-400">
-                  Read zone {interstitialTag.zoneId} · class {interstitialTag.cls}
-                  {interstitialTag.src ? ` · loader ${new URL(interstitialTag.src).hostname}` : ""}
-                </span>
-              ) : state.exoclickInterstitialSnippet?.trim() ? (
-                <span className="flex items-center gap-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400"><AlertTriangle className="h-3.5 w-3.5" /> Could not read a zone id and an eas… class — it will not show.</span>
-              ) : (
-                <span className="text-[11px] text-muted-foreground">Off — the multi-format fallback below runs on its own, or the VAST interstitial.</span>
-              )}
-            </div>
-          </div>
-
-          {/*
-            🔴 THE FALLBACK IS A SECOND PLACEMENT, SO IT IS A SECOND SLOT HERE
-            (owner, 2026-09-01: "put a slot in the admin dashboard for main exoclick
-            interclick and fall back multi format used as interstilla").
-
-            It used to borrow the multi-format tag from the History block, which is
-            one zone in two placements the moment this overlay opens on /history —
-            and because the fallback builds its `<ins>` by hand rather than through
-            `ExoClickSticky`, the runtime zone-claim never saw that clash. The
-            duplicate warning above is the only thing that can catch it, which is
-            why the field is listed there.
-          */}
-          <div className="mt-2.5 rounded-2xl bg-secondary/40 p-4 ring-1 ring-inset ring-border/60">
-            <p className="text-sm font-semibold">Interstitial fallback — multi-format</p>
-            <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
-              Shown on <strong>our own</strong> full-screen overlay — the backdrop, the
-              countdown and the close button are ours, so a unit that only knows how to
-              sit in a page can still take an interstitial moment. It runs when the
-              fullpage zone above does not appear within six seconds, and also when that
-              field is <strong>empty</strong>, so this can be the only ExoClick
-              interstitial you set. Paste a <strong>Multi-format</strong> zone (class ending
-              <code className="mx-1 rounded bg-background px-1 py-0.5 font-mono text-[10px]">38</code>)
-              — it renders without waiting for a scroll, which an interstitial moment needs.
-              Give it a <strong>separate zone</strong> from every other field on this page:
-              this overlay can open on the History page, and one zone in two places on one
-              page serves nothing in either. Empty means the VAST interstitial takes the
-              moment instead.
-            </p>
-            <SnippetField
-              value={state.exoclickInterstitialFallbackSnippet ?? ""}
-              busy={busy}
-              placeholder={MULTI_FORMAT_PLACEHOLDER}
-              onChange={(next) => setText("exoclickInterstitialFallbackSnippet", next)}
-              onSave={() => void persist(state)}
-            />
-          </div>
-
-          {state.exoclick &&
-          state.adsense &&
-          switchableZones.some(
-            (z) => zoneSurface(z) === "marketing" && state.exoclickZones?.[z] !== false,
-          ) ? (
-            <p className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500\30 bg-amber-500\10 p-3 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
-              <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                <strong>ExoClick is serving on public pages while AdSense is enabled.</strong> Filtering
-                adult and sexy categories on the ExoClick zone removes the biggest part of this risk and
-                is worth doing — but it does not remove it entirely: category filters are applied by the
-                network, not guaranteed by Google, and AdSense judges the page its reviewer actually
-                lands on. This site has already been refused three times for content quality.
-                <br />
-                <strong className="mt-1 inline-block">
-                  You do not have to choose the whole network.
-                </strong>{" "}
-                Switch off the four <em>Public pages</em> zones above and leave{" "}
-                <em>{AD_ZONE_META.reels_interstitial.label}</em> on — Reels is behind sign-in, so no
-                AdSense reviewer reaches it, and the zones you turn off stay configured and serve
-                nothing.
-              </span>
-            </p>
-          ) : null}
 
               </>
             ),
@@ -1787,6 +1076,128 @@ export function MonetizationSettings({
             content: (
               <>
           {/*
+        🔴 THE WALLPAPER DOWNLOAD-STARTED HOLD (owner, 2026-09-01: "reduce
+        wallpaper download started interstilla from 30secs to 10 secs and put in
+        admin dashboard where i can always set it").
+
+        It was not settable at all: the gate took a `seconds` prop with a
+        hard-coded default and no caller passed one, so changing the wallpaper
+        hold meant editing the component. Every other gate duration on this site
+        is admin-set, and this is the one a visitor meets most often.
+      */}
+      <div className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
+        <p className="text-sm font-semibold">Timers</p>
+        <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
+          Every hold and gap the full-screen video uses, in one place. All are
+          <strong> ceilings</strong>: a moment opens early when the creative ends, because
+          holding someone in front of a finished video is the bug this rule exists to
+          prevent.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <HilltopNumber
+            label="Batch / HD / top-quality — skip after (s)"
+            value={state.batchGateSeconds ?? 30}
+            min={0}
+            max={60}
+            busy={busy}
+            onCommit={(n) => void persist({ ...state, batchGateSeconds: n })}
+          />
+          <HilltopNumber
+            label="Batch / HD / top-quality complete — skip after (s)"
+            value={state.batchCompleteSeconds ?? 5}
+            min={0}
+            max={30}
+            busy={busy}
+            onCommit={(n) => void persist({ ...state, batchCompleteSeconds: n })}
+          />
+          {/*
+            🔴 The DISCOUNTED completion hold (owner, 2026-09-02: "when a
+            download started reward video is shown, the download completed video
+            vast should [be] in a different lesser timer from normal download
+            completed 15secs timer").
+
+            Its own control because it is a different bargain, not a different
+            moment: someone who already sat through a gate video to unlock this
+            download has paid once, and charging the full hold again turns one
+            file into ~45 seconds of advertising.
+          */}
+          <HilltopNumber
+            label="Download complete AFTER a gate ad — skip after (s)"
+            value={state.completeAfterRewardSeconds ?? 7}
+            min={0}
+            max={30}
+            busy={busy}
+            onCommit={(n) => void persist({ ...state, completeAfterRewardSeconds: n })}
+          />
+          <HilltopNumber
+            label="Idle / back-swipe — skip after (s)"
+            value={state.ambientSkipSeconds ?? 5}
+            min={0}
+            max={60}
+            busy={busy}
+            onCommit={(n) => void persist({ ...state, ambientSkipSeconds: n })}
+          />
+          <HilltopNumber
+            label="Idle / back-swipe — cooldown (s)"
+            value={state.ambientCooldownSeconds ?? 300}
+            min={0}
+            max={3600}
+            busy={busy}
+            onCommit={(n) => void persist({ ...state, ambientCooldownSeconds: n })}
+          />
+        </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+          The normal <strong>download-complete</strong> skip and the shared{" "}
+          <strong>cooldown</strong> are set in the full-screen video block under
+          <strong> Interstitials and rewards</strong> — one control each, deliberately not
+          repeated here.
+        </p>
+        <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+          The gesture moment keeps its own skip and cooldown so it can be gentler than the
+          download ones: a download ad is the price of a file the visitor asked for, and an
+          idle ad interrupts them doing nothing in particular.
+        </p>
+      </div>
+
+      <div className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
+        <p className="text-sm font-semibold">Idle interstitial — how long before it fires</p>
+        <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
+          Seconds without interaction before the full-screen video opens. It was fixed at
+          45, which on a phone is long enough that the moment looked broken.
+          <strong> Low numbers are aggressive</strong>: at 5 seconds, with the interstitial
+          cooldown at 0, a reader who stops scrolling to read something meets an ad. The
+          back-swipe and return-to-site triggers share this placement, so the real
+          frequency is higher than this number alone.
+        </p>
+        <HilltopNumber
+          label="Seconds idle"
+          value={state.idleInterstitialSeconds ?? 5}
+          min={3}
+          max={600}
+          busy={busy}
+          onCommit={(n) => void persist({ ...state, idleInterstitialSeconds: n })}
+        />
+      </div>
+
+      <div className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
+        <p className="text-sm font-semibold">Wallpaper — hold before download starts</p>
+        <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
+          How long the ad is held on screen after a wallpaper download is tapped, before
+          it can be dismissed. A <strong>ceiling, not a floor</strong>: the gate opens
+          early the moment the creative finishes, so a shorter ad releases sooner. If the
+          zone has nothing to show, the download is released immediately and this never
+          applies.
+        </p>
+        <HilltopNumber
+          label="Seconds"
+          value={state.wallpaperGateSeconds ?? 10}
+          min={3}
+          max={60}
+          busy={busy}
+          onCommit={(n) => void persist({ ...state, wallpaperGateSeconds: n })}
+        />
+      </div>
+          {/*
             VAST INTERSTITIAL (owner, 2026-08-30).
 
             Its own block rather than a row in the toggle grid above, because it is
@@ -1916,17 +1327,6 @@ export function MonetizationSettings({
                     </select>
                   }
                 />
-                {!state.exoclick ? (
-                  <p className="flex items-start gap-2 rounded-xl border border-amber-500\30 bg-amber-500\10 p-3 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
-                    <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>
-                      <strong>ExoClick is off, so this will never show.</strong> The interstitial serves
-                      from the same zone stack as every other ExoClick placement — turn on{" "}
-                      <strong>ExoClick</strong> above, and leave{" "}
-                      <em>{AD_ZONE_META.download_preparing.label}</em> enabled in the per-page switches.
-                    </span>
-                  </p>
-                ) : null}
               </div>
             ) : null}
           </div>
@@ -1941,7 +1341,7 @@ export function MonetizationSettings({
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
               <span className="min-w-0">
                 <span className="block text-sm font-semibold">Interstitial skip delay</span>
-                <span className="block text-xs text-muted-foreground">How long before ANY full-screen ad can be skipped — network (VAST, ExoClick) and paid campaigns alike. Reward videos are never gated.</span>
+                <span className="block text-xs text-muted-foreground">How long before ANY full-screen ad can be skipped — network (VAST) and paid campaigns alike. Reward videos are never gated.</span>
               </span>
               <select
                 value={state.interstitialSkipSeconds}
@@ -2569,101 +1969,6 @@ function HilltopToggle({
       {on ? <ToggleRight className="h-4 w-4 text-primary" /> : <ToggleLeft className="h-4 w-4" />}
       {label}
     </button>
-  );
-}
-
-function SnippetField({
-  value,
-  placeholder,
-  busy,
-  onChange,
-  onSave,
-}: {
-  value: string;
-  placeholder: string;
-  busy: boolean;
-  onChange: (next: string) => void;
-  onSave: () => void;
-}) {
-  const tag = parseExoClickSticky(value);
-  return (
-    <>
-      <textarea
-        value={value}
-        disabled={busy}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="min-h-[70px] w-full rounded-xl bg-background p-3 font-mono text-xs outline-none ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary"
-      />
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onSave}
-          className="inline-flex h-9 items-center rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
-        >
-          Save
-        </button>
-        {tag ? (
-          <span className="text-[11px] font-medium text-green-600 dark:text-green-400">Read zone {tag.zoneId} · class {tag.cls}</span>
-        ) : value.trim() ? (
-          <span className="flex items-center gap-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400"><AlertTriangle className="h-3.5 w-3.5" /> Could not read a zone id and an eas… class — it will not show.</span>
-        ) : (
-          <span className="text-[11px] text-muted-foreground">Off — nothing pasted.</span>
-        )}
-      </div>
-    </>
-  );
-}
-
-/**
- * Warn when two ExoClick fields point at the SAME zone id.
- *
- * 🔴 THE SAME ZONE TWICE ON ONE PAGE SERVES NOTHING (owner, 2026-09-01: "the
- * exoclick banner and multi format is not showing", with only Adsterra
- * rendering).
- *
- * The live config had one zone in three fields — History, Multi-format and
- * History in-feed all set to 6017110 — which on /history is three placeholders
- * for one zone. Their loader batches placements into a single request and will
- * not serve one zone several times in it; the API answers `{"zones":[null,
- * null]}` and every copy comes back empty. Adsterra was unaffected, which is
- * what made it look like an ExoClick outage.
- *
- * The app now stands one duplicate down so at least one ad shows, but that is
- * damage control: two placements genuinely need two zones, and only the operator
- * can create the second one. So it is said here, where it can be acted on.
- */
-function DuplicateZoneWarning({ fields }: { fields: { label: string; snippet: string }[] }) {
-  const byZone = new Map<string, string[]>();
-  for (const f of fields) {
-    const tag = parseExoClickSticky(f.snippet ?? "");
-    if (!tag) continue;
-    byZone.set(tag.zoneId, [...(byZone.get(tag.zoneId) ?? []), f.label]);
-  }
-  const clashes = [...byZone.entries()].filter(([, names]) => names.length > 1);
-  if (clashes.length === 0) return null;
-
-  return (
-    <div className="mt-2.5 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3.5">
-      <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-700 dark:text-amber-300">
-        <AlertTriangle className="h-4 w-4 shrink-0" /> The same zone is used in more than one place
-      </p>
-      <ul className="mt-1.5 space-y-1 text-xs leading-relaxed text-amber-700/90 dark:text-amber-300/90">
-        {clashes.map(([zone, names]) => (
-          <li key={zone}>
-            Zone <strong>{zone}</strong> — {names.join(", ")}
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 text-xs leading-relaxed text-amber-700/90 dark:text-amber-300/90">
-        ExoClick asks for every placement on a page in one request and will not serve the same
-        zone twice in it, so duplicated slots come back empty — <strong>all of them</strong>, not
-        just the extra one. Only the first placement on the page is used; the others are switched
-        off so at least one ad shows. Create a separate zone in ExoClick for each placement to run
-        them all.
-      </p>
-    </div>
   );
 }
 

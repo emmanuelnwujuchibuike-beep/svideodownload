@@ -3,7 +3,6 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { isExoClickZone } from "./ad-schema";
 import { effectiveSkipSeconds } from "./ad-timing";
 
 /**
@@ -45,23 +44,6 @@ describe("every gated ad obeys the network's own timer", () => {
     expect(src).not.toMatch(/setRemaining\(skipSeconds\)/);
   });
 
-  it("🔴 the player reports duration AND end upward", () => {
-    // Without this the gates above have nothing to obey and silently fall back
-    // to the admin number for every ad — the bug, wearing the fix's clothes.
-    const src = read("features", "monetization", "exoclick-unit.tsx");
-    expect(src).toMatch(/onAdTiming\?\.\(\{\s*durationSeconds/);
-    expect(src).toMatch(/onAdTiming\?\.\(\{ durationSeconds: null, ended: true \}\)/);
-  });
-
-  it("🔴 the timing survives the whole chain: player → AdSlot → interstitial", () => {
-    // A prop dropped at any link silently disables the rule for every
-    // full-screen gate at once, with no type error at the call sites.
-    expect(read("features", "monetization", "ad-slot.tsx")).toContain("onAdTiming={onAdTiming}");
-    expect(read("features", "monetization", "fullscreen-interstitial.tsx")).toContain(
-      "onAdTiming={onAdTiming}",
-    );
-  });
-
   it("🔴 the HD reward gate's Skip control is reachable on a short ad", () => {
     /*
       `watched` is clamped to `required`, and `required` is clamped to the real
@@ -90,7 +72,7 @@ describe("🔴 every interstitial trigger serves from a zone that can actually f
     `download_complete` was wired end to end — the trigger fired, the route was
     reached, `exoClickZoneEnabled` returned true — but `resolveExoClickZoneId`
     hands the SHARED Zone ID only to zones in `EXOCLICK_ZONES`. It was not one,
-    so with no per-placement row it resolved to null and `/api/ads/exoclick`
+    so with no per-placement row it resolved to null and `/api/ads/vast`
     answered `{ ad: null }` forever. No error, no admin surface saying why: a
     feature that looks installed and can never show an ad.
 
@@ -106,16 +88,6 @@ describe("🔴 every interstitial trigger serves from a zone that can actually f
     expect(zones).toContain("download_complete");
   });
 
-  it("🔴 each zone can be filled by the shared ExoClick Zone ID", () => {
-    for (const zone of zones) {
-      expect(
-        isExoClickZone(zone),
-        `"${zone}" is served by a VAST interstitial trigger but is NOT in EXOCLICK_ZONES.\n` +
-          `resolveExoClickZoneId() will refuse the shared Zone ID for it, so the ad silently ` +
-          `never fills for any operator who has not created a per-placement row.`,
-      ).toBe(true);
-    }
-  });
 });
 
 describe("the fallback is a fallback, not the default path", () => {

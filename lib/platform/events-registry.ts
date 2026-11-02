@@ -75,8 +75,8 @@ export const EVENTS = [
     own script put a creative in the placeholder. Fired once per state change
     per mount, never per frame.
   */
-  { id: "banner_filled", label: "Banner impression", description: "An ExoClick display banner rendered a creative.", domain: "monetization", metadata: ["slot", "path"] },
-  { id: "banner_empty", label: "Banner no-fill", description: "An ExoClick display banner was served but no creative arrived.", domain: "monetization", metadata: ["slot", "path"] },
+  { id: "banner_filled", label: "Banner impression", description: "A display banner rendered a creative.", domain: "monetization", metadata: ["slot", "path"] },
+  { id: "banner_empty", label: "Banner no-fill", description: "A display banner was served but no creative arrived.", domain: "monetization", metadata: ["slot", "path"] },
   /*
     The CLICK half (owner, 2026-08-31: "the ad activity in admin dashboard
     suppose to be impression and click").
@@ -111,8 +111,8 @@ export const EVENTS = [
   { id: "monetag_requested", label: "Monetag tag requested", description: "A Monetag loader was injected. Not an impression.", domain: "monetization", metadata: ["slot", "path"] },
   { id: "monetag_rendered", label: "Monetag impression", description: "A Monetag creative was seen drawn on screen.", domain: "monetization", metadata: ["slot", "path"] },
   { id: "monetag_interaction", label: "Monetag interaction", description: "A pointer landed on a Monetag creative. A lower bound.", domain: "monetization", metadata: ["slot", "path"] },
-  { id: "banner_click", label: "Banner click", description: "A visitor clicked an ExoClick display banner. Only observable for creatives rendered outside an iframe — ExoClick's dashboard remains authoritative.", domain: "monetization", metadata: ["slot", "path"] },
-  { id: "interstitial_click", label: "Interstitial click", description: "A visitor clicked an ExoClick fullpage interstitial. Same iframe limitation as banner_click.", domain: "monetization", metadata: ["slot", "path"] },
+  { id: "banner_click", label: "Banner click", description: "A visitor clicked a display banner. Only observable for creatives rendered outside an iframe — the network's own dashboard remains authoritative.", domain: "monetization", metadata: ["slot", "path"] },
+  { id: "interstitial_click", label: "Interstitial click", description: "A visitor clicked a full-page interstitial. Same iframe limitation as banner_click.", domain: "monetization", metadata: ["slot", "path"] },
   /*
     ExoClick FULLPAGE INTERSTITIAL (owner, 2026-08-31: "wire the exoclick
     interstial activity to the admin dashboard live activity").
@@ -123,8 +123,8 @@ export const EVENTS = [
     nothing — and since the network owns that whole experience once it fires,
     these two rows are the only thing on our side that can say it happened.
   */
-  { id: "interstitial_filled", label: "Interstitial shown", description: "An ExoClick fullpage interstitial rendered.", domain: "monetization", metadata: ["slot", "path"] },
-  { id: "interstitial_empty", label: "Interstitial empty", description: "An ExoClick fullpage interstitial was requested but nothing rendered.", domain: "monetization", metadata: ["slot", "path"] },
+  { id: "interstitial_filled", label: "Interstitial shown", description: "A full-page interstitial rendered.", domain: "monetization", metadata: ["slot", "path"] },
+  { id: "interstitial_empty", label: "Interstitial empty", description: "A full-page interstitial was requested but nothing rendered.", domain: "monetization", metadata: ["slot", "path"] },
   /*
     Multi-Link batch lifecycle, emitted SERVER-side from
     app/api/downloads/batch/* — the three moments where the server itself made

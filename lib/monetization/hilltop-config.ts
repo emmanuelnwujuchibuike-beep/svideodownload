@@ -55,7 +55,7 @@ const PLACEMENT_IDS = HILLTOP_PLACEMENTS.map((p) => p.id) as HilltopPlacementId[
  *
  * Probed on production 2026-09-02, with `idle: false` already saved:
  *
- *     GET /api/ads/exoclick?zone=idle_interstitial
+ *     GET /api/ads/vast?zone=idle_interstitial
  *       → {"ad":{"mediaUrl":"https://www.silent-basis.pro/…mp4", …}}
  *
  * A switched-off placement was still filling. This map closes it in the one
@@ -147,7 +147,7 @@ export const DEFAULT_HILLTOP_ZONE_SOURCE: Record<string, HilltopZoneSource> = {
     banner"), and it is the same failure the slider had in the overlays, arrived
     at from the other direction.
 
-    `requestVastInterstitial` — and therefore `/api/ads/exoclick` — owns exactly
+    `requestVastInterstitial` — and therefore `/api/ads/vast` — owns exactly
     these two:
   */
   /*
@@ -199,7 +199,7 @@ export const DEFAULT_HILLTOP_ZONE_SOURCE: Record<string, HilltopZoneSource> = {
   /*
     🔴 `vast`, because the IN-PAGE POSITIONS now OPEN the interstitial and this
     is the zone that trigger resolves. Probed on production while it was
-    `banner`: /api/ads/exoclick?zone=landing_section_break answered
+    `banner`: /api/ads/vast?zone=landing_section_break answered
     `{"ad":null}` — the VAST endpoint only serves a zone whose source is `vast`,
     so every in-page position was firing a trigger that could never fill.
   */

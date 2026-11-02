@@ -28,7 +28,6 @@ import {
 import { PublishButton } from "@/features/social/publish-button";
 import { AdSurface } from "@/features/monetization/ad-surface";
 import { DownloadCompleteAd } from "@/features/monetization/download-complete-ad";
-import { ExoClickSticky } from "@/features/monetization/exoclick-sticky";
 import { FetchedAd } from "@/features/monetization/fetched-ad";
 import { PreparingAd } from "@/features/monetization/preparing-ad";
 import { ResultOffer } from "@/features/monetization/result-offer";
@@ -631,27 +630,6 @@ export function Downloader({
 
       {metadata ? (
         <div ref={previewRef} className="scroll-mt-24">
-          {/*
-            The ExoClick STICKY banner.
-
-            🔴 The `translateZ(0)` containment is REMOVED (owner, 2026-08-30:
-            "sticky banner is not showing").
-
-            It was added to stop the banner floating over the header, by making
-            this wrapper the containing block for its `position: fixed`. That
-            worked too well: the wrapper is a zero-height box in the page flow,
-            so ExoClick pinned the banner inside nothing and it never became
-            visible. Containing a self-positioning unit inside a box with no
-            height is the same class of mistake as reserving a box that never
-            fills.
-
-            It goes back to positioning against the viewport, which is what a
-            sticky banner is FOR. If it lands somewhere unwanted, the answer is
-            ExoClick's own zone placement setting, not a CSS trap on our side.
-          */}
-          <div className="mb-3">
-            <ExoClickSticky />
-          </div>
           <FetchedAd key={`ad-${metadata.id}`} />
           <PreviewCard metadata={metadata} phase="idle" onDownload={handleDownload} />
 

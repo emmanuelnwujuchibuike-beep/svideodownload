@@ -87,7 +87,7 @@ export type AdZoneId = (typeof AD_ZONES)[number];
  * exactly that. Both can be configured here; running them together is a real
  * risk to the AdSense account, and it is the operator's call.
  */
-export const AD_FORMATS = ["display", "native", "adsense", "video", "pop", "exoclick"] as const;
+export const AD_FORMATS = ["display", "native", "adsense", "video", "pop"] as const;
 
 export type AdFormatId = (typeof AD_FORMATS)[number];
 
@@ -148,119 +148,10 @@ export const AD_FORMAT_META: Record<AdFormatId, AdFormatMeta> = {
     description:
       "Runs in the page rather than a frame, which is what Social Bar and similar units need to attach themselves. Requires the in-page script switch to be on.",
   },
-  exoclick: {
-    label: "ExoClick VIDEO zone (VAST)",
-    /*
-      The label and this text both name VAST explicitly, because ExoClick sells
-      two products behind one number and the difference is invisible from the id.
-      Picking the wrong one produces silence, not an error — which is exactly
-      what happened the first time this shipped.
-    */
-    description:
-      "For an ExoClick VIDEO zone — the kind whose tag looks like s.magsrv.com/v1/vast.php?idzone=1234567. Paste only the number. Plays as a 9:16 vertical video with sound off until tapped. For an ExoClick BANNER zone instead, use Banner (iframe) and paste its whole <ins> snippet. Requires the ExoClick switch in Ad settings, which is OFF by default.",
-  },
 };
 
 /* ------------------------------ ExoClick tag ------------------------------- */
 
-/**
- * The class name on ExoClick's `<ins>` tag.
- *
- * ── Why this is a named constant and not inlined ──────────────────────────────
- *
- * ExoClick's serving script finds its placeholders by CLASS, so this one string
- * is the difference between every ExoClick zone on the site rendering and none
- * of them rendering — with no error anywhere, because an `<ins>` the script does
- * not recognise is simply left alone. That is the single most likely thing to be
- * wrong here, so it gets a name, a comment and one place to change it.
- *
- * The hex matches the site-verification meta tag ExoClick issued for this
- * account (`6a97888e-site-verification`), which is what identifies the tag as
- * ExoClick's rather than being per-publisher. If ExoClick's dashboard ever hands
- * out an embed with a different class, change it HERE and every zone follows.
- */
-export const EXOCLICK_INS_CLASS = "eas6a97888e";
-
-/** ExoClick's ad-provider loader. Serves every un-served `<ins>` on the page. */
-export const EXOCLICK_PROVIDER_SRC = "https://a.magsrv.com/ad-provider.js";
-
-/**
- * The zones ExoClick was wired for, each independently switchable.
- *
- * ── Why per-zone and not one switch (owner, 2026-08-30) ───────────────────────
- *
- * "I can turn off landing page where adsense are, and leave for only reels page
- * when adsense accepts."
- *
- * That is the whole shape of the problem. AdSense judges the PAGE its reviewer
- * lands on, and the AdSense-facing pages (the landing, the downloader pages) are
- * a different surface from the signed-in social product where Reels lives. A
- * single network switch forces an all-or-nothing choice between running ExoClick
- * everywhere and running it nowhere — so the two networks could never occupy the
- * site at the same time, on different pages, which is exactly the arrangement
- * that gets both paid.
- *
- * Listed here rather than derived by a name convention: which placements are
- * ExoClick-shaped is a product decision, not something a prefix should imply.
- * This file is the registry, so re-listing zone ids here is the ONE place that is
- * not a second copy — see the guard in `ad-slots.test.ts`.
- */
-export const EXOCLICK_ZONES = [
-  "downloader_above_fetch",
-  /*
-    Under the paste box (owner, 2026-08-30: "put an exoclick ad slot under the
-    fetch card"). The slot already existed and every downloader surface already
-    renders it — it simply was not on this list, so the shared Zone ID could
-    never reach it.
-
-    ⚠️ If an Adsterra (or any other) row is active on this zone, THAT row wins:
-    the shared id only ever fills a placement that has nothing in it. Switch the
-    other row off to hand this slot to ExoClick.
-  */
-  "under_download",
-  "landing_section_break",
-  "multilink_above_batch",
-  "multilink_card_inline",
-  "reels_interstitial",
-  "download_preparing",
-  /*
-    🔴 SECOND TIME THIS LIST HAS CAUSED A SILENT NO-FILL — see `under_download`
-    above, same cause (owner, 2026-08-30: "i dont see a slot in admin dashboard
-    to set up the download completed full screen video ad").
-
-    The post-download full-screen video ad serves from this zone. Everything
-    else about it was wired — the trigger fired, `/api/ads/exoclick` was
-    reached, `exoClickZoneEnabled` returned true — but `resolveExoClickZoneId`
-    hands the SHARED Zone ID only to a zone in THIS list (`isExoClickZone`). It
-    was not one, so with no per-placement row it resolved to null and the route
-    answered `{ ad: null }` forever, with no error on any surface. A feature
-    that looks installed and can never show an ad once.
-
-    `ad-timing.test.ts` now asserts every zone in `ZONE_BY_TRIGGER` is on this
-    list, so a third occurrence fails the build instead of shipping silence.
-  */
-  "download_complete",
-  /* The batch / HD / top-quality gate and its completion. Added 2026-09-01
-     when they were given their own VAST triggers -- a zone a VAST trigger serves
-     has to be fillable by the shared id, or it dies silently for any operator
-     who has not switched HilltopAds on. */
-  "batch_download_gate",
-  "batch_download_complete",
-  /* The idle / back-swipe / return moment. Added 2026-09-01 when the ambient
-     trigger moved off download_preparing and onto its own zone -- a zone a VAST
-     trigger serves has to be fillable by the shared id, or it dies silently for
-     any operator who has not switched HilltopAds on. */
-  "idle_interstitial",
-  "history_above_grid",
-  "history_story_ad",
-  "wallpaper_reward",
-] as const;
-
-export type ExoClickZoneId = (typeof EXOCLICK_ZONES)[number];
-
-export function isExoClickZone(zone: string): zone is ExoClickZoneId {
-  return (EXOCLICK_ZONES as readonly string[]).includes(zone);
-}
 
 /**
  * Which AdSense-facing surface EVERY zone renders on.
@@ -301,17 +192,6 @@ export function zoneSurface(zone: string): "marketing" | "app" {
   return SIGNED_IN_ZONES.has(zone) ? "app" : "marketing";
 }
 
-/**
- * Is this a usable ExoClick zone id?
- *
- * Numeric only, and bounded. A zone id pasted with the surrounding embed code
- * still attached — the obvious copy/paste mistake, since ExoClick's dashboard
- * shows the full snippet — would otherwise be written into a `data-zoneid`
- * attribute where it renders nothing and reports nothing.
- */
-export function isExoClickZoneId(value: string | null | undefined): boolean {
-  return /^\d{4,20}$/.test((value ?? "").trim());
-}
 
 export interface AdZoneMeta {
   label: string;
@@ -633,7 +513,7 @@ export const AD_ZONE_META: Record<AdZoneId, AdZoneMeta> = {
   history_between_periods: {
     label: "History — between the time periods",
     description:
-      "In the History feed, where Yesterday gives way to the week and where Last week gives way to Earlier. Takes any network — an AdSense unit, an Adsterra banner iframe, a social-link or a native row — because it is an ordinary ad zone, not an ExoClick snippet slot. Renders at both boundaries, exactly as the landing section-break zone renders at several. Collapses when empty.",
+      "In the History feed, where Yesterday gives way to the week and where Last week gives way to Earlier. Takes any network — an AdSense unit, an Adsterra banner iframe, a social-link or a native row — because it is an ordinary ad zone. Renders at both boundaries, exactly as the landing section-break zone renders at several. Collapses when empty.",
     persistent: true,
     supportsSkip: false,
     // Below the fold on both surfaces, so the zone resolves on mount rather

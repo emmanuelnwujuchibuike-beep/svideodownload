@@ -27,7 +27,7 @@ const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
  * Nine placement toggles were rendered in the admin panel; three of them were
  * consulted by any code at all. The other six wrote a perfectly correct value to
  * the settings row and were then read by nothing — production answered
- * `placements: {"idle": false}` while `/api/ads/exoclick?zone=idle_interstitial`
+ * `placements: {"idle": false}` while `/api/ads/vast?zone=idle_interstitial`
  * was still handing out a Hilltop creative.
  *
  * It is the worst shape a bug can take on a control surface: the UI shows the

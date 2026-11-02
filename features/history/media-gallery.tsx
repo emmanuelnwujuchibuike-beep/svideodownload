@@ -21,10 +21,8 @@ import {
 
 import { loadAdsConfig } from "@/lib/monetization/ads-config-client";
 import { AdSurface } from "@/features/monetization/ad-surface";
-import { ExoClickSticky, type ExoClickInsSlot } from "@/features/monetization/exoclick-sticky";
 import { HilltopSlot } from "@/features/monetization/hilltop-slot";
 import { isHilltopPlacementOn, type HilltopConfig } from "@/lib/monetization/hilltop-config";
-import { HistoryGridAd } from "./history-grid-ad";
 import dynamic from "next/dynamic";
 
 /*
@@ -120,7 +118,7 @@ function historyAdEvery(hilltop: HilltopConfig | null): number {
   seam to put an ad in and the slot correctly renders nothing — which is a second
   reason these can look missing, and is not a bug.
 */
-const AD_AFTER_GROUP = new Map<string, ExoClickInsSlot>([
+const AD_AFTER_GROUP = new Map<string, string>([
   ["today", "historyfeed"],
   ["week", "historyfeedlastweek"],
 ]);
@@ -506,29 +504,6 @@ export function MediaGallery({
       )}
 
       {/*
-        The history placement (owner, 2026-08-30: "put an exoclick in video
-        banner above history the media in history page just below the grid
-        cols numbers").
-
-        Exactly there: after the toolbar that holds the column-count control,
-        before the media itself. Full-bleed like every other video zone, and
-        it collapses to nothing when unseeded, so a site without ExoClick sees
-        the gallery it always had.
-      */}
-      {/*
-        🔴 An ExoClick OUTSTREAM VIDEO tag, not the VAST surface (owner,
-        2026-08-30: "make the history above the grid to use this style of ad
-        format, outstream video").
-
-        Outstream is ExoClick's DISPLAY product — their loader fills an <ins>
-        and manages the player itself — so it does not go through the VAST
-        pipeline the five vertical zones use. Full width, in the page's flow,
-        directly under the column-count control.
-
-        The `history_above_grid` zone stays declared: an operator can still
-        seed it with any other format, and this tag simply renders above it.
-      */}
-      {/*
         🔴 FULL-BLEED AND CENTRED (owner, 2026-08-30: "center this banner and
         make it have more width to reach full width with px 1.5").
 
@@ -542,17 +517,7 @@ export function MediaGallery({
         container above: if that padding changes, this has to change with it.
       */}
       <div className="-mx-2 mb-4 px-1.5 sm:-mx-4">
-        {/*
-          🔴 HILLTOP SITS BESIDE EXOCLICK, IT DOES NOT REPLACE IT (owner,
-          2026-09-01: "set up the ad to be used in those places where exoclick
-          are used"). Both render, and each collapses to nothing when its own
-          field is empty — so an operator switches networks by clearing one and
-          filling the other, with no deploy and no window where the page has no
-          ad at all. Unlike two ExoClick units, these cannot cost each other a
-          fill: Hilltop makes its own request where its script sits.
-        */}
         <HilltopSlot slot="history" autoHideAfterMs={45_000} />
-        <HistoryGridAd />
       </div>
       {/*
         🔴 NO VAST SLOT HERE (owner, 2026-08-30: "the history above grid
@@ -662,15 +627,14 @@ export function MediaGallery({
                 viewability rule wants the slot scrolled into view, and a reader
                 moving between time periods is doing exactly that.
 
-                Each boundary renders ITS OWN slot id, which resolves to its own
-                admin field and therefore its own ExoClick zone — see the map.
+                Each boundary renders ITS OWN slot id, which resolves to its own admin field.
               */}
               {(() => {
                 const adSlot = AD_AFTER_GROUP.get(g.key);
                 return adSlot ? (
                   <div className="-mx-2 px-1.5 sm:-mx-4">
                     {/*
-                      🔴 ANY NETWORK HERE, NOT ONLY EXOCLICK (owner, 2026-09-01:
+                      🔴 ANY NETWORK HERE (owner, 2026-09-01:
                       "make the in feed slot, history period separator ... to be
                       able to use adsense and adsterra banner iframe and social
                       link and native ad").
@@ -681,9 +645,7 @@ export function MediaGallery({
                       native row — all the formats the registry already supports.
                       One zone at both boundaries is fine for these networks and
                       is what `landing_section_break` already does eight times on
-                      the landing page. The ExoClick one-zone-per-request rule is
-                      an ExoClick rule, and it applies to the snippet slot below,
-                      which keeps its own per-boundary field.
+                      the landing page.
 
                       Both render: an operator may run one, the other, or
                       neither, and each collapses to nothing when it has no ad.
@@ -693,7 +655,6 @@ export function MediaGallery({
                     <RotatingAdStack>
                       <AdSurface zone="history_between_periods" maxWidth="max-w-3xl" />
                       <HilltopSlot slot="historyfeed" instanceKey={g.key} />
-                      <ExoClickSticky slot={adSlot} />
                     </RotatingAdStack>
                   </div>
                 ) : null;

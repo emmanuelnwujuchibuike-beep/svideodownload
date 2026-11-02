@@ -9,7 +9,6 @@ import {
   AD_FORMAT_META,
   AD_ZONES,
   AD_ZONE_META,
-  zoneSurface,
   looksLikeHijackScript,
 } from "@/lib/monetization/ad-schema";
 import type { AdRecord } from "@/lib/monetization/ads";
@@ -125,16 +124,8 @@ export function AdManager({ ads }: { ads: AdRecord[] }) {
       way) and leave a misleading value behind after a format change.
     */
     ad_client: form.format === "adsense" ? form.ad_client.trim() || null : null,
-    /*
-      Sent for AdSense AND ExoClick — the column holds "the network's numeric id
-      for this placement", which is an ad unit id for one and a Zone ID for the
-      other. Still cleared for every other format, so a format change cannot
-      leave a stale id behind that the next reader would misinterpret.
-    */
-    ad_slot_id:
-      form.format === "adsense" || form.format === "exoclick"
-        ? form.ad_slot_id.trim() || null
-        : null,
+    // AdSense only — cleared for every other format, so a format change cannot leave a stale id behind
+    ad_slot_id: form.format === "adsense" ? form.ad_slot_id.trim() || null : null,
     ad_layout: form.format === "adsense" ? form.ad_layout.trim() || null : null,
     skippable: form.skippable,
     skip_after_seconds: form.skip_after_seconds,
@@ -179,7 +170,7 @@ export function AdManager({ ads }: { ads: AdRecord[] }) {
 
   /*
     🔴 The list is GROUPED BY NETWORK (owner, 2026-08-30: "the add placement
-    settings is confusing, i want the exoclick placement should be separated and
+    settings is confusing, i want each network's placements separated and
     identified so i dont mistake it for adsterra slot").
 
     Every row used to render identically — same layout, same badge colours — and
@@ -188,32 +179,26 @@ export function AdManager({ ads }: { ads: AdRecord[] }) {
     distinction anyone can scan, and mixing up which row belongs to which network
     is how the wrong unit gets switched off.
 
-    ExoClick is grouped on its FORMAT, not on that typed name: the format is
-    structural and cannot be misspelled, whereas `network` is whatever was typed
-    into the box. Everything else groups by the network name, lowercased so
-    "Adsterra" and "adsterra" are one group rather than two.
+    Rows group by the network name, lowercased so "Adsterra" and "adsterra" are one group rather than two.
   */
   const groups = useMemo(() => {
-    const byKey = new Map<string, { label: string; exoclick: boolean; rows: AdRecord[] }>();
+    const byKey = new Map<string, { label: string; rows: AdRecord[] }>();
     for (const r of ads) {
-      const exoclick = r.format === "exoclick";
-      const key = exoclick ? "\0exoclick" : (r.network || "—").trim().toLowerCase();
+      const key = (r.network || "—").trim().toLowerCase();
       const existing = byKey.get(key);
       if (existing) existing.rows.push(r);
       else {
         byKey.set(key, {
           // The first row's own casing, so a group reads the way the operator
           // typed it rather than force-lowercased back at them.
-          label: exoclick ? "ExoClick" : (r.network || "Unlabelled").trim(),
-          exoclick,
+          label: (r.network || "Unlabelled").trim(),
           rows: [r],
         });
       }
     }
-    // ExoClick first — it is the one being actively configured — then the rest
-    // alphabetically so the order is stable between renders and refreshes.
+    // alphabetically, so the order is stable between renders and refreshes
     return [...byKey.entries()]
-      .sort(([a], [b]) => (a === "\0exoclick" ? -1 : b === "\0exoclick" ? 1 : a.localeCompare(b)))
+      .sort(([a], [b]) => a.localeCompare(b))
       .map(([key, g]) => ({ key, ...g }));
   }, [ads]);
 
@@ -279,19 +264,10 @@ export function AdManager({ ads }: { ads: AdRecord[] }) {
           {groups.map((g) => (
             <div
               key={g.key}
-              className={cn(
-                // ExoClick gets a real container — a rule and a heading are not
-                // enough to stop a mis-tap on a list that scrolls.
-                g.exoclick &&
-                  "rounded-2xl border border-violet-500/30 bg-violet-500/[0.04] p-3 sm:p-4",
-              )}
             >
               <div className="mb-1.5 flex flex-wrap items-center gap-2">
                 <h3
-                  className={cn(
-                    "text-xs font-bold uppercase tracking-[0.08em]",
-                    g.exoclick ? "text-violet-600 dark:text-violet-400" : "text-muted-foreground",
-                  )}
+                  className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground"
                 >
                   {g.label}
                 </h3>
@@ -299,28 +275,9 @@ export function AdManager({ ads }: { ads: AdRecord[] }) {
                   {g.rows.length} {g.rows.length === 1 ? "placement" : "placements"}
                 </span>
               </div>
-              {/*
-                Said on the GROUP, once, rather than on every row: a "Live" pill
-                on an ExoClick row means the ROW is enabled, which is not the
-                same as the network serving. Without this, five rows all reading
-                "Live" while nothing renders is completely unexplained.
-              */}
-              {g.exoclick ? (
-                <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">
-                  Vertical 9:16 units. A row marked <strong>Live</strong> still serves nothing until{" "}
-                  <strong>ExoClick</strong> is switched on in <em>Ad settings</em> — and each page
-                  has its own switch there.
-                </p>
-              ) : null}
 
               <ul className="divide-y divide-border/60">
                 {g.rows.map((r) => {
-                  const exo = r.format === "exoclick";
-                  // Only shown on ExoClick rows — it explains which per-page
-                  // switch governs them, and no other network has one.
-                  const surface = exo
-                    ? zoneSurface(r.zone)
-                    : null;
                   return (
                     <li key={r.id} className="flex items-center gap-3 py-3">
                       <div className="min-w-0 flex-1">
@@ -334,49 +291,14 @@ export function AdManager({ ads }: { ads: AdRecord[] }) {
                               after the network — dropped there, kept nowhere else
                               so nothing is lost. */}
                           <span
-                            className={cn(
-                              "rounded-full px-1.5 py-0.5 text-[10px] font-medium",
-                              exo
-                                ? "bg-violet-500/15 text-violet-600 dark:text-violet-400"
-                                : "bg-primary/10 text-primary",
-                            )}
+                            className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
                           >
                             {AD_FORMAT_META[r.format as keyof typeof AD_FORMAT_META]?.label ??
                               r.format}
                           </span>
-                          {/*
-                            Which per-page switch governs this row. The whole
-                            point of the split is "clear the pages AdSense
-                            reviews", so the row has to say which side it is on
-                            — otherwise that decision means opening two tabs and
-                            cross-referencing zone names.
-                          */}
-                          {surface ? (
-                            <span
-                              className={cn(
-                                "rounded-full px-1.5 py-0.5 text-[10px] font-medium",
-                                surface === "marketing"
-                                  ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                                  : "bg-secondary text-muted-foreground",
-                              )}
-                            >
-                              {surface === "marketing" ? "Public · AdSense sees this" : "Signed-in app"}
-                            </span>
-                          ) : null}
                         </div>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          {/*
-                            An ExoClick row has no headline, no script and no
-                            target url, so the original fallback rendered a bare
-                            "—" — the least useful thing a row could say about
-                            itself. The zone id IS the configuration here, so it
-                            is what the row shows.
-                          */}
-                          {exo
-                            ? r.ad_slot_id
-                              ? `Zone ID ${r.ad_slot_id}`
-                              : "No Zone ID — this row cannot serve"
-                            : r.headline || (r.script_code ? "script embed" : r.target_url || "—")}
+                          {r.headline || (r.script_code ? "script embed" : r.target_url || "—")}
                         </p>
                         {/* Flags EXISTING rows too, not just what is being typed — the
                             ones already live are the ones showing blank right now. */}
@@ -439,7 +361,6 @@ function AdForm({
   const label = "mb-1 block text-xs font-medium text-muted-foreground";
   const needsScript = form.format === "display" || form.format === "video";
   const isAdSense = form.format === "adsense";
-  const isExoClick = form.format === "exoclick";
   const isNative = form.format === "native";
   const zoneMeta = AD_ZONE_META[form.zone];
 
@@ -521,44 +442,6 @@ function AdForm({
           </>
         ) : null}
 
-        {isExoClick ? (
-          <>
-            <div className="sm:col-span-1">
-              <label className={label}>ExoClick Zone ID</label>
-              <input
-                className={input}
-                inputMode="numeric"
-                value={form.ad_slot_id}
-                onChange={(e) => set("ad_slot_id", e.target.value)}
-                placeholder="1234567"
-              />
-            </div>
-            {/*
-              The two things an operator gets wrong here, said before they do.
-
-              (1) Pasting the whole embed. ExoClick's dashboard shows a three-line
-              snippet and the natural move is to copy all of it — but the loader
-              and the push are already handled once for the whole page, so only
-              the number is wanted. (2) Seeding every zone and then reporting that
-              nothing shows, because the network switch is off by default and
-              deliberately so.
-            */}
-            <p className="sm:col-span-2 self-end text-xs leading-relaxed text-muted-foreground">
-              Just the <strong className="text-foreground">number</strong> — from a VIDEO zone, whose
-              tag looks like{" "}
-              <code className="font-mono">s.magsrv.com/v1/vast.php?idzone=1234567</code>. Plays as a
-              9:16 vertical video, muted until tapped. A <strong>banner</strong> zone is a different
-              ExoClick product: for those pick <em>Banner (iframe)</em> and paste the whole{" "}
-              <code className="font-mono">&lt;ins&gt;</code> snippet instead.
-              <br />
-              <strong className="text-amber-600 dark:text-amber-400">
-                Nothing serves until you turn on ExoClick
-              </strong>{" "}
-              in Monetization controls, which is off by default so an AdSense review never meets an
-              ExoClick creative by accident.
-            </p>
-          </>
-        ) : null}
 
         {needsScript ? (
           <div className="sm:col-span-3">

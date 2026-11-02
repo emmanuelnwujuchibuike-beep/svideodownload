@@ -7,7 +7,7 @@
  *
  * Measured on a production build that day, with every network off: one idle
  * page view still made ~7 ad calls (`/api/ads?zones=`, `?zone=global&all=1`,
- * `/api/ads/exoclick` ×2, `/api/monetag`, `/api/ads/config`), each a private,
+ * `/api/ads/vast` ×2, `/api/monetag`, `/api/ads/config`), each a private,
  * uncacheable function invocation answering `null`. The inventory is ONE
  * global answer, CDN-cached, so the client can skip every one of those when
  * nothing could fill.
@@ -22,7 +22,7 @@ export interface AdInventory {
   v: 1;
   /** Zones for which /api/ads would answer a free visitor with a slot. */
   slots: string[];
-  /** Zones for which /api/ads/exoclick would START a VAST chain. */
+  /** Zones for which /api/ads/vast would START a VAST chain. */
   vast: string[];
   /** Whether `?zone=global&all=1` has any page-level script to inject. */
   global: boolean;
@@ -72,7 +72,7 @@ export function mayServeSlot(inv: AdInventory | null, zone: string): boolean {
   return inv === null || inv.slots.includes(zone);
 }
 
-/** Should the client ask /api/ads/exoclick for this zone? Unknown ⇒ yes. */
+/** Should the client ask /api/ads/vast for this zone? Unknown ⇒ yes. */
 export function mayServeVast(inv: AdInventory | null, zone: string): boolean {
   return inv === null || inv.vast.includes(zone);
 }

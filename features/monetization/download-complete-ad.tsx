@@ -150,9 +150,7 @@ export function DownloadCompleteAd({
 
         vastInterstitial  { enabled: true, enabledOnDownloadComplete: true }
         hilltopVast                    null
-        exoclickInterstitial           null
-        exoclickInterstitialFallback   null
-        /api/ads/exoclick?zone=download_complete  ->  {"ad":null}
+        /api/ads/vast?zone=download_complete  ->  {"ad":null}
 
     So the video claimed the moment, had nothing to play, no-filled — and this
     panel had already stood down for it. Every completed download showed
@@ -171,8 +169,6 @@ export function DownloadCompleteAd({
         (d: {
           vastInterstitial?: { enabled?: boolean; enabledOnDownloadComplete?: boolean };
           hilltopVast?: unknown;
-          exoclickInterstitial?: unknown;
-          exoclickInterstitialFallback?: unknown;
         }) => {
           if (!alive) return;
           const v = d.vastInterstitial;
@@ -184,7 +180,7 @@ export function DownloadCompleteAd({
             concerned — so treat it that way rather than holding the slot open
             for a player with an empty reel.
           */
-          const hasCreative = Boolean(d.hilltopVast || d.exoclickInterstitial || d.exoclickInterstitialFallback);
+          const hasCreative = Boolean(d.hilltopVast);
           setVideoOwnsMoment(armed && hasCreative);
         },
       )

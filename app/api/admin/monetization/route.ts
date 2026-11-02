@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getAdminUser } from "@/lib/admin/guard";
-import { AD_ZONES } from "@/lib/monetization/ad-schema";
 import { DEFAULT_ADSTERRA_SMARTLINK, DEFAULT_DIRECT_LINK, isValidDirectLinkUrl, SPOT_AD_PROVIDERS, type DirectLinkSpot } from "@/lib/monetization/direct-link";
 import { DEFAULT_VAST_INTERSTITIAL } from "@/lib/monetization/vast-interstitial";
 import { MONETAG_AD_TYPE_IDS, MONETAG_PLACEMENT_IDS, MONETAG_SURFACE_IDS, parseMonetagSnippet } from "@/lib/monetization/monetag";
@@ -177,20 +176,6 @@ const schema = z.object({
   rewardImageAudioTopTierSeconds: z.number().int().min(0).max(30).default(5),
   rewardImageAudioSkipAfterSeconds: z.number().int().min(0).max(30).default(5),
   popunder: z.boolean().default(false),
-  /*
-    ExoClick serving. Defaults FALSE, and the default is load-bearing: a save
-    posted by an older cached client omits this key entirely, and defaulting it
-    to true would silently switch the network on across the whole site as a
-    side effect of an unrelated settings change.
-  */
-  exoclick: z.boolean().default(false),
-  /*
-    Per-zone opt-out, keyed by zone id. Unknown keys are stripped rather than
-    rejected so a save from a client that still knows about a removed zone is
-    not a 400 on an otherwise valid form, and `normalizeExoClickZones` applies
-    the same filter again on the way back out.
-  */
-  exoclickZones: z.record(z.enum(AD_ZONES), z.boolean()).default({}),
   /* Bounds mirror VAST_LIMITS. Validated server-side per the brief: a negative
      or absurd value must never reach the player, and a missing block falls back
      to the safe defaults rather than 400ing an otherwise valid save. */
@@ -214,24 +199,6 @@ const schema = z.object({
       cooldownMs: z.number().int().min(0).max(86400000).default(90000),
     })
     .default(DEFAULT_VAST_INTERSTITIAL),
-  /*
-    One zone id for every ExoClick placement. Empty clears it. Shape-checked
-    rather than merely trimmed: the whole snippet pasted in by mistake
-    (`https://s.magsrv.com/v1/vast.php?idzone=123`) would otherwise be written
-    into a VAST URL that 404s, and the symptom is silence.
-  */
-  /* Free text, PARSED at render into an <ins> — never injected. Capped so a
-     payload cannot bloat the settings row. */
-  exoclickStickySnippet: z.string().max(4000).default(""),
-  exoclickBottomNavSnippet: z.string().max(4000).default(""),
-  exoclickHistorySnippet: z.string().max(4000).default(""),
-  exoclickMultiFormatSnippet: z.string().max(4000).default(""),
-  exoclickHistoryUseMultiFormat: z.boolean().default(true),
-  exoclickHistoryFeedSnippet: z.string().max(4000).default(""),
-  exoclickHistoryFeedLastWeekSnippet: z.string().max(4000).default(""),
-  exoclickLandingSnippet: z.string().max(4000).default(""),
-  exoclickInterstitialSnippet: z.string().max(4000).default(""),
-  exoclickInterstitialFallbackSnippet: z.string().max(4000).default(""),
   hilltopBannerSnippet: z.string().max(4000).default(""),
   hilltopVideoSliderSnippet: z.string().max(4000).default(""),
   hilltopVastUrl: z.string().max(2000).default(""),
@@ -262,12 +229,6 @@ const schema = z.object({
       slotSource: z.record(z.string(), z.enum(["banner", "slider", "interstitial"])).default({}),
     })
     .default(DEFAULT_HILLTOP),
-  exoclickSharedZoneId: z
-    .string()
-    .trim()
-    .regex(/^\d{4,20}$/, "Just the numeric Zone ID — not the whole vast.php link")
-    .or(z.literal(""))
-    .default(""),
   // Server-verified reward-session gate for HD/batch downloads (see
   // lib/monetization/reward-sessions.ts). Independent of the reward-AD tier/
   // duration settings above, which decide whether a request is gated at all.

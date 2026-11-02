@@ -1,21 +1,16 @@
+import { AD_FORMATS } from "@/lib/monetization/ad-schema";
 import { getAdsForZone } from "@/lib/monetization/ads";
 import { parseHilltopTag, parseHilltopVastUrl } from "@/lib/monetization/hilltop";
 import {
   DEFAULT_HILLTOP_ZONE_SOURCE,
   hilltopZoneSource,
 } from "@/lib/monetization/hilltop-config";
-import {
-  exoClickZoneEnabled,
-  getMonetizationSettings,
-  resolveExoClickZoneId,
-  type MonetizationSettings,
-} from "@/lib/monetization/settings";
+import { getMonetizationSettings, type MonetizationSettings } from "@/lib/monetization/settings";
 import type { AdSlotData } from "@/lib/monetization/types";
-import { exoClickVastUrl } from "@/lib/monetization/vast";
 
 /**
  * How a placement ZONE becomes a servable ad — the rules /api/ads,
- * /api/ads/exoclick and /api/ads/inventory all share.
+ * /api/ads/vast and /api/ads/inventory all share.
  *
  * Moved out of app/api/ads/route.ts unchanged (2026-10-05) so the inventory
  * endpoint can ask "would this zone serve anything?" by running the SAME code
@@ -52,17 +47,8 @@ export async function allowedFilter(): Promise<(a: AdSlotData, zone: string) => 
     if (!settings.interstitial && a.format === "video") return false;
     // Off by default — a pop row serves nothing until deliberately enabled.
     if (!settings.popunder && a.format === "pop") return false;
-    /*
-      ExoClick: the master switch AND this zone's own switch, both of which must
-      be on. `exoClickZoneEnabled` owns that precedence so the two gates cannot
-      disagree — see lib/monetization/settings.ts.
-
-      Gated HERE, server-side, rather than in the component. A client-side check
-      would still ship the zone id to every visitor and would be one `if` away
-      from serving during an AdSense review, and the per-page split exists
-      precisely so an AdSense reviewer never meets an ExoClick creative.
-    */
-    if (a.format === "exoclick" && !exoClickZoneEnabled(settings, zone)) return false;
+    // a row in a format this code no longer renders (a removed network's rows left in the table) never serves
+    if (!(AD_FORMATS as readonly string[]).includes(a.format)) return false;
     return true;
   };
 }
@@ -74,71 +60,6 @@ const INTERSTITIAL_ZONES: ReadonlySet<string> = new Set([
   "exit_intent_popup",
 ]);
 
-/**
- * The slot a SHARED ExoClick zone id produces for a placement with no ad row.
- *
- * Without this, shared mode would be inert: `AdSurface` and `AdSlot` render
- * nothing when this endpoint answers `null`, so "one id for all slots" would
- * still have required creating a row per slot — which is the work it exists to
- * remove.
- *
- * The id is a stable synthetic string rather than a row uuid, because there is
- * no row. Nothing dereferences it: `/api/track` stores it as an opaque label,
- * and the real accounting is ExoClick's own VAST pixels.
- */
-function sharedExoClickSlot(zone: string, zoneId: string): AdSlotData {
-  return {
-    id: `exoclick-shared-${zone}`,
-    zone,
-    network: "exoclick",
-    format: "exoclick",
-    scriptCode: null,
-    imageUrl: null,
-    targetUrl: null,
-    headline: null,
-    width: null,
-    height: null,
-    adClient: null,
-    // The zone id the client never sees — /api/ads/exoclick resolves it again
-    // server-side. Carried here only so the slot is well-formed.
-    adSlotId: zoneId,
-    adLayout: null,
-    skippable: true,
-    skipAfterSeconds: 5,
-  };
-}
-
-/**
- * Apply shared ExoClick mode to a zone's answer.
- *
- * Only fills a GAP — an explicit row always wins, which `resolveExoClickZoneId`
- * enforces — and only when the zone's own per-page switch is on, so the shared
- * id cannot reach a page the operator cleared for an AdSense review.
- */
-export async function withSharedExoClick(
-  zone: string,
-  found: AdSlotData | null,
-): Promise<AdSlotData | null> {
-  /*
-    🔴 An ExoClick row with NO zone id does not count as "found".
-
-    It is a row that cannot possibly serve — `AdSlot` requires `adSlotId` to
-    render the ExoClick branch — but as a truthy result it still WON the
-    precedence check and blocked the shared id from filling the placement. The
-    symptom is a zone that reports an ad and renders nothing, which is precisely
-    the silent class this file keeps having to defend against. Found live on
-    `landing_section_break`, where a half-configured row left the section-break
-    slots blank while every other placement filled.
-
-    Treating it as absent also matches `resolveExoClickZoneId`, which already
-    falls through to the shared id on a blank row id — the two now agree.
-  */
-  if (found && !(found.format === "exoclick" && !found.adSlotId)) return found;
-  const settings = await getMonetizationSettings();
-  if (!exoClickZoneEnabled(settings, zone)) return null;
-  const zoneId = resolveExoClickZoneId(settings, zone, null);
-  return zoneId ? sharedExoClickSlot(zone, zoneId) : null;
-}
 
 /**
  * How long the wallpaper reward video must be watched.
@@ -314,7 +235,7 @@ export async function withHilltopZone(
 export async function resolveSlotForFreeVisitor(zone: string): Promise<AdSlotData | null> {
   const allowed = await allowedFilter();
   const first = (await getAdsForZone(zone)).filter((a) => allowed(a, zone))[0] ?? null;
-  return withSharedExoClick(zone, await withHilltopZone(zone, first));
+  return withHilltopZone(zone, first);
 }
 
 /** The `?zone=global&all=1` form: every allowed page-level script row. */
@@ -324,20 +245,16 @@ export async function resolveGlobalScriptsForFreeVisitor(): Promise<AdSlotData[]
 }
 
 /**
- * Where /api/ads/exoclick would START its VAST chain for a zone, or null when
+ * Where /api/ads/vast would START its VAST chain for a zone, or null when
  * it would answer `{ ad: null }` without fetching anything. Extracted from that
  * route (2026-10-05); it now calls this, so the two cannot disagree.
  */
 export async function resolveVastSource(
   settings: MonetizationSettings,
   zone: string,
-): Promise<{ adId: string; url: string; kind: "hilltop" | "exoclick" } | null> {
+): Promise<{ adId: string; url: string; kind: "hilltop" } | null> {
   const hilltopVast =
     hilltopZoneSource(settings.hilltop, zone) === "vast" ? parseHilltopVastUrl(settings.hilltopVastUrl) : null;
   if (hilltopVast) return { adId: `hilltop-vast-${zone}`, url: hilltopVast, kind: "hilltop" };
-  if (!exoClickZoneEnabled(settings, zone)) return null;
-  const row = (await getAdsForZone(zone)).find((a) => a.format === "exoclick" && a.adSlotId);
-  const zoneId = resolveExoClickZoneId(settings, zone, row?.adSlotId ?? null);
-  if (!zoneId) return null;
-  return { adId: row?.id ?? `exoclick-shared-${zone}`, url: exoClickVastUrl(zoneId), kind: "exoclick" };
+  return null;
 }

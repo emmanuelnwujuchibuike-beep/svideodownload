@@ -5,7 +5,7 @@ import { getAdsForZone } from "@/lib/monetization/ads";
 import { getUserPlan } from "@/lib/monetization/plan";
 import { planSeesAd } from "@/lib/monetization/plan-ads";
 import type { BillingPlan } from "@/lib/monetization/types";
-import { allowedFilter, withHilltopZone, withSharedExoClick } from "@/lib/monetization/zone-resolution";
+import { allowedFilter, withHilltopZone } from "@/lib/monetization/zone-resolution";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -99,12 +99,9 @@ export async function GET(request: Request) {
         async (z) =>
           [
             z,
-            !planSeesAd(plan, z) ? null : await withSharedExoClick(
+            !planSeesAd(plan, z) ? null : await withHilltopZone(
               z,
-              await withHilltopZone(
-                z,
-                (await getAdsForZone(z)).filter((a) => allowed(a, z))[0] ?? null,
-              ),
+              (await getAdsForZone(z)).filter((a) => allowed(a, z))[0] ?? null,
             ),
           ] as const,
       ),
@@ -126,7 +123,7 @@ export async function GET(request: Request) {
   const headers = { "Cache-Control": "private, max-age=10" };
   if (all) return NextResponse.json({ ads }, { headers });
   return NextResponse.json(
-    { ad: await withSharedExoClick(zone, await withHilltopZone(zone, ads[0] ?? null)) },
+    { ad: await withHilltopZone(zone, ads[0] ?? null) },
     { headers },
   );
 }

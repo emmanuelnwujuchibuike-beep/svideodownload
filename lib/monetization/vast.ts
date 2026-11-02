@@ -75,7 +75,7 @@ export interface VastCreative {
   /** Fired alongside a click. */
   clickTracking: string[];
   /**
-   * OUR ad row id, attached by `/api/ads/exoclick` — not part of the VAST.
+   * OUR ad row id, attached by `/api/ads/vast` — not part of the VAST.
    *
    * Optional because `parseVast` never sets it: the parser only knows what the
    * network sent. The route adds it on the way out so the client can attribute a
@@ -86,7 +86,7 @@ export interface VastCreative {
   /**
    * A hold imposed by the VISITOR'S PLAN, overriding the admin's number.
    *
-   * Set only by `/api/ads/exoclick`, and today only for Pro — the owner's
+   * Set only by `/api/ads/vast`, and today only for Pro — the owner's
    * "5secs download complete" exception, which is the single ad a Pro member
    * ever sees. Not part of the VAST; `parseVast` never sets it.
    *
@@ -99,7 +99,7 @@ export interface VastCreative {
   /**
    * Whether to show the "Tired of ads? Go Pro" link on the overlay.
    *
-   * Set by `/api/ads/exoclick` from the visitor's plan, never inferred on the
+   * Set by `/api/ads/vast` from the visitor's plan, never inferred on the
    * client: a Pro member DOES still see one ad (the 5s completion video), and
    * selling them the plan they already bought inside it would be the worst copy
    * on the site. Absent is treated as false, so a stale client cannot show it.
@@ -345,7 +345,3 @@ export function parseVast(xml: string): VastCreative | null {
   };
 }
 
-/** The VAST endpoint for an ExoClick zone id. */
-export function exoClickVastUrl(zoneId: string): string {
-  return `https://s.magsrv.com/v1/vast.php?idzone=${encodeURIComponent(zoneId)}`;
-}

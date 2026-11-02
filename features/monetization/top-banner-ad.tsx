@@ -1,6 +1,5 @@
 "use client";
 
-import { loadAdsConfig } from "@/lib/monetization/ads-config-client";
 import { useEffect, useRef, useState } from "react";
 
 import { setBottomAdBarPresent } from "@/lib/dom/bottom-ad-bar";
@@ -8,7 +7,6 @@ import { useScrollDirection } from "@/lib/dom/use-scroll-direction";
 import { cn } from "@/lib/utils";
 
 import { AdSlot } from "./ad-slot";
-import { ExoClickSticky } from "./exoclick-sticky";
 import { useShowAds } from "./use-show-ads";
 
 /**
@@ -38,41 +36,6 @@ export function TopBannerAd() {
   const { showAds, ready } = useShowAds();
   const [hasPrimary, setHasPrimary] = useState<boolean | null>(null);
   const [hasLegacy, setHasLegacy] = useState<boolean | null>(null);
-  /*
-    Is an ExoClick bottom-nav banner configured? (owner, 2026-08-31: "configure
-    the bottom nav to use this exoclick banner link and separate it with others
-    network banner like adsterra".)
-
-    The bar has to know, because it returns null before rendering anything when
-    no OTHER network filled — so a site running ONLY the ExoClick banner would
-    never get a bar for it to sit in. `ExoClickSticky` still resolves its own
-    tag and self-hides; this only decides whether the container exists.
-  */
-  const [hasExoBottomNav, setHasExoBottomNav] = useState(false);
-  /*
-    🔴 CONFIGURED IS NOT FILLED (owner, 2026-08-31: "something like white line
-    like the ad slot but the bottom nav still persist").
-
-    `hasExoBottomNav` only says a banner is set up in the admin. The bar used
-    that as its visibility, so a configured zone that did not fill still drew
-    its top border and its padding — a thin white line above the nav, framing
-    nothing at all. The unit itself is the only thing that knows whether a
-    creative arrived, and it now says so.
-  */
-  const [exoFilled, setExoFilled] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    loadAdsConfig()
-      .then((d: { exoclickBottomNav?: unknown }) => {
-        if (alive) setHasExoBottomNav(Boolean(d.exoclickBottomNav));
-      })
-      .catch(() => {
-        /* No banner is the safe outcome. */
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
   const barRef = useRef<HTMLDivElement | null>(null);
 
   /*
@@ -102,8 +65,8 @@ export function TopBannerAd() {
         to the reader. That is what kills the white line without hiding the
         element the ad needs.
   */
-  const configured = hasPrimary === true || hasLegacy === true || hasExoBottomNav;
-  const filled = hasPrimary === true || hasLegacy === true || exoFilled;
+  const configured = hasPrimary === true || hasLegacy === true;
+  const filled = hasPrimary === true || hasLegacy === true;
   const askLegacy = hasPrimary === false;
 
   /*
@@ -170,7 +133,7 @@ export function TopBannerAd() {
 
     This read `!configured`, and `configured` is:
 
-        hasPrimary === true || hasLegacy === true || hasExoBottomNav
+        hasPrimary === true || hasLegacy === true
 
     `hasPrimary` is set by the `AdSlot` BELOW, through `onResolved`. So the slot
     that answers the question only renders if the question is already answered
@@ -329,20 +292,6 @@ export function TopBannerAd() {
           <AdSlot zone="bottom_banner" dismissible={false} onResolved={setHasPrimary} />
         </div>
 
-        {/*
-          🔴 ITS OWN SLOT, beside the zone — never through it.
-
-          `bottom_banner` is the AD ZONE where the Adsterra row and every other
-          network row lives. Serving ExoClick through that same zone would make
-          the two compete for one placement, so an operator could not run both.
-          A separate settings key and a separate element is what "separate it
-          with others network banner like adsterra" asks for, and it matches how
-          the sticky and history ExoClick banners are already modelled.
-
-          Renders nothing at all unless an ExoClick banner is configured and the
-          viewer is on an ad-supported plan — the component decides that itself.
-        */}
-        {hasExoBottomNav ? <ExoClickSticky slot="bottomnav" onFill={setExoFilled} /> : null}
 
         {askLegacy ? (
           <div className={cn("md:hidden", hasLegacy !== true && "hidden")}>

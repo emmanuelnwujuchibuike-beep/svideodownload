@@ -108,7 +108,7 @@ describe("ad inventory — the batched zone cache really skips the request", () 
  * Every client file that calls an ad endpoint must consult the inventory —
  * the guard against a NEW ad surface quietly reinstating the idle requests.
  */
-const AD_ENDPOINT = /fetch\(\s*[`"']\/api\/(ads(\?|\/exoclick)|monetag)/;
+const AD_ENDPOINT = /fetch\(\s*[`"']\/api\/(ads(\?|\/vast)|monetag)/;
 function ungatedAdFetchers(files: { name: string; src: string }[]): string[] {
   return files
     .filter(({ src }) => AD_ENDPOINT.test(src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "")))

@@ -320,7 +320,7 @@ export function showInterstitial({
       🔴 THE VISITOR'S PLAN OUTRANKS THE ADMIN'S NUMBER.
 
       A Pro member's one permitted ad is the owner's 5-second completion video,
-      and `/api/ads/exoclick` sends that hold on the creative itself because it
+      and `/api/ads/vast` sends that hold on the creative itself because it
       is the only per-visitor response in this chain — the public ad config is a
       SHARED cache and cannot carry an entitlement. Absent (every free visitor)
       this is exactly the configured number, unchanged.
@@ -689,7 +689,7 @@ export function showInterstitial({
       wherever it appears.
 
       🔴 ONLY WHEN THE SERVER SAYS SO. `offerUpgrade` is decided from the plan in
-      `/api/ads/exoclick`, never inferred here — a Pro member DOES still see one
+      `/api/ads/vast`, never inferred here — a Pro member DOES still see one
       ad (the 5s completion video), and selling them the plan they already bought
       inside it would be the worst copy on the site. Absent is treated as false,
       so a stale client cannot show it either.

@@ -328,7 +328,7 @@ export interface InterstitialResult {
  *   1. `import("./request")`            — this module, fetched on demand
  *   2. `loadConfig()`                   — /api/ads/config
  *   3. `import("../exoclick-interstitial")`
- *   4. `fetch("/api/ads/exoclick?zone=…")` — the VAST, wrappers followed server-side
+ *   4. `fetch("/api/ads/vast?zone=…")` — the VAST, wrappers followed server-side
  *   5. `import("./overlay")`
  *   6. the media file itself
  *
@@ -383,7 +383,7 @@ const PREFETCHES_ON_START: Partial<Record<InterstitialTrigger, InterstitialTrigg
  * to trigger more instant".
  *
  * The remaining wait after the module warm-up was one request to
- * /api/ads/exoclick, which fetches the tag, FOLLOWS WRAPPERS server-side and
+ * /api/ads/vast, which fetches the tag, FOLLOWS WRAPPERS server-side and
  * parses the XML — the slowest step by a distance, and it was starting only
  * once the file had already saved.
  *
@@ -413,7 +413,7 @@ function prefetchCreative(trigger: InterstitialTrigger): void {
   const zone = ZONE_BY_TRIGGER[trigger];
   if (!zone) return;
   void loadAdInventory()
-    .then((inv) => (mayServeVast(inv, zone) ? fetch(`/api/ads/exoclick?zone=${encodeURIComponent(zone)}`) : null))
+    .then((inv) => (mayServeVast(inv, zone) ? fetch(`/api/ads/vast?zone=${encodeURIComponent(zone)}`) : null))
     .then((r) => (r && r.ok ? r.json() : null))
     .then((d) => {
       const creative = d?.ad ?? null;
@@ -581,7 +581,7 @@ async function resolveCreative(
 
   const attempt = async (): Promise<{ creative: VastCreative | null; outcome: ResolveOutcome }> => {
     try {
-      const res = await fetch(`/api/ads/exoclick?zone=${encodeURIComponent(zone)}`, { signal });
+      const res = await fetch(`/api/ads/vast?zone=${encodeURIComponent(zone)}`, { signal });
       if (!res.ok) return { creative: null, outcome: "http_error" };
       let body: { ad?: VastCreative | null };
       try {
@@ -649,7 +649,6 @@ function warmVastInterstitialNow(): void {
     /* Warming must never surface an error — the real path re-tries. */
   });
   void import("./overlay").catch(() => {});
-  void import("../exoclick-interstitial").catch(() => {});
 }
 
 /**
@@ -791,48 +790,6 @@ export async function requestVastInterstitial(
     : config.cooldownMs;
   if (cooldownMs > 0 && Date.now() - (lastShownAt.get(trigger) ?? 0) < cooldownMs) {
     return { shown: false, reason: "cooldown" };
-  }
-
-  /*
-    🔴 EXOCLICK'S OWN FULLPAGE INTERSTITIAL FIRST (owner, 2026-08-31: "set up
-    the full idle, backswipe and all interstitial ad to also use this exoclick
-    interstitial ad set up for full page interstitial ad").
-
-    Wired HERE rather than into each trigger, because this function is already
-    the single door every interstitial moment goes through — idle and back-swipe
-    (`ambient`), the download start and the download completion. One edit
-    therefore covers all of them, and, far more importantly, they keep sharing
-    ONE set of guards: the busy check above, the cooldown, the master switch and
-    the per-moment switches. A second placement with its own idea of "not too
-    often" is how a visitor meets two full-screen ads back to back.
-
-    It is tried FIRST and the VAST path stays as the fallback, so an operator
-    who has not pasted the tag loses nothing and one who has does not end up
-    running both products at the same moment.
-
-    `lastShownAt` is stamped on success so the cooldown covers this unit too —
-    without it, an ExoClick takeover would not delay the next VAST one.
-  */
-  /*
-    Claimed BEFORE the await, not after. The busy guard at the top of this
-    function is the only thing stopping a batch finishing eight files at once
-    from opening eight takeovers, and an `await` with `phase` still "idle" is a
-    hole straight through it.
-  */
-  phase = "loading";
-  try {
-    const { showExoClickInterstitial } = await import("../exoclick-interstitial");
-    if (await showExoClickInterstitial()) {
-      lastShownAt.set(trigger, Date.now());
-      lastAnyShownAt = Date.now();
-      phase = "idle";
-      // Same rule as every other exit: freeing the stage means a completion
-      // parked while this ran now gets its turn.
-      drainPendingCompletion();
-      return { shown: true, reason: "shown" };
-    }
-  } catch {
-    /* No tag, a blocked loader, or no fill — fall through to the VAST path. */
   }
 
   const ZONE = ZONE_BY_TRIGGER[trigger];

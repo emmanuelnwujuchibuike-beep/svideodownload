@@ -182,7 +182,7 @@ export async function GET(request: Request) {
 
     The HilltopAds resolver added for these moments lives in /api/ads, and the
     zones answered correctly there — but `requestVastInterstitial` does not use
-    /api/ads. It fetches `/api/ads/exoclick?zone=…`, which resolves an ExoClick
+    /api/ads. It fetches `/api/ads/vast?zone=…`, which resolves an ExoClick
     zone id and plays ExoClick's VAST. So the download-complete moment was still
     asking ExoClick for a video while every other surface had moved to Hilltop,
     and there was no error anywhere to say so.

@@ -76,7 +76,7 @@ const baseFields = {
     .string()
     .trim()
     .transform((v) => v.replace(/[\s-]/g, ""))
-    .refine((v) => /^\d{4,20}$/.test(v), "The numeric ad unit id (AdSense) or Zone ID (ExoClick)")
+    .refine((v) => /^\d{4,20}$/.test(v), "The numeric ad unit id (AdSense)")
     .nullable()
     .optional()
     .or(emptyToNull),
@@ -123,19 +123,7 @@ function checkCoherence(
       });
     }
   }
-  /*
-    An ExoClick row with no zone id renders an `<ins>` with nothing to fill it —
-    silent, and indistinguishable from "the network had no demand". The zone id
-    is the ONLY field this format needs, so there is no excuse for saving one
-    without it.
-  */
-  if (v.format === "exoclick" && !v.ad_slot_id) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["ad_slot_id"],
-      message: "ExoClick placements need the numeric Zone ID from your ExoClick dashboard",
-    });
-  }
+
   if ((v.format === "display" || v.format === "video") && !v.script_code) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,

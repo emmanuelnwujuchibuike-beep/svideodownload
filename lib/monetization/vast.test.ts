@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  exoClickVastUrl,
   parseVast,
   parseVastDuration,
   parseVastOffset,
@@ -313,12 +312,3 @@ describe("parseVastDuration", () => {
   });
 });
 
-describe("exoClickVastUrl", () => {
-  it("builds the endpoint from a zone id", () => {
-    expect(exoClickVastUrl("6015286")).toBe("https://s.magsrv.com/v1/vast.php?idzone=6015286");
-  });
-
-  it("encodes the id rather than interpolating it raw", () => {
-    expect(exoClickVastUrl("a b&c")).toBe("https://s.magsrv.com/v1/vast.php?idzone=a%20b%26c");
-  });
-});

@@ -5,7 +5,6 @@ import {
   getRewardNetworks,
 } from "@/lib/monetization/reward-networks-store";
 import { resolveRewardNetwork } from "@/lib/monetization/reward-networks";
-import { parseExoClickSticky } from "@/lib/monetization/exoclick-sticky";
 import {
   HILLTOP_BANNER_SLOTS,
   parseHilltopTag,
@@ -45,122 +44,12 @@ export async function GET() {
     getRewardNetworks(),
     getNetworkCapabilities(),
   ]);
-  /*
-    🔴 THE EXOCLICK MASTER SWITCH NOW ACTUALLY GATES EXOCLICK (owner,
-    2026-09-01: "i dont want to use any exoclick vast", and before that "disable
-    the exoclick ads generally").
-
-    It did not. `settings.exoclick` gated the AD ZONES — the rows in the ads
-    table — but every ExoClick SNIPPET tag on this endpoint was parsed and
-    returned unconditionally. So switching the network off left the sticky
-    banner, the bottom-nav banner and the history units serving exactly as
-    before, and the switch looked broken because in this half of the system it
-    was.
-
-    Same rule the HilltopAds master switch already follows: resolved SERVER-side,
-    so with the network off its tags are not in the payload at all and no browser
-    can load one by mistake.
-  */
-  const exo = (snippet: string) =>
-    settings.exoclick ? parseExoClickSticky(snippet) : null;
 
   return NextResponse.json(
     {
       /* The interstitial config the lazy client module reads once per page load.
          Public and non-user-specific, exactly like the skip delay beside it. */
       vastInterstitial: settings.vastInterstitial,
-      /*
-        The sticky banner as PARSED values, never the pasted snippet. Same
-        rule as the verification tags and the Monetag units: admin free text
-        must not travel to a browser as markup.
-      */
-      exoclickSticky: exo(settings.exoclickStickySnippet),
-      /*
-        🔴 ONE SLOT ABOVE THE HISTORY GRID, RESOLVED HERE (owner, 2026-09-01:
-        "put a switch in admin dashboard to turn off and on so one link can
-        serve in one slot position in the history page").
-
-        There is exactly ONE placement there and two candidate tags, so the
-        choice is made SERVER-side and the client is handed a single value. It
-        was briefly implicit precedence in the component — multi-format wins if
-        present — which is unanswerable from the admin: with both pasted, an
-        operator could not tell which was running, and the only way to switch was
-        to delete a snippet they might want back.
-
-        Resolving it here also makes the double-slot impossible rather than
-        merely unlikely: the page is never given two tags for one position, which
-        is what produced the stacked, wrong-shaped unit on 2026-08-30.
-
-        Each side falls back to the other when its own snippet is empty, so
-        flipping the switch with nothing pasted on that side cannot silently
-        blank the slot.
-      */
-      exoclickHistory: (() => {
-        const multi = exo(settings.exoclickMultiFormatSnippet);
-        const outstream = exo(settings.exoclickHistorySnippet);
-        return settings.exoclickHistoryUseMultiFormat ? (multi ?? outstream) : (outstream ?? multi);
-      })(),
-      /*
-        🔴 THE LOSER OF THE SWITCH, KEPT AS A SEQUENTIAL FALLBACK (owner,
-        2026-09-01: "make the history above the grid to be able to use multi
-        format when video outstream is not avalaible, when video outstream is
-        available it should win and show, when it cap and want refresh the multi
-        format should show, both shouldnt show at once cause now i dont see
-        any").
-
-        `exoclickHistory` above is still the ONE tag that slot starts with. This
-        is the other one, and the client only asks for it after the first has
-        had its chance and painted nothing — see `HistoryGridAd` in
-        features/history/history-grid-ad.tsx. Sequential, never simultaneous:
-        one `<ins>` is mounted at a time, so the two can never both show and can
-        never collide in one batched request.
-
-        Null when both sides resolve to the SAME zone id. Falling back from a
-        zone to itself is a second ask for something that just declined, and a
-        capped zone answers a re-ask exactly as it answered the first.
-      */
-      exoclickHistoryFallback: (() => {
-        const multi = exo(settings.exoclickMultiFormatSnippet);
-        const outstream = exo(settings.exoclickHistorySnippet);
-        const primary = settings.exoclickHistoryUseMultiFormat ? (multi ?? outstream) : (outstream ?? multi);
-        const other = settings.exoclickHistoryUseMultiFormat ? outstream : multi;
-        if (!other || !primary) return null;
-        return other.zoneId === primary.zoneId ? null : other;
-      })(),
-      /*
-        The multi-format unit shown on our own overlay when the fullpage
-        interstitial does not appear (owner, 2026-09-01: "put a slot in the admin
-        dashboard for main exoclick interclick and fall back multi format used as
-        interstilla").
-
-        🔴 ITS OWN FIELD, NOT `exoclickMultiFormatSnippet`. This used to hand the
-        fallback the same tag that serves above the History grid, which is one
-        zone in two placements as soon as the fallback opens on /history — and
-        the fallback builds its `<ins>` by hand rather than through
-        `ExoClickSticky`, so the zone-claim never saw the clash. The payload key
-        `exoclickMultiFormat` is gone with it: nothing else read it.
-      */
-      exoclickInterstitialFallback: parseExoClickSticky(settings.exoclickInterstitialFallbackSnippet),
-      /*
-        🔴 TWO IN-FEED PLACEMENTS, TWO TAGS, NO FALLBACK BETWEEN THEM.
-
-        /history renders an in-feed slot after Yesterday and another after Last
-        week. ExoClick batches every placement on a page into ONE request and
-        will not serve the same zone twice in it — the API answers
-        `{"zones":[null,null]}` — so these two MUST resolve to different zone
-        ids, and the way to make that possible is to read two different fields.
-
-        Note what is missing: `?? exoclickHistoryFeed` on the second one. The
-        pairs elsewhere in this file (`exoclickHistory`) fall back to each other
-        because they are two candidates for ONE slot, where duplication is
-        impossible. Falling back here would put one zone in both placements and
-        blank them both, which is the bug this split exists to fix.
-      */
-      exoclickHistoryFeed: exo(settings.exoclickHistoryFeedSnippet),
-      exoclickHistoryFeedLastWeek: exo(settings.exoclickHistoryFeedLastWeekSnippet),
-      exoclickLanding: exo(settings.exoclickLandingSnippet),
-      exoclickInterstitial: exo(settings.exoclickInterstitialSnippet),
-      exoclickBottomNav: exo(settings.exoclickBottomNavSnippet),
       /*
         HILLTOPADS, parsed to a bare `https` loader URL and never as markup —
         the same rule as every other pasted snippet on this endpoint.

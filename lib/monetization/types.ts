@@ -160,7 +160,7 @@ export interface AdSlotData {
    * `pop` is gated by the `popunder` switch, which defaults off, and
    * `exoclick` by the `exoclick` switch, which also defaults off.
    */
-  format: "display" | "native" | "adsense" | "video" | "pop" | "exoclick";
+  format: "display" | "native" | "adsense" | "video" | "pop";
   scriptCode: string | null;
   imageUrl: string | null;
   targetUrl: string | null;

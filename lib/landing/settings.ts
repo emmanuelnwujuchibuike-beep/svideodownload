@@ -90,6 +90,13 @@ import {
 } from "@/lib/landing/bounds";
 
 export interface LandingSettings {
+  /**
+   * The service-status warning above the paste box on the landing, /downloads and the downloader pages (owner,
+   * 2026-11-02, during the Supabase outage: "a clear warning … that can be removed later by admin when Supabase goes
+   * live"). ON unless an admin has switched it off: absent — and the defaults used while the database can't be reached —
+   * both mean ON, so it shows exactly when it's needed. Admin → Landing turns it off.
+   */
+  serviceNoticeEnabled: boolean;
   /** Still poster for the hero phone's reels tile. Empty ⇒ gradient fallback. */
   reelsPosterUrl: string;
   /** Up to FEED_GRID_SLOTS images for the 2×2 showcase grid. */
@@ -351,6 +358,7 @@ export interface LandingSettings {
 export type AiCleanEngineSetting = "classical" | "propainter";
 
 export const DEFAULT_LANDING: LandingSettings = {
+  serviceNoticeEnabled: true,
   reelsPosterUrl: "",
   feedGridImages: [],
   wallpaperCtaImageUrl: "",
@@ -530,6 +538,7 @@ export async function getLandingSettings(): Promise<LandingSettings> {
       .maybeSingle();
     const raw = (data?.value ?? {}) as Partial<LandingSettings>;
     const value: LandingSettings = {
+      serviceNoticeEnabled: raw.serviceNoticeEnabled !== false,
       reelsPosterUrl: isAllowedImageUrl(raw.reelsPosterUrl) ? raw.reelsPosterUrl : "",
       feedGridImages: normalizeFeedGridImages(raw.feedGridImages),
       wallpaperCtaImageUrl: isAllowedImageUrl(raw.wallpaperCtaImageUrl) ? raw.wallpaperCtaImageUrl : "",
@@ -730,6 +739,7 @@ export async function setLandingSettings(s: LandingSettingsPatch, audit: { chang
     s[key] === undefined ? current[key] : (s[key] as unknown as LandingSettings[K]);
 
   const value: LandingSettings = {
+    serviceNoticeEnabled: pick("serviceNoticeEnabled") !== false,
     reelsPosterUrl: isAllowedImageUrl(pick("reelsPosterUrl")) ? pick("reelsPosterUrl") : "",
     feedGridImages: normalizeFeedGridImages(pick("feedGridImages")),
     wallpaperCtaImageUrl: isAllowedImageUrl(pick("wallpaperCtaImageUrl"))

@@ -8,7 +8,7 @@ const BASE = "https://example.supabase.co";
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("X button shows only when Supabase can really start an X sign-in", () => {
+describe("X button hides only when Supabase says X is not enabled", () => {
   it("a redirect to the provider means enabled", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 302, headers: { location: "https://x.com/i/oauth2/authorize" } })));
     expect(await providerCanStart("x", BASE)).toBe(true);
@@ -22,9 +22,16 @@ describe("X button shows only when Supabase can really start an X sign-in", () =
     expect(await providerCanStart("x", BASE)).toBe(false);
   });
 
-  it("a network error or timeout fails closed", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("timeout"))));
-    expect(await providerCanStart("x", BASE)).toBe(false);
+  it("Supabase unreachable (paused project: DNS failure, timeout) is not a 'no' — the button stays, like Google", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("fetch failed: getaddrinfo ENOTFOUND"))));
+    expect(await providerCanStart("x", BASE)).toBe(true);
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new DOMException("The operation timed out.", "TimeoutError"))));
+    expect(await providerCanStart("x", BASE)).toBe(true);
+  });
+
+  it("a 5xx from Supabase is an outage, not an answer — shown", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("Service Unavailable", { status: 503 })));
+    expect(await providerCanStart("x", BASE)).toBe(true);
   });
 
   it("no Supabase URL configured → hidden, and nothing is fetched", async () => {

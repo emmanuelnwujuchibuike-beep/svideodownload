@@ -2,7 +2,7 @@
  * The primed-item store and deck warmer for the in-place Reels deck (reel-open-store.ts opens it).
  *
  * Its OWN module so a video tile (features/search/video-tile.tsx, on the Download page too) never ships it: only
- * the grids that warm (features/reels/warm-reels.ts) and the host (in-place-reel-host.tsx) import this.
+ * the grids that warm (features/reels/warm-reels.ts) and the host (in-place-reel-host.tsx) load it.
  */
 import type { FeedItem } from "@/lib/social/home-feed";
 

@@ -50,7 +50,7 @@ describe("Discover videos open instantly (owner 2026-11-02)", () => {
   it("Discover tiles never load a video to draw themselves", () => {
     const media = readFileSync("features/search/media.tsx", "utf8");
     // a JSX <video> element at the start of a line — comments that mention the old one don't count
-    expect(media).not.toMatch(/^s*<video/m);
+    expect(media).not.toMatch(/^\s*<video\b/m);
   });
 });
 

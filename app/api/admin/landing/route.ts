@@ -133,6 +133,8 @@ const schema = z.object({
     provider money, and one validation is one thing to forget.
   */
   frenzAiPublicEnabled: z.boolean().optional(),
+  /** the service-status warning above the paste box (lib/landing/settings.ts serviceNoticeEnabled) */
+  serviceNoticeEnabled: z.boolean().optional(),
   frenzAiFreeDailyCredits: z.coerce.number().int().min(0).max(FRENZ_AI_MAX_FREE_CREDITS).optional(),
   /*
     The paid caps (owner, 2026-09-09: "pro and business cap should be able to

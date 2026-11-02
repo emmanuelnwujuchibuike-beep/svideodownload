@@ -149,10 +149,13 @@ export async function middleware(request: NextRequest) {
   // it guards itself. An app installed when `/home` was the start_url still lands
   // on the download page: the service worker sends a referrer-less `/home` launch
   // to /launch.html (public/sw/routes.js), which goes to /downloads.
+  // `?guest=1` stays too: /downloads sends a member there when Supabase can't be reached (owner, 2026-11-02, the paused
+  // project — "/" bounced to /downloads, which bounced to a /login that couldn't load). The landing needs no database.
   const isLandingRedirect =
     path === "/" &&
     !request.nextUrl.searchParams.has("url") &&
-    !request.nextUrl.searchParams.has("text");
+    !request.nextUrl.searchParams.has("text") &&
+    !request.nextUrl.searchParams.has("guest");
   const toHome = () => NextResponse.redirect(new URL("/downloads", request.url));
   /*
     Signed in until the browser is cleared (owner, 2026-10-29): once a day, the session cookies go back out from the

@@ -1,5 +1,5 @@
 "use client";
-import { Home, Loader2, X } from "lucide-react";
+import { Home, Loader2, TriangleAlert, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
@@ -63,6 +63,7 @@ export function LandingEditor({ settings }: { settings: LandingSettings }) {
 
   return (
     <section className="rounded-3xl border border-border bg-card px-3 py-6 sm:px-6 shadow-card">
+      <ServiceNoticeSwitch initial={settings.serviceNoticeEnabled} />
       <h2 className="mb-1 flex items-center gap-2 font-semibold">
         <Home className="h-5 w-5 text-primary" /> Landing page images
       </h2>
@@ -193,5 +194,73 @@ export function LandingEditor({ settings }: { settings: LandingSettings }) {
         </div>
       </form>
     </section>
+  );
+}
+
+/**
+ * The service-status warning above the paste box (features/downloads/service-notice.tsx; owner, 2026-11-02: "a clear
+ * warning … that can be removed later by admin when Supabase goes live"). ON by default; one switch, saved at once —
+ * only this field is sent, and the route merges, so nothing else on the landing changes.
+ */
+function ServiceNoticeSwitch({ initial }: { initial: boolean }) {
+  const router = useRouter();
+  const [on, setOn] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const flip = async () => {
+    const next = !on;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/landing", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ serviceNoticeEnabled: next }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (res.ok) {
+        setOn(next);
+        setMsg({ ok: true, text: next ? "Warning is showing again." : "Warning removed — the pages update within a minute." });
+        router.refresh();
+      } else {
+        setMsg({ ok: false, text: json.error ?? "Couldn't save." });
+      }
+    } catch {
+      setMsg({ ok: false, text: "Network error." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mb-8 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 font-semibold">
+            <TriangleAlert className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden /> Service warning
+          </p>
+          <p className="mt-1 text-sm opacity-90">
+            The &ldquo;Some features are temporarily paused&rdquo; notice above the paste box on the landing, Download and
+            downloader pages. Turn it off once the database is back.
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label="Show the service warning"
+          onClick={flip}
+          disabled={busy}
+          className={cn(
+            "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition disabled:opacity-60",
+            on ? "bg-amber-500" : "bg-muted-foreground/30",
+          )}
+        >
+          <span className={cn("inline-block h-5 w-5 rounded-full bg-white shadow transition", on ? "translate-x-6" : "translate-x-1")} />
+        </button>
+      </div>
+      {msg ? <p className={cn("mt-2 text-sm", msg.ok ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>{msg.text}</p> : null}
+    </div>
   );
 }

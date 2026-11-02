@@ -32,7 +32,10 @@ import type { PlatformStatusMap } from "@/lib/platform-status";
 export function DownloadsPage({
   platformStatus,
   multiLink,
+  notice = null,
 }: {
+  /** The service-status warning, drawn right above the paste box (features/downloads/service-notice.tsx). */
+  notice?: React.ReactNode;
   platformStatus?: PlatformStatusMap;
   multiLink?: MultiLinkPublicConfig;
 }) {
@@ -41,6 +44,7 @@ export function DownloadsPage({
   return (
     <div className="frenz-ui mx-auto max-w-2xl px-1 text-frenz-ink">
       <HomeHero />
+      {notice ? <div className="mt-5">{notice}</div> : null}
 
       <Card as="section" raised id="download" aria-label="Download a link" className="mt-5 scroll-mt-20 rounded-[26px] p-3.5">
         <DownloadBox surface="frenz" platformStatus={platformStatus} multiLink={multiLink} />

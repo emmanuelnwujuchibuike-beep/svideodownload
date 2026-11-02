@@ -114,12 +114,13 @@ export default async function HomePage() {
       {/*
         Instant return (2026-11-01, public/sw/strategies.js instantDocument): the service worker may answer `/` from its
         copy without asking the server, so the middleware rule "a signed-in member's / goes to /downloads" is applied
-        here too — before anything else runs. Same exception as the middleware: a shared ?url= / ?text= stays.
+        here too — before anything else runs. Same exceptions as the middleware: a shared ?url= / ?text= stays, and so
+        does ?guest= (/downloads sends a member here when Supabase can't be reached — app/(app)/downloads/page.tsx).
         Supabase's session cookies are readable by the page (lib/supabase/cookie-options.ts).
       */}
       <script
         dangerouslySetInnerHTML={{
-          __html: `try{if(document.cookie.indexOf("-auth-token")>-1&&!/[?&](url|text)=/.test(location.search))location.replace("/downloads")}catch(e){}`,
+          __html: `try{if(document.cookie.indexOf("-auth-token")>-1&&!/[?&](url|text|guest)=/.test(location.search))location.replace("/downloads")}catch(e){}`,
         }}
       />
       {/*

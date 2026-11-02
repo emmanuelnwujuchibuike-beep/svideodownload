@@ -8,10 +8,12 @@ import { DownloadsSkeleton } from "@/features/downloads/downloads-skeleton";
 import { getHomeProfile } from "@/lib/social/home";
 import { getMultiLinkSettings, publicMultiLinkConfig } from "@/lib/downloads/multi-link";
 import { getPlatformStatus } from "@/lib/platform-status-store";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getUserBounded } from "@/lib/supabase/server";
 import { CriticalStyles } from "@/features/perf/critical-styles";
 import { LateStylesheet } from "@/features/perf/late-stylesheet";
 import { CRITICAL_CSS as DOWNLOADS_CSS } from "@/lib/perf/critical/downloads";
+import { ServiceNotice } from "@/features/downloads/service-notice";
+import { getLandingSettings } from "@/lib/landing/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -120,22 +122,31 @@ export default function Downloads() {
 
 async function DownloadsData() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login?next=/downloads");
+  /*
+    Supabase unreachable (owner, 2026-11-02: the project was paused, and a signed-in member's "/" → /downloads → a /login
+    that couldn't load either) is not a sign-out: the member gets the landing — the same paste box, no database needed —
+    and `?guest=1` keeps the middleware and the landing's own script from sending them straight back here. Only the auth
+    server's own "no" goes to /login (getUserBounded tells the two apart).
+  */
+  // 2.5 s: a healthy getUser is well under 0.5 s, and a paused project's address hangs at DNS for ~8 s
+  const auth = await getUserBounded(supabase, 2500);
+  if (auth.kind === "timeout") redirect("/?guest=1");
+  if (auth.kind === "signed-out") redirect("/login?next=/downloads");
+  const { user } = auth;
 
   /*
     Three cached reads, nothing else (owner, 2026-11-01: "the plan is to reduce the landing and Download weight"). The
     wallpaper library (streamed since 2026-10-09 for the Wallpapers card's rotating photos) and the Frenz AI promotion
     are gone with what they fed: the Wallpapers card is static and Frenz AI is a plain glass row.
   */
-  const [profile, platformStatus, multiLink] = await Promise.all([
+  const [profile, platformStatus, multiLink, landing] = await Promise.all([
     getHomeProfile(user.id),
     // the supported-platforms strip lives inside a client component, so its status arrives as a prop from here
     getPlatformStatus(),
     // the batch downloader's admin visibility switch
     getMultiLinkSettings(),
+    // the service-status warning switch (cached)
+    getLandingSettings(),
   ]);
   if (!profile?.handle) redirect("/welcome");
 
@@ -150,6 +161,7 @@ async function DownloadsData() {
     /* `AppContent` is on the synchronous shell above, so it flushes with the
        skeleton rather than waiting for this data. */
     <DownloadsPage
+      notice={landing.serviceNoticeEnabled ? <ServiceNotice /> : null}
       platformStatus={platformStatus}
       multiLink={publicMultiLinkConfig(multiLink)}
     />

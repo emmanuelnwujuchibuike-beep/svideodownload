@@ -35,6 +35,8 @@ import { CATEGORIES, isCategory } from "@/lib/social/categories";
 import { CriticalStyles } from "@/features/perf/critical-styles";
 import { LateStylesheet } from "@/features/perf/late-stylesheet";
 import { CRITICAL_CSS as DOWNLOADER_CSS } from "@/lib/perf/critical/downloader";
+import { ServiceNotice } from "@/features/downloads/service-notice";
+import { getLandingSettings } from "@/lib/landing/settings";
 
 /*
  * Static by contract, not by inference. Vercel was building `/` as DYNAMIC while
@@ -121,7 +123,7 @@ export default async function DownloaderPage({
   // force-static page is fine here: it is cached in-process (so the ~148 pages
   // share one query at build) and ISR regenerates within the root layout's
   // 60s revalidate, exactly like getPlatformStatus on the landing hero.
-  const multiLink = await getMultiLinkSettings();
+  const [multiLink, landing] = await Promise.all([getMultiLinkSettings(), getLandingSettings()]);
 
   const Icon = BRAND_ICONS[page.platformId];
   /*
@@ -308,6 +310,8 @@ export default async function DownloaderPage({
                   free member) can never drift from the landing again.
                 */}
                 <div className="frenz-ui mt-10 w-full max-w-2xl scroll-mt-24 text-left text-frenz-ink" id="download">
+                  {/* the service-status warning, right above the paste box (features/downloads/service-notice.tsx) */}
+                  {landing.serviceNoticeEnabled ? <ServiceNotice className="mb-3" /> : null}
                   <Card as="section" raised aria-label="Download a link" className="rounded-[26px] p-3.5">
                     <DownloadBox surface="frenz" multiLink={publicMultiLinkConfig(multiLink)} />
                   </Card>

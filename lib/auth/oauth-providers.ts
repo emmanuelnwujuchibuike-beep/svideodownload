@@ -10,8 +10,13 @@ import { unstable_cache } from "next/cache";
  * (only the legacy `twitter` flag), so we ask the authorize endpoint itself: a
  * redirect (302 → x.com) means enabled; 400 "provider is not enabled" means not.
  * Cached 5 minutes, so the button appears by itself shortly after the owner
- * saves the X keys in Supabase. Fails CLOSED (hidden) on any error or timeout —
- * Google and email are always there.
+ * saves the X keys in Supabase.
+ *
+ * Hidden ONLY on Supabase's own "no" (a 4xx answer). When Supabase can't be
+ * reached at all — a timeout, a DNS failure, a 5xx (owner, 2026-11-02: the
+ * project was paused and the X button vanished from /login) — the button shows,
+ * exactly like Google: an outage stops every sign-in alike, so it says nothing
+ * about whether X is set up, and the button must not disappear over it.
  */
 export interface OAuthButtons {
   google: boolean;
@@ -26,9 +31,10 @@ export async function providerCanStart(provider: string, base = process.env.NEXT
       cache: "no-store",
       signal: AbortSignal.timeout(1500),
     });
-    return res.status >= 300 && res.status < 400;
+    // 3xx → off to x.com (set up); 4xx → Supabase says it isn't enabled; 5xx → Supabase is down, not an answer
+    return !(res.status >= 400 && res.status < 500);
   } catch {
-    return false;
+    return true;
   }
 }
 

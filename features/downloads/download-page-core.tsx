@@ -81,7 +81,10 @@ export function DownloadPageCore({
    */
   showFrenzAi = false,
   showStorage = true,
+  notice = null,
 }: {
+  /** The service-status warning, drawn right above the paste box (features/downloads/service-notice.tsx). */
+  notice?: React.ReactNode;
   /** the Cloud storage row — off on the landing, where a guest has none (owner, 2026-10-28) */
   showStorage?: boolean;
   platformStatus?: PlatformStatusMap;
@@ -112,6 +115,7 @@ export function DownloadPageCore({
   return (
     <div className="frenz-ui mx-auto max-w-2xl px-1 text-frenz-ink">
       <HomeHero />
+      {notice ? <div className="mt-5">{notice}</div> : null}
       <Card as="section" raised id="download" aria-label="Download a link" className="mt-5 scroll-mt-20 rounded-[26px] p-3.5">
         <DownloadBox surface="frenz" platformStatus={platformStatus} multiLink={multiLink} afterForm={installBanner ? <InstallHeroBanner /> : null} />
       </Card>

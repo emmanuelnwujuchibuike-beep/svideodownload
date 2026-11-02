@@ -19,6 +19,10 @@ const APP = join(process.cwd(), "app");
 /** Prefixes middleware already guards via `needsGuard`. */
 const NEEDS_GUARD = ["/account", "/ai", "/studio", "/admin"];
 const UNCONDITIONAL = /^\s*if \(!user\) redirect\("\/login/m;
+// …or getUserBounded's answer for a guest (no session): /downloads since 2026-11-02 (Supabase unreachable is no longer
+// "signed out" there). Used only to confirm a listed path still always sends a guest on; the reverse check keeps the
+// narrow form, so pages that already used getUserBounded (/messages/secret) aren't newly pulled into the edge list.
+const ALWAYS_LOGIN = /^\s*if \((?:!user|auth\.kind === "signed-out")\) redirect\("\/login/m;
 
 /** Every page.tsx with its URL path (route groups stripped). */
 function pages(): { url: string; src: string }[] {
@@ -54,7 +58,7 @@ describe("guest /login redirect at the edge", () => {
       const covered = all.filter((p) => guestMustLogin(p.url));
       expect(covered.length, `${prefix} has no page`).toBeGreaterThan(0);
       for (const p of covered) {
-        expect(UNCONDITIONAL.test(p.src), `${p.url} renders for guests — it must not be redirected at the edge`).toBe(true);
+        expect(ALWAYS_LOGIN.test(p.src), `${p.url} renders for guests — it must not be redirected at the edge`).toBe(true);
       }
     }
   });

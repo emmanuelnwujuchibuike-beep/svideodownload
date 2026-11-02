@@ -1442,6 +1442,168 @@
     backdrop-filter: none;
   }
 
+  /* ══ LIQUID GLASS — the ONE shared glass (owner, 2026-11-01: "convert every normal glass style to iOS 26 liquid
+     glass, and keep it lightweight … the phone must not heat up or drop frames") ══
+       .liquid-glass          base: ≤10 px blur + saturate(180%) + a slight brightness lift over a very clear fill
+                              (white 22% light / 10% dark), a 0.5 px white edge, specular edges from INSET shadows
+                              only (bright 1 px top, softer sides and bottom) and one soft outer shadow.
+       .liquid-glass-bar      floating capsule (the bottom tab bar)
+       .liquid-glass-pill     small capsule (chips, segmented tracks, header pills)
+       .liquid-glass-circle   round icon button (search, profile)
+       .liquid-glass-sheet    bottom sheets / modals: thicker fill so text on top stays readable
+       .liquid-glass-card     in-flow cards: the same look with NO live blur — they scroll with the page, and a
+                              backdrop-filter on a scrolling surface re-blurs every frame (owner, 2026-10-31: no live
+                              blur on anything that scrolls)
+       .liquid-glass--flat    glass ON glass: drops the blur (never nest one backdrop-filter in another)
+       .liquid-glass--dark    the dark capsule over video (Reels): dark tint, no live blur over the playing video
+     No SVG displacement, canvas or WebGL; nothing here animates — the lens below moves on transform only.
+     The device tiers further down (constrained device, no backdrop-filter, reduced transparency / more contrast)
+     apply to it exactly as they do to the older glass. */
+  .liquid-glass {
+    --lg-rgb: 255 255 255;
+    --lg-fill: 0.22;
+    --lg-blur: 10px;
+    --lg-edge: rgb(255 255 255 / 0.6);
+    --lg-hi: rgb(255 255 255 / 0.85);
+    --lg-side: rgb(255 255 255 / 0.28);
+    --lg-low: rgb(255 255 255 / 0.4);
+    --lg-drop: 0 8px 24px rgb(14 14 20 / 0.12);
+    isolation: isolate;
+    background-color: rgb(var(--lg-rgb) / var(--lg-fill));
+    -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(180%) brightness(1.05);
+    backdrop-filter: blur(var(--lg-blur)) saturate(180%) brightness(1.05);
+    border: 0.5px solid var(--lg-edge);
+    box-shadow:
+      inset 0 1px 0 var(--lg-hi),
+      inset 1px 0 0 var(--lg-side),
+      inset -1px 0 0 var(--lg-side),
+      inset 0 -1px 0 var(--lg-low),
+      var(--lg-drop);
+  }
+  .liquid-glass:not(.fixed, .absolute, .sticky) {
+    position: relative;
+  }
+  .dark .liquid-glass {
+    --lg-fill: 0.1;
+    --lg-edge: rgb(255 255 255 / 0.16);
+    --lg-hi: rgb(255 255 255 / 0.22);
+    --lg-side: rgb(255 255 255 / 0.07);
+    --lg-low: rgb(255 255 255 / 0.08);
+    --lg-drop: 0 8px 28px rgb(0 0 0 / 0.4);
+  }
+  .liquid-glass-bar,
+  .liquid-glass-pill {
+    border-radius: 9999px;
+  }
+  .liquid-glass-pill {
+    --lg-drop: 0 2px 8px rgb(14 14 20 / 0.08);
+  }
+  .liquid-glass-circle {
+    border-radius: 9999px;
+    aspect-ratio: 1;
+  }
+  .liquid-glass-sheet {
+    --lg-fill: 0.72;
+    --lg-blur: 12px;
+    border-radius: 28px 28px 0 0;
+    --lg-drop: 0 -8px 32px rgb(14 14 20 / 0.12);
+  }
+  .dark .liquid-glass-sheet {
+    --lg-rgb: 28 28 34;
+    --lg-fill: 0.78;
+  }
+  .liquid-glass-card,
+  .liquid-glass--flat,
+  .liquid-glass--dark {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  /* no blur over a plain page, so a touch more tint keeps it reading as a surface — still clear */
+  .liquid-glass-card,
+  .liquid-glass--flat {
+    --lg-fill: 0.42;
+  }
+  .dark .liquid-glass-card,
+  .dark .liquid-glass--flat {
+    --lg-fill: 0.06;
+  }
+  .liquid-glass--dark,
+  .dark .liquid-glass--dark {
+    --lg-rgb: 18 18 22;
+    --lg-fill: 0.55;
+    --lg-edge: rgb(255 255 255 / 0.18);
+    --lg-hi: rgb(255 255 255 / 0.22);
+    --lg-side: rgb(255 255 255 / 0.06);
+    --lg-low: rgb(255 255 255 / 0.06);
+    --lg-drop: 0 8px 28px rgb(0 0 0 / 0.35);
+  }
+
+  /* The LENS for a liquid-glass tab bar — one drop behind the active tab. It moves on transform only, on a spring
+     (cubic-bezier(.34,1.56,.64,1), 400 ms), and squishes once on a tap (scale 1.15 × 0.9) through the independent
+     `scale` property, so the slide and the squish never fight. The only element with will-change. No JS loop. */
+  .liquid-glass-lens {
+    will-change: transform;
+    transition: transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+  }
+  .liquid-glass-lens[data-squish] {
+    animation: liquid-glass-squish 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes liquid-glass-squish {
+    35% {
+      scale: 1.15 0.9;
+    }
+    to {
+      scale: 1 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .liquid-glass-lens {
+      transition: opacity 0.2s ease;
+    }
+    .liquid-glass-lens[data-squish] {
+      animation: none;
+    }
+  }
+  :where(html[data-a11y-motion="reduce"]) .liquid-glass-lens {
+    transition: opacity 0.2s ease;
+  }
+  :where(html[data-a11y-motion="reduce"]) .liquid-glass-lens[data-squish] {
+    animation: none;
+  }
+
+  /* the device tiers (the same four as .ai-glass / .frenz-nav-glass above) */
+  :where(html[data-glass="reduced"]) .liquid-glass {
+    --lg-blur: 6px;
+    --lg-fill: 0.6;
+  }
+  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    .liquid-glass {
+      --lg-fill: 0.92;
+    }
+    .dark .liquid-glass {
+      --lg-rgb: 28 28 34;
+      --lg-fill: 0.92;
+    }
+  }
+  @media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+    .liquid-glass {
+      --lg-fill: 1;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    .dark .liquid-glass {
+      --lg-rgb: 28 28 34;
+    }
+  }
+  :where(html[data-a11y-transparency="reduce"], html[data-a11y-contrast="high"]) .liquid-glass {
+    --lg-fill: 1;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  :where(html.dark[data-a11y-transparency="reduce"], html.dark[data-a11y-contrast="high"]) .liquid-glass {
+    --lg-rgb: 28 28 34;
+  }
+
   /* ── FRENZ EXCLUSIVE GLASS (owner directive 2026-10-16, "native iOS glass") ──
      ONE small vocabulary for the Exclusive screens, built the way `.ai-glass`
      and `.frenz-nav-glass` above are built (same four tiers, same rules):

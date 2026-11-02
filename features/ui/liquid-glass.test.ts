@@ -1,0 +1,66 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+/**
+ * The ONE shared liquid glass (app/globals.css, owner 2026-11-01: "convert every normal glass style to iOS 26 liquid
+ * glass, and keep it lightweight … the phone must not heat up or drop frames"). Pins the performance rules the brief
+ * made hard requirements, each with a fixture that must fail.
+ */
+const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
+
+/** the declarations of one exact selector (first match) */
+function rule(src: string, selector: string): string {
+  const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:^|[}\\s])${esc}\\s*\\{([^}]*)\\}`, "m").exec(src)?.[1] ?? "";
+}
+const blurPx = (decl: string) => Number(/--lg-blur:\s*(\d+)px/.exec(decl)?.[1] ?? NaN);
+// from the opening of the block's own comment, so stripping comments removes that one too
+const glassBlock = (src: string) => src.slice(src.lastIndexOf("/*", src.indexOf("LIQUID GLASS — the ONE shared glass")), src.lastIndexOf("/*", src.indexOf("FRENZ EXCLUSIVE GLASS")));
+const NO_BACKDROP = "@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {\n    .liquid-glass {";
+const LESS_TRANSPARENCY = "@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {\n    .liquid-glass {\n      --lg-fill: 1;";
+const LESS_MOTION = "@media (prefers-reduced-motion: reduce) {\n    .liquid-glass-lens {\n      transition: opacity";
+
+function lightweight(src: string): string[] {
+  const bad: string[] = [];
+  const base = rule(src, ".liquid-glass");
+  if (!(blurPx(base) <= 12)) bad.push("base blur over 12px");
+  if (!/backdrop-filter:\s*blur\(var\(--lg-blur\)\)\s*saturate\(180%\)\s*brightness\(1\.0\d\)/.test(base)) bad.push("base filter");
+  if (!/border:\s*0\.5px solid/.test(base)) bad.push("0.5px edge");
+  if (!/inset 0 1px 0 var\(--lg-hi\)/.test(base)) bad.push("specular top edge");
+  if (!(blurPx(rule(src, ".liquid-glass-sheet")) <= 12)) bad.push(".liquid-glass-sheet blur over 12px");
+  // in-flow cards, glass-on-glass and the reel capsule never blur
+  if (!src.includes(".liquid-glass-card,\n  .liquid-glass--flat,\n  .liquid-glass--dark {\n    -webkit-backdrop-filter: none;\n    backdrop-filter: none;")) bad.push("card/flat/dark keep a blur");
+  // the lens moves on transform (and fades) only, on the brief's spring, and is the one will-change
+  const lens = rule(src, ".liquid-glass-lens");
+  if (!lens.includes("transition: transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;")) bad.push("lens transition");
+  if (!lens.includes("will-change: transform")) bad.push("lens will-change");
+  const block = glassBlock(src);
+  const code = block.replace(/\/\*[\s\S]*?\*\//g, "");
+  if ((code.match(/will-change/g) ?? []).length !== 1) bad.push("will-change outside the lens");
+  if (/transition:[^;]*(backdrop-filter|box-shadow|background|width|filter)/.test(code)) bad.push("animates a costly property");
+  if (/feDisplacementMap|<canvas|webgl|animation:[^;]*blur/i.test(code)) bad.push("refraction / animated blur");
+  if (!block.includes(NO_BACKDROP)) bad.push("no-backdrop fallback");
+  if (!block.includes(LESS_TRANSPARENCY)) bad.push("reduced-transparency fallback");
+  if (!block.includes(LESS_MOTION)) bad.push("reduced-motion");
+  return bad;
+}
+
+describe("the shared liquid glass is lightweight", () => {
+  it("meets every performance rule of the brief", () => {
+    expect(lightweight(css)).toEqual([]);
+  });
+  it("teeth: a heavier blur, a blurred card, a second will-change, an animated shadow, a missing fallback each fail", () => {
+    expect(lightweight(css.replace("--lg-blur: 10px;", "--lg-blur: 24px;"))).toContain("base blur over 12px");
+    expect(lightweight(css.replace(".liquid-glass-card,\n  .liquid-glass--flat,\n  .liquid-glass--dark {", ".liquid-glass-x {"))).toContain("card/flat/dark keep a blur");
+    expect(lightweight(css.replace(".liquid-glass-pill {\n    --lg-drop", ".liquid-glass-pill {\n    will-change: transform;\n    --lg-drop"))).toContain("will-change outside the lens");
+    expect(lightweight(css.replace("opacity 0.2s ease;\n  }\n  .liquid-glass-lens[data-squish]", "box-shadow 0.2s ease;\n  }\n  .liquid-glass-lens[data-squish]"))).toEqual(expect.arrayContaining(["lens transition", "animates a costly property"]));
+    expect(lightweight(css.replace(LESS_TRANSPARENCY, "@media (prefers-contrast: more) {\n    .liquid-glass {\n      --lg-fill: 1;"))).toContain("reduced-transparency fallback");
+  });
+  it("adds no colour beyond white, the neutral dark surfaces and the existing shadow ink", () => {
+    const code = glassBlock(css).replace(/\/\*[\s\S]*?\*\//g, "");
+    const colours = new Set((code.match(/rgb\(\d+ \d+ \d+|--lg-rgb: \d+ \d+ \d+/g) ?? []).map((c) => c.replace(/^--lg-rgb: /, "rgb(")));
+    expect([...colours].sort()).toEqual(["rgb(0 0 0", "rgb(14 14 20", "rgb(18 18 22", "rgb(255 255 255", "rgb(28 28 34"]);
+  });
+});

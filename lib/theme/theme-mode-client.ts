@@ -69,16 +69,31 @@ const listeners = new Set<(mode: ThemeMode) => void>();
   So a stored "system" counts only when the toggle wrote it — CHOSEN_KEY, set by setThemeModeLocal from now on; any
   other "system" becomes "light" once. A stored light/dark is always kept (the default never wrote those).
 */
+/*
+  🔴 THE DEFAULT DEPENDS ON WHERE IT RUNS (owner, 2026-11-01: "make system the default theme on browser only, and on
+  pwa the default theme should be white"). In a browser tab, no choice = follow the phone (system); in the installed
+  app, no choice = light. A stored "dark" is always kept (no default ever wrote it); a stored light/system counts only
+  when the toggle wrote it (CHOSEN_KEY) — every visit since 2026-10-31 wrote "light" automatically. The default is
+  never written back, so it keeps following the platform. Same rule in boot-splash THEME_JS `mode()`.
+*/
+export function defaultThemeMode(): ThemeMode {
+  try {
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    return standalone ? "light" : "system";
+  } catch {
+    return "system";
+  }
+}
+
 function readInitial(): ThemeMode {
   try {
     const v = localStorage.getItem(KEY);
-    if (v === "light" || v === "dark") return v;
-    if (v === "system" && localStorage.getItem(CHOSEN_KEY) === "1") return "system";
-    localStorage.setItem(KEY, "light");
+    if (v === "dark") return v;
+    if ((v === "light" || v === "system") && localStorage.getItem(CHOSEN_KEY) === "1") return v;
   } catch {
     /* storage blocked */
   }
-  return "light";
+  return defaultThemeMode();
 }
 
 export function getCachedThemeMode(): ThemeMode {

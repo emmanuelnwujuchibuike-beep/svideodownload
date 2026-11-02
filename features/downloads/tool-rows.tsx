@@ -23,7 +23,8 @@ import { cn } from "@/lib/utils";
  */
 export function ToolRows({ className }: { className?: string }) {
   return (
-    <div className={cn("flex gap-3", className)}>
+    // pb-2: room under the floating cards for their glow line (app/globals.css .frenz-tool-glow) before Batch download
+    <div className={cn("flex gap-3 pb-2", className)}>
       <ToolCard href="/ai" track="ai_clicked" icon={<VideoIcon size={18} />} title="Frenz AI" description="Turn photos and words into videos" />
       <ToolCard href="/wallpapers" track="wallpapers_clicked" icon={<ImageIcon size={18} />} title="Wallpapers" description="Fresh HD looks for your lock screen" />
     </div>

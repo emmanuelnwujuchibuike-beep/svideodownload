@@ -51,7 +51,7 @@ function suggestEmail(email: string): string | null {
  * same flow — unknown emails are provisioned on first code. Google OAuth stays
  * for existing Google accounts. No passwords anywhere.
  */
-export function AuthPanel({ next: nextRaw = "/home" }: { next?: string }) {
+export function AuthPanel({ next: nextRaw = "/home", initialError = null }: { next?: string; initialError?: string | null }) {
   const next = safeNext(nextRaw);
   const [view, setView] = useState<View>("choices");
   const [email, setEmail] = useState("");
@@ -59,7 +59,9 @@ export function AuthPanel({ next: nextRaw = "/home" }: { next?: string }) {
   const [busy, setBusy] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [verified, setVerified] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
+  // Google: true from the tap until the browser has left for Google's page.
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [shakeKey, setShakeKey] = useState(0);
   const [countdown, setCountdown] = useState(0);
   // Supabase projects can issue 6–10 digit codes — the server tells us the
@@ -120,30 +122,35 @@ export function AuthPanel({ next: nextRaw = "/home" }: { next?: string }) {
   };
 
   /*
-    GOOGLE SIGN-IN — TEMPORARILY DISABLED (owner, 2026-07-26).
-    Hidden until the Google OAuth provider is configured in Supabase + the Google
-    Cloud console; until then it would only redirect to an error. NOTHING is
-    removed — to re-enable, un-comment this handler, the "Continue with Google"
-    button in the JSX below, and the <GoogleG /> component at the bottom.
-
+    Google sign-in (re-enabled 2026-11-01; provider set up in Supabase + Google
+    Cloud). signInWithOAuth sends the browser to Google; the return trip lands on
+    /auth/callback, which signs the member in (an existing member with the same
+    Gmail address is the SAME account — Supabase links verified emails), runs
+    the 2FA step-up and the admin sign-in alert, then goes to `next`.
+  */
   const google = async () => {
-    setBusy(true);
-    setNavigating(true);
+    if (googleBusy) return;
+    setGoogleBusy(true);
     setError(null);
     try {
       const supabase = createClient();
-      // signInWithOAuth performs the redirect to Google itself; the F loader
-      // covers that moment, then Google's page takes over. The return trip lands
-      // on /auth/callback, which sets frenz_just_signed_in for the /home splash.
       const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: callbackUrl() } });
       if (error) throw error;
     } catch {
-      setError("Google sign-in isn't available right now — use your email instead.");
-      setBusy(false);
-      setNavigating(false);
+      setError("Google sign-in isn't available right now — continue with email instead.");
+      setGoogleBusy(false);
     }
   };
-  */
+
+  // Back from Google's page without signing in: the browser may restore this
+  // page from its cache with the spinner still on — clear it.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setGoogleBusy(false);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   // one send at a time: `busy` only disables the button after a render, so a double tap could send twice (2026-10-19)
   const sending = useRef(false);
@@ -273,32 +280,24 @@ export function AuthPanel({ next: nextRaw = "/home" }: { next?: string }) {
           transition={{ duration: 0.25 }}
           className="space-y-3"
         >
-          <button
-            type="button"
-            onClick={() => {
-              setError(null);
-              setView("email");
-            }}
-            className="h-14 relative inline-flex w-full items-center justify-center gap-2.5 rounded-2xl bg-frenz-gradient-x font-heading text-[15px] font-bold text-white shadow-frenz-card transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2 disabled:opacity-60"
-          >
-            <Mail className="h-[18px] w-[18px]" /> Continue with Email
-          </button>
-
           {/*
-            GOOGLE SIGN-IN — TEMPORARILY HIDDEN (owner, 2026-07-26) until Google
-            OAuth is configured in Supabase + Google console. Nothing removed —
-            un-comment this button (and the `google` handler + GoogleG component)
-            to restore. Email sign-in below is unaffected.
-
+            Two sign-in choices of equal size, each mark pinned to the same left
+            inset so both labels sit on one centre line. Google follows Google's
+            own button rules (neutral surface, hairline border, the full-colour
+            G); email keeps the brand gradient.
+          */}
           <button
             type="button"
             onClick={google}
-            disabled={busy}
-            className="inline-flex h-14 w-full items-center justify-center gap-3 rounded-2xl border border-frenz-line bg-frenz-card font-heading text-[15px] font-bold text-frenz-ink shadow-frenz-card transition active:scale-[0.99] disabled:opacity-60"
+            disabled={googleBusy}
+            aria-busy={googleBusy}
+            className={cn(CHOICE, "border border-frenz-line bg-frenz-card text-frenz-ink hover:bg-frenz-fill")}
           >
-            <GoogleG /> Continue with Google
+            <span className={CHOICE_MARK} aria-hidden="true">
+              {googleBusy ? <Loader2 className="h-5 w-5 animate-spin text-frenz-muted" /> : <GoogleG />}
+            </span>
+            Continue with Google
           </button>
-          */}
 
           <button
             type="button"
@@ -306,10 +305,29 @@ export function AuthPanel({ next: nextRaw = "/home" }: { next?: string }) {
               setError(null);
               setView("email");
             }}
-            className="inline-flex h-14 w-full items-center justify-center rounded-2xl bg-frenz-fill font-heading text-[15px] font-bold text-frenz-ink transition active:scale-[0.99]"
+            disabled={googleBusy}
+            className={cn(CHOICE, "bg-frenz-gradient-x text-white")}
           >
-            I already have an account
+            <span className={CHOICE_MARK} aria-hidden="true">
+              <Mail className="h-5 w-5" />
+            </span>
+            Continue with Email
           </button>
+
+          <p className="pt-1 text-center text-sm text-frenz-muted">
+            Already have an account?{" "}
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setView("email");
+              }}
+              disabled={googleBusy}
+              className="font-semibold text-frenz-ink underline-offset-4 transition hover:underline disabled:opacity-60"
+            >
+              Sign in
+            </button>
+          </p>
 
           {error ? <p className="pt-1 text-center text-sm text-rose-600 dark:text-rose-400">{error}</p> : null}
 
@@ -487,6 +505,11 @@ export function AuthPanel({ next: nextRaw = "/home" }: { next?: string }) {
   );
 }
 
+/** One sign-in choice: full width, 56 px, label centred, mark pinned left. */
+const CHOICE =
+  "relative inline-flex h-14 w-full items-center justify-center rounded-2xl px-14 font-heading text-[15px] font-semibold tracking-[-0.1px] shadow-frenz-card transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2 focus-visible:ring-offset-frenz-page disabled:opacity-60";
+const CHOICE_MARK = "absolute left-5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center";
+
 const INPUT = "h-[52px] w-full rounded-2xl bg-transparent pl-11 pr-4 text-base text-frenz-ink outline-none placeholder:text-frenz-muted";
 
 function Field({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
@@ -498,9 +521,7 @@ function Field({ icon, children }: { icon: React.ReactNode; children: React.Reac
   );
 }
 
-/*
-  GOOGLE "G" — kept for when Google sign-in is re-enabled (owner, 2026-07-26).
-
+/** Google's full-colour "G" — Google's brand colours, never re-tinted. */
 function GoogleG() {
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden="true">
@@ -511,4 +532,3 @@ function GoogleG() {
     </svg>
   );
 }
-*/

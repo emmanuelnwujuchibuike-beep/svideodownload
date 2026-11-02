@@ -23,10 +23,12 @@ const hasSupabase =
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; error?: string; reason?: string }>;
 }) {
+  const sp = await searchParams;
   // only a same-site path survives (lib/auth/safe-next.ts — this was an open redirect)
-  const next = safeNext((await searchParams).next);
+  const next = safeNext(sp.next);
+  const initialError = callbackError(sp.error, sp.reason);
 
   if (hasSupabase) {
     const supabase = await createClient();
@@ -86,7 +88,7 @@ export default async function LoginPage({
           </p>
 
           <div className="mt-7">
-            <AuthPanel next={next} />
+            <AuthPanel next={next} initialError={initialError} />
           </div>
 
           {/*
@@ -110,4 +112,21 @@ export default async function LoginPage({
       </div>
     </main>
   );
+}
+
+/**
+ * /auth/callback sends a sign-in that didn't finish back here with
+ * ?error=callback (&reason=…). Say so in plain words instead of showing the
+ * page as if nothing happened. Our own fixed text only — never the raw reason.
+ */
+function callbackError(error?: string, reason?: string): string | null {
+  if (error !== "callback") return null;
+  const r = (reason ?? "").toLowerCase();
+  if (r.includes("access_denied") || r.includes("denied") || r.includes("cancel")) {
+    return "Sign-in was cancelled. Choose an option to try again.";
+  }
+  if (r.includes("expired") || r.includes("invalid")) {
+    return "That sign-in link has expired. Please sign in again.";
+  }
+  return "Sign-in didn't finish. Please try again.";
 }

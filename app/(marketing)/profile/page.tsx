@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { InstallPromptMount } from "@/features/notifications/install-prompt-mount";
 import { AnonymousProfile } from "@/features/profile-landing/anonymous-profile";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { cashOutLine, earnOpportunities } from "@/lib/profile-landing/earn";
@@ -57,6 +58,8 @@ export default async function ProfilePage() {
         />
       </main>
       <SiteFooter />
+      {/* the install card — this is the guest Profile tab (features/notifications/install-prompt-mount.tsx) */}
+      <InstallPromptMount />
     </div>
   );
 }

@@ -5,6 +5,14 @@ import type { ReactNode } from "react";
 // layout like this one — lib/perf/critical-css.test.ts fails on a page without.
 import "../../entry.css";
 
+import { InstallPromptMount } from "@/features/notifications/install-prompt-mount";
+
 export default function Layout({ children }: { children: ReactNode }) {
-  return children;
+  return (
+    <>
+      {children}
+      {/* the install card — History is a bottom-nav tab outside the app shell */}
+      <InstallPromptMount />
+    </>
+  );
 }

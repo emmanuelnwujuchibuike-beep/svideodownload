@@ -1,7 +1,8 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
 import { needsMfaStepUp } from "@/lib/auth/mfa";
+import { alertAdminsOfSignIn, alreadyNotified, SIGNIN_NOTIFIED_COOKIE } from "@/lib/auth/notify-signin";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { claimReferral, REF_COOKIE, REF_PENDING_COOKIE } from "@/lib/referrals/server";
 import { createClient } from "@/lib/supabase/server";
@@ -11,7 +12,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * OAuth + magic-link callback. Handles BOTH flows so the link works regardless
+ * OAuth (Google) + magic-link callback. Handles BOTH flows so the link works regardless
  * of how the Supabase email template is configured:
  *   - PKCE:        ?code=...            → exchangeCodeForSession
  *   - token_hash:  ?token_hash=&type=   → verifyOtp (works across devices)
@@ -29,9 +30,11 @@ export async function GET(request: Request) {
 
   if (code || (tokenHash && type)) {
     const supabase = await createClient();
-    const { error } = code
+    const { data, error } = code
       ? await supabase.auth.exchangeCodeForSession(code)
       : await supabase.auth.verifyOtp({ type: type!, token_hash: tokenHash! });
+    // The exchange already returns the signed-in user — no second Auth round trip.
+    const signedIn = data.user ?? data.session?.user ?? null;
     if (!error) {
       // MFA step-up gate (Part 11a): accounts with a verified 2FA factor
       // land on the code challenge instead of `next` until they clear it.
@@ -45,17 +48,32 @@ export async function GET(request: Request) {
       // session already booted once (e.g. sign-out then sign back in).
       res.cookies.set("frenz_just_signed_in", "1", { maxAge: 30, path: "/" });
       /*
+        Google and email-link sign-ins finish HERE, never in the page, so the
+        admin sign-in alert the page sends for code/password sign-ins is sent
+        from here — after the redirect is answered, so it never slows sign-in.
+      */
+      const cookieHeader = request.headers.get("cookie");
+      if (signedIn && !alreadyNotified(cookieHeader)) {
+        const user = signedIn;
+        const headers = new Headers(request.headers);
+        after(() =>
+          alertAdminsOfSignIn(user, headers).catch((e) =>
+            console.error("[auth/callback] sign-in alert failed", { error: String(e).slice(0, 200) }),
+          ),
+        );
+        res.cookies.set(SIGNIN_NOTIFIED_COOKIE, "1", { maxAge: 60 * 60, path: "/" });
+      }
+      /*
         0187: arrived through a share link? The token becomes an attribution
         now — only a NEW account, never self (lib/referrals/server.ts). It
         never blocks the sign-in: any failure is logged and the member goes on.
       */
-      const refToken = request.headers.get("cookie")?.match(/(?:^|;\s*)frenz_ref=([^;]+)/)?.[1];
+      const refToken = cookieHeader?.match(/(?:^|;\s*)frenz_ref=([^;]+)/)?.[1];
       if (refToken) {
         try {
-          const { data: who } = await supabase.auth.getUser();
-          if (who.user) {
+          if (signedIn) {
             const settings = await getLandingSettings();
-            await claimReferral(who.user.id, decodeURIComponent(refToken), settings.frenzRewards.attribution.windowDays);
+            await claimReferral(signedIn.id, decodeURIComponent(refToken), settings.frenzRewards.attribution.windowDays);
           }
         } catch (e) {
           console.error("[auth/callback] referral claim failed", { error: String(e).slice(0, 200) });

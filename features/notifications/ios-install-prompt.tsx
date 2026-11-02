@@ -24,6 +24,8 @@ import { classifyInstallPlatform, isIos, isIosInApp, isStandalone } from "@/lib/
  *  - iOS in-app browsers (Instagram/Facebook/TikTok/etc.) can't reach that
  *    share sheet at all, so even the manual steps don't work there — detected
  *    via UA and pointed at "copy the link, open it in your real browser".
+ * Shown on entering any bottom-nav page, never on the landing or the download
+ * page (isBottomNavPage / isEntryPage below); elsewhere it waits for engagement.
  * Dismissing only snoozes for the current tab session — the banner returns on
  * the next visit/login and only stops for good once `isStandalone()` is true.
  * Shown regardless of sign-in state (installing the app is useful before an
@@ -39,6 +41,29 @@ const VIEWS_KEY = "frenz:install-engagement-views";
 // view this session, or one meaningful scroll on the current page.
 const MIN_VIEWS = 2;
 const SCROLL_PX = 600;
+
+/*
+  Owner, 2026-11-01: "show the install card when a user enters any page from the
+  bottom NAV, except the landing or download page." A bottom-nav page counts as
+  engagement on its own (no second view or scroll needed); the landing and the
+  download page never show the card — it waits, untouched, for the next tab.
+  Tab pages only, never their sub-pages: a chat thread or a post has its own
+  bottom bar the card would cover.
+*/
+const NAV_TAB_PAGES = new Set(["/home", "/friends", "/history", "/messages", "/profile"]);
+const PROFILE_PAGE = /^\/u\/[^/]+\/?$/;
+
+export function isBottomNavPage(path: string): boolean {
+  return NAV_TAB_PAGES.has(path) || PROFILE_PAGE.test(path);
+}
+
+/** The landing and the download page — the card never shows on either. */
+export function isEntryPage(path: string): boolean {
+  return path === "/" || path === "/downloads" || path.startsWith("/downloads/");
+}
+
+/** The card waits this long after the page has fully loaded, so it never competes with first paint (LCP). */
+const AFTER_LOAD_MS = 1200;
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -94,6 +119,22 @@ export function IosInstallPrompt() {
   const pendingEvtRef = useRef<BeforeInstallPromptEvent | null>(null);
   const pendingIosRef = useRef<"ios" | "ios-inapp" | null>(null);
   const settledRef = useRef(false);
+  // False until the page has loaded and settled — the card never appears
+  // during first paint, and the page's late stylesheet is in by then.
+  const [pageSettled, setPageSettled] = useState(false);
+
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const settle = () => {
+      t = setTimeout(() => setPageSettled(true), AFTER_LOAD_MS);
+    };
+    if (document.readyState === "complete") settle();
+    else window.addEventListener("load", settle, { once: true });
+    return () => {
+      window.removeEventListener("load", settle);
+      if (t) clearTimeout(t);
+    };
+  }, []);
 
   const reveal = () => {
     if (settledRef.current || !engagedRef.current) return;
@@ -119,7 +160,7 @@ export function IosInstallPrompt() {
     } catch {
       /* ignore */
     }
-    if (views >= MIN_VIEWS) engagedRef.current = true;
+    if (views >= MIN_VIEWS || isBottomNavPage(pathname ?? "")) engagedRef.current = true;
     reveal();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
@@ -226,10 +267,12 @@ export function IosInstallPrompt() {
   */
   const onWorkspace =
     p.startsWith("/studio/ai/character-replace") || p.startsWith("/ai/character-replace") || p.startsWith("/advertise/create") || p.startsWith("/advertise/payment");
+  // Not dismissed here either — kept off, and back on the next bottom-nav page.
+  const offPage = onWorkspace || isEntryPage(p) || !pageSettled;
 
   return (
     <AnimatePresence>
-      {mode !== "hidden" && !onWorkspace ? (
+      {mode !== "hidden" && !offPage ? (
         <motion.div
           initial={{ y: 96, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
@@ -239,8 +282,15 @@ export function IosInstallPrompt() {
           role="dialog"
           aria-label="Install Frenz"
         >
-          <div className="relative overflow-hidden rounded-3xl border border-border/70 bg-card/95 p-4 shadow-elevated">
-            <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-gradient-to-br from-blue-500/25 to-violet-500/25 blur-2xl" />
+          {/*
+            The soft corner glow is PAINTED (a radial gradient on the card itself),
+            never a blurred layer: iOS Safari does not clip a CSS blur to a rounded
+            parent, so the old blur-2xl circle showed as a square block over the
+            top-right corner (owner, 2026-11-01: "fix the sharp edges"). A painted
+            gradient is clipped by the radius like any background — and costs no
+            live blur (overheating rules).
+          */}
+          <div className="relative overflow-hidden rounded-3xl border border-border/70 bg-card bg-[radial-gradient(120%_90%_at_100%_0%,hsl(var(--frenz-violet)/0.10),hsl(var(--frenz-blue)/0.05)_35%,transparent_65%)] p-4 shadow-elevated">
             <button
               type="button"
               onClick={dismiss}
@@ -284,18 +334,23 @@ export function IosInstallPrompt() {
                   </button>
                 ) : (
                   <div className="mt-2.5">
-                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-foreground">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold">1</span>
-                      <span className="inline-flex items-center gap-1">
-                        Tap <Share className="h-4 w-4 text-blue-500" /> Share in {browserName}
-                      </span>
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold">2</span>
-                      <span className="inline-flex items-center gap-1">
-                        <SquarePlus className="h-4 w-4 text-violet-500" /> Add to Home Screen
-                      </span>
-                    </p>
+                    {/* One step per line — they used to wrap mid-step ("… Share in Safari 2" / "Add to Home Screen"). */}
+                    <ol className="space-y-1.5 text-sm font-bold text-foreground">
+                      <li className="flex items-center gap-2">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold">1</span>
+                        <span className="inline-flex flex-wrap items-center gap-1">
+                          Tap <Share className="h-4 w-4 text-blue-500" /> Share in {browserName}
+                        </span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold">2</span>
+                        <span className="inline-flex flex-wrap items-center gap-1">
+                          Choose <SquarePlus className="h-4 w-4 text-violet-500" /> Add to Home Screen
+                        </span>
+                      </li>
+                    </ol>
                     <p className="mt-2 flex items-center gap-1 text-xs font-semibold text-foreground/80">
-                      <ChevronDown className="h-4 w-4 shrink-0 animate-bounce" aria-hidden />
+                      <ChevronDown className="h-4 w-4 shrink-0 animate-bounce [animation-iteration-count:3]" aria-hidden />
                       That Share icon is in {browserName}&apos;s own toolbar around your screen&apos;s edge, not here.
                     </p>
                   </div>

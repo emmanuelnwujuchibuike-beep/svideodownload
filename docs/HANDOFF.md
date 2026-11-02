@@ -6,6 +6,24 @@ governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
 ## 0 · Latest delta (2026-11-01 — uncommitted: the pre-commit build was stopped for low memory; build, budget-test, commit, then push only when the owner says)
 
+- **NEXT SESSION (owner): Google sign-in with the existing Supabase project.**
+- **Live landing 2026-11-02: Lighthouse mobile 98, FCP 1.1 s, LCP 1.1 s, CLS 0.05** (ssstwitter.com: 97 / 1.0 / 1.0).
+  The 10 s LCP was the self-serve ad video under Batch download: first-screen ad slots now wait for the visitor's first
+  scroll/tap/key (`features/monetization/first-interaction.ts`, in `LazyAdSurface`; `under_download` is lazy on both
+  pages). ⛔ Owner rule: nothing may worsen LCP, FCP, performance or phone heat.
+- **ExoClick is removed completely** (owner: never used). The VAST route Hilltop shares is `/api/ads/vast` (was
+  `/api/ads/exoclick`); a stored ad row in an unknown format never serves; the generic timers from its admin tab moved to
+  Ad moments. Guard: `lib/monetization/no-exoclick.test.ts`.
+- **Liquid glass**: `.liquid-glass` system (globals.css) — Step 2; the bottom tab bar on it — Step 3 (spring press
+  UNCHANGED per owner; one squish per tap); Step 4 = every shared glass class follows the recipe (blur 12 → 10 px on
+  `.frenz-nav-glass`, no blur added anywhere). Open: owner never answered whether to remove the nav lens press-and-drag.
+- **Bottom nav**: members see the member tabs from the first frame (pre-paint `html.frenz-member` from the sign-in
+  cookie; both sets rendered until the member check answers).
+- **Theme**: system by default in a browser, light by default in the installed app (`lib/theme/theme-mode-client.ts`
+  + boot-splash THEME_JS — keep the two in step).
+- Measured but NOT changed: next/font's generated fallback faces cost ~250 ms of the first layout; disabling them
+  (`adjustFontFallback: false`) would cut it but adds layout shift at font swap — needs a CLS-neutral approach first.
+
 - **The fast pages paint from CSS in their own HTML (2026-11-01, later; owner: "LCP below 2s, FCP below 1s … the whole
   app stylesheet should never load on landing").** Measured live: nothing painted until a 331 kB (52 kB brotli)
   render-blocking stylesheet arrived — a second request after the HTML. Now the landing, the downloader pages, the guest

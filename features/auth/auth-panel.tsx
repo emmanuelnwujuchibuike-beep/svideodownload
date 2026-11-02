@@ -51,7 +51,18 @@ function suggestEmail(email: string): string | null {
  * same flow — unknown emails are provisioned on first code. Google OAuth stays
  * for existing Google accounts. No passwords anywhere.
  */
-export function AuthPanel({ next: nextRaw = "/home", initialError = null }: { next?: string; initialError?: string | null }) {
+type OAuthProvider = "google" | "x";
+
+export function AuthPanel({
+  next: nextRaw = "/home",
+  initialError = null,
+  showX = false,
+}: {
+  next?: string;
+  initialError?: string | null;
+  /** Only when Supabase can really start an X sign-in (lib/auth/oauth-providers.ts). */
+  showX?: boolean;
+}) {
   const next = safeNext(nextRaw);
   const [view, setView] = useState<View>("choices");
   const [email, setEmail] = useState("");
@@ -60,8 +71,8 @@ export function AuthPanel({ next: nextRaw = "/home", initialError = null }: { ne
   const [verifying, setVerifying] = useState(false);
   const [verified, setVerified] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
-  // Google: true from the tap until the browser has left for Google's page.
-  const [googleBusy, setGoogleBusy] = useState(false);
+  // Google / X: which one is on its way out, from the tap until the browser has left for the provider's page.
+  const [oauthBusy, setOauthBusy] = useState<OAuthProvider | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
   const [countdown, setCountdown] = useState(0);
   // Supabase projects can issue 6–10 digit codes — the server tells us the
@@ -122,23 +133,25 @@ export function AuthPanel({ next: nextRaw = "/home", initialError = null }: { ne
   };
 
   /*
-    Google sign-in (re-enabled 2026-11-01; provider set up in Supabase + Google
-    Cloud). signInWithOAuth sends the browser to Google; the return trip lands on
-    /auth/callback, which signs the member in (an existing member with the same
-    Gmail address is the SAME account — Supabase links verified emails), runs
-    the 2FA step-up and the admin sign-in alert, then goes to `next`.
+    Google (live 2026-11-01) and X (OAuth 2.0, provider "x"; shown only once it
+    is set up). signInWithOAuth sends the browser to the provider; the return
+    trip lands on /auth/callback, which signs the member in, runs the 2FA
+    step-up and the admin sign-in alert, then goes to `next`. An existing member
+    whose provider email matches is the SAME account (Supabase links verified
+    emails); an X account with no email is refused by Supabase ("Allow users
+    without an email" stays off) and /login says so — never a duplicate account.
   */
-  const google = async () => {
-    if (googleBusy) return;
-    setGoogleBusy(true);
+  const oauth = async (provider: OAuthProvider) => {
+    if (oauthBusy) return;
+    setOauthBusy(provider);
     setError(null);
     try {
       const supabase = createClient();
-      const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: callbackUrl() } });
+      const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: callbackUrl() } });
       if (error) throw error;
     } catch {
-      setError("Google sign-in isn't available right now — continue with email instead.");
-      setGoogleBusy(false);
+      setError(`${provider === "x" ? "X" : "Google"} sign-in isn't available right now — continue with email instead.`);
+      setOauthBusy(null);
     }
   };
 
@@ -146,7 +159,7 @@ export function AuthPanel({ next: nextRaw = "/home", initialError = null }: { ne
   // page from its cache with the spinner still on — clear it.
   useEffect(() => {
     const onShow = (e: PageTransitionEvent) => {
-      if (e.persisted) setGoogleBusy(false);
+      if (e.persisted) setOauthBusy(null);
     };
     window.addEventListener("pageshow", onShow);
     return () => window.removeEventListener("pageshow", onShow);
@@ -281,23 +294,40 @@ export function AuthPanel({ next: nextRaw = "/home", initialError = null }: { ne
           className="space-y-3"
         >
           {/*
-            Two sign-in choices of equal size, each mark pinned to the same left
-            inset so both labels sit on one centre line. Google follows Google's
+            Sign-in choices of equal size, each mark pinned to the same left
+            inset so every label sits on one centre line. Google follows Google's
             own button rules (neutral surface, hairline border, the full-colour
-            G); email keeps the brand gradient.
+            G); X follows X's (solid black with a white mark; in dark mode the
+            ink and page tokens swap, so it turns white with a black mark);
+            email keeps the brand gradient.
           */}
           <button
             type="button"
-            onClick={google}
-            disabled={googleBusy}
-            aria-busy={googleBusy}
+            onClick={() => oauth("google")}
+            disabled={oauthBusy !== null}
+            aria-busy={oauthBusy === "google"}
             className={cn(CHOICE, "border border-frenz-line bg-frenz-card text-frenz-ink hover:bg-frenz-fill")}
           >
             <span className={CHOICE_MARK} aria-hidden="true">
-              {googleBusy ? <Loader2 className="h-5 w-5 animate-spin text-frenz-muted" /> : <GoogleG />}
+              {oauthBusy === "google" ? <Loader2 className="h-5 w-5 animate-spin text-frenz-muted" /> : <GoogleG />}
             </span>
             Continue with Google
           </button>
+
+          {showX ? (
+            <button
+              type="button"
+              onClick={() => oauth("x")}
+              disabled={oauthBusy !== null}
+              aria-busy={oauthBusy === "x"}
+              className={cn(CHOICE, "bg-frenz-ink text-frenz-page hover:bg-frenz-ink/90")}
+            >
+              <span className={CHOICE_MARK} aria-hidden="true">
+                {oauthBusy === "x" ? <Loader2 className="h-5 w-5 animate-spin" /> : <XMark />}
+              </span>
+              Continue with X
+            </button>
+          ) : null}
 
           <button
             type="button"
@@ -305,7 +335,7 @@ export function AuthPanel({ next: nextRaw = "/home", initialError = null }: { ne
               setError(null);
               setView("email");
             }}
-            disabled={googleBusy}
+            disabled={oauthBusy !== null}
             className={cn(CHOICE, "bg-frenz-gradient-x text-white")}
           >
             <span className={CHOICE_MARK} aria-hidden="true">
@@ -322,7 +352,7 @@ export function AuthPanel({ next: nextRaw = "/home", initialError = null }: { ne
                 setError(null);
                 setView("email");
               }}
-              disabled={googleBusy}
+              disabled={oauthBusy !== null}
               className="font-semibold text-frenz-ink underline-offset-4 transition hover:underline disabled:opacity-60"
             >
               Sign in
@@ -529,6 +559,15 @@ function GoogleG() {
       <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z" />
       <path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84Z" />
       <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84C6.71 7.31 9.14 5.38 12 5.38Z" />
+    </svg>
+  );
+}
+
+/** X's mark — one colour, drawn in the button's text colour (X's own rule: never recoloured with a brand tint). */
+function XMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="currentColor" aria-hidden="true">
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231 5.45-6.231Zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77Z" />
     </svg>
   );
 }

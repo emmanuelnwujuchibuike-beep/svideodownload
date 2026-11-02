@@ -8,6 +8,8 @@ import { AuthPanel } from "@/features/auth/auth-panel";
 import { FROSTED_GLASS } from "@/features/ui/floating-glass";
 import { LoginCollage } from "@/features/auth/login-collage";
 import { createClient } from "@/lib/supabase/server";
+import { callbackError } from "@/lib/auth/callback-error";
+import { oauthButtons } from "@/lib/auth/oauth-providers";
 import { safeNext } from "@/lib/auth/safe-next";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +32,8 @@ export default async function LoginPage({
   const next = safeNext(sp.next);
   const initialError = callbackError(sp.error, sp.reason);
 
+  // Which "Continue with …" buttons can really work (cached 5 min) — read alongside the session, never after it.
+  const buttonsPromise = oauthButtons();
   if (hasSupabase) {
     const supabase = await createClient();
     const {
@@ -37,6 +41,7 @@ export default async function LoginPage({
     } = await supabase.auth.getUser();
     if (user) redirect(next);
   }
+  const buttons = await buttonsPromise;
 
   return (
     <main className="frenz-ui relative flex h-[100dvh] flex-col overflow-hidden bg-frenz-page">
@@ -88,7 +93,7 @@ export default async function LoginPage({
           </p>
 
           <div className="mt-7">
-            <AuthPanel next={next} initialError={initialError} />
+            <AuthPanel next={next} initialError={initialError} showX={buttons.x} />
           </div>
 
           {/*
@@ -112,21 +117,4 @@ export default async function LoginPage({
       </div>
     </main>
   );
-}
-
-/**
- * /auth/callback sends a sign-in that didn't finish back here with
- * ?error=callback (&reason=…). Say so in plain words instead of showing the
- * page as if nothing happened. Our own fixed text only — never the raw reason.
- */
-function callbackError(error?: string, reason?: string): string | null {
-  if (error !== "callback") return null;
-  const r = (reason ?? "").toLowerCase();
-  if (r.includes("access_denied") || r.includes("denied") || r.includes("cancel")) {
-    return "Sign-in was cancelled. Choose an option to try again.";
-  }
-  if (r.includes("expired") || r.includes("invalid")) {
-    return "That sign-in link has expired. Please sign in again.";
-  }
-  return "Sign-in didn't finish. Please try again.";
 }

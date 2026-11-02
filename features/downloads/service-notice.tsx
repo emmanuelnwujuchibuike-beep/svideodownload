@@ -25,8 +25,12 @@ export function ServiceNotice({ className }: { className?: string }) {
       <div className="min-w-0">
         <p className="m-0 text-[15px] font-bold leading-snug">Some features are temporarily paused</p>
         <p className="m-0 mt-1 text-[13.5px] leading-relaxed text-amber-900 dark:text-amber-100/85">
-          We noticed our database has been down, and we&apos;re working hard to get everything back online. Downloads
-          still work without signing in, but more slowly for now. We expect to be back up within a few hours.
+          We noticed our database has been down, and we&apos;re working hard to get everything back online.{" "}
+          {/* the line people need, bold and darker so it's read first (owner, 2026-11-02) */}
+          <strong className="font-bold text-amber-950 dark:text-white">
+            Downloads still work without signing in, but more slowly for now.
+          </strong>{" "}
+          We expect to be back up within a few hours.
         </p>
       </div>
     </div>

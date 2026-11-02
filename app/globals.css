@@ -1108,10 +1108,10 @@
 
   /* Frenz AI + Wallpapers cards (features/downloads/tool-rows.tsx). Owner, 2026-11-02: "a glow line, not as much as
      before … the buttons float a bit up", then "the glow should be AROUND the button, not bottom alone" and "the
-     colours are too thick — make it lighter". So: a thin, light blue→violet line all the way round the card's edge
-     (::after), a faint blue/violet light around every side, and a soft lift shadow so the card floats. Painted once
-     with the card — box-shadow and a masked gradient, no blur filter, no animation, no request. The glass's own inset
-     edges are repeated so they survive the override. */
+     colours are too thick — make it lighter", then "remove the stripe … leave only the slight glow". So: a faint
+     blue/violet light around every side and a soft lift shadow so the card floats — no line on the edge. Painted once
+     with the card — box-shadow only, no blur filter, no animation, no request. The glass's own inset edges are
+     repeated so they survive the override. */
   .frenz-nav-glass.frenz-tool-glow {
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.85),
@@ -1131,24 +1131,6 @@
       0 10px 18px -12px rgb(0 0 0 / 0.5),
       -3px 0 14px -2px hsl(var(--frenz-blue) / 0.22),
       3px 2px 14px -2px hsl(var(--frenz-violet) / 0.22);
-  }
-  /* the glow line: a 1 px gradient ring on the card's edge (the gradient fills the box, the mask cuts out all but the
-     1 px padding) */
-  .frenz-tool-glow::after {
-    content: "";
-    position: absolute;
-    inset: -1px;
-    padding: 1px;
-    border-radius: inherit;
-    pointer-events: none;
-    background: linear-gradient(120deg, hsl(var(--frenz-blue) / 0.38), hsl(var(--frenz-violet) / 0.38));
-    -webkit-mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask:
-      linear-gradient(#000 0 0) content-box exclude,
-      linear-gradient(#000 0 0);
   }
 
   /* The LENS — one glass drop behind the active tab that springs between tabs (mobile-nav.tsx sets --i, the active

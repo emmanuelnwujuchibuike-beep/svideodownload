@@ -147,7 +147,19 @@ export function MobileNav({
   /* Whether a real, filled ad bar is docked below — see bottom-ad-bar.ts. */
   const bottomAdBarPresent = useBottomAdBarPresent();
   const router = useRouter();
-  const { handle } = useEntitlements();
+  const { handle, ready } = useEntitlements();
+  /*
+    THE MEMBER TABS FROM THE FIRST FRAME (owner, 2026-11-01: "after landing the bottom NAV still shows the landing
+    bottom NAV before signing in and loading"). `handle` arrives after hydration, so the server and the first client
+    frame used to draw the GUEST set (Home → /, Friends) on /downloads. Until the member check answers, BOTH sets are in
+    the DOM and the pre-paint script (boot-splash THEME_JS) picks one with `html.frenz-member` from the sign-in cookie —
+    no request, nothing added to the first paint. Once it answers, only the real set renders and the mark follows it
+    (an expired session goes back to the guest set).
+  */
+  const memberSet: "member" | "guest" | "both" = handle ? "member" : ready ? "guest" : "both";
+  useEffect(() => {
+    if (ready) document.documentElement.classList.toggle("frenz-member", !!handle);
+  }, [ready, handle]);
   // Cached-first: shows the last-known unread count instantly, updates live via
   // the realtime inbox subscription (InboxRealtimeTracker). `revalidateOnFocus:
   // false` so an iOS back-swipe / app resume never refetches the inbox just to
@@ -454,9 +466,14 @@ export function MobileNav({
             guest   Home (/) · Friends (/friends) · History · Chats · Profile
           Every tab carries its label (owner: "add description to the landing bottom NAVs").
         */}
+        {memberSet !== "guest" ? (
+          <NavTab label="Home" href="/downloads" only={memberSet === "both" ? "member" : undefined} icon={HomeIcon} activeIcon={HomeIcon} active={homeActive} prefetch={memberSet === "member" ? undefined : false} onWarm={router.prefetch} onGo={tap} />
+        ) : null}
+        {memberSet !== "member" ? (
         <NavTab
+          only={memberSet === "both" ? "guest" : undefined}
           label="Home"
-          href={handle ? "/downloads" : "/"}
+          href="/"
           /* A member's "/" is a 307 to /downloads, and a followed redirect
              is a full HTML render (measured 2026-10-05). Until the handle
              is known, a member's Home tab does not prefetch "/" at all —
@@ -467,9 +484,11 @@ export function MobileNav({
           active={homeActive}
           onWarm={router.prefetch} onGo={tap}
         />
-        {handle ? (
+        ) : null}
+        {memberSet !== "guest" ? (
           /* The complete feed (posts and videos) lives at /home; the Feed tab is its door. */
           <NavTab
+            only={memberSet === "both" ? "member" : undefined}
             label="Feed"
             href="/home"
             icon={FeedIcon}
@@ -478,10 +497,11 @@ export function MobileNav({
             prefetch={false}
             onWarm={router.prefetch} onGo={tap}
           />
-        ) : (
+        ) : null}
+        {memberSet !== "member" ? (
           /* Friends in Earn's place on the landing (owner, 2026-10-16) — a guest sees the page locked behind sign-in. */
-          <NavTab label="Friends" href="/friends" icon={Users} activeIcon={Users} active={secondActive} prefetch={false} onWarm={router.prefetch} onGo={tap} />
-        )}
+          <NavTab only={memberSet === "both" ? "guest" : undefined} label="Friends" href="/friends" icon={Users} activeIcon={Users} active={secondActive} prefetch={false} onWarm={router.prefetch} onGo={tap} />
+        ) : null}
         <NavTab label="History" href="/history" icon={HistoryIcon} activeIcon={HistoryIcon} active={historyActive} prefetch={false} onWarm={router.prefetch} onGo={tap} />
         {/* Chats for everyone (owner, 2026-10-16: Support → Chats on the landing too). A guest sees an empty
             inbox and a sign-in modal (features/social/guest-chat.tsx); Support stays in the menu. */}
@@ -600,6 +620,7 @@ function NavLift({ children }: { active?: boolean; children: ReactNode }) {
 }
 
 function NavTab({
+  only,
   label,
   href,
   icon: Icon,
@@ -610,6 +631,8 @@ function NavTab({
   onGo,
   prefetch,
 }: {
+  /** Shown only for a member / a guest while the member check is pending (html.frenz-member decides). */
+  only?: "member" | "guest";
   label: string;
   href: string;
   icon: ComponentType<{ className?: string; strokeWidth?: number | string }>;
@@ -635,7 +658,7 @@ function NavTab({
         playSound("tap");
         if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) onGo?.(href);
       }}
-      className={TAB_CLASS}
+      className={cn(TAB_CLASS, only === "member" && "frenz-only-member", only === "guest" && "frenz-only-guest")}
     >
       <NavLift active={active}>
         <PressIcon active={active} className="relative">

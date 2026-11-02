@@ -22,7 +22,8 @@ export function attachNavDrag(nav: HTMLElement): () => void {
   let pointer = -1;
   let swallowUntil = 0;
 
-  const tabs = () => Array.from(nav.querySelectorAll<HTMLAnchorElement>(":scope > a"));
+  // only the tabs on screen — the guest/member set not chosen is display:none (mobile-nav.tsx)
+  const tabs = () => Array.from(nav.querySelectorAll<HTMLAnchorElement>(":scope > a")).filter((a) => a.offsetParent !== null);
   const lensWidth = () => nav.querySelector<HTMLElement>(".frenz-nav-lens")?.offsetWidth || nav.clientWidth / 4;
   const nearest = (clientX: number): HTMLAnchorElement | null => {
     const r = nav.getBoundingClientRect();

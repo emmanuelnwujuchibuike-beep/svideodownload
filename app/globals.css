@@ -1442,6 +1442,13 @@
     backdrop-filter: none;
   }
 
+  /* The bottom nav's member / guest tab sets while the member check is pending: the pre-paint script marks html.frenz-member
+     from the sign-in cookie, so a member never sees the guest tabs first (features/app-shell/mobile-nav.tsx). */
+  html.frenz-member .frenz-only-guest,
+  html:not(.frenz-member) .frenz-only-member {
+    display: none;
+  }
+
   /* ══ LIQUID GLASS — the ONE shared glass (owner, 2026-11-01: "convert every normal glass style to iOS 26 liquid
      glass, and keep it lightweight … the phone must not heat up or drop frames") ══
        .liquid-glass          base: ≤10 px blur + saturate(180%) + a slight brightness lift over a very clear fill

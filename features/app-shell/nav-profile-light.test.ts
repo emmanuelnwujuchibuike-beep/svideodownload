@@ -19,7 +19,7 @@ describe("the nav's profile button carries no photo", () => {
     expect(light(nav)).toBe(true);
   });
   it("has teeth", () => {
-    expect(light(nav.replace("const { handle } = useEntitlements();", "const { handle, avatarUrl } = useEntitlements();"))).toBe(false);
+    expect(light(nav.replace("const { handle, ready } = useEntitlements();", "const { handle, ready, avatarUrl } = useEntitlements();"))).toBe(false);
     expect(light(nav.replace("<MemberGlyph ", '<img src={x} alt="" /><MemberGlyph '))).toBe(false);
   });
 });

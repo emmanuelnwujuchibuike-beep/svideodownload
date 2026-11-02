@@ -15,7 +15,9 @@ describe("a nav tap answers at once", () => {
   it("every tab and the profile button start the pending stripe on the tap", () => {
     const tabs = nav.match(/<NavTab[\s\S]*?\/>/g) ?? [];
     expect(tabs.length).toBeGreaterThanOrEqual(4);
-    for (const t of tabs) expect(t).toContain("onGo={go}");
+    // `tap` squishes the lens (liquid glass, 2026-11-01) and then calls `go` — the stripe still starts on the tap
+    for (const t of tabs) expect(t).toContain("onGo={tap}");
+    expect(nav).toMatch(/const tap = \(href: string\) => \{\s*squish\(\);\s*go\(href\);\s*\};/);
     expect(nav).toMatch(/onPointerDown=\{\(\) => router\.prefetch\(profileHref\)\}[\s\S]{0,160}go\(profileHref\)/);
     expect(nav).toMatch(/onClick=\{\(e\) => \{[\s\S]{0,120}onGo\?\.\(href\)/);
   });

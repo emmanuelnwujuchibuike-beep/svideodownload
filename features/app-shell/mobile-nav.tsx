@@ -331,6 +331,22 @@ export function MobileNav({
   const go = (href: string) => {
     if (href.split("?")[0] !== pathname) setPendingHref(href);
   };
+  /*
+    The tap's squish (liquid glass, owner 2026-11-01: "on tap, add a brief squish (scale 1.15 × 0.9) … no JS animation
+    loop"). One attribute restarts a CSS keyframe on the lens; the lens clears it when the keyframe ends.
+  */
+  const lensRef = useRef<HTMLSpanElement | null>(null);
+  const squish = () => {
+    const lens = lensRef.current;
+    if (!lens) return;
+    lens.removeAttribute("data-squish");
+    void lens.offsetWidth; // restart the keyframe on a second quick tap
+    lens.setAttribute("data-squish", "");
+  };
+  const tap = (href: string) => {
+    squish();
+    go(href);
+  };
 
   /*
     🔴 THE TAP MOVES THE LENS AT ONCE (owner, 2026-10-31: "navigation should feel smooth and fast like it is in the
@@ -401,7 +417,7 @@ export function MobileNav({
       // off-screen on a creation screen: out of the tab order too
       inert={creationScreen || undefined}
       className={cn(
-        "pointer-events-none fixed inset-x-0 bottom-[var(--frenz-nav-gap)] z-40 mx-auto flex w-[calc(100%-1.25rem)] max-w-[560px] items-center gap-1.5 min-[380px]:w-[calc(100%-1.75rem)] min-[380px]:gap-2.5 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:hidden motion-reduce:transition-none",
+        "pointer-events-none fixed inset-x-0 bottom-[var(--frenz-nav-gap)] z-40 mx-auto flex w-[calc(100%-1.25rem)] max-w-[560px] items-center gap-1.5 min-[380px]:w-[calc(100%-1.5rem)] min-[380px]:gap-2.5 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:hidden motion-reduce:transition-none",
         hideForScroll && "translate-y-[calc(100%+var(--frenz-nav-gap)+0.5rem)]",
       )}
     >
@@ -423,12 +439,12 @@ export function MobileNav({
           check the other.
         */
         className={cn(
-          "frenz-nav-glass frenz-ui pointer-events-auto relative flex h-[var(--frenz-nav-height)] min-w-0 flex-1 items-center gap-0.5 rounded-full p-1.5",
-          immersive && "frenz-nav-glass--immersive [&_.nav-ink]:!text-white/85",
+          "liquid-glass liquid-glass-bar frenz-ui pointer-events-auto relative flex h-[var(--frenz-nav-height)] min-w-0 flex-1 items-center gap-0.5 rounded-full p-1.5",
+          immersive && "liquid-glass--dark frenz-nav-glass--immersive [&_.nav-ink]:!text-white/85",
         )}
         style={{ touchAction: "pan-y", ["--i" as string]: Math.max(lensAt, 0) }}
       >
-        <span aria-hidden className="frenz-nav-lens" data-off={lensAt < 0 || undefined} />
+        <span aria-hidden ref={lensRef} className="frenz-nav-lens liquid-glass-lens" data-off={lensAt < 0 || undefined} onAnimationEnd={(e) => e.currentTarget.removeAttribute("data-squish")} />
         {/*
           🔴 ONE EXPERIENCE (owner, 2026-10-09: "remove the full bleed features … let
           there be only one experience which is the Download experience … the former
@@ -449,7 +465,7 @@ export function MobileNav({
           icon={HomeIcon}
           activeIcon={HomeIcon}
           active={homeActive}
-          onWarm={router.prefetch} onGo={go}
+          onWarm={router.prefetch} onGo={tap}
         />
         {handle ? (
           /* The complete feed (posts and videos) lives at /home; the Feed tab is its door. */
@@ -460,16 +476,16 @@ export function MobileNav({
             activeIcon={FeedIcon}
             active={secondActive}
             prefetch={false}
-            onWarm={router.prefetch} onGo={go}
+            onWarm={router.prefetch} onGo={tap}
           />
         ) : (
           /* Friends in Earn's place on the landing (owner, 2026-10-16) — a guest sees the page locked behind sign-in. */
-          <NavTab label="Friends" href="/friends" icon={Users} activeIcon={Users} active={secondActive} prefetch={false} onWarm={router.prefetch} onGo={go} />
+          <NavTab label="Friends" href="/friends" icon={Users} activeIcon={Users} active={secondActive} prefetch={false} onWarm={router.prefetch} onGo={tap} />
         )}
-        <NavTab label="History" href="/history" icon={HistoryIcon} activeIcon={HistoryIcon} active={historyActive} prefetch={false} onWarm={router.prefetch} onGo={go} />
+        <NavTab label="History" href="/history" icon={HistoryIcon} activeIcon={HistoryIcon} active={historyActive} prefetch={false} onWarm={router.prefetch} onGo={tap} />
         {/* Chats for everyone (owner, 2026-10-16: Support → Chats on the landing too). A guest sees an empty
             inbox and a sign-in modal (features/social/guest-chat.tsx); Support stays in the menu. */}
-        <NavTab label="Chats" href="/messages" icon={ChatsIcon} activeIcon={ChatsIcon} active={chatsActive} badge={handle ? unread : 0} prefetch={false} onWarm={router.prefetch} onGo={go} />
+        <NavTab label="Chats" href="/messages" icon={ChatsIcon} activeIcon={ChatsIcon} active={chatsActive} badge={handle ? unread : 0} prefetch={false} onWarm={router.prefetch} onGo={tap} />
 
       </nav>
       {/* Profile — the round button beside the bar, in the SAME clear glass as the bar (owner, 2026-10-31: "remove the
@@ -486,10 +502,10 @@ export function MobileNav({
         aria-label="Profile"
         aria-current={profileActive ? "page" : undefined}
         className={cn(
-          "frenz-nav-glass pointer-events-auto relative flex h-[58px] w-[58px] shrink-0 self-center rounded-full min-[380px]:h-[66px] min-[380px]:w-[66px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2",
+          "liquid-glass liquid-glass-circle pointer-events-auto relative flex h-[58px] w-[58px] shrink-0 self-center rounded-full min-[380px]:h-[66px] min-[380px]:w-[66px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2",
           // the bar's Reels rule on this button too (owner, 2026-11-01: it "was exempt from the bottom NAV blur ban") —
           // the same dark glass with no live blur over the playing reel
-          immersive && "frenz-nav-glass--immersive",
+          immersive && "liquid-glass--dark frenz-nav-glass--immersive",
           profileActive && "ring-[3px] ring-frenz-violet/25",
         )}
       >

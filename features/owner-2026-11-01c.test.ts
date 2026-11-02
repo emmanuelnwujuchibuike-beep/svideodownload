@@ -26,9 +26,10 @@ describe("the profile button follows the nav's Reels rule", () => {
   it("no live blur over a playing reel on the profile circle either (teeth: without the class it keeps the blur)", () => {
     const nav = read("features/app-shell/mobile-nav.tsx");
     // 58 px under 380 px wide, 66 px from there up (2026-11-01, "the bottom NAV feels a bit tight on small screen")
-    const ok = (src: string) => /"frenz-nav-glass pointer-events-auto relative flex h-\[58px\][\s\S]{0,400}immersive && "frenz-nav-glass--immersive",/.test(src);
+    // liquid glass (2026-11-01): the dark, unblurred capsule over the reel is .liquid-glass--dark
+    const ok = (src: string) => /"liquid-glass liquid-glass-circle pointer-events-auto relative flex h-\[58px\][\s\S]{0,400}immersive && "liquid-glass--dark frenz-nav-glass--immersive",/.test(src);
     expect(ok(nav)).toBe(true);
-    expect(ok(nav.replace(`          immersive && "frenz-nav-glass--immersive",\n          profileActive`, `          profileActive`))).toBe(false);
+    expect(ok(nav.replace(`          immersive && "liquid-glass--dark frenz-nav-glass--immersive",\n          profileActive`, `          profileActive`))).toBe(false);
   });
 });
 

@@ -34,7 +34,8 @@ function lightweight(src: string): string[] {
   if (!src.includes(".liquid-glass-card,\n  .liquid-glass--flat,\n  .liquid-glass--dark {\n    -webkit-backdrop-filter: none;\n    backdrop-filter: none;")) bad.push("card/flat/dark keep a blur");
   // the lens moves on transform (and fades) only, on the brief's spring, and is the one will-change
   const lens = rule(src, ".liquid-glass-lens");
-  if (!lens.includes("transition: transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;")) bad.push("lens transition");
+  // the app's spring press, unchanged (owner, 2026-11-01: "don't change the spring press")
+  if (!lens.includes("transition: transform 0.5s cubic-bezier(0.28, 1.4, 0.46, 1), opacity 0.2s ease;")) bad.push("lens transition");
   if (!lens.includes("will-change: transform")) bad.push("lens will-change");
   const block = glassBlock(src);
   const code = block.replace(/\/\*[\s\S]*?\*\//g, "");

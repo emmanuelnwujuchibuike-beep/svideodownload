@@ -1538,15 +1538,16 @@
     --lg-drop: 0 8px 28px rgb(0 0 0 / 0.35);
   }
 
-  /* The LENS for a liquid-glass tab bar — one drop behind the active tab. It moves on transform only, on a spring
-     (cubic-bezier(.34,1.56,.64,1), 400 ms), and squishes once on a tap (scale 1.15 × 0.9) through the independent
+  /* The LENS for a liquid-glass tab bar — one drop behind the active tab. It moves on transform only, on the app's
+     spring press, UNCHANGED (owner, 2026-11-01: "don't change the spring press" — cubic-bezier(.28,1.4,.46,1), 0.5 s,
+     and the press still magnifies it), and squishes once on a tap (scale 1.15 × 0.9) through the independent
      `scale` property, so the slide and the squish never fight. The only element with will-change. No JS loop. */
   .liquid-glass-lens {
     will-change: transform;
-    transition: transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+    transition: transform 0.5s cubic-bezier(0.28, 1.4, 0.46, 1), opacity 0.2s ease;
   }
   .liquid-glass-lens[data-squish] {
-    animation: liquid-glass-squish 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    animation: liquid-glass-squish 320ms cubic-bezier(0.28, 1.4, 0.46, 1);
   }
   @keyframes liquid-glass-squish {
     35% {

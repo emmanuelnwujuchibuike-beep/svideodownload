@@ -23,20 +23,24 @@ function floats(src: string): boolean {
     // inset from both edges, centred, capped — never edge to edge
     /\binset-x-0\b/.test(wrapper) &&
     /\bmx-auto\b/.test(wrapper) &&
-    /\bw-\[calc\(100%-1\.75rem\)\]/.test(wrapper) &&
+    // ~12 px from each side (liquid glass brief, 2026-11-01); 10 px under 380 px wide
+    /\bmin-\[380px\]:w-\[calc\(100%-1\.5rem\)\]/.test(wrapper) &&
     /\bmax-w-\[560px\]/.test(wrapper) &&
     !/\bw-full\b/.test(wrapper) &&
     // above the home indicator, by the shared gap
     /\bbottom-\[var\(--frenz-nav-gap\)\]/.test(wrapper) &&
     // the bar: glass, fully round (design/frenz-exclusive-feed.html, owner 2026-10-31), a fixed height every page can reserve
-    /"frenz-nav-glass frenz-ui pointer-events-auto relative flex h-\[var\(--frenz-nav-height\)\] min-w-0 flex-1[^"]*rounded-full/.test(src) &&
+    // 2026-11-01: the shared liquid glass (app/globals.css .liquid-glass, features/ui/liquid-glass.test.ts)
+    /"liquid-glass liquid-glass-bar frenz-ui pointer-events-auto relative flex h-\[var\(--frenz-nav-height\)\] min-w-0 flex-1[^"]*rounded-full/.test(src) &&
     // a SEPARATE round CLEAR-GLASS button (Profile, 66 px) beside the bar — no purple gradient (owner, 2026-10-31) — and
     // ONE glass lens under the active tab
     // 58 px under 380 px wide so the four tabs keep their room (owner, 2026-11-01: "the bottom NAV feels a bit tight on
     // small screen"), 66 px from there up
-    /"frenz-nav-glass pointer-events-auto relative flex h-\[58px\] w-\[58px\][^"]*rounded-full min-\[380px\]:h-\[66px\] min-\[380px\]:w-\[66px\]/.test(src) &&
+    /"liquid-glass liquid-glass-circle pointer-events-auto relative flex h-\[58px\] w-\[58px\][^"]*rounded-full min-\[380px\]:h-\[66px\] min-\[380px\]:w-\[66px\]/.test(src) &&
     !/#5B5BF0,#7B5CF0,#B86CF2/.test(src) &&
-    /<span aria-hidden className="frenz-nav-lens" data-off=\{lensAt < 0 \|\| undefined\} \/>/.test(src) &&
+    // the lens springs on the shared liquid-glass curve and squishes once per tap (cleared when the keyframe ends)
+    /<span aria-hidden ref=\{lensRef\} className="frenz-nav-lens liquid-glass-lens" data-off=\{lensAt < 0 \|\| undefined\} onAnimationEnd=/.test(src) &&
+    (src.match(/onGo=\{tap\}/g) ?? []).length >= 4 &&
     /\["--i" as string\]: Math\.max\(lensAt, 0\)/.test(src) &&
     // the lens moves on the tap, not when the page arrives
     /const lensAt = pendingTab >= 0 \? pendingTab : routeActive\.indexOf\(true\);/.test(src) &&
@@ -53,14 +57,15 @@ describe("the floating glass bottom nav", () => {
   });
 
   it("teeth: a full-width bar, an opaque slab, or the pulse coming back fails", () => {
-    expect(floats(nav.replace("w-[calc(100%-1.75rem)]", "w-full"))).toBe(false);
+    expect(floats(nav.replace("min-[380px]:w-[calc(100%-1.5rem)]", "w-full"))).toBe(false);
+    expect(floats(nav.split("onGo={tap}").join("onGo={go}"))).toBe(false);
     expect(floats(nav.replace("relative flex h-[var(--frenz-nav-height)] min-w-0 flex-1 items-center gap-0.5 rounded-full", "relative flex h-[var(--frenz-nav-height)] min-w-0 flex-1 items-center gap-0.5 rounded-none"))).toBe(false);
-    expect(floats(nav.replace("frenz-nav-glass pointer-events-auto relative flex h-[58px] w-[58px]", "pointer-events-auto relative flex h-[58px] w-[58px]"))).toBe(false);
+    expect(floats(nav.replace("liquid-glass liquid-glass-circle pointer-events-auto relative flex h-[58px] w-[58px]", "pointer-events-auto relative flex h-[58px] w-[58px]"))).toBe(false);
     expect(floats(nav.replace("self-center rounded-full", "self-center rounded-full bg-[linear-gradient(135deg,#5B5BF0,#7B5CF0,#B86CF2)]"))).toBe(false);
-    expect(floats(nav.replace('className="frenz-nav-lens"', 'className="frenz-nav-tile"'))).toBe(false);
+    expect(floats(nav.replace('className="frenz-nav-lens liquid-glass-lens"', 'className="frenz-nav-tile"'))).toBe(false);
     expect(floats(nav.replace('["--i" as string]: Math.max(lensAt, 0)', '["--i" as string]: 0'))).toBe(false);
     expect(floats(nav.replace("const lensAt = pendingTab >= 0 ? pendingTab : routeActive.indexOf(true);", "const lensAt = routeActive.indexOf(true);"))).toBe(false);
-    expect(floats(nav.replace("frenz-nav-glass frenz-ui pointer-events-auto", "border-t border-border bg-background pointer-events-auto"))).toBe(false);
+    expect(floats(nav.replace("liquid-glass liquid-glass-bar frenz-ui pointer-events-auto", "border-t border-border bg-background pointer-events-auto"))).toBe(false);
     expect(floats(nav.replace("active={secondActive}", "attract={true}\n            active={secondActive}"))).toBe(false);
   });
 
@@ -85,6 +90,10 @@ describe("the floating glass bottom nav", () => {
     expect(lens).toMatch(/transform: translateX\(calc\(var\(--i, 0\) \* \(100% \+ 2px\)\)\);/);
     expect(lens).toMatch(/width: calc\(\(100% - 18px\) \/ 4\);/);
     expect(css).toMatch(/\.frenz-nav-pressing \.frenz-nav-lens \{[^}]*scale\(1\.14, 1\.2\)/);
+    // 2026-11-01 (liquid glass): the spring press stays exactly as it was (owner: "don't change the spring press") —
+    // nothing overrides the press above; a tap adds one squish on top
+    expect(css).not.toMatch(/\.frenz-nav-pressing[^{]*\.liquid-glass-lens \{/);
+    expect(css).toMatch(/@keyframes liquid-glass-squish \{\s*35% \{\s*scale: 1\.15 0\.9;/);
     // immersive (Reels) keeps its dark glass — no white light over video
     expect(css.match(/\.frenz-nav-glass\.frenz-nav-glass--immersive \{[\s\S]*?\}/)?.[0] ?? "").toMatch(/background-image: none;/);
     expect(rule).not.toMatch(/rgb\(16 24 40/);

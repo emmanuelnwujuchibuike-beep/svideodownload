@@ -181,7 +181,14 @@
   /* Frosted glass — refined on light, luminous on dark.
      backdrop-blur-lg (16px) keeps GPU load low on mobile. */
   .glass {
-    @apply border border-white/55 bg-card/[0.35] backdrop-blur-md backdrop-saturate-[1.9];
+    @apply border-[0.5px] border-white/60 bg-card/[0.35] backdrop-blur-md backdrop-saturate-[1.8];
+    /* liquid glass edges (2026-11-01): specular highlights from inset shadows only — nothing animates */
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.85),
+      inset 1px 0 0 rgb(255 255 255 / 0.28),
+      inset -1px 0 0 rgb(255 255 255 / 0.28),
+      inset 0 -1px 0 rgb(255 255 255 / 0.4),
+      0 8px 24px rgb(14 14 20 / 0.1);
   }
   .dark .glass {
     @apply border-white/[0.07] bg-white/[0.04];
@@ -190,10 +197,22 @@
   /* Premium glass — deeper blur + luminous edge + soft inner light. For hero
      surfaces (sheets, docks, prestige cards). */
   .glass-strong {
-    @apply border border-white/55 bg-card/[0.32] backdrop-blur-md backdrop-saturate-[1.9];
+    @apply border-[0.5px] border-white/60 bg-card/[0.32] backdrop-blur-md backdrop-saturate-[1.8];
     box-shadow:
-      inset 0 1px 0 hsl(0 0% 100% / 0.08),
+      inset 0 1px 0 rgb(255 255 255 / 0.85),
+      inset 1px 0 0 rgb(255 255 255 / 0.28),
+      inset -1px 0 0 rgb(255 255 255 / 0.28),
+      inset 0 -1px 0 rgb(255 255 255 / 0.4),
       0 24px 60px -24px hsl(229 55% 3% / 0.5);
+  }
+  .dark .glass,
+  .dark .glass-strong {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.22),
+      inset 1px 0 0 rgb(255 255 255 / 0.07),
+      inset -1px 0 0 rgb(255 255 255 / 0.07),
+      inset 0 -1px 0 rgb(255 255 255 / 0.08),
+      0 8px 28px rgb(0 0 0 / 0.4);
   }
   .dark .glass-strong {
     @apply border-white/[0.08] bg-white/[0.045];
@@ -1025,20 +1044,22 @@
      (owner, same day) — the blur still lives only on fixed bars; --static surfaces never blur. */
   .frenz-nav-glass {
     --nav-glass-rgb: 255 255 255;
-    --nav-glass-fill: 0.3;
-    --nav-glass-blur: 12px;
+    /* 2026-11-01: the shared LIQUID GLASS recipe (.liquid-glass below) — 22% fill, 10 px blur (was 12: lighter on the
+       GPU), saturate 180% + a slight lift, a 0.5 px edge and specular edges from inset shadows only */
+    --nav-glass-fill: 0.22;
+    --nav-glass-blur: 10px;
     isolation: isolate;
     background-color: rgb(var(--nav-glass-rgb) / var(--nav-glass-fill));
     background-image: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.04));
-    -webkit-backdrop-filter: blur(var(--nav-glass-blur)) saturate(190%) brightness(1.04);
-    backdrop-filter: blur(var(--nav-glass-blur)) saturate(190%) brightness(1.04);
-    border: 1px solid rgb(255 255 255 / 0.55);
+    -webkit-backdrop-filter: blur(var(--nav-glass-blur)) saturate(180%) brightness(1.05);
+    backdrop-filter: blur(var(--nav-glass-blur)) saturate(180%) brightness(1.05);
+    border: 0.5px solid rgb(255 255 255 / 0.6);
     box-shadow:
-      inset 0 1px 0.5px rgb(255 255 255 / 0.9),
-      inset 0 -1px 0.5px rgb(255 255 255 / 0.4),
-      inset 0 0 14px rgb(255 255 255 / 0.22),
-      0 8px 28px rgb(14 14 20 / 0.12),
-      0 1px 4px rgb(14 14 20 / 0.06);
+      inset 0 1px 0 rgb(255 255 255 / 0.85),
+      inset 1px 0 0 rgb(255 255 255 / 0.28),
+      inset -1px 0 0 rgb(255 255 255 / 0.28),
+      inset 0 -1px 0 rgb(255 255 255 / 0.4),
+      0 8px 24px rgb(14 14 20 / 0.12);
   }
   /* the light below is absolutely placed — every glass surface must be its containing block (some AI toolbars aren't positioned) */
   .frenz-nav-glass:not(.fixed, .absolute, .sticky) {
@@ -1073,10 +1094,12 @@
   .dark .frenz-nav-glass {
     --nav-glass-rgb: 18 18 22;
     background-image: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0));
-    border-color: rgb(255 255 255 / 0.14);
+    border-color: rgb(255 255 255 / 0.16);
     box-shadow:
-      inset 0 1px 0.5px rgb(255 255 255 / 0.18),
-      inset 0 -1px 0.5px rgb(255 255 255 / 0.06),
+      inset 0 1px 0 rgb(255 255 255 / 0.22),
+      inset 1px 0 0 rgb(255 255 255 / 0.07),
+      inset -1px 0 0 rgb(255 255 255 / 0.07),
+      inset 0 -1px 0 rgb(255 255 255 / 0.08),
       0 8px 28px rgb(0 0 0 / 0.4);
   }
   .dark .frenz-nav-glass::before {
@@ -1313,9 +1336,11 @@
      not show them through — with a white edge, inner light and only a hairline lift. */
   .frenz-glass-tile {
     background: linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.28));
-    border: 1px solid rgb(255 255 255 / 0.7);
+    border: 0.5px solid rgb(255 255 255 / 0.7);
     box-shadow:
       inset 0 1px 1px rgb(255 255 255 / 0.95),
+      inset 1px 0 0 rgb(255 255 255 / 0.28),
+      inset -1px 0 0 rgb(255 255 255 / 0.28),
       inset 0 -1px 2px rgb(14 14 18 / 0.05),
       0 2px 8px -4px rgb(40 30 90 / 0.18);
   }
@@ -1348,8 +1373,8 @@
      glass's white specular top. No backdrop-filter (it sits on scrolling content). */
   .frenz-icon-glass {
     background: linear-gradient(180deg, rgb(91 63 230 / 0.1), rgb(91 63 230 / 0.04));
-    border: 1px solid rgb(91 63 230 / 0.16);
-    box-shadow: inset 0 1px 0.5px rgb(255 255 255 / 0.95), inset 0 -1px 0.5px rgb(255 255 255 / 0.5);
+    border: 0.5px solid rgb(91 63 230 / 0.16);
+    box-shadow: inset 0 1px 0.5px rgb(255 255 255 / 0.95), inset 1px 0 0 rgb(255 255 255 / 0.28), inset -1px 0 0 rgb(255 255 255 / 0.28), inset 0 -1px 0.5px rgb(255 255 255 / 0.5);
   }
   .dark .frenz-icon-glass {
     background: linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.05));
@@ -1359,8 +1384,8 @@
   /* small frosted controls on that glass (the count, See all, Skip) */
   .frenz-glass-pill {
     background: linear-gradient(160deg, rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.2));
-    border: 1px solid rgb(255 255 255 / 0.9);
-    box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.9), 0 2px 6px -3px rgb(40 30 90 / 0.2);
+    border: 0.5px solid rgb(255 255 255 / 0.9);
+    box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.9), inset 1px 0 0 rgb(255 255 255 / 0.28), inset -1px 0 0 rgb(255 255 255 / 0.28), 0 2px 6px -3px rgb(40 30 90 / 0.2);
   }
   .dark .frenz-glass-pill {
     background: rgb(255 255 255 / 0.08);

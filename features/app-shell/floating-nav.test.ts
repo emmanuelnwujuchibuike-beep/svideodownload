@@ -78,13 +78,15 @@ describe("the floating glass bottom nav", () => {
     expect(css).toMatch(/html\[data-glass="reduced"\]\) \.frenz-nav-glass/);
     // Inside the SAME tier blocks as .ai-glass (one hierarchy, one source order).
     expect(css).toMatch(/@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\) \{\n {4}\.ai-glass \{[^}]*\}\n {4}\.frenz-nav-glass \{\n {6}--nav-glass-fill: 0\.99;/);
-    // 2026-10-31 (owner, "exactly like Safari transparent soft glass tab"): white .30 under 12 px blur at 190 %, a white edge
+    // 2026-11-01 (owner, liquid glass brief): the shared liquid recipe — white .22 under 10 px blur (was 12: lighter on
+    // the GPU) at 180 % with a slight lift, a 0.5 px white edge, specular edges from inset shadows only
     expect(rule).toMatch(/--nav-glass-rgb: 255 255 255;/);
-    expect(rule).toMatch(/--nav-glass-fill: 0\.3;/);
-    expect(rule).toMatch(/--nav-glass-blur: 12px;/);
+    expect(rule).toMatch(/--nav-glass-fill: 0\.22;/);
+    expect(rule).toMatch(/--nav-glass-blur: 10px;/);
     expect(rule).toMatch(/background-image: linear-gradient\(180deg, rgb\(255 255 255 \/ 0\.16\), rgb\(255 255 255 \/ 0\.04\)\);/);
-    expect(rule).toMatch(/saturate\(190%\)/);
-    expect(rule).toMatch(/border: 1px solid rgb\(255 255 255 \/ 0\.55\);/);
+    expect(rule).toMatch(/saturate\(180%\) brightness\(1\.05\)/);
+    expect(rule).toMatch(/border: 0\.5px solid rgb\(255 255 255 \/ 0\.6\);/);
+    expect(rule).toMatch(/inset 1px 0 0 rgb\(255 255 255 \/ 0\.28\),\s*inset -1px 0 0 rgb\(255 255 255 \/ 0\.28\)/);
     // the lens springs between tabs in CSS and magnifies on press
     const lens = css.match(/\.frenz-nav-lens \{[\s\S]*?\n {2}\}/)?.[0] ?? "";
     expect(lens).toMatch(/transform: translateX\(calc\(var\(--i, 0\) \* \(100% \+ 2px\)\)\);/);

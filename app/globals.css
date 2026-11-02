@@ -1106,6 +1106,30 @@
     opacity: 0.12;
   }
 
+  /* Frenz AI + Wallpapers cards (features/downloads/tool-rows.tsx; owner, 2026-11-01: "a small gradient glow shadow
+     with purple and blue at the bottom … it doesn't have to be moving … never affect the landing LCP or FCP").
+     Two coloured outer shadows, blue under the left half and violet under the right, read as one blue→violet glow
+     along the bottom edge. Plain box-shadow: painted once with the card, no blur layer, no animation, no request.
+     The glass's own inset edges are repeated so they survive the override. */
+  .frenz-nav-glass.frenz-tool-glow {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.85),
+      inset 1px 0 0 rgb(255 255 255 / 0.28),
+      inset -1px 0 0 rgb(255 255 255 / 0.28),
+      inset 0 -1px 0 rgb(255 255 255 / 0.4),
+      -14px 12px 22px -14px hsl(var(--frenz-blue) / 0.6),
+      14px 12px 22px -14px hsl(var(--frenz-violet) / 0.6);
+  }
+  .dark .frenz-nav-glass.frenz-tool-glow {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.22),
+      inset 1px 0 0 rgb(255 255 255 / 0.07),
+      inset -1px 0 0 rgb(255 255 255 / 0.07),
+      inset 0 -1px 0 rgb(255 255 255 / 0.08),
+      -14px 12px 24px -14px hsl(var(--frenz-blue) / 0.7),
+      14px 12px 24px -14px hsl(var(--frenz-violet) / 0.7);
+  }
+
   /* The LENS — one glass drop behind the active tab that springs between tabs (mobile-nav.tsx sets --i, the active
      tab's index, -1 for none). Geometry from the pill: 6 px padding, 2 px gaps, four equal tabs. Press magnifies it;
      a drag (features/app-shell/nav-drag.ts, loaded when the page is idle) moves it with the finger via --x. */

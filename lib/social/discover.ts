@@ -46,16 +46,15 @@ export interface DiscoverVideo {
 }
 
 /**
- * How many tags "Trending Now" shows as cards. Anything beyond this becomes
- * the one-tap "Trending searches" chips — the two blocks therefore never show
- * the same tag twice, which is what they did when both read the same top six.
+ * How many trending tags Discover reads — all of them are "Trending searches" chips now (the "Trending now" card
+ * that showed the first six was removed, owner 2026-11-02).
  */
-export const TRENDING_CARD_COUNT = 6;
+export const TRENDING_TAG_COUNT = 12;
 
 export interface SearchDiscover {
   /** Powers BOTH the circular discovery row and the "Suggested for you" rail. */
   creators: SuggestedCreator[];
-  /** Ranked by exact post count. The first `TRENDING_CARD_COUNT` are the cards. */
+  /** Ranked by exact post count — the Trending searches chips. */
   tags: TrendingTag[];
   videos: DiscoverVideo[];
 }
@@ -63,7 +62,7 @@ export interface SearchDiscover {
 export async function getSearchDiscover(viewerId: string | null): Promise<SearchDiscover> {
   const [creators, tags, feed] = await Promise.all([
     getSuggestedCreators(viewerId, 12),
-    getTrendingTags(TRENDING_CARD_COUNT * 2),
+    getTrendingTags(TRENDING_TAG_COUNT),
     // `format: "reel"` because these cards are 9:16 — the Feed product's own
     // format would put landscape covers into portrait tiles.
     getHomeFeed({ viewerId, sort: "trending", format: "reel", limit: 10 }),

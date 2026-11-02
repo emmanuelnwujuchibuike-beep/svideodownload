@@ -1,8 +1,8 @@
 import { LoadingStripe } from "@/features/ui/page-loader";
 
 /*
-  The Discover screen's loading shape (/search and /explore, design 2026-10-26): title, field, circles, the
-  Trending now panel and a row of chips — each block the size of the real one, so nothing jumps when the page
+  The Discover screen's loading shape (/search and /explore, design 2026-10-26): title, field, circles and
+  the Trending searches chips (the Trending now panel was removed 2026-11-02) — each block the size of the real one, so nothing jumps when the page
   arrives. Server-only, static fills, no shimmer (the stripe is the one moving thing).
 */
 export function DiscoverSkeleton({ title }: { title: string }) {
@@ -23,7 +23,6 @@ export function DiscoverSkeleton({ title }: { title: string }) {
             </span>
           ))}
         </div>
-        <div className="mt-4 h-[312px] rounded-[32px] bg-frenz-fill" />
         <span className="mb-2.5 mt-[26px] block h-5 w-44 rounded-lg bg-frenz-fill" />
         <div className="flex flex-wrap gap-2">
           {[88, 72, 80, 96, 104].map((w, i) => (

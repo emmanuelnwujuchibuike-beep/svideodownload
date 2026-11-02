@@ -5,7 +5,7 @@ import { AppContent } from "@/features/app-shell/app-content";
 import { DiscoverSections, DiscoveryRow } from "@/features/search/discover-sections";
 import { DiscoverSkeleton } from "@/features/search/discover-skeleton";
 import { SearchExperience } from "@/features/search/search-experience";
-import { getSearchDiscover, TRENDING_CARD_COUNT } from "@/lib/social/discover";
+import { getSearchDiscover } from "@/lib/social/discover";
 import { emptySearchResult, searchAll, type SearchType } from "@/lib/social/search";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -81,7 +81,7 @@ async function SearchData({ searchParams }: { searchParams: Promise<{ q?: string
           the six "Trending Now" renders as cards, so the chip row adds
           something rather than repeating the section under it.
         */
-        trendingTerms={discover.tags.slice(TRENDING_CARD_COUNT).map((t) => `#${t.tag}`)}
+        trendingTerms={discover.tags.map((t) => `#${t.tag}`)}
         canFollow={!!viewerId}
         discoveryRow={<DiscoveryRow creators={discover.creators} viewerHandle={viewerHandle} />}
         discover={<DiscoverSections discover={discover} canFollow={!!viewerId} />}

@@ -135,3 +135,4 @@ export function afterPageLoad(fn: () => void): () => void {
 
 /** The desktop sidebar's idle warm-up for a signed-out visitor: its public links. */
 export const SIDEBAR_GUEST_WARM_ROUTES = ["/reels", "/sounds"] as const;
+

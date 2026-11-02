@@ -44,7 +44,7 @@ describe("install card placement", () => {
 
   it("never paints a blur layer inside its rounded card (iOS shows it as a square corner)", () => {
     const s = src("features/notifications/ios-install-prompt.tsx");
-    expect(s).not.toMatch(/className="[^"]*blur-(sm|md|lg|xl|2xl|3xl)/);
+    expect(s).not.toMatch(/className="[^"]*\bblur-(sm|md|lg|xl|2xl|3xl)\b/);
     expect(s).not.toMatch(/backdrop-blur/);
   });
 });

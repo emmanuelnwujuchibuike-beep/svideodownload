@@ -125,13 +125,10 @@ export function CreatorPortrait({ src, className }: { src: string | null; classN
  * There was never a cover to show; the card was painting its brand-gradient
  * placeholder, which reads as "blank" rather than as "no artwork".
  *
- * So the real first frame is drawn, exactly as `components/social/post-grid.tsx`
- * has always done it — `#t=0.5` with `preload="metadata"`, which fetches the
- * moov atom and one frame, not the video. This is the ONLY `<video>` on the
- * page and it exists solely where a poster is missing (2 of 10 cards today):
- * it never autoplays, has no controls and is not focusable, so it stays a
- * picture. Running `npm run backfill:posters` fixes the DATA and removes even
- * these, at which point every card is a plain image again.
+ * 2026-11-02 (owner: "I don't want any loading of videos in discovery page at
+ * all"): the first-frame <video> that used to stand in for a missing poster is
+ * gone — a video with no poster shows the placeholder. `npm run
+ * backfill:posters` fixes the DATA so those cards get their real picture.
  */
 export function VideoCover({
   thumbnailUrl,
@@ -175,20 +172,13 @@ function FirstFrame({
   mediaKind: string;
   blank: ReactNode;
 }) {
-  if (mediaKind === "video" && mediaUrl) {
-    return (
-      // eslint-disable-next-line jsx-a11y/media-has-caption -- a poster frame, not playback
-      <video
-        src={`${mediaUrl}#t=0.5`}
-        muted
-        playsInline
-        preload="metadata"
-        tabIndex={-1}
-        aria-hidden
-        className="absolute inset-0 h-full w-full object-cover"
-      />
-    );
-  }
+  /*
+    🔴 NO VIDEO IS LOADED TO DRAW A TILE (owner, 2026-11-02: "I don't want any loading of videos in discovery page at
+    all"). A video with no thumbnail used to put a <video preload="metadata"> in the tile to show its first frame —
+    a video request per tile, and a decoder per tile on the phone. It shows the quiet placeholder instead; the video
+    itself loads only when it is opened.
+  */
+  if (mediaKind === "video") return <>{blank}</>;
   if (mediaKind === "image" && mediaUrl) {
     return (
       <SafeImage

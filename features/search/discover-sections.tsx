@@ -1,27 +1,26 @@
-import { Flame, Play, Plus, TrendingUp, UserRound } from "lucide-react";
+import { Plus, TrendingUp, UserRound } from "lucide-react";
 
 import { PendingLink } from "@/features/frenz-ui/pending";
 import { FollowPill } from "@/features/search/follow-pill";
-import { Avatar, SafeImage } from "@/features/search/media";
+import { Avatar } from "@/features/search/media";
 import { NameLine, TREND_CHIP } from "@/features/search/search-primitives";
 import { SearchAction } from "@/features/search/tag-chip";
+import { WarmReels } from "@/features/reels/warm-reels-mount";
 import { VideoTile } from "@/features/search/video-tile";
-import { TRENDING_CARD_COUNT, type DiscoverVideo, type SearchDiscover } from "@/lib/social/discover";
-import type { TrendingTag } from "@/lib/social/hashtags";
+import type { DiscoverVideo, SearchDiscover } from "@/lib/social/discover";
 import { profilePath } from "@/lib/social/profile-url";
 import type { SuggestedCreator } from "@/lib/social/suggest";
 import { formatCompactNumber } from "@/lib/utils";
 
 /**
  * Discover (design/Frenz-Search-Discover-design.zip → Discover.dc.html, 2026-10-26): the creator circles,
- * Trending now (the floating glass panel), Trending searches, Creators to follow and Explore videos. Used by
+ * Trending searches (the Trending now card was removed 2026-11-02), Creators to follow and Explore videos. Used by
  * /search before anything is typed, and by /explore (the owner: "use same design for the explore page too").
  *
  * ── 🔴 EVERY SECTION HERE IS A SERVER COMPONENT ───────────────────────────
  * This is the whole first screen and it ships as HTML. The only client leaves are the Follow button, the
  * image wrappers that need `onError`, the pending links, and the controls that run a search in place
  * (`SearchAction`, which falls back to a plain link to /search where no search page is above it — /explore).
- * Trending now's "See all" is a CSS-only toggle (a hidden checkbox), so it ships no script either.
  *
  * Real data only: tags, post counts, followers and view counts come from the existing reads in
  * lib/social/discover.ts. The design's "Business · 2.5K" line is "2.5K followers" — creators carry no
@@ -61,8 +60,9 @@ export function DiscoverSections({
 }) {
   return (
     <div>
-      <TrendingNow tags={discover.tags.slice(0, TRENDING_CARD_COUNT)} />
-      <TrendingSearches terms={discover.tags.slice(TRENDING_CARD_COUNT).map((t) => `#${t.tag}`)} />
+      {/* Trending now (the glass card of ranked hashtags) is removed (owner, 2026-11-02: "remove this card from the
+          discovery page"); every trending tag is a one-tap chip under Trending searches instead — none is lost. */}
+      <TrendingSearches terms={discover.tags.map((t) => `#${t.tag}`)} />
       <CreatorsToFollow creators={discover.creators} canFollow={canFollow} />
       {showVideos ? <ExploreVideos videos={discover.videos} href={videosHref} /> : null}
     </div>
@@ -118,78 +118,7 @@ function Circle({ href, label, badge = false, verified = false, children }: { hr
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
-   Trending now — the floating glass panel: the top three, then the rest behind "See all".
-   ──────────────────────────────────────────────────────────────────────── */
-
-function TrendingNow({ tags }: { tags: TrendingTag[] }) {
-  if (tags.length === 0) return null;
-  const more = tags.length > 3;
-  return (
-    <section aria-labelledby="discover-trending" className="frenz-nav-glass frenz-nav-glass--static relative isolate mt-4 overflow-hidden rounded-[32px] px-4 pb-4 pt-4 text-frenz-ink">
-      {/* floating clear glass like the Friends suggestion card (owner, 2026-10-31) — not the purple gradient; no live blur */}
-      {/* the "See all" toggle: a real (visually hidden) checkbox, so it works with no script and is keyboard-reachable */}
-      {more ? <input id="discover-trending-all" type="checkbox" className="peer sr-only" aria-label="Show all trending hashtags" /> : null}
-      <div className="relative mb-3 flex items-center justify-between gap-3">
-        <h2 id="discover-trending" className="flex items-center gap-2 font-heading text-[18px] font-bold tracking-[-0.3px]">
-          <Flame className="h-[18px] w-[18px] text-frenz-violet" strokeWidth={2.4} aria-hidden />
-          Trending now
-        </h2>
-        {more ? (
-          <label htmlFor="discover-trending-all" className="frenz-glass-pill flex h-11 cursor-pointer items-center rounded-full px-3.5 text-[13px] font-bold text-frenz-violet transition-transform active:scale-[0.97]">
-            <span className="[.peer:checked~*_&]:hidden">See all</span>
-            <span className="hidden [.peer:checked~*_&]:inline">See less</span>
-          </label>
-        ) : null}
-      </div>
-      <ol className="relative flex flex-col gap-2.5">
-        {tags.map((tag, i) => (
-          <li key={`${tag.source}:${tag.tag}`} className={i >= 3 ? "hidden [.peer:checked~*_&]:block" : undefined}>
-            <TrendingRow tag={tag} rank={i + 1} />
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
-function TrendingRow({ tag, rank }: { tag: TrendingTag; rank: number }) {
-  return (
-    <SearchAction
-      term={`#${tag.tag}`}
-      type="hashtag"
-      ariaLabel={`Search #${tag.tag}`}
-      className="frenz-glass-tile flex h-[78px] w-full items-center gap-3.5 rounded-[22px] pl-4 pr-3 text-left text-frenz-ink transition-transform active:scale-[0.97] motion-reduce:active:scale-100"
-    >
-      <span aria-hidden className="w-5 shrink-0 text-center font-heading text-[22px] font-bold tabular-nums text-frenz-violet">
-        {rank}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-heading text-[18px] font-bold tracking-[-0.3px]">#{tag.tag}</span>
-        <span className="block text-[14px] text-frenz-muted">
-          {formatCompactNumber(tag.postCount)} {tag.postCount === 1 ? "post" : "posts"}
-        </span>
-      </span>
-      <span className="relative h-[54px] w-[62px] shrink-0 overflow-hidden rounded-[14px] bg-frenz-ink">
-        <SafeImage
-          src={tag.thumbnailUrl ?? ""}
-          alt=""
-          width={62}
-          height={54}
-          loading="lazy"
-          decoding="async"
-          fallback={<span aria-hidden className="absolute inset-0 bg-frenz-gradient opacity-80" />}
-          className="h-full w-full object-cover"
-        />
-        <span aria-hidden className="absolute inset-0 flex items-center justify-center bg-black/25 text-white">
-          <Play className="h-3.5 w-3.5 translate-x-[1px] fill-current" />
-        </span>
-      </span>
-    </SearchAction>
-  );
-}
-
-/* ────────────────────────────────────────────────────────────────────────────
-   Trending searches — one-tap chips (the tags beyond the panel's six)
+   Trending searches — one-tap chips, every trending tag
    ──────────────────────────────────────────────────────────────────────── */
 
 
@@ -248,6 +177,8 @@ function ExploreVideos({ videos, href }: { videos: DiscoverVideo[]; href: string
   return (
     <section aria-labelledby="discover-videos">
       <Heading id="discover-videos" title="Explore videos" href={href} />
+      {/* each tile opens instantly: its data is made ready one at a time after the page has loaded (warm-reels.ts) */}
+      <WarmReels ids={videos.filter((v) => v.mediaKind === "video").map((v) => v.id)} />
       <ul className="grid grid-cols-3 gap-2">
         {videos.slice(0, 9).map((v) => (
           <li key={v.id}>

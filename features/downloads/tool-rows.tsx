@@ -38,7 +38,7 @@ function ToolCard({ href, track, icon, title, description }: { href: string; tra
       warmOnIdle
       spinner={false}
       data-track={track}
-      className="frenz-nav-glass frenz-nav-glass--static flex min-w-0 flex-1 flex-col gap-1.5 rounded-[20px] px-3 py-3 text-left text-frenz-ink no-underline transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet"
+      className="frenz-nav-glass frenz-nav-glass--static frenz-tool-glow flex min-w-0 flex-1 flex-col gap-1.5 rounded-[20px] px-3 py-3 text-left text-frenz-ink no-underline transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet"
     >
       {/* icon beside the title; on a phone under 360 px (a ~138 px card) the icon sits above it, so "Wallpapers" is never cut */}
       <span className="flex flex-col items-start gap-1.5 min-[360px]:flex-row min-[360px]:items-center min-[360px]:gap-2.5">

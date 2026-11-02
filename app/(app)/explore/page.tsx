@@ -9,7 +9,7 @@ import { DiscoverSkeleton } from "@/features/search/discover-skeleton";
 import { SearchExperience } from "@/features/search/search-experience";
 import { isCategory, type Category } from "@/lib/social/categories";
 import { getVideoCollections } from "@/lib/social/discovery-collections";
-import { getSearchDiscover, TRENDING_CARD_COUNT } from "@/lib/social/discover";
+import { getSearchDiscover } from "@/lib/social/discover";
 import { getFeed, type FeedSort } from "@/lib/social/feed";
 import { emptySearchResult, searchAll, type SearchType } from "@/lib/social/search";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -93,7 +93,7 @@ async function ExploreData({ searchParams }: { searchParams: Promise<{ sort?: st
         initialQuery={query}
         initialType={type}
         initialResult={initialResult}
-        trendingTerms={discover.tags.slice(TRENDING_CARD_COUNT).map((t) => `#${t.tag}`)}
+        trendingTerms={discover.tags.map((t) => `#${t.tag}`)}
         canFollow={!!viewerId}
         discoveryRow={<DiscoveryRow creators={discover.creators} viewerHandle={viewerHandle} loginNext="/explore" />}
         discover={

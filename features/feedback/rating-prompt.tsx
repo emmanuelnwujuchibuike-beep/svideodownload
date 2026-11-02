@@ -8,7 +8,7 @@ import { deviceSignals } from "@/lib/security/device-signals";
 import { cn } from "@/lib/utils";
 
 /**
- * "How's Frenz?" — device-persisted triggers, then not again for a fortnight.
+ * "How's Frenz?" — device-persisted triggers, then not again for two days.
  *
  * ── The brief was "not intrusive", so the rules are strict ────────────────
  *  · A BATCH download (a story's snaps, a slideshow, a multi-select) asks
@@ -28,9 +28,11 @@ import { cn } from "@/lib/utils";
  *  · It is a bottom card, not a modal. Nothing is blocked, nothing is
  *    dimmed, and the page underneath stays usable — a rating request that
  *    interrupts a task is how you get a 1-star rating about the request.
- *  · Answering OR dismissing buys two weeks of silence (owner: "when a user
- *    rate it doesn't show up for 2 weeks"). Dismissal is treated exactly
- *    like a rating, so "no thanks" is never punished with a sooner re-ask.
+ *  · EVERY TWO DAYS (owner, 2026-11-02: "make the users rating prompt show
+ *    every two days after a second download for the day"; was two weeks).
+ *    The two days run from the moment the card is SHOWN — answered,
+ *    dismissed or just left — so it can never appear twice in that window.
+ *    On the next eligible day it waits again for that day's second download.
  *  · It waits for the download card to clear, so the two never stack.
  *
  * ── Why the state is local-only ──────────────────────────────────────────
@@ -51,8 +53,8 @@ const DELAY_MS = 7_000;
  *  today's completions already happened). */
 const DAILY_THRESHOLD = 2;
 /**
- * How long an answer (or a dismissal) is remembered before we may ask again
- * (owner: two weeks, then re-prompt after two more downloads).
+ * How long after the card was last shown before it may ask again (owner,
+ * 2026-11-02: every two days, after the day's second download; it was two weeks).
  *
  * Two weeks, rather than never, because an opinion formed on day one is about
  * a different product than the one they'll be using a month later — and someone
@@ -61,13 +63,13 @@ const DAILY_THRESHOLD = 2;
  * why it lives in localStorage: it is a per-device courtesy, not an account
  * fact, and it works for the signed-out majority who use the downloader.
  */
-const COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000;
+export const COOLDOWN_MS = 2 * 24 * 60 * 60 * 1000;
 
 type State = "hidden" | "asking" | "thanks";
 
 interface SeenRecord {
   at: number;
-  outcome: "dismissed" | "rated";
+  outcome: "shown" | "dismissed" | "rated";
 }
 
 /** Reads the stored record, tolerating the old plain-string format. */
@@ -105,7 +107,7 @@ function inCooldown(): boolean {
   return Date.now() - seen.at < COOLDOWN_MS;
 }
 
-function remember(outcome: "dismissed" | "rated") {
+function remember(outcome: SeenRecord["outcome"]) {
   try {
     localStorage.setItem(SEEN_KEY, JSON.stringify({ at: Date.now(), outcome } satisfies SeenRecord));
   } catch {
@@ -143,7 +145,12 @@ export function RatingPrompt({ surface = "downloads" }: { surface?: "landing" | 
     const ask = () => {
       if (inCooldown()) return;
       // Let the download card finish its own business first.
-      timer = setTimeout(() => setState((s) => (s === "hidden" ? "asking" : s)), DELAY_MS);
+      timer = setTimeout(() => {
+        if (inCooldown()) return;
+        // the two days start NOW — even if the card is then ignored, it won't come back sooner
+        remember("shown");
+        setState((s) => (s === "hidden" ? "asking" : s));
+      }, DELAY_MS);
     };
 
     // Someone arriving with today's second single download already behind

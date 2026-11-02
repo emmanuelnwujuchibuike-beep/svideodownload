@@ -1,8 +1,9 @@
 "use client";
 
 import { Compass } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { useWarmReels } from "@/features/reels/warm-reels";
 import { VideoTile } from "@/features/search/video-tile";
 import { PullToRefresh } from "@/features/ui/pull-to-refresh";
 import { CATEGORIES, categoryLabel, type Category } from "@/lib/social/categories";
@@ -12,6 +13,44 @@ import type { PostCard } from "@/lib/social/posts";
 import { cn } from "@/lib/utils";
 
 const keyOf = (sort: FeedSort, category: Category | null) => `${sort}:${category ?? "all"}`;
+
+/*
+  ── KEPT ON THE DEVICE, LIKE HISTORY (owner, 2026-11-02: "the discovery page should save media to local storage so it
+  doesn't load each time users enter the page and be static like the history page, only revalidate and load when
+  there are new posts") ────────────────────────────────────────────────────────────────────────────────────────────
+  Every grid seen (Trending, Recent, each category) is kept in localStorage. Switching to one shows the kept grid at
+  once — no skeleton — and the background check replaces it ONLY when new posts have appeared (an id the kept grid
+  doesn't have), never for a reshuffle of the same posts. The last few grids are kept, the oldest dropped.
+*/
+const GRID_STORE = "frenz:explore-grids:v1";
+const GRID_KEEP = 6;
+
+function readGrids(): Record<string, { at: number; posts: PostCard[] }> {
+  try {
+    return JSON.parse(localStorage.getItem(GRID_STORE) ?? "{}") as Record<string, { at: number; posts: PostCard[] }>;
+  } catch {
+    return {};
+  }
+}
+
+function keepGrid(key: string, posts: PostCard[]): void {
+  try {
+    const all = readGrids();
+    all[key] = { at: Date.now(), posts };
+    const newest = Object.entries(all)
+      .sort((a, b) => b[1].at - a[1].at)
+      .slice(0, GRID_KEEP);
+    localStorage.setItem(GRID_STORE, JSON.stringify(Object.fromEntries(newest)));
+  } catch {
+    /* storage full or blocked — the in-memory cache still serves this visit */
+  }
+}
+
+/** True when `fresh` has a post the shown grid doesn't — the only reason to swap a grid on screen. */
+export function hasNewPosts(shown: PostCard[], fresh: PostCard[]): boolean {
+  const seen = new Set(shown.map((p) => p.id));
+  return fresh.some((p) => !seen.has(p.id));
+}
 
 /**
  * Explore — an immersive two-column discovery feed.
@@ -54,6 +93,14 @@ export function ExploreBrowser({
   const [posts, setPosts] = useState<PostCard[]>(initialPosts);
   const [loading, setLoading] = useState(false);
 
+  // the server's grid for this view is the newest there is — keep it on the device for the next visit
+  useEffect(() => {
+    keepGrid(keyOf(initialSort, initialCategory), initialPosts);
+  }, [initialPosts, initialSort, initialCategory]);
+
+  // the first screen of videos is made ready to open instantly, one at a time, after the page has loaded
+  useWarmReels(posts.filter((p) => p.mediaKind === "video").map((p) => p.id));
+
   const select = async (nextSort: FeedSort, nextCategory: Category | null) => {
     setSort(nextSort);
     setCategory(nextCategory);
@@ -75,16 +122,29 @@ export function ExploreBrowser({
       return;
     }
 
+    // kept on the device from an earlier visit: shown at once, then checked for new posts in the background
+    const kept = readGrids()[k]?.posts ?? null;
     const id = ++reqId.current;
-    setLoading(true);
+    if (kept && kept.length > 0) {
+      cache.current.set(k, kept);
+      setPosts(kept);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
       const sp = new URLSearchParams({ sort: nextSort });
       if (nextCategory) sp.set("category", nextCategory);
       const res = await fetch(`/api/explore?${sp.toString()}`);
       const json = (await res.json()) as { posts: PostCard[] };
       if (id !== reqId.current) return; // a newer selection won
-      cache.current.set(k, json.posts ?? []);
-      setPosts(json.posts ?? []);
+      const fresh = json.posts ?? [];
+      keepGrid(k, fresh);
+      // a kept grid changes only when there is something new in it — never a reshuffle of the same posts
+      if (!kept || kept.length === 0 || hasNewPosts(kept, fresh)) {
+        cache.current.set(k, fresh);
+        setPosts(fresh);
+      }
     } catch {
       /* keep current grid */
     } finally {
@@ -103,6 +163,7 @@ export function ExploreBrowser({
       const json = (await res.json()) as { posts: PostCard[] };
       if (id !== reqId.current) return;
       cache.current.set(keyOf(sort, category), json.posts ?? []);
+      keepGrid(keyOf(sort, category), json.posts ?? []);
       setPosts(json.posts ?? []);
     } catch {
       /* keep current grid */

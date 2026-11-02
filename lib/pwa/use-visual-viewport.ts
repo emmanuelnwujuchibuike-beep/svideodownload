@@ -20,6 +20,23 @@ export function layoutViewportHeight(): number {
   return Math.max(window.innerHeight, document.documentElement.clientHeight || 0);
 }
 
+/**
+ * Is a keyboard really up? Judged against the SCREEN, not the page.
+ *
+ * 🔴 2026-11-02 (owner: the chat header still goes under the clock after leaving the app and coming back — Feed and
+ * Friends no longer do). On resume iOS hands the page stale sizes: `innerHeight` and the layout viewport can still be
+ * the keyboard-era ones, so "visual viewport much smaller than the layout viewport" cannot tell a real keyboard from a
+ * stale page. The screen never goes stale. A keyboard takes ~40% of a phone screen; Safari's own bars take ~15%; so a
+ * visible height under 72% of the screen's height in this orientation is a keyboard, anything above is not.
+ */
+export function keyboardLikelyUp(visibleHeight: number, screenWidth: number, screenHeight: number, portrait: boolean): boolean {
+  const long = Math.max(screenWidth, screenHeight);
+  const short = Math.min(screenWidth, screenHeight);
+  const full = portrait ? long : short;
+  if (!full || !visibleHeight) return false;
+  return visibleHeight < full * 0.72;
+}
+
 export interface VisualViewportState {
   height: number | null;
   /** Heuristic — there's no direct "keyboard is open" API, so this treats a
@@ -153,6 +170,50 @@ export function useVisualViewportPin(): ViewportPin | null {
       timers.push(setTimeout(settle, 0), setTimeout(settle, 450));
     };
 
+    /*
+      🔴 BACK FROM THE BACKGROUND (owner, 2026-11-02: "this chat bug that affects the chat safe area when I leave the app
+      and come back still happens"). Leaving the app from a thread usually means leaving with the composer focused. On
+      return `settle` saw "editing" and did nothing, so the stale scroll offset iOS restores stayed — the fixed thread,
+      header first, sat under the clock with the composer flush at the bottom. Now the return is judged against the
+      screen (keyboardLikelyUp): with no keyboard really up, a still-focused field is stale — it is let go, any old pin
+      is dropped and the thread goes back to the top. If iOS still holds the visual viewport offset after that, the pin
+      follows what is visible (the "stuck" path). Repeated over the first 1.5 s: iOS settles its sizes late.
+    */
+    const keyboardUp = () => {
+      let portrait = true;
+      try {
+        portrait = window.matchMedia("(orientation: portrait)").matches;
+      } catch {
+        /* assume portrait */
+      }
+      return keyboardLikelyUp(vv.height, window.screen?.width ?? 0, window.screen?.height ?? 0, portrait);
+    };
+    const resetAfterResume = () => {
+      if (desktop.matches || touching || document.visibilityState !== "visible") return;
+      if (keyboardUp()) {
+        update();
+        return;
+      }
+      const ae = document.activeElement;
+      if (isEditing() && ae instanceof HTMLElement) ae.blur();
+      stuck.on = false;
+      setPin(null);
+      if (window.scrollY !== 0 || vv.offsetTop > 1) window.scrollTo(window.scrollX, 0);
+      requestAnimationFrame(() => {
+        if (touching || isEditing() || vv.offsetTop <= 1) return;
+        stuck.on = true;
+        const next = pinToVisible();
+        setPin((prev) => (prev && prev.top === next.top && prev.height === next.height ? prev : next));
+      });
+    };
+    const onResume = () => {
+      if (document.visibilityState !== "visible") return;
+      for (const ms of [0, 150, 400, 900, 1500]) timers.push(setTimeout(resetAfterResume, ms));
+    };
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) onResume();
+    };
+
     const update = () => {
       if (desktop.matches) {
         stuck.on = false;
@@ -245,9 +306,6 @@ export function useVisualViewportPin(): ViewportPin | null {
     window.addEventListener("resize", update);
     // the leftover-offset check: on entry, once a keyboard has gone, on return to the app, and after a finger lifts
     const onFocusOut = () => settleSoon();
-    const onVisible = () => {
-      if (document.visibilityState === "visible") settleSoon();
-    };
     const onTouchStart = () => {
       touching = true;
     };
@@ -257,7 +315,8 @@ export function useVisualViewportPin(): ViewportPin | null {
       if (stuck.on) timers.push(setTimeout(update, 350));
     };
     document.addEventListener("focusout", onFocusOut);
-    document.addEventListener("visibilitychange", onVisible);
+    document.addEventListener("visibilitychange", onResume);
+    window.addEventListener("pageshow", onPageShow);
     window.addEventListener("touchstart", onTouchStart, { passive: true });
     window.addEventListener("touchend", onTouchEnd, { passive: true });
     window.addEventListener("touchcancel", onTouchEnd, { passive: true });
@@ -265,7 +324,8 @@ export function useVisualViewportPin(): ViewportPin | null {
     return () => {
       timers.forEach(clearTimeout);
       document.removeEventListener("focusout", onFocusOut);
-      document.removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("visibilitychange", onResume);
+      window.removeEventListener("pageshow", onPageShow);
       window.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("touchend", onTouchEnd);
       window.removeEventListener("touchcancel", onTouchEnd);

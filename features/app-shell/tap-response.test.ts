@@ -19,7 +19,8 @@ describe("a nav tap answers at once", () => {
     for (const t of tabs) expect(t).toContain("onGo={tap}");
     expect(nav).toMatch(/const tap = \(href: string\) => \{\s*squish\(\);\s*go\(href\);\s*\};/);
     expect(nav).toMatch(/onPointerDown=\{\(\) => router\.prefetch\(profileHref\)\}[\s\S]{0,160}go\(profileHref\)/);
-    expect(nav).toMatch(/onClick=\{\(e\) => \{[\s\S]{0,120}onGo\?\.\(href\)/);
+    // 2026-11-02: Home on its own page scrolls to the top instead (onHere) — every other tap still starts the stripe
+    expect(nav).toMatch(/onClick=\{\(e\) => \{[\s\S]{0,300}onGo\?\.\(href\)/);
   });
 
   it("the stripe renders OUTSIDE the transformed nav wrapper (a fixed child of a transform is pinned to it, not the screen)", () => {

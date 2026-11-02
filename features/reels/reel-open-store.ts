@@ -33,3 +33,4 @@ const START = /^\/reels\?start=([0-9a-f-]{36})(?:&|$)/i;
 export function reelStartId(href: string): string | null {
   return START.exec(href)?.[1] ?? null;
 }
+

@@ -272,6 +272,30 @@ export function MobileNav({
     };
   }, [router, profileHref, handle]);
 
+  /*
+    Every "See all" on the page warms too (owner, 2026-11-02: "all See all buttons should prefetch also but one at a
+    time from the top"). Looked for once the page has loaded (so late sections are there), then each joins the same
+    one-at-a-time queue as the tabs, top first. Not on a slow connection or with Data Saver.
+  */
+  useEffect(() => {
+    if (isSlowConnection()) return;
+    let cancels: (() => void)[] = [];
+    let gone = false;
+    // the finder is its own chunk, fetched only now — never part of a page's first load
+    const find = afterPageLoad(() => {
+      void import("@/features/app-shell/see-all-warm").then(({ seeAllHrefs }) => {
+        if (gone) return;
+        const here = window.location.pathname + window.location.search;
+        cancels = seeAllHrefs(document, window.location.origin, here).map((h) => afterPageLoad(() => router.prefetch(h)));
+      });
+    });
+    return () => {
+      gone = true;
+      find();
+      for (const c of cancels) c();
+    };
+  }, [router, pathname]);
+
   // Publish the nav's real height (already includes the home-indicator
   // safe-area pad) as `--frenz-bottomnav-h`, so a fixed bar elsewhere (the
   // marketing pages' bottom ad, features/monetization/top-banner-ad.tsx) can
@@ -358,6 +382,20 @@ export function MobileNav({
   const tap = (href: string) => {
     squish();
     go(href);
+  };
+  /*
+    HOME ON HOME → BACK TO THE TOP (owner, 2026-11-01: "the Home (Download) / landing (Home) button should take the user
+    to the top section when they click it while on the same page"). A Link to the page you're on doesn't scroll; this
+    does, smoothly unless the device asks for reduced motion.
+  */
+  const toTop = () => {
+    let smooth = true;
+    try {
+      smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    } catch {
+      /* old browsers: smooth */
+    }
+    window.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
   };
 
   /*
@@ -467,7 +505,7 @@ export function MobileNav({
           Every tab carries its label (owner: "add description to the landing bottom NAVs").
         */}
         {memberSet !== "guest" ? (
-          <NavTab label="Home" href="/downloads" only={memberSet === "both" ? "member" : undefined} icon={HomeIcon} activeIcon={HomeIcon} active={homeActive} prefetch={memberSet === "member" ? undefined : false} onWarm={router.prefetch} onGo={tap} />
+          <NavTab label="Home" href="/downloads" only={memberSet === "both" ? "member" : undefined} icon={HomeIcon} activeIcon={HomeIcon} active={homeActive} prefetch={memberSet === "member" ? undefined : false} onWarm={router.prefetch} onGo={tap} onHere={pathname === "/downloads" ? toTop : undefined} />
         ) : null}
         {memberSet !== "member" ? (
         <NavTab
@@ -483,6 +521,7 @@ export function MobileNav({
           activeIcon={HomeIcon}
           active={homeActive}
           onWarm={router.prefetch} onGo={tap}
+          onHere={pathname === "/" ? toTop : undefined}
         />
         ) : null}
         {memberSet !== "guest" ? (
@@ -629,6 +668,7 @@ function NavTab({
   badge = 0,
   onWarm,
   onGo,
+  onHere,
   prefetch,
 }: {
   /** Shown only for a member / a guest while the member check is pending (html.frenz-member decides). */
@@ -642,6 +682,8 @@ function NavTab({
   onWarm?: (href: string) => void;
   /** The tap itself: the nav shows its pending stripe until the new path is live. */
   onGo?: (href: string) => void;
+  /** Set only while this tab's page is the one on screen: the tap runs this (e.g. back to the top) instead of navigating. */
+  onHere?: () => void;
   /** Passed to the Link; `false` suppresses the viewport prefetch. */
   prefetch?: boolean;
 }) {
@@ -656,7 +698,13 @@ function NavTab({
       onClick={(e) => {
         haptic("light");
         playSound("tap");
-        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) onGo?.(href);
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (onHere) {
+          e.preventDefault();
+          onHere();
+          return;
+        }
+        onGo?.(href);
       }}
       className={cn(TAB_CLASS, only === "member" && "frenz-only-member", only === "guest" && "frenz-only-guest")}
     >

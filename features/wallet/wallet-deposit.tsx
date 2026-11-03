@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { useStickyState } from "@/features/ui/use-sticky-state";
 
-import { type WalletSummary, walletApi } from "./api";
+import { type CryptoDeposit, type CryptoRailOption, type WalletSummary, walletApi } from "./api";
+import { CryptoDepositPanel } from "./crypto-deposit";
 import { coins, fc, holdLabel, newKey, parseCoinInput } from "./money";
 import { amountProblem, depositGate, failMessage } from "./state";
 import { ClockIcon, LockIcon } from "./wallet-icons";
@@ -19,16 +20,21 @@ const QUICK = [1000, 2500, 5000, 10000];
  */
 const PROVIDER_NAME = { paystack: "Paystack", flutterwave: "Flutterwave" } as const;
 type Provider = keyof typeof PROVIDER_NAME;
+/** a card / bank provider, or a stablecoin (0319 — global, checked by an admin) */
+type Pick = Provider | "crypto";
 
-export function WalletDeposit({ summary, providers = [] }: { summary: WalletSummary; providers?: Provider[] }) {
+export function WalletDeposit({ summary, providers = [], cryptoRails = [], cryptoDeposit = null }: { summary: WalletSummary; providers?: Provider[]; cryptoRails?: CryptoRailOption[]; cryptoDeposit?: CryptoDeposit | null }) {
   const [raw, setRaw] = useStickyState("wallet-deposit-amount", 0, "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ msg: string; expired: boolean } | null>(null);
   const [touched, setTouched] = useState(false);
   // the router's first choice unless the member switches (the server re-checks it against what it offers)
-  const [pick, setPick] = useState<Provider | null>(providers[0] ?? null);
+  const [pick, setPick] = useState<Pick | null>(providers[0] ?? (cryptoRails.length ? "crypto" : null));
+  const [rail, setRail] = useState<string | null>(cryptoRails[0]?.id ?? null);
+  // an open crypto deposit (0319) takes the screen until it is decided — one at a time
+  const [crypto, setCrypto] = useState<CryptoDeposit | null>(cryptoDeposit && (cryptoDeposit.status === "awaiting_payment" || cryptoDeposit.status === "submitted") ? cryptoDeposit : null);
   // one key per amount and provider: a double tap or a retry of the same choice is the same deposit attempt
-  const key = useRef<{ cents: number; provider: Provider | null; key: string } | null>(null);
+  const key = useRef<{ cents: number; provider: Pick | null; rail: string | null; key: string } | null>(null);
 
   // back from the checkout via the browser's back button: the page comes out of the back-forward cache as it was left,
   // "Opening checkout…" included — let the member act again (the same key makes a second tap the same attempt)
@@ -41,6 +47,13 @@ export function WalletDeposit({ summary, providers = [] }: { summary: WalletSumm
   }, []);
 
   const gate = depositGate(summary);
+  if (gate.open && crypto)
+    return (
+      <WalletScreen label="Deposit">
+        <SubHeader title="Deposit in crypto" />
+        <CryptoDepositPanel deposit={crypto} onDone={() => setCrypto(null)} />
+      </WalletScreen>
+    );
   if (!gate.open)
     return (
       <WalletScreen label="Deposit">
@@ -55,12 +68,22 @@ export function WalletDeposit({ summary, providers = [] }: { summary: WalletSumm
   const quick = QUICK.filter((q) => q >= d.minCents && q <= d.maxCents);
   const hold = holdLabel(d.holdHours);
 
+  const options: Pick[] = [...providers, ...(cryptoRails.length ? (["crypto"] as const) : [])];
+  const chosenRail = cryptoRails.find((r) => r.id === rail) ?? null;
   const start = async () => {
     setTouched(true);
     if (problem || cents == null || busy) return;
-    if (!key.current || key.current.cents !== cents || key.current.provider !== pick) key.current = { cents, provider: pick, key: newKey("dep") };
+    if (!key.current || key.current.cents !== cents || key.current.provider !== pick || key.current.rail !== rail) key.current = { cents, provider: pick, rail, key: newKey("dep") };
     setBusy(true);
     setError(null);
+    if (pick === "crypto") {
+      if (!chosenRail) return setBusy(false);
+      const c = await walletApi.cryptoDeposit({ amountCents: cents, idempotencyKey: key.current.key, rail: chosenRail.id });
+      setBusy(false);
+      if (!c.ok) return setError({ msg: failMessage(c, "deposit"), expired: c.session === "expired" });
+      key.current = null;
+      return setCrypto(c.data.deposit);
+    }
     const r = await walletApi.deposit({ amountCents: cents, idempotencyKey: key.current.key, ...(pick ? { provider: pick } : {}) });
     if (!r.ok) {
       setBusy(false);
@@ -87,14 +110,28 @@ export function WalletDeposit({ summary, providers = [] }: { summary: WalletSumm
         ) : null}
       </section>
 
-      {providers.length > 1 ? (
+      {options.length > 1 ? (
         <>
           <SectionTitle>Pay with</SectionTitle>
           <div role="radiogroup" aria-label="Pay with" className="mx-4 grid grid-cols-2 gap-2">
-            {providers.map((p, i) => (
+            {options.map((p, i) => (
               <button key={p} type="button" role="radio" aria-checked={pick === p} disabled={busy} onClick={() => setPick(p)} className="flex min-h-12 flex-col items-start justify-center rounded-2xl border border-border bg-card px-4 py-2 text-left outline-none transition active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-foreground aria-checked:ring-1 aria-checked:ring-foreground">
-                <span className="text-[14px] font-bold">{PROVIDER_NAME[p]}</span>
-                <span className="text-[12px] text-muted-foreground">{i === 0 ? "Recommended for you" : "Also available"}</span>
+                <span className="text-[14px] font-bold">{p === "crypto" ? "Crypto" : PROVIDER_NAME[p]}</span>
+                <span className="text-[12px] text-muted-foreground">{p === "crypto" ? "USDT · USDC, any country" : i === 0 ? "Recommended for you" : "Also available"}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+
+      {pick === "crypto" && cryptoRails.length ? (
+        <>
+          <SectionTitle>Coin and network</SectionTitle>
+          <div role="radiogroup" aria-label="Coin and network" className="mx-4 flex flex-col gap-2">
+            {cryptoRails.map((r) => (
+              <button key={r.id} type="button" role="radio" aria-checked={rail === r.id} disabled={busy} onClick={() => setRail(r.id)} className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-2 text-left outline-none transition active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-foreground aria-checked:ring-1 aria-checked:ring-foreground">
+                <span className="text-[14px] font-bold">{r.asset}</span>
+                <span className="text-[12px] text-muted-foreground">{r.networkName}</span>
               </button>
             ))}
           </div>
@@ -111,11 +148,11 @@ export function WalletDeposit({ summary, providers = [] }: { summary: WalletSumm
       <DetailList
         rows={[
           ["You get", cents ? `${fc(cents)}` : "—"],
-          ["Rate", "1 FC = $1.00"],
+          ["Rate", pick === "crypto" && chosenRail ? `1 ${chosenRail.asset} = 1 FC` : "1 FC = $1.00"],
           ["Deposit fee", "None"],
-          ["Spendable", hold ? `After a ${hold} hold` : "Right away"],
+          ["Spendable", pick === "crypto" ? (hold ? `Once checked, after a ${hold} hold` : "Once our team has checked it") : hold ? `After a ${hold} hold` : "Right away"],
         ]}
-        total={["You pay", cents ? `$${coins(cents)}` : "—"]}
+        total={pick === "crypto" && chosenRail ? ["You send", cents ? `${coins(cents)} ${chosenRail.asset}` : "—"] : ["You pay", cents ? `$${coins(cents)}` : "—"]}
       />
 
       {hold ? (
@@ -129,7 +166,7 @@ export function WalletDeposit({ summary, providers = [] }: { summary: WalletSumm
       <ActionBar
         hint={
           <>
-            <LockIcon size={13} /> Paid securely through {pick ? PROVIDER_NAME[pick] : "our payment provider"}. You&apos;ll come back here when it&apos;s done.
+            <LockIcon size={13} /> {pick === "crypto" ? "You'll get our address for this network next. Nothing is charged here." : <>Paid securely through {pick ? PROVIDER_NAME[pick] : "our payment provider"}. You&apos;ll come back here when it&apos;s done.</>}
           </>
         }
       >
@@ -138,6 +175,8 @@ export function WalletDeposit({ summary, providers = [] }: { summary: WalletSumm
             <>
               <ClockIcon size={18} /> Opening checkout…
             </>
+          ) : pick === "crypto" ? (
+            "Get the deposit address"
           ) : cents && !problem ? (
             `Continue to pay $${coins(cents)}`
           ) : (

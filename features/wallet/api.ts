@@ -131,6 +131,30 @@ const patch = <T>(url: string, body: unknown) => call<T>(url, { method: "PATCH",
 
 // ── calls ───────────────────────────────────────────────────────────────────
 
+/** A Frenz Coin deposit in a stablecoin (0319) — app/api/coin/crypto-deposits. */
+export interface CryptoDeposit {
+  reference: string;
+  railId: string;
+  label: string;
+  asset: string;
+  networkName: string;
+  address: string;
+  amountCents: number;
+  sendText: string;
+  status: "awaiting_payment" | "submitted" | "approved" | "rejected" | "expired";
+  txHash: string | null;
+  expiresAt: string;
+  creditedCents: number | null;
+  rejectReason: string | null;
+  createdAt: string;
+}
+export interface CryptoRailOption {
+  id: string;
+  label: string;
+  asset: string;
+  networkName: string;
+}
+
 export const walletApi = {
   summary: (signal?: AbortSignal) => get<WalletSummary>("/api/coin/wallet", signal),
   history: (cursor: string | null, limit = 20, signal?: AbortSignal) => get<HistoryPage>(`/api/coin/history?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, signal),
@@ -139,6 +163,9 @@ export const walletApi = {
   transfer: (b: { accountNumber: string; amountCents: number; idempotencyKey: string; note: string | null; pin: string; storyId?: string }) =>
     post<{ ok: true; transferId: string; amountCents: number; feeCents: number; totalCents: number; duplicate: boolean }>("/api/coin/transfers", b),
   deposit: (b: { amountCents: number; idempotencyKey: string; provider?: "flutterwave" | "paystack" }) => post<{ ok: true; url: string; reference: string; amountCents: number; holdHours: number; reused: boolean }>("/api/coin/deposits", b),
+  cryptoDeposit: (b: { amountCents: number; idempotencyKey: string; rail: string }) => post<{ ok: true; deposit: CryptoDeposit; reused: boolean }>("/api/coin/crypto-deposits", b),
+  myCryptoDeposit: (signal?: AbortSignal) => get<{ ok: true; deposit: CryptoDeposit | null }>("/api/coin/crypto-deposits", signal),
+  submitCryptoTx: (reference: string, txHash: string) => post<{ ok: true; deposit: CryptoDeposit }>("/api/coin/crypto-deposits/tx", { reference, txHash }),
   verifyDeposit: (reference: string, signal?: AbortSignal) => post<{ status: "on_hold" | "pending" | "failed" | "review"; amountCents?: number; releaseAt?: string }>("/api/coin/deposits/verify", { reference }, signal),
   withdrawals: (signal?: AbortSignal) => get<{ items: CoinWithdrawal[] }>("/api/coin/withdrawals", signal),
   withdraw: (b: { grossCents: number; bankCode: string; bankName: string; accountNumber: string; savedAccount?: string; idempotencyKey: string; pin: string }) =>

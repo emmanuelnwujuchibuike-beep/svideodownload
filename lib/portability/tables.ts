@@ -290,6 +290,7 @@ export const OWNER_COLUMN: Record<string, string> = {
   // 0280: your Frenz Coin deposits and their holds, and any refund or chargeback of one
   coin_deposits: "user_id",
   coin_deposit_reversals: "user_id",
+  crypto_deposit_claims: "user_id", // 0319: your crypto deposits — the address you sent to, your transaction hash, the decision
   // 0283: corrections an administrator made to a transfer you sent
   coin_transfer_corrections: "sender_id",
   // 0301: a manual Frenz Coin funding of your wallet by an administrator (the amount, the reason and when)

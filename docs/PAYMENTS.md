@@ -639,3 +639,34 @@ country (the edge sent none) is outside every list. With Flutterwave unavailable
 rail (never a silent Paystack): they can still use the wallet and crypto. The route table itself is unchanged for
 members inside the list. Guard: `lib/payments/paystack-countries.test.ts` (including a source scan that fails on any
 production router call without the country).
+
+## Crypto deposits — stablecoins, checked by an admin (2026-11-03, migration 0319)
+
+Owner: "make users deposit/subscribe and withdraw through crypto, with the admin approval when verified … so payment can
+be broader when users globally can't use Flutterwave." The stablecoin rail is **global** (no country rule). No crypto
+processor is connected: an administrator checks every transaction on the chain's explorer. **Run 0319 by hand after 0318.**
+
+- **Coins and networks** (`lib/crypto/rails.ts`): USDT on TRON (TRC20), BNB Smart Chain (BEP20), Polygon, Ethereum
+  (ERC20); USDC on BNB Smart Chain, Polygon, Ethereum, Solana. Dollar stablecoins only: 1 USDT / USDC = 1 FC, no rate.
+- **Settings** — Admin → Frenz Coin → **Crypto**: crypto deposits on/off, withdrawals on/off, the time a member has to
+  send (1–168 h, default 24), and per network: deposits, withdrawals and OUR receiving address (validated for its chain
+  here and again on the server; a wrong one is blanked). Saved in `frenzCoin.crypto` through the audited money-settings
+  path: fresh password, audit row, version bump (an address change moves money). Off by default.
+- **Member** — /wallet/deposit: "Crypto · USDT · USDC, any country" sits beside Flutterwave / Paystack under "Pay with".
+  They pick the coin and network, then get our address and the exact amount (copy buttons), a warning that only that coin
+  on that network is credited, and the field for the transaction hash. One open crypto deposit at a time.
+- **Ledger** — a crypto deposit IS a coin-deposit attempt (`ai_topup_attempts`, provider `crypto`, reference
+  `frenz_coin_dep_cx_<uuid>`, provider amount = the cents in the coin) plus a `crypto_deposit_claims` row (coin, chain,
+  the address shown, the amount, the hash, the decision). A transaction hash backs ONE live claim per chain (unique index);
+  a rejected claim frees it. The card sweeps never ask a provider about a crypto reference (the rail is read from the
+  prefix, and only Flutterwave / Paystack prefixes are recognised).
+- **Admin** — the same tab lists deposits to check, each with the explorer link: **Approve** (calls the existing
+  `settle_coin_deposit`: the coins land on the admin's deposit hold, and the member is told by the usual "Deposit
+  received / available" sweep), **A different amount arrived** (credits what arrived, with a note; audited), **Reject**
+  (with a reason the member is told by push and email). Fresh password for each decision; once only in SQL. New
+  submissions reach the admins through the coin admin-alert channel. Unpaid deposits expire in the 10-minute cron.
+- **Proof** — `supabase/tests/0319_crypto_coin_deposits.pglite.mjs` (47 checks; mutants `no-0319`, `shared-tx`,
+  `no-reject-note`, `expire-review`, `any-owner` all fail), `lib/crypto/rails.test.ts`, `lib/crypto/deposits.server.test.ts`.
+- **Owner notes** — use addresses from a wallet/exchange you control; check each one before saving. Crypto has no
+  chargebacks, but stored value and payouts in crypto may need registration where you operate (Nigeria: SEC rules for
+  virtual-asset services). No QR code yet (copy buttons only).

@@ -156,7 +156,7 @@ export async function emailCoinReceipt(userId: string, e: CoinEmail): Promise<vo
   }
 }
 
-export type CoinAdminAlert = { kind: "transfer" | "withdrawal_requested" | "withdrawal_paid" | "withdrawal_returned"; title: string; summary: string; rows: { label: string; value: string }[]; feeCents: number };
+export type CoinAdminAlert = { kind: "transfer" | "withdrawal_requested" | "withdrawal_paid" | "withdrawal_returned" | "crypto_deposit_submitted"; title: string; summary: string; rows: { label: string; value: string }[]; feeCents: number };
 
 /**
  * Tell the ADMINS about one coin transaction and the fee Frenz earned on it (owner, 2026-10-25: "admin should get an

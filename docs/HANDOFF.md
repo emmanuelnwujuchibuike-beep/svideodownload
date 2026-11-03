@@ -4,6 +4,23 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0a · 2026-11-03 — global payments: Paystack by country, crypto (USDT / USDC), wallet-paid Exclusive
+
+- **Migrations owed, by hand, in order: 0319 then 0320** (after 0318). Until they run, the crypto and wallet-pay routes
+  answer "arrives with the next update" and nothing else changes.
+- **Paystack only in the admin's Paystack countries** (default NG): Admin → AI Plans → Payment routing → Paystack
+  countries. Every checkout passes the edge country to the router. `lib/payments/paystack-countries.test.ts`.
+- **Crypto deposits** (0319): Admin → Frenz Coin → **Crypto** — switch on, add OUR address per network (USDT TRON /
+  BSC / Polygon / Ethereum, USDC BSC / Polygon / Ethereum / Solana), then check members' transactions there and approve.
+  **Crypto withdrawals** (no migration): members pick coin + network + their address; admins send by hand and press
+  "Mark sent" with the transaction hash in Admin → Frenz Coin → Withdrawals.
+- **Exclusive paid from the wallet** (0320): "Pay from wallet" on the subscribe card, auto-renew from the wallet (on by
+  default, per subscription in /account/subscriptions), "couldn't renew" push + email once per period.
+- **Not built yet:** AI plans and Pro / Business paid from the wallet (next part); a QR code on the crypto deposit
+  screen; refunds of wallet-paid subscriptions back to the wallet (admin funds the wallet by hand meanwhile).
+- **Owner decisions flagged:** no PIN for wallet subscription payments (as gifts); crypto regulatory position (Nigeria
+  SEC rules for virtual-asset services). Full write-up: `docs/PAYMENTS.md` (the last four sections).
+
 ## 0 · Latest delta (2026-11-01 — uncommitted: the pre-commit build was stopped for low memory; build, budget-test, commit, then push only when the owner says)
 
 - **NEXT SESSION (owner): Google sign-in with the existing Supabase project.**

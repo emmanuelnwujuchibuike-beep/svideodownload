@@ -670,3 +670,18 @@ processor is connected: an administrator checks every transaction on the chain's
 - **Owner notes** — use addresses from a wallet/exchange you control; check each one before saving. Crypto has no
   chargebacks, but stored value and payouts in crypto may need registration where you operate (Nigeria: SEC rules for
   virtual-asset services). No QR code yet (copy buttons only).
+
+### Crypto withdrawals — sent by hand (2026-11-03, no migration)
+
+- **Member** — /wallet/withdraw: "To" offers **Bank account** or **Crypto · USDT · USDC, any country** (only the crypto
+  choice when no naira payout rate is approved — a crypto payout needs no rate: 1 FC = 1 USDT / USDC). They pick the
+  coin and network, paste their address (checked for that chain), review the fee and confirm with the transaction PIN.
+- **Same money path** — `POST /api/coin/crypto-withdrawals` → `requestCoinWithdrawal` → `request_coin_withdrawal_with_pin`
+  (0283): the fee from the amount, the limits, one open at a time, the coins held. `payout_method = 'crypto'`, the coin /
+  chain / network / address in `payout_details` (no naira amount is fixed for it). Both bank rails refuse it
+  (`payWithdrawal` says so; Flutterwave and Paystack pay only the Nigerian bank method).
+- **Admin** — Admin → Frenz Coin → Withdrawals shows the address, network and exact amount to send; after sending it from
+  the Frenz wallet the admin pastes the transaction hash and presses **Mark sent** (`POST /api/admin/wallet/crypto-withdrawals`,
+  fresh password): the hash is checked for the withdrawal's chain and must not already be recorded on another withdrawal;
+  `resolve_withdrawal` approves and completes it (the hold settles, the fee is booked, the member is told). Reject is the
+  existing route and returns the coins. Tests: `lib/crypto/withdrawals.server.test.ts`.

@@ -81,6 +81,8 @@ export interface CoinWithdrawal {
   netCents: number;
   payout: { currency: string; minor: number } | null;
   bank: { name: string | null; last4: string | null };
+  /** a withdrawal to a stablecoin address (2026-11-03) */
+  crypto?: { asset: string; networkName: string; address: string } | null;
   createdAt: string;
   updatedAt: string | null;
 }
@@ -170,6 +172,8 @@ export const walletApi = {
   withdrawals: (signal?: AbortSignal) => get<{ items: CoinWithdrawal[] }>("/api/coin/withdrawals", signal),
   withdraw: (b: { grossCents: number; bankCode: string; bankName: string; accountNumber: string; savedAccount?: string; idempotencyKey: string; pin: string }) =>
     post<{ ok: true; id: string; grossCents: number; feeCents: number; netCents: number; duplicate: boolean }>("/api/coin/withdrawals", b),
+  cryptoWithdraw: (b: { grossCents: number; rail: string; address: string; idempotencyKey: string; pin: string }) =>
+    post<{ ok: true; id: string; grossCents: number; feeCents: number; netCents: number; duplicate: boolean }>("/api/coin/crypto-withdrawals", b),
   banks: (signal?: AbortSignal) => get<{ banks: { name: string; code: string }[] }>("/api/rewards/banks", signal),
   pinState: (signal?: AbortSignal) => get<PinState>("/api/coin/pin", signal),
   setPin: (pin: string, confirm: string) => post<{ ok: true }>("/api/coin/pin", { pin, confirm }),

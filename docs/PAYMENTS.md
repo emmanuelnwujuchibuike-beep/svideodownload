@@ -626,3 +626,16 @@ Run order (by hand, each after the one before): **0278 → 0279 → 0280 → 028
 | TransferReview | "Confirm with Face ID / passcode" | the 6-digit transaction PIN (device biometrics are not a server-verified factor) |
 | Withdraw | Instant (1%) / Standard (free) speeds; $120.00 → $118.80 | 6% from the gross ($100 → $94); one speed; an admin pays |
 | Vault, AutoRules | savings vault, auto-save, auto-withdraw | not built (no backend) |
+
+## Paystack only in selected countries (2026-11-03)
+
+Owner: "Paystack selection shouldn't show for Global — only supported selected country should Paystack show for
+deposit/sub." `frenzAiPlans.wallet.paystackCountries` (two-letter codes, default `["NG"]`, edited in Admin → AI Plans →
+Payment routing → **Paystack countries**) is the list of countries Paystack may be offered in. `routePayment` and
+`offeredProviders` (`lib/payments/router.ts`) now **require** the member's edge country (`paymentCountry`) and the list,
+and drop Paystack for anyone outside it — every purpose: Frenz Coin deposits, AI-credit top-ups, AI plans, Pro /
+Business, Exclusive, the blue tick, ad campaigns. The member's own "Pay with" pick can't bring it back. An unknown
+country (the edge sent none) is outside every list. With Flutterwave unavailable, a member outside the list has no card
+rail (never a silent Paystack): they can still use the wallet and crypto. The route table itself is unchanged for
+members inside the list. Guard: `lib/payments/paystack-countries.test.ts` (including a source scan that fails on any
+production router call without the country).

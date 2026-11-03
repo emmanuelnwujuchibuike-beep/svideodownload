@@ -18,10 +18,10 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const settings = await getLandingSettings();
   const market = paymentMarket(request.headers);
-  const options = await paymentOptions(market, settings.frenzAiPlans, settings.frenzAiCurrency);
+  const country = paymentCountry(request.headers);
+  const options = await paymentOptions(market, country, settings.frenzAiPlans, settings.frenzAiCurrency);
   // Nigeria (2026-10-24), and Ghana / Kenya / South Africa in their own currency (2026-10-26): the two plan buttons, each
   // with the amount it charges (display only — the checkout re-decides)
-  const country = paymentCountry(request.headers);
   const ngBilling = localCurrencyFor(market, country) ? await ngPlanBilling(settings.frenzAiPlans, settings.frenzAiCurrency, market, country).catch(() => null) : null;
   return NextResponse.json({ ...options, ngBilling, market }, { headers: { "cache-control": "private, no-store" } });
 }

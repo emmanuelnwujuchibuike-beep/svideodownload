@@ -31,7 +31,7 @@ vi.mock("@/lib/landing/settings", async () => {
       frenzAiCurrency: "USD",
       frenzAiPlans: {
         enabled: true,
-        wallet: normalizeAiWalletConfig(null),
+        wallet: { ...normalizeAiWalletConfig(null), paystackCountries: ["NG", "GH"] },
         plans: {
           ai_pro: { enabled: true, label: "AI Pro", priceCents: 1000, paystackPlanCode: "PLN_pro" },
           ai_max: { enabled: true, label: "AI Max", priceCents: 2000, paystackPlanCode: "PLN_max" },
@@ -57,7 +57,7 @@ const { reconcilePendingPlanAttempts, isPlanReference } = await import("./plan-a
 const { getLandingSettings } = await import("@/lib/landing/settings");
 const { PaystackHttpError } = await import("@/lib/paystack/paystack");
 
-const checkout = (plan = "ai_pro") => POST(new Request("https://frenzsave.com/api/ai/subscriptions/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ plan }) }));
+const checkout = (plan = "ai_pro") => POST(new Request("https://frenzsave.com/api/ai/subscriptions/checkout", { method: "POST", headers: { "content-type": "application/json", "cf-ipcountry": "GH" }, body: JSON.stringify({ plan }) }));
 const attempts = () => (db.tables.ai_topup_attempts ?? []).filter((r) => r.purpose === "ai_subscription");
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 const charge = (ref: string, over: Record<string, unknown> = {}) => ({ id: 77, reference: ref, status: "success", amount: 1_500_000, currency: "NGN", paid_at: new Date().toISOString(), metadata: { user_id: USER, purpose: "frenz_ai_plan", ai_plan: "ai_pro" }, ...over });

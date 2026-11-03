@@ -10,7 +10,7 @@ import { createFlutterwaveCheckout, flutterwaveFailureIsDefinite, readFlutterwav
 import { FLUTTERWAVE_CHECKOUT_CURRENCY, flutterwaveUsableFor, getFlutterwaveConfig } from "@/lib/flutterwave/config";
 import { initializeTransaction, isPaystackPlanNotFound, paystackEnabled, paystackRefusedForSure, readPaystackPlan } from "@/lib/paystack/paystack";
 import { openOneOffPlanCheckout } from "@/lib/ai/credits/plan-oneoff";
-import type { PaymentMarket } from "@/lib/ai/credits/wallet-config";
+import { normalizePaystackCountries, type PaymentMarket } from "@/lib/ai/credits/wallet-config";
 import { aiPlanShownUsdCents, flutterwavePlanCompat } from "@/lib/payments/plan-compat";
 import { newFlutterwaveReference } from "@/lib/payments/references";
 import { firstRail, paymentCountry, paymentMarket, routePayment, type RailAttempt } from "@/lib/payments/router";
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
   const sameRail = current?.active && (current.provider === "paystack" || current.provider === "flutterwave") ? current.provider : null;
   const flutterwaveOk = sameRail !== "paystack" && flutterwaveUsableFor("ai_subscription", await getFlutterwaveConfig()) && !!plan.flutterwavePlanId;
   const paystackOk = sameRail !== "flutterwave" && (await paystackEnabled()) && !!plan.paystackPlanCode;
-  const candidates = routePayment({ purpose: "ai_subscription", market: paymentMarket(request.headers), routing: plans.wallet.routing, usable: (p) => (p === "flutterwave" ? flutterwaveOk : p === "paystack" && paystackOk), preferred: plans.wallet.memberChoice ? parsed.data.provider : undefined });
+  const candidates = routePayment({ purpose: "ai_subscription", market: paymentMarket(request.headers), routing: plans.wallet.routing, usable: (p) => (p === "flutterwave" ? flutterwaveOk : p === "paystack" && paystackOk), country: paymentCountry(request.headers), paystackCountries: normalizePaystackCountries(plans.wallet.paystackCountries), preferred: plans.wallet.memberChoice ? parsed.data.provider : undefined });
   if (!candidates.length) return NextResponse.json({ error: "That plan isn't available for purchase yet." }, { status: 503 });
 
   /*

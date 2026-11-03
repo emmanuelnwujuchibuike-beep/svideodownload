@@ -6,7 +6,7 @@ import { trackEvent } from "@/lib/analytics/events";
 import { resolveCheckoutRate } from "@/lib/ai/character-replace/fx-rate-server";
 import { quoteCheckout } from "@/lib/ai/character-replace/topup-fx";
 import { subscriptionCharge, usd, validatePrice, withdrawalSplit } from "@/lib/creator/membership/engine";
-import { normalizePaymentRouting, type PaymentMarket } from "@/lib/ai/credits/wallet-config";
+import { normalizePaymentRouting, normalizePaystackCountries, type PaymentMarket } from "@/lib/ai/credits/wallet-config";
 import { createFlutterwaveCheckout, flutterwaveFailureIsDefinite, verifyFlutterwaveByReference } from "@/lib/flutterwave/client";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { chargeMatches, type VerifiedCharge } from "@/lib/payments/charge";
@@ -313,7 +313,7 @@ export async function startSubCheckout(input: { subscriberId: string; email: str
   */
   const usable = await usableRails("sub_purchase");
   // the member's switch (owner, 2026-10-27: "they can decide to switch") — only reorders what the route allows
-  const candidates = routePayment({ purpose: "sub_purchase", market: input.market ?? "other", routing: normalizePaymentRouting(landing.frenzAiPlans?.wallet?.routing, landing.frenzAiPlans?.wallet?.routingVersion), usable, preferred: landing.frenzAiPlans?.wallet?.memberChoice === false ? undefined : input.provider });
+  const candidates = routePayment({ purpose: "sub_purchase", market: input.market ?? "other", routing: normalizePaymentRouting(landing.frenzAiPlans?.wallet?.routing, landing.frenzAiPlans?.wallet?.routingVersion), usable, country: input.country ?? "", paystackCountries: normalizePaystackCountries(landing.frenzAiPlans?.wallet?.paystackCountries), preferred: landing.frenzAiPlans?.wallet?.memberChoice === false ? undefined : input.provider });
   if (!candidates.length) return fail("Payments are unavailable right now. Try again shortly.", 503);
   const out = await firstRail(
     candidates,

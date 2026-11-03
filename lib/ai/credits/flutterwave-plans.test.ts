@@ -36,7 +36,7 @@ vi.mock("@/lib/landing/settings", async () => {
   return {
     getLandingSettings: async () => ({
       frenzAiCurrency: "USD",
-      frenzAiPlans: { enabled: true, wallet: normalizeAiWalletConfig(null), plans: { ai_pro: { enabled: true, label: "AI Pro", priceCents: 1000, interval: "monthly", paystackPlanCode: "PLN_pro", flutterwavePlanId: mockAiProPlanId }, ai_max: { enabled: true, label: "AI Max", priceCents: 2000, interval: "monthly", paystackPlanCode: "PLN_max", flutterwavePlanId: "" } } },
+      frenzAiPlans: { enabled: true, wallet: { ...normalizeAiWalletConfig(null), paystackCountries: ["NG", "GH"] }, plans: { ai_pro: { enabled: true, label: "AI Pro", priceCents: 1000, interval: "monthly", paystackPlanCode: "PLN_pro", flutterwavePlanId: mockAiProPlanId }, ai_max: { enabled: true, label: "AI Max", priceCents: 2000, interval: "monthly", paystackPlanCode: "PLN_max", flutterwavePlanId: "" } } },
       frenzAiCharacterReplace: { recharge: { checkoutCurrency: "NGN" } },
     }),
   };
@@ -83,7 +83,7 @@ const { scriptPlanBillingRpcs } = await import("@/lib/testing/plan-billing-model
 const { getLandingSettings } = await import("@/lib/landing/settings");
 const { FlutterwaveHttpError } = await import("@/lib/flutterwave/client");
 
-const checkout = (body: Record<string, unknown> = { plan: "ai_pro" }, country?: string) => POST(new Request("https://frenzsave.com/api/ai/subscriptions/checkout", { method: "POST", headers: { "content-type": "application/json", ...(country ? { "cf-ipcountry": country } : {}) }, body: JSON.stringify(body) }));
+const checkout = (body: Record<string, unknown> = { plan: "ai_pro" }, country?: string) => POST(new Request("https://frenzsave.com/api/ai/subscriptions/checkout", { method: "POST", headers: { "content-type": "application/json", "cf-ipcountry": country ?? "GH" }, body: JSON.stringify(body) }));
 const attempts = () => (db.tables.ai_topup_attempts ?? []).filter((r) => r.purpose === "ai_subscription");
 const subs = () => db.tables.ai_subscriptions ?? [];
 const config = async () => (await getLandingSettings()).frenzAiPlans as never;

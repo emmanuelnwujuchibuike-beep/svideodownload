@@ -280,29 +280,32 @@ describe("beginCoinDeposit — which provider (0299)", () => {
     expect(beginArgs()).toMatchObject({ p_provider: "flutterwave" });
     expect(psCheckouts).toHaveLength(0);
   });
-  it("outside Nigeria: Flutterwave first; a member who switches gets Paystack", async () => {
+  // owner, 2026-11-03 (reverses "a member who switches gets Paystack" outside Nigeria): Paystack only in the admin's
+  // Paystack countries (default Nigeria) — lib/payments/paystack-countries.test.ts
+  it("outside the Paystack countries: Flutterwave only, and switching to Paystack is ignored", async () => {
     expect(await begin({ market: "other", country: "GH" })).toMatchObject({ ok: true, url: "https://checkout.flutterwave.com/new" });
-    expect(await begin({ market: "other", country: "GH", provider: "paystack", idempotencyKey: "dep_9999999999" })).toMatchObject({ ok: true, url: "https://checkout.paystack.com/new" });
+    expect(await begin({ market: "other", country: "GH", provider: "paystack", idempotencyKey: "dep_9999999999" })).toMatchObject({ ok: true, url: "https://checkout.flutterwave.com/new" });
+    expect(psCheckouts).toHaveLength(0);
   });
   it("when the admin turns member choice off, the switch is ignored", async () => {
     memberChoice = false;
-    await begin({ market: "NG", provider: "flutterwave" });
+    await begin({ market: "NG", country: "NG", provider: "flutterwave" });
     expect(beginArgs()).toMatchObject({ p_provider: "paystack" });
   });
   it("a name that isn't a rail never adds one", async () => {
-    await begin({ market: "NG", provider: "bachs" });
+    await begin({ market: "NG", country: "NG", provider: "bachs" });
     expect(beginArgs()).toMatchObject({ p_provider: "paystack" });
   });
   it("Paystack not configured: Nigeria's deposit goes through Flutterwave", async () => {
     paystackOn = false;
-    expect(await begin({ market: "NG" })).toMatchObject({ ok: true, url: "https://checkout.flutterwave.com/new" });
+    expect(await begin({ market: "NG", country: "NG" })).toMatchObject({ ok: true, url: "https://checkout.flutterwave.com/new" });
   });
   it("Paystack DEFINITELY refused: closed, then Flutterwave under its own key; an UNKNOWN outcome never opens a second checkout", async () => {
     const { PaystackHttpError } = await import("@/lib/paystack/paystack");
     psInit = async () => {
       throw new PaystackHttpError("Invalid key", 400);
     };
-    expect(await begin({ market: "NG" })).toMatchObject({ ok: true, url: "https://checkout.flutterwave.com/new" });
+    expect(await begin({ market: "NG", country: "NG" })).toMatchObject({ ok: true, url: "https://checkout.flutterwave.com/new" });
     expect(db.tables.ai_topup_attempts!.find((a) => a.reference === beginArgs(0).p_reference)).toMatchObject({ status: "failed" });
     expect(beginArgs(1)).toMatchObject({ p_provider: "flutterwave", p_idempotency: "dep_0123456789-alt1" });
 
@@ -312,7 +315,7 @@ describe("beginCoinDeposit — which provider (0299)", () => {
     psInit = async () => {
       throw new TypeError("fetch failed");
     };
-    expect(await begin({ market: "NG", idempotencyKey: "dep_unknown_01" })).toMatchObject({ ok: false, reason: "checkout_unknown" });
+    expect(await begin({ market: "NG", country: "NG", idempotencyKey: "dep_unknown_01" })).toMatchObject({ ok: false, reason: "checkout_unknown" });
     expect(db.tables.ai_topup_attempts![0]).toMatchObject({ status: "verification_required" });
     expect(checkouts).toHaveLength(0);
   });

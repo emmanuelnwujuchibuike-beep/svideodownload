@@ -36,7 +36,7 @@ let quarterPrices: { pro: string; business: string } = { pro: "$4.99", business:
 vi.mock("@/lib/monetization/pricing", () => ({ getPricing: async () => ({ pro: { name: "Pro", price: shown.pro, period: "/mo" }, business: { name: "Business", price: shown.business, period: "/mo" }, ngQuarterly: quarterPrices }) }));
 vi.mock("@/lib/landing/settings", async () => {
   const { normalizeAiWalletConfig } = await import("@/lib/ai/credits/wallet-config");
-  return { getLandingSettings: async () => ({ frenzAiCurrency: "USD", frenzAiPlans: { enabled: true, wallet: normalizeAiWalletConfig(null), plans: {} }, frenzAiCharacterReplace: { recharge: { checkoutCurrency: "NGN" } } }) };
+  return { getLandingSettings: async () => ({ frenzAiCurrency: "USD", frenzAiPlans: { enabled: true, wallet: { ...normalizeAiWalletConfig(null), paystackCountries: ["NG", "GH"] }, plans: {} }, frenzAiCharacterReplace: { recharge: { checkoutCurrency: "NGN" } } }) };
 });
 // the live rate (2026-10-24 naira months): ₦1,600 per dollar
 vi.mock("@/lib/ai/character-replace/fx-rate-server", () => ({ resolveCheckoutRate: async () => ({ minorPerUsd: 160_000 }) }));
@@ -80,7 +80,7 @@ const { getLandingSettings } = await import("@/lib/landing/settings");
 const { scriptPlanBillingRpcs } = await import("@/lib/testing/plan-billing-model");
 const { FlutterwaveHttpError } = await import("@/lib/flutterwave/client");
 
-const checkout = (body: Record<string, unknown> = { plan: "pro" }, country?: string) => CHECKOUT(new Request("https://frenzsave.com/api/checkout", { method: "POST", headers: { "content-type": "application/json", ...(country ? { "cf-ipcountry": country } : {}) }, body: JSON.stringify(body) }));
+const checkout = (body: Record<string, unknown> = { plan: "pro" }, country?: string) => CHECKOUT(new Request("https://frenzsave.com/api/checkout", { method: "POST", headers: { "content-type": "application/json", "cf-ipcountry": country ?? "GH" }, body: JSON.stringify(body) }));
 const portal = (body?: Record<string, unknown>) => PORTAL(new Request("https://frenzsave.com/api/billing/portal", { method: "POST", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined }));
 const attempts = () => (db.tables.ai_topup_attempts ?? []).filter((r) => r.purpose === "site_subscription");
 const sub = () => (db.tables.subscriptions ?? [])[0];

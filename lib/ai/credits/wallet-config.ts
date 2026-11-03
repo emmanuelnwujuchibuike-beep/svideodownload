@@ -79,6 +79,13 @@ export interface AiWalletConfig {
    */
   memberChoice: boolean;
   /**
+   * Owner, 2026-11-03: "Paystack selection shouldn't show for Global — only supported selected countries." Paystack is
+   * offered ONLY to a member whose edge country (lib/payments/router.ts `paymentCountry`) is in this list — for every
+   * routed purpose (deposits, top-ups, plans, Exclusive, the blue tick, ads). Default: Nigeria, the Paystack account's own
+   * country. Everyone else gets the other rails (Flutterwave, the wallet, crypto). Two-letter ISO codes, admin-edited.
+   */
+  paystackCountries: string[];
+  /**
    * 0193 (owner 2026-10-07): member-to-member credit transfers by wallet number.
    * The SENDER pays `feePercent` on top (rounded up); the recipient receives the
    * amount, as usable credits. Bounds per transfer and per rolling 24 hours.
@@ -112,6 +119,7 @@ export const AI_WALLET_DEFAULTS: AiWalletConfig = {
   routing: { NG: ROUTE_DEFAULTS_NG, other: ROUTE_DEFAULTS },
   routingVersion: 3,
   memberChoice: true,
+  paystackCountries: ["NG"],
   transfers: { enabled: true, feePercent: 5, depositedFeePercent: 10, minCredits: 10, maxCredits: 5000, dailyMaxCredits: 20000 },
   provider: "paystack",
 };
@@ -237,6 +245,21 @@ export function paymentRoutingProblem(raw: unknown): string | null {
 }
 
 /** `version`: the saved table's `routingVersion` (absent = 1, from before Flutterwave). */
+/** At most this many Paystack countries (the world has ~250 codes; a list this long is a mistake, not a policy). */
+export const PAYSTACK_COUNTRIES_MAX = 60;
+
+/** The saved Paystack country list: two-letter codes, upper-cased, unique. Absent → the default (Nigeria); an empty saved list is kept (Paystack offered nowhere). */
+export function normalizePaystackCountries(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [...AI_WALLET_DEFAULTS.paystackCountries];
+  const out: string[] = [];
+  for (const v of raw) {
+    const c = typeof v === "string" ? v.trim().toUpperCase() : "";
+    if (/^[A-Z]{2}$/.test(c) && !out.includes(c)) out.push(c);
+    if (out.length >= PAYSTACK_COUNTRIES_MAX) break;
+  }
+  return out;
+}
+
 export function normalizePaymentRouting(raw: unknown, version?: unknown): PaymentRouting {
   const r = isRecord(raw) ? raw : {};
   const d = AI_WALLET_DEFAULTS.routing;
@@ -258,7 +281,7 @@ function int(v: unknown, fallback: number, min: number, max: number): number {
 
 export function normalizeAiWalletConfig(raw: unknown): AiWalletConfig {
   const d = AI_WALLET_DEFAULTS;
-  if (!isRecord(raw)) return { ...d, packs: d.packs.map((p) => ({ ...p })), custom: { ...d.custom }, routing: normalizePaymentRouting(null, ROUTING_VERSION), transfers: { ...d.transfers } };
+  if (!isRecord(raw)) return { ...d, packs: d.packs.map((p) => ({ ...p })), custom: { ...d.custom }, routing: normalizePaymentRouting(null, ROUTING_VERSION), paystackCountries: [...d.paystackCountries], transfers: { ...d.transfers } };
   const seen = new Set<string>();
   const packs: CreditPack[] = [];
   if (Array.isArray(raw.packs)) {
@@ -283,6 +306,7 @@ export function normalizeAiWalletConfig(raw: unknown): AiWalletConfig {
     // what is read is now a version-2 table: a save from the admin card writes it back as authoritative
     routingVersion: ROUTING_VERSION,
     memberChoice: typeof raw.memberChoice === "boolean" ? raw.memberChoice : d.memberChoice,
+    paystackCountries: normalizePaystackCountries(raw.paystackCountries),
     transfers: normalizeTransfers(raw.transfers),
     provider: "paystack",
   };

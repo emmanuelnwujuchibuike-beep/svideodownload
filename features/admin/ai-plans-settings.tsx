@@ -7,7 +7,7 @@ import { quoteCharacterReplace } from "@/lib/ai/character-replace/pricing";
 import { REPLACEMENT_MODES, replacementModeLabel } from "@/lib/ai/character-replace/modes";
 import { AI_PLAN_IDS, AI_PLANS_BOUNDS, normalizeAiPlansConfig, type AiPlanId, type AiPlansConfig } from "@/lib/ai/credits/config";
 import { AI_CREDIT_FEATURES, AI_FEATURE_LABELS, AI_FEATURES_BY_CHARACTER, AI_FEATURES_WITH_DURATION, AI_TIERS, type AiCreditFeatureId, type AiFeaturePolicies, type AiTier } from "@/lib/ai/credits/features";
-import { paymentRoutingProblem, WALLET_BOUNDS, type PaymentRouting } from "@/lib/ai/credits/wallet-config";
+import { normalizePaystackCountries, paymentRoutingProblem, WALLET_BOUNDS, type PaymentRouting } from "@/lib/ai/credits/wallet-config";
 import { PaymentRoutingEditor } from "@/features/admin/payment-routing-editor";
 
 const TIER_LABEL: Record<AiTier, string> = { free: "Free", ai_pro: "AI Pro", ai_max: "AI Max" };
@@ -78,6 +78,8 @@ export function AiPlansSettingsPanel({ settings }: { settings: LandingSettings }
   // which rail takes a payment, per market and purpose (lib/payments/router.ts) — editable since Flutterwave Part 5 (PaymentRoutingEditor)
   const [routing, setRouting] = useState<PaymentRouting>(cfg.wallet.routing);
   const [memberChoice] = useState<boolean>(cfg.wallet.memberChoice);
+  // owner, 2026-11-03: Paystack is offered only to members in these countries (two-letter codes, comma-separated)
+  const [paystackCountries, setPaystackCountries] = useState((cfg.wallet.paystackCountries ?? ["NG"]).join(", "));
   // 0193: member-to-member credit transfers
   const [xfer, setXfer] = useState({ enabled: cfg.wallet.transfers.enabled, fee: String(cfg.wallet.transfers.feePercent), depFee: String(cfg.wallet.transfers.depositedFeePercent), min: String(cfg.wallet.transfers.minCredits), max: String(cfg.wallet.transfers.maxCredits), daily: String(cfg.wallet.transfers.dailyMaxCredits) });
   // 0185: one row of rules per paid tool (lib/ai/credits/features.ts); the credit multiplier is credits.featureMultiplier
@@ -179,6 +181,7 @@ export function AiPlansSettingsPanel({ settings }: { settings: LandingSettings }
         // Part 2.1: the table above was read under the current rules — saved as such, so it is authoritative from now on
         routingVersion: cfg.wallet.routingVersion,
         memberChoice,
+        paystackCountries: normalizePaystackCountries(paystackCountries.split(/[\s,]+/).filter(Boolean)),
         transfers: { enabled: xfer.enabled, feePercent: Math.min(50, Math.max(0, Number(xfer.fee) || 0)), depositedFeePercent: Math.min(50, Math.max(0, Number(xfer.depFee) || 0)), minCredits: int(xfer.min, cfg.wallet.transfers.minCredits), maxCredits: int(xfer.max, cfg.wallet.transfers.maxCredits), dailyMaxCredits: int(xfer.daily, cfg.wallet.transfers.dailyMaxCredits) },
       },
       features: Object.fromEntries(
@@ -188,7 +191,7 @@ export function AiPlansSettingsPanel({ settings }: { settings: LandingSettings }
         }),
       ) as AiFeaturePolicies,
     }),
-    [centsPerCredit, cfg, customEnabled, features, routing, memberChoice, xfer, customMax, customMin, enabled, freeCounts, freeEnabled, minimum, modeMult, packs, plans, provider, qualityMult, rounding, timezone, walletFallback, weekStartsOn],
+    [centsPerCredit, cfg, customEnabled, features, routing, memberChoice, paystackCountries, xfer, customMax, customMin, enabled, freeCounts, freeEnabled, minimum, modeMult, packs, plans, provider, qualityMult, rounding, timezone, walletFallback, weekStartsOn],
   );
 
   /* the same bounds the server enforces, refused before the request leaves */
@@ -523,6 +526,9 @@ export function AiPlansSettingsPanel({ settings }: { settings: LandingSettings }
 
         <Group title="Payment routing — which provider takes each payment">
           <PaymentRoutingEditor value={routing} busy={busy} onChange={setRouting} />
+          <Field id="paystack-countries" label="Paystack countries" hint="Paystack is offered only to members in these countries (two-letter codes, e.g. NG, GH). Everyone else sees the other ways to pay. Leave empty to offer Paystack nowhere." className="mt-3">
+            <input id="paystack-countries" value={paystackCountries} onChange={(e) => setPaystackCountries(e.target.value.toUpperCase())} placeholder="NG" autoCapitalize="characters" spellCheck={false} disabled={busy} className={input} />
+          </Field>
         </Group>
 
         <Group title="Reset">

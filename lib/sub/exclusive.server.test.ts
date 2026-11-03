@@ -403,14 +403,14 @@ describe("locked previews and checkout", () => {
 
   it("checkout refuses a browser-supplied price (strict body) and creates nothing", async () => {
     sessionUser = { id: VIEWER, email: "v@x.co" };
-    const res = await checkoutRoute.POST(new Request("https://x/api/sub/checkout", { method: "POST", body: JSON.stringify({ creatorId: C.discover, returnPath: "/exclusive", priceCents: 1 }) }));
+    const res = await checkoutRoute.POST(new Request("https://x/api/sub/checkout", { method: "POST", headers: { "cf-ipcountry": "NG" }, body: JSON.stringify({ creatorId: C.discover, returnPath: "/exclusive", priceCents: 1 }) }));
     expect(res.status).toBe(400);
     expect(db.tables.sub_purchases).toHaveLength(0);
   });
 
   it("checkout for a creator who stopped taking subscriptions answers a safe error and creates nothing", async () => {
     sessionUser = { id: VIEWER, email: "v@x.co" };
-    const res = await checkoutRoute.POST(new Request("https://x/api/sub/checkout", { method: "POST", body: JSON.stringify({ creatorId: C.notLive, returnPath: "/exclusive" }) }));
+    const res = await checkoutRoute.POST(new Request("https://x/api/sub/checkout", { method: "POST", headers: { "cf-ipcountry": "NG" }, body: JSON.stringify({ creatorId: C.notLive, returnPath: "/exclusive" }) }));
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ ok: false, error: expect.any(String) });
     expect(db.tables.sub_purchases).toHaveLength(0);
@@ -420,7 +420,7 @@ describe("locked previews and checkout", () => {
     sessionUser = { id: VIEWER, email: "v@x.co" };
     const fx = await import("@/lib/ai/character-replace/fx-rate-server");
     vi.spyOn(fx, "resolveCheckoutRate").mockResolvedValue({ minorPerUsd: 150000 } as never);
-    const res = await checkoutRoute.POST(new Request("https://x/api/sub/checkout", { method: "POST", body: JSON.stringify({ creatorId: C.discover, returnPath: "/exclusive" }) }));
+    const res = await checkoutRoute.POST(new Request("https://x/api/sub/checkout", { method: "POST", headers: { "cf-ipcountry": "NG" }, body: JSON.stringify({ creatorId: C.discover, returnPath: "/exclusive" }) }));
     expect(res.status).toBe(200);
     expect(db.tables.sub_purchases![0]).toMatchObject({ creator_id: C.discover, subscriber_id: VIEWER, price_cents: 500, fee_cents: 50, total_cents: 550 });
   });

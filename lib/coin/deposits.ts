@@ -2,7 +2,7 @@ import "server-only";
 
 import { resolveCheckoutRate } from "@/lib/ai/character-replace/fx-rate-server";
 import { quoteCheckout } from "@/lib/ai/character-replace/topup-fx";
-import type { PaymentMarket, TopupProviderId } from "@/lib/ai/credits/wallet-config";
+import { normalizePaystackCountries, type PaymentMarket, type TopupProviderId } from "@/lib/ai/credits/wallet-config";
 import { depositRulesForDb, type FrenzCoinConfig } from "@/lib/coin/config";
 import { createFlutterwaveCheckout, flutterwaveFailureIsDefinite, verifyFlutterwaveByReference } from "@/lib/flutterwave/client";
 import { FLUTTERWAVE_CHECKOUT_CURRENCY, flutterwaveCollectionGate, flutterwaveConfigured, getFlutterwaveConfig } from "@/lib/flutterwave/config";
@@ -82,9 +82,9 @@ async function coinDepositRails(): Promise<{ usable: (p: TopupProviderId) => boo
 }
 
 /** Which providers the deposit sheet may offer (a choice is shown only when there are two). Display only. */
-export async function coinDepositOptions(market: PaymentMarket | undefined): Promise<TopupProviderId[]> {
+export async function coinDepositOptions(market: PaymentMarket | undefined, country: string): Promise<TopupProviderId[]> {
   const { usable, routing } = await coinDepositRails();
-  return offeredProviders({ purpose: "wallet_topup", market: market ?? "other", routing: routing.routing, memberChoice: routing.memberChoice, usable });
+  return offeredProviders({ purpose: "wallet_topup", market: market ?? "other", routing: routing.routing, memberChoice: routing.memberChoice, usable, country, paystackCountries: normalizePaystackCountries(routing.paystackCountries) });
 }
 
 /**
@@ -101,7 +101,7 @@ export async function beginCoinDeposit(opts: { userId: string; email: string; am
   if (amount < c.deposits.minCents || amount > c.deposits.maxCents) return fail(400, "amount_out_of_range", `Deposit between ${usd(c.deposits.minCents)} and ${usd(c.deposits.maxCents)}.`);
 
   const { usable, routing } = await coinDepositRails();
-  const candidates = routePayment({ purpose: "wallet_topup", market: opts.market ?? "other", routing: routing.routing, usable, preferred: routing.memberChoice ? opts.provider : undefined });
+  const candidates = routePayment({ purpose: "wallet_topup", market: opts.market ?? "other", routing: routing.routing, usable, country: opts.country ?? "", paystackCountries: normalizePaystackCountries(routing.paystackCountries), preferred: routing.memberChoice ? opts.provider : undefined });
   if (!candidates.length) return fail(503, "rail_unavailable", "Deposits aren't available right now.");
   let last: Opened = { out: fail(503, "rail_unavailable", "Deposits aren't available right now."), next: true, wrote: false };
   let usedKey = key;

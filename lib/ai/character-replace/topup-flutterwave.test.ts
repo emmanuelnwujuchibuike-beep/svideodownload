@@ -29,7 +29,7 @@ vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/ser
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => db.client() }));
 vi.mock("@/lib/landing/settings", async () => {
   const { normalizeAiWalletConfig } = await import("@/lib/ai/credits/wallet-config");
-  return { getLandingSettings: async () => ({ frenzAiCurrency: walletCurrency, frenzAiPlans: { credits: { centsPerCredit: 10 }, wallet: normalizeAiWalletConfig(null) }, frenzAiCharacterReplace: { recharge: { checkoutCurrency: "NGN" } } }) };
+  return { getLandingSettings: async () => ({ frenzAiCurrency: walletCurrency, frenzAiPlans: { credits: { centsPerCredit: 10 }, wallet: { ...normalizeAiWalletConfig(null), paystackCountries: ["NG", "GH"] } }, frenzAiCharacterReplace: { recharge: { checkoutCurrency: "NGN" } } }) };
 });
 vi.mock("@/lib/ai/character-replace/fx-rate-server", () => ({ resolveCheckoutRate: async () => ({ minorPerUsd: 150_000, marketPerUsd: 1500, markupPercent: 0, source: "stored", fetchedAt: null, provider: "test" }) }));
 vi.mock("@/lib/paystack/paystack", async (orig) => ({ ...(await orig<typeof import("@/lib/paystack/paystack")>()), paystackEnabled: async () => true, initializeAiTopup: (o: { reference: string }) => paystackInit(o) }));
@@ -51,8 +51,8 @@ const { PaystackHttpError } = await import("@/lib/paystack/paystack");
 const USER = "11111111-1111-4111-8111-111111111111";
 // 2026-10-27 (owner): Flutterwave is first OUTSIDE Nigeria — the rail mechanics are proven there; in Nigeria Paystack is first and
 // Flutterwave is the member's switch (startNg below)
-const start = () => beginCharacterReplaceTopup({ userId: USER, email: "a@b.co", packId: "pack_100", returnTo: "/ai/usage", market: "other" });
-const startNg = (provider?: string) => beginCharacterReplaceTopup({ userId: USER, email: "a@b.co", packId: "pack_100", returnTo: "/ai/usage", market: "NG", provider });
+const start = () => beginCharacterReplaceTopup({ userId: USER, email: "a@b.co", packId: "pack_100", returnTo: "/ai/usage", market: "other", country: "GH" });
+const startNg = (provider?: string) => beginCharacterReplaceTopup({ userId: USER, email: "a@b.co", packId: "pack_100", returnTo: "/ai/usage", market: "NG", country: "NG", provider });
 const rows = (provider: string) => (db.tables.ai_topup_attempts ?? []).filter((r) => r.provider === provider);
 const ENABLED = { FLUTTERWAVE_SECRET_KEY: "FLWSECK_TEST-k", FLUTTERWAVE_SECRET_HASH: "h", FLUTTERWAVE_VERIFIED_CURRENCIES: "USD", FLUTTERWAVE_ENABLED_PURPOSES: "wallet_topup", FLUTTERWAVE_AMOUNT_UNIT: "major" };
 const setEnv = (on: boolean) => {
@@ -99,7 +99,7 @@ describe("naira in Nigeria (2026-10-24: bank transfer / USSD only exist for NGN 
     setEnv(true);
     process.env.FLUTTERWAVE_VERIFIED_CURRENCIES = "USD,NGN";
     capture();
-    const r = await beginCharacterReplaceTopup({ userId: USER, email: "a@b.co", packId: "pack_100", returnTo: "/ai/usage", market: "other" });
+    const r = await beginCharacterReplaceTopup({ userId: USER, email: "a@b.co", packId: "pack_100", returnTo: "/ai/usage", market: "other", country: "GH" });
     expect(r).toMatchObject({ ok: true, provider: "flutterwave" });
     expect(seen[0]).toMatchObject({ currency: "USD", amountMinor: 1000 });
     expect(rows("flutterwave")[0]).toMatchObject({ provider_amount: 1000, provider_currency: "USD", fx_minor_per_usd: null });
@@ -240,7 +240,7 @@ describe("wallet top-up, two rails (Part 2)", () => {
   });
 
   it("nothing from the browser decides the price: a forged credits/price is refused by the offer", async () => {
-    const r = await beginCharacterReplaceTopup({ userId: USER, email: "a@b.co", credits: 7, returnTo: "/ai/usage" });
+    const r = await beginCharacterReplaceTopup({ userId: USER, email: "a@b.co", credits: 7, returnTo: "/ai/usage", country: "GH" });
     expect(r).toMatchObject({ ok: false, status: 400 });
     expect(order).toEqual([]);
   });

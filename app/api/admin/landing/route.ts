@@ -264,6 +264,8 @@ const schema = z.object({
           custom: z.object({ enabled: z.boolean().optional(), minCredits: z.number().int().min(1).max(1_000_000).optional(), maxCredits: z.number().int().min(1).max(1_000_000).optional() }).strict().optional(),
           provider: z.enum(["paystack"]).optional(),
           memberChoice: z.boolean().optional(),
+          // owner, 2026-11-03: Paystack is offered only in these countries (two-letter codes; the normaliser cleans again)
+          paystackCountries: z.array(z.string().trim().regex(/^[A-Za-z]{2}$/)).max(60).optional(),
           transfers: z.object({ enabled: z.boolean().optional(), feePercent: z.number().min(0).max(50).optional(), depositedFeePercent: z.number().min(0).max(50).optional(), minCredits: z.number().int().min(1).max(1_000_000).optional(), maxCredits: z.number().int().min(1).max(10_000_000).optional(), dailyMaxCredits: z.number().int().min(1).max(100_000_000).optional() }).strict().optional(),
           // Part 2/2.1: the live providers and every routed purpose (lib/ai/credits/wallet-config.ts). Naming a provider here
           // never makes it usable — Flutterwave still needs its capability gate (lib/flutterwave/config.ts).

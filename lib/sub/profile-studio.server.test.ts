@@ -214,7 +214,7 @@ describe("publishing", () => {
 });
 
 describe("subscribing from the card", () => {
-  const subscribe = (creatorId: string) => checkoutRoute.POST(new Request("https://x/api/sub/checkout", { method: "POST", body: JSON.stringify({ creatorId, returnPath: "/u/h1?tab=sub" }) }));
+  const subscribe = (creatorId: string) => checkoutRoute.POST(new Request("https://x/api/sub/checkout", { method: "POST", headers: { "cf-ipcountry": "NG" }, body: JSON.stringify({ creatorId, returnPath: "/u/h1?tab=sub" }) }));
 
   it("checkout charges the server's price + fee; a double tap reuses the same checkout — one purchase row", async () => {
     sessionUser = { id: STRANGER, email: "s@x.co" };

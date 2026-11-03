@@ -128,13 +128,32 @@ export function sendOtpEmail(to: string, code: string): Promise<boolean> {
  * optional CTA button, support footer), so every email the product sends looks
  * like one family. No-ops cleanly when RESEND_API_KEY is unset.
  */
-export function sendProductEmail(
+export interface RenderedEmail {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  headers: Record<string, string> | undefined;
+  from: string;
+}
+
+/**
+ * Phase 4 (2026-11-03): the product email as it WOULD be sent — the admin's campaign preview renders exactly this, and
+ * sendProductEmail sends exactly this. Pure: no network.
+ */
+export function renderProductEmail(
   to: string,
   opts: {
     subject: string;
     heading: string;
     intro: string;
     body?: string;
+    /**
+     * Phase 4: one picture under the intro (a campaign's illustration). Only an https image on this site or the existing
+     * media storage is drawn — anything else is left out. Its `alt` shows as text when a mail client blocks images.
+     * ALREADY ESCAPED by the caller.
+     */
+    image?: { src: string; alt: string };
     ctaLabel?: string;
     ctaHref?: string;
     /**
@@ -164,7 +183,7 @@ export function sendProductEmail(
     /** "support": sent from the support desk (Frenz Support <support@frenzsave.com>) — an admin's own email to a member. */
     sender?: "support";
   },
-): Promise<boolean> {
+): RenderedEmail {
   const year = new Date().getFullYear();
   const pp = opts.person;
   const unsubLine =
@@ -185,6 +204,10 @@ export function sendProductEmail(
         ${pp.handle ? `<p style="margin:2px 0 0;font-size:13px;color:#8a8a96;">@${pp.handle}</p>` : ""}
       </td></tr>`
     : "";
+  const imageRow =
+    opts.image && allowedImage(opts.image.src)
+      ? `<tr><td style="padding:22px 40px 0;text-align:center;"><img src="${opts.image.src}" width="380" alt="${opts.image.alt}" style="display:block;margin:0 auto;width:100%;max-width:380px;height:auto;border-radius:16px;background:#f7f6ff;color:#6b6b76;font-family:${FONT};font-size:13px;"></td></tr>`
+      : "";
   const cta =
     opts.ctaLabel && opts.ctaHref
       ? `<tr><td style="padding:24px 40px 0;text-align:center;">
@@ -215,6 +238,7 @@ export function sendProductEmail(
           <p style="margin:0;font-size:19px;font-weight:800;color:#111116;">${opts.heading}</p>
           <p style="margin:8px 0 0;font-size:14px;line-height:1.6;color:#6b6b76;">${opts.intro}</p>
         </td></tr>
+        ${imageRow}
         ${personRow}
         ${body}
         ${cta}
@@ -232,7 +256,32 @@ export function sendProductEmail(
 
   const text = `${opts.heading}\n\n${opts.intro}${opts.body ? `\n\n${opts.body}` : ""}${opts.ctaHref ? `\n\n${opts.ctaLabel ?? "Open"}: ${opts.ctaHref}` : ""}\n\nNeed more help? ${SUPPORT_EMAIL}\n(c) ${year} Frenz.${manage ? `\nManage notification settings: ${manage}` : ""}${unsub ? `\n${unsubLine.link}: ${unsub}` : ""}`;
 
-  return send(to, opts.subject, html, text, unsub ? { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined, opts.sender === "support" ? SUPPORT_FROM : FROM);
+  return { to, subject: opts.subject, html, text, headers: unsub ? { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined, from: opts.sender === "support" ? SUPPORT_FROM : FROM };
+}
+
+/** The image hosts a product email may draw from: this site, and the media storage it already uses. */
+function allowedImage(src: string): boolean {
+  if (!/^https:\/\/[^\s"'<>]+$/.test(src)) return false;
+  try {
+    const host = new URL(src).host;
+    const own = [SITE_URL, process.env.R2_PUBLIC_BASE_URL].filter((u): u is string => !!u).map((u) => new URL(u).host);
+    return own.includes(host);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A general branded email — product notices like a support reply. See renderProductEmail for the layout; this sends
+ * exactly what it renders. No-ops cleanly when RESEND_API_KEY is unset.
+ */
+export function sendProductEmail(to: string, opts: Parameters<typeof renderProductEmail>[1]): Promise<boolean> {
+  return sendRendered(renderProductEmail(to, opts));
+}
+
+/** Send an email already rendered by renderProductEmail (Phase 4: the admin's own campaign test, lib/email/member-email.ts). */
+export function sendRendered(r: RenderedEmail): Promise<boolean> {
+  return send(r.to, r.subject, r.html, r.text, r.headers, r.from);
 }
 
 /* ────────────────────────────────────────────────────────────────────────────

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { cronAuthorized } from "@/lib/cron/auth";
+import { runCampaigns } from "@/lib/notifications/campaigns/runner";
 import { runChatReminders } from "@/lib/notifications/chat-reminders";
 import { runHeldSummaries } from "@/lib/notifications/held-summary";
 import { runStreakReminders } from "@/lib/streaks/reminders";
@@ -46,11 +47,16 @@ async function run(request: Request) {
     (lib/notifications/chat-reminders.ts). Run LAST and isolated: its own catch and its own wall-clock cap, so
     a failure, a throw or a slow database here can never change the streak or held-summary result above.
   */
-  const chatReminders = await withCap(
-    runChatReminders({ budgetMs: CHAT_REMINDER_BUDGET_MS }).catch(() => ({ error: "chat reminder run failed" })),
-    CHAT_REMINDER_CAP_MS,
-  );
-  return NextResponse.json({ ...streaks, heldSummaries: held, chatReminders });
+  /*
+    Phase 4: the admin-activated marketing campaigns ride the same run, AFTER the streaks (the daily cap lets a
+    streak push win the day) and alongside the chat reminder — each with its own catch and its own cap, so neither
+    can change the other's result. Nothing happens unless an admin has activated a campaign.
+  */
+  const [chatReminders, campaigns] = await Promise.all([
+    withCap(runChatReminders({ budgetMs: CHAT_REMINDER_BUDGET_MS }).catch(() => ({ error: "chat reminder run failed" })), CHAT_REMINDER_CAP_MS, "chat reminder run timed out"),
+    withCap(runCampaigns({ budgetMs: CHAT_REMINDER_BUDGET_MS }).catch(() => ({ error: "campaign run failed" })), CHAT_REMINDER_CAP_MS, "campaign run timed out"),
+  ]);
+  return NextResponse.json({ ...streaks, heldSummaries: held, chatReminders, campaigns });
 }
 
 /** The reminder stops starting new conversations after this … */
@@ -58,10 +64,10 @@ const CHAT_REMINDER_BUDGET_MS = 20_000;
 /** … and the route stops waiting for it after this, well inside the route's 60 s (vercel.json). */
 const CHAT_REMINDER_CAP_MS = 35_000;
 
-async function withCap<T>(work: Promise<T>, ms: number): Promise<T | { error: string }> {
+async function withCap<T>(work: Promise<T>, ms: number, label: string): Promise<T | { error: string }> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await Promise.race([work, new Promise<{ error: string }>((resolve) => (timer = setTimeout(() => resolve({ error: "chat reminder run timed out" }), ms)))]);
+    return await Promise.race([work, new Promise<{ error: string }>((resolve) => (timer = setTimeout(() => resolve({ error: label }), ms)))]);
   } finally {
     if (timer) clearTimeout(timer);
   }

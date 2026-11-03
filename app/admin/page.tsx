@@ -107,6 +107,7 @@ import {
   getSupportedMedia,
 } from "@/lib/platform/media-platform";
 import { NotificationCatalog } from "@/features/admin/notification-catalog";
+import { CampaignCentreLazy } from "@/features/admin/notification-campaigns/campaign-centre-lazy";
 import {
   getDeliveryCapabilities as getNotifDelivery,
   getNotificationAi,
@@ -713,6 +714,7 @@ export default async function AdminPage() {
               preferences={getNotificationPreferences()}
               ai={getNotificationAi()}
             />
+            <CampaignCentreLazy />
           </AdminPanel>
 
           <AdminPanel id="globalization">

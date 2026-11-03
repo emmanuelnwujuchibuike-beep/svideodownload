@@ -34,7 +34,7 @@ export type CampaignTrigger =
   /** The account is between `fromHours` and `toHours` old. `onlyIfNoActivity`: and the member has not been back since the day they joined. */
   | { type: "signup_age"; fromHours: number; toHours: number; onlyIfNoActivity?: boolean }
   /** The member has used exactly the features `segment` names. Only for recently active members, at most once per `cooldownDays`. */
-  | { type: "feature_segment"; segment: FeatureSegment; minAccountAgeDays: number; maxInactiveDays: number; cooldownDays: number }
+  | { type: "feature_segment"; segment: FeatureSegment | "any"; minAccountAgeDays: number; maxInactiveDays: number; cooldownDays: number }
   /**
    * The member has been away `days` days (their own calendar), and not yet `untilDays` — so a member away six
    * days gets the 5-day message, never the 2-day one late. Once per spell away; nothing is sent from

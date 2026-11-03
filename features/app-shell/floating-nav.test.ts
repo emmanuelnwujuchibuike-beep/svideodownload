@@ -121,6 +121,20 @@ describe("the floating glass bottom nav", () => {
     expect(code("components/landing/mobile-app-nav.tsx")).toContain("return <MobileNav marketing />;");
   });
 
+  /*
+    Owner, 2026-11-03 (screenshot): on the Exclusive dashboard the nav covered "Remove payout account", the page's last
+    row. That page renders without AppContent, so its own root must reserve the clearance.
+  */
+  it("the Exclusive dashboard (no AppContent) reserves the clearance on its own root", () => {
+    expect(code("app/(app)/exclusive/dashboard/page.tsx")).not.toContain("AppContent");
+    expect(reservesNavClearance(rootClass(code("features/sub/subs-dashboard.tsx"), "frenz-ui mx-auto"))).toBe(true);
+  });
+
+  it("teeth: a root with only a fixed bottom padding fails", () => {
+    expect(reservesNavClearance("frenz-ui mx-auto w-full max-w-2xl px-4 pb-10 pt-2 text-frenz-ink")).toBe(false);
+    expect(reservesNavClearance("frenz-ui mx-auto pb-[calc(var(--frenz-nav-clearance,5rem)+1.5rem)] lg:pb-10")).toBe(true);
+  });
+
   it("the reel scrubber still sits above the pill (they are a pair)", () => {
     // nav top = 4.25rem + max(0.5rem, inset - 0.75rem) <= 4.75rem + inset (equal with no inset)
     expect(code("features/feed/reel-viewer.tsx")).toContain('"!bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:!bottom-4"');
@@ -162,3 +176,14 @@ describe("Support lives in the profile menu for members (owner, 2026-10-09)", ()
     expect(guestActions).toContain("<GuestSignInModal");
   });
 });
+
+/** the className of the first element whose class starts with `prefix` */
+function rootClass(src: string, prefix: string): string {
+  const m = src.match(new RegExp(`className="(${prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^"]*)"`));
+  return m?.[1] ?? "";
+}
+
+/** a mobile bottom padding built from the nav's own clearance (not a fixed size) */
+function reservesNavClearance(cls: string): boolean {
+  return /(^|\s)pb-\[calc\(var\(--frenz-nav-clearance[^)]*\)\+[\d.]+rem\)\]/.test(cls);
+}

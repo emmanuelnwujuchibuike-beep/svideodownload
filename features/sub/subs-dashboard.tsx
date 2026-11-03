@@ -88,7 +88,13 @@ export function SubsDashboard({ creatorId, handle, settings: initial, bounds }: 
 
   const subs = e?.activeSubscribers;
   return (
-    <div className="frenz-ui mx-auto w-full max-w-2xl px-4 pb-10 pt-2 text-frenz-ink">
+    /*
+      Bottom padding clears the floating bottom nav (owner, 2026-11-03, screenshot: the nav covered the red "Remove"
+      payout row, the last thing on this page). This page renders without AppContent, whose <main> reserves the same
+      space, so it reserves it itself — the nav's height + gap (--frenz-nav-clearance), as the wallet screens do. Desktop
+      has no bottom nav.
+    */
+    <div className="frenz-ui mx-auto w-full max-w-2xl px-4 pb-[calc(var(--frenz-nav-clearance,5rem)+1.5rem)] pt-2 text-frenz-ink lg:pb-10">
       <header>
         <div className="flex items-center justify-between">
           <Link href={`${profilePath(handle)}?tab=sub`} className="-ml-1 inline-flex min-h-[44px] items-center gap-0.5 text-[16px] font-bold text-frenz-blue no-underline">

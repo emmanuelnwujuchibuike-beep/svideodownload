@@ -13,6 +13,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # The project's typecheck outgrew Node's default ~2 GB heap (2026-11-03: `tsc --noEmit` died with "JavaScript heap
+    # out of memory", exit 134). The production Dockerfile already sets a larger heap; CI now does too. A ceiling, not a
+    # reservation: the runner has the memory.
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
     steps:
       - uses: actions/checkout@v4
 

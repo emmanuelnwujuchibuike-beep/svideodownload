@@ -8,7 +8,10 @@ import { GiftNotificationSettings } from "@/features/account/gift-notification-s
 import { MessageRequestSettings } from "@/features/account/message-request-settings";
 import { OptionalEmailSetting } from "@/features/account/optional-email-setting";
 import { PushDevices } from "@/features/notifications/push-devices";
-import { getOptionalEmailSetting } from "@/lib/email/consent";
+import { MessageAlertSettings, ProductUpdateSettings } from "@/features/account/engagement-settings";
+import { getMarketingEmailSetting, getOptionalEmailSetting } from "@/lib/email/consent";
+import { getEngagementPrefs } from "@/lib/notifications/campaigns/settings";
+import { getMessageEmailSetting } from "@/lib/social/message-email";
 import { getGiftNotifyPrefs } from "@/lib/gift/notify-prefs";
 import { getMessageRequestPrefs } from "@/lib/social/message-request";
 import { getNotificationSettings } from "@/lib/social/notification-settings";
@@ -24,13 +27,34 @@ export default async function NotificationSettingsPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [notificationSettings, optionalEmail, giftNotify, messageRequest] = await Promise.all([getNotificationSettings(user.id), getOptionalEmailSetting(user.id), getGiftNotifyPrefs(user.id), getMessageRequestPrefs(user.id)]);
+  const [notificationSettings, optionalEmail, giftNotify, messageRequest, messageEmail, engagement, marketing] = await Promise.all([
+    getNotificationSettings(user.id),
+    getOptionalEmailSetting(user.id),
+    getGiftNotifyPrefs(user.id),
+    getMessageRequestPrefs(user.id),
+    getMessageEmailSetting(user.id),
+    getEngagementPrefs(user.id),
+    getMarketingEmailSetting(user.id),
+  ]);
+  // Phase 3: the saved choices AND the global switches, so the cards can say when a global switch silences them
+  const engagementInputs = {
+    masterEnabled: notificationSettings.masterEnabled,
+    pushEnabled: notificationSettings.pushEnabled,
+    optionalEmail: optionalEmail.on,
+    messageEmail,
+    engagement,
+    marketing,
+  };
 
   return (
     <SettingsPage title="Notifications" description="Choose what you're alerted about, and how.">
       <NotificationSettingsEditor initial={notificationSettings} />
       {/* Part 11 — optional email, one switch above every per-creator email choice */}
       <OptionalEmailSetting initial={optionalEmail} />
+      {/* Phase 3 (0322) — new-message email and the 48-hour unread reminder, push and email each on its own */}
+      <MessageAlertSettings inputs={engagementInputs} />
+      {/* Phase 3 (0322) — product-update emails (owner decision D1: on until turned off) and the three engagement kinds */}
+      <ProductUpdateSettings inputs={engagementInputs} />
       {/* Frenz Gift Coin Part 4.1 — sticker gifts: push and email, each on its own */}
       <GiftNotificationSettings initial={giftNotify} />
       {/* 0295 — message requests from people you don't follow: push and email, each on its own, never the message */}

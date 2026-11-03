@@ -52,3 +52,21 @@ describe("the unsubscribe link and headers", () => {
     }
   });
 });
+
+describe("Phase 3 — a product-update email's footer (owner decision D1: on until turned off)", () => {
+  it("never claims the member chose it; its link and headers turn off product updates only", async () => {
+    const m = `${link}&s=marketing`;
+    await sendProductEmail("a@example.com", { ...base, unsubscribeUrl: m, unsubscribeScope: "marketing" });
+    const b = calls[0]!.body;
+    expect(b.headers).toEqual({ "List-Unsubscribe": `<${m}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" });
+    expect(String(b.html)).toContain("Frenz sends product updates unless you turn them off.");
+    expect(String(b.html)).toContain("Unsubscribe from product updates");
+    expect(String(b.html)).not.toContain("because you chose");
+    expect(String(b.text)).toContain(`Unsubscribe from product updates: ${m}`);
+  });
+
+  it("an optional email's footer is unchanged", async () => {
+    await sendProductEmail("a@example.com", { ...base, unsubscribeUrl: link });
+    expect(String(calls[0]!.body.html)).toContain("You get this because you chose email updates.");
+  });
+});

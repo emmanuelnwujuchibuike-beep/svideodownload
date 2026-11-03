@@ -168,6 +168,7 @@ export const NOT_EXPORTED: Record<string, string> = {
   collection_items: "Membership rows for a collection; the collection is exported.",
   gateway_config: "Payment gateway configuration. Operational, not personal.",
   notification_broadcasts: "Announcements sent to everyone. Not about you.",
+  notification_campaigns: "The wording and on/off state of the app's welcome, tip and reminder messages (0322). Not about you.",
   product_waitlist: "Interest in unreleased products; exported with your profile instead.",
   batch_sessions: "One row per Multi-Link batch you ran today, used only to count your daily allowance. It holds no links, no files and nothing about what you downloaded — the downloads themselves are exported through your download history.",
   reward_sessions: "Short-lived reward-download authorizations. They expire in minutes and mean nothing once redeemed; the download itself is exported through your download history.",
@@ -477,6 +478,8 @@ export const OWNER_COLUMN: Record<string, string> = {
   creator_notification_prefs: "viewer_id",
   push_subscriptions: "user_id",
   push_delivery_log: "user_id",
+  // 0322: which welcome, tip and reminder messages were sent to you, by which channel, and when
+  notification_campaign_sends: "user_id",
 
   /* streaks */
   /* Keyed on `user_id`, which also means an ANONYMOUS streak is not exportable

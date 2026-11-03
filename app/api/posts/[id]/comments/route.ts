@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 
+import { pushCommentMentions } from "@/lib/push/mention-push";
 import { pushSocialEvent } from "@/lib/push/social-push";
 import { assistantLimiter } from "@/lib/rate-limit";
 import { isCommentMood } from "@/lib/social/comment-meta";
@@ -235,5 +236,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   } else {
     after(() => pushSocialEvent({ actorId: user.id, type: "comment", postId: id }));
   }
+  // 2026-11-03: @mentions push too — to exactly the members the mention trigger just notified in-app
+  // (lib/push/mention-push.ts). A comment without an "@" cannot have mentioned anyone, so it costs no read.
+  if (body.includes("@")) after(() => pushCommentMentions({ actorId: user.id, postId: id, commentId: data.id as string }));
   return NextResponse.json({ ok: true, id: data.id });
 }

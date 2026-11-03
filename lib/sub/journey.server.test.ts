@@ -81,7 +81,15 @@ const CHARGED = (PRICE + FEE) * 1500; // kobo: $11.00 at the pinned 1,500 NGN pe
 const FLAT = 20; // the flat withdrawal fee below $300 (0258), on top of the amount withdrawn
 const WITHDRAW = PRICE - FLAT; // the most that can be withdrawn from PRICE: amount + flat fee = PRICE
 type Handler = (r: Request, ctx?: { params: Promise<{ id: string }> }) => Promise<Response>;
-const req = (method: string, body?: unknown, url = "https://frenzsave.com/api/x") => new Request(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+const req = (method: string, body?: unknown, url = "https://frenzsave.com/api/x", headers: Record<string, string> = {}) =>
+  new Request(url, { method, headers: { "Content-Type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+/*
+  The subscriber is IN NIGERIA, as the edge says (2026-11-03, 015d856: Paystack only for members in the admin's Paystack
+  countries — default NG — and the country comes from the edge's `cf-ipcountry`, never the browser). A checkout with no
+  edge country is outside every list by design, so this journey's Paystack checkouts carry the header a Nigerian
+  member's request really carries — the same convention as lib/sub/exclusive.server.test.ts.
+*/
+const FROM_NIGERIA = { "cf-ipcountry": "NG" };
 const as = (id: string | null) => {
   sessionUser = id ? { id, email: `${id.slice(-1)}@example.com` } : null;
 };
@@ -212,9 +220,9 @@ describe.skipIf(!PGlite)("the Exclusive journey, end to end (real SQL money func
   it("5 · checkout: the server prices it (total in NGN at the pinned rate), one purchase, re-opening reuses it", async () => {
     as(SUB);
     const checkout = await route("@/app/api/sub/checkout/route");
-    const res = await checkout.POST!(req("POST", { creatorId: CREATOR, returnPath: "/u/amaka?tab=sub", priceCents: 1 }));
+    const res = await checkout.POST!(req("POST", { creatorId: CREATOR, returnPath: "/u/amaka?tab=sub", priceCents: 1 }, undefined, FROM_NIGERIA));
     expect(res.status).toBe(400); // a client-supplied price is refused outright
-    const ok = await checkout.POST!(req("POST", { creatorId: CREATOR, returnPath: "/u/amaka?tab=sub" }));
+    const ok = await checkout.POST!(req("POST", { creatorId: CREATOR, returnPath: "/u/amaka?tab=sub" }, undefined, FROM_NIGERIA));
     expect(ok.status).toBe(200);
     expect(initialized).toHaveLength(1);
     reference = initialized[0]!.reference;
@@ -222,7 +230,7 @@ describe.skipIf(!PGlite)("the Exclusive journey, end to end (real SQL money func
     const [p] = await bridge.sql<Record<string, unknown>>("select price_cents, fee_cents, total_cents, charged_minor, charged_currency, status from sub_purchases where reference = $1", [reference]);
     expect(p).toMatchObject({ price_cents: PRICE, fee_cents: FEE, total_cents: PRICE + FEE, charged_currency: "NGN", status: "initiated" });
     expect(Number(p!.charged_minor)).toBe(CHARGED);
-    const again = await (await checkout.POST!(req("POST", { creatorId: CREATOR, returnPath: "/u/amaka?tab=sub" }))).json();
+    const again = await (await checkout.POST!(req("POST", { creatorId: CREATOR, returnPath: "/u/amaka?tab=sub" }, undefined, FROM_NIGERIA))).json();
     expect(again).toMatchObject({ reused: true });
     expect(initialized).toHaveLength(1);
   });

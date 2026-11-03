@@ -40,6 +40,7 @@ beforeEach(() => {
     ],
     notification_settings: [],
     email_unsubscribe_tokens: [],
+    age_checks: [],
   });
   db.unique.notification_settings = [["user_id"]];
   db.unique.email_unsubscribe_tokens = [["user_id"], ["token_hash"]];
@@ -54,10 +55,10 @@ describe("the switch, read at send time", () => {
     expect(await emailMember(A, mail, "exclusive_announcement")).toBe("sent");
   });
 
-  it("opted out: every OPTIONAL kind is skipped and nothing reaches the provider", async () => {
+  it("opted out: every OPTIONAL (and marketing) kind is skipped and nothing reaches the provider", async () => {
     optOut(A);
     for (const kind of Object.keys(consent.MEMBER_EMAIL_KINDS) as (keyof typeof consent.MEMBER_EMAIL_KINDS)[]) {
-      if (consent.MEMBER_EMAIL_KINDS[kind] !== "optional") continue;
+      if (!consent.isOptional(kind)) continue;
       expect(await emailMember(A, mail, kind), kind).toBe("skipped");
     }
     expect(sent).toHaveLength(0);
@@ -204,6 +205,84 @@ describe("every email is classified (no optional email bypasses the switch)", ()
   it("nothing promotional is filed as transactional or security", () => {
     for (const [k, c] of Object.entries({ ...consent.MEMBER_EMAIL_KINDS, ...consent.DIRECT_EMAIL_KINDS })) {
       if (/announcement|private_post|new_subscriber|new_member|renewal|waitlist/.test(k)) expect(c, k).toBe("optional");
+      // 0322: the engagement engine's onboarding / tips / come-back emails are marketing, the chat reminder is not
+      if (/^(welcome|feature_tip|come_back)$/.test(k)) expect(c, k).toBe("marketing");
     }
+    expect(consent.MEMBER_EMAIL_KINDS.chat_reminder).toBe("optional");
+  });
+});
+
+describe("marketing email (0322) — D1: allowed until they opt out · D2: confirmed adults only", () => {
+  const MARKETING = ["welcome", "feature_tip", "come_back"] as const;
+  const answer = (id: string, marketing_email: boolean | null, extra: Record<string, unknown> = {}) => db.tables.notification_settings!.push({ user_id: id, marketing_email, ...extra });
+  const adult = (id: string) => db.tables.age_checks!.push({ user_id: id, result: "adult", eligible_on: null });
+
+  it("D1: a confirmed adult who never answered IS sent marketing email (opt-out default) — with the one-click unsubscribe", async () => {
+    adult(A);
+    for (const kind of MARKETING) expect(await emailMember(A, mail, kind), kind).toBe("sent");
+    expect(sent[0]!.opts.unsubscribeUrl).toMatch(/\/api\/email\/unsubscribe\?t=/);
+    adult(B);
+    answer(B, null);
+    expect(await emailMember(B, mail, "come_back")).toBe("sent");
+  });
+
+  it("D1: an explicit no always blocks it — and so does the global optional switch", async () => {
+    adult(A);
+    answer(A, false);
+    for (const kind of MARKETING) expect(await emailMember(A, mail, kind), kind).toBe("skipped");
+    adult(B);
+    answer(B, true, { optional_email: false });
+    expect(await emailMember(B, mail, "feature_tip")).toBe("skipped");
+    expect(sent).toHaveLength(0);
+  });
+
+  it("an explicit yes is stored with its time and source, and sends", async () => {
+    adult(A);
+    expect(await consent.setMarketingEmail(A, true, "settings", undefined, new Date("2026-11-03T12:00:00Z"))).toEqual({ ok: true });
+    expect(db.tables.notification_settings!.find((r) => r.user_id === A)).toMatchObject({ marketing_email: true, marketing_email_at: "2026-11-03T12:00:00.000Z", marketing_email_source: "settings" });
+    expect(await emailMember(A, mail, "welcome")).toBe("sent");
+  });
+
+  it("D2: unknown age is excluded — no age_checks row, no marketing email, even after a yes", async () => {
+    expect(await emailMember(A, mail, "welcome")).toBe("skipped");
+    answer(B, true);
+    expect(await emailMember(B, mail, "welcome")).toBe("skipped");
+    // optional (non-marketing) email to the same member is untouched
+    expect(await emailMember(A, mail, "exclusive_announcement")).toBe("sent");
+    expect(sent.map((s) => s.to)).toEqual(["a@example.com"]);
+  });
+
+  it("🔴 D2: a known minor is never sent one, whatever they answered — and a minor who has since turned 18 is not a CONFIRMED adult until they answer again", async () => {
+    answer(A, true);
+    db.tables.age_checks!.push({ user_id: A, result: "minor", eligible_on: "2099-01-01" });
+    expect(await emailMember(A, mail, "come_back")).toBe("skipped");
+    db.tables.age_checks![0]!.eligible_on = "2020-01-01";
+    expect(await emailMember(A, mail, "come_back")).toBe("skipped");
+    expect(sent).toHaveLength(0);
+  });
+
+  it("fails closed: a failed age read, a missing age table, or a database before 0322 sends no marketing — optional email is untouched", async () => {
+    adult(A);
+    db.failOn.age_checks = "connection reset";
+    expect(await emailMember(A, mail, "welcome")).toBe("skipped");
+    db.failOn.age_checks = 'relation "public.age_checks" does not exist';
+    expect(await consent.marketingEmailAllowed(A)).toBe(false);
+    delete db.failOn.age_checks;
+    db.failOn.notification_settings = 'column "marketing_email" does not exist';
+    expect(await consent.marketingEmailAllowed(A)).toBe(false);
+    // the optional switch reads a pre-migration error as allowed (0253's rule), so this optional kind still goes
+    expect(await emailMember(A, mail, "creator_new_member")).toBe("sent");
+  });
+
+  it("the chat reminder is social: no marketing answer and no age check — an explicit marketing no does not stop it", async () => {
+    answer(A, false);
+    expect(await emailMember(A, mail, "chat_reminder")).toBe("sent");
+  });
+
+  it("teeth: a check that ignored an explicit no would send", async () => {
+    adult(A);
+    answer(A, false);
+    const naive = async (id: string) => db.tables.notification_settings!.find((r) => r.user_id === id)?.marketing_email !== undefined;
+    expect(await naive(A)).not.toBe(await consent.marketingEmailAllowed(A));
   });
 });

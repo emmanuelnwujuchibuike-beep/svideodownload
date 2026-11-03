@@ -99,7 +99,12 @@ describe("historical Bachs references are held, never sent down the Paystack pat
   const narrowsHistory = (sql: string) => [...sql.matchAll(HISTORY_CHECKS)].filter((m) => !/'bachs'/.test(m[2]!)).map((m) => m[1]!);
 
   it("the schema keeps 'bachs' valid for history: a migration may widen the provider checks, never drop 'bachs'", () => {
-    const migrations = readdirSync(join(ROOT, "supabase", "migrations")).filter((f) => f >= "0259");
+    // migration FILES only: a folder (or any non-.sql file) dropped into supabase/migrations is not a migration
+    // (2026-11-03: a `tests` folder there sorted after "0259" and was read as one — EISDIR)
+    const migrations = readdirSync(join(ROOT, "supabase", "migrations"), { withFileTypes: true })
+      .filter((d) => d.isFile() && d.name.endsWith(".sql") && d.name >= "0259")
+      .map((d) => d.name);
+    expect(migrations.length).toBeGreaterThan(50);
     for (const m of migrations) expect(narrowsHistory(read(`supabase/migrations/${m}`)), m).toEqual([]);
     // 0271 really widens all three (the guard above is not vacuous)
     const m271 = read("supabase/migrations/0271_payment_provider_flutterwave.sql");

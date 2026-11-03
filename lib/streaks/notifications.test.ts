@@ -33,7 +33,8 @@ const MIGRATION = readFileSync("supabase/migrations/0132_streak_notifications.sq
 */
 // 0187 (2026-10-07) restated it for the reward, referral and withdrawal types; 0227 for memberships and SUB.
 // Frenz Coin closeout: 0283 restated it (0227's list whole) for the five coin types.
-const LATEST_TYPE_CHECK = readFileSync("supabase/migrations/0283_frenz_coin_closeout.sql", "utf8");
+// 0322 (engagement engine) restated it (0283's list whole) for welcome, feature_tip, come_back and chat_reminder.
+const LATEST_TYPE_CHECK = readFileSync("supabase/migrations/0322_engagement_campaigns.sql", "utf8");
 const STREAK_TYPES = ["streak_reminder", "streak_milestone", "streak_lost"] as const;
 const META = readFileSync("features/notifications/meta.tsx", "utf8");
 

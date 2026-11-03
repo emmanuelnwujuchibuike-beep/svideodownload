@@ -5,6 +5,7 @@ import { sendSmartPush } from "@/lib/notifications/smart-delivery";
 import { flagsOf, isAccountVisibleTo, relationTo } from "@/lib/social/account-visibility";
 import { friendIdSet } from "@/lib/social/friend-ids";
 import { isMessageReaction } from "@/lib/social/message-meta";
+import { type BlockRow, type MemberRow, messageAlertRecipients, type RestrictionRow } from "@/lib/social/message-notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -73,7 +74,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     after(async () => {
       try {
         const db = createAdminClient();
-        const { data: actor } = await db.from("profiles").select("display_name, handle, avatar_url").eq("id", user.id).maybeSingle();
+        const [{ data: actor }, { data: authorRow }, { data: blockRows }, { data: restrictionRows }] = await Promise.all([
+          db.from("profiles").select("display_name, handle, avatar_url").eq("id", user.id).maybeSingle(),
+          // Phase 3 (2026-11-03): the SAME rule as a new message (lib/social/message-notify.ts) — no push to an author
+          // who muted the chat, has left it, or is across a block / messaging restriction with the reactor
+          db.from("conversation_members").select("user_id, muted").eq("conversation_id", conversationId).eq("user_id", senderId).is("left_at", null),
+          db.from("blocks").select("blocker_id, blocked_id").or(`blocker_id.eq.${user.id},blocked_id.eq.${user.id}`),
+          db.from("user_restrictions").select("restrictor_id, restricted_id").eq("scope", "messaging").or(`restrictor_id.eq.${user.id},restricted_id.eq.${user.id}`),
+        ]);
+        const alerted = messageAlertRecipients({ senderId: user.id, members: (authorRow ?? []) as MemberRow[], blocks: (blockRows ?? []) as BlockRow[], restrictions: (restrictionRows ?? []) as RestrictionRow[] }).alert;
+        if (!alerted.includes(senderId)) return; // the reaction is saved and its in-app row exists — only the push is left out
         const name = (actor?.display_name as string) || (actor?.handle ? `@${actor.handle as string}` : "Someone");
         await sendSmartPush(
           senderId,

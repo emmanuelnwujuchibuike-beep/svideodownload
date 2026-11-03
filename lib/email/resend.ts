@@ -151,6 +151,12 @@ export function sendProductEmail(
      */
     unsubscribeUrl?: string;
     /**
+     * Phase 3 (2026-11-03): "marketing" words the footer for a PRODUCT-UPDATE email — the member did not
+     * necessarily choose these (owner decision D1: sent until they turn them off), so the footer never claims
+     * they did, and its link turns off product updates only. Omitted: the optional-email footer, unchanged.
+     */
+    unsubscribeScope?: "marketing";
+    /**
      * Frenz Gift Coin Part 4.1: a "Manage notification settings" link in the footer (where a member turns this kind of
      * email off). Must be an https URL on this site, like the unsubscribe link.
      */
@@ -161,6 +167,10 @@ export function sendProductEmail(
 ): Promise<boolean> {
   const year = new Date().getFullYear();
   const pp = opts.person;
+  const unsubLine =
+    opts.unsubscribeScope === "marketing"
+      ? { why: "Frenz sends product updates unless you turn them off.", link: "Unsubscribe from product updates" }
+      : { why: "You get this because you chose email updates.", link: "Unsubscribe from optional emails" };
   const unsub = opts.unsubscribeUrl && opts.unsubscribeUrl.startsWith(`${SITE_URL}/`) && /^[^\s"'<>]+$/.test(opts.unsubscribeUrl) ? opts.unsubscribeUrl : null;
   const manage = opts.settingsHref && opts.settingsHref.startsWith(`${SITE_URL}/`) && /^[^\s"'<>]+$/.test(opts.settingsHref) ? opts.settingsHref : null;
   const avatar = pp?.avatarUrl && /^https:\/\/[^\s"'<>]+$/.test(pp.avatarUrl)
@@ -211,7 +221,7 @@ export function sendProductEmail(
         <tr><td style="padding:28px 40px 32px;font-family:${FONT};">
           <p style="margin:0;border-top:1px solid #ececf2;padding-top:16px;font-size:12px;line-height:1.6;color:#a0a0aa;">
             Need more help? Contact <a href="mailto:${SUPPORT_EMAIL}" style="color:#6C4DFF;text-decoration:none;">${SUPPORT_EMAIL}</a><br>
-            &copy; ${year} Frenz. All rights reserved.${manage ? `<br><a href="${manage}" style="color:#6C4DFF;text-decoration:underline;">Manage notification settings</a>` : ""}${unsub ? `<br>You get this because you chose email updates. <a href="${unsub}" style="color:#6C4DFF;text-decoration:underline;">Unsubscribe from optional emails</a>` : ""}
+            &copy; ${year} Frenz. All rights reserved.${manage ? `<br><a href="${manage}" style="color:#6C4DFF;text-decoration:underline;">Manage notification settings</a>` : ""}${unsub ? `<br>${unsubLine.why} <a href="${unsub}" style="color:#6C4DFF;text-decoration:underline;">${unsubLine.link}</a>` : ""}
           </p>
         </td></tr>
       </table>
@@ -220,7 +230,7 @@ export function sendProductEmail(
 </body>
 </html>`;
 
-  const text = `${opts.heading}\n\n${opts.intro}${opts.body ? `\n\n${opts.body}` : ""}${opts.ctaHref ? `\n\n${opts.ctaLabel ?? "Open"}: ${opts.ctaHref}` : ""}\n\nNeed more help? ${SUPPORT_EMAIL}\n(c) ${year} Frenz.${manage ? `\nManage notification settings: ${manage}` : ""}${unsub ? `\nUnsubscribe from optional emails: ${unsub}` : ""}`;
+  const text = `${opts.heading}\n\n${opts.intro}${opts.body ? `\n\n${opts.body}` : ""}${opts.ctaHref ? `\n\n${opts.ctaLabel ?? "Open"}: ${opts.ctaHref}` : ""}\n\nNeed more help? ${SUPPORT_EMAIL}\n(c) ${year} Frenz.${manage ? `\nManage notification settings: ${manage}` : ""}${unsub ? `\n${unsubLine.link}: ${unsub}` : ""}`;
 
   return send(to, opts.subject, html, text, unsub ? { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined, opts.sender === "support" ? SUPPORT_FROM : FROM);
 }

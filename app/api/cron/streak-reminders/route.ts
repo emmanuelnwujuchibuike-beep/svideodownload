@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { cronAuthorized } from "@/lib/cron/auth";
+import { runChatReminders } from "@/lib/notifications/chat-reminders";
 import { runHeldSummaries } from "@/lib/notifications/held-summary";
 import { runStreakReminders } from "@/lib/streaks/reminders";
 
@@ -39,7 +40,31 @@ async function run(request: Request) {
     failure here never changes the streak result.
   */
   const held = await runHeldSummaries().catch(() => null);
-  return NextResponse.json({ ...streaks, heldSummaries: held });
+  /*
+    2026-11-03 (Smart Notification Engine, Phase 2): the 48-hour unread chat reminder rides this same hourly
+    invocation — no new schedule. It does nothing at all unless an admin has made its campaign row 'active'
+    (lib/notifications/chat-reminders.ts). Run LAST and isolated: its own catch and its own wall-clock cap, so
+    a failure, a throw or a slow database here can never change the streak or held-summary result above.
+  */
+  const chatReminders = await withCap(
+    runChatReminders({ budgetMs: CHAT_REMINDER_BUDGET_MS }).catch(() => ({ error: "chat reminder run failed" })),
+    CHAT_REMINDER_CAP_MS,
+  );
+  return NextResponse.json({ ...streaks, heldSummaries: held, chatReminders });
+}
+
+/** The reminder stops starting new conversations after this … */
+const CHAT_REMINDER_BUDGET_MS = 20_000;
+/** … and the route stops waiting for it after this, well inside the route's 60 s (vercel.json). */
+const CHAT_REMINDER_CAP_MS = 35_000;
+
+async function withCap<T>(work: Promise<T>, ms: number): Promise<T | { error: string }> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([work, new Promise<{ error: string }>((resolve) => (timer = setTimeout(() => resolve({ error: "chat reminder run timed out" }), ms)))]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export const GET = run;

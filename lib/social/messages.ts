@@ -75,7 +75,7 @@ export type MessageGate =
  * belongs in the same check as a full block, not a separate one callers
  * would have to remember to also add.
  */
-async function bothBlocked(db: Db, a: string, b: string): Promise<boolean> {
+export async function bothBlocked(db: Db, a: string, b: string): Promise<boolean> {
   const [{ count: blockCount }, { count: restrictionCount }] = await Promise.all([
     db
       .from("blocks")

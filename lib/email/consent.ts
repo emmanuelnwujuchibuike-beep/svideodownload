@@ -4,6 +4,8 @@ import { createHash, createHmac } from "node:crypto";
 
 import { SITE_URL } from "@/lib/site";
 import { TOKEN_RE } from "@/lib/email/token-format";
+import { MARKETING_PROMPT_DEFAULT, MARKETING_UNANSWERED_ALLOWED, marketingAnswerAllows } from "@/lib/notifications/campaigns/policy";
+import { marketingAgeAllows } from "@/lib/notifications/campaigns/segments";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -48,6 +50,17 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * Nothing here is promotional/marketing email: the app sends none today. If one is added it is
  * OPTIONAL by definition, never transactional.
  *
+ * MARKETING — 0322, the engagement engine (lib/notifications/campaigns). Not sent by anything yet.
+ *   welcome / feature_tip / come_back   onboarding, "try this next" and "we saved your place" emails.
+ *                              Everything OPTIONAL email obeys (the global switch, one-click unsubscribe)
+ *                              AND the marketing answer, notification_settings.marketing_email: FALSE (an
+ *                              explicit no) always blocks it. NULL (never answered) follows
+ *                              MARKETING_UNANSWERED_ALLOWED below — owner decision D1, 2026-11-03: ALLOWED
+ *                              until they opt out. Only a member the age check CONFIRMS is an adult is ever
+ *                              sent one (owner decision D2: unknown age and known minors are both excluded).
+ *   chat_reminder              is NOT marketing (owner: "chat reminders are social notifications"): an
+ *                              optional email, like new_message.
+ *
  * ── The switch ──────────────────────────────────────────────────────────────
  * notification_settings.optional_email (default true). No row, or a database from before 0253,
  * reads as allowed — nobody had a global switch to have turned off, and each member's per-creator
@@ -63,7 +76,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * hash until the row is replaced by the member's next optional email.
  */
 
-export type EmailCategory = "optional" | "transactional" | "security";
+export type EmailCategory = "optional" | "marketing" | "transactional" | "security";
 
 export const MEMBER_EMAIL_KINDS = {
   exclusive_announcement: "optional",
@@ -79,6 +92,12 @@ export const MEMBER_EMAIL_KINDS = {
   // 0295: "someone new wants to send you a message" (lib/social/message-request.ts) — never the message itself.
   // Optional: the member's own message-request email switch AND this global switch both silence it.
   message_request: "optional",
+  // 0322: one reminder about a chat still unread after 48 hours (lib/notifications/campaigns). Social, not marketing.
+  chat_reminder: "optional",
+  // 0322: the engagement engine's marketing emails — an explicit no always blocks (D1), confirmed adults only (D2), see above
+  welcome: "marketing",
+  feature_tip: "marketing",
+  come_back: "marketing",
   credits_received: "transactional",
   withdrawal_decision: "transactional",
   withdrawal_update: "transactional",
@@ -107,7 +126,16 @@ export const DIRECT_EMAIL_KINDS = {
   admin_ai_failure: "transactional",
 } as const satisfies Record<string, EmailCategory>;
 
-export const isOptional = (kind: MemberEmailKind): boolean => MEMBER_EMAIL_KINDS[kind] === "optional";
+/** Silenced by the global optional-email switch and carries the unsubscribe link: optional AND marketing email. */
+export const isOptional = (kind: MemberEmailKind): boolean => MEMBER_EMAIL_KINDS[kind] === "optional" || MEMBER_EMAIL_KINDS[kind] === "marketing";
+/** Additionally needs the marketing answer to allow it (D1), and a member the age check confirms is an adult (D2). */
+export const isMarketing = (kind: MemberEmailKind): boolean => MEMBER_EMAIL_KINDS[kind] === "marketing";
+
+/**
+ * D1 / D2 (owner, 2026-11-03) live in lib/notifications/campaigns/policy.ts, shared with the campaign planner.
+ * ⚠️ D1 is an opt-OUT default for members who never answered — NOT explicit opt-in, pending legal review.
+ */
+export { MARKETING_PROMPT_DEFAULT, MARKETING_UNANSWERED_ALLOWED, marketingAnswerAllows };
 
 type Db = ReturnType<typeof createAdminClient>;
 const PRE_0253 = (m: string) => /optional_email|email_unsubscribe_tokens|column|schema cache|does not exist/i.test(m);
@@ -147,32 +175,100 @@ export function unsubscribeTokenFor(userId: string): string | null {
 }
 
 /**
+ * WHAT an unsubscribe link turns off (Phase 3, 2026-11-03).
+ *   optional   every optional email — the global switch. Every link sent before Phase 3 (no `s` in the URL)
+ *              is this, and keeps doing exactly what it did.
+ *   marketing  product updates, feature announcements and offers only (marketing_email = false). Chat, gift,
+ *              creator and the other optional emails are NOT touched — a marketing email's link must not
+ *              silence someone's messages.
+ * The scope rides in the URL beside the token, unsigned, and that is safe: the token alone already authorises
+ * the widest action (all optional email off) for its own member, so a scope can only pick a NARROWER "off" for
+ * that same member — never another member, never "on". An unknown scope is refused, never guessed.
+ */
+export type UnsubscribeScope = "optional" | "marketing";
+export function parseUnsubscribeScope(raw: unknown): UnsubscribeScope | null {
+  if (raw === null || raw === undefined || raw === "" || raw === "optional") return "optional";
+  return raw === "marketing" ? "marketing" : null;
+}
+
+/**
  * The URL an optional email carries, after making sure its hash is on file. Null = no link can be
  * offered (no key, or the table isn't there yet) — the email still respects the switch.
  */
-export async function unsubscribeUrlFor(userId: string, db: Db = createAdminClient()): Promise<string | null> {
+export async function unsubscribeUrlFor(userId: string, db: Db = createAdminClient(), scope: UnsubscribeScope = "optional"): Promise<string | null> {
   const token = unsubscribeTokenFor(userId);
   if (!token) return null;
   const { error } = await db.from("email_unsubscribe_tokens").upsert({ token_hash: hashToken(token), user_id: userId }, { onConflict: "user_id" });
   if (error) return null;
-  return `${SITE_URL}/api/email/unsubscribe?t=${token}`;
+  // the optional link stays byte-for-byte what it always was
+  return `${SITE_URL}/api/email/unsubscribe?t=${token}${scope === "marketing" ? "&s=marketing" : ""}`;
 }
 
 export type UnsubscribeResult = { ok: true } | { ok: false; reason: "invalid" | "unavailable" };
 
 /**
- * Turn optional email OFF for the token's member. Idempotent (a second call is the same answer).
- * The answer never says whose link it was, and an unknown token gets the same "invalid" as a
- * malformed one — nothing is learned by trying tokens.
+ * Turn email OFF for the token's member — all optional email (the default, every legacy link), or only marketing.
+ * Idempotent (a second call is the same answer). The answer never says whose link it was, and an unknown token —
+ * or an unknown scope — gets the same "invalid" as a malformed one: nothing is learned by trying.
  */
-export async function unsubscribeWithToken(token: unknown, db: Db = createAdminClient()): Promise<UnsubscribeResult> {
-  if (typeof token !== "string" || !TOKEN_RE.test(token)) return { ok: false, reason: "invalid" };
+export async function unsubscribeWithToken(token: unknown, db: Db = createAdminClient(), scope: unknown = "optional"): Promise<UnsubscribeResult> {
+  const what = parseUnsubscribeScope(scope);
+  if (!what || typeof token !== "string" || !TOKEN_RE.test(token)) return { ok: false, reason: "invalid" };
   const { data, error } = await db.from("email_unsubscribe_tokens").select("user_id").eq("token_hash", hashToken(token)).maybeSingle();
   if (error) return { ok: false, reason: PRE_0253(error.message) ? "invalid" : "unavailable" };
   const userId = (data as { user_id?: string } | null)?.user_id;
   if (!userId) return { ok: false, reason: "invalid" };
+  if (what === "marketing") {
+    const m = await setMarketingEmail(userId, false, "unsubscribe_link", db);
+    return m.ok ? { ok: true } : { ok: false, reason: "unavailable" };
+  }
   const w = await db.from("notification_settings").upsert({ user_id: userId, optional_email: false, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
   return w.error ? { ok: false, reason: "unavailable" } : { ok: true };
+}
+
+/**
+ * May this member be sent a MARKETING email right now? Read at send time, like the optional switch.
+ *
+ * Every condition must hold:
+ *   · their answer allows it — an explicit no (false) never does; never answered follows D1 (above)
+ *   · the age check CONFIRMS an adult (D2) — unknown age and known minors are both left out
+ * A database from before 0322 (no column) reads as NOT allowed, and any failed read — of the answer or of
+ * the age check, including a missing age_checks table — sends nothing.
+ */
+export async function marketingEmailAllowed(userId: string, db: Db = createAdminClient(), now = new Date()): Promise<boolean> {
+  const [settings, age] = await Promise.all([
+    db.from("notification_settings").select("marketing_email").eq("user_id", userId).maybeSingle(),
+    db.from("age_checks").select("result, eligible_on").eq("user_id", userId).maybeSingle(),
+  ]);
+  if (settings.error || age.error) return false;
+  if (!marketingAnswerAllows((settings.data as { marketing_email?: unknown } | null)?.marketing_email)) return false;
+  const row = age.data as { result?: unknown; eligible_on?: unknown } | null;
+  return marketingAgeAllows(row ? { result: row.result, eligibleOn: row.eligible_on } : null, now);
+}
+
+/** Record the member's OWN marketing answer (the caller passes the session user), with when and where it was given. */
+export async function setMarketingEmail(userId: string, on: boolean, source: MarketingConsentSource, db: Db = createAdminClient(), now = new Date()): Promise<{ ok: boolean; pending?: boolean }> {
+  const { error } = await db
+    .from("notification_settings")
+    .upsert({ user_id: userId, marketing_email: on, marketing_email_at: now.toISOString(), marketing_email_source: source, updated_at: now.toISOString() }, { onConflict: "user_id" });
+  if (!error) return { ok: true };
+  return /marketing_email|column|schema cache|does not exist/i.test(error.message) ? { ok: false, pending: true } : { ok: false };
+}
+
+/** Where a marketing answer was given — stored for proof of consent (0322 checks it is a short snake_case code). */
+export type MarketingConsentSource = "settings" | "prompt" | "unsubscribe_link" | "admin_request";
+
+/**
+ * The member's marketing answer, for Settings. `answer` null = never answered; `effective` is what the email gate
+ * does with that answer today (D1 — never answered is allowed), so the screen can say exactly what is happening.
+ * `ready` false = 0322 hasn't run.
+ */
+export async function getMarketingEmailSetting(userId: string, db: Db = createAdminClient()): Promise<{ answer: boolean | null; effective: boolean; answeredAt: string | null; ready: boolean }> {
+  const { data, error } = await db.from("notification_settings").select("marketing_email, marketing_email_at").eq("user_id", userId).maybeSingle();
+  if (error) return { answer: null, effective: false, answeredAt: null, ready: false };
+  const row = data as { marketing_email?: boolean | null; marketing_email_at?: string | null } | null;
+  const answer = typeof row?.marketing_email === "boolean" ? row.marketing_email : null;
+  return { answer, effective: marketingAnswerAllows(answer), answeredAt: row?.marketing_email_at ?? null, ready: true };
 }
 
 /** The member's own switch, for Settings. `ready` false = 0253 hasn't run (the switch can't be saved yet). */

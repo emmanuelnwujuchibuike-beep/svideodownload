@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { getOptionalEmailSetting, setOptionalEmail } from "@/lib/email/consent";
+import { getMarketingEmailSetting, getOptionalEmailSetting, setMarketingEmail, setOptionalEmail } from "@/lib/email/consent";
+import { ENGAGEMENT_CATEGORIES } from "@/lib/notifications/campaigns/prefs";
+import { getEngagementPrefs, setEngagementChannel } from "@/lib/notifications/campaigns/settings";
 import { getGiftNotifyPrefs, setGiftNotifyPrefs } from "@/lib/gift/notify-prefs";
 import { getMessageRequestPrefs, setMessageRequestPrefs } from "@/lib/social/message-request";
 import { getMessageEmailSetting, setMessageEmail } from "@/lib/social/message-email";
@@ -23,8 +25,17 @@ export async function GET() {
   // Part 11 (0253): the global optional-email switch rides beside the settings, read on its own so a
   // database without the column still answers everything else unchanged
   // 0262: email me new messages — and whether push is on a device (turning email off needs it)
-  const [settings, optionalEmail, messageEmail, giftNotify, messageRequest] = await Promise.all([getNotificationSettings(user.id), getOptionalEmailSetting(user.id), getMessageEmailSetting(user.id), getGiftNotifyPrefs(user.id), getMessageRequestPrefs(user.id)]);
-  return NextResponse.json({ settings, optionalEmail, messageEmail, giftNotify, messageRequest }, { headers: { "Cache-Control": "private, no-store" } });
+  // 0322 (Phase 3): the per-category channel choices and the marketing answer, read the same way
+  const [settings, optionalEmail, messageEmail, giftNotify, messageRequest, engagement, marketingEmail] = await Promise.all([
+    getNotificationSettings(user.id),
+    getOptionalEmailSetting(user.id),
+    getMessageEmailSetting(user.id),
+    getGiftNotifyPrefs(user.id),
+    getMessageRequestPrefs(user.id),
+    getEngagementPrefs(user.id),
+    getMarketingEmailSetting(user.id),
+  ]);
+  return NextResponse.json({ settings, optionalEmail, messageEmail, giftNotify, messageRequest, engagement, marketingEmail }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 const categoryPrefSchema = z.object({
@@ -61,6 +72,10 @@ const schema = z.object({
   // 0295: the two message-request switches, each on its own
   messageRequestPush: z.boolean().optional(),
   messageRequestEmail: z.boolean().optional(),
+  // 0322 (Phase 3): one channel of one engagement category (lib/notifications/campaigns/settings.ts) — nothing else changes
+  engagementChannel: z.object({ category: z.enum(ENGAGEMENT_CATEGORIES), channel: z.enum(["push", "email"]), on: z.boolean() }).optional(),
+  // 0322 (Phase 3): the member's own marketing-email answer, stored with when and where (source 'settings')
+  marketingEmail: z.boolean().optional(),
 });
 
 /** PATCH /api/notification-settings — update one or more settings (merges into existing category_prefs). */
@@ -95,7 +110,17 @@ export async function PATCH(request: Request) {
     const out = await setNotificationSettings(user.id, { ...defaults, categoryPrefs });
     return out.ok || out.pending ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Couldn't reset." }, { status: 500 });
   }
-  const { optionalEmail, messageEmail, giftPush, giftEmail, messageRequestPush, messageRequestEmail, ...rest } = parsed.data;
+  const { optionalEmail, messageEmail, giftPush, giftEmail, messageRequestPush, messageRequestEmail, engagementChannel, marketingEmail, ...rest } = parsed.data;
+  // Phase 3: the session member's OWN choices — never an id from the request; a failure stops before anything else is written
+  if (engagementChannel) {
+    const r = await setEngagementChannel(user.id, engagementChannel.category, engagementChannel.channel, engagementChannel.on);
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+  }
+  if (marketingEmail !== undefined) {
+    const m = await setMarketingEmail(user.id, marketingEmail, "settings");
+    if (m.pending) return NextResponse.json({ error: "This choice arrives with the next update." }, { status: 503 });
+    if (!m.ok) return NextResponse.json({ error: "Couldn't save." }, { status: 500 });
+  }
   const onlyThese = (n: number) => Object.keys(rest).length === 0 && optionalEmail === undefined && messageEmail === undefined && n === 0;
   if (messageRequestPush !== undefined || messageRequestEmail !== undefined) {
     const r = await setMessageRequestPrefs(user.id, { push: messageRequestPush, email: messageRequestEmail });

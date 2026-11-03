@@ -126,3 +126,78 @@ describe("the settings switch is the SESSION member's own", () => {
     expect(await res.json()).toMatchObject({ optionalEmail: { on: false, ready: true } });
   });
 });
+
+/*
+  Phase 3 (2026-11-03): a product-update (marketing) email's link carries s=marketing and turns off product updates
+  ONLY. Every link without `s` — every email sent before Phase 3 — keeps turning off all optional email.
+*/
+describe("scoped unsubscribe — marketing only, the global switch untouched", () => {
+  const marketingUrl = async (id: string) => (await consent.unsubscribeUrlFor(id, undefined, "marketing"))!;
+  const row = (id: string) => db.tables.notification_settings!.find((r) => r.user_id === id);
+
+  it("the marketing link is the same signed token plus s=marketing; the optional link is unchanged byte for byte", async () => {
+    const legacy = (await consent.unsubscribeUrlFor(A))!;
+    const marketing = await marketingUrl(A);
+    expect(legacy).toMatch(/\/api\/email\/unsubscribe\?t=[A-Za-z0-9_-]{43}$/);
+    expect(marketing).toBe(`${legacy}&s=marketing`);
+  });
+
+  it("🔴 a marketing one-click turns off product updates ONLY — optional (chat, gift, creator) email stays on", async () => {
+    const url = await marketingUrl(A);
+    const res = await post(url, form({ "List-Unsubscribe": "One-Click" }));
+    expect(res.status).toBe(200);
+    expect(row(A)).toMatchObject({ marketing_email: false, marketing_email_source: "unsubscribe_link" });
+    expect(row(A)!.marketing_email_at).toEqual(expect.any(String));
+    expect(await consent.optionalEmailAllowed(A)).toBe(true);
+  });
+
+  it("the page's marketing button: GET keeps the scope (changes nothing), POST lands on the marketing 'done' page", async () => {
+    const url = await marketingUrl(A);
+    const t = new URL(url).searchParams.get("t")!;
+    const get = await route.GET(new Request(url));
+    expect(get.headers.get("location")).toMatch(new RegExp(`/unsubscribe\\?t=${t}&s=marketing$`));
+    expect(row(A)).toBeUndefined();
+    const res = await post(BASE, form({ t, s: "marketing" }));
+    expect(res.headers.get("location")).toMatch(/\/unsubscribe\?state=done_marketing$/);
+    expect(row(A)!.marketing_email).toBe(false);
+    expect(await consent.optionalEmailAllowed(A)).toBe(true);
+  });
+
+  it("a legacy link (no scope) still turns off ALL optional email — and leaves the marketing answer alone", async () => {
+    const t = await tokenFor(A);
+    const res = await post(`${BASE}?t=${t}`, form({ "List-Unsubscribe": "One-Click" }));
+    expect(res.status).toBe(200);
+    expect(await consent.optionalEmailAllowed(A)).toBe(false);
+    expect(row(A)!.marketing_email).toBeUndefined();
+  });
+
+  it("repeated: a second marketing unsubscribe is the same answer and one row", async () => {
+    const url = await marketingUrl(A);
+    for (let i = 0; i < 3; i++) expect((await post(url, form({ "List-Unsubscribe": "One-Click" }))).status).toBe(200);
+    expect(db.tables.notification_settings!.filter((r) => r.user_id === A)).toHaveLength(1);
+    expect(row(A)!.marketing_email).toBe(false);
+  });
+
+  it("an unknown scope is refused, never guessed — on GET and on POST — and changes nothing", async () => {
+    const t = await tokenFor(A);
+    expect((await route.GET(new Request(`${BASE}?t=${t}&s=everything`))).headers.get("location")).toMatch(/\?state=invalid$/);
+    const res = await post(`${BASE}?t=${t}&s=everything`, form({ "List-Unsubscribe": "One-Click" }));
+    expect(res.status).toBe(400);
+    expect(db.tables.notification_settings).toHaveLength(0);
+  });
+
+  it("an invalid or unknown token with the marketing scope: 'invalid', nothing changed, another member untouched", async () => {
+    await marketingUrl(A);
+    const forB = consent.unsubscribeTokenFor(B)!; // well-formed, but never stored
+    for (const t of ["short", forB]) expect((await post(`${BASE}?t=${t}&s=marketing`, form({ "List-Unsubscribe": "One-Click" }))).status).toBe(400);
+    expect(db.tables.notification_settings).toHaveLength(0);
+  });
+
+  it("tokens do not expire (an HMAC of the member, kept as a hash) — an old marketing link still works after a key rotation", async () => {
+    const old = await marketingUrl(A);
+    process.env.EMAIL_UNSUBSCRIBE_SECRET = "a-brand-new-secret-at-least-32-characters-long";
+    expect((await post(old, form({ "List-Unsubscribe": "One-Click" }))).status).toBe(200);
+    expect(row(A)!.marketing_email).toBe(false);
+    delete process.env.EMAIL_UNSUBSCRIBE_SECRET;
+  });
+});

@@ -54,6 +54,12 @@ beforeEach(() => {
     story_views: [],
     profiles: [{ id: ME, handle: "me", display_name: "Me", avatar_url: null }],
     privacy_settings: [],
+    // the two rows getOrCreateConversation's self-healing upsert always writes (mocked above, so seeded here) —
+    // the reply push now reads the author's row for the chat's mute (Phase 3, lib/social/mute-consistency.test.ts)
+    conversation_members: [
+      { conversation_id: "c1", user_id: ME, muted: false, left_at: null },
+      { conversation_id: "c1", user_id: AUTHOR, muted: false, left_at: null },
+    ],
   });
   access("ok");
 });

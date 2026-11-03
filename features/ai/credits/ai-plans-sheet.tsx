@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
 
 import { aiButtonClass } from "@/features/ai/design/ai-button";
+import { WalletPlanButton } from "@/features/plans/wallet-plan-button";
 import { defaultProvider, formatPlanPrice, oncePayLabel, PaymentProviderPicker, usePaymentOptions, type PaymentProvider } from "@/features/ai/wallet/payment-provider-picker";
 import type { CharacterReplaceCreditsView } from "@/lib/ai/character-replace/types";
 import { beginAiPlanCheckout, buyAiPlanWithCredits } from "@/lib/ai/credits/client";
@@ -220,6 +221,19 @@ export function AiPlansSheet({
                       <Wallet className="h-3.5 w-3.5" aria-hidden />
                       {creditsBusy === p.id ? "Paying with credits…" : `Pay with credits · ${p.creditsPrice.toLocaleString("en-US")} credits`}
                     </button>
+                  ) : null}
+                  {/* 0321: one period from the Frenz Coin wallet (US-dollar prices only), renewed from it if the member wants */}
+                  {!isCurrent && !lower ? (
+                    <WalletPlanButton
+                      target="ai_plan"
+                      plan={p.id}
+                      cents={options?.walletPlans?.ai?.[p.id]}
+                      onPaid={() => window.location.reload()}
+                      className={cn(
+                        "flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60",
+                        top ? "bg-white/15 text-white ring-1 ring-inset ring-white/40" : "bg-secondary text-foreground ring-1 ring-inset ring-black/[0.06]",
+                      )}
+                    />
                   ) : null}
                 </article>
               );

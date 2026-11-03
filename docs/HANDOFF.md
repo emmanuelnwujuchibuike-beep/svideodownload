@@ -6,7 +6,7 @@ governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
 ## 0a · 2026-11-03 — global payments: Paystack by country, crypto (USDT / USDC), wallet-paid Exclusive
 
-- **Migrations owed, by hand, in order: 0319 then 0320** (after 0318). Until they run, the crypto and wallet-pay routes
+- **Migrations owed, by hand, in order: 0319, 0320, then 0321** (after 0318). Until they run, the crypto and wallet-pay routes
   answer "arrives with the next update" and nothing else changes.
 - **Paystack only in the admin's Paystack countries** (default NG): Admin → AI Plans → Payment routing → Paystack
   countries. Every checkout passes the edge country to the router. `lib/payments/paystack-countries.test.ts`.
@@ -16,7 +16,9 @@ governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
   "Mark sent" with the transaction hash in Admin → Frenz Coin → Withdrawals.
 - **Exclusive paid from the wallet** (0320): "Pay from wallet" on the subscribe card, auto-renew from the wallet (on by
   default, per subscription in /account/subscriptions), "couldn't renew" push + email once per period.
-- **Not built yet:** AI plans and Pro / Business paid from the wallet (next part); a QR code on the crypto deposit
+- **AI plans and Pro / Business paid from the wallet** (0321): "Pay from wallet" in the AI plans sheet and on /pricing,
+  auto-renew from the wallet, the switch on /account/plan and the AI credits card.
+- **Not built yet:** a QR code on the crypto deposit
   screen; refunds of wallet-paid subscriptions back to the wallet (admin funds the wallet by hand meanwhile).
 - **Owner decisions flagged:** no PIN for wallet subscription payments (as gifts); crypto regulatory position (Nigeria
   SEC rules for virtual-asset services). Full write-up: `docs/PAYMENTS.md` (the last four sections).

@@ -19,6 +19,7 @@ import { sweepAutoWithdrawals } from "@/lib/sub/payout-account";
 import { sweepFanout } from "@/lib/sub/fanout";
 import { sweepSubReminders } from "@/lib/sub/reminders";
 import { sweepCoinSubRenewals } from "@/lib/sub/wallet-pay";
+import { expireWalletPlans, sweepCoinPlanRenewals } from "@/lib/plans/wallet-plans";
 import { reconcilePendingSubPurchases } from "@/lib/sub/server";
 import { sweepPrivacyExpiry } from "@/lib/privacy/center";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -73,7 +74,7 @@ async function run(request: Request) {
     expireCryptoDeposits().catch(() => 0),
   ]);
   // 0218: any payment alert a webhook did not send yet; and the weekly AI prizes once a week has closed
-  const [fundingAlerts, weeklyAwards, payouts, autoWithdrawals, privacyExpiry, subReminders, subFanout, followerMilestones, affiliateCommissions, sitePlanExpiry, flutterwaveRenewals, coinNotifications, giftNotifications, coinSubRenewals] = await Promise.all([
+  const [fundingAlerts, weeklyAwards, payouts, autoWithdrawals, privacyExpiry, subReminders, subFanout, followerMilestones, affiliateCommissions, sitePlanExpiry, flutterwaveRenewals, coinNotifications, giftNotifications, coinSubRenewals, coinPlanRenewals] = await Promise.all([
     flushFundingAlerts().catch((e: unknown) => ({ error: String(e).slice(0, 160) })),
     awardClosedWeek(createAdminClient()).catch((e: unknown) => ({ error: String(e).slice(0, 160) })),
     // Paystack payouts still processing whose webhook never came
@@ -99,8 +100,12 @@ async function run(request: Request) {
     sweepGiftNotifications(50).catch(() => ({ error: "gift notification sweep failed" })),
     // 0320: Exclusive subscriptions set to renew from the Frenz Coin wallet (the last day of access, up to 2 days after)
     sweepCoinSubRenewals({ limit: 30, budgetMs: 20_000 }).catch(() => ({ error: "coin subscription renewal sweep failed" })),
+    // 0321: AI plans and Pro / Business set to renew from the wallet — renewed first, THEN the ended ones closed (below)
+    sweepCoinPlanRenewals({ limit: 30, budgetMs: 20_000 }).catch(() => ({ error: "coin plan renewal sweep failed" })),
   ]);
-  return NextResponse.json({ ...ai, adPayments, subPurchases, walletTopups, aiPlanPurchases, coinDeposits, exclusiveAffiliates, cryptoDepositsExpired, fundingAlerts, weeklyAwards, payouts, autoWithdrawals, privacyExpiry, subReminders, subFanout, followerMilestones, affiliateCommissions, sitePlanExpiry, flutterwaveRenewals, coinNotifications, giftNotifications, coinSubRenewals });
+  // 0321: wallet plans past their end are closed and a site plan's role given back (each re-checked under its lock)
+  const walletPlansExpired = await expireWalletPlans().catch(() => 0);
+  return NextResponse.json({ ...ai, adPayments, subPurchases, walletTopups, aiPlanPurchases, coinDeposits, exclusiveAffiliates, cryptoDepositsExpired, fundingAlerts, weeklyAwards, payouts, autoWithdrawals, privacyExpiry, subReminders, subFanout, followerMilestones, affiliateCommissions, sitePlanExpiry, flutterwaveRenewals, coinNotifications, giftNotifications, coinSubRenewals, coinPlanRenewals, walletPlansExpired });
 }
 
 export const GET = run;

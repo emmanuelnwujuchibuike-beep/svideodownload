@@ -5,6 +5,7 @@ import { ngPlanBilling } from "@/lib/payments/ng-plan-billing";
 import { paymentOptions } from "@/lib/payments/options";
 import { localCurrencyFor } from "@/lib/payments/flutterwave-charge";
 import { paymentCountry, paymentMarket } from "@/lib/payments/router";
+import { walletPlanPrices } from "@/lib/plans/wallet-plans";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,5 +24,7 @@ export async function GET(request: Request) {
   // Nigeria (2026-10-24), and Ghana / Kenya / South Africa in their own currency (2026-10-26): the two plan buttons, each
   // with the amount it charges (display only — the checkout re-decides)
   const ngBilling = localCurrencyFor(market, country) ? await ngPlanBilling(settings.frenzAiPlans, settings.frenzAiCurrency, market, country).catch(() => null) : null;
-  return NextResponse.json({ ...options, ngBilling, market }, { headers: { "cache-control": "private, no-store" } });
+  // 0321: what each plan costs from the Frenz Coin wallet (cents; null = not offered) — global, no provider involved
+  const walletPlans = await walletPlanPrices().catch(() => null);
+  return NextResponse.json({ ...options, ngBilling, market, walletPlans }, { headers: { "cache-control": "private, no-store" } });
 }

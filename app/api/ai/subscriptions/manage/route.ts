@@ -1,3 +1,4 @@
+import { planAutoRenewals, setPlanAutoRenew } from "@/lib/plans/wallet-plans";
 import { NextResponse } from "next/server";
 
 import { cancelFlutterwavePlan } from "@/lib/ai/credits/flutterwave-plans";
@@ -25,6 +26,20 @@ export async function POST(request: Request) {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   const sub = await getAiSubscription(user.id);
+
+  /*
+    0321: a plan paid from the Frenz Coin wallet charges no card. "Cancel" here = stop renewing it from the wallet (the
+    same two-step confirm as Flutterwave); access stays to the end of the period already paid.
+  */
+  if (sub?.provider === "wallet") {
+    if (!sub.active) return NextResponse.json({ error: "No active AI plan to manage." }, { status: 404 });
+    const renewing = (await planAutoRenewals(user.id)).ai_plan;
+    if (!renewing) return NextResponse.json({ cancelled: true, periodEnd: sub.currentPeriodEnd });
+    const body = (await request.json().catch(() => null)) as { action?: unknown } | null;
+    if (body?.action !== "cancel") return NextResponse.json({ confirmCancel: true, periodEnd: sub.currentPeriodEnd });
+    const out = await setPlanAutoRenew(user.id, "ai_plan", false);
+    return out.ok ? NextResponse.json({ cancelled: true, periodEnd: sub.currentPeriodEnd }) : NextResponse.json({ error: out.error }, { status: out.status });
+  }
 
   if (sub?.provider === "flutterwave") {
     if (!sub.active) return NextResponse.json({ error: "No active AI plan to manage." }, { status: 404 });

@@ -713,5 +713,20 @@ have enough balance; if they don't it should send them a fail email. Also works 
   automatic renewal impossible). A refund of a wallet-paid subscription is not returned to the wallet by code yet: an
   admin reverses the SUB as today and credits the coins with Admin → Frenz Coin → Fund a wallet.
 
-**AI plans (Pro / Max) and site plans (Pro / Business) from the wallet — not built yet (next part).** They keep their
-card subscriptions (Paystack / Flutterwave). `coin_autorenewals` already accepts kinds `ai_plan` and `site_plan`.
+**AI plans (Pro / Max) and site plans (Pro / Business) — built (migration 0321, run by hand after 0320).**
+- **Pay** — "Pay from wallet · $X" in the AI plans sheet (beside "Pay with credits") and under the Pro / Business button
+  on /pricing, with "Renew automatically from my wallet" (on by default). The price is the plan's own US-dollar price
+  (`aiPlanShownUsdCents` — only when the AI price list is USD; `displayPriceUsdCents` of /pricing) — a plan whose price
+  isn't plain dollars is simply not offered from the wallet. Prices ride the existing `/api/payments/options` read.
+- **One transaction** (`buy_plan_with_coins`): coin standing, the plan row locked, never beside a card plan that still
+  renews (`card_subscription_active` — cancel it first), never a lower or equal plan while one runs, the SAME wallet plan
+  renewed only in its last 3 days (from its end), an upgrade starts now, AVAILABLE coins only, the 'purchase' ledger row,
+  the plan row (provider `wallet`, one period, `cancel_at_period_end`) and for Pro / Business the member's role.
+- **Access** — a wallet plan counts exactly to its end (`subscriptionIsActive`, `flutterwaveSitePlanCurrent`: no card
+  renewal grace). `expire_wallet_plans` (cron) closes ended ones and gives the role back, under each row's lock.
+- **Renew** — `coin_autorenewals` kinds `ai_plan` / `site_plan` (one switch each). The cron renews the member's CURRENT
+  wallet plan in its last day (or up to 2 days after); "Renewed" / "Couldn't renew" by push + email, the failure once per
+  period. **Manage**: /account/plan ("Paid from your wallet until …" + the switch) and the AI credits card; "Cancel" in the
+  existing manage flows = stop renewing from the wallet (access stays to the end).
+- **Proof** — `supabase/tests/0321_wallet_plans.pglite.mjs` (23 checks; mutants `no-0321`, `beside-card`, `early-renew`,
+  `keep-role` all fail), `lib/plans/wallet-plans.server.test.ts`.

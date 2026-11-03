@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { useUser } from "@/features/auth/use-user";
 import { formatPlanPrice, oncePayLabel, usePaymentOptions } from "@/features/ai/wallet/payment-provider-picker";
+import { WalletPlanButton } from "@/features/plans/wallet-plan-button";
 
 /**
  * Starts a subscription upgrade. Anyone can click it (signed in or not):
@@ -31,6 +32,11 @@ export function UpgradeButton({
   const options = usePaymentOptions(!!user);
   const ng = options?.ngBilling?.[plan];
   const ngButtons = ng && (ng.renew || ng.once || ng.quarter) ? ng : null;
+
+  // the plan is on as soon as the wallet payment answers: the account page shows it
+  const paidFromWallet = () => {
+    window.location.href = "/account?upgraded=1";
+  };
 
   const go = async (provider?: "paystack", billing?: "renew" | "once" | "quarter") => {
     // Anonymous → sign up immediately, then come back to pricing.
@@ -84,6 +90,8 @@ export function UpgradeButton({
             <span className="block text-[11px] font-medium text-muted-foreground">Paid once · bank transfer, USSD or card · doesn&apos;t renew</span>
           </button>
         ) : null}
+        {/* 0321: one month from the Frenz Coin wallet, renewed from it — no card, no checkout page */}
+        <WalletPlanButton target="site_plan" plan={plan} cents={options?.walletPlans?.site?.[plan]} onPaid={paidFromWallet} />
         {error ? <p className="mt-2 text-center text-xs text-red-400">{error}</p> : null}
       </>
     );
@@ -100,6 +108,7 @@ export function UpgradeButton({
           Pay by bank transfer or USSD (NGN)
         </button>
       ) : null}
+      {user ? <WalletPlanButton target="site_plan" plan={plan} cents={options?.walletPlans?.site?.[plan]} onPaid={paidFromWallet} /> : null}
       {error ? <p className="mt-2 text-center text-xs text-red-400">{error}</p> : null}
     </>
   );

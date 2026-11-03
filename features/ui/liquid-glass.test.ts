@@ -27,7 +27,7 @@ function lightweight(src: string): string[] {
   const base = rule(src, ".liquid-glass");
   if (!(blurPx(base) <= 12)) bad.push("base blur over 12px");
   if (!/backdrop-filter:\s*blur\(var\(--lg-blur\)\)\s*saturate\(180%\)\s*brightness\(1\.0\d\)/.test(base)) bad.push("base filter");
-  if (!/border:\s*0\.5px solid/.test(base)) bad.push("0.5px edge");
+  if (!/border:\s*0\.33px solid/.test(base)) bad.push("hairline edge"); // 2026-11-03 owner: the iOS hairline
   if (!/inset 0 1(?:\.5)?px 0 var\(--lg-hi\)/.test(base)) bad.push("specular top edge"); // 1.5 px since 2026-11-03 (iOS 27.2 rim)
   if (!(blurPx(rule(src, ".liquid-glass-sheet")) <= 12)) bad.push(".liquid-glass-sheet blur over 12px");
   // in-flow cards, glass-on-glass and the reel capsule never blur
@@ -56,12 +56,13 @@ describe("the shared liquid glass is lightweight", () => {
     expect(lightweight(css.replace("--lg-blur: 4px;", "--lg-blur: 24px;"))).toContain("base blur over 12px"); // base is 4 px since 2026-11-03
     expect(lightweight(css.replace(".liquid-glass-card,\n  .liquid-glass--flat,\n  .liquid-glass--dark {", ".liquid-glass-x {"))).toContain("card/flat/dark keep a blur");
     expect(lightweight(css.replace(".liquid-glass-pill {\n    --lg-drop", ".liquid-glass-pill {\n    will-change: transform;\n    --lg-drop"))).toContain("will-change outside the lens");
-    expect(lightweight(css.replace("opacity 0.2s ease;\n  }\n  .liquid-glass-lens[data-squish]", "box-shadow 0.2s ease;\n  }\n  .liquid-glass-lens[data-squish]"))).toEqual(expect.arrayContaining(["lens transition", "animates a costly property"]));
+    expect(lightweight(css.replace("opacity 0.2s ease;\n  }\n  /* 2026-11-03 (owner, the reference's press)", "box-shadow 0.2s ease;\n  }\n  /* 2026-11-03 (owner, the reference's press)"))).toEqual(expect.arrayContaining(["lens transition", "animates a costly property"]));
     expect(lightweight(css.replace(LESS_TRANSPARENCY, "@media (prefers-contrast: more) {\n    .liquid-glass {\n      --lg-fill: 1;"))).toContain("reduced-transparency fallback");
   });
-  it("adds no colour beyond white, the neutral dark surfaces and the existing shadow ink", () => {
+  // 2026-11-03 (owner): "all glass should have the thin Gray and crystal edges" — the iOS separator grey, rgb(60 60 67)
+  it("adds no colour beyond white, the neutral dark surfaces, the grey hairline and the existing shadow ink", () => {
     const code = glassBlock(css).replace(/\/\*[\s\S]*?\*\//g, "");
     const colours = new Set((code.match(/rgb\(\d+ \d+ \d+|--lg-rgb: \d+ \d+ \d+/g) ?? []).map((c) => c.replace(/^--lg-rgb: /, "rgb(")));
-    expect([...colours].sort()).toEqual(["rgb(0 0 0", "rgb(14 14 20", "rgb(18 18 22", "rgb(255 255 255", "rgb(28 28 34"]);
+    expect([...colours].sort()).toEqual(["rgb(0 0 0", "rgb(14 14 20", "rgb(18 18 22", "rgb(255 255 255", "rgb(28 28 34", "rgb(60 60 67"]);
   });
 });

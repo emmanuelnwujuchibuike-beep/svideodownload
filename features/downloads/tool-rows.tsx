@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
  */
 export function ToolRows({ className }: { className?: string }) {
   return (
-    // pb-2: room under the floating cards for their glow line (app/globals.css .frenz-tool-glow) before Batch download
+    // pb-2: room under the floating cards for their lift shadow (the nav's glass, app/globals.css .frenz-nav-glass) before Batch download
     <div className={cn("flex gap-3 pb-2", className)}>
       <ToolCard href="/ai" track="ai_clicked" icon={<VideoIcon size={18} />} title="Frenz AI" description="Turn photos and words into videos" />
       <ToolCard href="/wallpapers" track="wallpapers_clicked" icon={<ImageIcon size={18} />} title="Wallpapers" description="Fresh HD looks for your lock screen" />
@@ -39,7 +39,7 @@ function ToolCard({ href, track, icon, title, description }: { href: string; tra
       warmOnIdle
       spinner={false}
       data-track={track}
-      className="frenz-nav-glass frenz-nav-glass--static frenz-tool-glow flex min-w-0 flex-1 flex-col gap-1.5 rounded-[20px] px-3 py-3 text-left text-frenz-ink no-underline transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet"
+      className="frenz-nav-glass frenz-nav-glass--static flex min-w-0 flex-1 flex-col gap-1.5 rounded-[20px] px-3 py-3 text-left text-frenz-ink no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet"
     >
       {/* icon beside the title; on a phone under 360 px (a ~138 px card) the icon sits above it, so "Wallpapers" is never cut */}
       <span className="flex flex-col items-start gap-1.5 min-[360px]:flex-row min-[360px]:items-center min-[360px]:gap-2.5">

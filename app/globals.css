@@ -182,6 +182,10 @@
      backdrop-blur-lg (16px) keeps GPU load low on mobile. */
   .glass {
     @apply border-[0.5px] border-white/60 bg-card/[0.35] backdrop-blur-sm backdrop-saturate-[1.8]; /* 2026-11-03 owner (iOS 27.2): a little blur, 4 px */
+    /* 2026-11-03 owner ("the iOS edge … white glass and Gray edges, very thin"): the iOS hairline — one device pixel of
+       the system separator grey — with the crystal white inside it (the inset light below) */
+    border-width: 0.33px;
+    border-color: rgb(60 60 67 / 0.29);
     /* liquid glass edges (2026-11-01): specular highlights from inset shadows only — nothing animates */
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.85),
@@ -198,6 +202,8 @@
      surfaces (sheets, docks, prestige cards). */
   .glass-strong {
     @apply border-[0.5px] border-white/60 bg-card/[0.32] backdrop-blur-sm backdrop-saturate-[1.8];
+    border-width: 0.33px;
+    border-color: rgb(60 60 67 / 0.29);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.85),
       inset 1px 0 0 rgb(255 255 255 / 0.28),
@@ -1054,14 +1060,18 @@
     background-image: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.04));
     -webkit-backdrop-filter: blur(var(--nav-glass-blur)) saturate(180%) brightness(1.05);
     backdrop-filter: blur(var(--nav-glass-blur)) saturate(180%) brightness(1.05);
-    border: 0.5px solid rgb(255 255 255 / 0.8);
+    /* 2026-11-03 (owner): "all glass should have the thin Gray and crystal edges … the Gray is more thin … the iOS edge
+       has something like white glass and Gray edges, very thin". So iOS's own: ONE hairline (0.33 px = one device pixel
+       on an iPhone) in the system separator grey, and a white crystal line all round just inside it — no second outer
+       ring doubling the edge. The inset highlights and the reflective rim (::after) are the glass's light. */
+    border: 0.33px solid rgb(60 60 67 / 0.29);
     box-shadow:
+      inset 0 0 0 0.5px rgb(255 255 255 / 0.85),
       inset 0 1.5px 0 rgb(255 255 255 / 0.95),
       inset 1px 0 0 rgb(255 255 255 / 0.45),
       inset -1px 0 0 rgb(255 255 255 / 0.45),
       inset 0 -1.5px 0 rgb(255 255 255 / 0.7),
       inset 0 0 12px rgb(255 255 255 / 0.12),
-      0 0 0 0.5px rgb(14 14 20 / 0.12),
       0 8px 24px rgb(14 14 20 / 0.12);
   }
   /* the light below is absolutely placed — every glass surface must be its containing block (some AI toolbars aren't positioned) */
@@ -1109,32 +1119,10 @@
     opacity: 0.12;
   }
 
-  /* Frenz AI + Wallpapers cards (features/downloads/tool-rows.tsx). Owner, 2026-11-02: "a glow line, not as much as
-     before … the buttons float a bit up", then "the glow should be AROUND the button, not bottom alone" and "the
-     colours are too thick — make it lighter", then "remove the stripe … leave only the slight glow". So: a faint
-     blue/violet light around every side and a soft lift shadow so the card floats — no line on the edge. Painted once
-     with the card — box-shadow only, no blur filter, no animation, no request. The glass's own inset edges are
-     repeated so they survive the override. */
-  .frenz-nav-glass.frenz-tool-glow {
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.85),
-      inset 1px 0 0 rgb(255 255 255 / 0.28),
-      inset -1px 0 0 rgb(255 255 255 / 0.28),
-      inset 0 -1px 0 rgb(255 255 255 / 0.4),
-      0 10px 18px -12px rgb(14 14 20 / 0.22),
-      -3px 0 14px -2px hsl(var(--frenz-blue) / 0.16),
-      3px 2px 14px -2px hsl(var(--frenz-violet) / 0.16);
-  }
-  .dark .frenz-nav-glass.frenz-tool-glow {
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.22),
-      inset 1px 0 0 rgb(255 255 255 / 0.07),
-      inset -1px 0 0 rgb(255 255 255 / 0.07),
-      inset 0 -1px 0 rgb(255 255 255 / 0.08),
-      0 10px 18px -12px rgb(0 0 0 / 0.5),
-      -3px 0 14px -2px hsl(var(--frenz-blue) / 0.22),
-      3px 2px 14px -2px hsl(var(--frenz-violet) / 0.22);
-  }
+  /* Frenz AI + Wallpapers cards (features/downloads/tool-rows.tsx). Owner, 2026-11-03: "remove this gradient glow under
+     this two buttons glass card, I want it to float and use same glass with the bottom NAV with thin Gray edges". So no
+     override at all: the cards are .frenz-nav-glass — the nav's edge, crystal light and lift. They stay --static (no
+     backdrop blur): they scroll with the page, and a live blur on a scrolling surface heats the phone (the rule above). */
 
   /* The LENS — one glass drop behind the active tab that springs between tabs (mobile-nav.tsx sets --i, the active
      tab's index, -1 for none). Geometry from the pill: 6 px padding, 2 px gaps, four equal tabs. Press magnifies it;
@@ -1147,8 +1135,13 @@
     z-index: 0;
     width: calc((100% - 18px) / 4);
     border-radius: 9999px;
-    background: rgb(20 20 30 / 0.065);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -1px 0 rgb(0 0 0 / 0.03);
+    /* 2026-11-03 (owner, the "Liquid Glass Nav" reference): at rest a softly pressed-in well — "the active tab should not
+       be as white as it is on the reference", so a pale lavender-grey at about a third of the reference's white */
+    background: linear-gradient(150deg, rgb(226 223 242 / 0.34), rgb(244 243 251 / 0.22) 55%, rgb(255 255 255 / 0.28));
+    box-shadow:
+      inset 2px 2px 5px rgb(70 55 140 / 0.12),
+      inset -2px -2px 5px rgb(255 255 255 / 0.5),
+      inset 0 0 0 0.5px rgb(60 60 67 / 0.12);
     transform: translateX(calc(var(--i, 0) * (100% + 2px)));
     opacity: 1;
     pointer-events: none;
@@ -1183,14 +1176,26 @@
     mask-composite: exclude;
     opacity: 0.9;
   }
+  /* 2026-11-03 (owner): "use this press smooth and soft press swell animation … especially for the bottom NAV clicks" —
+     held, the lens swells (the reference's 1.3 × 1.38) into a clear crystal with a lit rim, on the same spring */
   .frenz-nav-pressing .frenz-nav-lens {
-    transform: translateX(calc(var(--i, 0) * (100% + 2px))) scale(1.14, 1.2);
-    background: rgb(255 255 255 / 0.28);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8), 0 10px 24px rgb(14 14 20 / 0.16);
+    transform: translateX(calc(var(--i, 0) * (100% + 2px))) scale(1.3, 1.38);
+    background:
+      radial-gradient(90% 60% at 50% 115%, rgb(255 255 255 / 0.4), rgb(255 255 255 / 0) 70%),
+      linear-gradient(150deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.18));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      inset 0 0 0 1px rgb(255 255 255 / 0.7),
+      inset 0 -6px 12px -4px rgb(255 255 255 / 0.5),
+      inset 0 6px 10px -6px rgb(90 60 220 / 0.2),
+      0 14px 30px -8px rgb(30 15 80 / 0.3);
+  }
+  .frenz-nav-pressing .frenz-nav-lens::after {
+    opacity: 1;
   }
   .frenz-nav-dragging .frenz-nav-lens {
     opacity: 1;
-    transform: translateX(var(--x, 0px)) scale(1.14, 1.2);
+    transform: translateX(var(--x, 0px)) scale(1.3, 1.38);
     transition: background-color 0.2s ease, box-shadow 0.2s ease;
   }
   .dark .frenz-nav-lens {
@@ -1224,10 +1229,12 @@
   }
   .frenz-orb {
     -webkit-tap-highlight-color: transparent;
-    transition: scale 0.25s cubic-bezier(0.28, 1.4, 0.46, 1);
+    transition: scale 0.45s cubic-bezier(0.34, 1.8, 0.64, 1);
   }
+  /* 2026-11-03 (owner): the reference's press swell on every glass button — this one too */
   .frenz-orb:active {
-    scale: 0.92;
+    scale: 1.12;
+    transition-duration: 0.15s;
   }
   .frenz-orb:focus-visible {
     outline: 2px solid #5b3fe6;
@@ -1530,19 +1537,20 @@
     --lg-rgb: 255 255 255;
     --lg-fill: 0.14;
     --lg-blur: 4px;
-    --lg-edge: rgb(255 255 255 / 0.8);
+    --lg-edge: rgb(60 60 67 / 0.29); /* 2026-11-03 owner: the iOS hairline grey, crystal white inside */
     --lg-hi: rgb(255 255 255 / 0.95);
     --lg-side: rgb(255 255 255 / 0.45);
     --lg-low: rgb(255 255 255 / 0.7);
     --lg-glow: rgb(255 255 255 / 0.12);
-    --lg-line: rgb(14 14 20 / 0.12);
+    --lg-line: transparent; /* the hairline is the edge alone: no second ring doubling it (owner, 2026-11-03) */
     --lg-drop: 0 8px 24px rgb(14 14 20 / 0.12);
     isolation: isolate;
     background-color: rgb(var(--lg-rgb) / var(--lg-fill));
     -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(180%) brightness(1.05);
     backdrop-filter: blur(var(--lg-blur)) saturate(180%) brightness(1.05);
-    border: 0.5px solid var(--lg-edge);
+    border: 0.33px solid var(--lg-edge);
     box-shadow:
+      inset 0 0 0 0.5px var(--lg-hi),
       inset 0 1.5px 0 var(--lg-hi),
       inset 1px 0 0 var(--lg-side),
       inset -1px 0 0 var(--lg-side),
@@ -1646,12 +1654,16 @@
     will-change: transform;
     transition: transform 0.5s cubic-bezier(0.28, 1.4, 0.46, 1), opacity 0.2s ease;
   }
+  /* 2026-11-03 (owner, the reference's press): a tap SWELLS the lens and lets it settle back — soft, not a squish */
   .liquid-glass-lens[data-squish] {
-    animation: liquid-glass-squish 320ms cubic-bezier(0.28, 1.4, 0.46, 1);
+    animation: liquid-glass-squish 560ms cubic-bezier(0.34, 1.56, 0.64, 1);
   }
   @keyframes liquid-glass-squish {
-    35% {
-      scale: 1.15 0.9;
+    30% {
+      scale: 1.3 1.38;
+    }
+    65% {
+      scale: 0.97 0.95;
     }
     to {
       scale: 1 1;
@@ -1670,6 +1682,61 @@
   }
   :where(html[data-a11y-motion="reduce"]) .liquid-glass-lens[data-squish] {
     animation: none;
+  }
+
+  /* THE PRESS SWELL on every glass button (owner, 2026-11-03: "use this press smooth and soft press swell animation in
+     all glass buttons"): the reference's .fab — it grows under the finger (0.15 s) and springs back on release
+     (cubic-bezier(.34,1.8,.64,1), 0.45 s). The independent `scale` property, so it never fights a layout transform; a
+     Tailwind shrink-on-press on the same button is neutralised so the glass swells instead of shrinking. Compositor
+     only — nothing re-lays out, nothing loops. */
+  :is(a, button):is(.liquid-glass, .frenz-nav-glass, .glass, .glass-strong, .ex-glass) {
+    transition-property: scale, transform, opacity, color;
+    transition-duration: 0.45s;
+    transition-timing-function: cubic-bezier(0.34, 1.8, 0.64, 1);
+  }
+  :is(a, button):is(.liquid-glass, .frenz-nav-glass, .glass, .glass-strong, .ex-glass):active {
+    --tw-scale-x: 1;
+    --tw-scale-y: 1;
+    scale: 1.06;
+    transition-duration: 0.15s;
+  }
+  /* a big card swells less, a round glass button as much as the reference's (1.12) */
+  :is(a, button).frenz-nav-glass--static:active {
+    scale: 1.03;
+  }
+  :is(a, button).liquid-glass-circle:active,
+  :is(a, button).frenz-orb:active {
+    scale: 1.12;
+  }
+  /* the bar breathes while it is held, and the active tab grows under the swollen lens */
+  .liquid-glass-bar {
+    transition: scale 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .liquid-glass-bar.frenz-nav-pressing {
+    scale: 1.015;
+  }
+  .liquid-glass-bar > a {
+    transition: scale 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .liquid-glass-bar.frenz-nav-pressing > a[aria-current="page"] {
+    scale: 1.12;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :is(a, button):is(.liquid-glass, .frenz-nav-glass, .glass, .glass-strong, .ex-glass),
+    .liquid-glass-bar,
+    .liquid-glass-bar > a {
+      transition-duration: 0s;
+    }
+    :is(a, button):is(.liquid-glass, .frenz-nav-glass, .glass, .glass-strong, .ex-glass):active,
+    .liquid-glass-bar.frenz-nav-pressing,
+    .liquid-glass-bar.frenz-nav-pressing > a[aria-current="page"] {
+      scale: none;
+    }
+  }
+  :where(html[data-a11y-motion="reduce"]) :is(a, button):is(.liquid-glass, .frenz-nav-glass, .glass, .glass-strong, .ex-glass):active,
+  :where(html[data-a11y-motion="reduce"]) .liquid-glass-bar.frenz-nav-pressing,
+  :where(html[data-a11y-motion="reduce"]) .liquid-glass-bar.frenz-nav-pressing > a[aria-current="page"] {
+    scale: none;
   }
 
   /* the device tiers (the same four as .ai-glass / .frenz-nav-glass above) */
@@ -1790,7 +1857,7 @@
     background-color: rgb(var(--ex-rgb) / var(--ex-fill));
     -webkit-backdrop-filter: blur(var(--ex-blur)) saturate(150%);
     backdrop-filter: blur(var(--ex-blur)) saturate(150%);
-    border: 1px solid rgb(255 255 255 / 0.7);
+    border: 0.33px solid rgb(60 60 67 / 0.29); /* 2026-11-03 owner: the iOS hairline, crystal white inside */
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.85),
       0 1px 2px rgb(15 23 42 / 0.05),

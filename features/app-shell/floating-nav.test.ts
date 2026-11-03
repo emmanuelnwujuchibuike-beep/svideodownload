@@ -86,7 +86,11 @@ describe("the floating glass bottom nav", () => {
     expect(rule).toMatch(/--nav-glass-blur: 4px;/);
     expect(rule).toMatch(/background-image: linear-gradient\(180deg, rgb\(255 255 255 \/ 0\.16\), rgb\(255 255 255 \/ 0\.04\)\);/);
     expect(rule).toMatch(/saturate\(180%\) brightness\(1\.05\)/);
-    expect(rule).toMatch(/border: 0\.5px solid rgb\(255 255 255 \/ 0\.8\);/);
+    // 2026-11-03 (owner): "all glass should have the thin Gray and crystal edges" — a grey hairline outside
+    // … "the Gray is more thin … white glass and Gray edges": one hairline of the iOS separator grey, crystal white inside
+    expect(rule).toMatch(/border: 0\.33px solid rgb\(60 60 67 \/ 0\.29\);/);
+    expect(rule).toMatch(/inset 0 0 0 0\.5px rgb\(255 255 255 \/ 0\.85\),/);
+    expect(rule).not.toMatch(/\n {6}0 0 0 0\.5px/); // no second outer ring doubling the edge
     expect(rule).toMatch(/inset 1px 0 0 rgb\(255 255 255 \/ 0\.45\),\s*inset -1px 0 0 rgb\(255 255 255 \/ 0\.45\)/);
     // the reflective rim (owner: "the edges should glitter like glass … like reflection"): static, never catches a tap
     const rim = css.match(/\.liquid-glass::after,\n {2}\.frenz-nav-glass::after \{[\s\S]*?\n {2}\}/)?.[0] ?? "";
@@ -97,11 +101,19 @@ describe("the floating glass bottom nav", () => {
     const lens = css.match(/\.frenz-nav-lens \{[\s\S]*?\n {2}\}/)?.[0] ?? "";
     expect(lens).toMatch(/transform: translateX\(calc\(var\(--i, 0\) \* \(100% \+ 2px\)\)\);/);
     expect(lens).toMatch(/width: calc\(\(100% - 18px\) \/ 4\);/);
-    expect(css).toMatch(/\.frenz-nav-pressing \.frenz-nav-lens \{[^}]*scale\(1\.14, 1\.2\)/);
-    // 2026-11-01 (liquid glass): the spring press stays exactly as it was (owner: "don't change the spring press") —
-    // nothing overrides the press above; a tap adds one squish on top
+    // 2026-11-03 (owner, the "Liquid Glass Nav" reference): "use this press smooth and soft press swell animation …
+    // especially for the bottom NAV clicks" — held, the lens swells to the reference's 1.3 × 1.38 on the same spring
+    expect(css).toMatch(/\.frenz-nav-pressing \.frenz-nav-lens \{[^}]*scale\(1\.3, 1\.38\)/);
     expect(css).not.toMatch(/\.frenz-nav-pressing[^{]*\.liquid-glass-lens \{/);
-    expect(css).toMatch(/@keyframes liquid-glass-squish \{\s*35% \{\s*scale: 1\.15 0\.9;/);
+    // a tap swells the lens and lets it settle (one CSS keyframe — no JS loop)
+    expect(css).toMatch(/@keyframes liquid-glass-squish \{\s*30% \{\s*scale: 1\.3 1\.38;\s*\}\s*65% \{\s*scale: 0\.97 0\.95;/);
+    // the active tab is a softly pressed-in well, NOT the reference's near-white (owner) — no fill above a third white
+    const rest = css.match(/\.frenz-nav-lens \{[\s\S]*?\n {2}\}/)?.[0] ?? "";
+    const whites = [...rest.matchAll(/rgb\((?:2[2-5]\d) (?:2[2-5]\d) (?:2[2-5]\d) \/ (0\.\d+)\)/g)].map((m) => Number(m[1]));
+    expect(Math.max(...whites.filter((_, i) => i < 3))).toBeLessThanOrEqual(0.34);
+    // every glass button swells under the finger and springs back; reduced motion turns it off
+    expect(css).toMatch(/:is\(a, button\):is\(\.liquid-glass, \.frenz-nav-glass, \.glass, \.glass-strong, \.ex-glass\):active \{[^}]*scale: 1\.06;/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:is\(a, button\):is\([^)]*\),\s*\.liquid-glass-bar,/);
     // immersive (Reels) keeps its dark glass — no white light over video
     expect(css.match(/\.frenz-nav-glass\.frenz-nav-glass--immersive \{[\s\S]*?\}/)?.[0] ?? "").toMatch(/background-image: none;/);
     expect(rule).not.toMatch(/rgb\(16 24 40/);

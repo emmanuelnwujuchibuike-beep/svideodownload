@@ -89,7 +89,7 @@ export function PillButton({ tone = "gradient", className, children, ...rest }: 
 /** The design's bottom action bar — sticky inside the page, above the app's floating nav (never under it). */
 export function ActionBar({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="sticky bottom-[calc(var(--frenz-nav-clearance,4.5rem)+0.5rem)] z-10 mx-0 mt-6 flex flex-col items-center gap-2.5 border-t border-frenz-line bg-frenz-page/90 px-4 pb-4 pt-4 backdrop-blur-xl lg:bottom-4">
+    <div className="sticky bottom-[calc(var(--frenz-nav-clearance,4.5rem)+0.5rem)] z-10 mx-0 mt-6 flex flex-col items-center gap-2.5 border-t border-frenz-line bg-frenz-page/90 px-4 pb-4 pt-4 backdrop-blur-sm lg:bottom-4">
       {children}
       {hint ? <span className="flex items-center gap-1.5 text-center text-xs text-frenz-muted">{hint}</span> : null}
     </div>

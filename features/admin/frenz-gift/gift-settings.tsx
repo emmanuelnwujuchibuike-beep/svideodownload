@@ -182,7 +182,7 @@ export function GiftSettings({ sensitiveFetch }: { sensitiveFetch: SensitiveFetc
         )}
       </Card>
 
-      <div className="sticky bottom-3 z-10 rounded-2xl border border-border bg-card/95 p-3 shadow-card backdrop-blur">
+      <div className="sticky bottom-3 z-10 rounded-2xl border border-border bg-card/95 p-3 shadow-card backdrop-blur-sm">
         {msg ? <div className="mb-3"><Message kind={msg.kind}>{msg.text}</Message></div> : null}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground">{dirty ? (result.ok ? "Unsaved changes" : "Fix the rules before saving") : "No changes"} · saving asks for your password</span>

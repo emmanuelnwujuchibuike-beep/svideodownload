@@ -81,12 +81,18 @@ describe("the floating glass bottom nav", () => {
     // 2026-11-01 (owner, liquid glass brief): the shared liquid recipe — white .22 under 10 px blur (was 12: lighter on
     // the GPU) at 180 % with a slight lift, a 0.5 px white edge, specular edges from inset shadows only
     expect(rule).toMatch(/--nav-glass-rgb: 255 255 255;/);
-    expect(rule).toMatch(/--nav-glass-fill: 0\.22;/);
-    expect(rule).toMatch(/--nav-glass-blur: 10px;/);
+    // 2026-11-03 (owner, iOS 27.2 reference): clearer — a 14 % tint under a LITTLE (4 px) blur, a brighter rim
+    expect(rule).toMatch(/--nav-glass-fill: 0\.14;/);
+    expect(rule).toMatch(/--nav-glass-blur: 4px;/);
     expect(rule).toMatch(/background-image: linear-gradient\(180deg, rgb\(255 255 255 \/ 0\.16\), rgb\(255 255 255 \/ 0\.04\)\);/);
     expect(rule).toMatch(/saturate\(180%\) brightness\(1\.05\)/);
-    expect(rule).toMatch(/border: 0\.5px solid rgb\(255 255 255 \/ 0\.6\);/);
-    expect(rule).toMatch(/inset 1px 0 0 rgb\(255 255 255 \/ 0\.28\),\s*inset -1px 0 0 rgb\(255 255 255 \/ 0\.28\)/);
+    expect(rule).toMatch(/border: 0\.5px solid rgb\(255 255 255 \/ 0\.8\);/);
+    expect(rule).toMatch(/inset 1px 0 0 rgb\(255 255 255 \/ 0\.45\),\s*inset -1px 0 0 rgb\(255 255 255 \/ 0\.45\)/);
+    // the reflective rim (owner: "the edges should glitter like glass … like reflection"): static, never catches a tap
+    const rim = css.match(/\.liquid-glass::after,\n {2}\.frenz-nav-glass::after \{[\s\S]*?\n {2}\}/)?.[0] ?? "";
+    expect(rim).toMatch(/pointer-events: none;/);
+    expect(rim).toMatch(/linear-gradient\(\s*135deg/);
+    expect(rim).not.toMatch(/transition|animation|will-change/);
     // the lens springs between tabs in CSS and magnifies on press
     const lens = css.match(/\.frenz-nav-lens \{[\s\S]*?\n {2}\}/)?.[0] ?? "";
     expect(lens).toMatch(/transform: translateX\(calc\(var\(--i, 0\) \* \(100% \+ 2px\)\)\);/);

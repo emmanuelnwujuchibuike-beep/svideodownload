@@ -2803,11 +2803,11 @@ export function ConversationRoom({
       ) : null}
 
       {sendLocked ? (
-        <div className="flex items-center justify-center gap-1.5 border-t border-border/60 bg-card/70 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-center text-xs font-medium text-muted-foreground backdrop-blur-xl lg:pb-4">
+        <div className="flex items-center justify-center gap-1.5 border-t border-border/60 bg-card/70 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-center text-xs font-medium text-muted-foreground backdrop-blur-sm lg:pb-4">
           <Lock className="h-3.5 w-3.5 shrink-0" /> Only admins can send messages in this group
         </div>
       ) : recordingVoice ? (
-        <div className={cn("border-t border-border/60 bg-card/70 p-3 backdrop-blur-xl lg:pb-3", composerBottomPad)}>
+        <div className={cn("border-t border-border/60 bg-card/70 p-3 backdrop-blur-sm lg:pb-3", composerBottomPad)}>
           <VoiceRecorder
             onRecorded={handleVoiceRecorded}
             onCancel={() => {

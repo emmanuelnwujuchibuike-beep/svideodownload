@@ -95,7 +95,7 @@ export function VerificationFlow({
 function Frame({ title, sub, step, onBack, children, cta }: { title: string; sub: string; step?: number; onBack?: () => void; children: ReactNode; cta?: ReactNode }) {
   return (
     <div className="frenz-ui mx-auto flex min-h-[100dvh] max-w-[520px] flex-col bg-frenz-page text-frenz-ink">
-      <header className="sticky top-0 z-20 border-b border-frenz-line bg-frenz-page/80 px-4 pb-3 pt-[calc(10px+var(--frenz-safe-top))] backdrop-blur-[22px] backdrop-saturate-[1.8]">
+      <header className="sticky top-0 z-20 border-b border-frenz-line bg-frenz-page/80 px-4 pb-3 pt-[calc(10px+var(--frenz-safe-top))] backdrop-blur-sm backdrop-saturate-[1.8]">
         <div className="flex items-center gap-3">
           {onBack ? (
             <button type="button" onClick={onBack} aria-label="Back" className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] active:shadow-none", OUT_SM)}>
@@ -132,7 +132,7 @@ function Frame({ title, sub, step, onBack, children, cta }: { title: string; sub
       </header>
       <main className="flex-1 px-4 pb-[calc(130px+env(safe-area-inset-bottom))] pt-[22px]">{children}</main>
       {cta ? (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-frenz-line bg-frenz-page/80 px-4 pb-[calc(14px+env(safe-area-inset-bottom))] pt-3 backdrop-blur-[22px] backdrop-saturate-[1.8]">
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-frenz-line bg-frenz-page/80 px-4 pb-[calc(14px+env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm backdrop-saturate-[1.8]">
           <div className="mx-auto flex max-w-[488px] items-center gap-3">{cta}</div>
         </div>
       ) : null}

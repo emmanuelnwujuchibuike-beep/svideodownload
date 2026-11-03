@@ -28,7 +28,7 @@ function lightweight(src: string): string[] {
   if (!(blurPx(base) <= 12)) bad.push("base blur over 12px");
   if (!/backdrop-filter:\s*blur\(var\(--lg-blur\)\)\s*saturate\(180%\)\s*brightness\(1\.0\d\)/.test(base)) bad.push("base filter");
   if (!/border:\s*0\.5px solid/.test(base)) bad.push("0.5px edge");
-  if (!/inset 0 1px 0 var\(--lg-hi\)/.test(base)) bad.push("specular top edge");
+  if (!/inset 0 1(?:\.5)?px 0 var\(--lg-hi\)/.test(base)) bad.push("specular top edge"); // 1.5 px since 2026-11-03 (iOS 27.2 rim)
   if (!(blurPx(rule(src, ".liquid-glass-sheet")) <= 12)) bad.push(".liquid-glass-sheet blur over 12px");
   // in-flow cards, glass-on-glass and the reel capsule never blur
   if (!src.includes(".liquid-glass-card,\n  .liquid-glass--flat,\n  .liquid-glass--dark {\n    -webkit-backdrop-filter: none;\n    backdrop-filter: none;")) bad.push("card/flat/dark keep a blur");
@@ -53,7 +53,7 @@ describe("the shared liquid glass is lightweight", () => {
     expect(lightweight(css)).toEqual([]);
   });
   it("teeth: a heavier blur, a blurred card, a second will-change, an animated shadow, a missing fallback each fail", () => {
-    expect(lightweight(css.replace("--lg-blur: 10px;", "--lg-blur: 24px;"))).toContain("base blur over 12px");
+    expect(lightweight(css.replace("--lg-blur: 4px;", "--lg-blur: 24px;"))).toContain("base blur over 12px"); // base is 4 px since 2026-11-03
     expect(lightweight(css.replace(".liquid-glass-card,\n  .liquid-glass--flat,\n  .liquid-glass--dark {", ".liquid-glass-x {"))).toContain("card/flat/dark keep a blur");
     expect(lightweight(css.replace(".liquid-glass-pill {\n    --lg-drop", ".liquid-glass-pill {\n    will-change: transform;\n    --lg-drop"))).toContain("will-change outside the lens");
     expect(lightweight(css.replace("opacity 0.2s ease;\n  }\n  .liquid-glass-lens[data-squish]", "box-shadow 0.2s ease;\n  }\n  .liquid-glass-lens[data-squish]"))).toEqual(expect.arrayContaining(["lens transition", "animates a costly property"]));

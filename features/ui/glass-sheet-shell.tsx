@@ -240,7 +240,7 @@ export function GlassSheetShell({
             animate={{ y: 0 }}
             exit={instant ? { opacity: 0, transition: { duration: 0 } } : { y: "100%" }}
             transition={instant ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 36 }}
-            className="fixed inset-x-0 bottom-0 mx-auto flex w-full max-w-2xl flex-col rounded-t-3xl border-t border-white/10 bg-card/95 shadow-[0_-8px_40px_rgba(0,0,0,0.35)] backdrop-blur-2xl outline-none"
+            className="fixed inset-x-0 bottom-0 mx-auto flex w-full max-w-2xl flex-col rounded-t-3xl border-t border-white/10 bg-card/95 shadow-[0_-8px_40px_rgba(0,0,0,0.35)] backdrop-blur-sm outline-none"
             style={{
               zIndex: panelZ,
               height: `${heightVh}vh`,

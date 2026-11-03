@@ -493,7 +493,7 @@ function PagesTable({ rows }: { rows: PageStat[] }) {
       <div className="max-h-[28rem] overflow-y-auto">
         {Object.entries(groups).map(([group, items]) => (
           <div key={group}>
-            <p className="sticky top-0 z-10 bg-secondary/70 px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground backdrop-blur">
+            <p className="sticky top-0 z-10 bg-secondary/70 px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground backdrop-blur-sm">
               {group}
             </p>
             <ul className="divide-y divide-border/50">

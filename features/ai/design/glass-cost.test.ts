@@ -262,7 +262,7 @@ describe("Part 7 §57 — AI glass fallback hierarchy", () => {
     expect(tierOrderProblems(css.replace(TIER_MARKERS[3][0], "@supports (display: grid)"))).toContain(
       "missing tier: translucent",
     );
-    const wide = css.replace("--ai-glass-blur: 8px;", "--ai-glass-blur: 24px;");
+    const wide = css.replace("--ai-glass-blur: 4px;", "--ai-glass-blur: 24px;"); // 2026-11-03: the base is 4 px now (owner, iOS 27.2)
     expect(aiGlassRadii(wide).some((px) => px > MAX_RADIUS_PX)).toBe(true);
   });
 });

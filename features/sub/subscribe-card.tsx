@@ -2,9 +2,11 @@
 
 import { BadgeCheck, Check, Loader2, Lock, RotateCcw } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { EX_CARD, exPrimary } from "@/features/sub/ui";
+import { WalletPayButton } from "@/features/sub/wallet-pay-button";
 import { usd } from "@/lib/creator/membership/engine";
 import { withXrefParam, xrefFromSearch } from "@/lib/exclusive-affiliate/link";
 import { haptic } from "@/lib/motion/haptics";
@@ -97,6 +99,10 @@ export function CreatorSubscribeCard({
   const choiceLine = chosen ? `${usd(chosen.totalCents)} for ${chosen.periodDays} days` : v.priceLine;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const router = useRouter();
+  // 0320: paid from the Frenz Coin wallet — access is already open, so the page re-reads the membership
+  const walletLabel = `Pay from wallet${choiceLine ? ` · ${choiceLine}` : ""}`;
+  const onWalletPaid = () => router.refresh();
   // Part 4: a synchronous latch — two taps in the same frame (before "busy" re-renders the button) start ONE checkout
   const starting = useRef(false);
   // 0318: an Exclusive affiliate click this visit arrived through (/x/<code> adds ?xref=<click id>). It goes to checkout,
@@ -146,6 +152,7 @@ export function CreatorSubscribeCard({
             Manage subscription
           </Link>
         </div>
+        {v.action === "renew" ? <WalletPayButton creatorId={creatorId} months={chosen?.months} promotionId={chosen ? (chosen.promotion?.id ?? null) : undefined} label={walletLabel} onPaid={onWalletPaid} /> : null}
         {note ? (
           <p role="alert" className="mt-1.5 text-[12.5px] font-medium text-rose-600 dark:text-rose-400">
             {note}
@@ -183,7 +190,7 @@ export function CreatorSubscribeCard({
         </div>
       </div>
       <ul className="mt-3.5 flex flex-col gap-2.5">
-        {["Every post they share with subscribers", "Like and comment on subscriber posts", "One payment — nothing renews automatically"].map((b) => (
+        {["Every post they share with subscribers", "Like and comment on subscriber posts", "Pay once, or renew automatically from your wallet"].map((b) => (
           <li key={b} className="flex items-center gap-2.5 text-[15px] font-semibold">
             <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-frenz-violet/10 text-frenz-violet">
               <Check className="h-3.5 w-3.5" />
@@ -204,12 +211,13 @@ export function CreatorSubscribeCard({
             {busy ? "Opening secure payment…" : `${v.actionLabel}${choiceLine ? ` · ${choiceLine}` : ""}`}
           </button>
         )}
+        {v.action !== "sign_in" ? <WalletPayButton creatorId={creatorId} months={chosen?.months} promotionId={chosen ? (chosen.promotion?.id ?? null) : undefined} label={walletLabel} onPaid={onWalletPaid} /> : null}
         {chosen ? (
           <p className="mt-2 text-center text-xs text-frenz-muted">{chosen.feeCents > 0 ? `${usd(chosen.priceCents)} to ${creatorName} + ${usd(chosen.feeCents)} service fee` : `All of it goes to ${creatorName}`}</p>
         ) : v.feeLine ? (
           <p className="mt-2 text-center text-xs text-frenz-muted">{v.feeLine}</p>
         ) : null}
-        <p className="mt-1 text-center text-xs font-semibold text-frenz-ink">Paid once. Does not renew automatically.</p>
+        <p className="mt-1 text-center text-xs font-semibold text-frenz-ink">A card payment is paid once and doesn&apos;t renew. From your wallet, it can renew automatically.</p>
         <p className="mt-1 text-center text-xs text-frenz-muted">
           {(chosen?.periodDays ?? period) ? `One payment for ${chosen?.periodDays ?? period} days — you renew when you choose. ` : ""}Paid on a secure checkout; unlocks once the payment is confirmed.
         </p>

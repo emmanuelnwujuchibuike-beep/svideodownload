@@ -106,6 +106,8 @@ export interface SubscriptionItem {
   actions: SubActions;
   /** what a renewal costs right now (price + fee), from the creator's live price — null when it can't be bought */
   renewPrice: string | null;
+  /** 0320: "renew from my wallet" is switched on for this creator */
+  autoRenew: boolean;
 }
 
 export async function mySubscriptions(memberId: string, now = Date.now()): Promise<({ ok: true; items: SubscriptionItem[] }) | Fail> {
@@ -116,12 +118,14 @@ export async function mySubscriptions(memberId: string, now = Date.now()): Promi
   const rows = (data ?? []) as Row[];
   if (!rows.length) return { ok: true, items: [] };
   const ids = rows.map((r) => r.creator_id as string);
-  const [cfg, who, blocked, settingsR, purchasesR] = await Promise.all([
+  const [cfg, who, blocked, settingsR, purchasesR, autoRenew] = await Promise.all([
     subConfig(),
     profilesOf(ids),
     blockedWith(memberId, ids),
     db.from("creator_membership_settings").select("creator_id, sub_active, sub_price_cents").in("creator_id", ids),
     db.from("sub_purchases").select("creator_id, status, created_at").eq("subscriber_id", memberId).in("creator_id", ids).order("created_at", { ascending: false }).limit(500),
+    // 0320: which of these renew from the wallet (empty before the migration runs)
+    db.from("coin_autorenewals").select("target").eq("user_id", memberId).eq("kind", "sub").eq("enabled", true).then(({ data }) => new Set(((data ?? []) as Row[]).map((x) => x.target as string)), () => new Set<string>()),
   ]);
   const settings = new Map(((settingsR.data ?? []) as Row[]).map((s) => [s.creator_id as string, s]));
   const lastSettled = new Map<string, string>();
@@ -155,6 +159,7 @@ export async function mySubscriptions(memberId: string, now = Date.now()): Promi
       access: hasAccess(state),
       actions,
       renewPrice: actions.renew ? `${usd(subscriptionCharge(price, cfg.purchaseFeePercent).totalCents)} for ${cfg.periodDays} days` : null,
+      autoRenew: autoRenew.has(cid),
     });
   }
   return { ok: true, items };

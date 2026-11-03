@@ -4,6 +4,7 @@ import { ArrowRight, BadgeCheck, CalendarClock, ChevronRight, Loader2, Receipt, 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { useEntitlements } from "@/features/auth/use-entitlements";
 import { PersonAvatar, SectionHeader } from "@/features/friends/ui";
 import { EX_CARD, EX_SHEET, ExGroup, exPrimary, exQuiet } from "@/features/sub/ui";
 import { haptic } from "@/lib/motion/haptics";
@@ -179,6 +180,7 @@ export function SubscriptionsManager({ initial, initialTx }: { initial: Subscrip
                     </button>
                   ) : null}
                 </div>
+                <AutoRenewSwitch creatorId={it.creator.id} initial={it.autoRenew} show={it.state !== "removed" && it.state !== "refunded" && it.state !== "unavailable"} />
                 {it.access && !it.actions.renew ? (
                   <p className="mt-2 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
                     <CalendarClock className="h-3.5 w-3.5" aria-hidden /> You can renew in the last 3 days of your access.
@@ -188,7 +190,7 @@ export function SubscriptionsManager({ initial, initialTx }: { initial: Subscrip
             ))}
           </ul>
         )}
-        <p className="mt-2.5 px-1 text-[11.5px] text-muted-foreground">Subscriptions never renew automatically and no card is kept on file. You pay again only if you choose to renew.</p>
+        <p className="mt-2.5 px-1 text-[11.5px] text-muted-foreground">No card is kept on file: a card payment never renews by itself. A subscription renews automatically only from your Frenz Coin wallet, and only where you switch that on — you&apos;re told if your wallet can&apos;t cover it.</p>
       </section>
 
       <Payments initial={initialTx} />
@@ -289,5 +291,36 @@ function Payments({ initial }: { initial: TxPage | null }) {
         </button>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * "Renew from my wallet" (0320): the 10-minute sweep renews this subscription from the Frenz Coin wallet in the last day
+ * of access, at the creator's current price; if the wallet can't cover it, the member is told once by push and email.
+ * Shown only while Frenz Coin is on. Saving it moves no money.
+ */
+function AutoRenewSwitch({ creatorId, initial, show }: { creatorId: string; initial: boolean; show: boolean }) {
+  const { frenzCoin, ready } = useEntitlements();
+  const [on, setOn] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (!show || !ready || !frenzCoin) return null;
+  const toggle = async (next: boolean) => {
+    setSaving(true);
+    setErr(null);
+    const res = await fetch("/api/sub/auto-renew", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ creatorId, enabled: next }) }).catch(() => null);
+    setSaving(false);
+    if (res?.ok) return setOn(next);
+    setErr("Couldn't save that. Try again.");
+  };
+  return (
+    <div className="mt-2">
+      <label className="flex items-center gap-2 text-[12.5px] font-semibold">
+        <input type="checkbox" checked={on} disabled={saving} onChange={(e) => void toggle(e.target.checked)} className="h-4 w-4 accent-[hsl(var(--frenz-violet))]" />
+        Renew from my wallet
+        <span className="font-normal text-muted-foreground">{on ? "· renews in the last day of your access" : "· off"}</span>
+      </label>
+      {err ? <p role="alert" className="mt-1 text-[12px] text-rose-600 dark:text-rose-400">{err}</p> : null}
+    </div>
   );
 }

@@ -256,12 +256,17 @@ async function priceChoice(creatorId: string, s: SubSettings, cfg: SubConfig, mo
  * 0277: `months` (1 / 3 / 6 / 12, default 1) and an optional `promotionId` — the browser names an option, the server
  * prices it. Everything stays prepaid: one payment, `periodDays` of access, nothing renews.
  */
-export async function startSubCheckout(input: { subscriberId: string; email: string; creatorId: string; returnPath: string; market?: PaymentMarket; country?: string | null; months?: number; promotionId?: string | null; provider?: unknown }): Promise<Result<{ url: string; reused: boolean }>> {
+/**
+ * Everything a purchase of a SUB must pass before any money is asked for — the same rules for a card checkout and a
+ * Frenz Coin payment (2026-11-03): purchases on, a visible creator who isn't blocked either way and takes subscriptions
+ * at an allowed price, the member not removed and not paid up beyond the renewal window, and the option (duration,
+ * promotion) priced by the SERVER. Returns the priced plan, never a provider.
+ */
+export async function subPurchasePlan(input: { subscriberId: string; creatorId: string; months?: number; promotionId?: string | null }): Promise<Result<{ cfg: SubConfig; creatorHandle: string; settings: SubSettings & { ready: boolean }; choice: SubChoice; charge: ReturnType<typeof subscriptionCharge> }>> {
   const cfg = await subConfig();
   if (!cfg.purchasesEnabled) return fail("Subscriptions are paused right now.", 503, "paused");
   if (!isUuid(input.subscriberId) || !isUuid(input.creatorId)) return fail("Invalid request.", 400, "invalid");
   if (input.subscriberId === input.creatorId) return fail("You don't need to subscribe to yourself.");
-  if (!input.email) return fail("Add an email to your account to pay.", 400);
   const db = createAdminClient();
   const [s, creatorR, blockR, memberR] = await Promise.all([
     getSubSettings(input.creatorId),
@@ -286,6 +291,16 @@ export async function startSubCheckout(input: { subscriberId: string; email: str
   if (!price.ok) return fail("This creator's price is outside what Frenz allows. They need to update it.", 409);
   const choice = await priceChoice(input.creatorId, s, cfg, input.months ?? 1, input.promotionId ?? null);
   if ("error" in choice) return fail(choice.error, choice.status, "option_unavailable");
+  return { ok: true, cfg, creatorHandle: creator.handle as string, settings: s, choice, charge: subscriptionCharge(choice.priceCents, cfg.purchaseFeePercent) };
+}
+
+export async function startSubCheckout(input: { subscriberId: string; email: string; creatorId: string; returnPath: string; market?: PaymentMarket; country?: string | null; months?: number; promotionId?: string | null; provider?: unknown }): Promise<Result<{ url: string; reused: boolean }>> {
+  if (!input.email) return fail("Add an email to your account to pay.", 400);
+  const plan = await subPurchasePlan(input);
+  if (!plan.ok) return plan;
+  const { cfg, choice } = plan;
+  const creator = { handle: plan.creatorHandle };
+  const db = createAdminClient();
 
   // an open checkout for the same pair AND the same option, under 30 minutes old, is reused: one intent, one payment
   const since = new Date(Date.now() - 30 * 60_000).toISOString();
@@ -299,7 +314,7 @@ export async function startSubCheckout(input: { subscriberId: string; email: str
   const held = await resolveHeldPaystackSub(db, input.subscriberId, input.creatorId);
   if (held) return held;
 
-  const charge = subscriptionCharge(choice.priceCents, cfg.purchaseFeePercent);
+  const charge = plan.charge;
   const landing = await getLandingSettings();
   const safeReturn = subReturnPath(input.returnPath, `${profilePath(creator.handle as string)}`);
   const pair = { db, input, charge, cfg, safeReturn, choice };

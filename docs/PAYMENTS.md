@@ -685,3 +685,33 @@ processor is connected: an administrator checks every transaction on the chain's
   fresh password): the hash is checked for the withdrawal's chain and must not already be recorded on another withdrawal;
   `resolve_withdrawal` approves and completes it (the hold settles, the fee is booked, the member is told). Reject is the
   existing route and returns the coins. Tests: `lib/crypto/withdrawals.server.test.ts`.
+
+## Subscriptions paid from the wallet, renewed automatically (2026-11-03, migration 0320)
+
+Owner: "they fund Wallet and subscribe from wallet, but I want renew should be automatically from the wallet if they
+have enough balance; if they don't it should send them a fail email. Also works for exclusive sub too."
+**Run 0320 by hand after 0319.** Frenz Coin must be on.
+
+**Exclusive (SUB) — built.**
+- **Pay** — the subscribe card shows **Pay from wallet · $X** beside the card button (same price + purchase fee as a
+  card, for the chosen duration or promotion), with **Renew automatically from my wallet** (on by default).
+  `POST /api/sub/wallet-pay` → `subPurchasePlan` (the card checkout's own rules, now shared) → `pay_sub_with_coins`: ONE
+  transaction — the member's coin standing, AVAILABLE coins (never on hold), the pair lock, "already paid up beyond the
+  3-day renewal window", `begin_sub_purchase` (provider `wallet`, USD), the coin debit (ledger kind `purchase`), then the
+  existing `settle_sub_purchase` (access, the creator's earning and its hold, the affiliate trigger). A refused settle
+  rolls the debit back: never coins without access.
+- **Renew** — `coin_autorenewals` (kind `sub`, target = creator). The 10-minute cron (`sweepCoinSubRenewals`) renews one
+  month at the creator's CURRENT price in the last day of access, or up to 2 days after it ended; never a membership
+  cancelled at period end. Success: push + email "Renewed". Short wallet (or the creator stopped selling): push + email
+  "Couldn't renew …" with the wallet balance and the price — ONCE per period (`failure_notified_for`, recorded before
+  sending); the sweep keeps trying quietly, so a top-up before the end still renews.
+- **Manage** — /account/subscriptions: a **Renew from my wallet** switch per subscription; the page no longer says
+  subscriptions never renew.
+- **Proof** — `supabase/tests/0320_wallet_subscriptions.pglite.mjs` (22 checks; mutants `no-0320`, `spend-pending`,
+  `no-window`, `keep-on-fail` all fail), `lib/sub/wallet-pay.server.test.ts`.
+- **Owner decisions flagged** — no transaction PIN for paying a subscription from the wallet (as gifts; a PIN would make
+  automatic renewal impossible). A refund of a wallet-paid subscription is not returned to the wallet by code yet: an
+  admin reverses the SUB as today and credits the coins with Admin → Frenz Coin → Fund a wallet.
+
+**AI plans (Pro / Max) and site plans (Pro / Business) from the wallet — not built yet (next part).** They keep their
+card subscriptions (Paystack / Flutterwave). `coin_autorenewals` already accepts kinds `ai_plan` and `site_plan`.

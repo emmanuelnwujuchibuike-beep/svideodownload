@@ -213,3 +213,19 @@ describe("a build that cannot change the deployment does not run", () => {
     }
   });
 });
+
+/*
+  Owner, 2026-11-04: the Vercel dashboard's Ignored Build Step is set to "Don't build anything" (exit 0), and an
+  `ignoreCommand` in vercel.json OVERRIDES it — that is how a CSS push to main started a build the owner had turned
+  off. Builds are controlled from the dashboard only; vercel.json must never carry an ignoreCommand again.
+*/
+describe("vercel.json never overrides the dashboard's Ignored Build Step", () => {
+  const overrides = (json: string) => Object.prototype.hasOwnProperty.call(JSON.parse(json) as object, "ignoreCommand");
+  it("has no ignoreCommand", () => {
+    expect(overrides(readFileSync("vercel.json", "utf8"))).toBe(false);
+  });
+  it("teeth: an ignoreCommand fails", () => {
+    const bad = readFileSync("vercel.json", "utf8").replace('"framework": "nextjs",', '"framework": "nextjs",\n  "ignoreCommand": "bash scripts/vercel-should-build.sh",');
+    expect(overrides(bad)).toBe(true);
+  });
+});

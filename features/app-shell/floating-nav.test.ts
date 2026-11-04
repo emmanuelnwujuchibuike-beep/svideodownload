@@ -108,12 +108,10 @@ describe("the floating glass bottom nav", () => {
     expect(css).not.toMatch(/\.frenz-nav-pressing[^{]*\.liquid-glass-lens \{/);
     // a tap lifts the same capsule, keeps it lifted while it travels, then settles (one CSS keyframe — no JS loop)
     expect(css).toMatch(/@keyframes liquid-glass-squish \{\s*22%,\s*60% \{\s*scale: 1\.3 1\.38;\s*\}\s*to \{/);
-    // 2026-11-04: the active tab at rest is a drop of CLEAR glass (iOS 27's neutral capsule): a faint white tint, no
-    // colour, and the rainbow rim only while the lens swells
+    // the active tab is a softly pressed-in well, NOT the reference's near-white (owner) — no fill above a third white
     const rest = css.match(/\.frenz-nav-lens \{[\s\S]*?\n {2}\}/)?.[0] ?? "";
-    expect(rest).toMatch(/background: rgb\(255 255 255 \/ 0\.22\);/);
-    expect(rest).toMatch(/0 0 0 0\.5px rgb\(16 16 20 \/ 0\.12\);/);
-    expect(css.match(/\.frenz-nav-lens::after \{[\s\S]*?\n {2}\}/)?.[0] ?? "").toMatch(/opacity: 0;/);
+    const whites = [...rest.matchAll(/rgb\((?:2[2-5]\d) (?:2[2-5]\d) (?:2[2-5]\d) \/ (0\.\d+)\)/g)].map((m) => Number(m[1]));
+    expect(Math.max(...whites.filter((_, i) => i < 3))).toBeLessThanOrEqual(0.34);
     // every glass button swells under the finger and springs back; reduced motion turns it off
     expect(css).toMatch(/:is\(a, button\):is\(\.liquid-glass, \.frenz-nav-glass, \.glass, \.glass-strong, \.ex-glass\):active \{[^}]*scale: 1\.06;/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:is\(a, button\):is\([^)]*\),\s*\.liquid-glass-bar,/);

@@ -184,44 +184,44 @@
     @apply border-[0.5px] border-white/60 bg-card/[0.35] backdrop-blur-sm backdrop-saturate-[1.8]; /* 2026-11-03 owner (iOS 27.2): a little blur, 4 px */
     /* 2026-11-03 owner ("the iOS edge … white glass and Gray edges, very thin"): the iOS hairline — one device pixel of
        the system separator grey — with the crystal white inside it (the inset light below) */
-    border-width: 0.33px;
-    border-color: rgb(60 60 67 / 0.29);
-    /* liquid glass edges (2026-11-01): specular highlights from inset shadows only — nothing animates */
+    /* 2026-11-04 (owner): the iOS 27 edges, as .liquid-glass — a 1 px white crystal border, one 0.5 px grey hairline
+       outside it, a specular top line and a faint grey settle at the bottom. Nothing animates. */
+    border-width: 1px;
+    border-color: rgb(255 255 255 / 0.85);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.85),
-      inset 1px 0 0 rgb(255 255 255 / 0.28),
-      inset -1px 0 0 rgb(255 255 255 / 0.28),
-      inset 0 -1px 0 rgb(255 255 255 / 0.4),
-      0 8px 24px rgb(14 14 20 / 0.1);
+      0 0 0 0.5px rgb(16 16 20 / 0.22),
+      inset 0 1.5px 0.5px rgb(255 255 255 / 0.95),
+      inset 0 -1px 1px rgb(16 16 20 / 0.08),
+      inset 0 0 12px rgb(255 255 255 / 0.25),
+      0 10px 28px -10px rgb(16 16 20 / 0.24);
   }
   .dark .glass {
-    @apply border-white/[0.07] bg-white/[0.04];
+    @apply border-white/[0.22] bg-white/[0.04];
   }
 
   /* Premium glass — deeper blur + luminous edge + soft inner light. For hero
      surfaces (sheets, docks, prestige cards). */
   .glass-strong {
     @apply border-[0.5px] border-white/60 bg-card/[0.32] backdrop-blur-sm backdrop-saturate-[1.8];
-    border-width: 0.33px;
-    border-color: rgb(60 60 67 / 0.29);
+    border-width: 1px;
+    border-color: rgb(255 255 255 / 0.85);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.85),
-      inset 1px 0 0 rgb(255 255 255 / 0.28),
-      inset -1px 0 0 rgb(255 255 255 / 0.28),
-      inset 0 -1px 0 rgb(255 255 255 / 0.4),
+      0 0 0 0.5px rgb(16 16 20 / 0.22),
+      inset 0 1.5px 0.5px rgb(255 255 255 / 0.95),
+      inset 0 -1px 1px rgb(16 16 20 / 0.08),
+      inset 0 0 12px rgb(255 255 255 / 0.25),
       0 24px 60px -24px hsl(229 55% 3% / 0.5);
   }
   .dark .glass,
   .dark .glass-strong {
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.22),
-      inset 1px 0 0 rgb(255 255 255 / 0.07),
-      inset -1px 0 0 rgb(255 255 255 / 0.07),
-      inset 0 -1px 0 rgb(255 255 255 / 0.08),
-      0 8px 28px rgb(0 0 0 / 0.4);
+      0 0 0 0.5px rgb(0 0 0 / 0.6),
+      inset 0 1.5px 0.5px rgb(255 255 255 / 0.3),
+      inset 0 0 12px rgb(255 255 255 / 0.05),
+      0 10px 28px -10px rgb(0 0 0 / 0.7);
   }
   .dark .glass-strong {
-    @apply border-white/[0.08] bg-white/[0.045];
+    @apply border-white/[0.22] bg-white/[0.045];
   }
 
   /* Soft brand aura — electric blue → royal purple glow behind key elements. */
@@ -1057,22 +1057,18 @@
     --nav-glass-blur: 4px;
     isolation: isolate;
     background-color: rgb(var(--nav-glass-rgb) / var(--nav-glass-fill));
-    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.04));
-    -webkit-backdrop-filter: blur(var(--nav-glass-blur)) saturate(180%) brightness(1.05);
-    backdrop-filter: blur(var(--nav-glass-blur)) saturate(180%) brightness(1.05);
-    /* 2026-11-03 (owner): "all glass should have the thin Gray and crystal edges … the Gray is more thin … the iOS edge
-       has something like white glass and Gray edges, very thin". So iOS's own: ONE hairline (0.33 px = one device pixel
-       on an iPhone) in the system separator grey, and a white crystal line all round just inside it — no second outer
-       ring doubling the edge. The inset highlights and the reflective rim (::after) are the glass's light. */
-    border: 0.33px solid rgb(60 60 67 / 0.29);
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0));
+    -webkit-backdrop-filter: blur(var(--nav-glass-blur)) saturate(160%);
+    backdrop-filter: blur(var(--nav-glass-blur)) saturate(160%);
+    /* 2026-11-04 (owner): the iOS 27 edges — the SAME recipe as .liquid-glass below (see the note there): a 1 px white
+       crystal border, one 0.5 px grey hairline outside it, a specular top line, a faint grey settle at the bottom. */
+    border: 1px solid rgb(255 255 255 / 0.85);
     box-shadow:
-      inset 0 0 0 0.5px rgb(255 255 255 / 0.85),
-      inset 0 1.5px 0 rgb(255 255 255 / 0.95),
-      inset 1px 0 0 rgb(255 255 255 / 0.45),
-      inset -1px 0 0 rgb(255 255 255 / 0.45),
-      inset 0 -1.5px 0 rgb(255 255 255 / 0.7),
-      inset 0 0 12px rgb(255 255 255 / 0.12),
-      0 8px 24px rgb(14 14 20 / 0.12);
+      0 0 0 0.5px rgb(16 16 20 / 0.22),
+      inset 0 1.5px 0.5px rgb(255 255 255 / 0.95),
+      inset 0 -1px 1px rgb(16 16 20 / 0.08),
+      inset 0 0 12px rgb(255 255 255 / 0.25),
+      0 10px 28px -10px rgb(16 16 20 / 0.28);
   }
   /* the light below is absolutely placed — every glass surface must be its containing block (some AI toolbars aren't positioned) */
   .frenz-nav-glass:not(.fixed, .absolute, .sticky) {
@@ -1090,33 +1086,19 @@
     /* no blur over a plain page, so a touch more tint than the bar keeps it reading as a surface — still clear */
     --nav-glass-fill: 0.42;
   }
-  .frenz-nav-glass::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0.45;
-    background:
-      radial-gradient(120% 90% at 12% -10%, rgb(255 255 255 / 0.45), rgb(255 255 255 / 0) 55%),
-      linear-gradient(180deg, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0) 40%);
-  }
+  /* (2026-11-04: the top-left light (::before) and the reflection ring (::after) are gone — iOS 27's light is the
+     crystal rim and the specular top line; the extra layers clouded the glass.) */
   /* Theme and surface set the COLOUR only, never the fill: these selectors are
      more specific than the tiers below, so a fill here would defeat them. */
   .dark .frenz-nav-glass {
     --nav-glass-rgb: 18 18 22;
-    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0));
-    border-color: rgb(255 255 255 / 0.16);
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0));
+    border-color: rgb(255 255 255 / 0.22);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.22),
-      inset 1px 0 0 rgb(255 255 255 / 0.07),
-      inset -1px 0 0 rgb(255 255 255 / 0.07),
-      inset 0 -1px 0 rgb(255 255 255 / 0.08),
-      0 8px 28px rgb(0 0 0 / 0.4);
-  }
-  .dark .frenz-nav-glass::before {
-    opacity: 0.12;
+      0 0 0 0.5px rgb(0 0 0 / 0.6),
+      inset 0 1.5px 0.5px rgb(255 255 255 / 0.3),
+      inset 0 0 12px rgb(255 255 255 / 0.05),
+      0 10px 28px -10px rgb(0 0 0 / 0.7);
   }
 
   /* Frenz AI + Wallpapers cards (features/downloads/tool-rows.tsx). Owner, 2026-11-03: "remove this gradient glow under
@@ -1135,13 +1117,14 @@
     z-index: 0;
     width: calc((100% - 18px) / 4);
     border-radius: 9999px;
-    /* 2026-11-03 (owner, the "Liquid Glass Nav" reference): at rest a softly pressed-in well — "the active tab should not
-       be as white as it is on the reference", so a pale lavender-grey at about a third of the reference's white */
-    background: linear-gradient(150deg, rgb(226 223 242 / 0.34), rgb(244 243 251 / 0.22) 55%, rgb(255 255 255 / 0.28));
+    /* 2026-11-04 (owner, ConvertEasy's lens as the iOS 27 reference): at rest a drop of CLEAR glass — a faint white
+       tint, a specular top line, a grey settle at the bottom and the same 0.5 px grey hairline as the bar. No lavender
+       well, no colour: iOS's selected-tab capsule is neutral. */
+    background: rgb(255 255 255 / 0.22);
     box-shadow:
-      inset 2px 2px 5px rgb(70 55 140 / 0.12),
-      inset -2px -2px 5px rgb(255 255 255 / 0.5),
-      inset 0 0 0 0.5px rgb(60 60 67 / 0.12);
+      inset 0 1px 1px rgb(255 255 255 / 0.95),
+      inset 0 -1px 1px rgb(16 16 20 / 0.06),
+      0 0 0 0.5px rgb(16 16 20 / 0.12);
     transform: translateX(calc(var(--i, 0) * (100% + 2px)));
     opacity: 1;
     pointer-events: none;
@@ -1174,7 +1157,9 @@
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor;
     mask-composite: exclude;
-    opacity: 0.9;
+    /* 2026-11-04: hidden at rest (iOS 27's resting capsule has no colour); it lights only while the lens swells */
+    opacity: 0;
+    transition: opacity 0.2s ease;
   }
   /* 2026-11-03 (owner): "use this press smooth and soft press swell animation … especially for the bottom NAV clicks" —
      held, the lens swells (the reference's 1.3 × 1.38) into a clear crystal with a lit rim, on the same spring */
@@ -1189,16 +1174,16 @@
       radial-gradient(90% 60% at 50% 115%, rgb(255 255 255 / 0.4), rgb(255 255 255 / 0) 70%),
       linear-gradient(150deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.18));
     box-shadow:
-      0 0 0 0.33px rgb(60 60 67 / 0.29),
-      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      0 0 0 0.5px rgb(16 16 20 / 0.12),
+      inset 0 1px 1px rgb(255 255 255 / 0.95),
       inset 0 0 0 1px rgb(255 255 255 / 0.7),
       inset 0 -6px 12px -4px rgb(255 255 255 / 0.5),
-      inset 0 6px 10px -6px rgb(90 60 220 / 0.2),
-      0 14px 30px -8px rgb(30 15 80 / 0.3);
+      inset 0 -1px 1px rgb(16 16 20 / 0.06),
+      0 14px 30px -8px rgb(16 16 20 / 0.25);
   }
   .frenz-nav-pressing .frenz-nav-lens::after,
   .frenz-nav-lens[data-squish]::after {
-    opacity: 1;
+    opacity: 0.85;
   }
   .frenz-nav-dragging .frenz-nav-lens {
     opacity: 1;
@@ -1206,11 +1191,10 @@
     transition: background-color 0.2s ease, box-shadow 0.2s ease;
   }
   .dark .frenz-nav-lens {
-    background: rgb(255 255 255 / 0.1);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
-  }
-  .dark .frenz-nav-lens::after {
-    opacity: 0.35;
+    background: rgb(255 255 255 / 0.12);
+    box-shadow:
+      inset 0 1px 1px rgb(255 255 255 / 0.28),
+      0 0 0 0.5px rgb(255 255 255 / 0.1);
   }
   .dark .frenz-nav-pressing .frenz-nav-lens,
   .dark .frenz-nav-lens[data-squish] {
@@ -1541,71 +1525,52 @@
      like glass … like reflection"). What's behind shows through, only SOFTENED — a 4 px blur, never the old frosted
      look — under a very light tint. The glass is drawn by its edge: a crisp rim, a thin soft outer line (Safari's grey
      hairline on a white page), and a REFLECTIVE rim (::after below) that catches the light at the corners. */
+  /* 🔴 iOS 27 EDGES (owner, 2026-11-04, ConvertEasy's tab bar as the reference: "the thin Gray edges are more closer with
+     iOS 27.2 … thin white and grey edges"). iOS 27 draws Liquid Glass with a DARKENED hairline round the outside and a
+     brighter specular rim inside it. So, exactly as ConvertEasy's .ce-tabbar: a 1 px bright-white crystal border, ONE
+     0.5 px grey hairline just outside it (a box-shadow ring, so it never shifts layout), a 1.5 px specular line along
+     the top, a faint grey settle along the bottom, a soft inner glow and a lift that sits UNDER the glass (negative
+     spread) rather than a haze all round. The tint is a milky top fading to clear — white .42 at the top to .14. The
+     old 0.33 px separator line and the gradient reflection ring (::after) read as one soft grey outline with no white
+     rim, so both are gone. 4 px blur, saturate 160 % — unchanged cost. */
   .liquid-glass {
     --lg-rgb: 255 255 255;
     --lg-fill: 0.14;
     --lg-blur: 4px;
-    --lg-edge: rgb(60 60 67 / 0.29); /* 2026-11-03 owner: the iOS hairline grey, crystal white inside */
+    --lg-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0)); /* .14 + .28 ≈ .42 at the top */
+    --lg-edge: rgb(255 255 255 / 0.85); /* the crystal rim */
+    --lg-line: rgb(16 16 20 / 0.22); /* the grey hairline outside it */
     --lg-hi: rgb(255 255 255 / 0.95);
-    --lg-side: rgb(255 255 255 / 0.45);
-    --lg-low: rgb(255 255 255 / 0.7);
-    --lg-glow: rgb(255 255 255 / 0.12);
-    --lg-line: transparent; /* the hairline is the edge alone: no second ring doubling it (owner, 2026-11-03) */
-    --lg-drop: 0 8px 24px rgb(14 14 20 / 0.12);
+    --lg-low: rgb(16 16 20 / 0.08);
+    --lg-glow: rgb(255 255 255 / 0.25);
+    --lg-drop: 0 10px 28px -10px rgb(16 16 20 / 0.28);
     isolation: isolate;
     background-color: rgb(var(--lg-rgb) / var(--lg-fill));
-    -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(180%) brightness(1.05);
-    backdrop-filter: blur(var(--lg-blur)) saturate(180%) brightness(1.05);
-    border: 0.33px solid var(--lg-edge);
+    background-image: var(--lg-sheen);
+    -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(160%);
+    backdrop-filter: blur(var(--lg-blur)) saturate(160%);
+    border: 1px solid var(--lg-edge);
     box-shadow:
-      inset 0 0 0 0.5px var(--lg-hi),
-      inset 0 1.5px 0 var(--lg-hi),
-      inset 1px 0 0 var(--lg-side),
-      inset -1px 0 0 var(--lg-side),
-      inset 0 -1.5px 0 var(--lg-low),
-      inset 0 0 12px var(--lg-glow),
       0 0 0 0.5px var(--lg-line),
+      inset 0 1.5px 0.5px var(--lg-hi),
+      inset 0 -1px 1px var(--lg-low),
+      inset 0 0 12px var(--lg-glow),
       var(--lg-drop);
   }
   .liquid-glass:not(.fixed, .absolute, .sticky) {
     position: relative;
   }
-  /* The REFLECTION (owner, 2026-11-03: "the edges round should glitter like glass … like reflection"): a 1 px ring whose
-     light is strongest at the top-left and bottom-right corners and fades along the sides, as on the iOS 27.2 cards.
-     Painted once — static, no animation, no extra layer of blur — and never catches a tap. */
-  .liquid-glass::after,
-  .frenz-nav-glass::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    pointer-events: none;
-    background: linear-gradient(
-      135deg,
-      rgb(255 255 255 / 0.95) 0%,
-      rgb(255 255 255 / 0.35) 22%,
-      rgb(255 255 255 / 0.06) 48%,
-      rgb(255 255 255 / 0.35) 76%,
-      rgb(255 255 255 / 0.9) 100%
-    );
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  }
-  .dark .liquid-glass::after,
-  .dark .frenz-nav-glass::after {
-    opacity: 0.45;
-  }
+  /* (2026-11-04: the gradient reflection ring that lived here as ::after is gone — the 1 px white crystal border is the
+     iOS 27 rim, and a second ring inside it doubled the edge.) */
   .dark .liquid-glass {
-    --lg-fill: 0.08;
+    --lg-fill: 0.04;
+    --lg-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0));
     --lg-edge: rgb(255 255 255 / 0.22);
-    --lg-hi: rgb(255 255 255 / 0.32);
-    --lg-side: rgb(255 255 255 / 0.1);
-    --lg-low: rgb(255 255 255 / 0.16);
-    --lg-glow: rgb(255 255 255 / 0.06);
-    --lg-line: rgb(0 0 0 / 0.3);
-    --lg-drop: 0 8px 28px rgb(0 0 0 / 0.4);
+    --lg-line: rgb(0 0 0 / 0.6);
+    --lg-hi: rgb(255 255 255 / 0.3);
+    --lg-low: transparent;
+    --lg-glow: rgb(255 255 255 / 0.05);
+    --lg-drop: 0 10px 28px -10px rgb(0 0 0 / 0.7);
   }
   .liquid-glass-bar,
   .liquid-glass-pill {
@@ -1647,11 +1612,13 @@
   .dark .liquid-glass--dark {
     --lg-rgb: 18 18 22;
     --lg-fill: 0.55;
-    --lg-edge: rgb(255 255 255 / 0.18);
-    --lg-hi: rgb(255 255 255 / 0.22);
-    --lg-side: rgb(255 255 255 / 0.06);
-    --lg-low: rgb(255 255 255 / 0.06);
-    --lg-drop: 0 8px 28px rgb(0 0 0 / 0.35);
+    --lg-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0));
+    --lg-edge: rgb(255 255 255 / 0.2);
+    --lg-line: rgb(0 0 0 / 0.5);
+    --lg-hi: rgb(255 255 255 / 0.28);
+    --lg-low: transparent;
+    --lg-glow: rgb(255 255 255 / 0.04);
+    --lg-drop: 0 10px 28px -10px rgb(0 0 0 / 0.6);
   }
 
   /* The LENS for a liquid-glass tab bar — one drop behind the active tab. It moves on transform only, on the app's
@@ -1868,17 +1835,20 @@
     background-color: rgb(var(--ex-rgb) / var(--ex-fill));
     -webkit-backdrop-filter: blur(var(--ex-blur)) saturate(150%);
     backdrop-filter: blur(var(--ex-blur)) saturate(150%);
-    border: 0.33px solid rgb(60 60 67 / 0.29); /* 2026-11-03 owner: the iOS hairline, crystal white inside */
+    /* 2026-11-04 owner: the iOS 27 edges (see .liquid-glass) — white crystal border, grey hairline outside it */
+    border: 1px solid rgb(255 255 255 / 0.85);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.85),
-      0 1px 2px rgb(15 23 42 / 0.05),
+      0 0 0 0.5px rgb(16 16 20 / 0.22),
+      inset 0 1.5px 0.5px rgb(255 255 255 / 0.95),
+      inset 0 -1px 1px rgb(16 16 20 / 0.08),
       0 16px 40px -20px rgb(15 23 42 / 0.3);
   }
   .dark .ex-glass {
     --ex-rgb: 20 24 40;
-    border-color: rgb(255 255 255 / 0.1);
+    border-color: rgb(255 255 255 / 0.22);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.07),
+      0 0 0 0.5px rgb(0 0 0 / 0.6),
+      inset 0 1.5px 0.5px rgb(255 255 255 / 0.3),
       0 18px 44px -20px rgb(0 0 0 / 0.75);
   }
 

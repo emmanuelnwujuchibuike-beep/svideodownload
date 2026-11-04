@@ -84,19 +84,20 @@ describe("the floating glass bottom nav", () => {
     // 2026-11-03 (owner, iOS 27.2 reference): clearer — a 14 % tint under a LITTLE (4 px) blur, a brighter rim
     expect(rule).toMatch(/--nav-glass-fill: 0\.14;/);
     expect(rule).toMatch(/--nav-glass-blur: 4px;/);
-    expect(rule).toMatch(/background-image: linear-gradient\(180deg, rgb\(255 255 255 \/ 0\.16\), rgb\(255 255 255 \/ 0\.04\)\);/);
-    expect(rule).toMatch(/saturate\(180%\) brightness\(1\.05\)/);
-    // 2026-11-03 (owner): "all glass should have the thin Gray and crystal edges" — a grey hairline outside
-    // … "the Gray is more thin … white glass and Gray edges": one hairline of the iOS separator grey, crystal white inside
-    expect(rule).toMatch(/border: 0\.33px solid rgb\(60 60 67 \/ 0\.29\);/);
-    expect(rule).toMatch(/inset 0 0 0 0\.5px rgb\(255 255 255 \/ 0\.85\),/);
-    expect(rule).not.toMatch(/\n {6}0 0 0 0\.5px/); // no second outer ring doubling the edge
-    expect(rule).toMatch(/inset 1px 0 0 rgb\(255 255 255 \/ 0\.45\),\s*inset -1px 0 0 rgb\(255 255 255 \/ 0\.45\)/);
-    // the reflective rim (owner: "the edges should glitter like glass … like reflection"): static, never catches a tap
-    const rim = css.match(/\.liquid-glass::after,\n {2}\.frenz-nav-glass::after \{[\s\S]*?\n {2}\}/)?.[0] ?? "";
-    expect(rim).toMatch(/pointer-events: none;/);
-    expect(rim).toMatch(/linear-gradient\(\s*135deg/);
-    expect(rim).not.toMatch(/transition|animation|will-change/);
+    // 2026-11-04 (owner, ConvertEasy's tab bar as the iOS 27 reference): a milky top fading to clear (.14 + .28 ≈ .42)
+    expect(rule).toMatch(/background-image: linear-gradient\(180deg, rgb\(255 255 255 \/ 0\.28\), rgb\(255 255 255 \/ 0\)\);/);
+    expect(rule).toMatch(/saturate\(160%\);/);
+    // "thin white and grey edges": a 1 px white crystal border and ONE 0.5 px grey hairline ring just outside it
+    expect(rule).toMatch(/border: 1px solid rgb\(255 255 255 \/ 0\.85\);/);
+    expect(rule).toMatch(/\n {6}0 0 0 0\.5px rgb\(16 16 20 \/ 0\.22\),/);
+    expect(rule.match(/0 0 0 0\.5px/g)).toHaveLength(1); // one hairline, never a doubled edge
+    expect(rule).toMatch(/inset 0 1\.5px 0\.5px rgb\(255 255 255 \/ 0\.95\),/);
+    expect(rule).toMatch(/inset 0 -1px 1px rgb\(16 16 20 \/ 0\.08\),/);
+    // the lift sits UNDER the glass (negative spread), not a haze all round
+    expect(rule).toMatch(/0 10px 28px -10px rgb\(16 16 20 \/ 0\.28\);/);
+    // no extra light layers clouding the glass: the crystal border IS the rim
+    expect(css).not.toMatch(/\.frenz-nav-glass::(?:before|after) \{/);
+    expect(css).not.toMatch(/\.liquid-glass::after/);
     // the lens springs between tabs in CSS and magnifies on press
     const lens = css.match(/\.frenz-nav-lens \{[\s\S]*?\n {2}\}/)?.[0] ?? "";
     expect(lens).toMatch(/transform: translateX\(calc\(var\(--i, 0\) \* \(100% \+ 2px\)\)\);/);
@@ -107,10 +108,12 @@ describe("the floating glass bottom nav", () => {
     expect(css).not.toMatch(/\.frenz-nav-pressing[^{]*\.liquid-glass-lens \{/);
     // a tap lifts the same capsule, keeps it lifted while it travels, then settles (one CSS keyframe — no JS loop)
     expect(css).toMatch(/@keyframes liquid-glass-squish \{\s*22%,\s*60% \{\s*scale: 1\.3 1\.38;\s*\}\s*to \{/);
-    // the active tab is a softly pressed-in well, NOT the reference's near-white (owner) — no fill above a third white
+    // 2026-11-04: the active tab at rest is a drop of CLEAR glass (iOS 27's neutral capsule): a faint white tint, no
+    // colour, and the rainbow rim only while the lens swells
     const rest = css.match(/\.frenz-nav-lens \{[\s\S]*?\n {2}\}/)?.[0] ?? "";
-    const whites = [...rest.matchAll(/rgb\((?:2[2-5]\d) (?:2[2-5]\d) (?:2[2-5]\d) \/ (0\.\d+)\)/g)].map((m) => Number(m[1]));
-    expect(Math.max(...whites.filter((_, i) => i < 3))).toBeLessThanOrEqual(0.34);
+    expect(rest).toMatch(/background: rgb\(255 255 255 \/ 0\.22\);/);
+    expect(rest).toMatch(/0 0 0 0\.5px rgb\(16 16 20 \/ 0\.12\);/);
+    expect(css.match(/\.frenz-nav-lens::after \{[\s\S]*?\n {2}\}/)?.[0] ?? "").toMatch(/opacity: 0;/);
     // every glass button swells under the finger and springs back; reduced motion turns it off
     expect(css).toMatch(/:is\(a, button\):is\(\.liquid-glass, \.frenz-nav-glass, \.glass, \.glass-strong, \.ex-glass\):active \{[^}]*scale: 1\.06;/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:is\(a, button\):is\([^)]*\),\s*\.liquid-glass-bar,/);
@@ -119,7 +122,8 @@ describe("the floating glass bottom nav", () => {
     expect(rule).not.toMatch(/rgb\(16 24 40/);
     const darkRule = css.match(/\.dark \.frenz-nav-glass \{[\s\S]*?\}/)?.[0] ?? "";
     expect(darkRule).toMatch(/--nav-glass-rgb: 18 18 22;/);
-    expect(darkRule).toMatch(/0 8px 28px rgb\(0 0 0 \/ 0\.4\)/);
+    expect(darkRule).toMatch(/0 0 0 0\.5px rgb\(0 0 0 \/ 0\.6\),/);
+    expect(darkRule).toMatch(/0 10px 28px -10px rgb\(0 0 0 \/ 0\.7\)/);
     expect(css).toMatch(/prefers-reduced-transparency: reduce\), \(prefers-contrast: more\) \{\n {4}\.ai-glass \{[^}]*\}\n {4}\.frenz-nav-glass \{\n {6}--nav-glass-fill: 1;/);
     // the base rule comes BEFORE every tier, so the tiers win by source order
     expect(css.indexOf(".frenz-nav-glass {")).toBeLessThan(css.indexOf('html[data-glass="reduced"]) .frenz-nav-glass'));

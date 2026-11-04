@@ -85,7 +85,41 @@ jobs:
       - name: Pull the production settings and env
         run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
 
+      # Vercel never hands out a SENSITIVE env var's value outside its own builds — `vercel pull` writes the
+      # placeholder "[SENSITIVE]" instead (2026-11-04: NEXT_PUBLIC_SUPABASE_URL arrived as that and next.config's
+      # `new URL()` threw). Each such var is filled from the GitHub Actions secret of the SAME NAME; any still missing
+      # is blanked (server-only secrets are read at runtime on Vercel, where the real values live). A NEXT_PUBLIC_ var
+      # is baked into the browser bundle at build time, so one left blank STOPS the deploy rather than ship a broken app.
+      - name: Fill Vercel's sensitive env vars from GitHub secrets
+        env:
+          GH_SECRETS: ${{ toJSON(secrets) }}
+        run: |
+          node - <<'JS'
+          const fs = require("node:fs");
+          const file = ".vercel/.env.production.local";
+          const secrets = JSON.parse(process.env.GH_SECRETS || "{}");
+          const filled = [], blanked = [], missingPublic = [];
+          const out = fs.readFileSync(file, "utf8").split("\n").map((line) => {
+            const m = /^([A-Z0-9_]+)="?\[SENSITIVE\]"?$/.exec(line.trim());
+            if (!m) return line;
+            const name = m[1];
+            if (secrets[name]) { filled.push(name); return `${name}=${JSON.stringify(secrets[name])}`; }
+            blanked.push(name);
+            if (name.startsWith("NEXT_PUBLIC_")) missingPublic.push(name);
+            return `${name}=""`;
+          });
+          fs.writeFileSync(file, out.join("\n"));
+          console.log("Filled from GitHub secrets:", filled.join(", ") || "none");
+          console.log("Left blank (read at runtime on Vercel):", blanked.join(", ") || "none");
+          if (missingPublic.length) {
+            console.log(`::error::Add these as GitHub Actions secrets (same name, same value as on Vercel): ${missingPublic.join(", ")}`);
+            process.exit(1);
+          }
+          JS
+
       - name: Build on the runner (not on Vercel)
+        env:
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
         run: vercel build --prod --token="$VERCEL_TOKEN"
 
       - name: Deploy the prebuilt output

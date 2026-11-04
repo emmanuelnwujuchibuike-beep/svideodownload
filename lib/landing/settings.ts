@@ -358,7 +358,8 @@ export interface LandingSettings {
 export type AiCleanEngineSetting = "classical" | "propainter";
 
 export const DEFAULT_LANDING: LandingSettings = {
-  serviceNoticeEnabled: true,
+  // owner, 2026-11-04: "remove that warning text from the landing pages" — OFF unless an admin turns it on
+  serviceNoticeEnabled: false,
   reelsPosterUrl: "",
   feedGridImages: [],
   wallpaperCtaImageUrl: "",
@@ -538,7 +539,7 @@ export async function getLandingSettings(): Promise<LandingSettings> {
       .maybeSingle();
     const raw = (data?.value ?? {}) as Partial<LandingSettings>;
     const value: LandingSettings = {
-      serviceNoticeEnabled: raw.serviceNoticeEnabled !== false,
+      serviceNoticeEnabled: raw.serviceNoticeEnabled === true,
       reelsPosterUrl: isAllowedImageUrl(raw.reelsPosterUrl) ? raw.reelsPosterUrl : "",
       feedGridImages: normalizeFeedGridImages(raw.feedGridImages),
       wallpaperCtaImageUrl: isAllowedImageUrl(raw.wallpaperCtaImageUrl) ? raw.wallpaperCtaImageUrl : "",
@@ -739,7 +740,7 @@ export async function setLandingSettings(s: LandingSettingsPatch, audit: { chang
     s[key] === undefined ? current[key] : (s[key] as unknown as LandingSettings[K]);
 
   const value: LandingSettings = {
-    serviceNoticeEnabled: pick("serviceNoticeEnabled") !== false,
+    serviceNoticeEnabled: pick("serviceNoticeEnabled") === true,
     reelsPosterUrl: isAllowedImageUrl(pick("reelsPosterUrl")) ? pick("reelsPosterUrl") : "",
     feedGridImages: normalizeFeedGridImages(pick("feedGridImages")),
     wallpaperCtaImageUrl: isAllowedImageUrl(pick("wallpaperCtaImageUrl"))

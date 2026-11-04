@@ -187,10 +187,9 @@
     /* 2026-11-04 (owner): the iOS 27 edges, as .liquid-glass — a 1 px white crystal border, one 0.5 px grey hairline
        outside it, a specular top line and a faint grey settle at the bottom. Nothing animates. */
     border-width: 1px;
-    border-color: rgb(255 255 255 / 0.85);
+    border-color: rgb(255 255 255 / 0.5);
     box-shadow:
       0 0 0 0.5px rgb(16 16 20 / 0.22),
-      inset 0 1.5px 0.5px rgb(255 255 255 / 0.95),
       inset 0 -1px 1px rgb(16 16 20 / 0.08),
       inset 0 0 12px rgb(255 255 255 / 0.25),
       0 10px 28px -10px rgb(16 16 20 / 0.24);
@@ -204,10 +203,9 @@
   .glass-strong {
     @apply border-[0.5px] border-white/60 bg-card/[0.32] backdrop-blur-sm backdrop-saturate-[1.8];
     border-width: 1px;
-    border-color: rgb(255 255 255 / 0.85);
+    border-color: rgb(255 255 255 / 0.5);
     box-shadow:
       0 0 0 0.5px rgb(16 16 20 / 0.22),
-      inset 0 1.5px 0.5px rgb(255 255 255 / 0.95),
       inset 0 -1px 1px rgb(16 16 20 / 0.08),
       inset 0 0 12px rgb(255 255 255 / 0.25),
       0 24px 60px -24px hsl(229 55% 3% / 0.5);
@@ -216,7 +214,6 @@
   .dark .glass-strong {
     box-shadow:
       0 0 0 0.5px rgb(0 0 0 / 0.6),
-      inset 0 1.5px 0.5px rgb(255 255 255 / 0.3),
       inset 0 0 12px rgb(255 255 255 / 0.05),
       0 10px 28px -10px rgb(0 0 0 / 0.7);
   }
@@ -1062,10 +1059,9 @@
     backdrop-filter: blur(var(--nav-glass-blur)) saturate(160%);
     /* 2026-11-04 (owner): the iOS 27 edges — the SAME recipe as .liquid-glass below (see the note there): a 1 px white
        crystal border, one 0.5 px grey hairline outside it, a specular top line, a faint grey settle at the bottom. */
-    border: 1px solid rgb(255 255 255 / 0.85);
+    border: 1px solid rgb(255 255 255 / 0.5);
     box-shadow:
       0 0 0 0.5px rgb(16 16 20 / 0.22),
-      inset 0 1.5px 0.5px rgb(255 255 255 / 0.95),
       inset 0 -1px 1px rgb(16 16 20 / 0.08),
       inset 0 0 12px rgb(255 255 255 / 0.25),
       0 10px 28px -10px rgb(16 16 20 / 0.28);
@@ -1096,7 +1092,6 @@
     border-color: rgb(255 255 255 / 0.22);
     box-shadow:
       0 0 0 0.5px rgb(0 0 0 / 0.6),
-      inset 0 1.5px 0.5px rgb(255 255 255 / 0.3),
       inset 0 0 12px rgb(255 255 255 / 0.05),
       0 10px 28px -10px rgb(0 0 0 / 0.7);
   }
@@ -1536,9 +1531,9 @@
     --lg-fill: 0.14;
     --lg-blur: 4px;
     --lg-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0)); /* .14 + .28 ≈ .42 at the top */
-    --lg-edge: rgb(255 255 255 / 0.85); /* the crystal rim */
+    --lg-edge: rgb(255 255 255 / 0.5); /* the crystal rim — dimmer at the sides; the top/bottom light is ::after */
     --lg-line: rgb(16 16 20 / 0.22); /* the grey hairline outside it */
-    --lg-hi: rgb(255 255 255 / 0.95);
+    --lg-hi: rgb(255 255 255 / 0.95); /* the top/bottom reflection (::after) */
     --lg-low: rgb(16 16 20 / 0.08);
     --lg-glow: rgb(255 255 255 / 0.25);
     --lg-drop: 0 10px 28px -10px rgb(16 16 20 / 0.28);
@@ -1550,7 +1545,6 @@
     border: 1px solid var(--lg-edge);
     box-shadow:
       0 0 0 0.5px var(--lg-line),
-      inset 0 1.5px 0.5px var(--lg-hi),
       inset 0 -1px 1px var(--lg-low),
       inset 0 0 12px var(--lg-glow),
       var(--lg-drop);
@@ -1617,6 +1611,41 @@
     --lg-low: transparent;
     --lg-glow: rgb(255 255 255 / 0.04);
     --lg-drop: 0 10px 28px -10px rgb(0 0 0 / 0.6);
+  }
+
+  /* 🔴 iOS 27.2 TOP + BOTTOM REFLECTION (owner, 2026-11-04: "doesn't have the white top and bottom reflection as the
+     iOS 27.2 has … the top and bottom white reflection that doesn't extend to the right and left"). iOS lights Liquid
+     Glass along its top and bottom edges only: a bright white line over the rim that fades out before the ends, with a
+     soft glow under the top one; the sides keep the dimmer rim. One static pseudo-element per surface, drawn ON the
+     1 px border (inset -1px): inset lines that follow the curve, faded out toward the left and right by a static
+     horizontal mask. No backdrop-filter, nothing animates. Every glass family shares it. */
+  :is(.liquid-glass, .frenz-nav-glass, .glass, .glass-strong, .ex-glass)::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    pointer-events: none;
+    /* the lines follow the curve (inset shadows) and a horizontal mask fades them out before the left and right */
+    box-shadow:
+      inset 0 2px 0 -0.5px var(--lg-hi, rgb(255 255 255 / 0.95)),
+      inset 0 7px 6px -5px var(--lg-spec-glow, rgb(255 255 255 / 0.45)),
+      inset 0 -1.5px 0 -0.25px var(--lg-hi, rgb(255 255 255 / 0.95));
+    -webkit-mask-image: linear-gradient(90deg, transparent 4%, black 30%, black 70%, transparent 96%);
+    mask-image: linear-gradient(90deg, transparent 4%, black 30%, black 70%, transparent 96%);
+  }
+  :is(.glass, .glass-strong, .ex-glass):not(.fixed, .absolute, .sticky) {
+    position: relative;
+  }
+  .dark :is(.frenz-nav-glass, .glass, .glass-strong, .ex-glass),
+  .frenz-nav-glass--immersive {
+    --lg-hi: rgb(255 255 255 / 0.35);
+  }
+  .dark .liquid-glass::after,
+  .dark :is(.frenz-nav-glass, .glass, .glass-strong, .ex-glass)::after,
+  .liquid-glass--dark::after,
+  .frenz-nav-glass--immersive::after {
+    /* in dark the glow under the top line would haze the glass — the lines alone */
+    --lg-spec-glow: transparent;
   }
 
   /* The LENS for a liquid-glass tab bar — one drop behind the active tab. It moves on transform only, on the app's
@@ -1834,10 +1863,9 @@
     -webkit-backdrop-filter: blur(var(--ex-blur)) saturate(150%);
     backdrop-filter: blur(var(--ex-blur)) saturate(150%);
     /* 2026-11-04 owner: the iOS 27 edges (see .liquid-glass) — white crystal border, grey hairline outside it */
-    border: 1px solid rgb(255 255 255 / 0.85);
+    border: 1px solid rgb(255 255 255 / 0.5);
     box-shadow:
       0 0 0 0.5px rgb(16 16 20 / 0.22),
-      inset 0 1.5px 0.5px rgb(255 255 255 / 0.95),
       inset 0 -1px 1px rgb(16 16 20 / 0.08),
       0 16px 40px -20px rgb(15 23 42 / 0.3);
   }
@@ -1846,7 +1874,6 @@
     border-color: rgb(255 255 255 / 0.22);
     box-shadow:
       0 0 0 0.5px rgb(0 0 0 / 0.6),
-      inset 0 1.5px 0.5px rgb(255 255 255 / 0.3),
       0 18px 44px -20px rgb(0 0 0 / 0.75);
   }
 

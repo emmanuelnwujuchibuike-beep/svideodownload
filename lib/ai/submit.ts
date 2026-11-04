@@ -1,6 +1,6 @@
 import "server-only";
 
-import { AI_CLEAN_CONFIG, aiCleanBriaConfigured, aiCleanGpuConfigured, aiCleanModelFor } from "@/lib/ai/config";
+import { aiCleanBriaConfigured, aiCleanGpuConfigured, aiCleanModelFor } from "@/lib/ai/config";
 import type { AiAudience } from "@/lib/ai/audience";
 import { getAiEntitlement } from "@/lib/ai/entitlement";
 import { submitCharacterReplaceJob } from "@/lib/ai/character-replace/submit";

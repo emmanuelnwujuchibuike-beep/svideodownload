@@ -8,7 +8,6 @@ import {
   MAX_PINNED_METRICS,
   moveWidget,
   STUDIO_METRICS,
-  STUDIO_WIDGETS,
   widgetDef,
   type MetricId,
   type WidgetId,

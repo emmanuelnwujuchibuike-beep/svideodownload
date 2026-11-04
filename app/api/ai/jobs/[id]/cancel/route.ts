@@ -9,7 +9,7 @@ import { providerFor } from "@/lib/ai/providers";
 import { releaseAiUsage } from "@/lib/ai/usage";
 import { releaseJobFunding } from "@/lib/ai/funding";
 import { aiJobCreateLimiter } from "@/lib/rate-limit";
-import { applyAiSubjectCookie, resolveAiSubject } from "@/lib/ai/subject-server";
+import { resolveAiSubject } from "@/lib/ai/subject-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

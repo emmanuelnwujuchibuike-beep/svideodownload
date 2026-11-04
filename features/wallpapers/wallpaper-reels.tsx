@@ -12,7 +12,6 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { loadZoneAd } from "@/features/monetization/ad-cache";
 import { useShowAds } from "@/features/monetization/use-show-ads";
 import { useEntitlements } from "@/features/auth/use-entitlements";
-import { startDownload } from "@/features/downloads/manager";
 import { resolutionBadge, wallpaperCredit, type Wallpaper, type WallpaperComment } from "@/lib/wallpapers";
 import { haptic } from "@/lib/motion/haptics";
 import { playSound } from "@/lib/notifications/sound-fx";
@@ -863,7 +862,7 @@ export function WallpaperReels({
 function RailButton({
   children,
   count,
-  active,
+  active: _active,
   onClick,
   ...rest
 }: {

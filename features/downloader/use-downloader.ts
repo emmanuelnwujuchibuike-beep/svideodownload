@@ -52,7 +52,7 @@ export function useDownloader() {
       }
       setState({ status: "ready", metadata: json.data as VideoMetadata, error: null });
       inflightUrl.current = null;
-    } catch (err) {
+    } catch {
       if (inflightUrl.current === url) inflightUrl.current = null;
       if (controller.signal.aborted) return;
       setState({

@@ -54,7 +54,7 @@ export function TextToAudioWorkspace({
   aiHref,
   libraryHref,
   lipSyncHref,
-  historyHref,
+  historyHref: _historyHref,
   usageHref,
   initialJobId = null,
   initialVoiceId = null,

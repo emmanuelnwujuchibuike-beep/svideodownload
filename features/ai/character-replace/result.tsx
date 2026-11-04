@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowLeft, Bookmark, BookmarkCheck, Check, ChevronDown, Columns2, Download, History, Loader2, Maximize2, Share2, Smartphone, Trash2, Plus, ScanFace } from "lucide-react";
-import Link from "next/link";
 
 import { TapOnceLink } from "@/features/ui/tap-once-link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

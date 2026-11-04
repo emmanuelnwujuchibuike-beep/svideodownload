@@ -1,6 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { isCategory, type Category } from "./categories";
 
 /* Browser-safe constants, types and pure helpers live in ./home-preferences-shared.ts — a client
    component imports them from there, so this module (and its service-role

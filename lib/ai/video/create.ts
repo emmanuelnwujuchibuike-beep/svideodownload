@@ -17,7 +17,7 @@ import { aiFeature, type AiFeatureDef } from "@/lib/ai/jobs";
 import { submitKlingPipeline } from "@/lib/ai/kling/pipelines/submit";
 import { klingCapability, klingPipeline, type KlingPipelineInputs, type KlingRunnableFeature } from "@/lib/ai/kling/pipelines/registry";
 import { klingConfigured } from "@/lib/ai/kling/client";
-import { KLING_TIER_KEYS, quoteKling, type KlingPricingConfig, type KlingQuote } from "@/lib/ai/kling/pricing";
+import { KLING_TIER_KEYS, type KlingPricingConfig, type KlingQuote } from "@/lib/ai/kling/pricing";
 import type { AiSubject } from "@/lib/ai/subject";
 import { subjectOwnerId } from "@/lib/ai/subject";
 import { concurrencyLimitFor, getAiWalletBalanceCents, reserveAiWalletCharge } from "@/lib/ai/wallet/server";

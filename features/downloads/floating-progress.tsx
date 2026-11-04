@@ -42,7 +42,6 @@ import { usePlayerQueue } from "@/features/downloads/player-store";
 import { RewardedAdGate } from "@/features/monetization/rewarded-ad";
 import { RewardConsentSheet } from "@/features/monetization/reward-consent-sheet";
 import { useRewardFlow } from "@/features/monetization/use-reward-flow";
-import type { DownloadRecord } from "@/types";
 import { ReportFailureButton } from "@/features/downloads/report-failure-button";
 import { cn } from "@/lib/utils";
 

@@ -9,7 +9,6 @@ import {
   Image as ImageIcon,
   Loader2,
   Minus,
-  Plus,
   Quote,
   Trash2,
   Type,
@@ -20,7 +19,7 @@ import {
   LayoutTemplate,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { closeStudio, useStudioOpen } from "@/features/create/studio/studio-store";
 import { captureVideoPoster } from "@/lib/media/video-poster";

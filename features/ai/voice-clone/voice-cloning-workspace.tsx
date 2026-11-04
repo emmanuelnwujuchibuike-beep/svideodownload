@@ -14,7 +14,7 @@ import { AiPlansSheet } from "@/features/ai/credits/ai-plans-sheet";
 import { useVoiceCloning } from "@/features/ai/voice-clone/use-voice-cloning";
 import { VoiceLibrary } from "@/features/ai/voice-clone/voice-library";
 import { getAiCredits } from "@/lib/ai/credits/client";
-import { VOICE_CLONE_ACCENTS, VOICE_CLONE_AGES, VOICE_CLONE_GENDERS, VOICE_CLONE_LANGUAGES, type VoiceCloneLabels } from "@/lib/ai/voice-clone/labels";
+import { VOICE_CLONE_ACCENTS, VOICE_CLONE_AGES, VOICE_CLONE_GENDERS, VOICE_CLONE_LANGUAGES } from "@/lib/ai/voice-clone/labels";
 import type { AiPlansPublic } from "@/lib/ai/credits/config";
 import { formatCredits } from "@/lib/ai/credits/units";
 import { isActiveStatus, type AiJobView } from "@/lib/ai/jobs";
@@ -58,7 +58,7 @@ export function VoiceCloningWorkspace({
   aiHref,
   ttaHref,
   lipSyncHref,
-  historyHref,
+  historyHref: _historyHref,
   usageHref,
   initialJobId = null,
   slides,

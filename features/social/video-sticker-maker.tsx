@@ -179,6 +179,9 @@ export function VideoStickerMaker({ onMade, onBack }: { onMade: (s: Made) => voi
               <div
                 role="slider"
                 aria-label="Drag to choose the part of the video"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round((crop.x / Math.max(1, nat.w - crop.size)) * 100) || 0}
                 aria-valuetext={`${Math.round((crop.x / Math.max(1, nat.w - crop.size)) * 100) || 0}% across`}
                 tabIndex={0}
                 onPointerDown={(e) => {

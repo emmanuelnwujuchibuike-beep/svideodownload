@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  ArrowLeft,
-  MoreVertical,
-} from "lucide-react";
 import { StableAvatar } from "@/components/ui/stable-avatar";
-import { VerifiedTick } from "@/components/badges/identity-badges";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 

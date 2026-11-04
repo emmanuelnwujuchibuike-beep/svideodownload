@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { markPlanCheckout, recordPlanAttempt, resolvePlanCheckout } from "@/lib/ai/credits/plan-attempts";
 import { createFlutterwaveCheckout, flutterwaveFailureIsDefinite, readFlutterwavePlan } from "@/lib/flutterwave/client";
-import { FLUTTERWAVE_CHECKOUT_CURRENCY, flutterwaveUsableFor, getFlutterwaveConfig } from "@/lib/flutterwave/config";
+import { flutterwaveUsableFor, getFlutterwaveConfig } from "@/lib/flutterwave/config";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { getUserPlan, planRank } from "@/lib/monetization/plan";
 import { getPricing } from "@/lib/monetization/pricing";

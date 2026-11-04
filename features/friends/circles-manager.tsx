@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 
 import { CircleGlyph } from "@/features/friends/circle-icon";
-import type { FriendProfile } from "@/lib/social/friends";
 import { circleSuggestions, type CircleSuggestion } from "@/lib/social/graph/circle-suggestions";
 import {
   CIRCLE_COLORS,

@@ -6,7 +6,7 @@ import { isWalletFundedFeature, aiFeature, type AiFeature } from "@/lib/ai/jobs"
 import { transitionJob } from "@/lib/ai/job-store";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { notifyAiJobFailed } from "@/lib/ai/notify";
-import { AI_STALL_DEADLINE_MS, stalledForMs, type StallableJob, stallDeadlineMs, type StallOverrides } from "@/lib/ai/stall";
+import { stalledForMs, type StallableJob, stallDeadlineMs, type StallOverrides } from "@/lib/ai/stall";
 import { subjectFromRow } from "@/lib/ai/subject";
 import { releaseJobFunding } from "@/lib/ai/funding";
 

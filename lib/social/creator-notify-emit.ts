@@ -2,7 +2,7 @@ import { publishNotification } from "@/lib/notifications/publish";
 import { pushPerson } from "@/lib/push/identity";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { subscribersFor, type CreatorNotificationChannel } from "./creator-notifications";
+import { subscribersFor } from "./creator-notifications";
 import { profilePath } from "@/lib/social/profile-url";
 
 /**

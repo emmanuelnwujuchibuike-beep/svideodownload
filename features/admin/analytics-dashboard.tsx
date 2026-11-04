@@ -24,10 +24,9 @@ import { type ComponentType, useEffect, useRef, useState } from "react";
 import { haptic } from "@/lib/motion/haptics";
 import { playSound } from "@/lib/notifications/sound-fx";
 import { AD_METRICS, DOWNLOAD_METRICS, TRAFFIC_METRICS } from "@/lib/analytics/metric-catalogue";
-import type { AdZoneStat, AnalyticsSummary, Breakdown, MonitorRow, PageStat, Range, TimeBucket } from "@/lib/analytics/queries";
+import type { AdZoneStat, AnalyticsSummary, Breakdown, MonitorRow, PageStat, TimeBucket } from "@/lib/analytics/queries";
 import { cn, formatCompactNumber } from "@/lib/utils";
 
-import { DownloadLogTable } from "./download-log";
 import { GeoMap } from "./geo-map";
 import { adminJson, useAdminLive } from "./live/use-admin-live";
 import { MetricCard } from "./metric-card";

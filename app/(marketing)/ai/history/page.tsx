@@ -5,7 +5,6 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { AIDownloadOverlay } from "@/features/ai/ai-download-overlay";
 import { FrenzAIHistoryPage } from "@/features/ai/frenz-ai-history-page";
 import { getShowcaseSlides } from "@/lib/ai/showcase/server";
-import { SITE_URL } from "@/lib/site";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════

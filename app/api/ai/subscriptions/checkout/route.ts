@@ -7,7 +7,7 @@ import { getAiSubscription } from "@/lib/ai/credits/subscription";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { markPlanCheckout, newPlanReference, recordPlanAttempt, resolvePlanCheckout } from "@/lib/ai/credits/plan-attempts";
 import { createFlutterwaveCheckout, flutterwaveFailureIsDefinite, readFlutterwavePlan } from "@/lib/flutterwave/client";
-import { FLUTTERWAVE_CHECKOUT_CURRENCY, flutterwaveUsableFor, getFlutterwaveConfig } from "@/lib/flutterwave/config";
+import { flutterwaveUsableFor, getFlutterwaveConfig } from "@/lib/flutterwave/config";
 import { initializeTransaction, isPaystackPlanNotFound, paystackEnabled, paystackRefusedForSure, readPaystackPlan } from "@/lib/paystack/paystack";
 import { openOneOffPlanCheckout } from "@/lib/ai/credits/plan-oneoff";
 import { normalizePaystackCountries, type PaymentMarket } from "@/lib/ai/credits/wallet-config";

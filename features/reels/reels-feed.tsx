@@ -21,7 +21,6 @@ import {
   watchedForRequest,
   watchedReels,
 } from "@/lib/social/reels-session";
-import { cn } from "@/lib/utils";
 
 type Tab = "for_you" | "following" | "ai";
 /** Left-to-right, as the tab row shows them — the slide direction and the swipe order both read this. */
@@ -206,7 +205,7 @@ export function ReelsFeed({
     return [pinned, ...initialItems.slice(0, idx), ...initialItems.slice(idx + 1)];
   });
   const [offset, setOffset] = useState<number | null>(resumingFromCache ? resumeDeck!.offset : initialOffset);
-  const [switching, setSwitching] = useState(false);
+  const [switching] = useState(false);
   /*
     This open's reshuffle token. A ref, not state: changing it must never
     re-render on its own — it only decides what the NEXT request asks for.

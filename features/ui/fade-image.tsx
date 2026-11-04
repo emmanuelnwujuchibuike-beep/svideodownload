@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
  * React hydrated never fires onLoad again, so we also check `complete` on
  * mount — a cached image shows instantly at full opacity.
  */
-export function FadeImage({ className, style, onLoad, ...props }: ImageProps) {
+export function FadeImage({ className, style, onLoad, alt, ...props }: ImageProps) {
   const ref = useRef<HTMLImageElement | null>(null);
   const [ready, setReady] = useState(false);
 
@@ -28,6 +28,7 @@ export function FadeImage({ className, style, onLoad, ...props }: ImageProps) {
   return (
     <Image
       {...props}
+      alt={alt}
       ref={ref}
       onLoad={(e) => {
         setReady(true);

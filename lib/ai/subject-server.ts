@@ -2,18 +2,8 @@ import "server-only";
 
 import { cookies } from "next/headers";
 
-import {
-  AI_SUBJECT_COOKIE,
-  AI_SUBJECT_COOKIE_MAX_AGE,
-  guestSubject,
-  ipCeilingKey,
-  mintGuestToken,
-  readGuestToken,
-  userSubject,
-  type AiSubject,
-} from "@/lib/ai/subject";
+import { AI_SUBJECT_COOKIE, readGuestToken, userSubject, type AiSubject } from "@/lib/ai/subject";
 import type { AiFeature } from "@/lib/ai/jobs";
-import { clientId } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 

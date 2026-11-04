@@ -257,7 +257,7 @@ export function ConversationRoom({
   conversationId,
   viewerId,
   viewerName,
-  viewerHandle = null,
+  viewerHandle: _viewerHandle = null,
   initial,
   initialSyncedAt,
   type = "direct",

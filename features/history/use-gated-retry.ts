@@ -56,7 +56,7 @@ export function useGatedRetry(): {
 } {
   const { showAds } = useShowAds();
   const [ads, setAds] = useState<RewardAd[]>([]);
-  const [pending, setPending] = useState<DownloadRecord | null>(null);
+  const [, setPending] = useState<DownloadRecord | null>(null);
 
   const run = useCallback((record: DownloadRecord) => {
     startDownload({

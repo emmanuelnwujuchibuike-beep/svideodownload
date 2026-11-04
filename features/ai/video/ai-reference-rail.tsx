@@ -1,6 +1,6 @@
 "use client";
 
-import { Clapperboard, ImagePlus, Loader2, Plus, X } from "lucide-react";
+import { Clapperboard, Loader2, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { KLING_OMNI, klingMaxReferenceImages } from "@/lib/ai/kling/features/capabilities";

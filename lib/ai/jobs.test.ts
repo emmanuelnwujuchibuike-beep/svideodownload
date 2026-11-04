@@ -3,7 +3,6 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { AI_VIDEO_MAX_BYTES } from "./media";
 import {
   AI_FEATURES,
   decodeCursor,

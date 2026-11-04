@@ -1,9 +1,9 @@
 "use client";
 
-import { Download, Loader2, Pause, Play } from "lucide-react";
+import { Loader2, Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { audioDownloadHref, getAudioAssetUrl } from "@/lib/ai/text-to-audio/client";
+import { getAudioAssetUrl } from "@/lib/ai/text-to-audio/client";
 import { haptic } from "@/lib/motion/haptics";
 import { cn } from "@/lib/utils";
 

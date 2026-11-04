@@ -88,16 +88,23 @@ describe("the floating glass bottom nav", () => {
     expect(rule).toMatch(/background-image: linear-gradient\(180deg, rgb\(255 255 255 \/ 0\.28\), rgb\(255 255 255 \/ 0\)\);/);
     expect(rule).toMatch(/saturate\(160%\);/);
     // "thin white and grey edges": a 1 px white crystal border and ONE 0.5 px grey hairline ring just outside it
-    expect(rule).toMatch(/border: 1px solid rgb\(255 255 255 \/ 0\.85\);/);
+    // 2026-11-04 (owner, iOS 27.2): the rim is dimmer (.5) so the top + bottom reflection (::after) reads brighter
+    expect(rule).toMatch(/border: 1px solid rgb\(255 255 255 \/ 0\.5\);/);
     expect(rule).toMatch(/\n {6}0 0 0 0\.5px rgb\(16 16 20 \/ 0\.22\),/);
     expect(rule.match(/0 0 0 0\.5px/g)).toHaveLength(1); // one hairline, never a doubled edge
-    expect(rule).toMatch(/inset 0 1\.5px 0\.5px rgb\(255 255 255 \/ 0\.95\),/);
+    // the specular light is no longer a full-wrap inset line (it lit the sides) — it is the shared top/bottom ::after
+    expect(rule).not.toMatch(/inset 0 1\.5px 0\.5px/);
     expect(rule).toMatch(/inset 0 -1px 1px rgb\(16 16 20 \/ 0\.08\),/);
     // the lift sits UNDER the glass (negative spread), not a haze all round
     expect(rule).toMatch(/0 10px 28px -10px rgb\(16 16 20 \/ 0\.28\);/);
     // no extra light layers clouding the glass: the crystal border IS the rim
     expect(css).not.toMatch(/\.frenz-nav-glass::(?:before|after) \{/);
-    expect(css).not.toMatch(/\.liquid-glass::after/);
+    expect(css).not.toMatch(/\.liquid-glass::after \{/); // the old full reflection ring
+    // 2026-11-04 (owner, iOS 27.2): the one light layer is the shared top + bottom reflection, faded before the sides
+    const spec = css.match(/:is\(\.liquid-glass, \.frenz-nav-glass[^)]*\)::after \{[\s\S]*?\n {2}\}/)?.[0] ?? "";
+    expect(spec).toMatch(/inset 0 2px 0 -0\.5px/);
+    expect(spec).toMatch(/inset 0 -1\.5px 0 -0\.25px/);
+    expect(spec).toMatch(/mask-image: linear-gradient\(90deg, transparent 4%/);
     // the lens springs between tabs in CSS and magnifies on press
     const lens = css.match(/\.frenz-nav-lens \{[\s\S]*?\n {2}\}/)?.[0] ?? "";
     expect(lens).toMatch(/transform: translateX\(calc\(var\(--i, 0\) \* \(100% \+ 2px\)\)\);/);

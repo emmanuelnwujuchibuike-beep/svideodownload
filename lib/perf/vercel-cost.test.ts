@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -131,89 +130,6 @@ describe("the admin does not read the world on every page view", () => {
   });
 });
 
-describe("a build that cannot change the deployment does not run", () => {
-  const gate = read("scripts/vercel-should-build.sh");
-
-  it("test-only commits are exempt, because next build does not run vitest", () => {
-    /*
-      🔴 Build CPU Minutes is the LARGEST line on this project's bill, and this
-      gate used to say "Tests are deliberately NOT exempt: they gate the build."
-      They do not gate it — `next build` never runs vitest, and Next does not
-      typecheck test files either. A commit touching only `*.test.ts` produced
-      a byte-identical deployment and paid for a full build to produce it.
-
-      The owner's standing rule names the case exactly: "A build on a commit
-      that cannot change the deployment."
-    */
-    /*
-      Shell comments stripped: this file now RECORDS the old wrong reasoning
-      ("this file used to say \\"Tests are deliberately NOT exempt\\"") so the
-      next person does not reinstate it. Matching raw text would fire on that
-      history and be answered by deleting it.
-    */
-    const gateCode = gate.replace(/^s*#.*$/gm, "");
-    expect(gateCode).toContain("*.test.ts|*.test.tsx|*.test.mjs");
-    expect(gateCode).not.toContain("Tests are deliberately NOT exempt");
-  });
-
-  it("🔴 it still fails TOWARD building — a wrongly skipped build is worse", () => {
-    // every uncertain path must exit 1 (build), never 0 (skip)
-    // 2026-10-23: no previous deployment known, or it is not in the clone → build
-    expect(gate).toContain("No previous deployment commit given — building.");
-    expect(gate).toContain("is not in this clone — building.");
-    expect(gate).toContain("Could not read the diff — building to be safe.");
-    expect(gate).toContain("Empty diff — building to be safe.");
-  });
-
-  it("🔴 it compares with the LAST DEPLOYED commit, never only the push's last commit (2026-10-23)", () => {
-    // a 13-commit push whose last commit was test-only was skipped whole, and 12 code commits never shipped
-    expect(gate).toContain('git diff --name-only "$base" HEAD');
-    expect(gate).toContain("VERCEL_GIT_PREVIOUS_SHA");
-    expect(gate).not.toMatch(/git diff --name-only HEAD\^ HEAD/);
-  });
-
-  describe("🔴 only main ever builds (owner, 2026-10-30: pushing a branch AND main paid for two builds)", () => {
-    // run the REAL script — the branch rule decides before any git command, so no repository state is involved
-    const hasBash = spawnSync("bash", ["--version"]).status === 0;
-    const runGate = (env: Record<string, string>) => {
-      const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("VERCEL_")));
-      // ProcessEnv is typed with a required NODE_ENV (Next's augmentation); the filtered copy is still a process env
-      return spawnSync("bash", ["scripts/vercel-should-build.sh"], { env: { ...clean, ...env } as NodeJS.ProcessEnv, encoding: "utf8" });
-    };
-
-    it.skipIf(!hasBash)("a branch that is not main is skipped (exit 0)", () => {
-      for (const ref of ["ui-redesign", "feat/history-grid-ads", "mainline"]) {
-        const r = runGate({ VERCEL_GIT_COMMIT_REF: ref, VERCEL_GIT_PREVIOUS_SHA: "" });
-        expect(r.status, `${ref}: ${r.stdout}`).toBe(0);
-        expect(r.stdout).toContain("only main builds");
-      }
-    });
-
-    it.skipIf(!hasBash)("teeth: main is NOT skipped by the branch rule — it reaches the normal rules (here: no previous deployment → build)", () => {
-      const r = runGate({ VERCEL_GIT_COMMIT_REF: "main", VERCEL_GIT_PREVIOUS_SHA: "" });
-      expect(r.status, r.stdout).toBe(1);
-      expect(r.stdout).toContain("No previous deployment commit given — building.");
-    });
-
-    it.skipIf(!hasBash)("an UNKNOWN branch (a manual redeploy) is not skipped — it fails toward building", () => {
-      const r = runGate({ VERCEL_GIT_PREVIOUS_SHA: "" });
-      expect(r.status, r.stdout).toBe(1);
-    });
-  });
-
-  it("source, assets, scripts and migrations still build", () => {
-    /*
-      Teeth for the exemption: it must stay a short, closed list. Widening it
-      to something the deployment DOES serve would silently stop shipping real
-      changes, which is far worse than an unnecessary build.
-    */
-    const clause = gate.slice(gate.indexOf("case \"$file\" in"), gate.indexOf("esac"));
-    for (const shippable of ["public/", "supabase/", "scripts/", "lib/", "app/"]) {
-      expect(clause, `${shippable} must not be exempt`).not.toContain(`${shippable}*)`);
-    }
-  });
-});
-
 /*
   Owner, 2026-11-04: the Vercel dashboard's Ignored Build Step is set to "Don't build anything" (exit 0), and an
   `ignoreCommand` in vercel.json OVERRIDES it — that is how a CSS push to main started a build the owner had turned
@@ -225,7 +141,7 @@ describe("vercel.json never overrides the dashboard's Ignored Build Step", () =>
     expect(overrides(readFileSync("vercel.json", "utf8"))).toBe(false);
   });
   it("teeth: an ignoreCommand fails", () => {
-    const bad = readFileSync("vercel.json", "utf8").replace('"framework": "nextjs",', '"framework": "nextjs",\n  "ignoreCommand": "bash scripts/vercel-should-build.sh",');
+    const bad = readFileSync("vercel.json", "utf8").replace('"framework": "nextjs",', '"framework": "nextjs",\n  "ignoreCommand": "exit 1",');
     expect(overrides(bad)).toBe(true);
   });
 });

@@ -21,7 +21,27 @@ function safe(navSrc: string, dragSrc: string): boolean {
   );
 }
 
+// Owner's screen recording, 2026-11-03: tap and hold are the same capsule, at the tab under the finger, and it grows.
+function likeTheRecording(dragSrc: string, css: string): boolean {
+  return (
+    /const t = nearest\(e\.clientX\);\s*if \(t\) nav\.style\.setProperty\("--x"/.test(dragSrc) &&
+    /markUnder\(nearest\(e\.clientX\)\);/.test(dragSrc) &&
+    /\.frenz-nav-pressing \.frenz-nav-lens \{\s*transform: translateX\(var\(--x,/.test(css) &&
+    /\.frenz-nav-pressing \.frenz-nav-lens,\s*\.frenz-nav-lens\[data-squish\] \{/.test(css) &&
+    /\.liquid-glass-bar\.frenz-nav-pressing > a\[data-under\] \{\s*scale: 1\.15;/.test(css) &&
+    /\.liquid-glass-bar \.frenz-press-icon:active,\s*\.liquid-glass-circle \.frenz-press-icon:active \{\s*transform: none;/.test(css)
+  );
+}
+const css = readFileSync("app/globals.css", "utf8");
+
 describe("the glass nav's press & drag", () => {
+  it("behaves like the owner's recording: same capsule on tap and hold, at the finger, icon growing", () => {
+    expect(likeTheRecording(drag, css)).toBe(true);
+    expect(likeTheRecording(drag.replace("markUnder(nearest(e.clientX));", ""), css)).toBe(false);
+    expect(likeTheRecording(drag, css.replace("transform: translateX(var(--x, calc(var(--i, 0) * (100% + 2px)))) scale(1.3, 1.38);", "transform: translateX(calc(var(--i, 0) * (100% + 2px))) scale(1.3, 1.38);"))).toBe(false);
+    expect(likeTheRecording(drag, css.replace(".liquid-glass-bar .frenz-press-icon:active,", ".x-off,"))).toBe(false);
+  });
+
   it("never weighs on a cold entry and never gets in a tap's way", () => {
     expect(safe(nav, drag)).toBe(true);
   });

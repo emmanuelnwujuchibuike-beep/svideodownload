@@ -38,9 +38,18 @@ export function attachNavDrag(nav: HTMLElement): () => void {
     }
     return best;
   };
+  // the tab under the lens grows (globals.css a[data-under]); only touched when it changes
+  let under: HTMLAnchorElement | null = null;
+  const markUnder = (t: HTMLAnchorElement | null) => {
+    if (t === under) return;
+    under?.removeAttribute("data-under");
+    t?.setAttribute("data-under", "");
+    under = t;
+  };
   const reset = () => {
     down = false;
     moved = false;
+    markUnder(null);
     nav.classList.remove("frenz-nav-pressing", "frenz-nav-dragging");
   };
 
@@ -50,6 +59,10 @@ export function attachNavDrag(nav: HTMLElement): () => void {
     moved = false;
     startX = e.clientX;
     pointer = e.pointerId;
+    // owner's recording, 2026-11-03: the lens lifts at the tab under the finger, on a tap and a hold alike
+    const t = nearest(e.clientX);
+    if (t) nav.style.setProperty("--x", `${t.offsetLeft - PAD}px`);
+    markUnder(t);
     nav.classList.add("frenz-nav-pressing");
   };
   const onMove = (e: PointerEvent) => {
@@ -68,6 +81,7 @@ export function attachNavDrag(nav: HTMLElement): () => void {
     const w = lensWidth();
     const x = Math.min(Math.max(e.clientX - r.left - PAD - w / 2, 0), r.width - PAD * 2 - w);
     nav.style.setProperty("--x", `${x}px`);
+    markUnder(nearest(e.clientX));
   };
   const onUp = (e: PointerEvent) => {
     if (!down || e.pointerId !== pointer) return;

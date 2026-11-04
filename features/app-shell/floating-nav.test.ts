@@ -105,8 +105,8 @@ describe("the floating glass bottom nav", () => {
     // especially for the bottom NAV clicks" — held, the lens swells to the reference's 1.3 × 1.38 on the same spring
     expect(css).toMatch(/\.frenz-nav-pressing \.frenz-nav-lens \{[^}]*scale\(1\.3, 1\.38\)/);
     expect(css).not.toMatch(/\.frenz-nav-pressing[^{]*\.liquid-glass-lens \{/);
-    // a tap swells the lens and lets it settle (one CSS keyframe — no JS loop)
-    expect(css).toMatch(/@keyframes liquid-glass-squish \{\s*30% \{\s*scale: 1\.3 1\.38;\s*\}\s*65% \{\s*scale: 0\.97 0\.95;/);
+    // a tap lifts the same capsule, keeps it lifted while it travels, then settles (one CSS keyframe — no JS loop)
+    expect(css).toMatch(/@keyframes liquid-glass-squish \{\s*22%,\s*60% \{\s*scale: 1\.3 1\.38;\s*\}\s*to \{/);
     // the active tab is a softly pressed-in well, NOT the reference's near-white (owner) — no fill above a third white
     const rest = css.match(/\.frenz-nav-lens \{[\s\S]*?\n {2}\}/)?.[0] ?? "";
     const whites = [...rest.matchAll(/rgb\((?:2[2-5]\d) (?:2[2-5]\d) (?:2[2-5]\d) \/ (0\.\d+)\)/g)].map((m) => Number(m[1]));

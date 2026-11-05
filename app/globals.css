@@ -6124,20 +6124,25 @@ html[data-reels-open] .frenz-mobile-nav-wrap {
   through it (the same one backdrop-filter, a higher brightness — no extra layer), and the ink carries a soft white halo
   so it reads on any picture. Light and clear on a white page; never the old white pill.
 */
-.frenz-mobile-nav-wrap .frenz-nav-glass:not(.frenz-nav-glass--immersive) {
-  -webkit-backdrop-filter: blur(var(--nav-glass-blur)) saturate(170%) brightness(1.32);
-  backdrop-filter: blur(var(--nav-glass-blur)) saturate(170%) brightness(1.32);
-  --nav-glass-fill: 0.16;
+/* the bar uses .liquid-glass (the earlier rule targeted .frenz-nav-glass and never reached it). A real white tint (.34)
+   turns near-black content behind it mid-grey — brightness alone cannot lift black — and an 8 px blur calms a busy
+   picture; one backdrop-filter, as before. Verified against a dark picture (2026-11-05). */
+.frenz-mobile-nav-wrap .liquid-glass-bar:not(.liquid-glass--dark),
+.frenz-mobile-nav-wrap .liquid-glass-circle:not(.liquid-glass--dark) {
+  --lg-fill: 0.34;
+  --lg-blur: 8px;
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(160%) brightness(1.12);
+  backdrop-filter: blur(var(--lg-blur)) saturate(160%) brightness(1.12);
 }
 .frenz-mobile-nav-wrap .nav-ink {
-  text-shadow: 0 0 6px rgb(255 255 255 / 0.85);
+  text-shadow: 0 0 1px rgb(255 255 255 / 0.95), 0 0 8px rgb(255 255 255 / 0.9);
 }
 .frenz-mobile-nav-wrap .nav-ink svg {
-  filter: drop-shadow(0 0 3px rgb(255 255 255 / 0.85));
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.95)) drop-shadow(0 0 5px rgb(255 255 255 / 0.9));
 }
 .dark .frenz-mobile-nav-wrap .nav-ink {
-  text-shadow: 0 0 6px rgb(0 0 0 / 0.7);
+  text-shadow: 0 0 1px rgb(0 0 0 / 0.9), 0 0 8px rgb(0 0 0 / 0.8);
 }
 .dark .frenz-mobile-nav-wrap .nav-ink svg {
-  filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.7));
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.9)) drop-shadow(0 0 5px rgb(0 0 0 / 0.8));
 }

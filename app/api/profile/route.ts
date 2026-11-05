@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rememberOldHandle } from "@/lib/social/profile";
 import { z } from "zod";
 
 import { LIVE_MODULE_KEYS } from "@/lib/profile/modules";
@@ -109,6 +110,12 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Nothing to update." }, { status: 400 });
   }
 
+  // the handle being given up (0323): read before the change so an old @link can redirect to the new one
+  const previousHandle =
+    typeof update.handle === "string"
+      ? ((await supabase.from("profiles").select("handle").eq("id", user.id).maybeSingle()).data as { handle?: string | null } | null)?.handle ?? null
+      : null;
+
   if (Object.keys(update).length > 0) {
     const { error } = await supabase.from("profiles").update(update).eq("id", user.id);
     if (error) {
@@ -117,6 +124,7 @@ export async function PATCH(request: Request) {
       }
       return NextResponse.json({ error: "Couldn't save profile." }, { status: 500 });
     }
+    if (previousHandle && previousHandle !== update.handle) await rememberOldHandle(previousHandle, user.id);
   }
 
   // Best-effort: a missing column (before 0095/0096 apply) is swallowed so the

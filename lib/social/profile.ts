@@ -134,6 +134,37 @@ async function relationship(
  * never "missing", which would tell the viewer the person doesn't exist.
  */
 export type ProfileMissReason = "blocked" | "unavailable" | "missing";
+
+/** 0323: keep the handle an account just gave up, so /old-handle can redirect. Best effort — never fails a rename. */
+export async function rememberOldHandle(oldHandle: string, userId: string): Promise<void> {
+  const norm = oldHandle.trim().toLowerCase();
+  if (!hasSupabase || !norm) return;
+  try {
+    await createAdminClient().from("handle_history").upsert({ old_handle: norm, user_id: userId, changed_at: new Date().toISOString() }, { onConflict: "old_handle" });
+  } catch {
+    /* before 0323 runs, or a blip: the rename stands, the old link just isn't redirected */
+  }
+}
+
+/**
+ * 0323: the CURRENT handle of the account that used to have `handle` — only asked after no live profile has it, so a
+ * handle someone else took always shows that person. null when it was never anyone's, or the table isn't there yet.
+ */
+export async function currentHandleFor(handle: string): Promise<string | null> {
+  const norm = handle.trim().toLowerCase().replace(/^@/, "");
+  if (!hasSupabase || !HANDLE_RE.test(norm)) return null;
+  try {
+    const db = createAdminClient();
+    const { data } = await db.from("handle_history").select("user_id").eq("old_handle", norm).maybeSingle();
+    const userId = (data as { user_id?: string } | null)?.user_id;
+    if (!userId) return null;
+    const { data: p } = await db.from("profiles").select("handle").eq("id", userId).maybeSingle();
+    const now = (p as { handle?: string | null } | null)?.handle ?? null;
+    return now && now !== norm ? now : null;
+  } catch {
+    return null;
+  }
+}
 export async function explainProfileMiss(handle: string, viewerId: string | null): Promise<ProfileMissReason> {
   const norm = handle.trim().toLowerCase().replace(/^@/, "");
   if (!hasSupabase || !HANDLE_RE.test(norm)) return "missing";

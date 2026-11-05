@@ -220,6 +220,7 @@ export const NOT_EXPORTED: Record<string, string> = {
 export const OWNER_COLUMN: Record<string, string> = {
   /* identity */
   profiles: "id",
+  handle_history: "user_id", // 0323: the usernames you used before, so old links to you still reach your profile
   account_security_settings: "user_id",
   trusted_devices: "user_id",
   privacy_settings: "user_id",

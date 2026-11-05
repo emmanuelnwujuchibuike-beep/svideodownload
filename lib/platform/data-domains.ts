@@ -36,6 +36,8 @@ export const DATA_DOMAINS: DataDomain[] = [
       "Accounts, profiles and every authentication/authorisation factor. `admin_login_attempts` is the failed-sign-in ledger behind the admin login throttle — deliberately in Postgres rather than the Redis limiter, because that one fails open and a password form must not.",
     tables: [
       "profiles",
+      // 0323: the handles an account gave up, so an old @link redirects to the current profile — service role only
+      "handle_history",
       "admin_login_attempts",
       "account_security_settings",
       "security_pin",

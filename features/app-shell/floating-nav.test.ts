@@ -82,21 +82,24 @@ describe("the floating glass bottom nav", () => {
     // the GPU) at 180 % with a slight lift, a 0.5 px white edge, specular edges from inset shadows only
     expect(rule).toMatch(/--nav-glass-rgb: 255 255 255;/);
     // 2026-11-03 (owner, iOS 27.2 reference): clearer — a 14 % tint under a LITTLE (4 px) blur, a brighter rim
-    expect(rule).toMatch(/--nav-glass-fill: 0\.14;/);
+    // 2026-11-05 (owner, iOS 27.2 Contacts reference: "not a white pill"): almost no fill — the edge draws the glass
+    expect(rule).toMatch(/--nav-glass-fill: 0\.06;/);
     expect(rule).toMatch(/--nav-glass-blur: 4px;/);
     // 2026-11-04 (owner, ConvertEasy's tab bar as the iOS 27 reference): a milky top fading to clear (.14 + .28 ≈ .42)
-    expect(rule).toMatch(/background-image: linear-gradient\(180deg, rgb\(255 255 255 \/ 0\.28\), rgb\(255 255 255 \/ 0\)\);/);
-    expect(rule).toMatch(/saturate\(160%\);/);
-    // "thin white and grey edges": a 1 px white crystal border and ONE 0.5 px grey hairline ring just outside it
-    // 2026-11-04 (owner, iOS 27.2): the rim is dimmer (.5) so the top + bottom reflection (::after) reads brighter
-    expect(rule).toMatch(/border: 1px solid rgb\(255 255 255 \/ 0\.5\);/);
-    expect(rule).toMatch(/\n {6}0 0 0 0\.5px rgb\(16 16 20 \/ 0\.22\),/);
-    expect(rule.match(/0 0 0 0\.5px/g)).toHaveLength(1); // one hairline, never a doubled edge
-    // the specular light is no longer a full-wrap inset line (it lit the sides) — it is the shared top/bottom ::after
-    expect(rule).not.toMatch(/inset 0 1\.5px 0\.5px/);
-    expect(rule).toMatch(/inset 0 -1px 1px rgb\(16 16 20 \/ 0\.08\),/);
+    // a soft top-left light, not a white band; the glint rim is ::before and the border stays clear
+    expect(rule).toContain("background-image: radial-gradient(130% 120% at 28% -12%, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 55%);");
+    expect(rule).toContain("border: 1px solid transparent;");
+    expect(css).toContain(":is(.frenz-nav-glass, .liquid-glass)::before {");
+    // the reduced tier is still glass (a light tint, 2 px blur), never the opaque white bar
+    expect(css).toContain(':where(html[data-a11y-motion="reduce"], html[data-glass="reduced"]) .frenz-nav-glass {\n    --nav-glass-fill: 0.3;');
+    expect(rule).toContain("saturate(180%) brightness(1.03);");
+    // 2026-11-05: ONE fine hairline outside (never a doubled edge), the bright inner top line, the inner edge shade
+    expect(rule).toContain("0 0 0 0.5px rgb(16 16 20 / 0.1),");
+    expect(rule.match(/0 0 0 0.5px/g)).toHaveLength(1);
+    expect(rule).toContain("inset 0 1px 1px rgb(255 255 255 / 0.85),");
+    expect(rule).toContain("inset 0 0 10px 1px rgb(16 16 20 / 0.07),");
     // the lift sits UNDER the glass (negative spread), not a haze all round
-    expect(rule).toMatch(/0 10px 28px -10px rgb\(16 16 20 \/ 0\.28\);/);
+    expect(rule).toContain("0 8px 24px -10px rgb(16 16 20 / 0.24);");
     // no extra light layers clouding the glass: the crystal border IS the rim
     expect(css).not.toMatch(/\.frenz-nav-glass::(?:before|after) \{/);
     expect(css).not.toMatch(/\.liquid-glass::after \{/); // the old full reflection ring

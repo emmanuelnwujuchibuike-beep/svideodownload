@@ -1050,21 +1050,51 @@
     /* 2026-11-01: the shared LIQUID GLASS recipe (.liquid-glass below) — 22% fill, 10 px blur (was 12: lighter on the
        GPU), saturate 180% + a slight lift, a 0.5 px edge and specular edges from inset shadows only */
     /* 2026-11-03 (owner, iOS 27.2 reference): transparent — a LITTLE blur (4 px), a lighter tint, the reflective rim (::after) */
-    --nav-glass-fill: 0.14;
+    /* 🔴 2026-11-05 (owner, the iOS 27.2 Contacts screen as the reference: "it doesn't make the glass white … on white
+       background it makes the glass look like a white pill, instead of a liquid, bubble glass that is realistic with the
+       detailing"). The glass has almost NO fill of its own — what is behind shows through, softened. It is drawn by its
+       EDGE, like a drop of glass: a diagonal glint rim (::before — bright at the top-left and bottom-right), the top and
+       bottom reflection lines (::after), an inner shade round the edge that gives it thickness, a fine outer hairline
+       and a soft lift under it. Same 4 px blur and one layer — no extra GPU work; nothing animates. */
+    --nav-glass-fill: 0.06;
     --nav-glass-blur: 4px;
     isolation: isolate;
     background-color: rgb(var(--nav-glass-rgb) / var(--nav-glass-fill));
-    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0));
-    -webkit-backdrop-filter: blur(var(--nav-glass-blur)) saturate(160%);
-    backdrop-filter: blur(var(--nav-glass-blur)) saturate(160%);
-    /* 2026-11-04 (owner): the iOS 27 edges — the SAME recipe as .liquid-glass below (see the note there): a 1 px white
-       crystal border, one 0.5 px grey hairline outside it, a specular top line, a faint grey settle at the bottom. */
-    border: 1px solid rgb(255 255 255 / 0.5);
+    background-image: radial-gradient(130% 120% at 28% -12%, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 55%);
+    -webkit-backdrop-filter: blur(var(--nav-glass-blur)) saturate(180%) brightness(1.03);
+    backdrop-filter: blur(var(--nav-glass-blur)) saturate(180%) brightness(1.03);
+    /* the rim is ::before (a gradient ring); the border keeps the box and stays clear */
+    border: 1px solid transparent;
     box-shadow:
-      0 0 0 0.5px rgb(16 16 20 / 0.22),
-      inset 0 -1px 1px rgb(16 16 20 / 0.08),
-      inset 0 0 12px rgb(255 255 255 / 0.25),
-      0 10px 28px -10px rgb(16 16 20 / 0.28);
+      0 0 0 0.5px rgb(16 16 20 / 0.1),
+      inset 0 1px 1px rgb(255 255 255 / 0.85),
+      inset 0 -1px 1px rgb(255 255 255 / 0.4),
+      inset 0 0 10px 1px rgb(16 16 20 / 0.07),
+      inset 0 -10px 16px -12px rgb(16 16 20 / 0.12),
+      0 8px 24px -10px rgb(16 16 20 / 0.24);
+  }
+  /* the glint rim — a 1.25 px ring, brightest where light would catch a curved edge (top-left, bottom-right) */
+  :is(.frenz-nav-glass, .liquid-glass)::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1.25px;
+    pointer-events: none;
+    background: linear-gradient(
+      135deg,
+      rgb(255 255 255 / 0.95) 0%,
+      rgb(255 255 255 / 0.35) 22%,
+      rgb(255 255 255 / 0.08) 48%,
+      rgb(255 255 255 / 0.3) 76%,
+      rgb(255 255 255 / 0.85) 100%
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  .dark :is(.frenz-nav-glass, .liquid-glass)::before {
+    opacity: 0.35;
   }
   /* the light below is absolutely placed — every glass surface must be its containing block (some AI toolbars aren't positioned) */
   .frenz-nav-glass:not(.fixed, .absolute, .sticky) {
@@ -1079,8 +1109,8 @@
   .frenz-nav-glass--static {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    /* no blur over a plain page, so a touch more tint than the bar keeps it reading as a surface — still clear */
-    --nav-glass-fill: 0.42;
+    /* no blur over a plain page: still CLEAR (2026-11-05 — .42 white was the "white pill"); the edge carries the glass */
+    --nav-glass-fill: 0.1;
   }
   /* (2026-11-04: the top-left light (::before) and the reflection ring (::after) are gone — iOS 27's light is the
      crystal rim and the specular top line; the extra layers clouded the glass.) */
@@ -1441,8 +1471,10 @@
       --ai-glass-fill: 0.82;
       --ai-glass-blur: 2px;
     }
+    /* 2026-11-05: still glass (a light tint, 2 px blur — cheap), never the opaque white bar; reduced MOTION is not
+       reduced transparency (that tier, below, stays solid) */
     :where(html:not([data-a11y-motion="full"])) .frenz-nav-glass {
-      --nav-glass-fill: 0.98;
+      --nav-glass-fill: 0.3;
       --nav-glass-blur: 2px;
     }
   }
@@ -1450,8 +1482,9 @@
     --ai-glass-fill: 0.82;
     --ai-glass-blur: 2px;
   }
+  /* data-glass="reduced" (≤2 cores / ≤2 GB — browsers under-report cores, so ordinary phones land here): glass at 2 px */
   :where(html[data-a11y-motion="reduce"], html[data-glass="reduced"]) .frenz-nav-glass {
-    --nav-glass-fill: 0.98;
+    --nav-glass-fill: 0.3;
     --nav-glass-blur: 2px;
   }
 
@@ -1528,25 +1561,28 @@
      rim, so both are gone. 4 px blur, saturate 160 % — unchanged cost. */
   .liquid-glass {
     --lg-rgb: 255 255 255;
-    --lg-fill: 0.14;
+    /* 2026-11-05 (owner): clear, not a white pill — see .frenz-nav-glass; the rim is the ::before glint ring */
+    --lg-fill: 0.06;
     --lg-blur: 4px;
-    --lg-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0)); /* .14 + .28 ≈ .42 at the top */
-    --lg-edge: rgb(255 255 255 / 0.5); /* the crystal rim — dimmer at the sides; the top/bottom light is ::after */
-    --lg-line: rgb(16 16 20 / 0.22); /* the grey hairline outside it */
+    --lg-sheen: radial-gradient(130% 120% at 28% -12%, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 55%);
+    --lg-edge: transparent;
+    --lg-line: rgb(16 16 20 / 0.1); /* the fine hairline outside it */
     --lg-hi: rgb(255 255 255 / 0.95); /* the top/bottom reflection (::after) */
-    --lg-low: rgb(16 16 20 / 0.08);
+    --lg-low: rgb(16 16 20 / 0.12);
     --lg-glow: rgb(255 255 255 / 0.25);
-    --lg-drop: 0 10px 28px -10px rgb(16 16 20 / 0.28);
+    --lg-drop: 0 8px 24px -10px rgb(16 16 20 / 0.24);
     isolation: isolate;
     background-color: rgb(var(--lg-rgb) / var(--lg-fill));
     background-image: var(--lg-sheen);
-    -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(160%);
-    backdrop-filter: blur(var(--lg-blur)) saturate(160%);
+    -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(180%) brightness(1.03);
+    backdrop-filter: blur(var(--lg-blur)) saturate(180%) brightness(1.03);
     border: 1px solid var(--lg-edge);
     box-shadow:
       0 0 0 0.5px var(--lg-line),
-      inset 0 -1px 1px var(--lg-low),
-      inset 0 0 12px var(--lg-glow),
+      inset 0 1px 1px rgb(255 255 255 / 0.85),
+      inset 0 -1px 1px rgb(255 255 255 / 0.4),
+      inset 0 0 10px 1px var(--lg-shade, rgb(16 16 20 / 0.07)),
+      inset 0 -10px 16px -12px var(--lg-low),
       var(--lg-drop);
   }
   .liquid-glass:not(.fixed, .absolute, .sticky) {

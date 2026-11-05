@@ -124,3 +124,16 @@ jobs:
 
       - name: Deploy the prebuilt output
         run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
+      # 🔴 Rebuild the static pages ON VERCEL with live data (owner, 2026-11-05: /downloads kept shipping without the
+      # More from Frenz Studio button). The runner's build is what visitors get until the next regeneration; this one
+      # call (app/api/cron/refresh-static, CRON_SECRET like every cron) regenerates the landing and /downloads at once,
+      # then warms both. Best-effort: a failure here never fails the deploy that already succeeded.
+      - name: Refresh the static pages with live data
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          sleep 20
+          status=$(curl -sS -o /tmp/refresh.json -w "%{http_code}" -X POST "https://frenzsave.com/api/cron/refresh-static" -H "Authorization: Bearer $CRON_SECRET" || echo "000")
+          echo "refresh-static HTTP $status"; cat /tmp/refresh.json || true; echo
+          curl -sS -o /dev/null -w "warm / %{http_code}\n" https://frenzsave.com/ || true

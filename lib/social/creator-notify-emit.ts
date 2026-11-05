@@ -1,4 +1,6 @@
 import { publishNotification } from "@/lib/notifications/publish";
+import { lagosDaytime, recentInteractors } from "@/lib/social/recent-interactors";
+import { emailMember } from "@/lib/email/member-email";
 import { pushPerson } from "@/lib/push/identity";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -81,6 +83,31 @@ export async function excludedFor(db: Db, publisherId: string, viewers: readonly
   return new Set([...blockedByThem.filter(live).map((r) => r.blocked_id), ...blockedThem.filter(live).map((r) => r.blocker_id), ...muting.filter(live).map((r) => r.muter_id)]);
 }
 
+/**
+ * Who hears about a new post or story (owner, 2026-11-05): everyone who asked to ("Notify me when X posts") AND everyone
+ * the publisher recently chatted or interacted with (lib/social/recent-interactors.ts). The callers then apply
+ * published-only, visibility, blocks, mutes, "hide story from", close friends and dedupe to this whole set.
+ */
+async function audienceFor(db: Db, publisherId: string, channel: "posts" | "stories"): Promise<string[]> {
+  const [subs, recent] = await Promise.all([subscribersFor(publisherId, channel), recentInteractors(db, publisherId).catch(() => [] as string[])]);
+  return [...new Set([...subs, ...recent])].filter((id) => id !== publisherId).slice(0, MAX_FANOUT);
+}
+
+/**
+ * The email beside the push, for each person told (owner: "push AND email"). Social and optional — the member's own
+ * email switch and the unsubscribe link stop it; it is NOT in the campaigns' 3-a-day cap. Never at night in Lagos.
+ */
+async function emailActivity(viewers: readonly string[], who: { name: string; handle: string | null; icon?: string | null }, opts: { subject: string; heading: string; intro: string; ctaPath: string }): Promise<void> {
+  if (!lagosDaytime()) return;
+  for (let i = 0; i < viewers.length; i += BATCH) {
+    await Promise.all(
+      viewers.slice(i, i + BATCH).map((userId) =>
+        emailMember(userId, { ...opts, ctaLabel: "Open Frenz", person: { name: who.name, handle: who.handle, avatarUrl: who.icon ?? null } }, "friend_activity").catch(() => "failed"),
+      ),
+    );
+  }
+}
+
 async function deliver(viewers: readonly string[], build: (viewerId: string) => Parameters<typeof publishNotification>[0]): Promise<number> {
   let sent = 0;
   for (let i = 0; i < viewers.length; i += BATCH) {
@@ -112,7 +139,7 @@ export async function notifyNewPost(publisherId: string, postId: string, caption
     if (!p || p.publisher_id !== publisherId || p.status !== "published" || p.visibility === "private") return;
     if (p.scheduled_at && Date.parse(p.scheduled_at) > Date.now()) return;
 
-    const subscribers = (await subscribersFor(publisherId, "posts")).slice(0, MAX_FANOUT);
+    const subscribers = await audienceFor(db, publisherId, "posts");
     if (!subscribers.length) return;
     const [excluded, already, follows] = await Promise.all([
       excludedFor(db, publisherId, subscribers),
@@ -127,12 +154,14 @@ export async function notifyNewPost(publisherId: string, postId: string, caption
     const who = await pushPerson(publisherId);
     const noun = contentNoun(p);
     const preview = (caption ?? "").replace(/\s+/g, " ").trim().slice(0, 90);
+    // night in Lagos: the in-app notification only — no push, no email (owner: never midnight or late night)
+    const daytime = lagosDaytime();
     await deliver(viewers, (userId) => ({
       userId,
       type: "news_following",
       actorId: publisherId,
       postId,
-      push: {
+      push: daytime ? {
         title: who.name,
         body: `Shared ${noun}${preview ? ` · ${preview}` : ""}`,
         // shown on a locked screen with previews off — reveals nothing
@@ -140,8 +169,14 @@ export async function notifyNewPost(publisherId: string, postId: string, caption
         url: `/p/${postId}`,
         icon: who.icon,
         tag: `new-post:${postId}`,
-      },
+      } : undefined,
     }));
+    await emailActivity(viewers, who, {
+      subject: `${who.name} just shared ${noun}`,
+      heading: `${who.name} shared ${noun}`,
+      intro: preview || "Someone you have been talking to just posted on Frenz.",
+      ctaPath: `/p/${postId}`,
+    });
   } catch {
     /* never let a notification failure affect the publish that triggered it */
   }
@@ -151,7 +186,7 @@ export async function notifyNewPost(publisherId: string, postId: string, caption
 export async function notifyNewStory(publisherId: string, storyId?: string | null, audience: "everyone" | "close_friends" = "everyone"): Promise<void> {
   try {
     const db = createAdminClient();
-    const subscribers = (await subscribersFor(publisherId, "stories")).slice(0, MAX_FANOUT);
+    const subscribers = await audienceFor(db, publisherId, "stories");
     if (!subscribers.length) return;
     // one story notification per person per hour — five stories in a row are one "added to their story"
     const since = new Date(Date.now() - 60 * 60_000).toISOString();
@@ -177,20 +212,28 @@ export async function notifyNewStory(publisherId: string, storyId?: string | nul
     }
     const viewers = eligibleViewers({ publisherId, subscribers, visibility: "public", follows: new Set(), excluded });
     if (!viewers.length) return;
+    const daytime = lagosDaytime();
+    const storyPath = who.handle ? `${profilePath(who.handle)}` : "/friends";
     await deliver(viewers, (userId) => ({
       userId,
       type: "news_following",
       actorId: publisherId,
-      push: {
+      push: daytime ? {
         title: who.name,
         body: "Added to their story",
         genericBody: "New story from someone you follow.",
         // Stories are viewed from the person's profile, where their story tray lives.
-        url: who.handle ? `${profilePath(who.handle)}` : "/friends",
+        url: storyPath,
         icon: who.icon,
         tag: `new-story:${publisherId}${storyId ? `:${storyId}` : ""}`,
-      },
+      } : undefined,
     }));
+    await emailActivity(viewers, who, {
+      subject: `${who.name} added to their story`,
+      heading: `${who.name} added to their story`,
+      intro: "Someone you have been talking to just shared a new story on Frenz.",
+      ctaPath: storyPath,
+    });
   } catch {
     /* never let a notification failure affect the story */
   }

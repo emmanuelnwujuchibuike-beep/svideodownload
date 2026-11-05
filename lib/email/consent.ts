@@ -93,6 +93,9 @@ export const MEMBER_EMAIL_KINDS = {
   message_request: "optional",
   // 0322: one reminder about a chat still unread after 48 hours (lib/notifications/campaigns). Social, not marketing.
   chat_reminder: "optional",
+  // 2026-11-05 (owner): someone you recently chatted or interacted with posted / added a story. Social, not marketing,
+  // and NOT in the campaigns' 3-a-day cap — only their own email switch and the unsubscribe link stop it.
+  friend_activity: "optional",
   // 0322: the engagement engine's marketing emails — an explicit no always blocks (D1), confirmed adults only (D2), see above
   welcome: "marketing",
   feature_tip: "marketing",

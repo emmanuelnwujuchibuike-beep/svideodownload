@@ -3,6 +3,7 @@
 import { AlertCircle, Check, ChevronLeft, Download, ExternalLink, Globe2, Heart, Link2, Loader2, MessageCircle, MoreVertical, Play, Share2, Trash2 } from "lucide-react";
 import { allowWindowOpen } from "@/lib/monetization/popunder-guard";
 import { AnimatePresence, motion } from "framer-motion";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from "react";
 
@@ -33,6 +34,12 @@ import { isSlowConnection } from "@/lib/pwa/use-network-status";
 import { presignUpload, uploadWithPlan, type UploadPlan } from "@/lib/storage/client-upload";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { useSocialDownload } from "@/features/social/use-social-download";
+import { ViewerCommentBar } from "@/features/feed/viewer-comment-bar";
+import { GlassSheetShell } from "@/features/ui/glass-sheet-shell";
+import { loadPostComments } from "@/lib/social/comments-cache";
+import type { CommentNode } from "@/lib/social/engagement";
+import { profilePath } from "@/lib/social/profile-url";
 import type { DownloadRecord } from "@/types";
 
 /** Warm a record's media into the on-device cache WITHOUT displaying it, so the
@@ -50,6 +57,10 @@ async function prefetchMedia(rec: DownloadRecord): Promise<void> {
     /* best-effort warm-up — the item still streams on demand if this fails */
   }
 }
+
+// a post's comments, fetched only when its comment bar is tapped
+const Comments = dynamic(() => import("@/features/social/comments").then((m) => m.Comments), { ssr: false });
+type PostComments = { comments: CommentNode[]; canComment: boolean; loggedIn: boolean };
 
 export function DownloadPlayer() {
   const queue = usePlayerQueue();
@@ -240,7 +251,17 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
   const [cachePct, setCachePct] = useState<number | null>(null);
   const [error, setError] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  const [postId, setPostId] = useState<string | null>(null);
+  // a published post (Explore / Discover) already has its id — Share is offered, Publish is not
+  const [postId, setPostId] = useState<string | null>(rec.post?.id ?? null);
+  const social = useSocialDownload();
+  // a post's comment SHEET (owner, 2026-11-05: "the bottom should be comment sheet")
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [postComments, setPostComments] = useState<PostComments | null>(null);
+  const openComments = () => {
+    if (!rec.post) return;
+    setCommentsOpen(true);
+    if (!postComments) void loadPostComments<PostComments>(rec.post.id).then((d) => d && setPostComments(d));
+  };
   const [moreOpen, setMoreOpen] = useState(false);
   /*
     The full caption, on demand (owner, 2026-08-09: the grid should show "one
@@ -420,6 +441,23 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
       setLoading(false);
       setCachePct(null);
     };
+
+    /*
+      A published post streams straight from its file (owner, 2026-11-05: open "like history", without the load): the
+      cover shows at once and the video plays as it arrives. It is not copied into the member's download library — the
+      post is someone else's, and a second full download beside the stream would double the data.
+    */
+    if (rec.post && rec.directUrl) {
+      setUrl(rec.directUrl);
+      setLoading(false);
+      setCachePct(null);
+      document.body.style.overflowY = "hidden";
+      return () => {
+        alive = false;
+        controller.abort();
+        document.body.style.overflowY = "";
+      };
+    }
 
     (async () => {
       const key = mediaKey(rec.url, rec.formatId, rec.kind);
@@ -1162,7 +1200,29 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
         <button type="button" onClick={closePlayer} aria-label="Close" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white">
           <ChevronLeft className="h-6 w-6" />
         </button>
-        {viewerAvatar ? (
+        {rec.post?.publisher ? (
+          // the person who POSTED it (owner, 2026-11-05) — a tap opens their profile
+          <a
+            href={profilePath(rec.post.publisher.handle)}
+            onClick={(e) => {
+              e.preventDefault();
+              const href = profilePath(rec.post!.publisher!.handle);
+              closePlayer();
+              router.push(href);
+            }}
+            aria-label={`${rec.post.publisher.displayName} profile`}
+            className="shrink-0"
+          >
+            {rec.post.publisher.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a member's avatar URL, not a known-size asset
+              <img src={rec.post.publisher.avatarUrl} alt="" className="h-9 w-9 rounded-full object-cover ring-1 ring-white/30" />
+            ) : (
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-[15px] font-bold uppercase text-white ring-1 ring-white/30">
+                {rec.post.publisher.handle.slice(0, 1)}
+              </span>
+            )}
+          </a>
+        ) : viewerAvatar ? (
           // eslint-disable-next-line @next/next/no-img-element -- a signed URL from the member's own profile, not a known-size asset
           <img src={viewerAvatar} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/30" />
         ) : null}
@@ -1175,8 +1235,14 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
         >
           <span className="block truncate text-[14px] font-semibold leading-tight text-white">{rec.title}</span>
           <span className="block truncate text-[11.5px] leading-tight text-white/70">
-            {rec.kind === "video" ? "Video" : rec.kind === "audio" ? "Audio" : "Image"}
-            {rec.platformName ? ` · ${rec.platformName}` : ""} · {savedAgo(rec.createdAt)}
+            {rec.post?.publisher ? (
+              <>@{rec.post.publisher.handle}</>
+            ) : (
+              <>
+                {rec.kind === "video" ? "Video" : rec.kind === "audio" ? "Audio" : "Image"}
+                {rec.platformName ? ` · ${rec.platformName}` : ""} · {savedAgo(rec.createdAt)}
+              </>
+            )}
           </span>
         </button>
         <button type="button" onClick={() => setMoreOpen(true)} aria-label="More options" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white">
@@ -1249,7 +1315,7 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
           browser its own toolbar sits there, so the picture runs to the bottom and the Save button floats over it.
           2026-10-14 (owner: "the bottom black Chrome in the pwa history is too high"): the band is lowered from +4.5rem to
           +2rem, so the Save button now overlaps the bottom edge of the picture a little, as it does in a browser. */}
-      <div className="relative flex min-h-0 flex-1 items-center justify-center pb-0 pt-[var(--frenz-safe-top)] [.pwa-standalone_&]:pb-[calc(env(safe-area-inset-bottom)+2rem)]">
+      <div className={cn("relative flex min-h-0 flex-1 items-center justify-center pb-0 pt-[var(--frenz-safe-top)] [.pwa-standalone_&]:pb-[calc(env(safe-area-inset-bottom)+2rem)]", rec.post && "pb-[calc(env(safe-area-inset-bottom)+3.5rem)] [.pwa-standalone_&]:pb-[calc(env(safe-area-inset-bottom)+3.5rem)]")}>
         {error ? (
           <div className="max-w-sm px-6 text-center text-white">
             <span className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white/10"><AlertCircle className="h-7 w-7" /></span>
@@ -1287,6 +1353,7 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
           <video
             ref={videoRef}
             src={url}
+            poster={rec.post ? (rec.thumbnail ?? undefined) : undefined}
             autoPlay
             playsInline
             className={cn("h-full w-full bg-black", fillFrame ? "object-cover" : "object-contain")}
@@ -1354,7 +1421,43 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
           story gestures on the media itself, so nothing competes with the content
           for a clean full screen. The strip is pointer-events-none so taps around
           the button still reach the gesture surface; the button is pointer-events-auto. */}
-      {url && !error ? (
+      {rec.post ? (
+        <ViewerCommentBar
+          className={cn("fixed z-20 transition-opacity duration-300", holding && "pointer-events-none opacity-0")}
+          count={rec.post.commentsCount ?? 0}
+          avatarUrl={viewerAvatar}
+          canComment={postComments ? postComments.canComment : true}
+          onOpen={openComments}
+        />
+      ) : null}
+      {rec.post ? (
+        <GlassSheetShell
+          // into the player's own <dialog> — it is in the top layer, and a sheet in <body> would open behind it
+          container={dialogRef.current}
+          open={commentsOpen}
+          onClose={() => setCommentsOpen(false)}
+          instant
+          title={`Comments${(rec.post.commentsCount ?? 0) > 0 ? ` · ${(rec.post.commentsCount ?? 0).toLocaleString()}` : ""}`}
+        >
+          {/* the player's dialog sets white text; the sheet is light, so its content takes the page's ink again */}
+          <div className="text-foreground">
+          {postComments ? (
+            <Comments
+              postId={rec.post.id}
+              comments={postComments.comments}
+              loggedIn={postComments.loggedIn}
+              canComment={postComments.canComment}
+              disabledReason={postComments.canComment ? null : "Comments are unavailable."}
+              count={rec.post.commentsCount ?? 0}
+              variant="sheet"
+            />
+          ) : (
+            <div className="py-8 text-center text-sm text-muted-foreground">Loading…</div>
+          )}
+          </div>
+        </GlassSheetShell>
+      ) : null}
+      {url && !error && !rec.post ? (
         <div
           className={cn(
             "pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] transition-opacity duration-300",
@@ -1363,7 +1466,8 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
         >
           <button
             type="button"
-            onClick={saveToDeviceNow}
+            onClick={rec.post ? () => void social.download(rec.post!.id) : saveToDeviceNow}
+            disabled={rec.post ? social.state === "working" : undefined}
             // hidden means untappable: a 0-opacity button still takes the tap that was meant for the media
             tabIndex={saveVisible ? 0 : -1}
             aria-hidden={!saveVisible}
@@ -1372,7 +1476,11 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
               saveVisible ? "pointer-events-auto" : "pointer-events-none",
             )}
           >
-            {savedToDevice ? (
+            {rec.post && social.state === "working" ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" /> Saving…
+              </>
+            ) : savedToDevice || (rec.post && social.state === "done") ? (
               <>
                 <Check className="h-4 w-4 text-emerald-600" /> Saved
               </>
@@ -1418,20 +1526,26 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
                       ) : rec.formatId === "frenz-ai" ? null : (
                         <MenuItem icon={Globe2} label={publishing ? "Publishing…" : "Publish to everyone"} onClick={() => { if (!publishing) void publish(); }} />
                       )}
-                      <MenuItem icon={MessageCircle} label="Send to chat" onClick={() => { setMoreOpen(false); setSendToChatOpen(true); }} />
-                      <MenuItem icon={Download} label="Save to device" onClick={() => { setMoreOpen(false); void saveToDeviceNow(); }} />
+                      {rec.post ? null : <MenuItem icon={MessageCircle} label="Send to chat" onClick={() => { setMoreOpen(false); setSendToChatOpen(true); }} />}
+                      <MenuItem icon={Download} label="Save to device" onClick={() => { setMoreOpen(false); if (rec.post) void social.download(rec.post.id); else void saveToDeviceNow(); }} />
                     </>
                   ) : null}
+                  {rec.post ? null : (
+                  <>
                   <MenuItem icon={Heart} label={favorited ? "Unfavorite" : "Favorite"} active={favorited} onClick={toggleFav} />
                   {rec.kind === "video" ? (
                     <MenuItem icon={Download} label="Choose a different quality" onClick={chooseAnotherQuality} />
                   ) : null}
                   <MenuItem icon={Link2} label="Copy source link" onClick={copyLink} />
                   <MenuItem icon={ExternalLink} label="Open original post" onClick={openOriginal} />
+                  </>
+                  )}
                 </div>
-                <div className="overflow-hidden rounded-2xl bg-secondary/30">
-                  <MenuItem icon={Trash2} label="Remove from downloads" onClick={removeFromHistory} danger />
-                </div>
+                {rec.post ? null : (
+                  <div className="overflow-hidden rounded-2xl bg-secondary/30">
+                    <MenuItem icon={Trash2} label="Remove from downloads" onClick={removeFromHistory} danger />
+                  </div>
+                )}
               </div>
               <div className="p-1.5 pt-0">
                 <button type="button" onClick={() => setMoreOpen(false)} className="w-full rounded-2xl bg-secondary/70 py-3 text-sm font-semibold text-foreground transition hover:bg-secondary active:scale-[0.99]">

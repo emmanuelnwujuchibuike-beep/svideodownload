@@ -242,6 +242,12 @@ export interface DownloadRecord {
   favorite: boolean;
   /** 2026-10-07: a Frenz AI result opened from AI history — its job id, so the viewer can offer "Share to AI Reels" instead of a plain publish. */
   aiJobId?: string | null;
+  /**
+   * 2026-11-05: a PUBLISHED post opened in this viewer from Explore / Discover (features/search/video-queue.tsx) — not
+   * the member's own download. It streams from its file, its left avatar is the poster, and its actions are the post's
+   * (share, the watermarked save) instead of a download's (favourite, remove, publish).
+   */
+  post?: { id: string; publisher: { handle: string; displayName: string; avatarUrl: string | null } | null; commentsCount?: number } | null;
 }
 
 export interface ApiError {

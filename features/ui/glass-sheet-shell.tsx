@@ -44,6 +44,7 @@ export function GlassSheetShell({
   defaultHeightVh = 68,
   backdropZ = 95,
   panelZ = 96,
+  container,
   /**
    * 🔴 Content-hugging height (owner, 2026-08-18 — comments sheet with a
    * single comment: "opens inside an overlay... is supposed to open above
@@ -81,6 +82,11 @@ export function GlassSheetShell({
   defaultHeightVh?: number;
   backdropZ?: number;
   panelZ?: number;
+  /**
+   * Where the sheet is portalled. Default <body>. A sheet opened from inside a modal <dialog> (the History player)
+   * must be portalled INTO that dialog: the dialog sits in the browser's top layer, above anything in <body>.
+   */
+  container?: Element | null;
   fitContent?: boolean;
   instant?: boolean;
   children: React.ReactNode;
@@ -278,6 +284,6 @@ export function GlassSheetShell({
         </div>
       ) : null}
     </AnimatePresence>,
-    document.body,
+    container ?? document.body,
   );
 }

@@ -540,6 +540,11 @@ export interface PostCard {
   albumCount?: number;
   /** Present only on the profile Reposts tab — the reposter's own layer. */
   repost?: { caption: string | null; pinned: boolean; edited: boolean };
+  /**
+   * Who posted it — set by the Explore feed (lib/social/feed.ts), read in the same profiles query that already runs
+   * there. The History-style viewer shows this avatar on the left (owner, 2026-11-05).
+   */
+  publisher?: { handle: string; displayName: string; avatarUrl: string | null };
 }
 
 function toCard(p: PostRow): PostCard {

@@ -3,7 +3,7 @@
 import { Compass } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { useWarmReels } from "@/features/reels/warm-reels";
+import { VideoQueue } from "@/features/search/video-queue";
 import { VideoTile } from "@/features/search/video-tile";
 import { PullToRefresh } from "@/features/ui/pull-to-refresh";
 import { CATEGORIES, categoryLabel, type Category } from "@/lib/social/categories";
@@ -98,8 +98,11 @@ export function ExploreBrowser({
     keepGrid(keyOf(initialSort, initialCategory), initialPosts);
   }, [initialPosts, initialSort, initialCategory]);
 
-  // the first screen of videos is made ready to open instantly, one at a time, after the page has loaded
-  useWarmReels(posts.filter((p) => p.mediaKind === "video").map((p) => p.id));
+  /*
+    A tap opens the HISTORY viewer in place over this grid (owner, 2026-11-05 — features/search/video-queue.tsx), from
+    data the grid already holds. The Reels warm-up that ran here after load is gone: nothing opens Reels from this grid
+    any more, so it would only fetch data nobody uses.
+  */
 
   const select = async (nextSort: FeedSort, nextCategory: Category | null) => {
     setSort(nextSort);
@@ -200,13 +203,15 @@ export function ExploreBrowser({
           ) : posts.length === 0 ? (
             <EmptyState category={category} onReset={() => void select(sort, null)} />
           ) : (
-            <ul className={cn("grid grid-cols-3 gap-2 transition-opacity duration-200 lg:grid-cols-4", loading && "opacity-60")}>
-              {posts.map((post) => (
-                <li key={post.id}>
-                  <VideoTile video={{ ...post, href: postViewHref(post) }} />
-                </li>
-              ))}
-            </ul>
+            <VideoQueue videos={posts}>
+              <ul className={cn("grid grid-cols-3 gap-2 transition-opacity duration-200 lg:grid-cols-4", loading && "opacity-60")}>
+                {posts.map((post) => (
+                  <li key={post.id}>
+                    <VideoTile video={{ ...post, href: postViewHref(post) }} />
+                  </li>
+                ))}
+              </ul>
+            </VideoQueue>
           )}
         </div>
       </section>

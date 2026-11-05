@@ -5,7 +5,7 @@ import { FollowPill } from "@/features/search/follow-pill";
 import { Avatar } from "@/features/search/media";
 import { NameLine, TREND_CHIP } from "@/features/search/search-primitives";
 import { SearchAction } from "@/features/search/tag-chip";
-import { WarmReels } from "@/features/reels/warm-reels-mount";
+import { VideoQueue } from "@/features/search/video-queue";
 import { VideoTile } from "@/features/search/video-tile";
 import type { DiscoverVideo, SearchDiscover } from "@/lib/social/discover";
 import { profilePath } from "@/lib/social/profile-url";
@@ -177,15 +177,16 @@ function ExploreVideos({ videos, href }: { videos: DiscoverVideo[]; href: string
   return (
     <section aria-labelledby="discover-videos">
       <Heading id="discover-videos" title="Explore videos" href={href} />
-      {/* each tile opens instantly: its data is made ready one at a time after the page has loaded (warm-reels.ts) */}
-      <WarmReels ids={videos.filter((v) => v.mediaKind === "video").map((v) => v.id)} />
-      <ul className="grid grid-cols-3 gap-2">
-        {videos.slice(0, 9).map((v) => (
-          <li key={v.id}>
-            <VideoTile video={v} />
-          </li>
-        ))}
-      </ul>
+      {/* a tap opens the HISTORY viewer in place, from what this grid already holds (owner, 2026-11-05 — video-queue.tsx) */}
+      <VideoQueue videos={videos.slice(0, 9)}>
+        <ul className="grid grid-cols-3 gap-2">
+          {videos.slice(0, 9).map((v) => (
+            <li key={v.id}>
+              <VideoTile video={v} />
+            </li>
+          ))}
+        </ul>
+      </VideoQueue>
     </section>
   );
 }

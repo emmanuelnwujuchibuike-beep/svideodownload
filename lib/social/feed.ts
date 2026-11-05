@@ -166,7 +166,7 @@ async function loadFeed(
     // friendIdSet rides IN the batch — it only needs viewerId, so awaiting it
     // after this was a free extra round trip on the feed's critical path.
     const [{ data: profs }, { data: privs }, blocks, friends] = await Promise.all([
-      db.from("profiles").select("id, is_suspended, is_hidden, trust_score").in("id", publisherIds),
+      db.from("profiles").select("id, handle, display_name, avatar_url, is_suspended, is_hidden, trust_score").in("id", publisherIds),
       db.from("privacy_settings").select("user_id, show_in_recommendations").in("user_id", publisherIds),
       viewerId
         ? db.from("blocks").select("blocker_id, blocked_id").or(`blocker_id.eq.${viewerId},blocked_id.eq.${viewerId}`)
@@ -174,7 +174,8 @@ async function loadFeed(
       friendIdSet(viewerId),
     ]);
 
-    const profRows = (profs ?? []) as { id: string; is_suspended: boolean; is_hidden: boolean; trust_score: number }[];
+    const profRows = (profs ?? []) as { id: string; handle: string | null; display_name: string | null; avatar_url: string | null; is_suspended: boolean; is_hidden: boolean; trust_score: number }[];
+    const profById = new Map(profRows.map((p) => [p.id, p]));
     // Per-viewer since 0082: a suspension is invisible to all, an admin hide only
     // to people the author isn't friends with. (Note the unrelated `hidden` set
     // below — that one is the creator's own "show in recommendations" opt-out.)
@@ -222,6 +223,10 @@ async function loadFeed(
         likesCount: r.likes_count,
         commentsCount: r.comments_count,
         createdAt: r.created_at,
+        ...(() => {
+          const p = profById.get(r.publisher_id);
+          return p?.handle ? { publisher: { handle: p.handle, displayName: p.display_name || `@${p.handle}`, avatarUrl: p.avatar_url ?? null } } : {};
+        })(),
       });
       if (out.length >= limit) break;
     }

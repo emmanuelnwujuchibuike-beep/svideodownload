@@ -5,6 +5,7 @@ import { Play } from "lucide-react";
 import { PendingLink } from "@/features/frenz-ui/pending";
 import { openReelInPlace, reelStartId } from "@/features/reels/reel-open-store";
 import { VideoCover } from "@/features/search/media";
+import { useVideoQueueOpener } from "@/features/search/video-queue";
 import { formatCompactNumber } from "@/lib/utils";
 
 /**
@@ -13,9 +14,11 @@ import { formatCompactNumber } from "@/lib/utils";
  * grid and the client results view both use it. Nothing autoplays. A plain tap on a video opens the Reels deck IN PLACE
  * (reel-open-store.ts) — no /reels page load; a modified click, or no host yet, follows the link as before.
  */
-export type VideoTileData = { href: string; title: string; thumbnailUrl: string | null; mediaUrl: string | null; mediaKind: string; viewsCount: number };
+export type VideoTileData = { id?: string; href: string; title: string; thumbnailUrl: string | null; mediaUrl: string | null; mediaKind: string; viewsCount: number };
 
 export function VideoTile({ video: v, caption = false, sizes = "(max-width: 640px) 33vw, 200px" }: { video: VideoTileData; caption?: boolean; sizes?: string }) {
+  // inside an Explore / Discover grid (features/search/video-queue.tsx) the History viewer opens in place
+  const openInQueue = useVideoQueueOpener();
   return (
     <PendingLink
       href={v.href}
@@ -25,6 +28,10 @@ export function VideoTile({ video: v, caption = false, sizes = "(max-width: 640p
       inner="block"
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        if (openInQueue && v.id && openInQueue(v.id)) {
+          e.preventDefault();
+          return;
+        }
         const id = reelStartId(v.href);
         if (id && openReelInPlace(id)) e.preventDefault();
       }}

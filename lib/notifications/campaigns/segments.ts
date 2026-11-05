@@ -93,9 +93,15 @@ export function daysBetween(from: string, to: string): number {
 }
 
 /** Inside the [start, end) local-hour sending window. */
+/**
+ * Inside the window in the member's own time AND in Lagos time (owner, 2026-11-05: "none must be midnight or late
+ * night in Nigeria Lagos time"). A member with no saved timezone counts as UTC, so at 21:22 UTC (22:22 in Lagos) the
+ * member-time check alone let 29 emails through. Both clocks must agree now.
+ */
 export function inLocalWindow(now: Date, tz: string | null | undefined, start: number, end: number): boolean {
   const h = localHour(now, tz);
-  return h >= start && h < end;
+  const lagos = localHour(now, "Africa/Lagos");
+  return h >= start && h < end && lagos >= start && lagos < end;
 }
 
 export function accountAgeHours(s: Pick<MemberSnapshot, "createdAt">, now: Date): number {

@@ -2,7 +2,8 @@
 
 import { StableAvatar } from "@/components/ui/stable-avatar";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { captureThreadLayout, isAdminDevice } from "@/features/social/thread-layout-capture";
 
 import { CHAT_OPTIONS_EVENT } from "@/features/social/chat-options-event";
 
@@ -139,6 +140,20 @@ export function ThreadHeader({
     };
   }, [conversationId, type]);
 
+  // three quick taps on the name area: a layout capture for an admin's screenshot (thread-layout-capture.ts) — measures only
+  const headerRef = useRef<HTMLDivElement>(null);
+  const taps = useRef<number[]>([]);
+  const [capture, setCapture] = useState<string | null>(null);
+  const onCaptureTap = () => {
+    if (!isAdminDevice() || !headerRef.current) return;
+    const now = Date.now();
+    taps.current = [...taps.current.filter((t) => now - t < 700), now];
+    if (taps.current.length >= 3) {
+      taps.current = [];
+      setCapture(captureThreadLayout(headerRef.current));
+    }
+  };
+
   return (
     // Owner mockup: the header blends seamlessly into the thread background
     // (same dark surface, no dividing card/border) — was a distinct bordered
@@ -147,6 +162,8 @@ export function ThreadHeader({
     // instead — a real screenshot showed a dark header sitting directly
     // above a forced-light message list otherwise, a visible seam.
     <div
+      ref={headerRef}
+      onClickCapture={onCaptureTap}
       className={cn(
         // `shrink-0` + `z-10`: this header is the first child of the thread's
         // flex column, with the scrolling message list as its flex-1 sibling.
@@ -291,6 +308,11 @@ export function ThreadHeader({
           initialTitle={title}
           initialOnlyAdminsCanSend={onlyAdminsCanSend}
         />
+      ) : null}
+      {capture ? (
+        <button type="button" onClick={() => setCapture(null)} className="fixed inset-x-2 top-24 z-[100] whitespace-pre-wrap rounded-xl bg-black/85 p-3 text-left font-mono text-[10px] leading-tight text-white">
+          {capture + "\n(tap to close)"}
+        </button>
       ) : null}
     </div>
   );

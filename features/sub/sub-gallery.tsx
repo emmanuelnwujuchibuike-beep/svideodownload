@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Aperture, Eye, EyeOff, Film, Flag, Heart, Images, Loader2, Lock, MessageCircle, Pencil, Plus, Send, Trash2, X } from "lucide-react";
+import { Aperture, Eye, EyeOff, Film, Flag, Heart, Images, Loader2, Lock, MessageCircle, Pencil, Plus, Send, Trash2, X, MoreHorizontal } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -399,6 +399,7 @@ export function PrivateViewer({ postId, initial, isCreator, blurLevel, onBlurLev
   const [covered, setCovered] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   // 0305: the creator sends this post into chats — each viewer's card is gated on its own
   const [sharing, setSharing] = useState(false);
   // Part 3 (0248): the creator switches who may know this post exists
@@ -630,52 +631,60 @@ export function PrivateViewer({ postId, initial, isCreator, blurLevel, onBlurLev
         )}
         {data?.creatorHandle ? <RovingWatermark creatorHandle={data.creatorHandle} /> : null}
 
-        {/* the top bar floats over the media, inside the safe area like the History player */}
-        <div className="absolute inset-x-0 top-0 z-[3] flex items-center justify-between bg-gradient-to-b from-black/60 to-transparent px-3 pb-6 pt-2">
-          <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-white/80 [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]">
-            <Lock className="h-3.5 w-3.5" aria-hidden /> Subscriber only
-            {many ? <span className="ml-1 rounded-full bg-black/45 px-2 py-0.5 text-[11px] normal-case tracking-normal">{index + 1} / {data!.media.length}</span> : null}
+        {/*
+          🔴 ONE PREMIUM BAR, EVERY ACTION BEHIND ••• (owner, 2026-11-05: "this top section in the exclusive post viewer is
+          too scattered … everything in a premium button that drops down all the options … in a dotted menu"). Close on the
+          left, the "Subscriber only · 1 / 3" pill, and one ••• glass button whose menu holds edit, visibility, blur, send
+          and delete (report for a visitor). The same actions as before — only where they live changed.
+        */}
+        <div className="absolute inset-x-0 top-0 z-[3] flex items-center gap-2 bg-gradient-to-b from-black/60 to-transparent px-3 pb-6 pt-2">
+          <button type="button" aria-label="Close" onClick={onClose} className="liquid-glass liquid-glass-circle liquid-glass--dark inline-flex h-11 w-11 shrink-0 items-center justify-center text-white transition active:scale-95">
+            <X className="h-5 w-5" aria-hidden />
+          </button>
+          <span className="liquid-glass liquid-glass-pill liquid-glass--dark inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap px-3 py-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-white/90">
+            <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden /> Subscriber only
+            {many ? <span className="ml-0.5 normal-case tracking-normal text-white/70">· {index + 1} / {data!.media.length}</span> : null}
           </span>
-          <span className="flex items-center gap-1">
-            {isCreator && data ? (
-              <button type="button" aria-label="Edit caption" onClick={() => setEditing(data.caption ?? "")} className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/35 transition active:bg-white/10">
-                <Pencil className="h-[18px] w-[18px]" aria-hidden />
-              </button>
-            ) : null}
-            {isCreator && data ? (
-              <button
-                type="button"
-                aria-pressed={(audience ?? data.audience) === "hidden"}
-                aria-label={(audience ?? data.audience) === "hidden" ? "Hidden from non-subscribers. Show as a locked preview" : "Shown as a locked preview. Hide from non-subscribers"}
-                disabled={savingAudience}
-                onClick={() => void toggleAudience(audience ?? data.audience ?? "locked")}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/35 transition active:bg-white/10"
-              >
-                {savingAudience ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : (audience ?? data.audience) === "hidden" ? <EyeOff className="h-5 w-5" aria-hidden /> : <Eye className="h-5 w-5" aria-hidden />}
-              </button>
-            ) : null}
-            {isCreator && data && (audience ?? data.audience) !== "hidden" ? (
-              <button type="button" aria-label="How blurry visitors see this post" onClick={() => (setLevelNote(null), setBlurOpen(true))} className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/35 transition active:bg-white/10">
-                <Aperture className="h-5 w-5" aria-hidden />
-              </button>
-            ) : null}
-            {isCreator ? (
-              <button type="button" aria-label="Send this post to chats" onClick={() => setSharing(true)} className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/35 transition active:bg-white/10">
-                <Send className="h-5 w-5" aria-hidden />
-              </button>
-            ) : null}
-            {isCreator ? (
-              <button type="button" aria-label="Delete this post" disabled={deleting} onClick={() => void del()} className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/35 transition active:bg-white/10">
-                {deleting ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Trash2 className="h-5 w-5" aria-hidden />}
-              </button>
-            ) : (
-              <button type="button" aria-label="Report this post" onClick={() => setReporting(true)} className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/35 transition active:bg-white/10">
-                <Flag className="h-[18px] w-[18px]" aria-hidden />
-              </button>
-            )}
-            <button type="button" aria-label="Close" onClick={onClose} className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/35 transition active:bg-white/10">
-              <X className="h-5 w-5" aria-hidden />
+          <span className="relative ml-auto shrink-0">
+            <button
+              type="button"
+              aria-label="More options"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((v) => !v)}
+              className="liquid-glass liquid-glass-circle liquid-glass--dark inline-flex h-11 w-11 items-center justify-center text-white transition active:scale-95"
+            >
+              {deleting || savingAudience ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <MoreHorizontal className="h-5 w-5" aria-hidden />}
             </button>
+            {menuOpen ? (
+              <>
+                <button type="button" aria-label="Close menu" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-[4] cursor-default" />
+                <div role="menu" className="liquid-glass liquid-glass--dark absolute right-0 top-[calc(100%+0.5rem)] z-[5] w-60 overflow-hidden rounded-2xl p-1.5 text-white">
+                  {isCreator && data ? (
+                    <MenuRow icon={<Pencil className="h-[18px] w-[18px]" aria-hidden />} label="Edit caption" onClick={() => (setMenuOpen(false), setEditing(data.caption ?? ""))} />
+                  ) : null}
+                  {isCreator && data ? (
+                    <MenuRow
+                      icon={(audience ?? data.audience) === "hidden" ? <Eye className="h-[18px] w-[18px]" aria-hidden /> : <EyeOff className="h-[18px] w-[18px]" aria-hidden />}
+                      label={(audience ?? data.audience) === "hidden" ? "Show as a locked preview" : "Hide from non-subscribers"}
+                      disabled={savingAudience}
+                      onClick={() => (setMenuOpen(false), void toggleAudience(audience ?? data.audience ?? "locked"))}
+                    />
+                  ) : null}
+                  {isCreator && data && (audience ?? data.audience) !== "hidden" ? (
+                    <MenuRow icon={<Aperture className="h-[18px] w-[18px]" aria-hidden />} label="Blur for visitors" onClick={() => (setMenuOpen(false), setLevelNote(null), setBlurOpen(true))} />
+                  ) : null}
+                  {isCreator ? (
+                    <MenuRow icon={<Send className="h-[18px] w-[18px]" aria-hidden />} label="Send to chats" onClick={() => (setMenuOpen(false), setSharing(true))} />
+                  ) : null}
+                  {isCreator ? (
+                    <MenuRow icon={<Trash2 className="h-[18px] w-[18px]" aria-hidden />} label="Delete post" danger disabled={deleting} onClick={() => (setMenuOpen(false), void del())} />
+                  ) : (
+                    <MenuRow icon={<Flag className="h-[18px] w-[18px]" aria-hidden />} label="Report post" onClick={() => (setMenuOpen(false), setReporting(true))} />
+                  )}
+                </div>
+              </>
+            ) : null}
           </span>
         </div>
         {reporting ? <ReportSheet targetType="sub_post" targetId={postId} open={reporting} onClose={() => setReporting(false)} /> : null}
@@ -1088,5 +1097,24 @@ function LockedGrid({ posts, more }: { posts: Card[]; more: boolean }) {
         </li>
       </ul>
     </section>
+  );
+}
+
+/** One row of the viewer's ••• menu — a 48 px target, icon then label; red for a destructive action. */
+function MenuRow({ icon, label, onClick, danger, disabled }: { icon: React.ReactNode; label: string; onClick: () => void; danger?: boolean; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[14.5px] font-semibold transition active:bg-white/10 disabled:opacity-50",
+        danger ? "text-rose-300" : "text-white",
+      )}
+    >
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10">{icon}</span>
+      {label}
+    </button>
   );
 }

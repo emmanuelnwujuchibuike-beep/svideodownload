@@ -24,6 +24,7 @@ import { playSound } from "@/lib/notifications/sound-fx";
 import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { isSlowConnection } from "@/lib/pwa/use-network-status";
 import { cn } from "@/lib/utils";
+import { watchNavBackdrop } from "@/features/app-shell/nav-backdrop";
 import { isProfilePath, profilePath } from "@/lib/social/profile-url";
 
 /**
@@ -303,6 +304,14 @@ export function MobileNav({
   // dock directly above it without hardcoding a height. Ported from the
   // marketing-only nav this component now replaces — see the module doc.
   const navRef = useRef<HTMLElement | null>(null);
+  // the ink follows what is behind the bar — light page: dark ink, dark page/picture/video: white ink (nav-backdrop.ts)
+  const wrapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => (wrapRef.current ? watchNavBackdrop(wrapRef.current) : undefined), []);
+  useEffect(() => {
+    // a new page under the bar: probe once it has painted
+    const id = requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+    return () => cancelAnimationFrame(id);
+  }, [pathname]);
   useEffect(() => {
     const el = navRef.current;
     const root = document.documentElement;
@@ -465,6 +474,7 @@ export function MobileNav({
       height plus its gap, so it leaves the screen completely.
     */}
     <div
+      ref={wrapRef}
       // off-screen on a creation screen: out of the tab order too
       inert={creationScreen || undefined}
       className={cn(
@@ -581,7 +591,7 @@ export function MobileNav({
             {handle ? (
               <MemberGlyph />
             ) : (
-              <FrenzPersonSolid className="h-[30px] w-[30px] text-[#5B3FE6] dark:text-white" />
+              <FrenzPersonSolid className="h-[30px] w-[30px] text-[#5B3FE6] dark:text-white [.frenz-nav-on-dark_&]:text-white" />
             )}
           </span>
         </PressIcon>

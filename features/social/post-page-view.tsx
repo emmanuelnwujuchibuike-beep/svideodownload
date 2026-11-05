@@ -30,6 +30,8 @@ import { getUserPlan } from "@/lib/monetization/plan";
 import { canComment, getViewerReactions, listComments } from "@/lib/social/engagement";
 import { getPoll } from "@/lib/social/polls";
 import { PostMedia } from "@/features/social/post-media";
+import { PostRouteViewer } from "@/features/social/post-route-viewer";
+import type { DownloadRecord } from "@/types";
 
 // Code-split (this is a Server Component, so no `ssr: false` — these still
 // render into the initial HTML for SEO/no-JS, but their hydration code
@@ -82,55 +84,7 @@ export async function PostPageView({
     void recordPostView(post.id, me, ipHash, "post_page", viewGeo(h));
   }
 
-  const [plan, related, reactions, comments, gate, poll, albumMedia] = await Promise.all([
-    getUserPlan(post.publisher_id),
-    relatedPosts(post),
-    getViewerReactions(post.id, me),
-    listComments(post.id, post.publisher_id, me),
-    me ? canComment(post.id, me) : Promise.resolve(null),
-    getPoll(post.id, me),
-    getPostMediaItems(post.id),
-  ]);
-  const commentDisabled =
-    gate && !gate.ok ? (COMMENT_GATE_MSG[gate.reason] ?? "Comments are unavailable.") : null;
-
-  // A rich media item so the hero can play inline + open a full reel-quality viewer.
-  const mediaItem: FeedItem = {
-    id: post.id,
-    title: post.title,
-    description: post.description,
-    platform: post.platform,
-    mediaKind: post.media_kind,
-    thumbnailUrl: post.thumbnail_url,
-    sourceUrl: post.source_url,
-    mediaUrl: post.media_url,
-    streamUid: post.stream_uid,
-    category: post.category,
-    durationSec: post.duration_sec,
-    viewsCount: post.views_count,
-    likesCount: post.likes_count,
-    commentsCount: post.comments_count,
-    sharesCount: post.shares_count,
-    savesCount: post.saves_count,
-    downloadsCount: post.downloads_count,
-    createdAt: post.created_at,
-    publisher: {
-      id: post.publisher.id,
-      handle: post.publisher.handle,
-      displayName: post.publisher.displayName,
-      avatarUrl: post.publisher.avatarUrl,
-      isVerified: post.publisher.isVerified,
-      plan,
-    },
-    viewerLiked: reactions.liked,
-    viewerSaved: reactions.saved,
-    isFollowing: post.publisher.isFollowing,
-    isOwner: post.isOwner,
-    hasPoll: false, // the post page renders the poll separately, above comments
-    // Albums: the ordered items so the hero renders the full carousel — not
-    // just the cover (pre-migration-0032 this is [] and nothing changes).
-    ...(albumMedia.length > 1 ? { mediaItems: albumMedia } : {}),
-  };
+  const albumMedia = await getPostMediaItems(post.id);
 
   const isVideo = post.media_kind !== "image";
 
@@ -219,6 +173,96 @@ export async function PostPageView({
     "@context": "https://schema.org",
     "@graph": newsLd ? [mediaLd, newsLd] : [mediaLd],
   };
+
+  /*
+    ── 🔴 NO POST PAGE FOR A PICTURE OR A VIDEO (owner, 2026-11-05) ─────────────────────────────────────────────────
+    "delete this page and route to this page should open a viewer like history and doesn't go to the safe area and the
+    bottom should be comment sheet". A media post's address now opens the History viewer (post-route-viewer.tsx): the
+    picture inside the safe area, the poster's avatar on the left, the comment bar and its sheet at the bottom. The
+    structured data, the title and the caption stay in the document (the caption visually hidden, readable by screen
+    readers and search engines), so the address keeps its preview and its search listing. A TEXT post has nothing to
+    show in a viewer and keeps the page below.
+  */
+  if (post.media_kind === "image" || post.media_kind === "video") {
+    const publisher = { handle: post.publisher.handle, displayName: post.publisher.displayName, avatarUrl: post.publisher.avatarUrl };
+    const items = albumMedia.length > 1 ? albumMedia : post.media_url ? [{ url: post.media_url, kind: post.media_kind, thumbnailUrl: post.thumbnail_url }] : [];
+    const records: DownloadRecord[] = items.map((m, i) => ({
+      id: `post-${post.id}-${i}`,
+      url: m.url,
+      directUrl: m.url,
+      platform: "generic",
+      platformName: "Frenz",
+      title: post.title,
+      thumbnail: m.thumbnailUrl ?? (m.kind === "image" ? m.url : post.thumbnail_url),
+      formatId: "frenz-post",
+      kind: m.kind,
+      qualityLabel: "",
+      createdAt: new Date(post.created_at).getTime(),
+      favorite: false,
+      post: { id: post.id, publisher, commentsCount: post.comments_count },
+    }));
+    const first = items[0];
+    const cover = first ? (first.kind === "image" ? first.url : (first.thumbnailUrl ?? post.thumbnail_url)) : post.thumbnail_url;
+    return (
+      <>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ld) }} />
+        <h1 className="sr-only">{post.title}</h1>
+        {post.description ? <p className="sr-only">{post.description}</p> : null}
+        <PostRouteViewer records={records} cover={cover} closeHref={profilePath(post.publisher.handle)} />
+      </>
+    );
+  }
+
+  // the text post's page — everything below is read only for it
+  const [plan, related, reactions, comments, gate, poll] = await Promise.all([
+    getUserPlan(post.publisher_id),
+    relatedPosts(post),
+    getViewerReactions(post.id, me),
+    listComments(post.id, post.publisher_id, me),
+    me ? canComment(post.id, me) : Promise.resolve(null),
+    getPoll(post.id, me),
+  ]);
+  const commentDisabled =
+    gate && !gate.ok ? (COMMENT_GATE_MSG[gate.reason] ?? "Comments are unavailable.") : null;
+
+  // A rich media item so the hero can play inline + open a full reel-quality viewer.
+  const mediaItem: FeedItem = {
+    id: post.id,
+    title: post.title,
+    description: post.description,
+    platform: post.platform,
+    mediaKind: post.media_kind,
+    thumbnailUrl: post.thumbnail_url,
+    sourceUrl: post.source_url,
+    mediaUrl: post.media_url,
+    streamUid: post.stream_uid,
+    category: post.category,
+    durationSec: post.duration_sec,
+    viewsCount: post.views_count,
+    likesCount: post.likes_count,
+    commentsCount: post.comments_count,
+    sharesCount: post.shares_count,
+    savesCount: post.saves_count,
+    downloadsCount: post.downloads_count,
+    createdAt: post.created_at,
+    publisher: {
+      id: post.publisher.id,
+      handle: post.publisher.handle,
+      displayName: post.publisher.displayName,
+      avatarUrl: post.publisher.avatarUrl,
+      isVerified: post.publisher.isVerified,
+      plan,
+    },
+    viewerLiked: reactions.liked,
+    viewerSaved: reactions.saved,
+    isFollowing: post.publisher.isFollowing,
+    isOwner: post.isOwner,
+    hasPoll: false, // the post page renders the poll separately, above comments
+    // Albums: the ordered items so the hero renders the full carousel — not
+    // just the cover (pre-migration-0032 this is [] and nothing changes).
+    ...(albumMedia.length > 1 ? { mediaItems: albumMedia } : {}),
+  };
+
 
   return (
     <>

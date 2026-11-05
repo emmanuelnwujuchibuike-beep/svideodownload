@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
 import { isAdmin } from "@/lib/admin";
 import { PostPageView, postPageMetadata } from "@/features/social/post-page-view";
 import { getPost } from "@/lib/social/posts";
+import { UnavailableScreen } from "@/features/social/unavailable-screen";
 import { postHref, reelsViewHref } from "@/lib/social/post-url";
 import { createClient } from "@/lib/supabase/server";
 
@@ -27,9 +28,9 @@ async function viewer(): Promise<{ id: string | null; admin: boolean }> {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  if (!UUID.test(id)) return { title: "Not found", robots: { index: false, follow: false } };
+  if (!UUID.test(id)) return { title: "Post unavailable", robots: { index: false, follow: false } };
   const post = await getPost(id, null);
-  if (!post) return { title: "Not found", robots: { index: false, follow: false } };
+  if (!post) return { title: "Post unavailable", robots: { index: false, follow: false } };
   // Moot once a redirect actually fires below (the response has no body to
   // put this metadata into), but harmless — see the redirect's own note.
   return postPageMetadata(post, `/p/${post.id}`);
@@ -47,11 +48,12 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
  */
 export default async function PostPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!UUID.test(id)) notFound();
+  if (!UUID.test(id)) return <UnavailableScreen kind="post" />;
 
   const { id: me, admin: viewerIsAdmin } = await viewer();
   const post = await getPost(id, me, viewerIsAdmin);
-  if (!post) notFound();
+  // never "Page not found" (owner, 2026-11-05) — a post the viewer can't see says so (its metadata is already noindex)
+  if (!post) return <UnavailableScreen kind="post" />;
 
   // owner, 2026-10-17: a video is never shown on this page — it opens in the Reels viewer (lib/social/post-url.ts)
   if (post.media_kind === "video") redirect(reelsViewHref(post.id));

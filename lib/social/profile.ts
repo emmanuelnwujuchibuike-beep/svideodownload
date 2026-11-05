@@ -122,6 +122,37 @@ async function relationship(
   };
 }
 
+/**
+ * WHY a profile can't be shown — so the page explains instead of answering "Page not found" (owner, 2026-11-05: "I
+ * don't ever want to experience not found pages … it should show … you have been blocked by the user").
+ *
+ *   blocked      the person blocked the viewer
+ *   unavailable  the account exists but is suspended or hidden from this viewer
+ *   missing      no account has this handle (most often: it was renamed)
+ *
+ * Only read on the rare miss, after `getPublicProfile` answered null. A database error reads as "unavailable" —
+ * never "missing", which would tell the viewer the person doesn't exist.
+ */
+export type ProfileMissReason = "blocked" | "unavailable" | "missing";
+export async function explainProfileMiss(handle: string, viewerId: string | null): Promise<ProfileMissReason> {
+  const norm = handle.trim().toLowerCase().replace(/^@/, "");
+  if (!hasSupabase || !HANDLE_RE.test(norm)) return "missing";
+  try {
+    const db = createAdminClient();
+    const { data, error } = await db.from("profiles").select("id").eq("handle", norm).maybeSingle();
+    if (error) return "unavailable";
+    const id = (data as { id: string } | null)?.id;
+    if (!id) return "missing";
+    if (viewerId && viewerId !== id) {
+      const { blockedByTarget } = await relationship(db, viewerId, id);
+      if (blockedByTarget) return "blocked";
+    }
+    return "unavailable";
+  } catch {
+    return "unavailable";
+  }
+}
+
 /** Public profile by handle, with privacy applied for `viewerId` (null = anon). */
 export async function getPublicProfile(
   handle: string,

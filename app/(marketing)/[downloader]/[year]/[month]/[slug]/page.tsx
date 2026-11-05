@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { UnavailableScreen } from "@/features/social/unavailable-screen";
 import { notFound, redirect } from "next/navigation";
 
 import { isAdmin } from "@/lib/admin";
@@ -66,7 +67,8 @@ export default async function CategoryPostPage({ params }: { params: Promise<Par
 
   const { id: me, admin: viewerIsAdmin } = await viewer();
   const post = await getPostBySlug(slug, me, viewerIsAdmin);
-  if (!post) notFound();
+  // never "Page not found" (owner, 2026-11-05)
+  if (!post) return <UnavailableScreen kind="post" />;
   // owner, 2026-10-17: a video is never shown on this page — it opens in the Reels viewer
   if (post.media_kind === "video") redirect(reelsViewHref(post.id));
 

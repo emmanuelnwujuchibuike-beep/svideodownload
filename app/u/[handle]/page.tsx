@@ -1,4 +1,5 @@
 import { ProfileHighlightsLoader } from "@/features/profile/profile-highlights-loader";
+import { UnavailableScreen } from "@/features/social/unavailable-screen";
 import {
   BadgeCheck,
   CalendarDays,
@@ -13,7 +14,6 @@ import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import Link from "next/link";
 import { guestVisitorKey, recordProfileVisit } from "@/lib/sub/visits";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { IdentityBadges } from "@/components/badges/identity-badges";
@@ -41,7 +41,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { viewableCollectionsCount } from "@/lib/social/collections";
 import { existingDirectConversationId } from "@/lib/social/messages";
 import { listLikedPosts, listSavedPosts, listUserPosts, listUserReposts } from "@/lib/social/posts";
-import { accentHex, getPrivacySettings, getProfileExtras, getProfileMedia, getPublicProfile, getReputationBonus, tabVisible } from "@/lib/social/profile";
+import { accentHex, getPrivacySettings, getProfileExtras, getProfileMedia, getPublicProfile, getReputationBonus, tabVisible, explainProfileMiss } from "@/lib/social/profile";
 import { IdentityMedia } from "@/features/profile/identity-media";
 import { IdentityMediaViewer } from "@/features/profile/identity-media-viewer";
 import { computeReputation } from "@/lib/social/reputation";
@@ -173,7 +173,8 @@ async function ProfileData({
   const [{ handle }, { tab, preview }] = await Promise.all([params, searchParams]);
   const me = await viewerId();
   const profile = await getPublicProfile(handle, me);
-  if (!profile) notFound();
+  // never "Page not found" for a member (owner, 2026-11-05): say WHY — blocked, unavailable, or a changed username
+  if (!profile) return <UnavailableScreen kind={await explainProfileMiss(handle, me)} />;
 
   // 0265: one visit per visitor per day for the owner's Earnings & analytics — after the page is sent, never
   // slowing it; a guest is a daily one-way hash, never an address (lib/sub/visits.ts)

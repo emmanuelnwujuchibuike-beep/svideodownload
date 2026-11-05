@@ -39,14 +39,20 @@ describe("Supabase unreachable → a member gets the landing, not a login loop",
     expect(serverAuthReads('const jar = await cookies();')).toEqual(["cookies()"]);
   });
 
-  it("the sign-in check moved to the middleware's stale-token path: a dead session goes to /login?next=/downloads", () => {
+  it("a REJECTED session on /downloads becomes a guest on the landing, its dead cookies cleared — never /login (owner, 2026-11-05)", () => {
     const s = src("middleware.ts");
-    const rule = s.slice(s.indexOf('if (!user && pathname === "/downloads")'));
-    expect(rule.length, "the middleware's /downloads dead-session rule is gone").toBeLessThan(s.length);
-    expect(rule.slice(0, 250)).toContain('"/login"');
-    expect(rule.slice(0, 250)).toContain('searchParams.set("next", "/downloads")');
+    const at = s.indexOf('if (!user && sessionRejected && pathname === "/downloads")');
+    expect(at, "the middleware's /downloads dead-session rule is gone").toBeGreaterThan(-1);
+    const rule = s.slice(at, at + 200);
+    expect(rule).toContain('NextResponse.redirect(new URL("/", request.url))');
+    expect(rule).toContain("clearDeadSession(");
+    expect(rule).not.toContain('"/login"');
+    // only a 4xx from the auth server is a verdict — a network blip must not clear a member's cookies
+    expect(s).toContain("sessionRejected = !user && status >= 400 && status < 500;");
+    // and the same dead cookie on the landing itself is cleared, so the landing's script has nothing left to follow
+    expect(s).toContain("if (!user && isLandingRedirect) return clearDeadSession(response);");
     // after the getUser() whose catch passes an unreachable Supabase through — so an outage never reaches this rule
-    expect(s.indexOf('if (!user && pathname === "/downloads")')).toBeGreaterThan(s.indexOf("supabase.auth.getUser()"));
+    expect(at).toBeGreaterThan(s.indexOf("supabase.auth.getUser()"));
   });
 
   it("the /welcome check fails open: only a profile read that answered with no handle sends a member there", () => {

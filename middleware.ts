@@ -280,12 +280,17 @@ export async function middleware(request: NextRequest) {
   // successful request refreshes the session cookie.
   const AUTH_TIMEOUT_MS = 5000;
   let user: Awaited<ReturnType<typeof supabase.auth.getUser>>["data"]["user"] = null;
+  // true only when the AUTH SERVER said this session is no good (a 4xx) — never for a network blip, which getUser()
+  // also reports as "no user" without throwing. Only then may the cookies be cleared (below).
+  let sessionRejected = false;
   try {
     const result = await Promise.race([
       supabase.auth.getUser(),
       new Promise<never>((_, reject) => setTimeout(() => reject(new Error("auth timeout")), AUTH_TIMEOUT_MS)),
     ]);
     user = result.data.user;
+    const status = (result.error as { status?: number } | null)?.status ?? 0;
+    sessionRejected = !user && status >= 400 && status < 500;
   } catch {
     // Fail CLOSED for /admin (its pages re-check admin server-side too, but
     // the middleware gate shouldn't silently disappear on a slow network);
@@ -319,15 +324,30 @@ export async function middleware(request: NextRequest) {
   }
 
   /*
-    /downloads is a static page (2026-11-02), so the sign-in check it used to make on every visit lives here, on the
-    stale-token path only: a session the auth server just said "no" to goes to sign in, as the page itself used to send
-    it. A fresh token never gets here, and an unreachable Supabase took the catch above — the member keeps the page.
+    /downloads is a static page (2026-11-02), so the sign-in check it used to make lives here, on the stale-token path
+    only. A fresh token never gets here.
   */
-  if (!user && pathname === "/downloads") {
-    const redirectUrl = new URL("/login", request.url);
-    redirectUrl.searchParams.set("next", "/downloads");
-    return NextResponse.redirect(redirectUrl);
-  }
+  /*
+    🔴 2026-11-05 (owner: "refreshing the landing page leads to the sign in page … the landing page from Google leads
+    to sign up instead of landing"): a DEAD session is a guest, and a guest's /downloads is the landing (the 10-28 rule
+    above) — never a sign-in wall. This used to send it to /login, so anyone holding an expired cookie (many, after the
+    11-02 pause) went landing → /downloads (the landing's inline script follows ANY auth cookie) → /login, every visit.
+    The dead cookies are cleared on the way, so the landing's script has nothing left to follow: one hop, then the
+    static landing for good.
+  */
+  const clearDeadSession = (res: NextResponse) => {
+    if (sessionRejected) {
+      for (const c of request.cookies.getAll()) {
+        if (c.name.includes("-auth-token")) res.cookies.set(c.name, "", { ...SUPABASE_COOKIE_OPTIONS, maxAge: 0 });
+      }
+    }
+    return res;
+  };
+  // Only a REJECTED session leaves /downloads. "No user" from a network blip is not a verdict: the member keeps the
+  // page (redirecting it to / without clearing would loop — the landing's script would send it straight back).
+  if (!user && sessionRejected && pathname === "/downloads") return clearDeadSession(NextResponse.redirect(new URL("/", request.url)));
+  // the same dead cookie on the landing itself: cleared here, so its inline script does not send it to /downloads
+  if (!user && isLandingRedirect) return clearDeadSession(response);
 
   // Stale-token path: the session just refreshed above, so `user` is verified.
   // A cookie that turned out to be dead falls through to the static landing —

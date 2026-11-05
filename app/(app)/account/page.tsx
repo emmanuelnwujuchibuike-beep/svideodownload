@@ -156,7 +156,8 @@ export default async function AccountPage() {
   const planLabel = plan === "business" ? "Business" : plan === "pro" ? "Pro" : "Free";
   const verified = Boolean(profile?.is_verified);
   const email = user.email ?? "—";
-  const avatar = (user.user_metadata?.avatar_url as string | undefined) || profile?.avatar_url || null;
+  // the member's Frenz profile photo FIRST (owner, 2026-11-05: "showing the Gmail avatar instead of the account profile photo")
+  const avatar = profile?.avatar_url || (user.user_metadata?.avatar_url as string | undefined) || null;
   const admin = isAdmin(profile?.role, user.email);
 
   /*

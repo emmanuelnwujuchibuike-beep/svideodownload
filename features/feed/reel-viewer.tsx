@@ -181,6 +181,13 @@ interface CommentsData {
  * screen — mostly a giant zoomed copy of the video, and a foreground that
  * was ALSO being zoomed by `cover` on the shapes that qualified for it.
  */
+/*
+  🔴 THE PICTURE STARTS BELOW THE STATUS BAR (owner, 2026-11-05: "the reels videos are zooming a lot, since the top is
+  shadow blurred on PWA — the reels view should show video size the same way history and explore videos do, that does
+  not go to the safe area, and let the safe area blend with the iOS blur"). The cover, the video stage and the warmed
+  neighbour sit from --frenz-safe-top down (lg: unchanged), like the History viewer; the strip above stays black under
+  iOS's own status-bar blur. A tall clip still fills what is left, so far less of it is cropped.
+*/
 const LETTERBOX = "bg-black";
 
 /**
@@ -1983,7 +1990,7 @@ function ReelCard({
           `--frenz-safe-top` / `env(safe-area-inset-bottom)`. Only the picture
           goes under the notch and the home indicator, which is the ask.
         */
-        <div className={cn("absolute inset-0 overflow-hidden", !tall && "flex items-center justify-center", LETTERBOX)}>
+        <div className={cn("absolute inset-x-0 bottom-0 top-[var(--frenz-safe-top)] lg:top-0 overflow-hidden", !tall && "flex items-center justify-center", LETTERBOX)}>
           {/*
             🔴 NO BLURRED BACKDROP — the space the picture doesn't reach is plain black (owner, 2026-11-01: "The reels
             background where videos doesn't reach can use black Chrome instead of blur"). It was a full-screen image under
@@ -2244,7 +2251,7 @@ function ReelCard({
       <motion.div
         ref={mediaStage}
         className={cn(
-          "absolute inset-0 flex items-center justify-center transition-opacity duration-200 ease-out",
+          "absolute inset-x-0 bottom-0 top-[var(--frenz-safe-top)] lg:top-0 flex items-center justify-center transition-opacity duration-200 ease-out",
           slideFade ? "opacity-0" : "opacity-100",
         )}
         /*
@@ -3247,7 +3254,7 @@ function AlbumNeighbor({
   if (!asVideo && !poster) return null;
   return (
     <motion.div
-      className={cn("pointer-events-none absolute inset-0 overflow-hidden", !tall && "flex items-center justify-center", LETTERBOX)}
+      className={cn("pointer-events-none absolute inset-x-0 bottom-0 top-[var(--frenz-safe-top)] lg:top-0 overflow-hidden", !tall && "flex items-center justify-center", LETTERBOX)}
       style={{ x }}
       aria-hidden
     >

@@ -28,7 +28,15 @@ export function ProfileCover({ bannerUrl, joinedAt, children }: { bannerUrl: str
           <LivingGlow joinedAt={joinedAt} />
           <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[90px] bg-gradient-to-t from-black/55 to-transparent" />
         </>
-      ) : null}
+      ) : (
+        // no cover picture: a small blue → purple band across the top, through the safe area, fading into the white
+        // (owner, 2026-11-05: "put a small blue and purple gradient at the profile cover top to the safe area when there
+        // is no cover picture") — the page itself stays white
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--frenz-safe-top)+36px)] bg-gradient-to-r from-frenz-blue to-frenz-violet [mask-image:linear-gradient(to_bottom,black_55%,transparent)]"
+        />
+      )}
       {children}
     </div>
   );

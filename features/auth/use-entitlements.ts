@@ -59,6 +59,22 @@ let inflight: Promise<void> | null = null;
  * expensive direction of a guess this module has been careful about since the
  * signed-out fast path was added.
  */
+/** Every mounted useEntitlements(), so an identity change reaches them all at once. */
+const listeners = new Set<(v: Omit<Entitlements, "ready">) => void>();
+
+/**
+ * The member just changed their own identity (owner, 2026-11-05: "when I change username and want to go back to the
+ * profile page immediately it always shows page not found unless I go out of the app and come back in"). The handle
+ * was cached for the whole app session and on the device, so the profile tab kept the OLD address. This rewrites both
+ * and repaints every component reading it — the next tap goes to the new address.
+ */
+export function updateIdentity(patch: Partial<Pick<Entitlements, "handle" | "avatarUrl" | "displayName">>): void {
+  if (!cache) return;
+  cache = { ...cache, ...patch };
+  writeIdentity({ handle: cache.handle, avatarUrl: cache.avatarUrl, displayName: cache.displayName });
+  for (const l of listeners) l(cache);
+}
+
 export function readEntitlements(): Omit<Entitlements, "ready"> | null {
   return cache;
 }
@@ -97,6 +113,13 @@ export function useEntitlements(): Entitlements {
   // `showAds` stay at the FREE default until the real fetch lands, so a stale
   // disk value can never hide an ad. `ready` is deliberately NOT set from this —
   // gating logic still waits for the truth; only the pixels come early.
+  useEffect(() => {
+    listeners.add(setValue);
+    return () => {
+      listeners.delete(setValue);
+    };
+  }, []);
+
   useEffect(() => {
     if (cache !== null) return;
     const seed = readIdentity();

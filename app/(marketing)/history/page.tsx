@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { HistoryCompleteAd } from "@/features/history/history-complete-ad";
 import { HistoryPanel } from "@/features/history/history-panel";
@@ -80,7 +79,7 @@ export default function HistoryPage() {
           so a tap only opened once you navigated to a page that did. Renders null
           until something is queued. */}
       <ReviewPlayerMount />
-      <SiteFooter />
+      {/* no site footer on History (owner, 2026-11-05: "remove the footer from the history page") */}
     </div>
   );
 }

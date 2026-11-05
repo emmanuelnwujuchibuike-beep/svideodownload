@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Globe, Loader2, Lock, Users } from "lucide-react";
+import { updateIdentity } from "@/features/auth/use-entitlements";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -64,6 +65,8 @@ export function IdentityFieldEditor({ field, values }: { field: IdentityFieldKey
         return false;
       }
       if (!quiet) setMsg({ ok: true, text: "Saved." });
+      // a new handle is the profile's new ADDRESS: the app's cached one must follow, or the profile tab 404s
+      if (typeof body.handle === "string" && body.handle) updateIdentity({ handle: body.handle.toLowerCase() });
       router.refresh();
       return true;
     } catch {

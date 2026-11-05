@@ -888,7 +888,9 @@ export async function recordPostView(
       and every request on Vercel carries one. 9 views were recorded site-wide from 11-01 to 11-05. A missing column is
       now retried without the geo: the view counts either way, the place is only added once the columns exist.
     */
-    if (error && (error as { code?: string }).code === "42703" && (geo?.country || geo?.city)) {
+    // PostgREST answers a column it does not know with PGRST204 (seen live 2026-11-05) — Postgres itself with 42703
+    const code = (error as { code?: string } | null)?.code;
+    if (error && (code === "PGRST204" || code === "42703") && (geo?.country || geo?.city)) {
       await db.from("post_views").insert(base);
     }
   } catch {

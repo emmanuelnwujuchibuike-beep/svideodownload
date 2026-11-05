@@ -68,6 +68,8 @@ const BY_TYPE: Partial<Record<NotificationType, string>> = {
   message: "/messages",
   message_reaction: "/messages",
   message_mention: "/messages",
+  // 0322: the sender passes the exact chat; this is the fallback for a row that lost it
+  chat_reminder: "/messages",
   profile_view: "/account/analytics",
   milestone: "/account/analytics",
   invite: "/friends",
@@ -105,6 +107,10 @@ const BY_TYPE: Partial<Record<NotificationType, string>> = {
   streak_reminder: "/home",
   streak_milestone: "/home",
   streak_lost: "/home",
+  // 0322: each campaign passes the feature it is about; home is the fallback
+  welcome: "/home",
+  feature_tip: "/home",
+  come_back: "/home",
 };
 
 /**

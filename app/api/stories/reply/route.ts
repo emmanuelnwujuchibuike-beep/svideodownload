@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { sendSmartPush } from "@/lib/notifications/smart-delivery";
 import { getOrCreateConversation, sendMessage } from "@/lib/social/messages";
+import { type MemberRow, messageAlertRecipients } from "@/lib/social/message-notify";
 import { STORY_REPLY_PREFIX } from "@/lib/social/story-reply-text";
 import { readStorySettings, replyAllowed } from "@/lib/social/story-settings";
 import { SITE_URL } from "@/lib/site";
@@ -131,7 +132,14 @@ export async function POST(request: Request) {
  */
 async function notifyStoryReply(r: { authorId: string; replierId: string; conversationId: string; text: string; storyCover: string | null }): Promise<void> {
   try {
-    const { data: actor } = await createAdminClient().from("profiles").select("display_name, handle, avatar_url").eq("id", r.replierId).maybeSingle();
+    const db = createAdminClient();
+    const [{ data: actor }, { data: authorRow }] = await Promise.all([
+      db.from("profiles").select("display_name, handle, avatar_url").eq("id", r.replierId).maybeSingle(),
+      // Phase 3 (2026-11-03): the reply is a direct message, so the chat's mute applies like any other message
+      // (lib/social/message-notify.ts). Blocks were already refused before the reply was saved (canMessage).
+      db.from("conversation_members").select("user_id, muted").eq("conversation_id", r.conversationId).eq("user_id", r.authorId).is("left_at", null),
+    ]);
+    if (!messageAlertRecipients({ senderId: r.replierId, members: (authorRow ?? []) as MemberRow[] }).alert.includes(r.authorId)) return; // delivered, not pushed
     const name = (actor?.display_name as string) || (actor?.handle ? `@${actor.handle as string}` : "Someone");
     const preview = r.text.length > 140 ? `${r.text.slice(0, 140)}…` : r.text;
     await sendSmartPush(

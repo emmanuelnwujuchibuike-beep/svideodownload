@@ -425,6 +425,10 @@ export const DATA_DOMAINS: DataDomain[] = [
       "milestone_log",
       // 0253 (Part 11): the hash of each member's one-click unsubscribe token (the switch itself is notification_settings.optional_email)
       "email_unsubscribe_tokens",
+      // 0322: the engagement engine — admin state for the campaigns declared in lib/notifications/campaigns/registry.ts,
+      // and the per-member send ledger (duplicate guard, retry queue, delivery log)
+      "notification_campaigns",
+      "notification_campaign_sends",
     ],
     storage: ["relational"],
   },

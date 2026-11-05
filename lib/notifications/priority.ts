@@ -75,6 +75,8 @@ const PRIORITY_BY_TYPE: Partial<Record<NotificationType, PushPriority>> = {
   streak_lost: "medium",
   streak_milestone: "medium",
   admin_broadcast: "high", // owner-sent, already high at its one call site — kept consistent here
+  // 0322: someone is waiting on an answer, but not urgently — medium keeps it out of quiet hours and DND
+  chat_reminder: "medium",
 
   // low — passive/marketing-adjacent, the spec's "Low Priority" bucket
   follow: "low",
@@ -91,6 +93,10 @@ const PRIORITY_BY_TYPE: Partial<Record<NotificationType, PushPriority>> = {
   news_recommended: "low",
   renewal_reminder: "low",
   system: "low",
+  // 0322: the engagement engine's product nudges — marketing, so the lowest tier (quiet hours, burst cap)
+  welcome: "low",
+  feature_tip: "low",
+  come_back: "low",
 };
 
 /** The default priority for a notification type not given an explicit

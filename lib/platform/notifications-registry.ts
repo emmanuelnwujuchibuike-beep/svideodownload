@@ -169,6 +169,15 @@ export const NOTIFICATIONS = [
   { id: "admin_broadcast", label: "Announcement", category: "system", categoryMutable: false },
   { id: "post_under_review", label: "Post under review", category: "system" },
   { id: "moderation_appeal_resolved", label: "Appeal resolved", category: "system" },
+  /* ── the engagement engine (0322, lib/notifications/campaigns) ──
+     "system" for the three member-and-product nudges, for the streak types' reason: no actor, and
+     muting `social` silences other people, which must not decide whether the product may nudge them.
+     A chat reminder IS about another person's message (owner 2026-11-03: "chat reminders are social
+     notifications"), so it is `social`. Not grouped: at most one of each per spell. */
+  { id: "welcome", label: "Welcome", category: "system" },
+  { id: "feature_tip", label: "Something to try", category: "system" },
+  { id: "come_back", label: "We saved your place", category: "system" },
+  { id: "chat_reminder", label: "Unread message reminder", category: "social" },
 ] as const satisfies readonly NotificationDef[];
 
 /** The union of every declared notification type. */

@@ -5,6 +5,7 @@ import { type PushPriority, sendSmartPush } from "@/lib/notifications/smart-deli
 import { messageLimiter } from "@/lib/rate-limit";
 import { parseMentionedHandles } from "@/lib/social/message-meta";
 import { ALLOWED_MIME, MAX_ATTACHMENTS_PER_MESSAGE, MAX_SIZE_BYTES } from "@/lib/social/message-media";
+import { type BlockRow, type MemberRow, messageAlertRecipients, type RestrictionRow } from "@/lib/social/message-notify";
 import { listIncomingFriendRequests } from "@/lib/social/friends";
 import { listConversations, sendMessage, viewerTypingIndicatorsEnabled, type AttachmentInput } from "@/lib/social/messages";
 import { readSubPostGate } from "@/lib/sub/posts";
@@ -265,9 +266,9 @@ async function notifyMembers(
 ): Promise<void> {
   try {
     const db = createAdminClient();
-    const [{ data: conv }, { data: memberRows }, { data: sender }, { count: burstCount }] = await Promise.all([
+    const [{ data: conv }, { data: memberRows }, { data: sender }, { count: burstCount }, { data: blockRows }, { data: restrictionRows }] = await Promise.all([
       db.from("conversations").select("type").eq("id", conversationId).maybeSingle(),
-      db.from("conversation_members").select("user_id").eq("conversation_id", conversationId).is("left_at", null).neq("user_id", senderId),
+      db.from("conversation_members").select("user_id, muted").eq("conversation_id", conversationId).is("left_at", null).neq("user_id", senderId),
       db.from("profiles").select("display_name, handle, avatar_url").eq("id", senderId).maybeSingle(),
       db
         .from("messages")
@@ -275,8 +276,21 @@ async function notifyMembers(
         .eq("conversation_id", conversationId)
         .neq("sender_id", senderId)
         .gte("created_at", new Date(Date.now() - 60_000).toISOString()),
+      // 2026-11-03: in a group, never alert someone across a block / messaging restriction with the sender (one read each, in parallel)
+      db.from("blocks").select("blocker_id, blocked_id").or(`blocker_id.eq.${senderId},blocked_id.eq.${senderId}`),
+      db.from("user_restrictions").select("restrictor_id, restricted_id").eq("scope", "messaging").or(`restrictor_id.eq.${senderId},restricted_id.eq.${senderId}`),
     ]);
-    const memberIds = ((memberRows ?? []) as { user_id: string }[]).map((m) => m.user_id);
+    /*
+      🔴 FIXED 2026-11-03: a MUTED chat still pushed and emailed — recipients were every active member, and `muted`
+      was never read. A muted member now gets no push, no email and no request notice; the message itself, its
+      unread state and its in-app row are unchanged (lib/social/message-notify.ts).
+    */
+    const memberIds = messageAlertRecipients({
+      senderId,
+      members: (memberRows ?? []) as MemberRow[],
+      blocks: (blockRows ?? []) as BlockRow[],
+      restrictions: (restrictionRows ?? []) as RestrictionRow[],
+    }).alert;
     if (memberIds.length === 0) return;
 
     /*

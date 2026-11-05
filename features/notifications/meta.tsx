@@ -11,7 +11,9 @@ import {
   Download,
   Eye,
   Flame,
+  Hand,
   Heart,
+  Lightbulb,
   Megaphone,
   MessageCircle,
   Newspaper,
@@ -53,6 +55,11 @@ const ICONS: Partial<Record<NotificationType, LucideIcon>> = {
   message: MessageCircle,
   message_reaction: SmilePlus,
   message_mention: AtSign,
+  // 0322 — the engagement engine: an unread chat is still a chat; the product's own nudges have their own marks
+  chat_reminder: MessageCircle,
+  welcome: PartyPopper,
+  feature_tip: Lightbulb,
+  come_back: Hand,
   // Wow is Frenz's signature interaction — its notifications carry the mark.
   like: WowSolid,
   love: Heart,
@@ -261,6 +268,19 @@ export function verbFor(type: NotificationType): string {
     case "admin_broadcast":
       return "Frenz announcement";
     /*
+      0322 — the engagement engine. A row written with a push carries the push's own title and body, and the card
+      shows those (actor-less types); these are the fallback sentences. A chat reminder has its sender as the actor,
+      so it reads "<name> sent you a message you haven't read yet" — never the message itself.
+    */
+    case "chat_reminder":
+      return "sent you a message you haven't read yet";
+    case "welcome":
+      return "Welcome to Frenz";
+    case "feature_tip":
+      return "Something new to try on Frenz";
+    case "come_back":
+      return "Your saves and chats are waiting on Frenz";
+    /*
       Streak notifications have NO ACTOR — they are between a member and their
       own habit. `verbFor` is normally appended after an actor name, but these
       types are never rendered that way (notification-card only prefixes an
@@ -300,7 +320,11 @@ export function isActorType(type: NotificationType): boolean {
     type !== "system" &&
     type !== "admin_broadcast" &&
     type !== "post_under_review" &&
-    type !== "moderation_appeal_resolved"
+    type !== "moderation_appeal_resolved" &&
+    // 0322: between a member and the product — no actor (a chat reminder keeps its sender, above)
+    type !== "welcome" &&
+    type !== "feature_tip" &&
+    type !== "come_back"
   );
 }
 
@@ -318,6 +342,8 @@ export function hrefFor(n: {
     return `${profilePath(n.actor.handle)}`;
   }
   if ((n.type === "message" || n.type === "message_reaction" || n.type === "message_mention") && n.conversationId) return `/messages/${n.conversationId}`;
+  // 0322: the row's own link first — it is the secret thread for a secret chat — then the chat, then the inbox
+  if (n.type === "chat_reminder") return n.href ?? (n.conversationId ? `/messages/${n.conversationId}` : "/messages");
   if (n.type === "moderation_appeal_resolved") return "/account/appeals";
   if (n.postId) return `/p/${n.postId}`;
   /*

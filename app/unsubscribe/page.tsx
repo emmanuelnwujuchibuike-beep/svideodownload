@@ -22,6 +22,11 @@ const STATES = {
     title: "You're unsubscribed",
     body: "Frenz won't send you optional emails any more: creator announcements and new-post alerts, new-subscriber and new-member notices, renewal reminders and ad-slot alerts. You can turn them back on any time in Settings › Notifications.",
   },
+  // Phase 3: a product-update email's link — only product updates stop
+  done_marketing: {
+    title: "No more product update emails",
+    body: "Frenz won't email you product updates, feature announcements or offers any more. Your other emails — messages, gifts, creators you follow — are not affected. You can change this any time in Settings › Notifications.",
+  },
   invalid: {
     title: "This link isn't valid",
     body: "It may be incomplete or out of date. Sign in and open Settings › Notifications to choose which emails you get.",
@@ -36,6 +41,8 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
   const q = await searchParams;
   const state = typeof q.state === "string" && q.state in STATES ? (q.state as keyof typeof STATES) : null;
   const token = typeof q.t === "string" && TOKEN_RE.test(q.t) ? q.t : null;
+  // a product-update email's link (s=marketing); any other value was refused by the API before it got here
+  const marketing = q.s === "marketing";
   const shown = state ? STATES[state] : token ? null : STATES.invalid;
 
   return (
@@ -50,6 +57,25 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
             <p role="status" className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
               {shown.body}
             </p>
+          </>
+        ) : marketing ? (
+          <>
+            <h1 id="unsub-title" className="mt-2 text-[21px] font-bold tracking-[-0.015em]">
+              Stop product update emails?
+            </h1>
+            <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
+              You&apos;ll stop getting product updates, feature announcements and offers from Frenz by email.
+            </p>
+            <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+              Your other emails — new messages, gifts, creators you follow — keep arriving. So do sign-in codes, receipts and replies from support.
+            </p>
+            <form method="post" action="/api/email/unsubscribe" className="mt-5">
+              <input type="hidden" name="t" value={token!} />
+              <input type="hidden" name="s" value="marketing" />
+              <button type="submit" className="ex-btn ex-btn--primary w-full">
+                Stop product updates
+              </button>
+            </form>
           </>
         ) : (
           <>

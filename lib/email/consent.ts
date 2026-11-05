@@ -5,7 +5,6 @@ import { createHash, createHmac } from "node:crypto";
 import { SITE_URL } from "@/lib/site";
 import { TOKEN_RE } from "@/lib/email/token-format";
 import { MARKETING_PROMPT_DEFAULT, MARKETING_UNANSWERED_ALLOWED, marketingAnswerAllows } from "@/lib/notifications/campaigns/policy";
-import { marketingAgeAllows } from "@/lib/notifications/campaigns/segments";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -231,21 +230,14 @@ export async function unsubscribeWithToken(token: unknown, db: Db = createAdminC
 /**
  * May this member be sent a MARKETING email right now? Read at send time, like the optional switch.
  *
- * Every condition must hold:
- *   · their answer allows it — an explicit no (false) never does; never answered follows D1 (above)
- *   · the age check CONFIRMS an adult (D2) — unknown age and known minors are both left out
- * A database from before 0322 (no column) reads as NOT allowed, and any failed read — of the answer or of
- * the age check, including a missing age_checks table — sends nothing.
+ * Only their own answer decides: an explicit no (false) never allows it; never answered follows D1 (allowed until they
+ * opt out). 🔴 No age rule since 2026-11-05 (owner, replacing D2: "everyone, no age difference"), so the age table is
+ * not read at all. A database from before 0322 (no column) or a failed read sends nothing.
  */
-export async function marketingEmailAllowed(userId: string, db: Db = createAdminClient(), now = new Date()): Promise<boolean> {
-  const [settings, age] = await Promise.all([
-    db.from("notification_settings").select("marketing_email").eq("user_id", userId).maybeSingle(),
-    db.from("age_checks").select("result, eligible_on").eq("user_id", userId).maybeSingle(),
-  ]);
-  if (settings.error || age.error) return false;
-  if (!marketingAnswerAllows((settings.data as { marketing_email?: unknown } | null)?.marketing_email)) return false;
-  const row = age.data as { result?: unknown; eligible_on?: unknown } | null;
-  return marketingAgeAllows(row ? { result: row.result, eligibleOn: row.eligible_on } : null, now);
+export async function marketingEmailAllowed(userId: string, db: Db = createAdminClient(), _now = new Date()): Promise<boolean> {
+  const settings = await db.from("notification_settings").select("marketing_email").eq("user_id", userId).maybeSingle();
+  if (settings.error) return false;
+  return marketingAnswerAllows((settings.data as { marketing_email?: unknown } | null)?.marketing_email);
 }
 
 /** Record the member's OWN marketing answer (the caller passes the session user), with when and where it was given. */

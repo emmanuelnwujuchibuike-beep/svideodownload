@@ -57,8 +57,10 @@ describe("audiences", () => {
     expect([notRecent.days, notRecent.untilDays]).toEqual([2, 180]);
   });
 
-  it("new members, not explored, not recent are offered", () => {
-    expect(AUDIENCES.slice(0, 3)).toEqual(["new_members", "not_explored", "not_recent"]);
+  it("everyone (first), new members, not explored, not recent are offered", () => {
+    // 2026-11-05 (owner): "all old users should receive the push and email once activated"
+    expect(AUDIENCES.slice(0, 4)).toEqual(["everyone", "new_members", "not_explored", "not_recent"]);
+    expect(AUDIENCE_META.everyone.trigger).toEqual({ type: "everyone" });
     expect(AUDIENCE_META.not_explored.trigger).toMatchObject({ type: "feature_segment", segment: "any" });
   });
 });

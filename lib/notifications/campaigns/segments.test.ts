@@ -93,24 +93,23 @@ describe("D2 — marketing reaches confirmed adults only (owner, 2026-11-03)", (
     expect(isKnownMinor("minor", "not-a-date", NOW)).toBe(true);
   });
 
-  it("the policy is 'exclude': unknown age is left out", () => {
-    expect(UNKNOWN_AGE_POLICY).toBe("exclude");
+  // 2026-11-05 (owner, replacing D2): "everyone, no age difference" — no member is left out for their age
+  it("every member may receive campaigns — adult, minor, or never answered", () => {
     expect(marketingAgeAllows(ADULT, NOW)).toBe(true);
-    expect(marketingAgeAllows(null, NOW)).toBe(false);
-    expect(marketingAgeAllows({ result: "minor", eligibleOn: "2028-05-01" }, NOW)).toBe(false);
+    expect(marketingAgeAllows(null, NOW)).toBe(true);
+    expect(marketingAgeAllows({ result: "minor", eligibleOn: "2028-05-01" }, NOW)).toBe(true);
   });
 
-  it("every marketing campaign skips a known minor AND a member who never answered the age check", () => {
+  it("no marketing campaign skips anyone FOR THEIR AGE", () => {
     const minor = member({ age: { result: "minor", eligibleOn: "2028-05-01" } });
     const unknown = member({ age: null });
     for (const c of (CAMPAIGNS as readonly CampaignDef[]).filter((x) => x.audience === "marketing")) {
-      expect(evaluateCampaign(c, minor, NOW), c.key).toEqual({ due: false, reason: "minor" });
-      expect(evaluateCampaign(c, unknown, NOW), c.key).toEqual({ due: false, reason: "age_unknown" });
+      for (const m of [minor, unknown]) {
+        const r = evaluateCampaign(c, m, NOW) as { due: boolean; reason?: string };
+        expect(r.reason, c.key).not.toBe("minor");
+        expect(r.reason, c.key).not.toBe("age_unknown");
+      }
     }
-  });
-
-  it("a minor who has turned 18 since answering is still not a confirmed adult (they answer again) — left out", () => {
-    expect(marketingAgeAllows({ result: "minor", eligibleOn: "2026-01-01" }, NOW)).toBe(false);
   });
 
   it("the chat reminder is social: the marketing age rule never applies to it", () => {
@@ -350,5 +349,18 @@ describe("E. the 48-hour chat reminder", () => {
 
   it("the window the runner reads: 72 to 48 hours ago", () => {
     expect(chatReminderWindow(t, NOW)).toEqual({ from: hoursAgo(72), until: hoursAgo(48) });
+  });
+});
+
+describe("Everyone (owner, 2026-11-05: all old users receive it once activated)", () => {
+  it("every member is due once — new, old, active, away, any age — with one constant anchor", () => {
+    const def = { audience: "marketing" as const, trigger: { type: "everyone" as const } };
+    for (const m of [member({}), member({ age: null }), member({ age: { result: "minor", eligibleOn: "2028-05-01" } })]) {
+      expect(evaluateCampaign(def, m, NOW)).toEqual({ due: true, anchor: "all" });
+    }
+  });
+  it("suspended and deleting accounts still get nothing", () => {
+    const def = { audience: "marketing" as const, trigger: { type: "everyone" as const } };
+    expect(evaluateCampaign(def, member({ suspended: true }), NOW)).toEqual({ due: false, reason: "suspended" });
   });
 });

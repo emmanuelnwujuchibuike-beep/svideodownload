@@ -127,13 +127,15 @@ describe("an active campaign", () => {
     expect(emails).toHaveLength(1);
   });
 
-  it("D2: a known minor and a member whose age is unknown receive nothing", async () => {
+  // 2026-11-05 (owner, replacing D2): "everyone, no age difference"
+  it("a known minor and a member whose age is unknown are reached like everyone else", async () => {
     world();
     member(A, { age: "minor" });
     member(B, { age: null });
     const r = await run();
-    expect(pushes.length + emails.length).toBe(0);
-    expect(r.campaigns[0]!.skipped).toMatchObject({ minor: 1, age_unknown: 1 });
+    expect(pushes.length + emails.length).toBeGreaterThan(0);
+    expect(r.campaigns[0]!.skipped.minor ?? 0).toBe(0);
+    expect(r.campaigns[0]!.skipped.age_unknown ?? 0).toBe(0);
   });
 
   it("outside the member's own local window nothing is sent (Lagos 22:00)", async () => {

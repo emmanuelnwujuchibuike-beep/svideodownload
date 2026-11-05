@@ -252,30 +252,22 @@ describe("marketing email (0322) — D1: allowed until they opt out · D2: confi
     expect(await emailMember(A, mail, "welcome")).toBe("sent");
   });
 
-  it("D2: unknown age is excluded — no age_checks row, no marketing email, even after a yes", async () => {
-    expect(await emailMember(A, mail, "welcome")).toBe("skipped");
-    answer(B, true);
-    expect(await emailMember(B, mail, "welcome")).toBe("skipped");
-    // optional (non-marketing) email to the same member is untouched
-    expect(await emailMember(A, mail, "exclusive_announcement")).toBe("sent");
-    expect(sent.map((s) => s.to)).toEqual(["a@example.com"]);
+  // 2026-11-05 (owner, replacing D2): "everyone, no age difference" — age decides nothing
+  it("a member who never answered the age check gets marketing email (opt-in by default)", async () => {
+    expect(await emailMember(A, mail, "welcome")).toBe("sent");
   });
 
-  it("🔴 D2: a known minor is never sent one, whatever they answered — and a minor who has since turned 18 is not a CONFIRMED adult until they answer again", async () => {
-    answer(A, true);
+  it("a known minor gets it too — only their own no stops it", async () => {
     db.tables.age_checks!.push({ user_id: A, result: "minor", eligible_on: "2099-01-01" });
+    expect(await emailMember(A, mail, "come_back")).toBe("sent");
+    answer(A, false);
     expect(await emailMember(A, mail, "come_back")).toBe("skipped");
-    db.tables.age_checks![0]!.eligible_on = "2020-01-01";
-    expect(await emailMember(A, mail, "come_back")).toBe("skipped");
-    expect(sent).toHaveLength(0);
   });
 
-  it("fails closed: a failed age read, a missing age table, or a database before 0322 sends no marketing — optional email is untouched", async () => {
+  it("the age table is not read at all — a broken one stops nothing; a database before 0322 still sends no marketing", async () => {
     adult(A);
     db.failOn.age_checks = "connection reset";
-    expect(await emailMember(A, mail, "welcome")).toBe("skipped");
-    db.failOn.age_checks = 'relation "public.age_checks" does not exist';
-    expect(await consent.marketingEmailAllowed(A)).toBe(false);
+    expect(await emailMember(A, mail, "welcome")).toBe("sent");
     delete db.failOn.age_checks;
     db.failOn.notification_settings = 'column "marketing_email" does not exist';
     expect(await consent.marketingEmailAllowed(A)).toBe(false);

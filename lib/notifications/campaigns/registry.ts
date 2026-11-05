@@ -42,7 +42,9 @@ export type CampaignTrigger =
    */
   | { type: "inactive_days"; days: number; untilDays: number; minAccountAgeHours: number }
   /** A chat message still unread `afterHours` after it was sent, found within `windowHours` of that (a skipped hourly run is caught up). */
-  | { type: "chat_unread"; afterHours: number; windowHours: number };
+  | { type: "chat_unread"; afterHours: number; windowHours: number }
+  /** Every member, once per campaign (owner, 2026-11-05: "all old users should receive the push and email once activated"). */
+  | { type: "everyone" };
 
 export interface CampaignCopy {
   push: { title: string; body: string; url: string };

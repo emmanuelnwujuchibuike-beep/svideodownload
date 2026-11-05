@@ -44,10 +44,12 @@ const BANDS: [number, number][] = [
 ];
 
 const INACTIVE = ["inactive_2d", "inactive_5d", "inactive_10d", "inactive_21d", "inactive_30d", "inactive_60d", "inactive_90d", "inactive_120d", "inactive_150d"] as const;
-export const AUDIENCES = ["new_members", "not_explored", "not_recent", ...INACTIVE] as const;
+export const AUDIENCES = ["everyone", "new_members", "not_explored", "not_recent", ...INACTIVE] as const;
 export type Audience = (typeof AUDIENCES)[number];
 
 export const AUDIENCE_META: Record<Audience, { label: string; trigger: CampaignTrigger }> = {
+  // owner, 2026-11-05: "all old users should receive the push and email once activated" — once each
+  everyone: { label: "Everyone — every member, once each", trigger: { type: "everyone" } },
   new_members: { label: "Newly registered members (first 3 days)", trigger: { type: "signup_age", fromHours: 0, toHours: 72 } },
   not_explored: { label: "Signed-in members who have not explored every feature", trigger: { type: "feature_segment", segment: "any", minAccountAgeDays: 3, maxInactiveDays: 1, cooldownDays: 14 } },
   not_recent: { label: "Members who have not used Frenz recently (2–179 days)", trigger: { type: "inactive_days", days: 2, untilDays: 180, minAccountAgeHours: 72 } },

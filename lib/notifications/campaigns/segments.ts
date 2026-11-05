@@ -135,9 +135,14 @@ export function marketingAgeVerdict(age: MemberSnapshot["age"], now: Date = new 
   return age?.result === "adult" ? "adult" : "unknown";
 }
 
-export function marketingAgeAllows(age: MemberSnapshot["age"], now: Date = new Date()): boolean {
-  const v = marketingAgeVerdict(age, now);
-  return v === "adult" || (v === "unknown" && UNKNOWN_AGE_POLICY === "include");
+/**
+ * 🔴 NO AGE RULE ANY MORE (owner, 2026-11-05, replacing D2: "the notification should not be only sent to people who
+ * confirmed their age — everyone, no age difference"). Every member may receive campaigns and campaign email; the age
+ * verdict above is kept only for reporting.
+ */
+export function marketingAgeAllows(_age: MemberSnapshot["age"], _now: Date = new Date()): boolean {
+  void UNKNOWN_AGE_POLICY;
+  return true;
 }
 
 /** May this member receive anything from a campaign of this audience at all? (Channels are decided separately.) */
@@ -145,7 +150,9 @@ export function audienceAllows(def: Pick<CampaignDef, "audience">, s: MemberSnap
   if (s.suspended) return { ok: false, reason: "suspended" };
   if (s.deletionRequested) return { ok: false, reason: "deleting" };
   // the chat reminder is social: no marketing age rule (owner, 2026-11-03)
-  if (def.audience === "marketing" && !marketingAgeAllows(s.age, now)) return { ok: false, reason: marketingAgeVerdict(s.age, now) === "minor" ? "minor" : "age_unknown" };
+  // no age rule for any audience since 2026-11-05 (owner) — see marketingAgeAllows
+  void def;
+  void now;
   return { ok: true };
 }
 
@@ -211,6 +218,9 @@ export function evaluateCampaign(def: Pick<CampaignDef, "audience" | "trigger">,
       // once per spell away: the spell is named by the last visit day, so coming back and leaving again is a new spell
       return { due: true, anchor: s.lastActiveDate ?? localDate(new Date(s.createdAt), s.timezone) };
     }
+    case "everyone":
+      // every member, once per campaign: the anchor is constant, so the ledger's unique key (0322) stops a repeat
+      return { due: true, anchor: "all" };
     default:
       // chat reminders are decided per conversation (chatReminderDecision), never per member
       return { due: false, reason: "wrong_trigger" };

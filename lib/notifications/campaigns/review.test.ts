@@ -96,8 +96,10 @@ describe("the audience estimate", () => {
       content: { v: 1, custom: true, name: "x", description: "", type: "come_back", audience: "inactive_2d", email: { subject: "s", heading: "h", body: "b", ctaLabel: "c", ctaPath: "/home", image: null }, push: { title: "t", body: "b", url: "/home" }, startsAt: "2026-11-01T00:00:00.000Z", endsAt: null },
     })!;
     const e = await estimateAudience(c(), def, new Date("2026-11-03T12:00:00Z"));
-    expect(e).toMatchObject({ scanned: 3, matched: 2, reachable: { push: 1, email: 1, either: 1 }, partial: false });
-    expect(e.excluded).toMatchObject({ minor: 1, email_no_marketing_consent: 1, push_no_device: 1 });
+    // 2026-11-05 (owner): no age rule — the minor (K) is in the audience like everyone else
+    expect(e).toMatchObject({ scanned: 3, matched: 3, reachable: { push: 1, email: 2, either: 2 }, partial: false });
+    expect(e.excluded).toMatchObject({ email_no_marketing_consent: 1, push_no_device: 2 });
+    expect(e.excluded.minor ?? 0).toBe(0);
     expect(db.writes).toEqual([]);
   });
 });

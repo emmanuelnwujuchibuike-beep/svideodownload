@@ -340,7 +340,10 @@ try{if(navigator.standalone===true&&screen.height>0)document.documentElement.sty
       port), so the app paints its own loader the moment it commits. Capped at WARM_CAP_MS: a slow network still
       hands off, never hangs here. No worker, a guest, or an older worker that never answers: the cap or no wait at all.
     */
-    var WARM_CAP_MS = 2500;
+    // 2026-11-05: 2.5 s -> 0.9 s. Every deploy renames the app stylesheet, so on the first open after one this page
+    // waited the whole cap ("it takes time to open now"). The app now paints its first screen from CSS inlined in the
+    // page itself (lib/perf/critical-css.ts), so a short cap no longer risks a blank screen.
+    var WARM_CAP_MS = 900;
     var warmed = true;
     var painted = false;
     var go;

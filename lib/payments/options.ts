@@ -1,7 +1,7 @@
 import "server-only";
 
 import { AI_PLAN_IDS, type AiPlanId, type AiPlansConfig } from "@/lib/ai/credits/config";
-import { normalizePaystackCountries, type PaymentMarket, type TopupProviderId } from "@/lib/ai/credits/wallet-config";
+import { normalizePaymentRouting, normalizePaystackCountries, type PaymentMarket, type TopupProviderId } from "@/lib/ai/credits/wallet-config";
 import { FLUTTERWAVE_CHECKOUT_CURRENCY } from "@/lib/flutterwave/config";
 import { usableRails } from "@/lib/payments/rails";
 import { offeredProviders } from "@/lib/payments/router";
@@ -16,6 +16,8 @@ import { paystackEnabled } from "@/lib/paystack/paystack";
  */
 export interface PaymentOptions {
   walletTopup: TopupProviderId[];
+  /** Subscribe's card rails (owner, 2026-11-05: Subscribe asks how to pay) — the subscription checkout's own routing */
+  sub: TopupProviderId[];
   plans: Record<AiPlanId, TopupProviderId[]>;
 }
 
@@ -28,7 +30,10 @@ export async function paymentOptions(market: PaymentMarket, country: string, pla
   const paystackCountries = normalizePaystackCountries(plans.wallet.paystackCountries);
   // Flutterwave charges the USD price as it is, so it is offered only for a USD wallet (the checkout's own rule)
   const walletUsd = walletCurrency.toUpperCase() === FLUTTERWAVE_CHECKOUT_CURRENCY;
+  const subRails = await usableRails("sub_purchase");
   return {
+    // the same routing startSubCheckout applies (lib/sub/server.ts): its rails, the admin route and Paystack countries
+    sub: offeredProviders({ purpose: "sub_purchase", market, routing: normalizePaymentRouting(routing, plans.wallet.routingVersion), memberChoice, country, paystackCountries, usable: subRails }),
     walletTopup: offeredProviders({ purpose: "wallet_topup", market, routing, memberChoice, country, paystackCountries, usable: (p) => walletRails(p) && (p !== "flutterwave" || walletUsd) }),
     plans: Object.fromEntries(
       AI_PLAN_IDS.map((id) => {

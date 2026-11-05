@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Deposit · Wallet", robots: { index: false, follow: false } };
 
 /** /wallet/deposit — Frenz Coin deposit (Part 5). The member's own summary decides what the screen offers; the API decides again. */
-export default async function WalletDepositPage() {
+export default async function WalletDepositPage({ searchParams }: { searchParams: Promise<{ method?: string; amount?: string }> }) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -33,5 +33,9 @@ export default async function WalletDepositPage() {
   ]);
   if (!summary) return <WalletLoadError title="Deposit" />;
   const cryptoRails = settings ? cryptoDepositOptions(settings.frenzCoin) : [];
-  return <WalletDeposit summary={summary} providers={providers} cryptoRails={cryptoRails} cryptoDeposit={cryptoDeposit} />;
+  // ?method=crypto&amount= — Subscribe's "Crypto" choice (owner, 2026-11-05) lands with crypto picked and the price filled in
+  const q = await searchParams;
+  const initialPick = q.method === "crypto" && cryptoRails.length ? "crypto" : null;
+  const initialAmount = typeof q.amount === "string" && /^\d{1,6}(\.\d{1,2})?$/.test(q.amount) ? q.amount : null;
+  return <WalletDeposit summary={summary} providers={providers} cryptoRails={cryptoRails} cryptoDeposit={cryptoDeposit} initialPick={initialPick} initialAmount={initialAmount} />;
 }

@@ -676,9 +676,10 @@ function EmptyFeed({ subscribed }: { subscribed: boolean }) {
  * total the subscriber pays. The fee breakdown is shown at checkout only (owner, 2026-10-17).
  */
 export function LockedPreviewCard({ card, creator, onOpen }: { card: Card; creator: DiscoverCreator | undefined; onOpen?: () => void }) {
-  const { state, subscribe: checkout } = useSubscribeCheckout();
+  const { state, subscribe: checkout, sheet } = useSubscribeCheckout();
   if (!creator) return null;
-  const subscribe = () => checkout(creator.id);
+  // opens "how do you want to pay?" first (owner, 2026-11-05) — features/sub/subscribe-pay-sheet.tsx
+  const subscribe = () => checkout(creator.id, creator.totalCents);
   const total = creator.totalPosts ?? null;
   const kindChip = lockedKindLabel(card);
   /*
@@ -690,6 +691,7 @@ export function LockedPreviewCard({ card, creator, onOpen }: { card: Card; creat
   */
   return (
     <article className="frenz-ui border-b-8 border-[#F4F3F8] bg-white pt-3 text-[#0E0E12] dark:border-white/[0.06] dark:bg-frenz-card dark:text-frenz-ink">
+      {sheet}
       {/* the creator, and their profile */}
       <div className="flex items-center gap-3 px-4 pb-2.5">
         <span className="shrink-0 rounded-full bg-[linear-gradient(135deg,#5B5BF0,#7B5CF0,#C06BF0)] p-[2px]">

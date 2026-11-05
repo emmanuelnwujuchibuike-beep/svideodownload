@@ -6,6 +6,7 @@ import { paymentOptions } from "@/lib/payments/options";
 import { localCurrencyFor } from "@/lib/payments/flutterwave-charge";
 import { paymentCountry, paymentMarket } from "@/lib/payments/router";
 import { walletPlanPrices } from "@/lib/plans/wallet-plans";
+import { cryptoDepositOptions } from "@/lib/crypto/deposits";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,5 +27,7 @@ export async function GET(request: Request) {
   const ngBilling = localCurrencyFor(market, country) ? await ngPlanBilling(settings.frenzAiPlans, settings.frenzAiCurrency, market, country).catch(() => null) : null;
   // 0321: what each plan costs from the Frenz Coin wallet (cents; null = not offered) — global, no provider involved
   const walletPlans = await walletPlanPrices().catch(() => null);
-  return NextResponse.json({ ...options, ngBilling, market, walletPlans }, { headers: { "cache-control": "private, no-store" } });
+  // 0319: stablecoin deposits switched on — Subscribe offers "Crypto" (a deposit, then the wallet pays — 0320)
+  const crypto = cryptoDepositOptions(settings.frenzCoin).length > 0;
+  return NextResponse.json({ ...options, ngBilling, market, walletPlans, crypto }, { headers: { "cache-control": "private, no-store" } });
 }

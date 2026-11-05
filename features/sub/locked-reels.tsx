@@ -92,11 +92,12 @@ export function LockedReels({ cards, creators, startId, onClose }: { cards: Card
 }
 
 function LockedPage({ card, creator, near }: { card: Card; creator: DiscoverCreator; near: boolean }) {
-  const { state, subscribe } = useSubscribeCheckout();
+  const { state, subscribe, sheet } = useSubscribeCheckout();
   const total = creator.totalPosts ?? null;
   const kind = lockedKindLabel(card);
   return (
     <section aria-label={`${creator.name}, locked ${kind.toLowerCase()}`} className="relative h-full w-full snap-start snap-always overflow-hidden bg-[#1A1430]">
+      {sheet}
       {near ? <BlurredSlides slides={card.slides} cover={card.coverUrl} fallbackStill={card.blurUrl} fallbackClip={card.blurVideoUrl} level={card.blurLevel} /> : null}
       <span aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,0)_25%,rgba(0,0,0,0)_55%,rgba(0,0,0,.7))]" />
       <span className="pointer-events-none absolute left-3 top-16 inline-flex h-[30px] items-center gap-1.5 rounded-full border border-white/35 bg-white/20 px-[11px] text-[12.5px] font-semibold">
@@ -141,7 +142,7 @@ function LockedPage({ card, creator, near }: { card: Card; creator: DiscoverCrea
           </div>
           <button
             type="button"
-            onClick={() => void subscribe(creator.id)}
+            onClick={() => subscribe(creator.id, creator.totalCents)}
             disabled={state === "busy"}
             className="flex h-[52px] shrink-0 items-center gap-2 rounded-full bg-white px-[26px] text-[16px] font-bold text-[#0E0E12] transition-transform duration-150 active:scale-[0.97] disabled:opacity-60"
           >

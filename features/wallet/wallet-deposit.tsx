@@ -23,13 +23,17 @@ type Provider = keyof typeof PROVIDER_NAME;
 /** a card / bank provider, or a stablecoin (0319 — global, checked by an admin) */
 type Pick = Provider | "crypto";
 
-export function WalletDeposit({ summary, providers = [], cryptoRails = [], cryptoDeposit = null }: { summary: WalletSummary; providers?: Provider[]; cryptoRails?: CryptoRailOption[]; cryptoDeposit?: CryptoDeposit | null }) {
+export function WalletDeposit({ summary, providers = [], cryptoRails = [], cryptoDeposit = null, initialPick = null, initialAmount = null }: { summary: WalletSummary; providers?: Provider[]; cryptoRails?: CryptoRailOption[]; cryptoDeposit?: CryptoDeposit | null; initialPick?: "crypto" | null; initialAmount?: string | null }) {
   const [raw, setRaw] = useStickyState("wallet-deposit-amount", 0, "");
+  // arriving from Subscribe's "Crypto" choice: the subscription's price, once
+  useEffect(() => {
+    if (initialAmount) setRaw(initialAmount);
+  }, [initialAmount, setRaw]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ msg: string; expired: boolean } | null>(null);
   const [touched, setTouched] = useState(false);
   // the router's first choice unless the member switches (the server re-checks it against what it offers)
-  const [pick, setPick] = useState<Pick | null>(providers[0] ?? (cryptoRails.length ? "crypto" : null));
+  const [pick, setPick] = useState<Pick | null>(initialPick ?? providers[0] ?? (cryptoRails.length ? "crypto" : null));
   const [rail, setRail] = useState<string | null>(cryptoRails[0]?.id ?? null);
   // an open crypto deposit (0319) takes the screen until it is decided — one at a time
   const [crypto, setCrypto] = useState<CryptoDeposit | null>(cryptoDeposit && (cryptoDeposit.status === "awaiting_payment" || cryptoDeposit.status === "submitted") ? cryptoDeposit : null);

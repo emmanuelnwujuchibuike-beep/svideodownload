@@ -314,6 +314,20 @@ export function useVisualViewportPin(): ViewportPin | null {
       touching = false;
       if (stuck.on) timers.push(setTimeout(update, 350));
     };
+    /*
+      🔴 ANY PAGE SCROLL WHILE NOTHING IS TYPED (owner, 2026-11-05, a screenshot after "all the previous fixes": the
+      header under the clock, no keyboard, opened from a story reply). The thread covers the whole screen, so the page
+      under it never needs a scroll offset — yet the checks above only ran on entry, focus-out, resume and touch-end, and
+      an offset that arrived any other way (a scrollIntoView reaching the document, iOS restoring an old position) stayed.
+      Now the page scrolling at all, with no field focused and no finger down, runs the same settle. Event-driven only:
+      nothing runs while the page is still.
+    */
+    const onWindowScroll = () => {
+      if (window.scrollY !== 0 || vv.offsetTop > 1) requestAnimationFrame(settle);
+    };
+    window.addEventListener("scroll", onWindowScroll, { passive: true });
+    // the visual viewport left offset with no keyboard (not only the page scroll) — the same settle, which pins to what is visible
+    vv.addEventListener("scroll", onWindowScroll);
     document.addEventListener("focusout", onFocusOut);
     document.addEventListener("visibilitychange", onResume);
     window.addEventListener("pageshow", onPageShow);
@@ -323,6 +337,8 @@ export function useVisualViewportPin(): ViewportPin | null {
     settleSoon();
     return () => {
       timers.forEach(clearTimeout);
+      window.removeEventListener("scroll", onWindowScroll);
+      vv.removeEventListener("scroll", onWindowScroll);
       document.removeEventListener("focusout", onFocusOut);
       document.removeEventListener("visibilitychange", onResume);
       window.removeEventListener("pageshow", onPageShow);

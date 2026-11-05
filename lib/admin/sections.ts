@@ -295,6 +295,14 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     icon: "Bell",
     blurb: "The Enterprise Notification Platform described by itself: every service, channel, source, delivery capability, preference and AI capability, mapped to real code.",
   },
+  /* owner, 2026-11-05: campaigns get their own section — "I don't want everything packed in my notification section" */
+  {
+    id: "campaigns",
+    label: "Campaigns",
+    category: "platform",
+    icon: "Radio",
+    blurb: "Push and email campaigns to your members — welcome, tips, come-back reminders and your own. Write one, check who it will reach, send a test to yourself, then switch it on. Nothing is sent until a campaign is active.",
+  },
 
   /* ── System ── */
   {

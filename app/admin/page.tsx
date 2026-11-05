@@ -716,6 +716,10 @@ export default async function AdminPage() {
               preferences={getNotificationPreferences()}
               ai={getNotificationAi()}
             />
+          </AdminPanel>
+
+          {/* push and email campaigns: their own section, not packed into Notifications (owner, 2026-11-05) */}
+          <AdminPanel id="campaigns">
             <CampaignCentreLazy />
           </AdminPanel>
 

@@ -233,6 +233,13 @@ export const ADMIN_SETTING_ENTRIES: AdminSearchEntry[] = [
     keywords: ["ai health", "jobs", "failed", "queue", "stuck", "notification", "propainter", "replicate"],
   },
   {
+    id: "campaigns",
+    label: "Push and email campaigns",
+    section: "campaigns",
+    hint: "Campaigns",
+    keywords: ["campaign", "push", "email", "marketing", "come back", "welcome", "reminder", "broadcast"],
+  },
+  {
     id: "announcement",
     label: "Site-wide announcement bar",
     section: "notifications",

@@ -26,11 +26,13 @@ function lightweight(src: string): string[] {
   const bad: string[] = [];
   const base = rule(src, ".liquid-glass");
   if (!(blurPx(base) <= 12)) bad.push("base blur over 12px");
-  if (!/backdrop-filter:\s*blur\(var\(--lg-blur\)\)\s*saturate\(160%\);/.test(base)) bad.push("base filter");
+  // one backdrop filter: the blur, saturate and a slight lift (2026-11-05 owner: clear glass, not a white pill)
+  if (!base.includes("backdrop-filter: blur(var(--lg-blur)) saturate(180%) brightness(1.03);")) bad.push("base filter");
   // 2026-11-04 owner (iOS 27 edges, ConvertEasy's tab bar as the reference): a 1 px white crystal border and ONE 0.5 px
   // grey hairline ring outside it
-  if (!/border:\s*1px solid var\(--lg-edge\)/.test(base) || !/--lg-edge:\s*rgb\(255 255 255 \/ 0\.5\)/.test(base)) bad.push("crystal edge");
-  if (!/0 0 0 0\.5px var\(--lg-line\)/.test(base) || !/--lg-line:\s*rgb\(16 16 20 \/ 0\.22\)/.test(base)) bad.push("hairline edge");
+  // 2026-11-05: the border stays clear — the rim is the shared ::before glint ring (bright top-left and bottom-right)
+  if (!base.includes("border: 1px solid var(--lg-edge);") || !base.includes("--lg-edge: transparent;") || !src.includes(":is(.frenz-nav-glass, .liquid-glass)::before {")) bad.push("crystal edge");
+  if (!base.includes("0 0 0 0.5px var(--lg-line),") || !base.includes("--lg-line: rgb(16 16 20 / 0.1);")) bad.push("hairline edge");
   // 2026-11-04 owner (iOS 27.2): the white reflection runs along the TOP and BOTTOM only, fading before the ends —
   // one static ::after on every glass family; a full-wrap inset line would light the sides too
   const spec = rule(src, ":is(.liquid-glass, .frenz-nav-glass, .glass, .glass-strong, .ex-glass)::after");

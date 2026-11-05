@@ -182,6 +182,14 @@ function usePinnedSections() {
 }
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
+  // this device belongs to an admin: on-device layout checks may show what they measured (features/social/use-safe-header-guard.ts)
+  useEffect(() => {
+    try {
+      localStorage.setItem("frenz-admin-diag", "1");
+    } catch {
+      /* ignore */
+    }
+  }, []);
   const [active, setActive] = useState<string>(DEFAULT_ADMIN_SECTION);
   const { pinned, toggle: togglePin } = usePinnedSections();
 

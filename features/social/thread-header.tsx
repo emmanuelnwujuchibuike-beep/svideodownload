@@ -2,7 +2,8 @@
 
 import { StableAvatar } from "@/components/ui/stable-avatar";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSafeHeaderGuard } from "@/features/social/use-safe-header-guard";
 
 import { CHAT_OPTIONS_EVENT } from "@/features/social/chat-options-event";
 
@@ -139,6 +140,10 @@ export function ThreadHeader({
     };
   }, [conversationId, type]);
 
+  // never under the clock, whatever the cause on this iPhone — and what it saw, for an admin's device (use-safe-header-guard.ts)
+  const headerRef = useRef<HTMLDivElement>(null);
+  const safeDiag = useSafeHeaderGuard(headerRef);
+
   return (
     // Owner mockup: the header blends seamlessly into the thread background
     // (same dark surface, no dividing card/border) — was a distinct bordered
@@ -147,6 +152,7 @@ export function ThreadHeader({
     // instead — a real screenshot showed a dark header sitting directly
     // above a forced-light message list otherwise, a visible seam.
     <div
+      ref={headerRef}
       className={cn(
         // `shrink-0` + `z-10`: this header is the first child of the thread's
         // flex column, with the scrolling message list as its flex-1 sibling.
@@ -291,6 +297,14 @@ export function ThreadHeader({
           initialTitle={title}
           initialOnlyAdminsCanSend={onlyAdminsCanSend}
         />
+      ) : null}
+      {safeDiag ? (
+        <pre className="absolute left-2 top-full z-50 m-0 mt-1 max-w-[95vw] whitespace-pre-wrap rounded-lg bg-black/80 p-2 text-left font-mono text-[10px] leading-tight text-white">
+          {`safe-area check (admin only) — corrected +${safeDiag.added}px
+content top ${safeDiag.contentTop}px · --frenz-safe-top ${safeDiag.safeTopVar} · env inset ${safeDiag.envInset}
+html: ${safeDiag.htmlClass || "(none)"}
+scrollY ${safeDiag.scrollY} · vv top ${safeDiag.vvOffsetTop} · vv h ${safeDiag.vvHeight} · innerH ${safeDiag.innerHeight}`}
+        </pre>
       ) : null}
     </div>
   );

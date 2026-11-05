@@ -117,8 +117,14 @@ function emailImage(row: CampaignRow): { src: string; alt: string } | undefined 
 async function runOne(db: Db, row: CampaignRow, def: CampaignDef, now: Date, deadline: number): Promise<CampaignRun> {
   const out: CampaignRun = { key: def.key, scanned: 0, due: 0, sent: { push: 0, email: 0 }, failed: { push: 0, email: 0 }, skipped: {}, truncated: false, recovered: { reconciled: 0, reopened: 0, retained: 0 } };
   const skip = (r: string) => (out.skipped[r] = (out.skipped[r] ?? 0) + 1);
-  const windowStart = row.local_window_start ?? 10;
-  const windowEnd = row.local_window_end ?? 20;
+  /*
+    🔴 07:00–22:00, the member's own time (owner, 2026-11-05: "make everybody receive it now" … "none must be midnight
+    or late night in Nigeria Lagos time"). The stored windows were the 0322 defaults (10–20), so every run after 20:00 in
+    Lagos skipped everyone. Every campaign now sends 07:00–22:00 — never late night, never midnight.
+  */
+  const windowStart = 7;
+  const windowEnd = 22;
+  void row.local_window_start;
   const usage = def.trigger.type === "feature_segment";
 
   out.recovered = await recoverStaleClaims(db, def.key, now, 50, () => campaignTag(def.key)).catch(() => out.recovered);
@@ -179,7 +185,7 @@ async function runOne(db: Db, row: CampaignRow, def: CampaignDef, now: Date, dea
         break scan;
       }
       const userId = f.snapshot.userId;
-      const cap = campaignAllowedToday(caps.get(userId) ?? { campaignsSent: 1, streakPushes: 1, streakDue: true });
+      const cap = campaignAllowedToday(caps.get(userId) ?? { campaignsSent: 1, streakPushes: 1, streakDue: true }, def.key);
       if (!cap.allowed) {
         skip(cap.reason);
         continue;
@@ -207,7 +213,7 @@ async function runOne(db: Db, row: CampaignRow, def: CampaignDef, now: Date, dea
       const tz = fresh?.snapshot.timezone ?? null;
       const since = localDayStartUtc(now, tz).toISOString();
       const again = fresh ? evaluateCampaign(def, fresh.snapshot, now) : null;
-      const capNow = fresh ? campaignAllowedToday(await readEngagementToday(db, userId, now, tz, def.key)) : null;
+      const capNow = fresh ? campaignAllowedToday(await readEngagementToday(db, userId, now, tz, def.key), def.key) : null;
       const reason = !fresh
         ? "recheck_unreadable"
         : !again!.due

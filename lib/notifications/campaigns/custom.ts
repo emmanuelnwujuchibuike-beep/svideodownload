@@ -183,7 +183,7 @@ export const ACTIVATION_RULES = {
   // 2026-11-05 (owner): opt-in by default is decided — no banner
   legal: null,
   age: "Everyone, whatever their age — no member is left out for their age (2026-11-05).",
-  cap: "At most one campaign message per member every 5 hours — never two at once. A streak push in the last 5 hours counts too.",
-  window: "Sent only inside the member's own local window (10:00–20:00 by default). Quiet hours and Do Not Disturb still hold pushes.",
+  cap: "Up to 3 messages a day per member, each from a different category, never two within 5 hours. A streak push in the last 5 hours counts too.",
+  window: "Sent only 07:00–22:00 in the member's own time — never late at night. Quiet hours and Do Not Disturb still hold pushes.",
   channels: "Push and email are decided and recorded separately, from the member's own choices; a push never stands in for an email.",
 } as const;

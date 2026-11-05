@@ -145,3 +145,17 @@ describe("important notifications keep their own rules — the cap cannot touch 
     expect(src).not.toMatch(/"(message|mention|comment|security_[a-z_]+|payment_successful|chat_reminder)"/);
   });
 });
+
+describe("up to 3 a day, each a different category, never two within 5 hours (owner, 2026-11-05)", () => {
+  const base = { campaignsSent: 0, streakPushes: 0, streakDue: false };
+  it("a third different category in a day is allowed; a fourth is not", () => {
+    expect(campaignAllowedToday({ ...base, sentToday: 2, familiesToday: ["come_back", "discover_unexplored"] }, "onboarding_discover")).toEqual({ allowed: true });
+    expect(campaignAllowedToday({ ...base, sentToday: 3, familiesToday: ["come_back", "discover_unexplored", "onboarding_discover"] }, "discover_after_ai")).toEqual({ allowed: false, reason: "daily_limit" });
+  });
+  it("the same category twice in a day is not — the come-back bands are one category", () => {
+    expect(campaignAllowedToday({ ...base, sentToday: 1, familiesToday: ["come_back"] }, "come_back_10d")).toEqual({ allowed: false, reason: "category_sent_today" });
+  });
+  it("still never two within 5 hours", () => {
+    expect(campaignAllowedToday({ ...base, campaignsSent: 1, sentToday: 1, familiesToday: ["come_back"] }, "discover_unexplored")).toEqual({ allowed: false, reason: "campaign_sent_today" });
+  });
+});

@@ -42,14 +42,26 @@ export const CAMPAIGNS_PER_LOCAL_DAY = 1;
  * now "per window".
  */
 export const CAMPAIGN_GAP_MS = 5 * 60 * 60 * 1000;
+/**
+ * 🔴 UP TO 3 A DAY, EACH A DIFFERENT CATEGORY (owner, 2026-11-05: "each person can receive up to 3 different emails and
+ * different push a day of different categories"), still never two within 5 hours. "Category" is the campaign's family:
+ * the come-back bands (come_back_2d … _150d) are one category, so a member never gets two come-back messages in a day.
+ */
+export const CAMPAIGNS_PER_DAY = 3;
 const windowStart = (now: Date) => new Date(now.getTime() - CAMPAIGN_GAP_MS);
+/** come_back_10d → come_back · onboarding_welcome → onboarding_welcome */
+export const campaignFamily = (key: string) => key.replace(/_\d+[dh]$/, "");
 const STREAK_PUSH_TYPES = ["streak_reminder", "streak_lost"] as const;
 
-export type CapSkip = "streak_sent_today" | "streak_due_today" | "campaign_sent_today";
+export type CapSkip = "streak_sent_today" | "streak_due_today" | "campaign_sent_today" | "daily_limit" | "category_sent_today";
 
 export interface EngagementToday {
-  /** distinct marketing campaigns sent today (any channel) */
+  /** distinct marketing campaigns sent in the last 5 hours (any channel) */
   campaignsSent: number;
+  /** distinct marketing campaigns sent today, the member's own calendar day */
+  sentToday?: number;
+  /** the categories (families) already sent today */
+  familiesToday?: string[];
   /** streak reminder / streak-ended rows today */
   streakPushes: number;
   /** a streak reminder is still owed today */
@@ -57,9 +69,11 @@ export interface EngagementToday {
 }
 
 /** Pure: may a campaign go to this member today? */
-export function campaignAllowedToday(t: EngagementToday): { allowed: true } | { allowed: false; reason: CapSkip } {
+export function campaignAllowedToday(t: EngagementToday, key?: string): { allowed: true } | { allowed: false; reason: CapSkip } {
   if (t.streakPushes > 0) return { allowed: false, reason: "streak_sent_today" };
   if (t.campaignsSent >= CAMPAIGNS_PER_LOCAL_DAY) return { allowed: false, reason: "campaign_sent_today" };
+  if ((t.sentToday ?? 0) >= CAMPAIGNS_PER_DAY) return { allowed: false, reason: "daily_limit" };
+  if (key && (t.familiesToday ?? []).includes(campaignFamily(key))) return { allowed: false, reason: "category_sent_today" };
   return { allowed: true };
 }
 
@@ -94,7 +108,9 @@ export function localDayStartUtc(now: Date, tz: string | null | undefined): Date
  */
 const SOCIAL_KEYS = new Set((CAMPAIGNS as readonly CampaignDef[]).filter((c) => c.audience === "social").map((c) => c.key));
 /** `exceptKey`: the campaign being sent — its own other channel or a retry of the same occurrence is not ANOTHER campaign. */
-const marketingSent = (rows: readonly { campaign_key: string }[], exceptKey?: string) => new Set(rows.filter((r) => !SOCIAL_KEYS.has(r.campaign_key) && r.campaign_key !== exceptKey).map((r) => r.campaign_key)).size;
+const marketingKeys = (rows: readonly { campaign_key: string }[], exceptKey?: string) => [...new Set(rows.filter((r) => !SOCIAL_KEYS.has(r.campaign_key) && r.campaign_key !== exceptKey).map((r) => r.campaign_key))];
+const marketingSent = (rows: readonly { campaign_key: string }[], exceptKey?: string) => marketingKeys(rows, exceptKey).length;
+const earlier = (a: Date, b: Date) => (a.getTime() < b.getTime() ? a : b);
 
 type Db = ReturnType<typeof createAdminClient>;
 
@@ -104,15 +120,22 @@ type Db = ReturnType<typeof createAdminClient>;
  */
 export async function readEngagementToday(db: Db, userId: string, now: Date, tz: string | null, exceptKey?: string): Promise<EngagementToday> {
   const since = windowStart(now).toISOString();
+  const dayStart = localDayStartUtc(now, tz);
+  const readFrom = earlier(dayStart, windowStart(now)).toISOString();
   const today = localDate(now, tz);
   const [sends, streakRows, streak] = await Promise.all([
-    db.from("notification_campaign_sends").select("campaign_key").eq("user_id", userId).eq("status", "sent").gte("sent_at", since).limit(50),
+    db.from("notification_campaign_sends").select("campaign_key, sent_at").eq("user_id", userId).eq("status", "sent").gte("sent_at", readFrom).limit(50),
     db.from("notifications").select("id").eq("user_id", userId).in("type", [...STREAK_PUSH_TYPES]).gte("created_at", since).limit(5),
     db.from("streaks").select("current_streak, last_activity_date").eq("user_id", userId).maybeSingle(),
   ]);
   if (sends.error || streakRows.error) return { campaignsSent: CAMPAIGNS_PER_LOCAL_DAY, streakPushes: 1, streakDue: true };
+  const rows = (sends.data ?? []) as { campaign_key: string; sent_at: string }[];
+  const inGap = rows.filter((r) => Date.parse(r.sent_at) >= windowStart(now).getTime());
+  const todayRows = rows.filter((r) => Date.parse(r.sent_at) >= dayStart.getTime());
   return {
-    campaignsSent: marketingSent((sends.data ?? []) as { campaign_key: string }[], exceptKey),
+    campaignsSent: marketingSent(inGap, exceptKey),
+    sentToday: marketingSent(todayRows, exceptKey),
+    familiesToday: marketingKeys(todayRows, exceptKey).map(campaignFamily),
     streakPushes: ((streakRows.data ?? []) as unknown[]).length,
     streakDue: streak.error ? true : streakReminderDue(streak.data as { current_streak?: number; last_activity_date?: string } | null, today),
   };
@@ -131,8 +154,9 @@ export async function readEngagementTodayMany(db: Db, members: readonly { userId
   if (!members.length) return out;
   const closed: EngagementToday = { campaignsSent: CAMPAIGNS_PER_LOCAL_DAY, streakPushes: 1, streakDue: true };
   const ids = members.map((m) => m.userId);
-  const startOf = new Map(members.map((m) => [m.userId, windowStart(now).getTime()]));
-  const earliest = new Date(Math.min(...startOf.values())).toISOString();
+  const gapStart = windowStart(now).getTime();
+  const dayStartOf = new Map(members.map((m) => [m.userId, localDayStartUtc(now, m.tz).getTime()]));
+  const earliest = new Date(Math.min(gapStart, ...dayStartOf.values())).toISOString();
   const [sends, streakRows, streaks] = await Promise.all([
     db.from("notification_campaign_sends").select("user_id, campaign_key, sent_at").in("user_id", ids).eq("status", "sent").gte("sent_at", earliest).limit(MANY_LIMIT),
     db.from("notifications").select("user_id, created_at").in("user_id", ids).in("type", [...STREAK_PUSH_TYPES]).gte("created_at", earliest).limit(MANY_LIMIT),
@@ -146,10 +170,13 @@ export async function readEngagementTodayMany(db: Db, members: readonly { userId
   }
   const streakOf = new Map(((streaks.data ?? []) as { user_id: string; current_streak?: number; last_activity_date?: string }[]).map((r) => [r.user_id, r]));
   for (const m of members) {
-    const since = startOf.get(m.userId)!;
+    const mine = sendRows.filter((r) => r.user_id === m.userId);
+    const todayRows = mine.filter((r) => Date.parse(r.sent_at) >= dayStartOf.get(m.userId)!);
     out.set(m.userId, {
-      campaignsSent: marketingSent(sendRows.filter((r) => r.user_id === m.userId && Date.parse(r.sent_at) >= since), exceptKey),
-      streakPushes: streakPushRows.filter((r) => r.user_id === m.userId && Date.parse(r.created_at) >= since).length,
+      campaignsSent: marketingSent(mine.filter((r) => Date.parse(r.sent_at) >= gapStart), exceptKey),
+      sentToday: marketingSent(todayRows, exceptKey),
+      familiesToday: marketingKeys(todayRows, exceptKey).map(campaignFamily),
+      streakPushes: streakPushRows.filter((r) => r.user_id === m.userId && Date.parse(r.created_at) >= gapStart).length,
       streakDue: streakReminderDue(streakOf.get(m.userId) ?? null, localDate(now, m.tz)),
     });
   }

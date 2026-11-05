@@ -138,10 +138,10 @@ describe("an active campaign", () => {
     expect(r.campaigns[0]!.skipped.age_unknown ?? 0).toBe(0);
   });
 
-  it("outside the member's own local window nothing is sent (Lagos 22:00)", async () => {
+  it("outside the member's own local window (07:00-23:00 at least) nothing is sent (Lagos 23:30)", async () => {
     world();
     member(A);
-    const r = await run(new Date("2026-11-03T21:00:00Z"));
+    const r = await run(new Date("2026-11-03T22:30:00Z"));
     expect(pushes.length + emails.length).toBe(0);
     expect(r.campaigns[0]!.skipped.outside_local_window).toBe(1);
   });

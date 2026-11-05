@@ -271,6 +271,8 @@ html,body{height:100%;background:#fff;color:#0f172a}
 .fx__glint{position:absolute;inset:0;overflow:hidden;-webkit-mask:var(--fx-wm) center/100% 100% no-repeat;mask:var(--fx-wm) center/100% 100% no-repeat;animation:fx-fade .45s ease .5s both}
 .fx__glint::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.85) 50%,transparent 70%);transform:translateX(-110%);animation:fx-glint 1.3s ease-in-out .5s infinite}
 @keyframes fx-glint{0%{transform:translateX(-110%)}100%{transform:translateX(110%)}}
+/* the iPhone app: the box is the SCREEN's height, from its top (see the head script) — the launch image's centre */
+.fx-on .fx{bottom:auto;height:var(--fx-screen-h,100%)}
 .fx .fx__slow{position:absolute;left:0;right:0;top:calc(50% + var(--fx-wm-h) / 2 + 28px);margin:0}
 @media (prefers-reduced-motion:reduce){.fx__glint,.fx__glint::after{animation:none;opacity:0}}
 </style>
@@ -283,6 +285,11 @@ html,body{height:100%;background:#fff;color:#0f172a}
   iOS’s own signal; set here in <head>, before the first paint. Inline, tiny, no subresource.
 */
 try{if(navigator.standalone||matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: fullscreen)").matches)document.documentElement.className+=" fx-on"}catch(e){}
+/* 2026-11-05 (owner's recording: the wordmark sat 29 pt HIGHER here than on the iOS launch image and the app's boot
+   screen — measured 1310 vs 1398 device px). In the installed iPhone app this document's full-screen box is one
+   status-bar shorter than the screen while starting at its top, so its centre is high. The launch image centres on
+   the SCREEN: size the box to screen.height (CSS px) before the first paint, and all three surfaces share one centre. */
+try{if(navigator.standalone===true&&screen.height>0)document.documentElement.style.setProperty("--fx-screen-h",screen.height+"px")}catch(e){}
 </script>
 </head>
 <body>

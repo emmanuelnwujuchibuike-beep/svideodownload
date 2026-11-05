@@ -131,3 +131,13 @@ describe("the precached document was invalidated", () => {
     expect(cfg).toContain("// v25 (2026-10-04)");
   });
 });
+
+describe("the iPhone app centres launch.html on the SCREEN, like the launch image (owner's recording, 2026-11-05)", () => {
+  it("sizes the box to screen.height before the first paint, only in the installed iPhone app", () => {
+    const launch = src("public/launch.html");
+    expect(launch).toContain('try{if(navigator.standalone===true&&screen.height>0)document.documentElement.style.setProperty("--fx-screen-h",screen.height+"px")}catch(e){}');
+    expect(launch).toContain(".fx-on .fx{bottom:auto;height:var(--fx-screen-h,100%)}");
+    // the script runs in <head>, before the body paints
+    expect(launch.indexOf("--fx-screen-h\",screen.height")).toBeLessThan(launch.indexOf("<body>"));
+  });
+});

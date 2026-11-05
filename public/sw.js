@@ -28,6 +28,9 @@
  * (text/x-component — the raw `1:"$Sreact.fragment"` page the owner saw), re-fetching the document instead, and never
  * writes or serves one from the page cache. Behaviour only added; no cache renamed.
  *
+ * rev 2026-11-05 b (v31 kept, same reason): /launch.html centres its wordmark on the SCREEN's height on iPhone (it sat
+ * 29 pt high and bounced at the hand-off). Launch document only — no cache renamed.
+ *
  * rev 2026-11-05 (v31 kept, same reason): the launch lockup is one wordmark picture (/brand/wordmark.png, now precached)
  * with the loader inside it; /launch.html changed. Precache list and launch document only — no cache renamed.
  *

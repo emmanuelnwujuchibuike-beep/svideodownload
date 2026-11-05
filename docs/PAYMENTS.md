@@ -626,3 +626,107 @@ Run order (by hand, each after the one before): **0278 → 0279 → 0280 → 028
 | TransferReview | "Confirm with Face ID / passcode" | the 6-digit transaction PIN (device biometrics are not a server-verified factor) |
 | Withdraw | Instant (1%) / Standard (free) speeds; $120.00 → $118.80 | 6% from the gross ($100 → $94); one speed; an admin pays |
 | Vault, AutoRules | savings vault, auto-save, auto-withdraw | not built (no backend) |
+
+## Paystack only in selected countries (2026-11-03)
+
+Owner: "Paystack selection shouldn't show for Global — only supported selected country should Paystack show for
+deposit/sub." `frenzAiPlans.wallet.paystackCountries` (two-letter codes, default `["NG"]`, edited in Admin → AI Plans →
+Payment routing → **Paystack countries**) is the list of countries Paystack may be offered in. `routePayment` and
+`offeredProviders` (`lib/payments/router.ts`) now **require** the member's edge country (`paymentCountry`) and the list,
+and drop Paystack for anyone outside it — every purpose: Frenz Coin deposits, AI-credit top-ups, AI plans, Pro /
+Business, Exclusive, the blue tick, ad campaigns. The member's own "Pay with" pick can't bring it back. An unknown
+country (the edge sent none) is outside every list. With Flutterwave unavailable, a member outside the list has no card
+rail (never a silent Paystack): they can still use the wallet and crypto. The route table itself is unchanged for
+members inside the list. Guard: `lib/payments/paystack-countries.test.ts` (including a source scan that fails on any
+production router call without the country).
+
+## Crypto deposits — stablecoins, checked by an admin (2026-11-03, migration 0319)
+
+Owner: "make users deposit/subscribe and withdraw through crypto, with the admin approval when verified … so payment can
+be broader when users globally can't use Flutterwave." The stablecoin rail is **global** (no country rule). No crypto
+processor is connected: an administrator checks every transaction on the chain's explorer. **Run 0319 by hand after 0318.**
+
+- **Coins and networks** (`lib/crypto/rails.ts`): USDT on TRON (TRC20), BNB Smart Chain (BEP20), Polygon, Ethereum
+  (ERC20); USDC on BNB Smart Chain, Polygon, Ethereum, Solana. Dollar stablecoins only: 1 USDT / USDC = 1 FC, no rate.
+- **Settings** — Admin → Frenz Coin → **Crypto**: crypto deposits on/off, withdrawals on/off, the time a member has to
+  send (1–168 h, default 24), and per network: deposits, withdrawals and OUR receiving address (validated for its chain
+  here and again on the server; a wrong one is blanked). Saved in `frenzCoin.crypto` through the audited money-settings
+  path: fresh password, audit row, version bump (an address change moves money). Off by default.
+- **Member** — /wallet/deposit: "Crypto · USDT · USDC, any country" sits beside Flutterwave / Paystack under "Pay with".
+  They pick the coin and network, then get our address and the exact amount (copy buttons), a warning that only that coin
+  on that network is credited, and the field for the transaction hash. One open crypto deposit at a time.
+- **Ledger** — a crypto deposit IS a coin-deposit attempt (`ai_topup_attempts`, provider `crypto`, reference
+  `frenz_coin_dep_cx_<uuid>`, provider amount = the cents in the coin) plus a `crypto_deposit_claims` row (coin, chain,
+  the address shown, the amount, the hash, the decision). A transaction hash backs ONE live claim per chain (unique index);
+  a rejected claim frees it. The card sweeps never ask a provider about a crypto reference (the rail is read from the
+  prefix, and only Flutterwave / Paystack prefixes are recognised).
+- **Admin** — the same tab lists deposits to check, each with the explorer link: **Approve** (calls the existing
+  `settle_coin_deposit`: the coins land on the admin's deposit hold, and the member is told by the usual "Deposit
+  received / available" sweep), **A different amount arrived** (credits what arrived, with a note; audited), **Reject**
+  (with a reason the member is told by push and email). Fresh password for each decision; once only in SQL. New
+  submissions reach the admins through the coin admin-alert channel. Unpaid deposits expire in the 10-minute cron.
+- **Proof** — `supabase/tests/0319_crypto_coin_deposits.pglite.mjs` (47 checks; mutants `no-0319`, `shared-tx`,
+  `no-reject-note`, `expire-review`, `any-owner` all fail), `lib/crypto/rails.test.ts`, `lib/crypto/deposits.server.test.ts`.
+- **Owner notes** — use addresses from a wallet/exchange you control; check each one before saving. Crypto has no
+  chargebacks, but stored value and payouts in crypto may need registration where you operate (Nigeria: SEC rules for
+  virtual-asset services). No QR code yet (copy buttons only).
+
+### Crypto withdrawals — sent by hand (2026-11-03, no migration)
+
+- **Member** — /wallet/withdraw: "To" offers **Bank account** or **Crypto · USDT · USDC, any country** (only the crypto
+  choice when no naira payout rate is approved — a crypto payout needs no rate: 1 FC = 1 USDT / USDC). They pick the
+  coin and network, paste their address (checked for that chain), review the fee and confirm with the transaction PIN.
+- **Same money path** — `POST /api/coin/crypto-withdrawals` → `requestCoinWithdrawal` → `request_coin_withdrawal_with_pin`
+  (0283): the fee from the amount, the limits, one open at a time, the coins held. `payout_method = 'crypto'`, the coin /
+  chain / network / address in `payout_details` (no naira amount is fixed for it). Both bank rails refuse it
+  (`payWithdrawal` says so; Flutterwave and Paystack pay only the Nigerian bank method).
+- **Admin** — Admin → Frenz Coin → Withdrawals shows the address, network and exact amount to send; after sending it from
+  the Frenz wallet the admin pastes the transaction hash and presses **Mark sent** (`POST /api/admin/wallet/crypto-withdrawals`,
+  fresh password): the hash is checked for the withdrawal's chain and must not already be recorded on another withdrawal;
+  `resolve_withdrawal` approves and completes it (the hold settles, the fee is booked, the member is told). Reject is the
+  existing route and returns the coins. Tests: `lib/crypto/withdrawals.server.test.ts`.
+
+## Subscriptions paid from the wallet, renewed automatically (2026-11-03, migration 0320)
+
+Owner: "they fund Wallet and subscribe from wallet, but I want renew should be automatically from the wallet if they
+have enough balance; if they don't it should send them a fail email. Also works for exclusive sub too."
+**Run 0320 by hand after 0319.** Frenz Coin must be on.
+
+**Exclusive (SUB) — built.**
+- **Pay** — the subscribe card shows **Pay from wallet · $X** beside the card button (same price + purchase fee as a
+  card, for the chosen duration or promotion), with **Renew automatically from my wallet** (on by default).
+  `POST /api/sub/wallet-pay` → `subPurchasePlan` (the card checkout's own rules, now shared) → `pay_sub_with_coins`: ONE
+  transaction — the member's coin standing, AVAILABLE coins (never on hold), the pair lock, "already paid up beyond the
+  3-day renewal window", `begin_sub_purchase` (provider `wallet`, USD), the coin debit (ledger kind `purchase`), then the
+  existing `settle_sub_purchase` (access, the creator's earning and its hold, the affiliate trigger). A refused settle
+  rolls the debit back: never coins without access.
+- **Renew** — `coin_autorenewals` (kind `sub`, target = creator). The 10-minute cron (`sweepCoinSubRenewals`) renews one
+  month at the creator's CURRENT price in the last day of access, or up to 2 days after it ended; never a membership
+  cancelled at period end. Success: push + email "Renewed". Short wallet (or the creator stopped selling): push + email
+  "Couldn't renew …" with the wallet balance and the price — ONCE per period (`failure_notified_for`, recorded before
+  sending); the sweep keeps trying quietly, so a top-up before the end still renews.
+- **Manage** — /account/subscriptions: a **Renew from my wallet** switch per subscription; the page no longer says
+  subscriptions never renew.
+- **Proof** — `supabase/tests/0320_wallet_subscriptions.pglite.mjs` (22 checks; mutants `no-0320`, `spend-pending`,
+  `no-window`, `keep-on-fail` all fail), `lib/sub/wallet-pay.server.test.ts`.
+- **Owner decisions flagged** — no transaction PIN for paying a subscription from the wallet (as gifts; a PIN would make
+  automatic renewal impossible). A refund of a wallet-paid subscription is not returned to the wallet by code yet: an
+  admin reverses the SUB as today and credits the coins with Admin → Frenz Coin → Fund a wallet.
+
+**AI plans (Pro / Max) and site plans (Pro / Business) — built (migration 0321, run by hand after 0320).**
+- **Pay** — "Pay from wallet · $X" in the AI plans sheet (beside "Pay with credits") and under the Pro / Business button
+  on /pricing, with "Renew automatically from my wallet" (on by default). The price is the plan's own US-dollar price
+  (`aiPlanShownUsdCents` — only when the AI price list is USD; `displayPriceUsdCents` of /pricing) — a plan whose price
+  isn't plain dollars is simply not offered from the wallet. Prices ride the existing `/api/payments/options` read.
+- **One transaction** (`buy_plan_with_coins`): coin standing, the plan row locked, never beside a card plan that still
+  renews (`card_subscription_active` — cancel it first), never a lower or equal plan while one runs, the SAME wallet plan
+  renewed only in its last 3 days (from its end), an upgrade starts now, AVAILABLE coins only, the 'purchase' ledger row,
+  the plan row (provider `wallet`, one period, `cancel_at_period_end`) and for Pro / Business the member's role.
+- **Access** — a wallet plan counts exactly to its end (`subscriptionIsActive`, `flutterwaveSitePlanCurrent`: no card
+  renewal grace). `expire_wallet_plans` (cron) closes ended ones and gives the role back, under each row's lock.
+- **Renew** — `coin_autorenewals` kinds `ai_plan` / `site_plan` (one switch each). The cron renews the member's CURRENT
+  wallet plan in its last day (or up to 2 days after); "Renewed" / "Couldn't renew" by push + email, the failure once per
+  period. **Manage**: /account/plan ("Paid from your wallet until …" + the switch) and the AI credits card; "Cancel" in the
+  existing manage flows = stop renewing from the wallet (access stays to the end).
+- **Proof** — `supabase/tests/0321_wallet_plans.pglite.mjs` (23 checks; mutants `no-0321`, `beside-card`, `early-renew`,
+  `keep-role` all fail), `lib/plans/wallet-plans.server.test.ts`.

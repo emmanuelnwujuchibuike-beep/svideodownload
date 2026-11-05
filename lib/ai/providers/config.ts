@@ -291,7 +291,6 @@ export function normalizeAiProvidersConfig(raw: unknown): AiProvidersConfig {
   const cr = isRecord(features.character_replace) ? features.character_replace : {};
   const ls = isRecord(features.lip_sync) ? features.lip_sync : {};
   const models = isRecord(raw.models) ? raw.models : {};
-  const paused = isRecord(raw.paused) ? raw.paused : {};
   const scopes = isRecord(cr.falScopes) ? cr.falScopes : {};
   return {
     features: {

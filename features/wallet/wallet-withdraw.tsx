@@ -5,9 +5,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { GlassSheetShell } from "@/features/ui/glass-sheet-shell";
 import { useStickyState } from "@/features/ui/use-sticky-state";
+import { isValidCryptoAddress, type CryptoChain } from "@/lib/crypto/rails";
 import { cn } from "@/lib/utils";
 
-import { type CoinWithdrawal, type SavedBank, type WalletSummary, type WithdrawalQuote, walletApi } from "./api";
+import { type CoinWithdrawal, type CryptoRailOption, type SavedBank, type WalletSummary, type WithdrawalQuote, walletApi } from "./api";
 import { CoinAmount } from "./coin-amount";
 import { coins, dateTimeLabel, fc, newKey, parseCoinInput, payoutRateLine, withdrawalFeeRule } from "./money";
 import { amountProblem, failMessage, withdrawGate, withdrawalStatusView } from "./state";
@@ -35,11 +36,11 @@ function WithdrawalList({ items }: { items: CoinWithdrawal[] }) {
               <StatusBadge status={v.badge} />
             </span>
             <span className="text-[12.5px] text-frenz-muted">
-              {dateTimeLabel(w.createdAt)} · {w.bank.name ?? "Bank"}
-              {w.bank.last4 ? ` ••${w.bank.last4}` : ""}
+              {dateTimeLabel(w.createdAt)} · {w.crypto ? `${w.crypto.asset} · ${w.crypto.networkName} ••${w.crypto.address.slice(-6)}` : w.bank.name ?? "Bank"}
+              {!w.crypto && w.bank.last4 ? ` ••${w.bank.last4}` : ""}
             </span>
             <span className="text-[12.5px] text-frenz-muted">
-              Fee {fc(w.feeCents)} · you receive ${coins(w.netCents)}
+              Fee {fc(w.feeCents)} · you receive {w.crypto ? `${coins(w.netCents)} ${w.crypto.asset}` : `$${coins(w.netCents)}`}
               {w.payout ? ` (${NAIRA.format(w.payout.minor / 100)})` : ""}
             </span>
             {v.message ? <span className="text-[12.5px] text-frenz-ink">{v.message}</span> : null}
@@ -55,7 +56,7 @@ function WithdrawalList({ items }: { items: CoinWithdrawal[] }) {
  * confirms with their PIN. Nothing is paid on the tap — the coins are held and an administrator approves the payout, so
  * the screen promises no speed. Closed when withdrawals are off or no payout rate is approved.
  */
-export function WalletWithdraw({ summary, withdrawals }: { summary: WalletSummary; withdrawals: CoinWithdrawal[] | null }) {
+export function WalletWithdraw({ summary, withdrawals, cryptoRails = [] }: { summary: WalletSummary; withdrawals: CoinWithdrawal[] | null; cryptoRails?: (CryptoRailOption & { chain: CryptoChain })[] }) {
   const router = useRouter();
   const [raw, setRaw] = useStickyState("wallet-withdraw-amount", 0, "");
   const [bankCode, setBankCode] = useStickyState("wallet-withdraw-bank", 0, "");
@@ -73,9 +74,14 @@ export function WalletWithdraw({ summary, withdrawals }: { summary: WalletSummar
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<Fail | null>(null);
   const [done, setDone] = useState<{ id: string; grossCents: number; feeCents: number; netCents: number; duplicate: boolean } | null>(null);
+  // 2026-11-03: to a bank account, or to a stablecoin address (sent by hand — no naira rate needed)
+  const bankOpen = summary.withdrawals.payoutRateApproved;
+  const [dest, setDest] = useState<"bank" | "crypto">(bankOpen || !cryptoRails.length ? "bank" : "crypto");
+  const [rail, setRail] = useStickyState("wallet-withdraw-crypto-rail", 0, cryptoRails[0]?.id ?? "");
+  const [address, setAddress] = useStickyState("wallet-withdraw-crypto-address", 0, "");
   const key = useRef<{ sig: string; key: string } | null>(null);
   const latest = useLatestRequest();
-  const gate = withdrawGate(summary);
+  const gate = withdrawGate(summary, cryptoRails.length > 0);
 
   // the bank list: once per session (shared, deduped), and only when the form can actually be used
   useEffect(() => {
@@ -122,8 +128,11 @@ export function WalletWithdraw({ summary, withdrawals }: { summary: WalletSummar
   const bank = banks?.find((b) => b.code === bankCode) ?? null;
   const accountOk = /^\d{10}$/.test(account);
   // where the money goes: a saved account, or the bank + number typed below
-  const destinationOk = !!savedBank || (!!bank && accountOk);
-  const destinationLabel = savedBank ? `${savedBank.bankName} ••${savedBank.last4}` : bank ? `${bank.name} ••${account.slice(-4)}` : "";
+  const cryptoRail = cryptoRails.find((r) => r.id === rail) ?? null;
+  const addressOk = !!cryptoRail && isValidCryptoAddress(cryptoRail.chain, address.trim());
+  const toCrypto = dest === "crypto" && cryptoRails.length > 0;
+  const destinationOk = toCrypto ? addressOk : !!savedBank || (!!bank && accountOk);
+  const destinationLabel = toCrypto ? (cryptoRail ? `${cryptoRail.asset} · ${cryptoRail.networkName} ••${address.trim().slice(-6)}` : "") : savedBank ? `${savedBank.bankName} ••${savedBank.last4}` : bank ? `${bank.name} ••${account.slice(-4)}` : "";
   const openOne = history.find((x) => OPEN.has(x.status));
 
   const review = async () => {
@@ -135,8 +144,8 @@ export function WalletWithdraw({ summary, withdrawals }: { summary: WalletSummar
     if (!r) return;
     setQuoting(false);
     if (!r.ok || r.data.kind !== "withdrawal") return setQuoteError({ msg: r.ok ? "Couldn't price this withdrawal." : failMessage(r, "withdrawal"), expired: !r.ok && r.session === "expired" });
-    if (!r.data.payoutRateApproved) return setQuoteError({ msg: "Withdrawals aren't open yet — no payout rate is approved. Nothing was held.", expired: false });
-    const sig = savedBank ? `${cents}:saved:${savedBank.id}` : `${cents}:${bank?.code}:${account}`;
+    if (!toCrypto && !r.data.payoutRateApproved) return setQuoteError({ msg: "Bank withdrawals aren't open yet — no payout rate is approved. Nothing was held.", expired: false });
+    const sig = toCrypto ? `${cents}:crypto:${rail}:${address.trim()}` : savedBank ? `${cents}:saved:${savedBank.id}` : `${cents}:${bank?.code}:${account}`;
     if (!key.current || key.current.sig !== sig) key.current = { sig, key: newKey("cwd") };
     setPin("");
     setSendError(null);
@@ -147,11 +156,13 @@ export function WalletWithdraw({ summary, withdrawals }: { summary: WalletSummar
     if (!quote || !destinationOk || !key.current || sending || pin.length !== 6) return;
     setSending(true);
     setSendError(null);
-    const r = await walletApi.withdraw(
-      savedBank
-        ? { grossCents: quote.grossCents, bankCode: "", bankName: "", accountNumber: "", savedAccount: savedBank.id, idempotencyKey: key.current.key, pin }
-        : { grossCents: quote.grossCents, bankCode: bank?.code ?? "", bankName: bank?.name ?? "", accountNumber: account, idempotencyKey: key.current.key, pin },
-    );
+    const r = toCrypto
+      ? await walletApi.cryptoWithdraw({ grossCents: quote.grossCents, rail, address: address.trim(), idempotencyKey: key.current.key, pin })
+      : await walletApi.withdraw(
+          savedBank
+            ? { grossCents: quote.grossCents, bankCode: "", bankName: "", accountNumber: "", savedAccount: savedBank.id, idempotencyKey: key.current.key, pin }
+            : { grossCents: quote.grossCents, bankCode: bank?.code ?? "", bankName: bank?.name ?? "", accountNumber: account, idempotencyKey: key.current.key, pin },
+        );
     setSending(false);
     setPin("");
     if (!r.ok) return setSendError({ msg: failMessage(r, "withdrawal"), expired: r.session === "expired" });
@@ -172,7 +183,7 @@ export function WalletWithdraw({ summary, withdrawals }: { summary: WalletSummar
       {done ? (
         <Notice tone="success" title={done.duplicate ? "Already requested" : "Withdrawal requested"} className="mt-4">
           {done.duplicate ? "This request was already received — nothing was held twice. " : ""}
-          {fc(done.grossCents)} is held while we review it. You&apos;ll receive ${coins(done.netCents)} after the {fc(done.feeCents)} fee. We&apos;ll notify you when it&apos;s paid.
+          {fc(done.grossCents)} is held while we review it. You&apos;ll receive {toCrypto && cryptoRail ? `${coins(done.netCents)} ${cryptoRail.asset}` : `$${coins(done.netCents)}`} after the {fc(done.feeCents)} fee. We&apos;ll notify you when it&apos;s paid.
         </Notice>
       ) : null}
 
@@ -199,7 +210,34 @@ export function WalletWithdraw({ summary, withdrawals }: { summary: WalletSummar
       ) : null}
 
       <SectionTitle>To</SectionTitle>
-      {saved.length ? (
+      {cryptoRails.length && bankOpen ? (
+        <div role="radiogroup" aria-label="Withdraw to" className="mx-4 mb-3 grid grid-cols-2 gap-2">
+          {(["bank", "crypto"] as const).map((d) => (
+            <button key={d} type="button" role="radio" aria-checked={dest === d} onClick={() => setDest(d)} className="flex min-h-12 flex-col items-start justify-center rounded-2xl border border-border bg-card px-4 py-2 text-left outline-none transition active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-foreground aria-checked:ring-1 aria-checked:ring-foreground">
+              <span className="text-[14px] font-bold">{d === "bank" ? "Bank account" : "Crypto"}</span>
+              <span className="text-[12px] text-muted-foreground">{d === "bank" ? "Naira, Nigerian banks" : "USDT · USDC, any country"}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {toCrypto ? (
+        <div className="mx-4 flex flex-col gap-3 rounded-[22px] border border-frenz-line p-3.5">
+          <div role="radiogroup" aria-label="Coin and network" className="flex flex-col gap-2">
+            {cryptoRails.map((r) => (
+              <button key={r.id} type="button" role="radio" aria-checked={rail === r.id} onClick={() => setRail(r.id)} className={cn("flex min-h-11 items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left outline-none transition active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-frenz-blue", rail === r.id ? "border-frenz-violet bg-frenz-violet/5" : "border-frenz-line")}>
+                <span className="text-[14px] font-bold text-frenz-ink">{r.asset}</span>
+                <span className="text-[12px] text-frenz-muted">{r.networkName}</span>
+              </button>
+            ))}
+          </div>
+          <label htmlFor="withdraw-crypto-address" className="flex flex-col gap-1">
+            <span className="text-xs font-semibold text-frenz-muted">Your {cryptoRail?.asset ?? ""} address on {cryptoRail?.networkName ?? "this network"}</span>
+            <input id="withdraw-crypto-address" autoComplete="off" autoCapitalize="off" spellCheck={false} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Paste your address" className="h-12 rounded-xl bg-frenz-fill px-3 font-mono text-[13px] text-frenz-ink outline-none placeholder:text-frenz-muted focus-visible:ring-2 focus-visible:ring-frenz-blue" />
+          </label>
+          <span className="text-[12px] text-frenz-muted">Check it carefully — coins sent to a wrong address or network can&apos;t be recovered. Exchanges show this as the deposit address for {cryptoRail?.networkName ?? "the network"}.</span>
+        </div>
+      ) : null}
+      {!toCrypto && saved.length ? (
         <div role="radiogroup" aria-label="Saved accounts" className="mx-4 mb-3 flex flex-col gap-2">
           {saved.map((s) => (
             <button key={s.id} type="button" role="radio" aria-checked={savedId === s.id} onClick={() => setSavedId(savedId === s.id ? "" : s.id)} className={cn("flex min-h-[52px] touch-manipulation items-center gap-3 rounded-[18px] border px-3.5 py-2.5 text-left outline-none transition active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-frenz-blue", savedId === s.id ? "border-frenz-violet bg-frenz-violet/5" : "border-frenz-line")}>
@@ -220,7 +258,7 @@ export function WalletWithdraw({ summary, withdrawals }: { summary: WalletSummar
           ) : null}
         </div>
       ) : null}
-      {savedBank ? null : (
+      {savedBank || toCrypto ? null : (
       <div className="mx-4 flex flex-col gap-3 rounded-[22px] border border-frenz-line p-3.5">
         <div className="flex items-center gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-frenz-ink text-frenz-page">
@@ -245,10 +283,10 @@ export function WalletWithdraw({ summary, withdrawals }: { summary: WalletSummar
         <span className="text-[12px] text-frenz-muted">The account holder&apos;s name is confirmed with the bank before anything is held.</span>
       </div>
       )}
-      {banksError && !savedBank ? <div className="mt-3">{banksError.expired ? <SessionExpired next="/wallet/withdraw" /> : <Notice tone="error">{banksError.msg}</Notice>}</div> : null}
+      {banksError && !savedBank && !toCrypto ? <div className="mt-3">{banksError.expired ? <SessionExpired next="/wallet/withdraw" /> : <Notice tone="error">{banksError.msg}</Notice>}</div> : null}
       {touched && !destinationOk ? (
         <p role="alert" className="mx-5 mt-2 text-[13px] font-semibold text-rose-700 dark:text-rose-300">
-          {!bank ? "Choose your bank." : "Enter your 10-digit account number."}
+          {toCrypto ? "Enter a valid address for this network." : !bank ? "Choose your bank." : "Enter your 10-digit account number."}
         </p>
       ) : null}
 
@@ -257,7 +295,7 @@ export function WalletWithdraw({ summary, withdrawals }: { summary: WalletSummar
         rows={[
           ["Amount", cents ? `${fc(cents)}` : "—"],
           ["Fee", `${(w.percentBp / 100).toFixed(w.percentBp % 100 ? 2 : 0)}% of the amount${w.flatCents ? ` + ${fc(w.flatCents)}` : ""}`],
-          ["Paid in", "Naira, at the approved payout rate"],
+          ["Paid in", toCrypto && cryptoRail ? `${cryptoRail.asset} on ${cryptoRail.networkName} (1 FC = 1 ${cryptoRail.asset})` : "Naira, at the approved payout rate"],
         ]}
         total={["You receive", "Shown at review"]}
       />
@@ -292,23 +330,27 @@ export function WalletWithdraw({ summary, withdrawals }: { summary: WalletSummar
                 ["To", destinationLabel],
                 ["Amount", `${fc(quote.grossCents)}`],
                 ["Fee", `${fc(quote.feeCents)}${quote.percentBp !== undefined ? ` (${withdrawalFeeRule(quote.percentBp, quote.flatCents ?? 0)})` : ""}`],
-                ...(quote.payout ? ([["Rate", payoutRateLine(quote.payout)]] as [string, string][]) : []),
+                ...(quote.payout && !toCrypto ? ([["Rate", payoutRateLine(quote.payout)]] as [string, string][]) : []),
                 ["Wallet after", `${fc(summary.availableCents - quote.grossCents)}`],
               ]}
-              total={["You receive", quote.payout ? `${quote.payout.exact ? "" : "≈ "}${NAIRA.format(quote.payout.estimatedMinor / 100)}` : `$${coins(quote.netCents)}`]}
+              total={["You receive", toCrypto && cryptoRail ? `${coins(quote.netCents)} ${cryptoRail.asset}` : quote.payout ? `${quote.payout.exact ? "" : "≈ "}${NAIRA.format(quote.payout.estimatedMinor / 100)}` : `$${coins(quote.netCents)}`]}
             />
             <p className="flex items-start gap-2 text-[12.5px] text-frenz-muted">
               <CheckIcon size={16} className="mt-px shrink-0" />
-              {quote.payout && !quote.payout.exact
-                ? `$${coins(quote.netCents)} after the fee, paid in naira at the market rate on the day it's paid — the amount is fixed then, so it can differ a little from this estimate. `
-                : `$${coins(quote.netCents)} after the fee, paid in naira at the approved rate. `}
-              The coins are held while the request is reviewed; if the bank sends the payment back, they return to your wallet.
+              {toCrypto && cryptoRail
+                ? `${coins(quote.netCents)} ${cryptoRail.asset} after the fee, sent to your address on ${cryptoRail.networkName} once the request is reviewed. The coins are held until then; if it's rejected, they return to your wallet.`
+                : <>
+                    {quote.payout && !quote.payout.exact
+                      ? `$${coins(quote.netCents)} after the fee, paid in naira at the market rate on the day it's paid — the amount is fixed then, so it can differ a little from this estimate. `
+                      : `$${coins(quote.netCents)} after the fee, paid in naira at the approved rate. `}
+                    The coins are held while the request is reviewed; if the bank sends the payment back, they return to your wallet.
+                  </>}
             </p>
             <PinField id="withdraw-pin" label="Your 6-digit transaction PIN" value={pin} onChange={setPin} autoFocus disabled={sending} />
             {sendError ? sendError.expired ? <SessionExpired next="/wallet/withdraw" /> : <Notice tone="error" className="mx-0">{sendError.msg}</Notice> : null}
             <PillButton type="submit" tone="ink" disabled={sending || pin.length !== 6} aria-busy={sending}>
               <LockIcon size={17} />
-              {sending ? "Requesting…" : `Withdraw $${coins(quote.netCents)}`}
+              {sending ? "Requesting…" : toCrypto && cryptoRail ? `Withdraw ${coins(quote.netCents)} ${cryptoRail.asset}` : `Withdraw $${coins(quote.netCents)}`}
             </PillButton>
           </form>
         ) : null}

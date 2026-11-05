@@ -100,7 +100,7 @@ export function AdminSectionTabs({
           `scrollIntoView` parks the active tab flush against the edge again and
           undoes the fix the moment anyone uses the row.
         */
-        "sticky z-20 -mx-5 mb-4 flex gap-1 overflow-x-auto scroll-px-2 border-b border-border/60 bg-card/95 px-7 py-2 backdrop-blur sm:-mx-6 sm:px-8",
+        "sticky z-20 -mx-5 mb-4 flex gap-1 overflow-x-auto scroll-px-2 border-b border-border/60 bg-card/95 px-7 py-2 backdrop-blur-sm sm:-mx-6 sm:px-8",
         // Hide the horizontal scrollbar on desktop — the row is short enough
         // that a visible bar reads as a defect rather than an affordance.
         "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",

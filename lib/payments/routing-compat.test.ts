@@ -6,6 +6,9 @@ import { describe, expect, it } from "vitest";
 import { AI_WALLET_DEFAULTS, normalizeAiWalletConfig, normalizePaymentRouting, PAYMENT_PURPOSES, paymentRoutingProblem, ROUTING_VERSION } from "@/lib/ai/credits/wallet-config";
 import { routePayment } from "@/lib/payments/router";
 
+/** These tests are about the route table: the member is in a Paystack country (the country rule has its own tests in lib/payments/paystack-countries.test.ts). */
+const PAYSTACK_HERE = { country: "NG", paystackCountries: ["NG"] };
+
 /**
  * Part 2.1 — saved routing tables and Flutterwave. A table saved before Flutterwave existed
  * (no routingVersion) could only say "Paystack"; it takes the new default on read. A version-2 table
@@ -33,10 +36,10 @@ describe("fresh defaults", () => {
   it("a member in Nigeria who switches gets Flutterwave first — and one outside who switches gets Paystack first", () => {
     const { routing } = normalizeAiWalletConfig(null);
     for (const p of PAYMENT_PURPOSES) {
-      expect(routePayment({ purpose: p, market: "NG", routing, usable: both })).toEqual(["paystack", "flutterwave"]);
-      expect(routePayment({ purpose: p, market: "NG", routing, usable: both, preferred: "flutterwave" })).toEqual(["flutterwave", "paystack"]);
-      expect(routePayment({ purpose: p, market: "other", routing, usable: both })).toEqual(["flutterwave", "paystack"]);
-      expect(routePayment({ purpose: p, market: "other", routing, usable: both, preferred: "paystack" })).toEqual(["paystack", "flutterwave"]);
+      expect(routePayment({ ...PAYSTACK_HERE,  purpose: p, market: "NG", routing, usable: both })).toEqual(["paystack", "flutterwave"]);
+      expect(routePayment({ ...PAYSTACK_HERE,  purpose: p, market: "NG", routing, usable: both, preferred: "flutterwave" })).toEqual(["flutterwave", "paystack"]);
+      expect(routePayment({ ...PAYSTACK_HERE,  purpose: p, market: "other", routing, usable: both })).toEqual(["flutterwave", "paystack"]);
+      expect(routePayment({ ...PAYSTACK_HERE,  purpose: p, market: "other", routing, usable: both, preferred: "paystack" })).toEqual(["paystack", "flutterwave"]);
     }
   });
 });
@@ -50,12 +53,12 @@ describe("a table saved before Flutterwave (version 1)", () => {
   });
   it("…but with Flutterwave's gate closed (the default today) the effective rail is STILL Paystack alone", () => {
     const w = normalizeAiWalletConfig({ routing: legacySaved });
-    for (const p of PAYMENT_PURPOSES) expect(routePayment({ purpose: p, market: "NG", routing: w.routing, usable: paystackOnly })).toEqual(["paystack"]);
+    for (const p of PAYMENT_PURPOSES) expect(routePayment({ ...PAYSTACK_HERE,  purpose: p, market: "NG", routing: w.routing, usable: paystackOnly })).toEqual(["paystack"]);
   });
   it("a Bachs-era route naming Bachs reads as the default — Bachs never selectable", () => {
     const w = normalizeAiWalletConfig({ routing: { NG: { wallet_topup: { primary: "bachs", fallback: "paystack" }, ad_campaign: { primary: "paystack", fallback: "bachs" } } } });
     expect(JSON.stringify(w.routing)).not.toContain("bachs");
-    expect(routePayment({ purpose: "ad_campaign", market: "NG", routing: w.routing, usable: both, preferred: "bachs" })).not.toContain("bachs");
+    expect(routePayment({ ...PAYSTACK_HERE,  purpose: "ad_campaign", market: "NG", routing: w.routing, usable: both, preferred: "bachs" })).not.toContain("bachs");
   });
 });
 
@@ -63,7 +66,7 @@ describe("a version-2 table is authoritative", () => {
   it("an explicit Paystack-only route saved under version 2 stays Paystack-only", () => {
     const w = normalizeAiWalletConfig({ routingVersion: 2, routing: { NG: { wallet_topup: PAYSTACK_ONLY_ROUTE } } });
     expect(w.routing.NG.wallet_topup).toEqual(PAYSTACK_ONLY_ROUTE);
-    expect(routePayment({ purpose: "wallet_topup", market: "NG", routing: w.routing, usable: both })).toEqual(["paystack"]);
+    expect(routePayment({ ...PAYSTACK_HERE,  purpose: "wallet_topup", market: "NG", routing: w.routing, usable: both })).toEqual(["paystack"]);
   });
   it("Paystack-first with Flutterwave as the fallback is honoured as saved", () => {
     const w = normalizePaymentRouting({ NG: { wallet_topup: { primary: "paystack", fallback: "flutterwave" } } }, 2);
@@ -73,7 +76,7 @@ describe("a version-2 table is authoritative", () => {
     for (const v of [1, 2, 3]) {
       const w = normalizePaymentRouting({ other: { wallet_topup: { primary: "flutterwave", fallback: null } } }, v);
       expect(w.other.wallet_topup).toEqual({ primary: "flutterwave", fallback: "paystack" });
-      expect(routePayment({ purpose: "wallet_topup", market: "other", routing: w, usable: paystackOnly })).toEqual(["paystack"]);
+      expect(routePayment({ ...PAYSTACK_HERE,  purpose: "wallet_topup", market: "other", routing: w, usable: paystackOnly })).toEqual(["paystack"]);
     }
     const ng = normalizePaymentRouting({ NG: { wallet_topup: { primary: "flutterwave", fallback: null } } }, 3);
     expect(ng.NG.wallet_topup).toEqual({ primary: "flutterwave", fallback: "paystack" });
@@ -102,10 +105,10 @@ describe("the capability gate decides, never the table", () => {
   it("per purpose: the gate open for wallet top-ups only routes only top-ups to Flutterwave", () => {
     const routing = AI_WALLET_DEFAULTS.routing;
     const gate = (purpose: string) => (p: string) => p === "paystack" || purpose === "wallet_topup";
-    expect(routePayment({ purpose: "wallet_topup", market: "other", routing, usable: gate("wallet_topup") })).toEqual(["flutterwave", "paystack"]);
-    expect(routePayment({ purpose: "ad_campaign", market: "other", routing, usable: gate("ad_campaign") })).toEqual(["paystack"]);
-    expect(routePayment({ purpose: "wallet_topup", market: "NG", routing, usable: gate("wallet_topup") })).toEqual(["paystack", "flutterwave"]);
-    expect(routePayment({ purpose: "ad_campaign", market: "NG", routing, usable: gate("ad_campaign"), preferred: "flutterwave" })).toEqual(["paystack"]);
+    expect(routePayment({ ...PAYSTACK_HERE,  purpose: "wallet_topup", market: "other", routing, usable: gate("wallet_topup") })).toEqual(["flutterwave", "paystack"]);
+    expect(routePayment({ ...PAYSTACK_HERE,  purpose: "ad_campaign", market: "other", routing, usable: gate("ad_campaign") })).toEqual(["paystack"]);
+    expect(routePayment({ ...PAYSTACK_HERE,  purpose: "wallet_topup", market: "NG", routing, usable: gate("wallet_topup") })).toEqual(["paystack", "flutterwave"]);
+    expect(routePayment({ ...PAYSTACK_HERE,  purpose: "ad_campaign", market: "NG", routing, usable: gate("ad_campaign"), preferred: "flutterwave" })).toEqual(["paystack"]);
   });
   it("AI plans (2026-10-23): Flutterwave only through its gate AND a plan id, Paystack the backup — the table never decides alone", () => {
     const src = readFileSync(join(process.cwd(), "app/api/ai/subscriptions/checkout/route.ts"), "utf8");

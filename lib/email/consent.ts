@@ -124,6 +124,8 @@ export const DIRECT_EMAIL_KINDS = {
   coin_pin_security: "security",
   // 2026-10-23: a failed AI job, to the administrators only (lib/ai/failure-alert.ts)
   admin_ai_failure: "transactional",
+  // Phase 4: an admin's test of a campaign email, to their OWN verified address only (lib/email/member-email.ts sendAdminTestEmail)
+  admin_campaign_test: "transactional",
 } as const satisfies Record<string, EmailCategory>;
 
 /** Silenced by the global optional-email switch and carries the unsubscribe link: optional AND marketing email. */

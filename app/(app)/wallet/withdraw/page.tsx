@@ -5,6 +5,8 @@ import { WalletLoadError } from "@/features/wallet/wallet-load-error";
 import { WalletWithdraw } from "@/features/wallet/wallet-withdraw";
 import { memberCoinWithdrawals } from "@/lib/coin/withdrawals";
 import { walletPageData } from "@/lib/coin/wallet-page";
+import { cryptoWithdrawalOptions } from "@/lib/crypto/withdrawals";
+import { getLandingSettings } from "@/lib/landing/settings";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +19,10 @@ export default async function WalletWithdrawPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login?next=/wallet/withdraw");
-  const { summary } = await walletPageData(user.id);
+  const [{ summary }, settings] = await Promise.all([walletPageData(user.id), getLandingSettings().catch(() => null)]);
   if (!summary) return <WalletLoadError title="Withdraw" />;
   const withdrawals = summary.enabled ? await memberCoinWithdrawals(user.id) : [];
-  return <WalletWithdraw summary={summary} withdrawals={withdrawals} />;
+  // 2026-11-03: the stablecoin networks the admin switched on for withdrawals (global; sent by hand)
+  const cryptoRails = settings?.frenzCoin.crypto.withdrawals ? cryptoWithdrawalOptions(settings.frenzCoin) : [];
+  return <WalletWithdraw summary={summary} withdrawals={withdrawals} cryptoRails={cryptoRails} />;
 }

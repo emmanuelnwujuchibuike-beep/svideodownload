@@ -3,13 +3,7 @@
 import {
   AnimatePresence,
   motion } from "framer-motion";
-import { BadgeCheck,
-  Check,
-  Loader2,
-  Repeat2,
-  UserPlus,
-  X,
-} from "lucide-react";
+import { Check, Loader2, Repeat2, UserPlus, X } from "lucide-react";
 import { VerifiedTick } from "@/components/badges/identity-badges";
 import Image from "next/image";
 import Link from "next/link";

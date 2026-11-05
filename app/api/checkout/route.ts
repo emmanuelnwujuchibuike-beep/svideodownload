@@ -3,12 +3,12 @@ import { z } from "zod";
 
 import { markPlanCheckout, recordPlanAttempt, resolvePlanCheckout } from "@/lib/ai/credits/plan-attempts";
 import { createFlutterwaveCheckout, flutterwaveFailureIsDefinite, readFlutterwavePlan } from "@/lib/flutterwave/client";
-import { FLUTTERWAVE_CHECKOUT_CURRENCY, flutterwaveUsableFor, getFlutterwaveConfig } from "@/lib/flutterwave/config";
+import { flutterwaveUsableFor, getFlutterwaveConfig } from "@/lib/flutterwave/config";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { getUserPlan, planRank } from "@/lib/monetization/plan";
 import { getPricing } from "@/lib/monetization/pricing";
 import { openOneOffPlanCheckout } from "@/lib/ai/credits/plan-oneoff";
-import type { PaymentMarket } from "@/lib/ai/credits/wallet-config";
+import { normalizePaystackCountries, type PaymentMarket } from "@/lib/ai/credits/wallet-config";
 import { displayPriceUsdCents, flutterwavePlanCompat } from "@/lib/payments/plan-compat";
 import { newFlutterwaveReference } from "@/lib/payments/references";
 import { firstRail, paymentCountry, paymentMarket, routePayment, type RailAttempt } from "@/lib/payments/router";
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
   const paystackPlanCode = sameRail !== "flutterwave" && (await paystackEnabled()) ? await planCodeForPlan(planId) : null;
   const settings = await getLandingSettings();
   const wallet = settings.frenzAiPlans.wallet;
-  const routed = routePayment({ purpose: "site_subscription", market: paymentMarket(request.headers), routing: wallet.routing, usable: (p) => (p === "flutterwave" ? flutterwaveOk : p === "paystack" && !!paystackPlanCode), preferred: wallet.memberChoice ? parsed.data.provider : undefined });
+  const routed = routePayment({ purpose: "site_subscription", market: paymentMarket(request.headers), routing: wallet.routing, usable: (p) => (p === "flutterwave" ? flutterwaveOk : p === "paystack" && !!paystackPlanCode), country: paymentCountry(request.headers), paystackCountries: normalizePaystackCountries(wallet.paystackCountries), preferred: wallet.memberChoice ? parsed.data.provider : undefined });
   // the 3-month bundle (Nigeria) exists only on Flutterwave — never fall back to a Paystack monthly plan, another product at another price
   const candidates = parsed.data.billing === "quarter" ? routed.filter((p) => p === "flutterwave") : routed;
   if (!candidates.length) {

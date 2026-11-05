@@ -21,6 +21,8 @@ export interface CoinWithdrawalView {
   netCents: number;
   payout: { currency: string; minor: number } | null;
   bank: { name: string | null; last4: string | null };
+  /** 2026-11-03: a withdrawal to a stablecoin address — the coin, the network and the address (the member's own) */
+  crypto: { asset: string; networkName: string; address: string } | null;
   createdAt: string;
   updatedAt: string | null;
 }
@@ -35,12 +37,13 @@ const view = (r: Row): CoinWithdrawalView => {
     netCents: n(r.net_cents),
     payout: r.payout_minor ? { currency: String(r.payout_currency ?? "NGN"), minor: n(r.payout_minor) } : null,
     bank: { name: typeof d.bankName === "string" ? d.bankName : null, last4: last4(d.accountNumber) },
+    crypto: r.payout_method === "crypto" && typeof d.address === "string" ? { asset: String(d.asset ?? ""), networkName: String(d.networkName ?? ""), address: d.address } : null,
     createdAt: String(r.created_at),
     updatedAt: (r.updated_at as string | null) ?? null,
   };
 };
 
-const COLS = "id, user_id, status, gross_cents, fee_cents, net_cents, payout_currency, payout_minor, payout_details, payout_reference, created_at, updated_at";
+const COLS = "id, user_id, status, gross_cents, fee_cents, net_cents, payout_currency, payout_minor, payout_method, payout_details, payout_reference, created_at, updated_at";
 
 /** The member's own coin withdrawals, newest first (the bank shown by name and last four digits only). */
 export async function memberCoinWithdrawals(userId: string, limit = 20): Promise<CoinWithdrawalView[] | null> {

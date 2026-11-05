@@ -3,7 +3,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { DEFAULT_ADSTERRA_SMARTLINK, DEFAULT_DIRECT_LINK, normalizeAdsterraSmartlink, normalizeDirectLink, type AdsterraSmartlinkConfig, type DirectLinkConfig } from "./direct-link";
 import { DEFAULT_SPOT_POPUNDER, normalizeSpotPopunder, type SpotPopunderConfig } from "./spot-popunder";
 
-import { AD_ZONES, type AdZoneId } from "./ad-schema";
 import { HILLTOP_BANNER_SLOTS } from "./hilltop";
 import { DEFAULT_HILLTOP, normalizeHilltop, type HilltopConfig } from "./hilltop-config";
 import {

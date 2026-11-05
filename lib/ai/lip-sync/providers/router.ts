@@ -1,7 +1,6 @@
 import "server-only";
 
-import { falConfigured } from "@/lib/ai/fal/client";
-import { LIP_SYNC_AUDIO_FORMATS, LIP_SYNC_EXPRESSIONS, isAllowedLipSyncModel, lipSyncPriceLine, type LipSyncConfiguredVendor, type LipSyncProConfig, type LipSyncPublicConfig, type LipSyncSpeechSource, type LipSyncVendor } from "@/lib/ai/lip-sync/config";
+import { LIP_SYNC_AUDIO_FORMATS, LIP_SYNC_EXPRESSIONS, isAllowedLipSyncModel, lipSyncPriceLine, type LipSyncProConfig, type LipSyncPublicConfig, type LipSyncSpeechSource, type LipSyncVendor } from "@/lib/ai/lip-sync/config";
 import { falSync3ProProvider } from "@/lib/ai/lip-sync/providers/fal-sync3";
 import { klingDirectLipSyncProvider } from "@/lib/ai/lip-sync/providers/kling-direct";
 import { KLING_LIP_SYNC_MODEL, klingLipSyncProvider } from "@/lib/ai/lip-sync/providers/kling-lipsync";

@@ -174,10 +174,19 @@ describe("every email is classified (no optional email bypasses the switch)", ()
       if (!src.includes("emailMember(") || f.endsWith(join("email", "member-email.ts"))) continue;
       const named = [...src.matchAll(/"([a-z_]+)"\)/g)].map((m) => m[1]!).filter((k) => kinds.has(k));
       const ternary = /"exclusive_announcement" : "exclusive_private_post"/.test(src);
-      expect(named.length + (ternary ? 1 : 0), f).toBeGreaterThan(0);
+      // Phase 4: the campaign sender passes its campaign's own kind (typed MemberEmailKind) — every one checked below
+      const campaignKind = f.endsWith(join("campaigns", "runner.ts")) && /def\.emailKind,\s*\)/.test(src);
+      expect(named.length + (ternary ? 1 : 0) + (campaignKind ? 1 : 0), f).toBeGreaterThan(0);
       found.push(...named);
     }
     expect(found.length).toBeGreaterThanOrEqual(9);
+  });
+
+  it("every campaign (built-in and admin-created types) names a declared email kind", async () => {
+    const { CAMPAIGNS } = await import("@/lib/notifications/campaigns/registry");
+    const { TYPE_META } = await import("@/lib/notifications/campaigns/custom");
+    const kinds = new Set(Object.keys(consent.MEMBER_EMAIL_KINDS));
+    for (const k of [...CAMPAIGNS.map((c) => c.emailKind), ...Object.values(TYPE_META).map((t) => t.emailKind)]) expect(kinds.has(k), k).toBe(true);
   });
 
   it("only the classified direct senders call sendProductEmail / receipts / codes themselves", () => {

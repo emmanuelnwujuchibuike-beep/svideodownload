@@ -23,7 +23,7 @@ export function FeedImage({
   alt,
   width,
   height,
-  liked,
+  liked: _liked,
   onDoubleTapLike,
   onExpand,
   className,

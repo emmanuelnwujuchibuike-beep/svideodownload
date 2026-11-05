@@ -748,7 +748,7 @@ export function FeedVideo({
         }}
         onPlay={() => {
           setPaused(false);
-          video.current && claimPlayback(video.current);
+          if (video.current) claimPlayback(video.current);
         }}
         onPlaying={() => {
           setCovered(false);

@@ -159,7 +159,7 @@ export function ContentManager({
       </form>
 
       {selected.size > 0 ? (
-        <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-primary/30 bg-card/95 p-2.5 shadow-card backdrop-blur">
+        <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-primary/30 bg-card/95 p-2.5 shadow-card backdrop-blur-sm">
           <span className="px-1 text-xs font-semibold tabular-nums">{selected.size} selected</span>
           <BulkButton icon={Pin} label="Pin" onClick={() => run([...selected], { kind: "pin", pinned: true })} busy={busy} />
           <BulkButton icon={PinOff} label="Unpin" onClick={() => run([...selected], { kind: "pin", pinned: false })} busy={busy} />

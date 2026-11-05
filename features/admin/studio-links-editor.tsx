@@ -87,7 +87,7 @@ export function StudioLinksEditor({ initial }: { initial: StudioLink[] }) {
         </button>
       </form>
 
-      {msg ? <p className={cn("mt-3 text-sm", msg.ok ? "text-emerald-600" : "text-destructive")}>{msg.text}</p> : null}
+      {msg ? <p className={cn("mt-3 text-sm", msg.ok ? "text-emerald-600" : "text-rose-500")}>{msg.text}</p> : null}
 
       <ul className="mt-4 flex flex-col gap-3">
         {links.map((link, i) => (
@@ -199,7 +199,7 @@ function LinkRow({
           onClick={() => {
             if (window.confirm(`Remove ${link.title}?`)) void send({ action: "remove", id: link.id }, link.id, "Removed.");
           }}
-          className={cn(iconBtn, "text-destructive")}
+          className={cn(iconBtn, "text-rose-500")}
         >
           <Trash2 className="h-4 w-4" aria-hidden />
         </button>

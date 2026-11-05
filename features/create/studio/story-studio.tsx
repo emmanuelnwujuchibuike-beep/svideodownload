@@ -9,7 +9,6 @@ import {
   Image as ImageIcon,
   Loader2,
   Minus,
-  Plus,
   Quote,
   Trash2,
   Type,
@@ -20,7 +19,7 @@ import {
   LayoutTemplate,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { closeStudio, useStudioOpen } from "@/features/create/studio/studio-store";
 import { captureVideoPoster } from "@/lib/media/video-poster";
@@ -335,7 +334,7 @@ function StudioInner() {
         {err ? <p className="pt-1 text-center text-sm text-rose-400">{err}</p> : null}
 
         {/* Add-block bar */}
-        <div className="sticky bottom-0 mt-3 flex flex-wrap justify-center gap-2 rounded-2xl border border-border/60 bg-card/90 p-2 backdrop-blur">
+        <div className="sticky bottom-0 mt-3 flex flex-wrap justify-center gap-2 rounded-2xl border border-border/60 bg-card/90 p-2 backdrop-blur-sm">
           <AddBtn icon={Type} label="Text" onClick={() => add("text")} />
           <AddBtn icon={Heading1} label="Heading" onClick={() => add("heading")} />
           <AddBtn icon={Quote} label="Quote" onClick={() => add("quote")} />

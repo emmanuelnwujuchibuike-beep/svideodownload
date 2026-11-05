@@ -83,6 +83,8 @@ async function coinPayoutRoute(w: Row): Promise<PayoutRoute> {
 export async function payWithdrawal(withdrawalId: string, adminId: string | null): Promise<PayResult> {
   const { data: head } = await createAdminClient().from("withdrawal_requests").select("source, payout_method, payout_details").eq("id", withdrawalId).maybeSingle();
   const w = head as Row | null;
+  // 2026-11-03: a crypto withdrawal is sent by hand and recorded with its transaction (lib/crypto/withdrawals.ts) — never a bank transfer
+  if (w?.payout_method === "crypto") return { ok: false, error: "This is a crypto withdrawal: send it from the Frenz wallet, then record the transaction hash." };
   const route = w?.source === "coin" ? await coinPayoutRoute(w) : await subPayoutRoute();
   if (route === "paystack") {
     const p = await payWithdrawalViaPaystack(withdrawalId, adminId);

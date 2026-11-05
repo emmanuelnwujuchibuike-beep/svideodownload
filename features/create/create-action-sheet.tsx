@@ -10,7 +10,6 @@ import { toast } from "@/features/ui/toast";
 import { haptic } from "@/lib/motion/haptics";
 import { springs } from "@/lib/motion/springs";
 import { playSound } from "@/lib/notifications/sound-fx";
-import { cn } from "@/lib/utils";
 
 /**
  * The "+" action sheet — built to the owner's mockup

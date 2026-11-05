@@ -13,6 +13,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # The project's typecheck outgrew Node's default ~2 GB heap (2026-11-03: `tsc --noEmit` died with "JavaScript heap
+    # out of memory", exit 134). The production Dockerfile already sets a larger heap; CI now does too. A ceiling, not a
+    # reservation: the runner has the memory.
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
     steps:
       - uses: actions/checkout@v4
 
@@ -41,3 +46,81 @@ jobs:
   # NOTE: the production Docker image is built & deployed by Railway directly
   # from this repo. A duplicate `docker build` job here only added noise and
   # failed on CI-runner resource limits, so it was removed.
+
+  # 🔴 DEPLOY WITHOUT A VERCEL BUILD (owner, 2026-11-04: "ban any Vercel build … push normally to deployment").
+  # Vercel's dashboard Ignored Build Step is "Don't build anything", so Vercel never builds on a push. This job builds
+  # here on the GitHub runner instead (`vercel build`, with the project's production env pulled from Vercel) and
+  # uploads the finished output with `vercel deploy --prebuilt --prod` — Vercel only receives files, takes seconds,
+  # and charges no Build CPU minutes. It runs only after typecheck, lint, tests and build above pass, so a red commit
+  # never ships. REQUIRES three Actions secrets (GitHub → Settings → Secrets and variables → Actions):
+  #   VERCEL_TOKEN       — vercel.com/account/tokens
+  #   VERCEL_ORG_ID      — Vercel → Team Settings → General → Team ID
+  #   VERCEL_PROJECT_ID  — Vercel → frenzsave → Settings → General → Project ID
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.4
+          cache: npm
+
+      - name: Check the Vercel secrets are set
+        run: |
+          for s in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            if [ -z "${!s:-}" ]; then echo "::error::$s Actions secret is not set — see the deploy job's header in ci.yml."; exit 1; fi
+          done
+
+      - name: Install the Vercel CLI
+        run: npm install --global vercel@64.7.0
+
+      - name: Pull the production settings and env
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+      # Vercel never hands out a SENSITIVE env var's value outside its own builds — `vercel pull` writes the
+      # placeholder "[SENSITIVE]" instead (2026-11-04: NEXT_PUBLIC_SUPABASE_URL arrived as that and next.config's
+      # `new URL()` threw). Each such var is filled from the GitHub Actions secret of the SAME NAME; any still missing
+      # is blanked (server-only secrets are read at runtime on Vercel, where the real values live). A NEXT_PUBLIC_ var
+      # is baked into the browser bundle at build time, so one left blank STOPS the deploy rather than ship a broken app.
+      - name: Fill Vercel's sensitive env vars from GitHub secrets
+        env:
+          GH_SECRETS: ${{ toJSON(secrets) }}
+        run: |
+          node - <<'JS'
+          const fs = require("node:fs");
+          const file = ".vercel/.env.production.local";
+          const secrets = JSON.parse(process.env.GH_SECRETS || "{}");
+          const filled = [], blanked = [], missingPublic = [];
+          const out = fs.readFileSync(file, "utf8").split("\n").map((line) => {
+            const m = /^([A-Z0-9_]+)="?\[SENSITIVE\]"?$/.exec(line.trim());
+            if (!m) return line;
+            const name = m[1];
+            if (secrets[name]) { filled.push(name); return `${name}=${JSON.stringify(secrets[name])}`; }
+            blanked.push(name);
+            if (name.startsWith("NEXT_PUBLIC_")) missingPublic.push(name);
+            return `${name}=""`;
+          });
+          fs.writeFileSync(file, out.join("\n"));
+          console.log("Filled from GitHub secrets:", filled.join(", ") || "none");
+          console.log("Left blank (read at runtime on Vercel):", blanked.join(", ") || "none");
+          if (missingPublic.length) {
+            console.log(`::error::Add these as GitHub Actions secrets (same name, same value as on Vercel): ${missingPublic.join(", ")}`);
+            process.exit(1);
+          }
+          JS
+
+      - name: Build on the runner (not on Vercel)
+        env:
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+        run: vercel build --prod --token="$VERCEL_TOKEN"
+
+      - name: Deploy the prebuilt output
+        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"

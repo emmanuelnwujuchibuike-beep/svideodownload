@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { CharacterReplaceAdminJob } from "@/lib/ai/admin-job-view";
-import { AI_JOB_STATUSES, isActiveStatus, type AiJobStatus } from "@/lib/ai/jobs";
+import { AI_JOB_STATUSES, type AiJobStatus } from "@/lib/ai/jobs";
 import { stalledForMs } from "@/lib/ai/stall";
 import { createAdminClient } from "@/lib/supabase/admin";
 

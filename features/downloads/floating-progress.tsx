@@ -42,7 +42,6 @@ import { usePlayerQueue } from "@/features/downloads/player-store";
 import { RewardedAdGate } from "@/features/monetization/rewarded-ad";
 import { RewardConsentSheet } from "@/features/monetization/reward-consent-sheet";
 import { useRewardFlow } from "@/features/monetization/use-reward-flow";
-import type { DownloadRecord } from "@/types";
 import { ReportFailureButton } from "@/features/downloads/report-failure-button";
 import { cn } from "@/lib/utils";
 
@@ -476,7 +475,7 @@ export function FloatingDownloadProgress({
         }}
         aria-label={`Download in progress${pct !== null ? `, ${pct} percent` : ""} — tap to expand`}
         className={cn(
-          "fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 flex items-center gap-2 rounded-full border border-border/60 bg-card/95 py-2 pl-2 pr-3.5 shadow-elevated backdrop-blur-xl transition active:scale-95 lg:bottom-6 lg:right-6",
+          "fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 flex items-center gap-2 rounded-full border border-border/60 bg-card/95 py-2 pl-2 pr-3.5 shadow-elevated backdrop-blur-sm transition active:scale-95 lg:bottom-6 lg:right-6",
           layerClass,
         )}
       >

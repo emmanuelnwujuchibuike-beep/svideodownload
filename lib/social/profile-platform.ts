@@ -1,4 +1,4 @@
-import { DEFAULT_MODULE_AUDIENCE, type ModuleKey } from "@/lib/profile/modules";
+import { DEFAULT_MODULE_AUDIENCE } from "@/lib/profile/modules";
 import type { StoredModule } from "@/lib/profile/engine";
 import { DEFAULT_PROFILE_TYPE, type ProfileTypeKey, profileType } from "@/lib/profile/profile-types";
 import { createAdminClient } from "@/lib/supabase/admin";

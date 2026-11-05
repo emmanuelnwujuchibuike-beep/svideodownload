@@ -291,7 +291,8 @@ const SURFACE_VARS: Record<SurfaceKey, Record<string, string>> = {
     "--frenz-profile-card-bg": "hsl(var(--card) / 0.6)",
     "--frenz-profile-card-border": "1px solid hsl(var(--border) / 0.5)",
     "--frenz-profile-card-shadow": "inset 0 1px 0 hsl(0 0% 100% / 0.08), 0 8px 32px -12px hsl(229 55% 3% / 0.35)",
-    "--frenz-profile-card-blur": "blur(14px)",
+    // 2026-11-03 owner (iOS 27.2 reference): transparent glass, a little blur (4 px)
+    "--frenz-profile-card-blur": "blur(4px)",
   },
   floating: {
     "--frenz-profile-card-bg": "hsl(var(--card))",

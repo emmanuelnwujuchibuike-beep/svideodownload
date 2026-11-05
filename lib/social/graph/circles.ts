@@ -179,7 +179,7 @@ export function circleColorClasses(color: string): { chip: string; dot: string; 
     royal: { chip: "bg-indigo-600/10 text-indigo-700 dark:text-indigo-300", dot: "bg-gradient-to-br from-indigo-500 to-blue-800", ring: "ring-indigo-500/30" },
     crimson: { chip: "bg-red-600/10 text-red-700 dark:text-red-400", dot: "bg-gradient-to-br from-red-500 to-rose-800", ring: "ring-red-500/30" },
     pearl: { chip: "bg-stone-200/60 text-stone-600 dark:bg-stone-200/10 dark:text-stone-300", dot: "bg-gradient-to-br from-white to-stone-300 ring-1 ring-stone-300", ring: "ring-stone-300/50" },
-    glass: { chip: "bg-white/40 text-slate-600 ring-1 ring-white/50 backdrop-blur dark:bg-white/10 dark:text-slate-200", dot: "bg-gradient-to-br from-white/80 to-sky-200/60 ring-1 ring-white/60", ring: "ring-white/50" },
+    glass: { chip: "bg-white/40 text-slate-600 ring-1 ring-white/50 backdrop-blur-sm dark:bg-white/10 dark:text-slate-200", dot: "bg-gradient-to-br from-white/80 to-sky-200/60 ring-1 ring-white/60", ring: "ring-white/50" },
   };
   return map[isCircleColor(color) ? color : DEFAULT_CIRCLE_COLOR];
 }

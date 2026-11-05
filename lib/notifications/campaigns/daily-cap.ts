@@ -30,7 +30,7 @@ import type { createAdminClient } from "@/lib/supabase/admin";
  * So a member gets at most ONE engagement nudge per local day: the streak's, or failing that, one campaign.
  *
  * WHERE IT IS ENFORCED: on the campaign side only (the streak side yields to nothing, rule 1). The marketing
- * campaign sender is Phase 4 — nothing sends a marketing campaign yet — and it must ask `campaignAllowedToday`.
+ * campaign sender (Phase 4, runner.ts) asks `campaignAllowedToday` before its claim and again right before sending.
  * Counting reads what already exists: no write on any page view, message or ordinary activity.
  */
 
@@ -80,7 +80,14 @@ export function localDayStartUtc(now: Date, tz: string | null | undefined): Date
   return new Date(start);
 }
 
-const MARKETING_KEYS = (CAMPAIGNS as readonly CampaignDef[]).filter((c) => c.audience === "marketing").map((c) => c.key);
+/**
+ * The SOCIAL campaigns never count toward the cap. Everything else in the ledger is marketing — the code-declared
+ * campaigns AND the ones an admin creates in the dashboard (Phase 4, keys `c_…`), so they are filtered out by name
+ * rather than listed in: a new admin campaign counts the moment it sends.
+ */
+const SOCIAL_KEYS = new Set((CAMPAIGNS as readonly CampaignDef[]).filter((c) => c.audience === "social").map((c) => c.key));
+/** `exceptKey`: the campaign being sent — its own other channel or a retry of the same occurrence is not ANOTHER campaign. */
+const marketingSent = (rows: readonly { campaign_key: string }[], exceptKey?: string) => new Set(rows.filter((r) => !SOCIAL_KEYS.has(r.campaign_key) && r.campaign_key !== exceptKey).map((r) => r.campaign_key)).size;
 
 type Db = ReturnType<typeof createAdminClient>;
 
@@ -88,18 +95,56 @@ type Db = ReturnType<typeof createAdminClient>;
  * Read today's engagement for one member — three small indexed reads, no writes. A failed read counts as
  * "something already went today" (the campaign waits a day), never as "nothing did": a cap must not fail open.
  */
-export async function readEngagementToday(db: Db, userId: string, now: Date, tz: string | null): Promise<EngagementToday> {
+export async function readEngagementToday(db: Db, userId: string, now: Date, tz: string | null, exceptKey?: string): Promise<EngagementToday> {
   const since = localDayStartUtc(now, tz).toISOString();
   const today = localDate(now, tz);
   const [sends, streakRows, streak] = await Promise.all([
-    db.from("notification_campaign_sends").select("campaign_key").eq("user_id", userId).eq("status", "sent").gte("sent_at", since).in("campaign_key", MARKETING_KEYS),
+    db.from("notification_campaign_sends").select("campaign_key").eq("user_id", userId).eq("status", "sent").gte("sent_at", since).limit(50),
     db.from("notifications").select("id").eq("user_id", userId).in("type", [...STREAK_PUSH_TYPES]).gte("created_at", since).limit(5),
     db.from("streaks").select("current_streak, last_activity_date").eq("user_id", userId).maybeSingle(),
   ]);
   if (sends.error || streakRows.error) return { campaignsSent: CAMPAIGNS_PER_LOCAL_DAY, streakPushes: 1, streakDue: true };
   return {
-    campaignsSent: new Set(((sends.data ?? []) as { campaign_key: string }[]).map((r) => r.campaign_key)).size,
+    campaignsSent: marketingSent((sends.data ?? []) as { campaign_key: string }[], exceptKey),
     streakPushes: ((streakRows.data ?? []) as unknown[]).length,
     streakDue: streak.error ? true : streakReminderDue(streak.data as { current_streak?: number; last_activity_date?: string } | null, today),
   };
+}
+
+/** Rows a batched read may return before it can no longer be trusted to be complete (PostgREST truncates silently). */
+const MANY_LIMIT = 2000;
+
+/**
+ * `readEngagementToday` for a PAGE of members in three reads instead of three per member (Phase 4, the campaign
+ * runner). Each member is judged against their OWN local midnight. Any failed or possibly truncated read makes
+ * every member in the page "something already went today" — the cap fails closed here too.
+ */
+export async function readEngagementTodayMany(db: Db, members: readonly { userId: string; tz: string | null }[], now: Date, exceptKey?: string): Promise<Map<string, EngagementToday>> {
+  const out = new Map<string, EngagementToday>();
+  if (!members.length) return out;
+  const closed: EngagementToday = { campaignsSent: CAMPAIGNS_PER_LOCAL_DAY, streakPushes: 1, streakDue: true };
+  const ids = members.map((m) => m.userId);
+  const startOf = new Map(members.map((m) => [m.userId, localDayStartUtc(now, m.tz).getTime()]));
+  const earliest = new Date(Math.min(...startOf.values())).toISOString();
+  const [sends, streakRows, streaks] = await Promise.all([
+    db.from("notification_campaign_sends").select("user_id, campaign_key, sent_at").in("user_id", ids).eq("status", "sent").gte("sent_at", earliest).limit(MANY_LIMIT),
+    db.from("notifications").select("user_id, created_at").in("user_id", ids).in("type", [...STREAK_PUSH_TYPES]).gte("created_at", earliest).limit(MANY_LIMIT),
+    db.from("streaks").select("user_id, current_streak, last_activity_date").in("user_id", ids),
+  ]);
+  const sendRows = (sends.data ?? []) as { user_id: string; campaign_key: string; sent_at: string }[];
+  const streakPushRows = (streakRows.data ?? []) as { user_id: string; created_at: string }[];
+  if (sends.error || streakRows.error || streaks.error || sendRows.length >= MANY_LIMIT || streakPushRows.length >= MANY_LIMIT) {
+    for (const id of ids) out.set(id, closed);
+    return out;
+  }
+  const streakOf = new Map(((streaks.data ?? []) as { user_id: string; current_streak?: number; last_activity_date?: string }[]).map((r) => [r.user_id, r]));
+  for (const m of members) {
+    const since = startOf.get(m.userId)!;
+    out.set(m.userId, {
+      campaignsSent: marketingSent(sendRows.filter((r) => r.user_id === m.userId && Date.parse(r.sent_at) >= since), exceptKey),
+      streakPushes: streakPushRows.filter((r) => r.user_id === m.userId && Date.parse(r.created_at) >= since).length,
+      streakDue: streakReminderDue(streakOf.get(m.userId) ?? null, localDate(now, m.tz)),
+    });
+  }
+  return out;
 }

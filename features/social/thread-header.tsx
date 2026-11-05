@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  ArrowLeft,
-  MoreVertical,
-} from "lucide-react";
 import { StableAvatar } from "@/components/ui/stable-avatar";
-import { VerifiedTick } from "@/components/badges/identity-badges";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -181,10 +176,10 @@ export function ThreadHeader({
         // 🔴 the divider is the default background's light line — over a wallpaper it read as a white stripe
         // (owner, 2026-10-23: "the white line of the default background still shows"), so a wallpaper has none
         wallpaperActive
-          ? "!border-b-transparent !shadow-none bg-white/55 backdrop-blur-xl"
+          ? "!border-b-transparent !shadow-none bg-white/55 backdrop-blur-sm"
           : forceLight
-            ? "border-frenz-line bg-white/90 backdrop-blur-xl"
-            : cn("border-frenz-line bg-background/70 backdrop-blur-xl", themeHeaderClass),
+            ? "border-frenz-line bg-white/90 backdrop-blur-sm"
+            : cn("border-frenz-line bg-background/70 backdrop-blur-sm", themeHeaderClass),
       )}
     >
       {/* (the decorative corner glow that sat here is gone — owner, 2026-10-18: no washes or glows) */}

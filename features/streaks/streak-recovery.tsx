@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { StreakFlameMark } from "@/features/streaks/streak-flame-mark";
 import { restoreStreak } from "@/features/streaks/use-streak";

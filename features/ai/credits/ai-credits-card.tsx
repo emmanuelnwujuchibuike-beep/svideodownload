@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 
 import { AiPlansSheet, relative } from "@/features/ai/credits/ai-plans-sheet";
 import { aiButtonClass } from "@/features/ai/design/ai-button";
+import { PlanAutoRenewSwitch } from "@/features/plans/plan-auto-renew-switch";
 import { getAiCredits, openAiPlanManage, type AiCreditsAnswer } from "@/lib/ai/credits/client";
 import { formatCents } from "@/lib/ai/economy";
 import { haptic } from "@/lib/motion/haptics";
@@ -212,6 +213,8 @@ export function AiCreditsCard({ className, refreshKey = 0, returnTo, compact = f
               </button>
             ) : null}
             {e.subscription?.cancelAtPeriodEnd && e.subscription.currentPeriodEnd ? <span className="text-[12px] text-muted-foreground">Ends {new Date(e.subscription.currentPeriodEnd).toLocaleDateString()}</span> : null}
+            {/* 0321: a plan paid from the Frenz Coin wallet renews only from the wallet — the member's switch */}
+            {e.subscription?.provider === "wallet" && e.subscription.active ? <PlanAutoRenewSwitch target="ai_plan" /> : null}
           </span>
         </div>
         {error ? <p className="relative mt-2 text-[12px] font-semibold text-rose-500">{error}</p> : null}

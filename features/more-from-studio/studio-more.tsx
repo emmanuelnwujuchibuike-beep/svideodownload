@@ -145,7 +145,7 @@ export function StudioMore({ links, className }: { links: StudioLink[]; classNam
                   <span className="min-w-0 flex-1">
                     <span className="block text-[15px] font-bold leading-snug">{link.title}</span>
                     {link.description ? (
-                      <span className="mt-1 line-clamp-2 block text-[13px] leading-snug text-frenz-muted">{link.description}</span>
+                      <span className="mt-1 line-clamp-2 text-[13px] leading-snug text-frenz-muted">{link.description}</span>
                     ) : null}
                     <span className="mt-1.5 block text-[12px] font-medium text-frenz-violet">{link.siteName}</span>
                   </span>

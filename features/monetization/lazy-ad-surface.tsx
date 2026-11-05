@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { AdZone } from "@/lib/monetization/types";
-import { cn } from "@/lib/utils";
 
 import { AdSurface } from "./ad-surface";
 import { useFirstInteraction } from "./first-interaction";

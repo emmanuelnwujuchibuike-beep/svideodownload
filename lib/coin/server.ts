@@ -171,7 +171,7 @@ async function announceToRecipient(t: { transferId: string; recipientId: string;
  * checks the PIN and holds the gross in one transaction (request_coin_withdrawal_with_pin) — the bare
  * request_coin_withdrawal is not callable by any API role. The fee (6% by default) comes FROM the gross.
  */
-export async function requestCoinWithdrawal(input: { userId: string; grossCents: number; method: "paystack"; details: { bankCode: string; bankName: string; accountNumber: string; accountName: string }; idempotencyKey: string; config: FrenzCoinConfig; authorization: CoinTransferAuthorization | null }): Promise<CoinResult<{ id: string; grossCents: number; feeCents: number; netCents: number; duplicate: boolean }>> {
+export async function requestCoinWithdrawal(input: { userId: string; grossCents: number; method: "paystack" | "crypto"; details: { bankCode: string; bankName: string; accountNumber: string; accountName: string } | import("@/lib/crypto/withdrawals").CryptoPayoutDetails; idempotencyKey: string; config: FrenzCoinConfig; authorization: CoinTransferAuthorization | null }): Promise<CoinResult<{ id: string; grossCents: number; feeCents: number; netCents: number; duplicate: boolean }>> {
   if (!input.config.enabled || !input.config.withdrawals.enabled) return refuse("disabled");
   if (!isCoinTransferAuthorized(input.authorization, input.userId, "withdrawal")) return refuse("authorization_required");
   if (!Number.isSafeInteger(input.grossCents) || input.grossCents <= 0 || !KEY.test(input.idempotencyKey)) return refuse("invalid");
@@ -184,7 +184,8 @@ export async function requestCoinWithdrawal(input: { userId: string; grossCents:
     p_method: input.method,
     p_details: input.details,
     p_idempotency: input.idempotencyKey,
-    p_rules: withdrawalRulesForDb(input.config),
+    // a crypto payout is the net amount in the coin (1 FC = 1 USDT / USDC): no naira amount is fixed for it
+    p_rules: input.method === "crypto" ? { ...withdrawalRulesForDb(input.config), payoutMinorPerUsd: null } : withdrawalRulesForDb(input.config),
     p_policy: pinPolicy(input.config),
   });
   if (error) {

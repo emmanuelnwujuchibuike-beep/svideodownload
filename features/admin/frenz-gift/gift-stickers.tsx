@@ -276,7 +276,7 @@ function StickerEditor({ sticker, sensitiveFetch, onDone, onCancel }: { sticker:
         </Card>
       ) : null}
 
-      <div className="sticky bottom-3 z-10 rounded-2xl border border-border bg-card/95 p-3 shadow-card backdrop-blur">
+      <div className="sticky bottom-3 z-10 rounded-2xl border border-border bg-card/95 p-3 shadow-card backdrop-blur-sm">
         {msg ? <div className="mb-3"><Message kind="error">{msg}</Message></div> : null}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground">{problem ? problem.message : dirty ? `${changes} unsaved change${changes === 1 ? "" : "s"}` : "No changes"} · saving asks for your password</span>

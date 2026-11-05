@@ -1,3 +1,4 @@
+import { CRYPTO_DEFAULTS, normalizeCryptoConfig, type CoinCryptoConfig } from "@/lib/crypto/rails";
 import { PAYOUT_ROUTES, type PayoutRoute } from "@/lib/rewards/payout-rail";
 
 /**
@@ -107,6 +108,12 @@ export interface FrenzCoinConfig {
    * backup. Prices nothing, so it does not bump the version.
    */
   payoutProvider: CoinPayoutProvider;
+  /**
+   * Stablecoin deposits and withdrawals (owner, 2026-11-03; migration 0319, lib/crypto/rails.ts): which rails are on and
+   * OUR receiving address on each. Off by default. Every transfer is checked by an admin. An address change moves money,
+   * so it bumps the version (and the save needs a fresh password, like every money setting).
+   */
+  crypto: CoinCryptoConfig;
   version: number;
   updatedAt: string | null;
 }
@@ -127,6 +134,7 @@ export const COIN_DEFAULTS: FrenzCoinConfig = {
   pin: { maxAttempts: 5, lockMinutes: 15, resetTtlMinutes: 10, resetMaxPerHour: 3, resetCodeMaxAttempts: 5 },
   adminAlerts: "both",
   payoutProvider: "flutterwave",
+  crypto: CRYPTO_DEFAULTS,
   version: 1,
   updatedAt: null,
 };
@@ -197,6 +205,7 @@ export function normalizeCoinConfig(raw: unknown): FrenzCoinConfig {
     },
     adminAlerts: (COIN_ADMIN_ALERTS as readonly unknown[]).includes(r.adminAlerts) ? (r.adminAlerts as CoinAdminAlerts) : d.adminAlerts,
     payoutProvider: (COIN_PAYOUT_PROVIDERS as readonly unknown[]).includes(r.payoutProvider) ? (r.payoutProvider as CoinPayoutProvider) : d.payoutProvider,
+    crypto: normalizeCryptoConfig(r.crypto),
     version: int(r.version, d.version, 1, Number.MAX_SAFE_INTEGER),
     updatedAt: typeof r.updatedAt === "string" ? r.updatedAt : null,
   };
@@ -204,7 +213,7 @@ export function normalizeCoinConfig(raw: unknown): FrenzCoinConfig {
 
 /** The version bumps when anything that moves or prices money changed (stamped on every operation's snapshot). */
 export function versionCoinConfig(previous: FrenzCoinConfig, next: FrenzCoinConfig, now: Date = new Date()): FrenzCoinConfig {
-  const fp = (c: FrenzCoinConfig) => JSON.stringify({ e: c.enabled, c: c.currency, k: c.centsPerCoin, t: c.transfers, w: c.withdrawals, d: c.deposits, p: c.pin });
+  const fp = (c: FrenzCoinConfig) => JSON.stringify({ e: c.enabled, c: c.currency, k: c.centsPerCoin, t: c.transfers, w: c.withdrawals, d: c.deposits, p: c.pin, x: c.crypto });
   if (fp(previous) === fp(next)) return { ...next, version: previous.version, updatedAt: previous.updatedAt };
   return { ...next, version: previous.version + 1, updatedAt: now.toISOString() };
 }

@@ -3,11 +3,7 @@
 import {
   AnimatePresence,
   motion } from "framer-motion";
-import { BadgeCheck,
-  Loader2,
-  Repeat2,
-  X,
-} from "lucide-react";
+import { Loader2, Repeat2, X } from "lucide-react";
 import { VerifiedTick } from "@/components/badges/identity-badges";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";

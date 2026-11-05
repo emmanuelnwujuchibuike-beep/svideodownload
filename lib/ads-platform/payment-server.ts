@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { resolveCheckoutRate } from "@/lib/ai/character-replace/fx-rate-server";
 import { quoteCheckout } from "@/lib/ai/character-replace/topup-fx";
-import type { PaymentMarket, TopupProviderId } from "@/lib/ai/credits/wallet-config";
+import { normalizePaystackCountries, type PaymentMarket, type TopupProviderId } from "@/lib/ai/credits/wallet-config";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { createFlutterwaveCheckout, flutterwaveFailureIsDefinite, verifyFlutterwaveByReference } from "@/lib/flutterwave/client";
 import { FLUTTERWAVE_CHECKOUT_CURRENCY } from "@/lib/flutterwave/config";
@@ -171,6 +171,8 @@ export async function createAdCampaignPayment(
     market: input.market,
     routing: landing.frenzAiPlans.wallet.routing,
     usable,
+    country: input.country ?? "",
+    paystackCountries: normalizePaystackCountries(landing.frenzAiPlans.wallet.paystackCountries),
     preferred: landing.frenzAiPlans.wallet.memberChoice ? input.preferredProvider : undefined,
   });
   if (!candidates.length) return { kind: "refused", code: "payments_unavailable", status: 503 };

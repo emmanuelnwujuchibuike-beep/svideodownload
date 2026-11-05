@@ -1,7 +1,7 @@
 import "server-only";
 
 import { isMarketing, isOptional, marketingEmailAllowed, optionalEmailAllowed, unsubscribeUrlFor, type MemberEmailKind } from "@/lib/email/consent";
-import { hasResend, sendProductEmail } from "@/lib/email/resend";
+import { hasResend, renderProductEmail, sendProductEmail, sendRendered } from "@/lib/email/resend";
 import { SITE_URL } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -33,11 +33,37 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 }
 
-export async function emailMember(
-  userId: string,
-  opts: { subject: string; heading: string; intro: string; body?: string; ctaLabel?: string; ctaPath?: string; person?: { name: string; handle: string | null; avatarUrl: string | null }; settingsPath?: string },
-  kind: MemberEmailKind,
-): Promise<MemberEmailOutcome> {
+export type MemberEmailOpts = { subject: string; heading: string; intro: string; body?: string; ctaLabel?: string; ctaPath?: string; person?: { name: string; handle: string | null; avatarUrl: string | null }; settingsPath?: string; image?: { src: string; alt: string } };
+
+/** The product email's fields from a member email's — every supplied string escaped. Shared with the admin preview (Phase 4). */
+function productOptions(opts: MemberEmailOpts, marketing: boolean, unsubscribeUrl: string | undefined): Parameters<typeof renderProductEmail>[1] {
+  return {
+    subject: opts.subject,
+    heading: esc(opts.heading),
+    intro: esc(opts.intro),
+    body: opts.body ? esc(opts.body) : undefined,
+    // Phase 4: a campaign's one picture (the shell draws it only from this site or the media storage)
+    image: opts.image ? { src: opts.image.src, alt: esc(opts.image.alt) } : undefined,
+    ctaLabel: opts.ctaLabel ? esc(opts.ctaLabel) : undefined,
+    ctaHref: opts.ctaPath ? `${SITE_URL}${opts.ctaPath}` : undefined,
+    person: opts.person ? { name: esc(opts.person.name), handle: opts.person.handle ? esc(opts.person.handle) : null, avatarUrl: opts.person.avatarUrl } : undefined,
+    unsubscribeUrl,
+    ...(marketing ? { unsubscribeScope: "marketing" as const } : {}),
+    settingsHref: opts.settingsPath && opts.settingsPath.startsWith("/") ? `${SITE_URL}${opts.settingsPath}` : undefined,
+  };
+}
+
+/**
+ * Phase 4: the email exactly as a member of this kind would receive it, rendered and NOT sent — the admin campaign
+ * preview and the admin's own test send. The unsubscribe link is a placeholder on this site (no member token is
+ * minted for a preview).
+ */
+export function renderMemberEmail(to: string, opts: MemberEmailOpts, kind: MemberEmailKind) {
+  const marketing = isMarketing(kind);
+  return renderProductEmail(to, productOptions(opts, marketing, isOptional(kind) ? `${SITE_URL}/unsubscribe?preview=1` : undefined));
+}
+
+export async function emailMember(userId: string, opts: MemberEmailOpts, kind: MemberEmailKind): Promise<MemberEmailOutcome> {
   try {
     const db = createAdminClient();
     const optional = isOptional(kind);
@@ -52,22 +78,23 @@ export async function emailMember(
     // Phase 3: a marketing email's link turns off MARKETING only — never the member's chat or gift emails
     const marketing = isMarketing(kind);
     const unsubscribeUrl = optional ? ((await unsubscribeUrlFor(userId, db, marketing ? "marketing" : "optional")) ?? undefined) : undefined;
-    const accepted = await sendProductEmail(to, {
-      subject: opts.subject,
-      heading: esc(opts.heading),
-      intro: esc(opts.intro),
-      body: opts.body ? esc(opts.body) : undefined,
-      ctaLabel: opts.ctaLabel ? esc(opts.ctaLabel) : undefined,
-      ctaHref: opts.ctaPath ? `${SITE_URL}${opts.ctaPath}` : undefined,
-      person: opts.person ? { name: esc(opts.person.name), handle: opts.person.handle ? esc(opts.person.handle) : null, avatarUrl: opts.person.avatarUrl } : undefined,
-      unsubscribeUrl,
-      ...(marketing ? { unsubscribeScope: "marketing" as const } : {}),
-      settingsHref: opts.settingsPath && opts.settingsPath.startsWith("/") ? `${SITE_URL}${opts.settingsPath}` : undefined,
-    });
+    const accepted = await sendProductEmail(to, productOptions(opts, marketing, unsubscribeUrl));
     if (!accepted) console.error("[email/member] refused", { userId, kind });
     return accepted ? "sent" : "failed";
   } catch (e) {
     console.error("[email/member] failed", { userId, kind, error: String(e).slice(0, 160) });
     return "failed";
   }
+}
+
+/**
+ * Phase 4: an admin's TEST of a campaign email — to the administrator's OWN verified address only (the route passes the
+ * session user's address, never one from the request), subject marked [TEST], never recorded in the ledger or the
+ * analytics. Classified as DIRECT kind `admin_campaign_test` (lib/email/consent.ts).
+ */
+export async function sendAdminTestEmail(adminEmail: string, opts: MemberEmailOpts, kind: MemberEmailKind): Promise<MemberEmailOutcome> {
+  if (!adminEmail.includes("@")) return "skipped";
+  if (!hasResend) return "skipped";
+  const r = renderMemberEmail(adminEmail, { ...opts, subject: `[TEST] ${opts.subject}` }, kind);
+  return (await sendRendered(r).catch(() => false)) ? "sent" : "failed";
 }

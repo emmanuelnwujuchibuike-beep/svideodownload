@@ -26,9 +26,11 @@ export async function getUserPlan(userId: string | null | undefined): Promise<Bi
  * grace (lib/ai/credits/flutterwave-plans.ts). A Paystack row is driven by its own lifecycle events, as before.
  */
 export function flutterwaveSitePlanCurrent(row: { provider?: string | null; current_period_end?: string | null; cancel_at_period_end?: boolean | null }, now = Date.now()): boolean {
-  if (row.provider !== "flutterwave") return true;
+  if (row.provider !== "flutterwave" && row.provider !== "wallet") return true;
   const end = row.current_period_end ? Date.parse(row.current_period_end) : NaN;
   if (!Number.isFinite(end)) return false;
+  // 0321: a Frenz Coin wallet plan is one paid period, exactly — the wallet sweep buys the next one, or it ends
+  if (row.provider === "wallet") return now <= end;
   // Part 3.3: cancelled → paid access to the paid-through time exactly (no renewal is coming, so no renewal grace)
   return now <= end + (row.cancel_at_period_end ? 0 : 3 * 86_400_000);
 }

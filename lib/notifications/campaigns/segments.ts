@@ -195,7 +195,9 @@ export function evaluateCampaign(def: Pick<CampaignDef, "audience" | "trigger">,
     }
     case "feature_segment": {
       if (ageH < t.minAccountAgeDays * 24) return { due: false, reason: "too_new" };
-      if (featureSegment(s.usage) !== t.segment) return { due: false, reason: "not_this_segment" };
+      // Phase 4: "any" = some features used but not all (the admin audience "has not explored every feature")
+      const seg = featureSegment(s.usage);
+      if (t.segment === "any" ? seg === null : seg !== t.segment) return { due: false, reason: "not_this_segment" };
       if (!(inactiveDays(s, now) <= t.maxInactiveDays)) return { due: false, reason: "not_recently_active" };
       const period = Math.floor(daysBetween("1970-01-01", localDate(now, s.timezone)) / t.cooldownDays);
       const suggest = suggestFeature(s.usage);

@@ -105,9 +105,18 @@ export function parseActivityQuery(raw: string, now: Date, ownLabels: readonly s
   }
 
   // state
-  if (take(/\bunread\b/)) (q.unread = true), q.chips.push("unread");
-  if (take(/\bpinned\b/)) (q.pinned = true), q.chips.push("pinned");
-  if (take(/\bheld\b/)) (q.held = true), q.chips.push("held");
+  if (take(/\bunread\b/)) {
+    q.unread = true;
+    q.chips.push("unread");
+  }
+  if (take(/\bpinned\b/)) {
+    q.pinned = true;
+    q.chips.push("pinned");
+  }
+  if (take(/\bheld\b/)) {
+    q.held = true;
+    q.chips.push("held");
+  }
 
   // kinds
   for (const [re, kind] of KINDS) {

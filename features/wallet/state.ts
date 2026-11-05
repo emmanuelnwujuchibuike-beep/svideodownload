@@ -19,9 +19,10 @@ export function transferGate(s: WalletSummary): Gate {
 }
 
 /** Can this member request a withdrawal? Off, no approved payout rate, or no usable PIN → no. */
-export function withdrawGate(s: WalletSummary): Gate {
+export function withdrawGate(s: WalletSummary, cryptoAvailable = false): Gate {
   if (!s.enabled || !s.withdrawals.enabled) return { open: false, reason: "disabled", title: "Withdrawals aren't available", message: "Withdrawing Frenz Coin isn't switched on right now. Your balance is safe." };
-  if (!s.withdrawals.payoutRateApproved) return { open: false, reason: "payout_rate", title: "Withdrawals aren't open yet", message: "Bank payouts start once a payout exchange rate is approved. Your coins stay in your wallet until then." };
+  // a crypto withdrawal needs no naira rate (1 FC = 1 USDT / USDC): only bank payouts wait for one
+  if (!s.withdrawals.payoutRateApproved && !cryptoAvailable) return { open: false, reason: "payout_rate", title: "Withdrawals aren't open yet", message: "Bank payouts start once a payout exchange rate is approved. Your coins stay in your wallet until then." };
   if (!s.transfers.pin.set) return { open: false, reason: "pin_not_set", title: "Set up a transaction PIN first", message: "Withdrawals are confirmed with a 6-digit PIN that only you know.", action: SET_PIN };
   if (s.transfers.pin.lockedUntil && Date.parse(s.transfers.pin.lockedUntil) > Date.now()) return { open: false, reason: "pin_locked", title: "Your PIN is locked for now", message: lockedMessage(s.transfers.pin.lockedUntil), action: { href: "/wallet/security", label: "Reset your PIN" } };
   if (s.transfers.blockedBy === "authorization_unavailable") return { open: false, reason: "authorization_unavailable", title: "Withdrawals are paused", message: "Withdrawals can't be confirmed right now. Nothing has been held. Try again later." };

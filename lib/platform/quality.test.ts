@@ -9,7 +9,7 @@ import {
   certifyAll,
   getCertifications,
 } from "./certification";
-import { type GovernanceGate, getGates } from "./governance";
+import { type GovernanceGate } from "./governance";
 import { getInfraDecisions } from "./infra-decisions";
 import { getTestTypes } from "./test-types";
 

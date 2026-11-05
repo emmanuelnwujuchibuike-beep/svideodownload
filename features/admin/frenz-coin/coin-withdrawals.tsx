@@ -30,6 +30,20 @@ export function CoinWithdrawals({ sensitiveFetch, payoutRateApproved }: { sensit
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ id: string; kind: "ok" | "error"; text: string; confirmNotSent?: boolean } | null>(null);
   const [rejecting, setRejecting] = useState<{ id: string; note: string; notSent: boolean } | null>(null);
+  // 2026-11-03: a crypto withdrawal is sent by hand — the transaction hash is recorded to complete it
+  const [sentTx, setSentTx] = useState<{ id: string; tx: string } | null>(null);
+
+  const markSent = async (w: AdminCoinWithdrawal) => {
+    if (busy || !sentTx || sentTx.id !== w.id || !sentTx.tx.trim()) return;
+    setBusy(w.id);
+    setMsg(null);
+    const r = await postMoney<{ ok: true; txHash: string }>(sensitiveFetch, "/api/admin/wallet/crypto-withdrawals", { id: w.id, txHash: sentTx.tx.trim() });
+    setBusy(null);
+    if (!r.ok) return setMsg({ id: w.id, kind: "error", text: r.error });
+    setSentTx(null);
+    setMsg({ id: w.id, kind: "ok", text: "Recorded as paid. The member was told; the fee is booked." });
+    void list.reload();
+  };
 
   const act = async (w: AdminCoinWithdrawal, action: WithdrawalAction, extra?: { note?: string; confirmNotSent?: boolean }) => {
     if (busy) return;
@@ -53,7 +67,8 @@ export function CoinWithdrawals({ sensitiveFetch, payoutRateApproved }: { sensit
 
   const row = (w: AdminCoinWithdrawal) => {
     const s = WITHDRAWAL_STATUS[w.status] ?? { label: w.status, tone: "gray" as const };
-    const actions = withdrawalActions(w.status, payoutRateApproved);
+    // a crypto withdrawal never goes to a bank provider: its "pay" is the admin's own transfer, recorded below
+    const actions = withdrawalActions(w.status, payoutRateApproved).filter((a) => !(w.crypto && a === "pay"));
     const mine = msg?.id === w.id ? msg : null;
     return (
       <li key={w.id} className="rounded-2xl border border-border p-3 sm:p-4">
@@ -63,7 +78,7 @@ export function CoinWithdrawals({ sensitiveFetch, payoutRateApproved }: { sensit
               {w.member.name || (w.member.handle ? `@${w.member.handle}` : "Member")} {w.member.handle && w.member.name ? <span className="font-normal text-muted-foreground">@{w.member.handle}</span> : null}
             </p>
             <p className="text-xs text-muted-foreground">
-              {when(w.createdAt)} · {w.bank.name ?? "Bank"} {w.bank.last4 ? `••${w.bank.last4}` : ""} · <span className="font-mono">{w.id.slice(0, 8)}</span>
+              {when(w.createdAt)} · {w.crypto ? `${w.crypto.asset} · ${w.crypto.networkName}` : `${w.bank.name ?? "Bank"} ${w.bank.last4 ? `••${w.bank.last4}` : ""}`} · <span className="font-mono">{w.id.slice(0, 8)}</span>
             </p>
           </div>
           <Badge tone={s.tone}>{s.label}</Badge>
@@ -74,8 +89,18 @@ export function CoinWithdrawals({ sensitiveFetch, payoutRateApproved }: { sensit
           <div><dt className="text-xs text-muted-foreground">Net to member</dt><dd className="font-semibold">{usd(w.netCents)}</dd></div>
           <div><dt className="text-xs text-muted-foreground">Payout</dt><dd className="font-semibold">{w.payout ? `${w.payout.currency === "NGN" ? naira(w.payout.minor) : `${w.payout.currency} ${(w.payout.minor / 100).toFixed(2)}`}` : "—"}</dd></div>
           <div className="col-span-2 sm:col-span-4"><dt className="text-xs text-muted-foreground">Exchange rate snapshot</dt><dd>{fxText(w)}</dd></div>
+          {w.crypto ? <div className="col-span-2 sm:col-span-4"><dt className="text-xs text-muted-foreground">Send {(w.netCents / 100).toFixed(2)} {w.crypto.asset} on {w.crypto.networkName} to</dt><dd className="break-all font-mono text-xs">{w.crypto.address}</dd></div> : null}
           {w.reference ? <div className="col-span-2 sm:col-span-4"><dt className="text-xs text-muted-foreground">Payout reference</dt><dd className="break-all font-mono text-xs">{w.reference}</dd></div> : null}
         </dl>
+        {w.crypto && ["pending", "reviewing", "approved"].includes(w.status) ? (
+          <div className="mt-3 space-y-2 rounded-xl bg-emerald-500/5 p-3">
+            <p className="text-xs text-muted-foreground">Send exactly {(w.netCents / 100).toFixed(2)} {w.crypto.asset} on {w.crypto.networkName} from the Frenz wallet to the address above, then paste the transaction hash to mark it paid.</p>
+            <input aria-label="Transaction hash" className={`${INPUT} font-mono`} spellCheck={false} autoComplete="off" placeholder="Transaction hash" value={sentTx?.id === w.id ? sentTx.tx : ""} onChange={(e) => setSentTx({ id: w.id, tx: e.target.value })} />
+            <button type="button" className={`${BTN} bg-emerald-600 text-white`} disabled={!!busy || sentTx?.id !== w.id || !sentTx.tx.trim()} aria-busy={busy === w.id} onClick={() => void markSent(w)}>
+              {busy === w.id ? "Saving…" : "Mark sent"}
+            </button>
+          </div>
+        ) : null}
 
         {actions.length ? (
           <div className="mt-3 flex flex-wrap gap-2">
@@ -88,7 +113,7 @@ export function CoinWithdrawals({ sensitiveFetch, payoutRateApproved }: { sensit
             ) : null}
             {actions.includes("reject") ? <button type="button" className={`${BTN} border border-rose-500/50 text-rose-700 dark:text-rose-300`} disabled={!!busy} onClick={() => setRejecting({ id: w.id, note: "", notSent: false })}>Reject…</button> : null}
           </div>
-        ) : w.status === "approved" && !payoutRateApproved ? (
+        ) : w.status === "approved" && !payoutRateApproved && !w.crypto ? (
           <p className="mt-3 text-xs text-muted-foreground">Paying needs an approved payout rate (Settings → Payout rate).</p>
         ) : w.status === "processing" ? (
           <p className="mt-3 text-xs text-muted-foreground">Waiting for the payout provider to confirm.</p>
@@ -119,7 +144,7 @@ export function CoinWithdrawals({ sensitiveFetch, payoutRateApproved }: { sensit
 
   return (
     <div className="space-y-5">
-      {!payoutRateApproved ? <Message kind="info">No payout rate is approved, so no coin withdrawal can be paid. Requests can still be reviewed and rejected.</Message> : null}
+      {!payoutRateApproved ? <Message kind="info">No payout rate is approved, so no bank withdrawal can be paid. Crypto withdrawals are sent by hand and can still be marked sent; every request can be reviewed and rejected.</Message> : null}
       <Card title={`Open requests${list.data ? ` (${list.data.open.length})` : ""}`} action={<button type="button" className={`${BTN} border border-border`} onClick={() => void list.reload()} disabled={list.loading || list.refreshing}>{list.refreshing ? "Refreshing…" : "Refresh"}</button>}>
         {list.loading ? <p className="text-sm text-muted-foreground">Loading withdrawals…</p> : list.error && !list.data ? <Message kind="error">{list.error}</Message> : list.data && list.data.open.length === 0 ? <Empty>No open coin withdrawals.</Empty> : <ul className="space-y-3">{list.data?.open.map(row)}</ul>}
         {list.error && list.data ? <div className="mt-3"><Message kind="error">{list.error}</Message></div> : null}

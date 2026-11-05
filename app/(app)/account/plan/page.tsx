@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { DiamondCrownBadge } from "@/components/badges/diamond-crown-badge";
 import { SettingsPage } from "@/features/account/settings-page";
 import { ManageBillingButton } from "@/features/monetization/manage-billing-button";
+import { PlanAutoRenewSwitch } from "@/features/plans/plan-auto-renew-switch";
 import { getPlanLimits } from "@/lib/monetization/plan";
 import type { BillingPlan } from "@/lib/monetization/types";
 import { createClient } from "@/lib/supabase/server";
@@ -23,7 +24,7 @@ export default async function PlanSettingsPage() {
 
   const { data: sub } = await supabase
     .from("subscriptions")
-    .select("plan, status, current_period_end, cancel_at_period_end, subscription_ref")
+    .select("plan, status, current_period_end, cancel_at_period_end, subscription_ref, provider")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -31,6 +32,8 @@ export default async function PlanSettingsPage() {
   const plan = (planActive ? sub?.plan : "free") ?? "free";
   const planLabel = plan === "business" ? "Business" : plan === "pro" ? "Pro" : "Free";
   const canManage = !!sub?.subscription_ref;
+  // 0321: one period paid from the Frenz Coin wallet — no card to manage; it renews only from the wallet, if switched on
+  const fromWallet = planActive && sub?.provider === "wallet";
   const isPremium = plan !== "free";
   const isBusiness = plan === "business";
 
@@ -75,6 +78,8 @@ export default async function PlanSettingsPage() {
             <p className="text-xs text-muted-foreground">
               {plan === "free"
                 ? "Upgrade for an ad-free, faster experience."
+                : fromWallet
+                  ? `Paid from your wallet until ${sub?.current_period_end ? new Date(sub.current_period_end).toLocaleDateString() : "the end of the period"}`
                 : sub?.cancel_at_period_end
                   ? `Cancels on ${sub?.current_period_end ? new Date(sub.current_period_end).toLocaleDateString() : "period end"}`
                   : sub?.current_period_end
@@ -92,6 +97,7 @@ export default async function PlanSettingsPage() {
           ) : canManage ? (
             <ManageBillingButton className="inline-flex items-center justify-center rounded-xl border border-border bg-background px-4 py-2 text-sm font-medium transition hover:bg-secondary disabled:opacity-60" />
           ) : null}
+          {fromWallet ? <PlanAutoRenewSwitch target="site_plan" /> : null}
         </div>
 
         {isBusiness ? (

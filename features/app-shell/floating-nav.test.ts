@@ -81,27 +81,54 @@ describe("the floating glass bottom nav", () => {
     // 2026-11-01 (owner, liquid glass brief): the shared liquid recipe — white .22 under 10 px blur (was 12: lighter on
     // the GPU) at 180 % with a slight lift, a 0.5 px white edge, specular edges from inset shadows only
     expect(rule).toMatch(/--nav-glass-rgb: 255 255 255;/);
-    expect(rule).toMatch(/--nav-glass-fill: 0\.22;/);
-    expect(rule).toMatch(/--nav-glass-blur: 10px;/);
-    expect(rule).toMatch(/background-image: linear-gradient\(180deg, rgb\(255 255 255 \/ 0\.16\), rgb\(255 255 255 \/ 0\.04\)\);/);
-    expect(rule).toMatch(/saturate\(180%\) brightness\(1\.05\)/);
-    expect(rule).toMatch(/border: 0\.5px solid rgb\(255 255 255 \/ 0\.6\);/);
-    expect(rule).toMatch(/inset 1px 0 0 rgb\(255 255 255 \/ 0\.28\),\s*inset -1px 0 0 rgb\(255 255 255 \/ 0\.28\)/);
+    // 2026-11-03 (owner, iOS 27.2 reference): clearer — a 14 % tint under a LITTLE (4 px) blur, a brighter rim
+    expect(rule).toMatch(/--nav-glass-fill: 0\.14;/);
+    expect(rule).toMatch(/--nav-glass-blur: 4px;/);
+    // 2026-11-04 (owner, ConvertEasy's tab bar as the iOS 27 reference): a milky top fading to clear (.14 + .28 ≈ .42)
+    expect(rule).toMatch(/background-image: linear-gradient\(180deg, rgb\(255 255 255 \/ 0\.28\), rgb\(255 255 255 \/ 0\)\);/);
+    expect(rule).toMatch(/saturate\(160%\);/);
+    // "thin white and grey edges": a 1 px white crystal border and ONE 0.5 px grey hairline ring just outside it
+    // 2026-11-04 (owner, iOS 27.2): the rim is dimmer (.5) so the top + bottom reflection (::after) reads brighter
+    expect(rule).toMatch(/border: 1px solid rgb\(255 255 255 \/ 0\.5\);/);
+    expect(rule).toMatch(/\n {6}0 0 0 0\.5px rgb\(16 16 20 \/ 0\.22\),/);
+    expect(rule.match(/0 0 0 0\.5px/g)).toHaveLength(1); // one hairline, never a doubled edge
+    // the specular light is no longer a full-wrap inset line (it lit the sides) — it is the shared top/bottom ::after
+    expect(rule).not.toMatch(/inset 0 1\.5px 0\.5px/);
+    expect(rule).toMatch(/inset 0 -1px 1px rgb\(16 16 20 \/ 0\.08\),/);
+    // the lift sits UNDER the glass (negative spread), not a haze all round
+    expect(rule).toMatch(/0 10px 28px -10px rgb\(16 16 20 \/ 0\.28\);/);
+    // no extra light layers clouding the glass: the crystal border IS the rim
+    expect(css).not.toMatch(/\.frenz-nav-glass::(?:before|after) \{/);
+    expect(css).not.toMatch(/\.liquid-glass::after \{/); // the old full reflection ring
+    // 2026-11-04 (owner, iOS 27.2): the one light layer is the shared top + bottom reflection, faded before the sides
+    const spec = css.match(/:is\(\.liquid-glass, \.frenz-nav-glass[^)]*\)::after \{[\s\S]*?\n {2}\}/)?.[0] ?? "";
+    expect(spec).toMatch(/inset 0 2px 0 -0\.5px/);
+    expect(spec).toMatch(/inset 0 -1\.5px 0 -0\.25px/);
+    expect(spec).toMatch(/mask-image: linear-gradient\(90deg, transparent 4%/);
     // the lens springs between tabs in CSS and magnifies on press
     const lens = css.match(/\.frenz-nav-lens \{[\s\S]*?\n {2}\}/)?.[0] ?? "";
     expect(lens).toMatch(/transform: translateX\(calc\(var\(--i, 0\) \* \(100% \+ 2px\)\)\);/);
     expect(lens).toMatch(/width: calc\(\(100% - 18px\) \/ 4\);/);
-    expect(css).toMatch(/\.frenz-nav-pressing \.frenz-nav-lens \{[^}]*scale\(1\.14, 1\.2\)/);
-    // 2026-11-01 (liquid glass): the spring press stays exactly as it was (owner: "don't change the spring press") —
-    // nothing overrides the press above; a tap adds one squish on top
+    // 2026-11-03 (owner, the "Liquid Glass Nav" reference): "use this press smooth and soft press swell animation …
+    // especially for the bottom NAV clicks" — held, the lens swells to the reference's 1.3 × 1.38 on the same spring
+    expect(css).toMatch(/\.frenz-nav-pressing \.frenz-nav-lens \{[^}]*scale\(1\.3, 1\.38\)/);
     expect(css).not.toMatch(/\.frenz-nav-pressing[^{]*\.liquid-glass-lens \{/);
-    expect(css).toMatch(/@keyframes liquid-glass-squish \{\s*35% \{\s*scale: 1\.15 0\.9;/);
+    // a tap lifts the same capsule, keeps it lifted while it travels, then settles (one CSS keyframe — no JS loop)
+    expect(css).toMatch(/@keyframes liquid-glass-squish \{\s*22%,\s*60% \{\s*scale: 1\.3 1\.38;\s*\}\s*to \{/);
+    // the active tab is a softly pressed-in well, NOT the reference's near-white (owner) — no fill above a third white
+    const rest = css.match(/\.frenz-nav-lens \{[\s\S]*?\n {2}\}/)?.[0] ?? "";
+    const whites = [...rest.matchAll(/rgb\((?:2[2-5]\d) (?:2[2-5]\d) (?:2[2-5]\d) \/ (0\.\d+)\)/g)].map((m) => Number(m[1]));
+    expect(Math.max(...whites.filter((_, i) => i < 3))).toBeLessThanOrEqual(0.34);
+    // every glass button swells under the finger and springs back; reduced motion turns it off
+    expect(css).toMatch(/:is\(a, button\):is\(\.liquid-glass, \.frenz-nav-glass, \.glass, \.glass-strong, \.ex-glass\):active \{[^}]*scale: 1\.06;/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:is\(a, button\):is\([^)]*\),\s*\.liquid-glass-bar,/);
     // immersive (Reels) keeps its dark glass — no white light over video
     expect(css.match(/\.frenz-nav-glass\.frenz-nav-glass--immersive \{[\s\S]*?\}/)?.[0] ?? "").toMatch(/background-image: none;/);
     expect(rule).not.toMatch(/rgb\(16 24 40/);
     const darkRule = css.match(/\.dark \.frenz-nav-glass \{[\s\S]*?\}/)?.[0] ?? "";
     expect(darkRule).toMatch(/--nav-glass-rgb: 18 18 22;/);
-    expect(darkRule).toMatch(/0 8px 28px rgb\(0 0 0 \/ 0\.4\)/);
+    expect(darkRule).toMatch(/0 0 0 0\.5px rgb\(0 0 0 \/ 0\.6\),/);
+    expect(darkRule).toMatch(/0 10px 28px -10px rgb\(0 0 0 \/ 0\.7\)/);
     expect(css).toMatch(/prefers-reduced-transparency: reduce\), \(prefers-contrast: more\) \{\n {4}\.ai-glass \{[^}]*\}\n {4}\.frenz-nav-glass \{\n {6}--nav-glass-fill: 1;/);
     // the base rule comes BEFORE every tier, so the tiers win by source order
     expect(css.indexOf(".frenz-nav-glass {")).toBeLessThan(css.indexOf('html[data-glass="reduced"]) .frenz-nav-glass'));
@@ -119,6 +146,20 @@ describe("the floating glass bottom nav", () => {
     // the nav is on every marketing page again, for every visitor (owner, 2026-10-30), so its spacer is back in the layout
     expect(code("app/(marketing)/layout.tsx")).toContain("h-[calc(var(--frenz-nav-clearance)+0.75rem)] lg:hidden");
     expect(code("components/landing/mobile-app-nav.tsx")).toContain("return <MobileNav marketing />;");
+  });
+
+  /*
+    Owner, 2026-11-03 (screenshot): on the Exclusive dashboard the nav covered "Remove payout account", the page's last
+    row. That page renders without AppContent, so its own root must reserve the clearance.
+  */
+  it("the Exclusive dashboard (no AppContent) reserves the clearance on its own root", () => {
+    expect(code("app/(app)/exclusive/dashboard/page.tsx")).not.toContain("AppContent");
+    expect(reservesNavClearance(rootClass(code("features/sub/subs-dashboard.tsx"), "frenz-ui mx-auto"))).toBe(true);
+  });
+
+  it("teeth: a root with only a fixed bottom padding fails", () => {
+    expect(reservesNavClearance("frenz-ui mx-auto w-full max-w-2xl px-4 pb-10 pt-2 text-frenz-ink")).toBe(false);
+    expect(reservesNavClearance("frenz-ui mx-auto pb-[calc(var(--frenz-nav-clearance,5rem)+1.5rem)] lg:pb-10")).toBe(true);
   });
 
   it("the reel scrubber still sits above the pill (they are a pair)", () => {
@@ -162,3 +203,14 @@ describe("Support lives in the profile menu for members (owner, 2026-10-09)", ()
     expect(guestActions).toContain("<GuestSignInModal");
   });
 });
+
+/** the className of the first element whose class starts with `prefix` */
+function rootClass(src: string, prefix: string): string {
+  const m = src.match(new RegExp(`className="(${prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^"]*)"`));
+  return m?.[1] ?? "";
+}
+
+/** a mobile bottom padding built from the nav's own clearance (not a fixed size) */
+function reservesNavClearance(cls: string): boolean {
+  return /(^|\s)pb-\[calc\(var\(--frenz-nav-clearance[^)]*\)\+[\d.]+rem\)\]/.test(cls);
+}

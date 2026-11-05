@@ -20,10 +20,11 @@ function ok(p: string, s: string, f: string, c: string): boolean {
     // warm-up: the composer chunk, or the setup page prefetched
     /if \(mode === "compose"\) void loadComposer\(\)/.test(f) &&
     /else router\.prefetch\(setupHref\);/.test(f) &&
-    // the reference's glass button and spring press
+    // the reference's glass button and its press SWELL (owner, 2026-11-03: the soft press swell on every glass button)
     /"frenz-orb frenz-nav-glass fixed/.test(f) &&
-    /\.frenz-orb:active \{\s*scale: 0\.92;/.test(c) &&
-    /\.frenz-orb \{[^}]*cubic-bezier\(0\.28, 1\.4, 0\.46, 1\)/.test(c)
+    /\.frenz-orb:active \{\s*scale: 1\.12;/.test(c) &&
+    /:is\(a, button\)\.frenz-orb:active \{\s*scale: 1\.12;/.test(c) &&
+    /\.frenz-orb \{[^}]*cubic-bezier\(0\.34, 1\.8, 0\.64, 1\)/.test(c)
   );
 }
 
@@ -35,6 +36,7 @@ describe("the Exclusive feed's floating +", () => {
     expect(ok(page, 'import { ExclusiveCreateFab } from "@/features/sub/exclusive-create-fab";\n' + slot, fab, css)).toBe(false);
     expect(ok(page.replace('mode={ready ? "compose" : "setup"}', 'mode="setup"'), slot, fab, css)).toBe(false);
     expect(ok(page, slot, fab.replace("else router.prefetch(setupHref);", ""), css)).toBe(false);
-    expect(ok(page, slot, fab, css.replace("scale: 0.92;", "scale: 1;"))).toBe(false);
+    // the old shrink-on-press coming back fails
+    expect(ok(page, slot, fab, css.replace(/(\.frenz-orb:active \{\s*)scale: 1\.12;/g, "$1scale: 0.92;"))).toBe(false);
   });
 });

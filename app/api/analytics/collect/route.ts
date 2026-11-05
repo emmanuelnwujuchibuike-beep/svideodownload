@@ -2,7 +2,6 @@ import { after, NextResponse } from "next/server";
 import { z } from "zod";
 
 import type { DownloadStatus } from "@/lib/analytics/types";
-import { geoFromHeaders, parseUA } from "@/lib/analytics/enrich";
 import { notifyAdminsOfRetrySuccess } from "@/lib/analytics/retry-success-alert";
 import { checkGrowthMilestones } from "@/server/services/analytics";
 import { createClient } from "@/lib/supabase/server";
@@ -114,8 +113,6 @@ export async function POST(request: Request) {
   } catch {
     /* anon */
   }
-  const geo = geoFromHeaders(request.headers);
-  const ua = parseUA(request.headers.get("user-agent"));
 
   for (const e of parsed.events) {
     const status = STATUS_FROM_TYPE[e.type];

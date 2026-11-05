@@ -4,7 +4,6 @@ import {
   AnimatePresence,
   motion } from "framer-motion";
 import {
-  BadgeCheck,
   Bookmark,
   BookmarkCheck,
   Award,

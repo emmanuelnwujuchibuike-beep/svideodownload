@@ -21,7 +21,7 @@ export interface AiCreditEntitlementView {
   dayResetsAt: string;
   weekResetsAt: string;
   timezone: string;
-  subscription: { plan: "ai_pro" | "ai_max"; status: string; active: boolean; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; manageable: boolean; provider?: "paystack" | "credits" } | null;
+  subscription: { plan: "ai_pro" | "ai_max"; status: string; active: boolean; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; manageable: boolean; provider?: "paystack" | "credits" | "flutterwave" | "wallet" } | null;
 }
 
 export interface AiCreditLedgerView {

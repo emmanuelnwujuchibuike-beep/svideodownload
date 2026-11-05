@@ -26,9 +26,18 @@ function lightweight(src: string): string[] {
   const bad: string[] = [];
   const base = rule(src, ".liquid-glass");
   if (!(blurPx(base) <= 12)) bad.push("base blur over 12px");
-  if (!/backdrop-filter:\s*blur\(var\(--lg-blur\)\)\s*saturate\(180%\)\s*brightness\(1\.0\d\)/.test(base)) bad.push("base filter");
-  if (!/border:\s*0\.5px solid/.test(base)) bad.push("0.5px edge");
-  if (!/inset 0 1px 0 var\(--lg-hi\)/.test(base)) bad.push("specular top edge");
+  if (!/backdrop-filter:\s*blur\(var\(--lg-blur\)\)\s*saturate\(160%\);/.test(base)) bad.push("base filter");
+  // 2026-11-04 owner (iOS 27 edges, ConvertEasy's tab bar as the reference): a 1 px white crystal border and ONE 0.5 px
+  // grey hairline ring outside it
+  if (!/border:\s*1px solid var\(--lg-edge\)/.test(base) || !/--lg-edge:\s*rgb\(255 255 255 \/ 0\.5\)/.test(base)) bad.push("crystal edge");
+  if (!/0 0 0 0\.5px var\(--lg-line\)/.test(base) || !/--lg-line:\s*rgb\(16 16 20 \/ 0\.22\)/.test(base)) bad.push("hairline edge");
+  // 2026-11-04 owner (iOS 27.2): the white reflection runs along the TOP and BOTTOM only, fading before the ends —
+  // one static ::after on every glass family; a full-wrap inset line would light the sides too
+  const spec = rule(src, ":is(.liquid-glass, .frenz-nav-glass, .glass, .glass-strong, .ex-glass)::after");
+  if (!/inset 0 2px 0 -0\.5px var\(--lg-hi/.test(spec)) bad.push("top reflection");
+  if (!/inset 0 -1\.5px 0 -0\.25px var\(--lg-hi/.test(spec)) bad.push("bottom reflection");
+  if (!/(?:^|\s)mask-image: linear-gradient\(90deg, transparent 4%, black 30%, black 70%, transparent 96%\)/.test(spec)) bad.push("reflection reaches the sides");
+  if (/inset 0 1\.5px 0\.5px/.test(base)) bad.push("full-wrap specular line");
   if (!(blurPx(rule(src, ".liquid-glass-sheet")) <= 12)) bad.push(".liquid-glass-sheet blur over 12px");
   // in-flow cards, glass-on-glass and the reel capsule never blur
   if (!src.includes(".liquid-glass-card,\n  .liquid-glass--flat,\n  .liquid-glass--dark {\n    -webkit-backdrop-filter: none;\n    backdrop-filter: none;")) bad.push("card/flat/dark keep a blur");
@@ -53,15 +62,20 @@ describe("the shared liquid glass is lightweight", () => {
     expect(lightweight(css)).toEqual([]);
   });
   it("teeth: a heavier blur, a blurred card, a second will-change, an animated shadow, a missing fallback each fail", () => {
-    expect(lightweight(css.replace("--lg-blur: 10px;", "--lg-blur: 24px;"))).toContain("base blur over 12px");
+    expect(lightweight(css.replace("--lg-blur: 4px;", "--lg-blur: 24px;"))).toContain("base blur over 12px"); // base is 4 px since 2026-11-03
     expect(lightweight(css.replace(".liquid-glass-card,\n  .liquid-glass--flat,\n  .liquid-glass--dark {", ".liquid-glass-x {"))).toContain("card/flat/dark keep a blur");
     expect(lightweight(css.replace(".liquid-glass-pill {\n    --lg-drop", ".liquid-glass-pill {\n    will-change: transform;\n    --lg-drop"))).toContain("will-change outside the lens");
-    expect(lightweight(css.replace("opacity 0.2s ease;\n  }\n  .liquid-glass-lens[data-squish]", "box-shadow 0.2s ease;\n  }\n  .liquid-glass-lens[data-squish]"))).toEqual(expect.arrayContaining(["lens transition", "animates a costly property"]));
+    expect(lightweight(css.replace("opacity 0.2s ease;\n  }\n  /* 2026-11-03 (owner, the reference's press)", "box-shadow 0.2s ease;\n  }\n  /* 2026-11-03 (owner, the reference's press)"))).toEqual(expect.arrayContaining(["lens transition", "animates a costly property"]));
+    expect(lightweight(css.replace("inset 0 2px 0 -0.5px var(--lg-hi", "inset 0 0 0 -0.5px var(--lg-hi"))).toContain("top reflection");
+    expect(lightweight(css.replace("inset 0 -1.5px 0 -0.25px var(--lg-hi", "inset 0 0 0 0 var(--lg-hi"))).toContain("bottom reflection");
+    expect(lightweight(css.replace("    mask-image: linear-gradient(90deg, transparent 4%, black 30%", "    mask-image: linear-gradient(90deg, black 4%, black 30%"))).toContain("reflection reaches the sides");
+    expect(lightweight(css.replace("      0 0 0 0.5px var(--lg-line),\n", "      0 0 0 0.5px var(--lg-line),\n      inset 0 1.5px 0.5px var(--lg-hi),\n"))).toContain("full-wrap specular line");
     expect(lightweight(css.replace(LESS_TRANSPARENCY, "@media (prefers-contrast: more) {\n    .liquid-glass {\n      --lg-fill: 1;"))).toContain("reduced-transparency fallback");
   });
-  it("adds no colour beyond white, the neutral dark surfaces and the existing shadow ink", () => {
+  // 2026-11-04 (owner): the iOS 27 edges — white crystal, and the grey hairline ink rgb(16 16 20) outside it
+  it("adds no colour beyond white, the neutral dark surfaces, the grey hairline and the existing shadow ink", () => {
     const code = glassBlock(css).replace(/\/\*[\s\S]*?\*\//g, "");
     const colours = new Set((code.match(/rgb\(\d+ \d+ \d+|--lg-rgb: \d+ \d+ \d+/g) ?? []).map((c) => c.replace(/^--lg-rgb: /, "rgb(")));
-    expect([...colours].sort()).toEqual(["rgb(0 0 0", "rgb(14 14 20", "rgb(18 18 22", "rgb(255 255 255", "rgb(28 28 34"]);
+    expect([...colours].sort()).toEqual(["rgb(0 0 0", "rgb(14 14 20", "rgb(16 16 20", "rgb(18 18 22", "rgb(255 255 255", "rgb(28 28 34"]);
   });
 });

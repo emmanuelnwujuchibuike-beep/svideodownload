@@ -181,41 +181,44 @@
   /* Frosted glass — refined on light, luminous on dark.
      backdrop-blur-lg (16px) keeps GPU load low on mobile. */
   .glass {
-    @apply border-[0.5px] border-white/60 bg-card/[0.35] backdrop-blur-md backdrop-saturate-[1.8];
-    /* liquid glass edges (2026-11-01): specular highlights from inset shadows only — nothing animates */
+    @apply border-[0.5px] border-white/60 bg-card/[0.35] backdrop-blur-sm backdrop-saturate-[1.8]; /* 2026-11-03 owner (iOS 27.2): a little blur, 4 px */
+    /* 2026-11-03 owner ("the iOS edge … white glass and Gray edges, very thin"): the iOS hairline — one device pixel of
+       the system separator grey — with the crystal white inside it (the inset light below) */
+    /* 2026-11-04 (owner): the iOS 27 edges, as .liquid-glass — a 1 px white crystal border, one 0.5 px grey hairline
+       outside it, a specular top line and a faint grey settle at the bottom. Nothing animates. */
+    border-width: 1px;
+    border-color: rgb(255 255 255 / 0.5);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.85),
-      inset 1px 0 0 rgb(255 255 255 / 0.28),
-      inset -1px 0 0 rgb(255 255 255 / 0.28),
-      inset 0 -1px 0 rgb(255 255 255 / 0.4),
-      0 8px 24px rgb(14 14 20 / 0.1);
+      0 0 0 0.5px rgb(16 16 20 / 0.22),
+      inset 0 -1px 1px rgb(16 16 20 / 0.08),
+      inset 0 0 12px rgb(255 255 255 / 0.25),
+      0 10px 28px -10px rgb(16 16 20 / 0.24);
   }
   .dark .glass {
-    @apply border-white/[0.07] bg-white/[0.04];
+    @apply border-white/[0.22] bg-white/[0.04];
   }
 
   /* Premium glass — deeper blur + luminous edge + soft inner light. For hero
      surfaces (sheets, docks, prestige cards). */
   .glass-strong {
-    @apply border-[0.5px] border-white/60 bg-card/[0.32] backdrop-blur-md backdrop-saturate-[1.8];
+    @apply border-[0.5px] border-white/60 bg-card/[0.32] backdrop-blur-sm backdrop-saturate-[1.8];
+    border-width: 1px;
+    border-color: rgb(255 255 255 / 0.5);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.85),
-      inset 1px 0 0 rgb(255 255 255 / 0.28),
-      inset -1px 0 0 rgb(255 255 255 / 0.28),
-      inset 0 -1px 0 rgb(255 255 255 / 0.4),
+      0 0 0 0.5px rgb(16 16 20 / 0.22),
+      inset 0 -1px 1px rgb(16 16 20 / 0.08),
+      inset 0 0 12px rgb(255 255 255 / 0.25),
       0 24px 60px -24px hsl(229 55% 3% / 0.5);
   }
   .dark .glass,
   .dark .glass-strong {
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.22),
-      inset 1px 0 0 rgb(255 255 255 / 0.07),
-      inset -1px 0 0 rgb(255 255 255 / 0.07),
-      inset 0 -1px 0 rgb(255 255 255 / 0.08),
-      0 8px 28px rgb(0 0 0 / 0.4);
+      0 0 0 0.5px rgb(0 0 0 / 0.6),
+      inset 0 0 12px rgb(255 255 255 / 0.05),
+      0 10px 28px -10px rgb(0 0 0 / 0.7);
   }
   .dark .glass-strong {
-    @apply border-white/[0.08] bg-white/[0.045];
+    @apply border-white/[0.22] bg-white/[0.045];
   }
 
   /* Soft brand aura — electric blue → royal purple glow behind key elements. */
@@ -987,7 +990,7 @@
      panel — tier 4 is what that switch always promised. */
   .ai-glass {
     --ai-glass-fill: 0.34;
-    --ai-glass-blur: 8px;
+    --ai-glass-blur: 4px; /* 2026-11-03 owner (iOS 27.2): a little blur */
     background-color: rgb(var(--ai-glass-rgb, 255 255 255) / var(--ai-glass-fill));
     -webkit-backdrop-filter: blur(var(--ai-glass-blur));
     backdrop-filter: blur(var(--ai-glass-blur));
@@ -1046,20 +1049,22 @@
     --nav-glass-rgb: 255 255 255;
     /* 2026-11-01: the shared LIQUID GLASS recipe (.liquid-glass below) — 22% fill, 10 px blur (was 12: lighter on the
        GPU), saturate 180% + a slight lift, a 0.5 px edge and specular edges from inset shadows only */
-    --nav-glass-fill: 0.22;
-    --nav-glass-blur: 10px;
+    /* 2026-11-03 (owner, iOS 27.2 reference): transparent — a LITTLE blur (4 px), a lighter tint, the reflective rim (::after) */
+    --nav-glass-fill: 0.14;
+    --nav-glass-blur: 4px;
     isolation: isolate;
     background-color: rgb(var(--nav-glass-rgb) / var(--nav-glass-fill));
-    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.04));
-    -webkit-backdrop-filter: blur(var(--nav-glass-blur)) saturate(180%) brightness(1.05);
-    backdrop-filter: blur(var(--nav-glass-blur)) saturate(180%) brightness(1.05);
-    border: 0.5px solid rgb(255 255 255 / 0.6);
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0));
+    -webkit-backdrop-filter: blur(var(--nav-glass-blur)) saturate(160%);
+    backdrop-filter: blur(var(--nav-glass-blur)) saturate(160%);
+    /* 2026-11-04 (owner): the iOS 27 edges — the SAME recipe as .liquid-glass below (see the note there): a 1 px white
+       crystal border, one 0.5 px grey hairline outside it, a specular top line, a faint grey settle at the bottom. */
+    border: 1px solid rgb(255 255 255 / 0.5);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.85),
-      inset 1px 0 0 rgb(255 255 255 / 0.28),
-      inset -1px 0 0 rgb(255 255 255 / 0.28),
-      inset 0 -1px 0 rgb(255 255 255 / 0.4),
-      0 8px 24px rgb(14 14 20 / 0.12);
+      0 0 0 0.5px rgb(16 16 20 / 0.22),
+      inset 0 -1px 1px rgb(16 16 20 / 0.08),
+      inset 0 0 12px rgb(255 255 255 / 0.25),
+      0 10px 28px -10px rgb(16 16 20 / 0.28);
   }
   /* the light below is absolutely placed — every glass surface must be its containing block (some AI toolbars aren't positioned) */
   .frenz-nav-glass:not(.fixed, .absolute, .sticky) {
@@ -1077,61 +1082,24 @@
     /* no blur over a plain page, so a touch more tint than the bar keeps it reading as a surface — still clear */
     --nav-glass-fill: 0.42;
   }
-  .frenz-nav-glass::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0.45;
-    background:
-      radial-gradient(120% 90% at 12% -10%, rgb(255 255 255 / 0.45), rgb(255 255 255 / 0) 55%),
-      linear-gradient(180deg, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0) 40%);
-  }
+  /* (2026-11-04: the top-left light (::before) and the reflection ring (::after) are gone — iOS 27's light is the
+     crystal rim and the specular top line; the extra layers clouded the glass.) */
   /* Theme and surface set the COLOUR only, never the fill: these selectors are
      more specific than the tiers below, so a fill here would defeat them. */
   .dark .frenz-nav-glass {
     --nav-glass-rgb: 18 18 22;
-    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0));
-    border-color: rgb(255 255 255 / 0.16);
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0));
+    border-color: rgb(255 255 255 / 0.22);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.22),
-      inset 1px 0 0 rgb(255 255 255 / 0.07),
-      inset -1px 0 0 rgb(255 255 255 / 0.07),
-      inset 0 -1px 0 rgb(255 255 255 / 0.08),
-      0 8px 28px rgb(0 0 0 / 0.4);
-  }
-  .dark .frenz-nav-glass::before {
-    opacity: 0.12;
+      0 0 0 0.5px rgb(0 0 0 / 0.6),
+      inset 0 0 12px rgb(255 255 255 / 0.05),
+      0 10px 28px -10px rgb(0 0 0 / 0.7);
   }
 
-  /* Frenz AI + Wallpapers cards (features/downloads/tool-rows.tsx). Owner, 2026-11-02: "a glow line, not as much as
-     before … the buttons float a bit up", then "the glow should be AROUND the button, not bottom alone" and "the
-     colours are too thick — make it lighter", then "remove the stripe … leave only the slight glow". So: a faint
-     blue/violet light around every side and a soft lift shadow so the card floats — no line on the edge. Painted once
-     with the card — box-shadow only, no blur filter, no animation, no request. The glass's own inset edges are
-     repeated so they survive the override. */
-  .frenz-nav-glass.frenz-tool-glow {
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.85),
-      inset 1px 0 0 rgb(255 255 255 / 0.28),
-      inset -1px 0 0 rgb(255 255 255 / 0.28),
-      inset 0 -1px 0 rgb(255 255 255 / 0.4),
-      0 10px 18px -12px rgb(14 14 20 / 0.22),
-      -3px 0 14px -2px hsl(var(--frenz-blue) / 0.16),
-      3px 2px 14px -2px hsl(var(--frenz-violet) / 0.16);
-  }
-  .dark .frenz-nav-glass.frenz-tool-glow {
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.22),
-      inset 1px 0 0 rgb(255 255 255 / 0.07),
-      inset -1px 0 0 rgb(255 255 255 / 0.07),
-      inset 0 -1px 0 rgb(255 255 255 / 0.08),
-      0 10px 18px -12px rgb(0 0 0 / 0.5),
-      -3px 0 14px -2px hsl(var(--frenz-blue) / 0.22),
-      3px 2px 14px -2px hsl(var(--frenz-violet) / 0.22);
-  }
+  /* Frenz AI + Wallpapers cards (features/downloads/tool-rows.tsx). Owner, 2026-11-03: "remove this gradient glow under
+     this two buttons glass card, I want it to float and use same glass with the bottom NAV with thin Gray edges". So no
+     override at all: the cards are .frenz-nav-glass — the nav's edge, crystal light and lift. They stay --static (no
+     backdrop blur): they scroll with the page, and a live blur on a scrolling surface heats the phone (the rule above). */
 
   /* The LENS — one glass drop behind the active tab that springs between tabs (mobile-nav.tsx sets --i, the active
      tab's index, -1 for none). Geometry from the pill: 6 px padding, 2 px gaps, four equal tabs. Press magnifies it;
@@ -1144,8 +1112,13 @@
     z-index: 0;
     width: calc((100% - 18px) / 4);
     border-radius: 9999px;
-    background: rgb(20 20 30 / 0.065);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -1px 0 rgb(0 0 0 / 0.03);
+    /* 2026-11-03 (owner, the "Liquid Glass Nav" reference): at rest a softly pressed-in well — "the active tab should not
+       be as white as it is on the reference", so a pale lavender-grey at about a third of the reference's white */
+    background: linear-gradient(150deg, rgb(226 223 242 / 0.34), rgb(244 243 251 / 0.22) 55%, rgb(255 255 255 / 0.28));
+    box-shadow:
+      inset 2px 2px 5px rgb(70 55 140 / 0.12),
+      inset -2px -2px 5px rgb(255 255 255 / 0.5),
+      inset 0 0 0 0.5px rgb(60 60 67 / 0.12);
     transform: translateX(calc(var(--i, 0) * (100% + 2px)));
     opacity: 1;
     pointer-events: none;
@@ -1180,14 +1153,33 @@
     mask-composite: exclude;
     opacity: 0.9;
   }
+  /* 2026-11-03 (owner): "use this press smooth and soft press swell animation … especially for the bottom NAV clicks" —
+     held, the lens swells (the reference's 1.3 × 1.38) into a clear crystal with a lit rim, on the same spring */
+  /* 2026-11-03 (owner's screen recording): tap and hold are the SAME capsule. It lifts at the tab under the finger
+     (--x, set by nav-drag.ts on the press) and overflows the bar; a tap gets the same look through [data-squish]. */
   .frenz-nav-pressing .frenz-nav-lens {
-    transform: translateX(calc(var(--i, 0) * (100% + 2px))) scale(1.14, 1.2);
-    background: rgb(255 255 255 / 0.28);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8), 0 10px 24px rgb(14 14 20 / 0.16);
+    transform: translateX(var(--x, calc(var(--i, 0) * (100% + 2px)))) scale(1.3, 1.38);
+  }
+  .frenz-nav-pressing .frenz-nav-lens,
+  .frenz-nav-lens[data-squish] {
+    background:
+      radial-gradient(90% 60% at 50% 115%, rgb(255 255 255 / 0.4), rgb(255 255 255 / 0) 70%),
+      linear-gradient(150deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.18));
+    box-shadow:
+      0 0 0 0.33px rgb(60 60 67 / 0.29),
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      inset 0 0 0 1px rgb(255 255 255 / 0.7),
+      inset 0 -6px 12px -4px rgb(255 255 255 / 0.5),
+      inset 0 6px 10px -6px rgb(90 60 220 / 0.2),
+      0 14px 30px -8px rgb(30 15 80 / 0.3);
+  }
+  .frenz-nav-pressing .frenz-nav-lens::after,
+  .frenz-nav-lens[data-squish]::after {
+    opacity: 1;
   }
   .frenz-nav-dragging .frenz-nav-lens {
     opacity: 1;
-    transform: translateX(var(--x, 0px)) scale(1.14, 1.2);
+    transform: translateX(var(--x, 0px)) scale(1.3, 1.38);
     transition: background-color 0.2s ease, box-shadow 0.2s ease;
   }
   .dark .frenz-nav-lens {
@@ -1197,7 +1189,8 @@
   .dark .frenz-nav-lens::after {
     opacity: 0.35;
   }
-  .dark .frenz-nav-pressing .frenz-nav-lens {
+  .dark .frenz-nav-pressing .frenz-nav-lens,
+  .dark .frenz-nav-lens[data-squish] {
     background: rgb(255 255 255 / 0.16);
   }
   .frenz-nav-glass--immersive .frenz-nav-lens {
@@ -1221,10 +1214,12 @@
   }
   .frenz-orb {
     -webkit-tap-highlight-color: transparent;
-    transition: scale 0.25s cubic-bezier(0.28, 1.4, 0.46, 1);
+    transition: scale 0.45s cubic-bezier(0.34, 1.8, 0.64, 1);
   }
+  /* 2026-11-03 (owner): the reference's press swell on every glass button — this one too */
   .frenz-orb:active {
-    scale: 0.92;
+    scale: 1.12;
+    transition-duration: 0.15s;
   }
   .frenz-orb:focus-visible {
     outline: 2px solid #5b3fe6;
@@ -1327,8 +1322,8 @@
   .frenz-glass-toast {
     background: rgb(18 17 26 / 0.82);
     border: 1px solid rgb(255 255 255 / 0.14);
-    -webkit-backdrop-filter: blur(20px);
-    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(4px); /* 2026-11-03 owner (iOS 27.2): a little blur, 4 px */
+    backdrop-filter: blur(4px);
   }
   @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
     .frenz-glass-card { background: hsl(var(--frenz-card) / 0.97); }
@@ -1444,20 +1439,20 @@
   @media (prefers-reduced-motion: reduce) {
     :where(html:not([data-a11y-motion="full"])) .ai-glass {
       --ai-glass-fill: 0.82;
-      --ai-glass-blur: 4px;
+      --ai-glass-blur: 2px;
     }
     :where(html:not([data-a11y-motion="full"])) .frenz-nav-glass {
       --nav-glass-fill: 0.98;
-      --nav-glass-blur: 6px;
+      --nav-glass-blur: 2px;
     }
   }
   :where(html[data-a11y-motion="reduce"], html[data-glass="reduced"]) .ai-glass {
     --ai-glass-fill: 0.82;
-    --ai-glass-blur: 4px;
+    --ai-glass-blur: 2px;
   }
   :where(html[data-a11y-motion="reduce"], html[data-glass="reduced"]) .frenz-nav-glass {
     --nav-glass-fill: 0.98;
-    --nav-glass-blur: 6px;
+    --nav-glass-blur: 2px;
   }
 
   /* 3 · Translucent — no backdrop-filter at all. */
@@ -1518,37 +1513,56 @@
      No SVG displacement, canvas or WebGL; nothing here animates — the lens below moves on transform only.
      The device tiers further down (constrained device, no backdrop-filter, reduced transparency / more contrast)
      apply to it exactly as they do to the older glass. */
+  /* 🔴 iOS 27.2 LIQUID GLASS (owner, 2026-11-03, the iOS 27.2 dock, the lock-screen notifications and Safari's bottom
+     bar as the reference: "transparent like it is in iOS … add a little blur, just a little … the edges should glitter
+     like glass … like reflection"). What's behind shows through, only SOFTENED — a 4 px blur, never the old frosted
+     look — under a very light tint. The glass is drawn by its edge: a crisp rim, a thin soft outer line (Safari's grey
+     hairline on a white page), and a REFLECTIVE rim (::after below) that catches the light at the corners. */
+  /* 🔴 iOS 27 EDGES (owner, 2026-11-04, ConvertEasy's tab bar as the reference: "the thin Gray edges are more closer with
+     iOS 27.2 … thin white and grey edges"). iOS 27 draws Liquid Glass with a DARKENED hairline round the outside and a
+     brighter specular rim inside it. So, exactly as ConvertEasy's .ce-tabbar: a 1 px bright-white crystal border, ONE
+     0.5 px grey hairline just outside it (a box-shadow ring, so it never shifts layout), a 1.5 px specular line along
+     the top, a faint grey settle along the bottom, a soft inner glow and a lift that sits UNDER the glass (negative
+     spread) rather than a haze all round. The tint is a milky top fading to clear — white .42 at the top to .14. The
+     old 0.33 px separator line and the gradient reflection ring (::after) read as one soft grey outline with no white
+     rim, so both are gone. 4 px blur, saturate 160 % — unchanged cost. */
   .liquid-glass {
     --lg-rgb: 255 255 255;
-    --lg-fill: 0.22;
-    --lg-blur: 10px;
-    --lg-edge: rgb(255 255 255 / 0.6);
-    --lg-hi: rgb(255 255 255 / 0.85);
-    --lg-side: rgb(255 255 255 / 0.28);
-    --lg-low: rgb(255 255 255 / 0.4);
-    --lg-drop: 0 8px 24px rgb(14 14 20 / 0.12);
+    --lg-fill: 0.14;
+    --lg-blur: 4px;
+    --lg-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0)); /* .14 + .28 ≈ .42 at the top */
+    --lg-edge: rgb(255 255 255 / 0.5); /* the crystal rim — dimmer at the sides; the top/bottom light is ::after */
+    --lg-line: rgb(16 16 20 / 0.22); /* the grey hairline outside it */
+    --lg-hi: rgb(255 255 255 / 0.95); /* the top/bottom reflection (::after) */
+    --lg-low: rgb(16 16 20 / 0.08);
+    --lg-glow: rgb(255 255 255 / 0.25);
+    --lg-drop: 0 10px 28px -10px rgb(16 16 20 / 0.28);
     isolation: isolate;
     background-color: rgb(var(--lg-rgb) / var(--lg-fill));
-    -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(180%) brightness(1.05);
-    backdrop-filter: blur(var(--lg-blur)) saturate(180%) brightness(1.05);
-    border: 0.5px solid var(--lg-edge);
+    background-image: var(--lg-sheen);
+    -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(160%);
+    backdrop-filter: blur(var(--lg-blur)) saturate(160%);
+    border: 1px solid var(--lg-edge);
     box-shadow:
-      inset 0 1px 0 var(--lg-hi),
-      inset 1px 0 0 var(--lg-side),
-      inset -1px 0 0 var(--lg-side),
-      inset 0 -1px 0 var(--lg-low),
+      0 0 0 0.5px var(--lg-line),
+      inset 0 -1px 1px var(--lg-low),
+      inset 0 0 12px var(--lg-glow),
       var(--lg-drop);
   }
   .liquid-glass:not(.fixed, .absolute, .sticky) {
     position: relative;
   }
+  /* (2026-11-04: the gradient reflection ring that lived here as ::after is gone — the 1 px white crystal border is the
+     iOS 27 rim, and a second ring inside it doubled the edge.) */
   .dark .liquid-glass {
-    --lg-fill: 0.1;
-    --lg-edge: rgb(255 255 255 / 0.16);
-    --lg-hi: rgb(255 255 255 / 0.22);
-    --lg-side: rgb(255 255 255 / 0.07);
-    --lg-low: rgb(255 255 255 / 0.08);
-    --lg-drop: 0 8px 28px rgb(0 0 0 / 0.4);
+    --lg-fill: 0.04;
+    --lg-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0));
+    --lg-edge: rgb(255 255 255 / 0.22);
+    --lg-line: rgb(0 0 0 / 0.6);
+    --lg-hi: rgb(255 255 255 / 0.3);
+    --lg-low: transparent;
+    --lg-glow: rgb(255 255 255 / 0.05);
+    --lg-drop: 0 10px 28px -10px rgb(0 0 0 / 0.7);
   }
   .liquid-glass-bar,
   .liquid-glass-pill {
@@ -1590,11 +1604,48 @@
   .dark .liquid-glass--dark {
     --lg-rgb: 18 18 22;
     --lg-fill: 0.55;
-    --lg-edge: rgb(255 255 255 / 0.18);
-    --lg-hi: rgb(255 255 255 / 0.22);
-    --lg-side: rgb(255 255 255 / 0.06);
-    --lg-low: rgb(255 255 255 / 0.06);
-    --lg-drop: 0 8px 28px rgb(0 0 0 / 0.35);
+    --lg-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0));
+    --lg-edge: rgb(255 255 255 / 0.2);
+    --lg-line: rgb(0 0 0 / 0.5);
+    --lg-hi: rgb(255 255 255 / 0.28);
+    --lg-low: transparent;
+    --lg-glow: rgb(255 255 255 / 0.04);
+    --lg-drop: 0 10px 28px -10px rgb(0 0 0 / 0.6);
+  }
+
+  /* 🔴 iOS 27.2 TOP + BOTTOM REFLECTION (owner, 2026-11-04: "doesn't have the white top and bottom reflection as the
+     iOS 27.2 has … the top and bottom white reflection that doesn't extend to the right and left"). iOS lights Liquid
+     Glass along its top and bottom edges only: a bright white line over the rim that fades out before the ends, with a
+     soft glow under the top one; the sides keep the dimmer rim. One static pseudo-element per surface, drawn ON the
+     1 px border (inset -1px): inset lines that follow the curve, faded out toward the left and right by a static
+     horizontal mask. No backdrop-filter, nothing animates. Every glass family shares it. */
+  :is(.liquid-glass, .frenz-nav-glass, .glass, .glass-strong, .ex-glass)::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    pointer-events: none;
+    /* the lines follow the curve (inset shadows) and a horizontal mask fades them out before the left and right */
+    box-shadow:
+      inset 0 2px 0 -0.5px var(--lg-hi, rgb(255 255 255 / 0.95)),
+      inset 0 7px 6px -5px var(--lg-spec-glow, rgb(255 255 255 / 0.45)),
+      inset 0 -1.5px 0 -0.25px var(--lg-hi, rgb(255 255 255 / 0.95));
+    -webkit-mask-image: linear-gradient(90deg, transparent 4%, black 30%, black 70%, transparent 96%);
+    mask-image: linear-gradient(90deg, transparent 4%, black 30%, black 70%, transparent 96%);
+  }
+  :is(.glass, .glass-strong, .ex-glass):not(.fixed, .absolute, .sticky) {
+    position: relative;
+  }
+  .dark :is(.frenz-nav-glass, .glass, .glass-strong, .ex-glass),
+  .frenz-nav-glass--immersive {
+    --lg-hi: rgb(255 255 255 / 0.35);
+  }
+  .dark .liquid-glass::after,
+  .dark :is(.frenz-nav-glass, .glass, .glass-strong, .ex-glass)::after,
+  .liquid-glass--dark::after,
+  .frenz-nav-glass--immersive::after {
+    /* in dark the glow under the top line would haze the glass — the lines alone */
+    --lg-spec-glow: transparent;
   }
 
   /* The LENS for a liquid-glass tab bar — one drop behind the active tab. It moves on transform only, on the app's
@@ -1605,12 +1656,14 @@
     will-change: transform;
     transition: transform 0.5s cubic-bezier(0.28, 1.4, 0.46, 1), opacity 0.2s ease;
   }
+  /* 2026-11-03 (owner, the reference's press): a tap SWELLS the lens and lets it settle back — soft, not a squish */
   .liquid-glass-lens[data-squish] {
-    animation: liquid-glass-squish 320ms cubic-bezier(0.28, 1.4, 0.46, 1);
+    animation: liquid-glass-squish 620ms ease-out;
   }
   @keyframes liquid-glass-squish {
-    35% {
-      scale: 1.15 0.9;
+    22%,
+    60% {
+      scale: 1.3 1.38;
     }
     to {
       scale: 1 1;
@@ -1629,6 +1682,66 @@
   }
   :where(html[data-a11y-motion="reduce"]) .liquid-glass-lens[data-squish] {
     animation: none;
+  }
+
+  /* THE PRESS SWELL on every glass button (owner, 2026-11-03: "use this press smooth and soft press swell animation in
+     all glass buttons"): the reference's .fab — it grows under the finger (0.15 s) and springs back on release
+     (cubic-bezier(.34,1.8,.64,1), 0.45 s). The independent `scale` property, so it never fights a layout transform; a
+     Tailwind shrink-on-press on the same button is neutralised so the glass swells instead of shrinking. Compositor
+     only — nothing re-lays out, nothing loops. */
+  :is(a, button):is(.liquid-glass, .frenz-nav-glass, .glass, .glass-strong, .ex-glass) {
+    transition-property: scale, transform, opacity, color;
+    transition-duration: 0.45s;
+    transition-timing-function: cubic-bezier(0.34, 1.8, 0.64, 1);
+  }
+  :is(a, button):is(.liquid-glass, .frenz-nav-glass, .glass, .glass-strong, .ex-glass):active {
+    --tw-scale-x: 1;
+    --tw-scale-y: 1;
+    scale: 1.06;
+    transition-duration: 0.15s;
+  }
+  /* a big card swells less, a round glass button as much as the reference's (1.12) */
+  :is(a, button).frenz-nav-glass--static:active {
+    scale: 1.03;
+  }
+  :is(a, button).liquid-glass-circle:active,
+  :is(a, button).frenz-orb:active {
+    scale: 1.12;
+  }
+  /* the bar breathes while it is held, and the active tab grows under the swollen lens */
+  .liquid-glass-bar {
+    transition: scale 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .liquid-glass-bar.frenz-nav-pressing {
+    scale: 1.015;
+  }
+  .liquid-glass-bar > a {
+    transition: scale 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .liquid-glass-bar.frenz-nav-pressing > a[data-under] {
+    scale: 1.15;
+  }
+  /* inside the glass the icon grows with its tab: the global press (.frenz-press-icon:active, 0.78) would shrink it */
+  .liquid-glass-bar .frenz-press-icon:active,
+  .liquid-glass-circle .frenz-press-icon:active {
+    transform: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :is(a, button):is(.liquid-glass, .frenz-nav-glass, .glass, .glass-strong, .ex-glass),
+    .liquid-glass-bar,
+    .liquid-glass-bar > a {
+      transition-duration: 0s;
+    }
+    :is(a, button):is(.liquid-glass, .frenz-nav-glass, .glass, .glass-strong, .ex-glass):active,
+    .liquid-glass-bar.frenz-nav-pressing,
+    .liquid-glass-bar.frenz-nav-pressing > a[data-under] {
+      scale: none;
+    }
+  }
+  :where(html[data-a11y-motion="reduce"]) :is(a, button):is(.liquid-glass, .frenz-nav-glass, .glass, .glass-strong, .ex-glass):active,
+  :where(html[data-a11y-motion="reduce"]) .liquid-glass-bar.frenz-nav-pressing,
+  :where(html[data-a11y-motion="reduce"]) .liquid-glass-bar.frenz-nav-pressing > a[data-under] {
+    scale: none;
   }
 
   /* the device tiers (the same four as .ai-glass / .frenz-nav-glass above) */
@@ -1745,21 +1858,22 @@
   .ex-glass {
     --ex-rgb: 255 255 255;
     --ex-fill: 0.32;
-    --ex-blur: 8px;
+    --ex-blur: 4px; /* 2026-11-03 owner (iOS 27.2): a little blur */
     background-color: rgb(var(--ex-rgb) / var(--ex-fill));
     -webkit-backdrop-filter: blur(var(--ex-blur)) saturate(150%);
     backdrop-filter: blur(var(--ex-blur)) saturate(150%);
-    border: 1px solid rgb(255 255 255 / 0.7);
+    /* 2026-11-04 owner: the iOS 27 edges (see .liquid-glass) — white crystal border, grey hairline outside it */
+    border: 1px solid rgb(255 255 255 / 0.5);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.85),
-      0 1px 2px rgb(15 23 42 / 0.05),
+      0 0 0 0.5px rgb(16 16 20 / 0.22),
+      inset 0 -1px 1px rgb(16 16 20 / 0.08),
       0 16px 40px -20px rgb(15 23 42 / 0.3);
   }
   .dark .ex-glass {
     --ex-rgb: 20 24 40;
-    border-color: rgb(255 255 255 / 0.1);
+    border-color: rgb(255 255 255 / 0.22);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.07),
+      0 0 0 0.5px rgb(0 0 0 / 0.6),
       0 18px 44px -20px rgb(0 0 0 / 0.75);
   }
 
@@ -2174,7 +2288,7 @@
   @media screen and (prefers-reduced-motion: reduce) {
     :where(html:not([data-a11y-motion="full"])) .ex-glass {
       --ex-fill: 0.86;
-      --ex-blur: 4px;
+      --ex-blur: 2px;
     }
     :where(html:not([data-a11y-motion="full"])) :is(.ex-btn, .ex-icon-btn, .ex-chip, .ex-seg__thumb, .ex-seg__opt, .ex-switch, .ex-dot),
     :where(html:not([data-a11y-motion="full"])) .ex-steps__bar::after,
@@ -2187,7 +2301,7 @@
   }
   :where(html[data-a11y-motion="reduce"], html[data-glass="reduced"]) .ex-glass {
     --ex-fill: 0.86;
-    --ex-blur: 4px;
+    --ex-blur: 2px;
   }
   :where(html[data-a11y-motion="reduce"]) :is(.ex-btn, .ex-icon-btn, .ex-chip, .ex-seg__thumb, .ex-seg__opt, .ex-switch, .ex-dot),
   :where(html[data-a11y-motion="reduce"]) .ex-steps__bar::after,
@@ -4943,8 +5057,8 @@ html.dark .streak-ms-rank {
    by suppressing it. */
 .streak-ms-compact .streak-ms-env {
   background: rgba(248, 246, 242, 0.86);
-  backdrop-filter: blur(8px) saturate(1.1);
-  -webkit-backdrop-filter: blur(8px) saturate(1.1);
+  backdrop-filter: blur(4px) saturate(1.1); /* 2026-11-03 owner (iOS 27.2): a little blur, 4 px */
+  -webkit-backdrop-filter: blur(4px) saturate(1.1);
 }
 
 :root[data-theme="dark"] .streak-ms-compact .streak-ms-env,

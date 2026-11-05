@@ -372,7 +372,6 @@ export function BatchAdGate({
   if (phase === "idle") return <RewardConsentSheet {...gptFlow.sheetProps} />;
 
   const isGate = phase === "gate";
-  const zone = isGate ? "batch_download_gate" : "batch_download_complete";
 
   /*
     🔴 THE VIDEO PATH (owner, 2026-09-01: "make batch download and hd video

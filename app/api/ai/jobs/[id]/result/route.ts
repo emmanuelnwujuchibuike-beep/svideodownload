@@ -8,7 +8,7 @@ import { pathBelongsTo } from "@/lib/ai/storage";
 import { signResultUrl } from "@/lib/ai/storage-server";
 import { aiJobReadLimiter } from "@/lib/rate-limit";
 import { subjectOwnerId } from "@/lib/ai/subject";
-import { applyAiSubjectCookie, resolveAiSubject } from "@/lib/ai/subject-server";
+import { resolveAiSubject } from "@/lib/ai/subject-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

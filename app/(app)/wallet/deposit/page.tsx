@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 import { WalletLoadError } from "@/features/wallet/wallet-load-error";
 import { WalletDeposit } from "@/features/wallet/wallet-deposit";
 import { coinDepositOptions } from "@/lib/coin/deposits";
+import { cryptoDepositOptions, myCryptoDeposit } from "@/lib/crypto/deposits";
+import { getLandingSettings } from "@/lib/landing/settings";
 import { walletPageData } from "@/lib/coin/wallet-page";
-import { paymentMarket } from "@/lib/payments/router";
+import { paymentCountry, paymentMarket } from "@/lib/payments/router";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +23,15 @@ export default async function WalletDepositPage() {
   if (!user) redirect("/login?next=/wallet/deposit");
   // 0299: which providers this member may pick (Nigeria: Paystack first; elsewhere Flutterwave) — the edge's country, never
   // the browser's; display only, the deposit route decides again. A failed read just hides the choice.
-  const [{ summary }, providers] = await Promise.all([walletPageData(user.id), coinDepositOptions(paymentMarket(await headers())).catch(() => [])]);
+  // 0319: the stablecoin networks the admin switched on (global), and the member's own open crypto deposit
+  const h = await headers();
+  const [{ summary }, providers, settings, cryptoDeposit] = await Promise.all([
+    walletPageData(user.id),
+    coinDepositOptions(paymentMarket(h), paymentCountry(h)).catch(() => []),
+    getLandingSettings().catch(() => null),
+    myCryptoDeposit(user.id).catch(() => null),
+  ]);
   if (!summary) return <WalletLoadError title="Deposit" />;
-  return <WalletDeposit summary={summary} providers={providers} />;
+  const cryptoRails = settings ? cryptoDepositOptions(settings.frenzCoin) : [];
+  return <WalletDeposit summary={summary} providers={providers} cryptoRails={cryptoRails} cryptoDeposit={cryptoDeposit} />;
 }

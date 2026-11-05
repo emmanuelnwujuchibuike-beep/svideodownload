@@ -43,11 +43,23 @@ export function paymentCountry(headers: Headers): string {
   return /^[A-Z]{2}$/.test(c) ? c : "";
 }
 
+/**
+ * Owner, 2026-11-03: Paystack only for members in the admin's Paystack countries (`wallet.paystackCountries`, default
+ * Nigeria). Required on every routing call, so no checkout can forget it: a member outside the list is never offered or
+ * sent to Paystack, whatever the route table says. An unknown country ("" — the edge sent none) is outside every list.
+ */
+export function paystackAllowedIn(country: string, paystackCountries: readonly string[]): boolean {
+  return country !== "" && paystackCountries.includes(country);
+}
+
 export function routePayment(input: {
   purpose: PaymentPurpose;
   market: PaymentMarket;
   routing: PaymentRouting;
   usable: (p: TopupProviderId) => boolean;
+  /** The edge's country (`paymentCountry`) and the admin's Paystack countries — see `paystackAllowedIn`. */
+  country: string;
+  paystackCountries: readonly string[];
   /**
    * The member's pick from the sheet (2026-10-07, when the admin lets members
    * choose). Only REORDERS what the route already allows — a provider the
@@ -57,13 +69,13 @@ export function routePayment(input: {
 }): TopupProviderId[] {
   const route = input.routing[input.market][input.purpose];
   const order = [route.primary, ...(route.fallback ? [route.fallback] : [])];
-  const allowed = order.filter((p, i) => order.indexOf(p) === i && input.usable(p));
+  const allowed = order.filter((p, i) => order.indexOf(p) === i && input.usable(p) && (p !== "paystack" || paystackAllowedIn(input.country, input.paystackCountries)));
   const pick = allowed.find((p) => p === input.preferred);
   return pick ? [pick, ...allowed.filter((p) => p !== pick)] : allowed;
 }
 
 /** The providers a sheet may offer this member for a purpose: the route's usable ones, in the route's order. A choice is shown only when there are two. */
-export function offeredProviders(input: { purpose: PaymentPurpose; market: PaymentMarket; routing: PaymentRouting; usable: (p: TopupProviderId) => boolean; memberChoice: boolean }): TopupProviderId[] {
+export function offeredProviders(input: { purpose: PaymentPurpose; market: PaymentMarket; routing: PaymentRouting; usable: (p: TopupProviderId) => boolean; memberChoice: boolean; country: string; paystackCountries: readonly string[] }): TopupProviderId[] {
   const all = routePayment(input);
   return input.memberChoice ? all : all.slice(0, 1);
 }

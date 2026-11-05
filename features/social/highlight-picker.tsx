@@ -113,7 +113,7 @@ export function HighlightPicker({ open, onClose, userId, storyId }: { open: bool
         role="dialog"
         aria-modal="true"
         aria-labelledby="highlight-picker-title"
-        className="absolute inset-x-0 bottom-0 mx-auto flex max-h-[80vh] max-w-lg flex-col gap-3.5 rounded-t-[32px] border-t border-white/90 bg-[rgba(246,245,251,0.94)] px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-2 text-[#12111A] shadow-[0_-20px_50px_-20px_rgba(0,0,0,0.55)] backdrop-blur backdrop-saturate-[1.7] animate-in slide-in-from-bottom duration-300 motion-reduce:animate-none"
+        className="absolute inset-x-0 bottom-0 mx-auto flex max-h-[80vh] max-w-lg flex-col gap-3.5 rounded-t-[32px] border-t border-white/90 bg-[rgba(246,245,251,0.94)] px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-2 text-[#12111A] shadow-[0_-20px_50px_-20px_rgba(0,0,0,0.55)] backdrop-blur-sm backdrop-saturate-[1.7] animate-in slide-in-from-bottom duration-300 motion-reduce:animate-none"
       >
         <span aria-hidden className="h-[5px] w-10 self-center rounded-full bg-[rgba(18,17,26,0.18)]" />
         <div className="flex items-center justify-between">

@@ -1,9 +1,7 @@
 import type { LucideIcon } from "lucide-react";
-import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 
-import { FrenzAICrumb } from "@/features/ai/frenz-ai-chrome";
 import { cn } from "@/lib/utils";
 
 /**

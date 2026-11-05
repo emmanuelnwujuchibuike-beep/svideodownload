@@ -9,6 +9,9 @@ import { PaystackHttpError, PaystackNotConfiguredError, paystackFailureIsDefinit
 
 import { firstCheckout, paymentState, type PaymentStart } from "./payment-server";
 
+/** These tests are about the route table: the member is in a Paystack country (the country rule has its own tests in lib/payments/paystack-countries.test.ts). */
+const PAYSTACK_HERE = { country: "NG", paystackCountries: ["NG"] };
+
 /**
  * Part 3 — ads paid through the EXISTING Paystack rail (Bachs was removed on 2026-10-17).
  *
@@ -28,20 +31,20 @@ describe("routing — the existing router, a new purpose", () => {
   const both = () => true;
 
   it("default (owner 2026-10-27): Paystack first in Nigeria with Flutterwave the switch; Flutterwave first elsewhere", () => {
-    expect(routePayment({ purpose: "ad_campaign", market: "NG", routing, usable: both })).toEqual(["paystack", "flutterwave"]);
-    expect(routePayment({ purpose: "ad_campaign", market: "other", routing, usable: both })).toEqual(["flutterwave", "paystack"]);
+    expect(routePayment({ ...PAYSTACK_HERE,  purpose: "ad_campaign", market: "NG", routing, usable: both })).toEqual(["paystack", "flutterwave"]);
+    expect(routePayment({ ...PAYSTACK_HERE,  purpose: "ad_campaign", market: "other", routing, usable: both })).toEqual(["flutterwave", "paystack"]);
   });
   it("while Flutterwave's account capability is unconfirmed (not usable), the route is Paystack alone — as before", () => {
     const paystackOnly = (p: string) => p === "paystack";
-    expect(routePayment({ purpose: "ad_campaign", market: "NG", routing, usable: paystackOnly })).toEqual(["paystack"]);
-    expect(routePayment({ purpose: "ad_campaign", market: "other", routing, usable: paystackOnly })).toEqual(["paystack"]);
+    expect(routePayment({ ...PAYSTACK_HERE,  purpose: "ad_campaign", market: "NG", routing, usable: paystackOnly })).toEqual(["paystack"]);
+    expect(routePayment({ ...PAYSTACK_HERE,  purpose: "ad_campaign", market: "other", routing, usable: paystackOnly })).toEqual(["paystack"]);
   });
   it("a SAVED route that still names Bachs reads as the whole default route (Paystack always the fallback) — never an error, never Bachs", () => {
     const saved = normalizePaymentRouting({ NG: { ad_campaign: { primary: "bachs", fallback: "paystack" }, wallet_topup: { primary: "bachs", fallback: null } } });
     expect(saved.NG.ad_campaign).toEqual({ primary: "paystack", fallback: "flutterwave" });
     // 🔴 never a single-rail route that could close payments: the whole default, both rails
     expect(saved.NG.wallet_topup).toEqual({ primary: "paystack", fallback: "flutterwave" });
-    expect(routePayment({ purpose: "wallet_topup", market: "NG", routing: saved, usable: (p) => p === "paystack" })).toEqual(["paystack"]);
+    expect(routePayment({ ...PAYSTACK_HERE,  purpose: "wallet_topup", market: "NG", routing: saved, usable: (p) => p === "paystack" })).toEqual(["paystack"]);
     expect(JSON.stringify(normalizePaymentRouting(saved))).not.toContain("bachs");
   });
   it("a saved config from before 0197 gains the ads row with the defaults", () => {
@@ -49,11 +52,11 @@ describe("routing — the existing router, a new purpose", () => {
     expect(normalizePaymentRouting(old).NG.ad_campaign).toEqual(AI_WALLET_DEFAULTS.routing.NG.ad_campaign);
   });
   it("T20 a provider the route does not allow (a removed one included), or an unconfigured one, is ignored", () => {
-    expect(routePayment({ purpose: "ad_campaign", market: "NG", routing, usable: both, preferred: "bachs" })).toEqual(["paystack", "flutterwave"]);
-    expect(routePayment({ purpose: "ad_campaign", market: "NG", routing, usable: both, preferred: "stripe" })).toEqual(["paystack", "flutterwave"]);
+    expect(routePayment({ ...PAYSTACK_HERE,  purpose: "ad_campaign", market: "NG", routing, usable: both, preferred: "bachs" })).toEqual(["paystack", "flutterwave"]);
+    expect(routePayment({ ...PAYSTACK_HERE,  purpose: "ad_campaign", market: "NG", routing, usable: both, preferred: "stripe" })).toEqual(["paystack", "flutterwave"]);
     // a member's preference only REORDERS what the route allows
-    expect(routePayment({ purpose: "ad_campaign", market: "NG", routing, usable: both, preferred: "flutterwave" })).toEqual(["flutterwave", "paystack"]);
-    expect(routePayment({ purpose: "ad_campaign", market: "NG", routing, usable: () => false })).toEqual([]);
+    expect(routePayment({ ...PAYSTACK_HERE,  purpose: "ad_campaign", market: "NG", routing, usable: both, preferred: "flutterwave" })).toEqual(["flutterwave", "paystack"]);
+    expect(routePayment({ ...PAYSTACK_HERE,  purpose: "ad_campaign", market: "NG", routing, usable: () => false })).toEqual([]);
   });
 });
 

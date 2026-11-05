@@ -67,7 +67,15 @@ const MONTHLY = 1000;
 const BUNDLE12 = 9600;
 const PROMO3 = 1350; // 50% off the $27.00 3-month bundle
 const kobo = (priceCents: number) => (priceCents + Math.floor(priceCents / 10)) * 1500; // price + the 10% fee, at 1,500 NGN / $
-const req = (body: unknown, url = "https://frenzsave.com/api/x") => new Request(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const req = (body: unknown, url = "https://frenzsave.com/api/x", headers: Record<string, string> = {}) =>
+  new Request(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+/*
+  The buyers are IN NIGERIA, as the edge says (2026-11-03, 015d856: Paystack only for members in the admin's Paystack
+  countries — default NG — the country read from the edge's `cf-ipcountry`, never the browser). A checkout with no edge
+  country is outside every list by design, so the checkouts here carry the header a Nigerian member's request really
+  carries — the same convention as lib/sub/exclusive.server.test.ts.
+*/
+const FROM_NIGERIA = { "cf-ipcountry": "NG" };
 type Handler = (r: Request) => Promise<Response>;
 const route = async (p: string) => (await import(/* @vite-ignore */ p)) as Record<string, Handler>;
 const as = (id: string | null) => {
@@ -79,7 +87,7 @@ let promoId = "";
 const checkout = async (who: string, body: Record<string, unknown> = {}) => {
   as(who);
   const r = await route("@/app/api/sub/checkout/route");
-  const res = await r.POST!(req({ creatorId: CREATOR, returnPath: "/u/amaka?tab=sub", ...body }));
+  const res = await r.POST!(req({ creatorId: CREATOR, returnPath: "/u/amaka?tab=sub", ...body }, undefined, FROM_NIGERIA));
   return { status: res.status, json: (await res.json()) as { ok?: boolean; url?: string; error?: string; reused?: boolean } };
 };
 const lastRef = () => initialized.at(-1)!.reference;

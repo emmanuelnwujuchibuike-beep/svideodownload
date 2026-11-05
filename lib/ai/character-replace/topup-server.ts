@@ -6,7 +6,7 @@ import { after } from "next/server";
 
 import { resolveCheckoutRate } from "@/lib/ai/character-replace/fx-rate-server";
 import { checkoutMetadata, quoteCheckout } from "@/lib/ai/character-replace/topup-fx";
-import { resolvePurchase, type PaymentMarket, type Purchase, type TopupProviderId } from "@/lib/ai/credits/wallet-config";
+import { normalizePaystackCountries, resolvePurchase, type PaymentMarket, type Purchase, type TopupProviderId } from "@/lib/ai/credits/wallet-config";
 import { resolveHeldTopups } from "@/lib/ai/wallet/reconcile-topups";
 import { createFlutterwaveCheckout, flutterwaveFailureIsDefinite } from "@/lib/flutterwave/client";
 import { FLUTTERWAVE_CHECKOUT_CURRENCY } from "@/lib/flutterwave/config";
@@ -75,7 +75,7 @@ export async function beginCharacterReplaceTopup(opts: {
 
   const usable = await usableRails("wallet_topup");
   const walletUsd = settings.frenzAiCurrency.toUpperCase() === FLUTTERWAVE_CHECKOUT_CURRENCY;
-  const candidates = routePayment({ purpose: "wallet_topup", market: opts.market ?? "other", routing: plans.wallet.routing, usable: (p) => usable(p) && (p !== "flutterwave" || walletUsd), preferred: plans.wallet.memberChoice ? opts.provider : undefined });
+  const candidates = routePayment({ purpose: "wallet_topup", market: opts.market ?? "other", routing: plans.wallet.routing, usable: (p) => usable(p) && (p !== "flutterwave" || walletUsd), country: opts.country ?? "", paystackCountries: normalizePaystackCountries(plans.wallet.paystackCountries), preferred: plans.wallet.memberChoice ? opts.provider : undefined });
   if (!candidates.length) return { ok: false, status: 503, error: "Payments aren't available right now." };
   const out = await firstRail(
     candidates,

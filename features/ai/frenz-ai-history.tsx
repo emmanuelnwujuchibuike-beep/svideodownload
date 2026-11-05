@@ -33,8 +33,6 @@ import { TapOnceLink } from "@/features/ui/tap-once-link";
 import { removeFromAiHistory } from "@/lib/ai/history-store";
 import {
   AI_HISTORY_EMPTY_COPY,
-  AI_HISTORY_FILTERS,
-  AI_HISTORY_FILTER_LABELS,
   historyChip,
   historyTitleFor,
   meaningfulSourceName,

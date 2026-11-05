@@ -32,6 +32,8 @@ export interface PaymentOptionsView {
   ngBilling?: Record<"ai_pro" | "ai_max" | "pro" | "business", NgPlanButtons> | null;
   /** the edge's market ("NG" | "other") — the naira-only Paystack link shows in Nigeria alone */
   market?: "NG" | "other";
+  /** 0321: each plan's price from the Frenz Coin wallet, in US cents (null = not offered from the wallet) */
+  walletPlans?: { enabled: boolean; ai: Record<"ai_pro" | "ai_max", number | null>; site: Record<"pro" | "business", number | null> } | null;
 }
 export interface NgPlanButtons {
   renew: { currency: string; amountMinor: number } | null;

@@ -58,7 +58,7 @@ export interface AiSubscription {
    * Which rail bills it — Paystack (a manage link) or credits (one period, never renews — 0192).
    * Bachs was removed on 2026-10-17; production held no Bachs-billed subscription rows then.
    */
-  provider: "paystack" | "credits" | "flutterwave";
+  provider: "paystack" | "credits" | "flutterwave" | "wallet";
 }
 
 /** A period end more than this far in the past means the renewal is not coming (Paystack retries for a few days). */
@@ -71,6 +71,8 @@ export function subscriptionIsActive(row: Pick<AiSubscriptionRow, "status" | "cu
   if (!Number.isFinite(end)) return row.status !== "past_due";
   // 0192: a plan paid with credits is one period and never renews — no renewal grace, it ends when it ends
   if (row.provider === "credits") return now <= end;
+  // 0321: a plan paid from the Frenz Coin wallet is one period too — renewed only by the wallet sweep buying the next one
+  if (row.provider === "wallet") return now <= end;
   // Part 3.3: a Flutterwave plan the member (or Flutterwave) CANCELLED has no renewal coming — it ends at its paid-through time
   if (row.provider === "flutterwave" && row.cancel_at_period_end) return now <= end;
   // active/trialing: honoured until the period end plus a grace for the renewal charge; past_due: only inside the paid period
@@ -80,7 +82,7 @@ export function subscriptionIsActive(row: Pick<AiSubscriptionRow, "status" | "cu
 /** Which rail bills a row: credits, Flutterwave (2026-10-23, payment plans) or — every older row — Paystack. */
 function providerOf(row: AiSubscriptionRow): AiSubscription["provider"] {
   const p = (row as { provider?: string }).provider;
-  return p === "credits" || p === "flutterwave" ? p : "paystack";
+  return p === "credits" || p === "flutterwave" || p === "wallet" ? p : "paystack";
 }
 
 export function toAiSubscription(row: AiSubscriptionRow | null, now: number = Date.now()): AiSubscription | null {

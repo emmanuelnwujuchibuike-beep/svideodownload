@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { decidePolicy } from "@/lib/media/engine/governor";
 import { currentPolicySync, droppedFrameRatio, readSignals } from "@/lib/media/engine/signals";
 import { attachHls, supportsNativeHls, type HlsHandle } from "@/lib/media/hls";
-import { getQualityPreference, getSyncConditions } from "@/lib/media/network-conditions";
+import { getQualityPreference } from "@/lib/media/network-conditions";
 import { type PlaybackMode, reportPlayback } from "@/lib/media/playback-metrics";
 import { parseSampleRate } from "@/lib/perf/sample-rate";
 
@@ -89,7 +89,6 @@ export function useAdaptiveSource(
       reading resolves, exactly as the cap alone used to be.
     */
     const initialPolicy = currentPolicySync(getQualityPreference());
-    const initialConditions = getSyncConditions();
 
     // Plain MP4. #t seeks to a frame when there's no poster so it isn't black
     // before play (matches the profile grid / prior behaviour). Signals ready

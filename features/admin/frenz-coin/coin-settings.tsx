@@ -215,7 +215,7 @@ export function CoinSettings({ config, sensitiveFetch }: { config: FrenzCoinConf
         </div>
       </Card>
 
-      <div className="sticky bottom-3 z-10 rounded-2xl border border-border bg-card/95 p-3 shadow-card backdrop-blur">
+      <div className="sticky bottom-3 z-10 rounded-2xl border border-border bg-card/95 p-3 shadow-card backdrop-blur-sm">
         {confirming && risky.length ? (
           <div className="mb-3 space-y-1.5 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200" role="alert">
             <p className="font-semibold">Confirm these changes</p>

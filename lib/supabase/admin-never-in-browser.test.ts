@@ -60,7 +60,11 @@ export function clientPathTo(target: string, src: Record<string, string>): strin
         return chain;
       }
       if (x !== start && isAction(x)) continue; // a server action is a reference, never bundled
-      for (const d of deps(x)) if (!prev.has(d)) (prev.set(d, x), queue.push(d));
+      for (const d of deps(x)) {
+        if (prev.has(d)) continue;
+        prev.set(d, x);
+        queue.push(d);
+      }
     }
   }
   return null;

@@ -24,10 +24,9 @@ import { type ComponentType, useEffect, useRef, useState } from "react";
 import { haptic } from "@/lib/motion/haptics";
 import { playSound } from "@/lib/notifications/sound-fx";
 import { AD_METRICS, DOWNLOAD_METRICS, TRAFFIC_METRICS } from "@/lib/analytics/metric-catalogue";
-import type { AdZoneStat, AnalyticsSummary, Breakdown, MonitorRow, PageStat, Range, TimeBucket } from "@/lib/analytics/queries";
+import type { AdZoneStat, AnalyticsSummary, Breakdown, MonitorRow, PageStat, TimeBucket } from "@/lib/analytics/queries";
 import { cn, formatCompactNumber } from "@/lib/utils";
 
-import { DownloadLogTable } from "./download-log";
 import { GeoMap } from "./geo-map";
 import { adminJson, useAdminLive } from "./live/use-admin-live";
 import { MetricCard } from "./metric-card";
@@ -493,7 +492,7 @@ function PagesTable({ rows }: { rows: PageStat[] }) {
       <div className="max-h-[28rem] overflow-y-auto">
         {Object.entries(groups).map(([group, items]) => (
           <div key={group}>
-            <p className="sticky top-0 z-10 bg-secondary/70 px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground backdrop-blur">
+            <p className="sticky top-0 z-10 bg-secondary/70 px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground backdrop-blur-sm">
               {group}
             </p>
             <ul className="divide-y divide-border/50">

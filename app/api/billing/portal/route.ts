@@ -1,3 +1,4 @@
+import { planAutoRenewals, setPlanAutoRenew } from "@/lib/plans/wallet-plans";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -41,6 +42,17 @@ export async function POST(request: Request) {
     .select("provider, subscription_ref, current_period_end, cancel_at_period_end")
     .eq("user_id", user.id)
     .maybeSingle();
+
+  // 0321: a Pro / Business month paid from the Frenz Coin wallet — "cancel" = stop renewing it from the wallet (the same
+  // confirm flow as Flutterwave); access stays to the end of the period already paid
+  if (data?.provider === "wallet") {
+    const renewing = (await planAutoRenewals(user.id)).site_plan;
+    if (parsed.data.action !== "cancel") return NextResponse.json({ flutterwave: true, periodEnd: data.current_period_end ?? null, cancelled: !renewing });
+    if (!renewing) return NextResponse.json({ ok: true, periodEnd: data.current_period_end ?? null });
+    const out = await setPlanAutoRenew(user.id, "site_plan", false);
+    if (!out.ok) return NextResponse.json({ error: out.error }, { status: out.status });
+    return NextResponse.json({ ok: true, periodEnd: data.current_period_end ?? null });
+  }
 
   if (data?.provider === "flutterwave") {
     if (parsed.data.action !== "cancel") {

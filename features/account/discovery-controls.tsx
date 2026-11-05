@@ -1,6 +1,6 @@
 "use client";
 
-import { Dna, Eye, EyeOff, Globe2, Loader2, PauseCircle, RotateCcw, ShieldAlert, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { Dna, Eye, Globe2, Loader2, PauseCircle, RotateCcw, ShieldAlert, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useState } from "react";
 
 import { useRefreshAfterSave } from "@/features/app-shell/use-refresh-after-save";

@@ -4,7 +4,6 @@ import {
   AnimatePresence,
   motion } from "framer-motion";
 import {
-  BadgeCheck,
   Ban,
   Bell,
   BellOff,
@@ -92,11 +91,10 @@ import { useLongPress } from "@/lib/hooks/use-long-press";
 import { enqueueOfflineAction } from "@/lib/offline/action-queue";
 import { isCategory } from "@/lib/social/categories";
 import { prefetchPostComments } from "@/lib/social/comments-cache";
-import { FrenzsaveError } from "@/lib/sdk";
 import { toggleFollow as toggleFollowShared, useFollowState } from "@/lib/social/follow-store";
 import { postHref, postViewHref } from "@/lib/social/post-url";
 import type { RepostAudience } from "@/lib/social/repost/audience";
-import { toggleRepost, useRepostState } from "@/lib/social/repost-store";
+import { useRepostState } from "@/lib/social/repost-store";
 import type { FeedItem } from "@/lib/social/home-feed";
 import { PostGiftButton } from "@/features/gift/post-gift-button";
 import type { SmartReason, SmartReasonTone } from "@/lib/social/smart-feed";

@@ -13,7 +13,7 @@ import { hasWorker } from "@/lib/worker";
 import { pathBelongsTo } from "@/lib/ai/storage";
 import { statSourceObject } from "@/lib/ai/storage-server";
 import { subjectOwnerId } from "@/lib/ai/subject";
-import { applyAiSubjectCookie, resolveAiSubject } from "@/lib/ai/subject-server";
+import { resolveAiSubject } from "@/lib/ai/subject-server";
 import { peekAiUsage, peekAiWeeklyUsage } from "@/lib/ai/usage";
 import { getAiBalanceCents } from "@/lib/ai/balance";
 import { isoDate, weekStartUtc } from "@/lib/ai/economy";

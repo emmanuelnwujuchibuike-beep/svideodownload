@@ -294,10 +294,11 @@ export function reminderCopy(def: CampaignDef, c: { conversationId: string; type
 
 /* ── the ledger ───────────────────────────────────────────────────────────── */
 
-type Key = { campaign_key: string; user_id: string; channel: CampaignChannel; ref: string; anchor: string };
+export type LedgerKey = { campaign_key: string; user_id: string; channel: CampaignChannel; ref: string; anchor: string };
+type Key = LedgerKey;
 
 /** Claim one channel's send. Exactly one caller ever wins a fresh row; a FAILED row may be re-claimed (compare-and-set) until MAX_ATTEMPTS. */
-async function claim(db: Db, key: Key, now: Date): Promise<{ id: string; retry: boolean } | null> {
+export async function claim(db: Db, key: Key, now: Date): Promise<{ id: string; retry: boolean } | null> {
   const at = now.toISOString();
   const ins = await db.from(LEDGER).upsert({ ...key, status: "sending", attempts: 1, claimed_at: at, updated_at: at }, { onConflict: CONFLICT, ignoreDuplicates: true }).select("id");
   if (ins.error) return null;
@@ -317,12 +318,12 @@ async function claim(db: Db, key: Key, now: Date): Promise<{ id: string; retry: 
 }
 
 /** A channel the planner left out for this batch — recorded once (the same key), so the admin can see why. */
-async function recordSkip(db: Db, key: Key, reason: string, now: Date): Promise<void> {
+export async function recordSkip(db: Db, key: Key, reason: string, now: Date): Promise<void> {
   const at = now.toISOString();
   await db.from(LEDGER).upsert({ ...key, status: "skipped", reason, attempts: 0, updated_at: at }, { onConflict: CONFLICT, ignoreDuplicates: true });
 }
 
-async function finish(db: Db, id: string, status: "sent" | "skipped" | "failed", reason: string | null, now: Date): Promise<void> {
+export async function finish(db: Db, id: string, status: "sent" | "skipped" | "failed", reason: string | null, now: Date): Promise<void> {
   const at = now.toISOString();
   await db.from(LEDGER).update({ status, reason, updated_at: at, ...(status === "sent" ? { sent_at: at } : {}) }).eq("id", id).eq("status", "sending");
 }
@@ -379,7 +380,14 @@ export function staleVerdict(channel: CampaignChannel, logStatuses: readonly str
  * Each row moves by compare-and-set on its own claim time, so two runs recovering together settle it once, and a
  * row that a live run finishes in the meantime is left alone. Each channel is its own row and is settled alone.
  */
-export async function recoverStaleClaims(db: Db, campaignKey: string, now: Date, limit = 50): Promise<{ reconciled: number; reopened: number; retained: number }> {
+export async function recoverStaleClaims(
+  db: Db,
+  campaignKey: string,
+  now: Date,
+  limit = 50,
+  // Phase 4: the push tag a send used, so its delivery-log evidence can be found (the chat reminder's is the default)
+  tagFor: (row: { ref: string }) => string = (row) => `chat-reminder:${row.ref}`,
+): Promise<{ reconciled: number; reopened: number; retained: number }> {
   const out = { reconciled: 0, reopened: 0, retained: 0 };
   const cutoff = new Date(now.getTime() - STALE_CLAIM_MS).toISOString();
   const { data, error } = await db.from(LEDGER).select("id, user_id, channel, ref, claimed_at, attempts").eq("campaign_key", campaignKey).eq("status", "sending").lt("claimed_at", cutoff).limit(limit);
@@ -389,7 +397,7 @@ export async function recoverStaleClaims(db: Db, campaignKey: string, now: Date,
     let evidenceAt: string | null = null;
     if (row.channel === "push") {
       const until = new Date(Date.parse(row.claimed_at) + STALE_CLAIM_MS).toISOString();
-      const { data: logs } = await db.from("push_delivery_log").select("status, created_at").eq("user_id", row.user_id).eq("tag", `chat-reminder:${row.ref}`).gte("created_at", row.claimed_at).lt("created_at", until);
+      const { data: logs } = await db.from("push_delivery_log").select("status, created_at").eq("user_id", row.user_id).eq("tag", tagFor(row)).gte("created_at", row.claimed_at).lt("created_at", until);
       const l = (logs ?? []) as { status: string; created_at: string }[];
       statuses = l.map((x) => x.status);
       evidenceAt = l.find((x) => x.status === "sent" || x.status === "retried")?.created_at ?? null;

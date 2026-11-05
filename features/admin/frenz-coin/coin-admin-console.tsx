@@ -14,15 +14,18 @@ const CoinWithdrawals = dynamic(() => import("./coin-withdrawals").then((m) => m
 const CoinTransfers = dynamic(() => import("./coin-transfers").then((m) => m.CoinTransfers), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
 // 0301: manual funding through the guarded door (unlocked dashboard + PIN per funding)
 const CoinFund = dynamic(() => import("./coin-fund").then((m) => m.CoinFund), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
+// 0319: stablecoin networks, our addresses and the deposits to check
+const CoinCrypto = dynamic(() => import("./coin-crypto").then((m) => m.CoinCrypto), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
 const CoinReversals = dynamic(() => import("./coin-reversals").then((m) => m.CoinReversals), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
 // Frenz Gift Coin Part 3: the conversion rules and the sticker catalogue
 const GiftSettings = dynamic(() => import("../frenz-gift/gift-settings").then((m) => m.GiftSettings), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
 const GiftGifting = dynamic(() => import("../frenz-gift/gift-gifting").then((m) => m.GiftGifting), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
 const GiftStickers = dynamic(() => import("../frenz-gift/gift-stickers").then((m) => m.GiftStickers), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
 
-type Tab = "settings" | "withdrawals" | "transfers" | "reversals" | "fund" | "gift" | "stickers";
+type Tab = "settings" | "crypto" | "withdrawals" | "transfers" | "reversals" | "fund" | "gift" | "stickers";
 const TABS: { id: Tab; label: string }[] = [
   { id: "settings", label: "Settings" },
+  { id: "crypto", label: "Crypto" },
   { id: "withdrawals", label: "Withdrawals" },
   { id: "transfers", label: "Transfers" },
   { id: "reversals", label: "Deposit reversals" },
@@ -72,6 +75,7 @@ export function CoinAdminConsole({ config, pinConfigured = true }: { config: Fre
       {TABS.filter((t) => seen.has(t.id)).map((t) => (
         <div key={t.id} role="tabpanel" id={`coin-panel-${t.id}`} aria-labelledby={`coin-tab-${t.id}`} hidden={tab !== t.id}>
           {t.id === "settings" ? <CoinSettings config={config} sensitiveFetch={sensitiveFetch} /> : null}
+          {t.id === "crypto" ? <CoinCrypto config={config} sensitiveFetch={sensitiveFetch} /> : null}
           {t.id === "withdrawals" ? <CoinWithdrawals sensitiveFetch={sensitiveFetch} payoutRateApproved={payoutRateApproved} /> : null}
           {t.id === "transfers" ? <CoinTransfers sensitiveFetch={sensitiveFetch} /> : null}
           {t.id === "reversals" ? <CoinReversals sensitiveFetch={sensitiveFetch} /> : null}

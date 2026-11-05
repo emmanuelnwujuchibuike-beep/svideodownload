@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Loader2, MonitorSmartphone, ShieldAlert, Users, X } from "lucide-react";
+import { ChevronRight, Loader2, Users, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { Portal } from "@/components/ui/portal";

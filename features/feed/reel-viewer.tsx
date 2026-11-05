@@ -8,37 +8,19 @@ import {
   useTransform,
   type MotionValue } from "framer-motion";
 import {
-  BadgeCheck,
-  BellOff,
   Bookmark,
   Calendar,
   Check,
-  Compass,
-  Download,
-  EyeOff,
-  Layers,
   Maximize2,
   Minimize2,
-  OctagonAlert,
-  PictureInPicture2,
-  Flag,
-  FolderPlus,
-  Gauge,
   Heart,
-  Info,
-  Link2,
   Loader2,
   Pause,
-  Pencil,
   Play,
   Repeat2,
   Send as SendIcon,
-  Share,
-  User,
   UserPlus,
   Users,
-  UserX,
-  Volume2,
   VolumeX,
   X,
 } from "lucide-react";
@@ -65,7 +47,6 @@ import { rememberedReaction, rememberReaction } from "@/lib/social/reaction-memo
 import { insertAdSlots, REELS_AD_INTERVAL } from "@/lib/feed/ad-slots";
 import { useSlotProvider } from "@/features/ads-platform/serve/use-slot-provider";
 import { glass, layer, scrimForLuminance } from "@/features/reels/viewer/design";
-import { GlassButton } from "@/features/reels/viewer/glass-button";
 import { ReelProgress } from "@/features/reels/viewer/reel-progress";
 import { CommentGlyph, HeartGlyph, RailAct, SaveGlyph, ShareGlyph, SoundDisc } from "@/features/reels/viewer/design-rail";
 import { SoundRingLink } from "@/features/feed/sound-ring-link";
@@ -137,7 +118,6 @@ import { PostPollInline } from "@/features/social/post-poll-inline";
 import { RepostBurst } from "@/features/social/repost-burst";
 import { claimPlayback, recordView, recordWatch, releasePlayback, suspendPlayback } from "@/lib/media/video-coordinator";
 import { toast } from "@/features/ui/toast";
-import { FrenzsaveError } from "@/lib/sdk";
 import { muteInstant, unmuteWithFade } from "@/lib/media/audio-playback";
 import { onSoundPreference, onSoundUnlocked, playWithPreferredSound, setUserMutedSound, soundOn, userMutedSound } from "@/lib/media/sound-preference";
 import { getQualityPreference, QUALITY_LABELS, setQualityPreference, type QualityPreference } from "@/lib/media/network-conditions";
@@ -145,14 +125,13 @@ import { getPlaybackPosition, savePlaybackPosition } from "@/lib/media/resume-po
 import { suppressReel } from "@/lib/social/reels-session";
 import { streamHlsUrl, streamThumbnailUrl } from "@/lib/media/stream";
 import { haptic } from "@/lib/motion/haptics";
-import { playSound } from "@/lib/notifications/sound-fx";
 import { WowBurst } from "@/features/ui/wow-burst";
 import { springs } from "@/lib/motion/springs";
 import { loadPostComments, prefetchPostComments } from "@/lib/social/comments-cache";
 import { useEntitlements } from "@/features/auth/use-entitlements";
 import { toggleFollow as toggleFollowShared, useFollowState } from "@/lib/social/follow-store";
 import type { RepostAudience } from "@/lib/social/repost/audience";
-import { toggleRepost, useRepostState } from "@/lib/social/repost-store";
+import { useRepostState } from "@/lib/social/repost-store";
 import type { CommentNode } from "@/lib/social/engagement";
 import type { FeedItem } from "@/lib/social/home-feed";
 import type { CommentPreview } from "@/lib/social/reel-extras";
@@ -998,7 +977,7 @@ function ReelCard({
 
   const [paused, setPaused] = useState(false);
   const [mutedAuto, setMutedAuto] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [, setProgress] = useState(0);
   const [cur, setCur] = useState(0);
   const [dur, setDur] = useState(0);
   const [buffering, setBuffering] = useState(false);
@@ -1064,7 +1043,7 @@ function ReelCard({
   const [seekFlash, setSeekFlash] = useState<{ side: "back" | "fwd"; key: number } | null>(null);
   const [ui, setUi] = useState(true);
   const [scrubbing, setScrubbing] = useState(false);
-  const [scrubPct, setScrubPct] = useState(0);
+  const [, setScrubPct] = useState(0);
   const [likeBurstKey, setLikeBurstKey] = useState(0);
   const seekBar = useRef<HTMLDivElement | null>(null);
   const pauseSignTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1150,7 +1129,7 @@ function ReelCard({
   // desktop-only persistent comments sidebar render their OWN Wow button — both
   // can be on screen together on large screens, so each needs its own picker
   // state or opening one would pop both simultaneously.
-  const [myEmotion, setMyEmotion] = useState<string | null>(item.viewerReactionEmotion ?? null);
+  const [, setMyEmotion] = useState<string | null>(item.viewerReactionEmotion ?? null);
   const repostState = useRepostState(item.id, item.viewerReposted ?? false, item.repostsCount ?? 0);
   // Holding the Repost button opens the advanced options sheet.
   const repostPress = useLongPress(() => {
@@ -1705,7 +1684,6 @@ function ReelCard({
   /** A segment tap — direct selection, sheet stays open, no toast. */
   const pickSpeed = (next: number) => applySpeed(nearestRate(next));
   /** Is the current rate one of the four the sheet shows as segments? */
-  const onQuickLadder = (QUICK_RATES as readonly number[]).includes(rate);
   /** The label — still walks the FULL six-rung ladder, including the two rungs
    *  that have no segment of their own. */
   const cycleSpeed = () => applySpeed(nextRate(rate));
@@ -2346,7 +2324,7 @@ function ReelCard({
               style={mediaFitStyle}
               className={mediaFitClassName}
               onPlay={() => {
-                video.current && claimPlayback(video.current);
+                if (video.current) claimPlayback(video.current);
                 setBuffering(false);
                 recordView(item.id);
               }}

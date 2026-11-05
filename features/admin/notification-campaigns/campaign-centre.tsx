@@ -287,6 +287,25 @@ function Editor({ editing, types, audiences, onCancel, onSaved }: { editing: { k
   const [err, setErr] = useState<string | null>(null);
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
+  // the email picture comes from the device (owner, 2026-11-05: "uploading from phone or any device storage like
+  // Wallpaper upload, not URL") — POST /api/admin/notification-campaigns/image stores it and answers its URL
+  const [imgBusy, setImgBusy] = useState(false);
+  const [imgErr, setImgErr] = useState<string | null>(null);
+  const uploadImage = async (file: File) => {
+    setImgBusy(true);
+    setImgErr(null);
+    const body = new FormData();
+    body.append("file", file);
+    try {
+      const res = await fetch("/api/admin/notification-campaigns/image", { method: "POST", body, credentials: "same-origin" });
+      const json = (await res.json().catch(() => null)) as { url?: string; error?: string } | null;
+      if (!res.ok || !json?.url) setImgErr(json?.error ?? "Couldn't upload the picture.");
+      else setF((x) => ({ ...x, email: { ...x.email, imageSrc: json.url!, imageAlt: x.email.imageAlt || x.email.heading.slice(0, 120) || "Frenz" } }));
+    } catch {
+      setImgErr("Couldn't reach the server.");
+    }
+    setImgBusy(false);
+  };
 
   const save = async () => {
     setBusy(true);
@@ -364,8 +383,26 @@ function Editor({ editing, types, audiences, onCancel, onSaved }: { editing: { k
         <div className="grid gap-3 sm:grid-cols-2">
           <input className={input} placeholder="Button label" maxLength={30} value={f.email.ctaLabel} onChange={(e) => set("email", { ...f.email, ctaLabel: e.target.value })} />
           <input className={input} placeholder="Button path, e.g. /ai" value={f.email.ctaPath} onChange={(e) => set("email", { ...f.email, ctaPath: e.target.value })} />
-          <input className={input} placeholder="Image URL (https, this site or media storage)" value={f.email.imageSrc} onChange={(e) => set("email", { ...f.email, imageSrc: e.target.value })} />
-          <input className={input} placeholder="Image description" maxLength={120} value={f.email.imageAlt} onChange={(e) => set("email", { ...f.email, imageAlt: e.target.value })} />
+        </div>
+        <div className="space-y-2">
+          {f.email.imageSrc ? (
+            // eslint-disable-next-line @next/next/no-img-element -- an admin preview of the uploaded email picture
+            <img src={f.email.imageSrc} alt="" className="max-h-48 w-full rounded-xl object-contain ring-1 ring-inset ring-border" />
+          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <label className={cn("inline-flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold ring-1 ring-inset ring-border active:scale-[0.98]", imgBusy && "pointer-events-none opacity-60")}>
+              {imgBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {imgBusy ? "Uploading…" : f.email.imageSrc ? "Change picture" : "Add picture"}
+              <input type="file" accept="image/*" className="sr-only" disabled={imgBusy} onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadImage(file); e.target.value = ""; }} />
+            </label>
+            {f.email.imageSrc && !imgBusy ? (
+              <button type="button" className="rounded-xl px-3 py-2.5 text-sm font-semibold text-red-600 ring-1 ring-inset ring-border" onClick={() => set("email", { ...f.email, imageSrc: "", imageAlt: "" })}>
+                Remove
+              </button>
+            ) : null}
+          </div>
+          {imgErr ? <p className="text-xs font-medium text-red-600">{imgErr}</p> : null}
+          {f.email.imageSrc ? <input className={input} placeholder="Picture description (for screen readers)" maxLength={120} value={f.email.imageAlt} onChange={(e) => set("email", { ...f.email, imageAlt: e.target.value })} /> : null}
         </div>
       </fieldset>
 

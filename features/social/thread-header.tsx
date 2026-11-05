@@ -3,7 +3,7 @@
 import { StableAvatar } from "@/components/ui/stable-avatar";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { captureThreadLayout, isAdminDevice } from "@/features/social/thread-layout-capture";
+import { captureThreadLayout, isAdminDevice, watchThreadLayout } from "@/features/social/thread-layout-capture";
 
 import { CHAT_OPTIONS_EVENT } from "@/features/social/chat-options-event";
 
@@ -144,6 +144,8 @@ export function ThreadHeader({
   const headerRef = useRef<HTMLDivElement>(null);
   const taps = useRef<number[]>([]);
   const [capture, setCapture] = useState<string | null>(null);
+  // and by itself, with no taps: an admin phone reports when the header lands under the clock (measure-only)
+  useEffect(() => (headerRef.current ? watchThreadLayout(headerRef.current) : undefined), []);
   const onCaptureTap = () => {
     if (!isAdminDevice() || !headerRef.current) return;
     const now = Date.now();

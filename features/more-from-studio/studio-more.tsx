@@ -49,7 +49,7 @@ const SCRIPT = minifyInline(`
     if (warmed || !s) return;
     warmed = 1;
     JSON.parse(s.getAttribute("data-origins") || "[]").forEach(function (o) { add("preconnect", o); });
-    s.querySelectorAll("img").forEach(function (i) { new Image().src = i.src; });
+    s.querySelectorAll("img").forEach(function (i) { i.loading = "eager"; });
   }
   function prefetch() {
     var s = sheet();

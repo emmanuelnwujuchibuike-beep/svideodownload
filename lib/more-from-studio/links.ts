@@ -4,6 +4,7 @@ import { sourceUrlProblem } from "@/lib/source-url";
 
 import {
   DEFAULT_STUDIO_LINKS,
+  cleanHttpsUrl,
   STUDIO_LINKS_KEY,
   normalizeStudioLinks,
   parseOg,
@@ -80,15 +81,20 @@ async function readCapped(res: Response, max: number): Promise<Uint8Array | null
   return out;
 }
 
-/** Fetch a page and read its Open Graph tags. Throws a readable message the admin sees. */
-export async function fetchOg(url: string): Promise<OgData> {
+/**
+ * Fetch a page and read its Open Graph tags. Throws a readable message the admin sees. `finalUrl` is where the site
+ * actually landed after redirects (converteasy.app → www.converteasy.app): the link is stored there, so a visitor's tap
+ * skips the redirect hop and lands on the page that was prefetched.
+ */
+export async function fetchOg(url: string): Promise<OgData & { finalUrl: string }> {
   const problem = sourceUrlProblem(url);
   if (problem) throw new Error(problem);
   const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "text/html" }, redirect: "follow", signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`The site answered ${res.status}.`);
   const bytes = await readCapped(res, HTML_MAX);
   if (!bytes) throw new Error("The page is too large to read.");
-  return parseOg(new TextDecoder().decode(bytes), res.url || url);
+  const finalUrl = cleanHttpsUrl(res.url) ?? url;
+  return { ...parseOg(new TextDecoder().decode(bytes), finalUrl), finalUrl };
 }
 
 /** Copy an og:image to our R2 bucket; returns the R2 URL, or the original URL when R2 is off or the copy fails. */

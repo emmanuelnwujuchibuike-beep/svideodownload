@@ -72,11 +72,13 @@ export async function POST(request: Request) {
     switch (input.action) {
       case "add": {
         if (links.length >= STUDIO_MAX_LINKS) return NextResponse.json({ error: `Up to ${STUDIO_MAX_LINKS} links.` }, { status: 400 });
-        const url = cleanHttpsUrl(withScheme(input.url));
-        if (!url) return NextResponse.json({ error: "Use an https:// link." }, { status: 400 });
-        if (links.some((l) => l.url === url)) return NextResponse.json({ error: "That link is already in the list." }, { status: 400 });
+        const typed = cleanHttpsUrl(withScheme(input.url));
+        if (!typed) return NextResponse.json({ error: "Use an https:// link." }, { status: 400 });
         const id = crypto.randomUUID().slice(0, 8);
-        const og = await fetchOg(url);
+        const og = await fetchOg(typed);
+        // stored where the site really lands, so the tap skips the redirect (fetchOg)
+        const url = og.finalUrl;
+        if (links.some((l) => l.url === url)) return NextResponse.json({ error: "That link is already in the list." }, { status: 400 });
         const image = await rehostImage(og.image, id);
         const host = new URL(url).hostname.replace(/^www\./, "");
         links.push({ id, url, title: og.title || host, description: og.description, image, siteName: og.siteName || host, enabled: true });

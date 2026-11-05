@@ -213,7 +213,8 @@ export function MobileNav({
     own glass Generate bar takes the bottom of the screen. Hidden the same way as on scroll: by transform, so
     the nav keeps publishing its height.
   */
-  const creationScreen = AI_CREATION_SCREEN.test(pathname);
+  // Reels too (owner, 2026-11-05): its bottom is the comment bar; exit is the close button or a back swipe
+  const creationScreen = AI_CREATION_SCREEN.test(pathname) || immersive;
 
   // Warm the primary destinations once so the FIRST tap opens instantly — dynamic
   // routes (Messages/Friends) otherwise fetch on first navigation, which felt like

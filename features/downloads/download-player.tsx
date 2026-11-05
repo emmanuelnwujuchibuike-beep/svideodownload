@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Check, ChevronLeft, Download, ExternalLink, Globe2, Heart, Link2, Loader2, MessageCircle, MoreVertical, Play, Share2, Trash2 } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, Download, ExternalLink, Gift, Globe2, Heart, Link2, Loader2, MessageCircle, MoreVertical, Play, Share2, Trash2 } from "lucide-react";
 import { allowWindowOpen } from "@/lib/monetization/popunder-guard";
 import { AnimatePresence, motion } from "framer-motion";
 import dynamic from "next/dynamic";
@@ -35,7 +35,8 @@ import { presignUpload, uploadWithPlan, type UploadPlan } from "@/lib/storage/cl
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { useSocialDownload } from "@/features/social/use-social-download";
-import { ViewerCommentBar } from "@/features/feed/viewer-comment-bar";
+import { BarButton, ViewerCommentBar } from "@/features/feed/viewer-comment-bar";
+import { PostGiftButton } from "@/features/gift/post-gift-button";
 import { GlassSheetShell } from "@/features/ui/glass-sheet-shell";
 import { loadPostComments } from "@/lib/social/comments-cache";
 import type { CommentNode } from "@/lib/social/engagement";
@@ -173,12 +174,17 @@ function useViewerAvatar(): string | null {
           viewerAvatarCache = { url: null };
           return;
         }
-        const meta = (user.user_metadata ?? {}) as { avatar_url?: unknown };
-        let found = typeof meta.avatar_url === "string" ? meta.avatar_url : null;
+        /*
+          🔴 THE FRENZ PROFILE PICTURE FIRST (owner, 2026-11-05: "the avatar at the comment is not the profile avatar, it is
+          the Gmail avatar"). user_metadata.avatar_url is whatever the sign-in provider (Google) set; the member's own
+          profile picture is profiles.avatar_url. The provider's only stands in when the member never set one.
+        */
+        const { data: profile } = await createClient().from("profiles").select("avatar_url").eq("id", user.id).maybeSingle();
+        const a = (profile as { avatar_url?: unknown } | null)?.avatar_url;
+        let found: string | null = typeof a === "string" && a ? a : null;
         if (!found) {
-          const { data: profile } = await createClient().from("profiles").select("avatar_url").eq("id", user.id).maybeSingle();
-          const a = (profile as { avatar_url?: unknown } | null)?.avatar_url;
-          found = typeof a === "string" && a ? a : null;
+          const meta = (user.user_metadata ?? {}) as { avatar_url?: unknown };
+          found = typeof meta.avatar_url === "string" && meta.avatar_url ? meta.avatar_url : null;
         }
         viewerAvatarCache = { url: found };
         if (alive) setUrl(found);
@@ -1429,6 +1435,20 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
           avatarUrl={viewerAvatar}
           canComment={postComments ? postComments.canComment : true}
           onOpen={openComments}
+          gift={
+            rec.post.publisher?.id ? (
+              <PostGiftButton
+                postId={rec.post.id}
+                author={{ userId: rec.post.publisher.id, name: rec.post.publisher.displayName || `@${rec.post.publisher.handle}`, avatarUrl: rec.post.publisher.avatarUrl }}
+                authorHandle={rec.post.publisher.handle}
+                render={(open) => (
+                  <BarButton label="Send a gift" onClick={open}>
+                    <Gift className="h-[18px] w-[18px]" aria-hidden />
+                  </BarButton>
+                )}
+              />
+            ) : undefined
+          }
         />
       ) : null}
       {rec.post ? (

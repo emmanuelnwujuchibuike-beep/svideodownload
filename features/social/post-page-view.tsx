@@ -186,7 +186,7 @@ export async function PostPageView({
     show in a viewer and keeps the page below.
   */
   if (post.media_kind === "image" || post.media_kind === "video") {
-    const publisher = { handle: post.publisher.handle, displayName: post.publisher.displayName, avatarUrl: post.publisher.avatarUrl };
+    const publisher = { id: post.publisher.id, handle: post.publisher.handle, displayName: post.publisher.displayName, avatarUrl: post.publisher.avatarUrl };
     const items = albumMedia.length > 1 ? albumMedia : post.media_url ? [{ url: post.media_url, kind: post.media_kind, thumbnailUrl: post.thumbnail_url }] : [];
     const records: DownloadRecord[] = items.map((m, i) => ({
       id: `post-${post.id}-${i}`,

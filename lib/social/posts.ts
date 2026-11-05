@@ -544,7 +544,7 @@ export interface PostCard {
    * Who posted it — set by the Explore feed (lib/social/feed.ts), read in the same profiles query that already runs
    * there. The History-style viewer shows this avatar on the left (owner, 2026-11-05).
    */
-  publisher?: { handle: string; displayName: string; avatarUrl: string | null };
+  publisher?: { id: string; handle: string; displayName: string; avatarUrl: string | null };
 }
 
 function toCard(p: PostRow): PostCard {

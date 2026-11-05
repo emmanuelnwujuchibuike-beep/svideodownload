@@ -225,7 +225,7 @@ async function loadFeed(
         createdAt: r.created_at,
         ...(() => {
           const p = profById.get(r.publisher_id);
-          return p?.handle ? { publisher: { handle: p.handle, displayName: p.display_name || `@${p.handle}`, avatarUrl: p.avatar_url ?? null } } : {};
+          return p?.handle ? { publisher: { id: p.id, handle: p.handle, displayName: p.display_name || `@${p.handle}`, avatarUrl: p.avatar_url ?? null } } : {};
         })(),
       });
       if (out.length >= limit) break;

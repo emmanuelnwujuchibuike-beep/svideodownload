@@ -38,6 +38,7 @@ export interface DiscoverVideo {
   mediaKind: string;
   viewsCount: number;
   publisher: {
+    id: string;
     handle: string;
     displayName: string;
     avatarUrl: string | null;
@@ -80,6 +81,7 @@ export async function getSearchDiscover(viewerId: string | null): Promise<Search
       mediaKind: item.mediaKind,
       viewsCount: item.viewsCount,
       publisher: {
+        id: item.publisher.id,
         handle: item.publisher.handle,
         displayName: item.publisher.displayName,
         avatarUrl: item.publisher.avatarUrl,

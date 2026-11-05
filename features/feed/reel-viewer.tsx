@@ -23,6 +23,7 @@ import {
   Users,
   VolumeX,
   X,
+  Gift,
 } from "lucide-react";
 import { VerifiedTick } from "@/components/badges/identity-badges";
 import dynamic from "next/dynamic";
@@ -76,6 +77,7 @@ import { SmartVideo } from "@/features/media/smart-video";
 import { useAdaptiveSource } from "@/features/media/use-adaptive-source";
 import { GlassSheetShell } from "@/features/ui/glass-sheet-shell";
 import { PostGiftButton } from "@/features/gift/post-gift-button";
+import { BarButton, ViewerCommentBar } from "@/features/feed/viewer-comment-bar";
 import { AnimatedCount } from "@/features/ui/animated-count";
 import { floatReaction } from "@/features/ui/reaction-float";
 /*
@@ -241,8 +243,14 @@ const LETTERBOX = "bg-black";
  * mobile-nav.tsx`: that scrim is painted at z-40 and this deck is z-30, so it
  * paints OVER anything here that shares its band. Move one, check the other.
  */
-const REEL_PROGRESS_BOTTOM = "!bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:!bottom-4";
-const REEL_CONTENT_BOTTOM = "bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-6";
+/*
+  🔴 THE BOTTOM IS THE COMMENT BAR, NOT THE NAV (owner, 2026-11-05: "make the bottom of the reels the comment … like the
+  explore videos and remove the bottom NAV, so videos don't go down past it and don't crop at all. Users can exit with
+  the exit button or back swipe"). The nav is hidden on Reels (mobile-nav.tsx), the picture ends above the 3.5 rem
+  comment bar, and the caption, rail and progress sit just above it.
+*/
+const REEL_PROGRESS_BOTTOM = "!bottom-[calc(3.85rem+env(safe-area-inset-bottom))] lg:!bottom-4";
+const REEL_CONTENT_BOTTOM = "bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-6";
 const REEL_CONTENT_PAD = "pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-8";
 
 function fmt(s: number): string {
@@ -866,7 +874,9 @@ function ReelCard({
   // the mobile bottom nav AND the scrubber above it — see REEL_CONTENT_BOTTOM for
   // the whole stack — and drop to the very bottom on large screens; in the modal
   // (no nav) they hug the bottom on every size, no empty gap.
-  const railBottom = variant === "page" ? REEL_CONTENT_BOTTOM : "bottom-6";
+  // every variant has the comment bar at the bottom now, so every variant clears it
+  const railBottom = REEL_CONTENT_BOTTOM;
+  void variant;
   const captionPad = variant === "page" ? REEL_CONTENT_PAD : "pb-6 lg:pb-8";
   const video = useRef<HTMLVideoElement | null>(null);
   /*
@@ -1077,7 +1087,7 @@ function ReelCard({
     no flicker, no navigation, nothing sent to the server that was never
     going to be accepted.
   */
-  const { handle: viewerHandle } = useEntitlements();
+  const { handle: viewerHandle, avatarUrl: viewerAvatarUrl } = useEntitlements();
   const [likes, setLikes] = useState(() => rememberedReaction(item.id)?.likes ?? item.likesCount);
   useEffect(() => {
     if (liked !== item.viewerLiked || saved !== item.viewerSaved) rememberReaction(item.id, { liked, saved, likes });
@@ -1990,7 +2000,7 @@ function ReelCard({
           `--frenz-safe-top` / `env(safe-area-inset-bottom)`. Only the picture
           goes under the notch and the home indicator, which is the ask.
         */
-        <div className={cn("absolute inset-x-0 bottom-0 top-[var(--frenz-safe-top)] lg:top-0 overflow-hidden", !tall && "flex items-center justify-center", LETTERBOX)}>
+        <div className={cn("absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+3.5rem)] top-[var(--frenz-safe-top)] lg:bottom-0 lg:top-0 overflow-hidden", !tall && "flex items-center justify-center", LETTERBOX)}>
           {/*
             🔴 NO BLURRED BACKDROP — the space the picture doesn't reach is plain black (owner, 2026-11-01: "The reels
             background where videos doesn't reach can use black Chrome instead of blur"). It was a full-screen image under
@@ -2185,6 +2195,42 @@ function ReelCard({
           pinned to a fixed `top-14` that knew nothing about the safe area, which
           is exactly why the tabs sat on top of it in the PWA. */}
 
+      {/*
+        🔴 THE STATUS-BAR STRIP CONTINUES THE PICTURE (owner, 2026-11-05: "the black Chrome at the top is too noticeable, it
+        should blend in like the video got there"). The reel's own cover, its top edge stretched up into the strip and
+        softly blurred, so the picture reads as running under the status bar while the video itself starts below it.
+        Cheap on purpose: a still image (never a second video), only on the reel being watched, only in that thin strip.
+      */}
+      {isActive && slidePoster ? (
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-[var(--frenz-safe-top)] overflow-hidden bg-black lg:hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element -- the reel's own cover, already loaded under the video */}
+          {/* the cover at the video frame's own size, its top edge on the strip's bottom, mirrored upward: the row touching the video IS the video's first row */}
+          <img src={slidePoster} alt="" className="absolute inset-x-0 top-full h-[calc(100dvh-var(--frenz-safe-top)-env(safe-area-inset-bottom)-3.5rem)] w-full origin-top -scale-y-100 object-cover object-top opacity-90 blur-[6px]" />
+        </div>
+      ) : null}
+
+      {isActive ? (
+        <div className="lg:hidden">
+          <ViewerCommentBar
+            count={item.commentsCount}
+            avatarUrl={viewerAvatarUrl}
+            onOpen={() => openComments()}
+            gift={
+              <PostGiftButton
+                postId={item.id}
+                author={{ userId: item.publisher.id, name: item.publisher.displayName || `@${item.publisher.handle}`, avatarUrl: item.publisher.avatarUrl ?? null }}
+                authorHandle={item.publisher.handle}
+                render={(open) => (
+                  <BarButton label="Send a gift" onClick={open}>
+                    <Gift className="h-[18px] w-[18px]" aria-hidden />
+                  </BarButton>
+                )}
+              />
+            }
+          />
+        </div>
+      ) : null}
+
       {/* Close — top-left, and Options (•••) — top-right. Both fade with the
           rest of the chrome (tap to bring back, or ~3s idle) instead of
           sitting permanently on screen — a clean, distraction-free view like
@@ -2251,7 +2297,7 @@ function ReelCard({
       <motion.div
         ref={mediaStage}
         className={cn(
-          "absolute inset-x-0 bottom-0 top-[var(--frenz-safe-top)] lg:top-0 flex items-center justify-center transition-opacity duration-200 ease-out",
+          "absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+3.5rem)] top-[var(--frenz-safe-top)] lg:bottom-0 lg:top-0 flex items-center justify-center transition-opacity duration-200 ease-out",
           slideFade ? "opacity-0" : "opacity-100",
         )}
         /*
@@ -3254,7 +3300,7 @@ function AlbumNeighbor({
   if (!asVideo && !poster) return null;
   return (
     <motion.div
-      className={cn("pointer-events-none absolute inset-x-0 bottom-0 top-[var(--frenz-safe-top)] lg:top-0 overflow-hidden", !tall && "flex items-center justify-center", LETTERBOX)}
+      className={cn("pointer-events-none absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+3.5rem)] top-[var(--frenz-safe-top)] lg:bottom-0 lg:top-0 overflow-hidden", !tall && "flex items-center justify-center", LETTERBOX)}
       style={{ x }}
       aria-hidden
     >

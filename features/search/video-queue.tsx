@@ -28,7 +28,7 @@ export interface QueueVideo {
   mediaKind: string;
   thumbnailUrl: string | null;
   mediaUrl: string | null;
-  publisher?: { handle: string; displayName: string; avatarUrl: string | null } | null;
+  publisher?: { id?: string; handle: string; displayName: string; avatarUrl: string | null } | null;
   commentsCount?: number;
 }
 

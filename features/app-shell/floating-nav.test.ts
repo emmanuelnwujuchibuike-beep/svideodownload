@@ -165,9 +165,13 @@ describe("the floating glass bottom nav", () => {
     expect(reservesNavClearance("frenz-ui mx-auto pb-[calc(var(--frenz-nav-clearance,5rem)+1.5rem)] lg:pb-10")).toBe(true);
   });
 
-  it("the reel scrubber still sits above the pill (they are a pair)", () => {
-    // nav top = 4.25rem + max(0.5rem, inset - 0.75rem) <= 4.75rem + inset (equal with no inset)
-    expect(code("features/feed/reel-viewer.tsx")).toContain('"!bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:!bottom-4"');
+  it("on Reels the nav steps aside and the scrubber sits above the COMMENT BAR (owner, 2026-11-05)", () => {
+    const reel = code("features/feed/reel-viewer.tsx");
+    // the comment bar is 3.5 rem + the inset; the scrubber sits just above it, the picture ends at it
+    expect(reel).toContain('"!bottom-[calc(3.85rem+env(safe-area-inset-bottom))] lg:!bottom-4"');
+    expect(reel).toContain("bottom-[calc(env(safe-area-inset-bottom)+3.5rem)] top-[var(--frenz-safe-top)] lg:bottom-0 lg:top-0");
+    expect(reel).toContain("<ViewerCommentBar");
+    expect(code("features/app-shell/mobile-nav.tsx")).toContain("const creationScreen = AI_CREATION_SCREEN.test(pathname) || immersive;");
     expect(css).toMatch(/--frenz-nav-height: 4\.25rem;/);
   });
 });

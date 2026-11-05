@@ -247,7 +247,7 @@ export interface DownloadRecord {
    * the member's own download. It streams from its file, its left avatar is the poster, and its actions are the post's
    * (share, the watermarked save) instead of a download's (favourite, remove, publish).
    */
-  post?: { id: string; publisher: { handle: string; displayName: string; avatarUrl: string | null } | null; commentsCount?: number } | null;
+  post?: { id: string; publisher: { id?: string; handle: string; displayName: string; avatarUrl: string | null } | null; commentsCount?: number } | null;
 }
 
 export interface ApiError {

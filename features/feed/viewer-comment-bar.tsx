@@ -52,7 +52,13 @@ export function ViewerCommentBar({
   onOpen,
   canComment = true,
   className,
+  gift,
 }: {
+  /**
+   * The gift control, drawn in the emoji button's place (owner, 2026-11-05: "add the gifting button at the comment,
+   * replacing the Emoji button — the comment placeholder already opens the comment sheet"). Absent → the emoji stays.
+   */
+  gift?: React.ReactNode;
   /** Shown beside the label so the bar says how busy the conversation is. */
   count: number;
   /** The VIEWER's avatar — "you are the one who would be typing". Null when signed out. */
@@ -112,9 +118,11 @@ export function ViewerCommentBar({
 
         {/* The tools, in the resting state. Each opens the composer on its own
             tool rather than doing the work here — see the note above. */}
-        <BarButton label="Stickers" onClick={() => onOpen("sticker")} disabled={!canComment}>
-          <Smile className="h-[18px] w-[18px]" aria-hidden />
-        </BarButton>
+        {gift ?? (
+          <BarButton label="Stickers" onClick={() => onOpen("sticker")} disabled={!canComment}>
+            <Smile className="h-[18px] w-[18px]" aria-hidden />
+          </BarButton>
+        )}
         <BarButton label="Voice comment" onClick={() => onOpen("voice")} disabled={!canComment}>
           <Mic className="h-[18px] w-[18px]" aria-hidden />
         </BarButton>
@@ -126,7 +134,7 @@ export function ViewerCommentBar({
   );
 }
 
-function BarButton({
+export function BarButton({
   children,
   label,
   onClick,

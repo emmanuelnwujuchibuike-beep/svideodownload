@@ -33,14 +33,21 @@ async function run(request: Request) {
   if (!(await cronAuthorized(request))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  const streaks = await runStreakReminders();
+  /*
+    🔴 EVERY STEP IS BOUNDED (owner, 2026-11-05: "I got a cron streak failing earlier today" — the morning Supabase was
+    slow after the restore). The streak and held-summary steps had no cap, and the chat/campaign step could take
+    another 35 s, inside a 60 s function: a slow database pushed the run past 60 s (killed, 504) or one throw failed it
+    (500). Now: streaks 18 s, held summaries 5 s, chat/campaigns 30 s — 53 s at most — and a step that fails reports
+    itself in the body. A failed STREAK step still answers 503, so a real problem still alerts.
+  */
+  const streaks = await withCap(runStreakReminders().catch(() => ({ error: "streak run failed" })), STREAK_CAP_MS, "streak run timed out");
   /*
     Feature 20 "deliver later": the held-push summary rides on this SAME hourly
     invocation rather than a cron of its own — zero added function invocations
     (hard law: nothing may cost money while nobody is looking). Isolated: a
     failure here never changes the streak result.
   */
-  const held = await runHeldSummaries().catch(() => null);
+  const held = await withCap(runHeldSummaries().catch(() => null), HELD_CAP_MS, "held summaries timed out");
   /*
     2026-11-03 (Smart Notification Engine, Phase 2): the 48-hour unread chat reminder rides this same hourly
     invocation — no new schedule. It does nothing at all unless an admin has made its campaign row 'active'
@@ -56,13 +63,17 @@ async function run(request: Request) {
     withCap(runChatReminders({ budgetMs: CHAT_REMINDER_BUDGET_MS }).catch(() => ({ error: "chat reminder run failed" })), CHAT_REMINDER_CAP_MS, "chat reminder run timed out"),
     withCap(runCampaigns({ budgetMs: CHAT_REMINDER_BUDGET_MS }).catch(() => ({ error: "campaign run failed" })), CHAT_REMINDER_CAP_MS, "campaign run timed out"),
   ]);
-  return NextResponse.json({ ...streaks, heldSummaries: held, chatReminders, campaigns });
+  const streakFailed = !!streaks && typeof streaks === "object" && "error" in streaks;
+  return NextResponse.json({ ...streaks, heldSummaries: held, chatReminders, campaigns }, { status: streakFailed ? 503 : 200 });
 }
 
 /** The reminder stops starting new conversations after this … */
 const CHAT_REMINDER_BUDGET_MS = 20_000;
 /** … and the route stops waiting for it after this, well inside the route's 60 s (vercel.json). */
-const CHAT_REMINDER_CAP_MS = 35_000;
+const CHAT_REMINDER_CAP_MS = 30_000;
+/** the streak pass and the held summaries — 18 + 5 + 30 = 53 s, inside the route's 60 s */
+const STREAK_CAP_MS = 18_000;
+const HELD_CAP_MS = 5_000;
 
 async function withCap<T>(work: Promise<T>, ms: number, label: string): Promise<T | { error: string }> {
   let timer: ReturnType<typeof setTimeout> | undefined;

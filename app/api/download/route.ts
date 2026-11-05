@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
 import { checkDownloadQuota, isInternalWorkerCall } from "@/lib/api/download-quota";
 import { browserCorsHeaders, isBrowserDirectCall, readTextJson, trustedClientIp, userIdFromAccessToken } from "@/lib/downloads/browser-direct";
@@ -100,7 +100,12 @@ async function processDownload(
     proxying to the worker, which Vercel already logged; `downloadId` = the client's stable id, so a retry or a
     fallback of the same download is not logged again (lib/downloads/record-once.ts).
   */
-  recordAs: { internal: boolean; downloadId: string | null } = { internal: false, downloadId: null },
+  /*
+    `member`: a signed-in member is downloading (owner, 2026-11-05: the live activity's downloads were wrong). Their
+    history sync writes the download WITH their account (features/history/sync.ts), so the row written here — always
+    without a user — was a second copy: every member download counted twice and showed as "Anonymous". Guests only now.
+  */
+  recordAs: { internal: boolean; downloadId: string | null; member?: boolean } = { internal: false, downloadId: null },
 ): Promise<Response> {
   const { success, reset } = await downloadLimiter.limit(clientIp);
   if (!success) {
@@ -111,11 +116,13 @@ async function processDownload(
   }
 
   // Record the download for admin stats (best-effort, fire-and-forget) — once per download, not once per attempt.
-  if (!recordAs.internal) {
+  if (!recordAs.internal && !recordAs.member) {
     const key = downloadRecordKey(recordAs.downloadId, data);
-    void (async () => {
-      if (!key || (await firstSighting(key, RECORD_ONCE_TTL_SECONDS))) recordDownloadEvent(data.url, data.kind, data.title);
-    })();
+    // after(): the platform keeps the function alive until the row is written — a bare void promise can be frozen with
+    // the response (the same loss the view counter had, 2026-11-05)
+    after(async () => {
+      if (!key || (await firstSighting(key, RECORD_ONCE_TTL_SECONDS))) await recordDownloadEvent(data.url, data.kind, data.title);
+    });
   }
 
   // Frontend role: forward the heavy work to the worker (which has yt-dlp/ffmpeg).
@@ -193,7 +200,7 @@ async function browserDirectDownload(request: Request): Promise<Response> {
     for (const [k, v] of Object.entries(cors)) denied.headers.set(k, v);
     return denied;
   }
-  return processDownload(data, clientIp, body.hevc === true, false, maxBytes, cors, { internal: false, downloadId: idParam(body.t) });
+  return processDownload(data, clientIp, body.hevc === true, false, maxBytes, cors, { internal: false, downloadId: idParam(body.t), member: !!userId });
 }
 
 /** Only a non-simple request would preflight; answered anyway, cheaply. */
@@ -226,6 +233,7 @@ export async function POST(request: Request) {
   return processDownload(parsed.data, clientIp, new URL(request.url).searchParams.get("hevc") === "1", false, maxBytes, {}, {
     internal: isInternalWorkerCall(request),
     downloadId: null,
+    member: hasMemberCookie(request),
   });
 }
 
@@ -318,5 +326,11 @@ export async function GET(request: Request) {
   return processDownload(data, clientIp, sp.get("hevc") === "1", wantsDirect, maxBytes, {}, {
     internal: isInternalWorkerCall(request),
     downloadId,
+    member: hasMemberCookie(request),
   });
+}
+
+/** A signed-in member's request (their session cookie) — their history sync records the download with their account. */
+function hasMemberCookie(request: Request): boolean {
+  return (request.headers.get("cookie") ?? "").includes("-auth-token");
 }

@@ -21,11 +21,11 @@ const hasSupabase =
 // from the dashboard without a redeploy — see lib/analytics/download-alert-settings.ts.
 // `ALERT_DOWNLOAD_EVERY` remains the default when nothing has been saved.
 
-export function recordDownloadEvent(
+export async function recordDownloadEvent(
   url: string,
   kind: MediaKind,
   title?: string,
-): void {
+): Promise<void> {
   const platform = detectPlatform(url);
   // Publish the domain event (in-process, fire-and-forget) so any consumer —
   // observability metering today, more later — reacts without this code knowing.
@@ -33,7 +33,7 @@ export function recordDownloadEvent(
 
   if (!hasSupabase) return;
 
-  void (async () => {
+  await (async () => {
     try {
       const supabase = createAdminClient();
       await supabase.from("downloads").insert({

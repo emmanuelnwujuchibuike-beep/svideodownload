@@ -24,8 +24,11 @@ describe("one download, one anonymous row (owner, 2026-10-31)", () => {
   // Teeth: the route must gate the write on the key and skip Vercel→worker proxied calls.
   it("the download route records through firstSighting and never for an internal worker call", () => {
     const src = readFileSync("app/api/download/route.ts", "utf8");
-    expect(src).toMatch(/if \(!recordAs\.internal\) \{/);
-    expect(src).toMatch(/!key \|\| \(await firstSighting\(key, RECORD_ONCE_TTL_SECONDS\)\)\) recordDownloadEvent\(/);
+    // 2026-11-05: guests only (a member's history sync writes their own row), inside after() so it is never frozen
+    expect(src).toContain("if (!recordAs.internal && !recordAs.member) {");
+    expect(src).toContain("if (!key || (await firstSighting(key, RECORD_ONCE_TTL_SECONDS))) await recordDownloadEvent(");
+    expect(src).toContain("after(async () => {");
+    expect(src).toContain("member: hasMemberCookie(request),");
     expect(src.match(/internal: isInternalWorkerCall\(request\)/g)?.length).toBe(2);
     expect(src).toMatch(/downloadId: idParam\(body\.t\)/);
     // the old unconditional write must be gone

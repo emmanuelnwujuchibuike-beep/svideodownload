@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { UnavailableScreen } from "@/features/social/unavailable-screen";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 
 import { MembershipPage } from "@/features/members/membership-page";
 import { creatorPage } from "@/lib/creator/membership/server";
@@ -28,7 +28,7 @@ export default async function MembershipRoute({ params }: { params: Promise<{ ha
     viewer = null;
   }
   const data = await creatorPage(handle, viewer);
-  if (!data) notFound();
+  if (!data) return <UnavailableScreen kind="unavailable" />;
   return (
     <div className="ex-ground w-full flex-1">
       <main className="mx-auto w-full max-w-2xl flex-1 px-3 pb-16 pt-4 sm:px-4">

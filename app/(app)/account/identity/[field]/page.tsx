@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { UnavailableScreen } from "@/features/social/unavailable-screen";
+import { redirect } from "next/navigation";
 
 import { SettingsPage } from "@/features/account/settings-page";
 import { getIdentityField } from "@/features/social/identity-fields";
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ field: st
 export default async function IdentityFieldPage({ params }: { params: Promise<{ field: string }> }) {
   const { field } = await params;
   const spec = getIdentityField(field);
-  if (!spec) notFound();
+  if (!spec) return <UnavailableScreen kind="page" />;
 
   const supabase = await createClient();
   const {

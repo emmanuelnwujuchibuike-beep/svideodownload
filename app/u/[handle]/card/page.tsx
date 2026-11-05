@@ -1,8 +1,8 @@
 import { ArrowLeft, Building2, Clock, Contact, Globe, Mail, MapPin, Phone } from "lucide-react";
+import { UnavailableScreen } from "@/features/social/unavailable-screen";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 
 import { IdentityBadges } from "@/components/badges/identity-badges";
 import { CardShareActions } from "@/features/profile/card-share-actions";
@@ -61,7 +61,7 @@ export default async function ProfileCardPage({ params }: { params: Promise<{ ha
   }
 
   const profile = await getPublicProfile(handle, viewer);
-  if (!profile || profile.restricted) notFound();
+  if (!profile || profile.restricted) return <UnavailableScreen kind="unavailable" />;
 
   const [details, plan] = await Promise.all([getProfileDetails(profile.id), getUserPlan(profile.id)]);
   const url = `${SITE_URL}${profilePath(profile.handle)}`;

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { UnavailableScreen } from "@/features/social/unavailable-screen";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 
 import { PublicNetworkPage } from "@/features/network/public-network";
 import { publicNetwork } from "@/lib/social/professional/server";
@@ -33,7 +33,7 @@ export default async function PublicNetworkRoute({ params }: { params: Promise<{
     viewer = null;
   }
   const data = await publicNetwork(handle, viewer);
-  if (!data) notFound();
+  if (!data) return <UnavailableScreen kind="unavailable" />;
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-3 pb-16 pt-4 sm:px-4">
       {data === "restricted" ? (

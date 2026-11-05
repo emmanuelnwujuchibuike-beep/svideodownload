@@ -1,7 +1,8 @@
 import { ArrowLeft } from "lucide-react";
+import { UnavailableScreen } from "@/features/social/unavailable-screen";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
 import { AppContent } from "@/features/app-shell/app-content";
 import { PrintButton } from "@/features/sub/print-button";
@@ -31,7 +32,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   } = await supabase.auth.getUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(`/account/subscriptions/receipt/${id}`)}`);
   const tx = await myReceipt(user.id, id);
-  if (!tx) notFound();
+  if (!tx) return <UnavailableScreen kind="page" />;
 
   const rows: [string, string][] = [
     ["Creator", tx.creator ? `${tx.creator.displayName} (@${tx.creator.handle})` : "A creator"],

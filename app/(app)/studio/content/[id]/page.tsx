@@ -1,7 +1,8 @@
 import { Activity, Compass, Hash, Music, TrendingUp } from "lucide-react";
+import { UnavailableScreen } from "@/features/social/unavailable-screen";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
 import { CollaboratorPanel } from "@/features/studio/collaborator-panel";
 import { RetentionChart } from "@/features/studio/retention-chart";
@@ -39,7 +40,7 @@ const SOURCE_LABEL: Record<string, string> = {
  */
 export default async function PostInsightsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!UUID.test(id)) notFound();
+  if (!UUID.test(id)) return <UnavailableScreen kind="post" />;
 
   const supabase = await createClient();
   const {
@@ -48,7 +49,7 @@ export default async function PostInsightsPage({ params }: { params: Promise<{ i
   if (!user) redirect(`/login?next=/studio/content/${id}`);
 
   const insights = await getPostInsights(id, user.id);
-  if (!insights) notFound();
+  if (!insights) return <UnavailableScreen kind="post" />;
 
   const { post, retention, trafficSources, reach, tagPerformance, sound, rankByViews, totalPosts } = insights;
   const reachTotal = reach.discovery + reach.followed + reach.other;

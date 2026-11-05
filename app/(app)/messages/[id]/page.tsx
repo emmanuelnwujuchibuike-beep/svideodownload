@@ -1,7 +1,8 @@
 import { RefreshCw } from "lucide-react";
+import { UnavailableScreen } from "@/features/social/unavailable-screen";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
 import { ConversationRoom } from "@/features/social/conversation-room";
 import { ThreadAppearanceProvider } from "@/features/social/thread-appearance-context";
@@ -57,7 +58,7 @@ export default async function ConversationPage({
   const { id } = await params;
   const { from } = await searchParams;
   const enteredCold = from === "new";
-  if (!UUID.test(id)) notFound();
+  if (!UUID.test(id)) return <UnavailableScreen kind="chat" />;
 
   const supabase = await createClient();
   // Time-boxed auth (docs/STARTUP_AUDIT.md): the data query below was
@@ -127,7 +128,7 @@ export default async function ConversationPage({
       </div>
     );
   }
-  if (!convo) notFound();
+  if (!convo) return <UnavailableScreen kind="chat" />;
   // Secret Chats are ciphertext-only and only ever decrypted by the dedicated
   // /messages/secret/[id] room (SecretChatRoom) — this plaintext-assuming
   // route has no decryption path, so a bookmarked/deep-linked/pushed link

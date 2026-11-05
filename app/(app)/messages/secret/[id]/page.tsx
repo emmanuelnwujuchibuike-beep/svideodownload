@@ -1,6 +1,7 @@
 import { Lock } from "lucide-react";
+import { UnavailableScreen } from "@/features/social/unavailable-screen";
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
 import { SecretChatRoom } from "@/features/social/secret-chat-room";
 import { isPinLocked } from "@/lib/security/pin-gate";
@@ -18,7 +19,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function SecretChatThreadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!UUID.test(id)) notFound();
+  if (!UUID.test(id)) return <UnavailableScreen kind="chat" />;
 
   const supabase = await createClient();
   const auth = await getUserBounded(supabase);
@@ -40,7 +41,7 @@ export default async function SecretChatThreadPage({ params }: { params: Promise
   }
 
   const convo = await getConversation(id, auth.user.id);
-  if (!convo || convo.type !== "secret" || !convo.other) notFound();
+  if (!convo || convo.type !== "secret" || !convo.other) return <UnavailableScreen kind="chat" />;
 
   return (
     <SecretChatRoom

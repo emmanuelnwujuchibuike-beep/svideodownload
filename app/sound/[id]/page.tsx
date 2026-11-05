@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { UnavailableScreen } from "@/features/social/unavailable-screen";
 import nextDynamic from "next/dynamic";
-import { notFound } from "next/navigation";
 
 import { SiteHeader } from "@/components/layout/site-header";
 import { SoundHero } from "@/features/social/sound-hero";
@@ -54,15 +54,15 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function SoundPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!UUID.test(id)) notFound();
+  if (!UUID.test(id)) return <UnavailableScreen kind="sound" />;
 
   const me = await viewerId();
   const sound = await getSound(id, me);
-  if (!sound) notFound();
+  if (!sound) return <UnavailableScreen kind="sound" />;
   // A private sound (still processing, or a creator who unpublished it) is
   // visible only to its own creator — everyone else gets the same 404 a
   // missing id would produce, never a "this is private" tell.
-  if (!sound.isPublic && sound.createdBy !== me) notFound();
+  if (!sound.isPublic && sound.createdBy !== me) return <UnavailableScreen kind="sound" />;
 
   const [related, verified] = await Promise.all([listPostsForSound(sound.id, 24), isCreatorVerified(sound.createdBy).catch(() => false)]);
 

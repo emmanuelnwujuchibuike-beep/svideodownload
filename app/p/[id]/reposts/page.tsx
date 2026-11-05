@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { UnavailableScreen } from "@/features/social/unavailable-screen";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 
 import { SiteHeader } from "@/components/layout/site-header";
 import { RepostPageClient } from "@/features/social/repost/repost-page-client";
@@ -44,7 +44,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function RepostsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!UUID.test(id)) notFound();
+  if (!UUID.test(id)) return <UnavailableScreen kind="post" />;
 
   let viewerId: string | null = null;
   try {
@@ -58,7 +58,7 @@ export default async function RepostsPage({ params }: { params: Promise<{ id: st
   }
 
   const post = await getPost(id, viewerId);
-  if (!post) notFound();
+  if (!post) return <UnavailableScreen kind="post" />;
 
   const viewer = await repostViewer(viewerId);
   const history = await repostHistory(id, viewer, { limit: 200 });

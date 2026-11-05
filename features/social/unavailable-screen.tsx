@@ -8,7 +8,7 @@ import Link from "next/link";
  *
  * A server component: plain HTML, nothing to load. Inside the safe area, with the app's own white page.
  */
-export type UnavailableKind = "blocked" | "unavailable" | "missing" | "post";
+export type UnavailableKind = "blocked" | "unavailable" | "missing" | "post" | "chat" | "sound" | "page";
 
 const COPY: Record<UnavailableKind, { title: string; body: string }> = {
   blocked: {
@@ -26,6 +26,18 @@ const COPY: Record<UnavailableKind, { title: string; body: string }> = {
   post: {
     title: "This post isn't available",
     body: "It may have been removed, or its owner limited who can see it.",
+  },
+  chat: {
+    title: "This chat isn't available",
+    body: "It may have been deleted, or you're no longer part of it.",
+  },
+  sound: {
+    title: "This sound isn't available",
+    body: "It may have been removed, or its owner made it private.",
+  },
+  page: {
+    title: "This isn't available",
+    body: "It may have been removed, or you don't have access to it.",
   },
 };
 

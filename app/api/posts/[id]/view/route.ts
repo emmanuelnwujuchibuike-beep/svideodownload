@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
 import { clientId, trackLimiter } from "@/lib/rate-limit";
 import { recordPostView } from "@/lib/social/posts";
@@ -38,7 +38,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const ipHash = createHash("sha256")
     .update(((request.headers.get("x-forwarded-for") ?? "").split(",")[0] || "anon").trim())
     .digest("hex");
-  void recordPostView(id, viewerId, ipHash, "feed", viewGeo(request.headers));
+  // after(): the response goes at once, and the platform keeps the function alive until the view is written — a bare
+  // `void` promise may be frozen with the function the moment the response is sent (2026-11-05)
+  const geo = viewGeo(request.headers);
+  after(() => recordPostView(id, viewerId, ipHash, "feed", geo));
 
   return NextResponse.json({ ok: true });
 }

@@ -7,7 +7,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from "react";
 
-import { suspendPlayback } from "@/lib/media/video-coordinator";
+import { recordView, suspendPlayback } from "@/lib/media/video-coordinator";
 
 import { cancelUploadAhead, getUploadAhead, releaseUploadAhead, startUploadAhead } from "@/features/create/upload-ahead";
 import { getMedia, mediaKey, saveMedia } from "@/features/downloads/local-media";
@@ -1362,7 +1362,8 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
               setFillFrame(v.videoHeight > v.videoWidth);
             }}
             onEnded={() => playerClipEnded()}
-            onPlay={() => { setPaused(false); hideControls(); }}
+            // a post from Explore / Discover counts its view like Reels did (deduped per session — video-coordinator.ts)
+            onPlay={() => { setPaused(false); hideControls(); if (rec.post) recordView(rec.post.id); }}
             onPause={() => { setPaused(true); revealControls(); }}
             onTimeUpdate={(e) => {
               const v = e.currentTarget;

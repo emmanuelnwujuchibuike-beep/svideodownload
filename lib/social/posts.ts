@@ -875,15 +875,22 @@ export async function recordPostView(
   if (!hasSupabase) return;
   try {
     const db = createAdminClient();
+    const base = { post_id: postId, viewer_id: viewerId, ip_hash: viewerId ? "" : ipHash, source: source ?? null };
     // Unique index makes a repeat view a no-op (the trigger only bumps on insert).
-    await db.from("post_views").insert({
-      post_id: postId,
-      viewer_id: viewerId,
-      ip_hash: viewerId ? "" : ipHash,
-      source: source ?? null,
+    const { error } = await db.from("post_views").insert({
+      ...base,
       ...(geo?.country ? { country: geo.country } : {}),
       ...(geo?.city ? { city: geo.city } : {}),
     });
+    /*
+      🔴 2026-11-05 (owner: "views counts of some videos are still 0 even if they have been viewed too many times"). The
+      geo columns (0297) were never applied to the live table, so EVERY insert carrying a country failed with 42703 —
+      and every request on Vercel carries one. 9 views were recorded site-wide from 11-01 to 11-05. A missing column is
+      now retried without the geo: the view counts either way, the place is only added once the columns exist.
+    */
+    if (error && (error as { code?: string }).code === "42703" && (geo?.country || geo?.city)) {
+      await db.from("post_views").insert(base);
+    }
   } catch {
     /* duplicate view or transient error — ignore */
   }

@@ -12,6 +12,7 @@ import { VerifiedTick } from "@/components/badges/identity-badges";
 import nextDynamic from "next/dynamic";
 import Link from "next/link";
 import { headers } from "next/headers";
+import { after } from "next/server";
 
 import { DiamondCrownBadge } from "@/components/badges/diamond-crown-badge";
 import { jsonLd } from "@/lib/seo/json-ld";
@@ -81,7 +82,8 @@ export async function PostPageView({
     const ipHash = createHash("sha256")
       .update(((h.get("x-forwarded-for") ?? "").split(",")[0] || "anon").trim())
       .digest("hex");
-    void recordPostView(post.id, me, ipHash, "post_page", viewGeo(h));
+    const geo = viewGeo(h);
+    after(() => recordPostView(post.id, me, ipHash, "post_page", geo));
   }
 
   const albumMedia = await getPostMediaItems(post.id);

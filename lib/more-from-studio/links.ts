@@ -38,7 +38,9 @@ export async function getStudioLinks(): Promise<StudioLinksSettings> {
     or regenerated, and one slow Supabase answer at that moment baked a page with no button for a whole day (it happened
     on the 11-05 deploy: the landing had the button, /downloads did not).
   */
-  for (let attempt = 0; attempt < 2; attempt++) {
+  // up to 4 tries (a build renders hundreds of pages at once, and a failed read bakes a page with no button)
+  const WAITS = [400, 1200, 2500];
+  for (let attempt = 0; attempt <= WAITS.length; attempt++) {
     try {
       const { data, error } = await createAdminClient().from("settings").select("value").eq("key", STUDIO_LINKS_KEY).maybeSingle();
       if (error) throw error;
@@ -46,9 +48,12 @@ export async function getStudioLinks(): Promise<StudioLinksSettings> {
       cache = { at: Date.now(), value };
       return value;
     } catch {
-      if (attempt === 0) await new Promise((r) => setTimeout(r, 400));
+      const wait = WAITS[attempt];
+      if (wait !== undefined) await new Promise((r) => setTimeout(r, wait));
     }
   }
+  // visible in the CI build log: this page was generated without the Studio links
+  console.warn("[studio-links] read failed after retries — rendering without the More from Frenz Studio button");
   return DEFAULT_STUDIO_LINKS; // fail open, and don't cache a failure
 }
 

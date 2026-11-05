@@ -175,7 +175,11 @@ export function ThreadHeader({
         // opened"). The container's re-anchoring to the visual viewport is
         // handled in ThreadAppearanceProvider — see useKeyboardViewportPin.
         // the design's header (design/Chat.dc.html, 2026-10-18): back, avatar, name + seal, presence, then the options circle
-        "frenz-ui frenz-thread-header relative z-10 flex shrink-0 items-center gap-1.5 border-b py-2 pl-1 pr-2 pt-[calc(0.5rem+var(--frenz-safe-top))] lg:pt-2",
+        // 🔴 pb-2, NEVER py-2 (2026-11-05, measured on the owner's phone: padding-top 8px, env inset 59). `.py-2` is in
+        // TWO of the page's stylesheets; when the later one loads, its padding-top beats this pt-[…safe-top] (same
+        // specificity, later wins) and the header slides under the clock — only after certain pages, so it came and went.
+        // With no py-* here, the safe-area padding is the only top padding there is.
+        "frenz-ui frenz-thread-header relative z-10 flex shrink-0 items-center gap-1.5 border-b pb-2 pl-1 pr-2 pt-[calc(0.5rem+var(--frenz-safe-top))] lg:pt-2",
         /*
           🔴 BLUR IS NOW THE DEFAULT, NOT JUST THE WALLPAPER CASE (owner,
           2026-08-16, with a reference screenshot: "make the top nav be like

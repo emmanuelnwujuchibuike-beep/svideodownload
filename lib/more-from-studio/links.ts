@@ -33,15 +33,23 @@ let cache: { at: number; value: StudioLinksSettings } | null = null;
 export async function getStudioLinks(): Promise<StudioLinksSettings> {
   if (cache && Date.now() - cache.at < 60_000) return cache.value;
   if (!hasSupabase) return DEFAULT_STUDIO_LINKS;
-  try {
-    const { data, error } = await createAdminClient().from("settings").select("value").eq("key", STUDIO_LINKS_KEY).maybeSingle();
-    if (error) return DEFAULT_STUDIO_LINKS; // fail open, and don't cache a failure
-    const value = normalizeStudioLinks(data?.value);
-    cache = { at: Date.now(), value };
-    return value;
-  } catch {
-    return DEFAULT_STUDIO_LINKS;
+  /*
+    One retry before failing open (2026-11-05): /downloads and the landing are STATIC — this runs when the page is built
+    or regenerated, and one slow Supabase answer at that moment baked a page with no button for a whole day (it happened
+    on the 11-05 deploy: the landing had the button, /downloads did not).
+  */
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const { data, error } = await createAdminClient().from("settings").select("value").eq("key", STUDIO_LINKS_KEY).maybeSingle();
+      if (error) throw error;
+      const value = normalizeStudioLinks(data?.value);
+      cache = { at: Date.now(), value };
+      return value;
+    } catch {
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 400));
+    }
   }
+  return DEFAULT_STUDIO_LINKS; // fail open, and don't cache a failure
 }
 
 export async function setStudioLinks(next: StudioLinksSettings): Promise<StudioLinksSettings> {

@@ -13,6 +13,8 @@ import { CriticalStyles } from "@/features/perf/critical-styles";
 import { LateStylesheet } from "@/features/perf/late-stylesheet";
 import { CRITICAL_CSS as DOWNLOADS_CSS } from "@/lib/perf/critical/downloads";
 import { ServiceNotice } from "@/features/downloads/service-notice";
+import { StudioMore } from "@/features/more-from-studio/studio-more";
+import { getStudioLinks, visibleStudioLinks } from "@/lib/more-from-studio/links";
 import { getLandingSettings } from "@/lib/landing/settings";
 
 export const dynamic = "force-dynamic";
@@ -139,7 +141,7 @@ async function DownloadsData() {
     wallpaper library (streamed since 2026-10-09 for the Wallpapers card's rotating photos) and the Frenz AI promotion
     are gone with what they fed: the Wallpapers card is static and Frenz AI is a plain glass row.
   */
-  const [profile, platformStatus, multiLink, landing] = await Promise.all([
+  const [profile, platformStatus, multiLink, landing, studio] = await Promise.all([
     getHomeProfile(user.id),
     // the supported-platforms strip lives inside a client component, so its status arrives as a prop from here
     getPlatformStatus(),
@@ -147,6 +149,8 @@ async function DownloadsData() {
     getMultiLinkSettings(),
     // the service-status warning switch (cached)
     getLandingSettings(),
+    // "More from Frenz Studio" links (cached; empty ⇒ no button)
+    getStudioLinks(),
   ]);
   if (!profile?.handle) redirect("/welcome");
 
@@ -162,6 +166,7 @@ async function DownloadsData() {
        skeleton rather than waiting for this data. */
     <DownloadsPage
       notice={landing.serviceNoticeEnabled ? <ServiceNotice /> : null}
+      studio={<StudioMore links={visibleStudioLinks(studio)} />}
       platformStatus={platformStatus}
       multiLink={publicMultiLinkConfig(multiLink)}
     />

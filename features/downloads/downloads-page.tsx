@@ -33,7 +33,10 @@ export function DownloadsPage({
   platformStatus,
   multiLink,
   notice = null,
+  studio = null,
 }: {
+  /** "More from Frenz Studio" — a server-rendered button + native popover (features/more-from-studio/studio-more.tsx), no client JS. */
+  studio?: React.ReactNode;
   /** The service-status warning, drawn right above the paste box (features/downloads/service-notice.tsx). */
   notice?: React.ReactNode;
   platformStatus?: PlatformStatusMap;
@@ -49,6 +52,7 @@ export function DownloadsPage({
       <Card as="section" raised id="download" aria-label="Download a link" className="mt-5 scroll-mt-20 rounded-[26px] p-3.5">
         <DownloadBox surface="frenz" platformStatus={platformStatus} multiLink={multiLink} />
       </Card>
+      {studio ? <div className="mt-3">{studio}</div> : null}
 
       {/* Frenz AI + Wallpapers, between the paste card and Batch download (owner, 2026-11-01) — static glass, no server read */}
       <ToolRows className="mt-3" />

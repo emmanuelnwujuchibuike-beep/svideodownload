@@ -3,6 +3,8 @@ import { ServiceNotice } from "@/features/downloads/service-notice";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { getMultiLinkSettings, publicMultiLinkConfig } from "@/lib/downloads/multi-link";
 import { getPlatformStatus } from "@/lib/platform-status-store";
+import { StudioMore } from "@/features/more-from-studio/studio-more";
+import { getStudioLinks, visibleStudioLinks } from "@/lib/more-from-studio/links";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -43,18 +45,21 @@ export async function Hero() {
     weight" — the Wallpapers card is static, and Frenz AI is a plain glass row between the paste card and Batch
     download, features/downloads/frenz-ai-row.tsx).
   */
-  const [platformStatus, multiLink, landing] = await Promise.all([
+  const [platformStatus, multiLink, landing, studio] = await Promise.all([
     getPlatformStatus(),
     // a cached settings read, so it adds no measurable time to the hero
     getMultiLinkSettings(),
     // the service-status warning switch (cached; the defaults — warning ON — while the database can't be reached)
     getLandingSettings(),
+    // "More from Frenz Studio" links (cached; empty ⇒ no button)
+    getStudioLinks(),
   ]);
 
   return (
     <section className="container px-3 pb-5 pt-[calc(var(--frenz-safe-top)+4.5rem)] text-foreground dark:text-white sm:pb-7 sm:pt-[calc(var(--frenz-safe-top)+5.5rem)]">
       <DownloadPageCore
         notice={landing.serviceNoticeEnabled ? <ServiceNotice /> : null}
+        studio={<StudioMore links={visibleStudioLinks(studio)} />}
         platformStatus={platformStatus}
         showDisclaimer
         multiLink={publicMultiLinkConfig(multiLink)}

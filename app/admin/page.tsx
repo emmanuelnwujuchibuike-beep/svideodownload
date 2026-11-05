@@ -204,6 +204,8 @@ import { aiCreationsOverview } from "@/lib/ai/weekly-top";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { aiFeature } from "@/lib/ai/jobs";
 import { LandingEditor } from "@/features/admin/landing-editor";
+import { StudioLinksEditorLazy } from "@/features/admin/studio-links-editor-lazy";
+import { getStudioLinks } from "@/lib/more-from-studio/links";
 import { PlatformStatusEditor } from "@/features/admin/platform-status-editor";
 import { getPlatformStatus } from "@/lib/platform-status-store";
 import { aiCurrencySymbol, getLandingSettings } from "@/lib/landing/settings";
@@ -943,8 +945,14 @@ async function ExclusiveAffiliatesSection() {
 }
 
 async function LandingSection() {
-  const landing = await getLandingSettings();
-  return <LandingEditor settings={landing} />;
+  const [landing, studio] = await Promise.all([getLandingSettings(), getStudioLinks()]);
+  return (
+    <>
+      <LandingEditor settings={landing} />
+      {/* "More from Frenz Studio" links under the paste box (features/more-from-studio/studio-more.tsx), code-split */}
+      <StudioLinksEditorLazy initial={studio.links} />
+    </>
+  );
 }
 
 /**

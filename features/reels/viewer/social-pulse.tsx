@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import { Heart, MessageCircle, Repeat2, Star, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -85,16 +86,17 @@ export function setSocialPulseEnabled(on: boolean): void {
  * just liked this reel". The card is on screen for a few seconds over moving
  * video; every extra word is one the reader will not finish.
  */
-function describe(e: PulseEvent): { glyph: string; text: string } | null {
+// icons, never emoji (owner, 2026-11-05: "we banned emojis everywhere")
+function describe(e: PulseEvent): { Icon: LucideIcon; text: string } | null {
   switch (e.kind) {
     case "like":
-      return e.actor ? { glyph: "💙", text: `${e.actor} liked this` } : null;
+      return e.actor ? { Icon: Heart, text: `${e.actor} liked this` } : null;
     case "repost":
-      return e.actor ? { glyph: "🔁", text: `${e.actor} reposted this` } : null;
+      return e.actor ? { Icon: Repeat2, text: `${e.actor} reposted this` } : null;
     case "comment":
-      return e.actor ? { glyph: "💬", text: `${e.actor} commented` } : null;
+      return e.actor ? { Icon: MessageCircle, text: `${e.actor} commented` } : null;
     case "trending":
-      return { glyph: "⭐", text: "Trending among your friends" };
+      return { Icon: Star, text: "Trending among your friends" };
     default:
       return null;
   }
@@ -182,9 +184,7 @@ export function SocialPulse({
               glass.ambient,
             )}
           >
-            <span aria-hidden className="text-[13px] leading-none">
-              {shown.glyph}
-            </span>
+            <shown.Icon aria-hidden className="h-3.5 w-3.5 shrink-0 text-white" strokeWidth={2.4} />
             <span className="truncate text-[12px] font-semibold leading-tight text-white/90">
               {shown.text}
             </span>

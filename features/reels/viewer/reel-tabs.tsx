@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { LayoutGrid } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -168,8 +167,9 @@ export function ReelTabs({
           does not fit scrolls, with a soft fade at the edge that has more — the
           mask is only applied to an edge that actually overflows.
         */
-        /* design/frenz-reels.html (owner, 2026-10-28): ONE glass pill holding the tabs, a white pill sliding under the active one */
-        "fixed left-1/2 top-[max(1rem,var(--frenz-safe-top))] flex max-w-[min(calc(100vw_-_7.5rem),26rem)] -translate-x-1/2 items-center overflow-x-auto rounded-full border border-white/[0.16] bg-[rgba(20,20,28,0.5)] p-[3px]",
+        /* 🔴 NO GLASS PILL, NO ACTIVE PILL (owner, 2026-11-05: "remove this glass pill on the top nav tab, and the pill
+           active — active should only change the colour of the text"). Plain labels on the video; GLYPH_SHADOW keeps them legible. */
+        "fixed left-1/2 top-[max(1rem,var(--frenz-safe-top))] flex max-w-[min(calc(100vw_-_7.5rem),26rem)] -translate-x-1/2 items-center overflow-x-auto",
         "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         "data-[edge-end]:[mask-image:linear-gradient(to_right,#000_calc(100%_-_1.75rem),transparent)]",
         "data-[edge-start]:[mask-image:linear-gradient(to_right,transparent,#000_1.75rem)]",
@@ -228,27 +228,12 @@ export function ReelTabs({
               className={cn(
                 "relative z-[1] inline-block whitespace-nowrap text-[14.5px] font-semibold tracking-[-0.01em] transition-colors duration-200",
                 // "AI Reels" is plain text — the design's purple "AI" badge is left out (owner, 2026-10-28)
-                on ? "text-[#111]" : "text-white/[0.72]",
+                GLYPH_SHADOW,
+                on ? "text-white" : "text-white/[0.55]",
               )}
             >
               {t.label}
             </PressIcon>
-            {/*
-              The premium indicator: a filled glass PILL that travels, with a
-              hairline underline riding under the label.
-
-              A pill rather than only an underline because at this size an
-              underline alone is a 3px cue on top of moving video — it is the
-              first thing to get lost on a busy frame. The pill gives the active
-              tab its own surface; the underline keeps the familiar affordance.
-            */}
-            {on ? (
-              <motion.span
-                layoutId="reel-tab-pill"
-                transition={{ type: "spring", stiffness: 420, damping: 30 }}
-                className="absolute inset-0 rounded-full bg-white shadow-[0_2px_10px_rgba(0,0,0,0.25)]"
-              />
-            ) : null}
           </button>
         );
       }) : null}

@@ -35,6 +35,14 @@ import type { createAdminClient } from "@/lib/supabase/admin";
  */
 
 export const CAMPAIGNS_PER_LOCAL_DAY = 1;
+/**
+ * 🔴 ONE CAMPAIGN MESSAGE PER 5 HOURS (owner, 2026-11-05: "one user should not receive more than one category at once,
+ * once in 5 hours"). The window is the last 5 hours, not the local day: a member can hear from Frenz again 5 hours after
+ * the last campaign (or streak) message — never two at once. CAMPAIGNS_PER_LOCAL_DAY keeps its name for callers; it is
+ * now "per window".
+ */
+export const CAMPAIGN_GAP_MS = 5 * 60 * 60 * 1000;
+const windowStart = (now: Date) => new Date(now.getTime() - CAMPAIGN_GAP_MS);
 const STREAK_PUSH_TYPES = ["streak_reminder", "streak_lost"] as const;
 
 export type CapSkip = "streak_sent_today" | "streak_due_today" | "campaign_sent_today";
@@ -51,7 +59,6 @@ export interface EngagementToday {
 /** Pure: may a campaign go to this member today? */
 export function campaignAllowedToday(t: EngagementToday): { allowed: true } | { allowed: false; reason: CapSkip } {
   if (t.streakPushes > 0) return { allowed: false, reason: "streak_sent_today" };
-  if (t.streakDue) return { allowed: false, reason: "streak_due_today" };
   if (t.campaignsSent >= CAMPAIGNS_PER_LOCAL_DAY) return { allowed: false, reason: "campaign_sent_today" };
   return { allowed: true };
 }
@@ -96,7 +103,7 @@ type Db = ReturnType<typeof createAdminClient>;
  * "something already went today" (the campaign waits a day), never as "nothing did": a cap must not fail open.
  */
 export async function readEngagementToday(db: Db, userId: string, now: Date, tz: string | null, exceptKey?: string): Promise<EngagementToday> {
-  const since = localDayStartUtc(now, tz).toISOString();
+  const since = windowStart(now).toISOString();
   const today = localDate(now, tz);
   const [sends, streakRows, streak] = await Promise.all([
     db.from("notification_campaign_sends").select("campaign_key").eq("user_id", userId).eq("status", "sent").gte("sent_at", since).limit(50),
@@ -124,7 +131,7 @@ export async function readEngagementTodayMany(db: Db, members: readonly { userId
   if (!members.length) return out;
   const closed: EngagementToday = { campaignsSent: CAMPAIGNS_PER_LOCAL_DAY, streakPushes: 1, streakDue: true };
   const ids = members.map((m) => m.userId);
-  const startOf = new Map(members.map((m) => [m.userId, localDayStartUtc(now, m.tz).getTime()]));
+  const startOf = new Map(members.map((m) => [m.userId, windowStart(now).getTime()]));
   const earliest = new Date(Math.min(...startOf.values())).toISOString();
   const [sends, streakRows, streaks] = await Promise.all([
     db.from("notification_campaign_sends").select("user_id, campaign_key, sent_at").in("user_id", ids).eq("status", "sent").gte("sent_at", earliest).limit(MANY_LIMIT),

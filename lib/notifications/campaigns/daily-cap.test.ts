@@ -22,9 +22,10 @@ describe("the rule", () => {
     expect(campaignAllowedToday({ ...none, campaignsSent: 1 })).toEqual({ allowed: false, reason: "campaign_sent_today" });
   });
 
-  it("streak first: a streak push already today, or one still owed today, holds every campaign", () => {
+  // 2026-11-05 (owner): "once in 5 hours" — only what was SENT in the window holds a campaign
+  it("a streak push in the last 5 hours holds every campaign; one merely owed later does not", () => {
     expect(campaignAllowedToday({ ...none, streakPushes: 1 })).toEqual({ allowed: false, reason: "streak_sent_today" });
-    expect(campaignAllowedToday({ ...none, streakDue: true })).toEqual({ allowed: false, reason: "streak_due_today" });
+    expect(campaignAllowedToday({ ...none, streakDue: true })).toEqual({ allowed: true });
   });
 
   it("a streak reminder is owed only to a running streak last seen YESTERDAY (their calendar)", () => {
@@ -97,13 +98,21 @@ describe("reading today, from what already exists — and failing CLOSED", () =>
     expect(campaignAllowedToday(await readEngagementToday(db.client() as never, U, now, "Africa/Lagos"))).toEqual({ allowed: true });
   });
 
-  it("a streak reminder today holds the campaign; a streak owed this afternoon holds it too", async () => {
+  it("a streak reminder inside the last 5 hours holds the campaign; one owed later does not", async () => {
     const db = world();
-    db.tables.notifications!.push({ id: "n1", user_id: U, type: "streak_reminder", created_at: "2026-11-03T11:00:00.000Z" });
+    db.tables.notifications!.push({ id: "n1", user_id: U, type: "streak_reminder", created_at: new Date(now.getTime() - 60 * 60 * 1000).toISOString() });
     expect(campaignAllowedToday(await readEngagementToday(db.client() as never, U, now, "Africa/Lagos"))).toEqual({ allowed: false, reason: "streak_sent_today" });
     const db2 = world();
     db2.tables.streaks![0] = { user_id: U, current_streak: 6, last_activity_date: "2026-11-02" };
-    expect(campaignAllowedToday(await readEngagementToday(db2.client() as never, U, now, "Africa/Lagos"))).toEqual({ allowed: false, reason: "streak_due_today" });
+    expect(campaignAllowedToday(await readEngagementToday(db2.client() as never, U, now, "Africa/Lagos"))).toEqual({ allowed: true });
+  });
+
+  it("a campaign sent 6 hours ago no longer holds the next one (the window is 5 hours)", async () => {
+    const db = world();
+    db.tables.notification_campaign_sends!.push({ user_id: U, campaign_key: "come_back_5d", status: "sent", sent_at: new Date(now.getTime() - 6 * 60 * 60 * 1000).toISOString() });
+    expect(campaignAllowedToday(await readEngagementToday(db.client() as never, U, now, "Africa/Lagos"))).toEqual({ allowed: true });
+    db.tables.notification_campaign_sends!.push({ user_id: U, campaign_key: "come_back_10d", status: "sent", sent_at: new Date(now.getTime() - 2 * 60 * 60 * 1000).toISOString() });
+    expect(campaignAllowedToday(await readEngagementToday(db.client() as never, U, now, "Africa/Lagos"))).toEqual({ allowed: false, reason: "campaign_sent_today" });
   });
 
   it("a failed read never lets a campaign through", async () => {

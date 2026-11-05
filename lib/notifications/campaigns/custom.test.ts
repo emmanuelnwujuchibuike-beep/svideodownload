@@ -109,8 +109,9 @@ describe("lifecycle and activation rules", () => {
   it("only a draft activates; only active pauses; only paused resumes; archive is final", () => {
     expect(TRANSITIONS).toEqual({ activate: ["draft"], pause: ["active"], resume: ["paused"], archive: ["draft", "active", "paused"] });
   });
-  it("the rules shown before activation include the legal-review warning for D1, D2, the cap and the window", () => {
-    expect(ACTIVATION_RULES.legal).toMatch(/LEGAL REVIEW/);
+  it("the rules shown before activation: opt-in by default (no legal banner), everyone, one per 5 hours, the window", () => {
+    expect(ACTIVATION_RULES.legal).toBeNull();
+    expect(ACTIVATION_RULES.cap).toMatch(/5 hours/);
     expect(Object.keys(ACTIVATION_RULES)).toEqual(["consent", "legal", "age", "cap", "window", "channels"]);
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, BellRing, Loader2, Mail, Send } from "lucide-react";
+import { BellRing, Loader2, Mail, Send } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -208,10 +208,7 @@ export function CampaignCentre() {
       </h2>
       <p className="mb-4 text-xs text-muted-foreground">Engagement campaigns by push and email. A new campaign is always a draft; nothing sends until you activate it.</p>
 
-      <div className="mb-4 flex items-start gap-2 rounded-2xl bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-        <span>{rules.legal ?? "D1 is an opt-out default and requires legal review before any marketing campaign is activated."}</span>
-      </div>
+      {/* (2026-11-05, owner: opt-in by default is decided — the "legal review" banner is gone) */}
 
       {msg && <p className={cn("mb-3 text-sm", msg.ok ? "text-emerald-600" : "text-rose-500")}>{msg.text}</p>}
 

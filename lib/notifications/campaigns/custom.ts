@@ -179,10 +179,11 @@ export const TARGET: Record<keyof typeof TRANSITIONS, StoredStatus> = { activate
 /** The rules an admin must see before activating (shown in the dashboard and returned by the API). */
 export const ACTIVATION_RULES = {
   consent:
-    "Marketing email follows owner decision D1: a member who never answered receives product-update email until they turn it off; an explicit 'off' always blocks it, and so do the global optional-email switch and the unsubscribe link.",
-  legal: "⚠️ D1 is an opt-out default, NOT explicit opt-in. It requires LEGAL REVIEW before any marketing campaign is activated.",
-  age: "D2: only members whose age check confirms they are adults receive marketing. Unknown age and known minors are excluded.",
-  cap: "One engagement nudge per member per local day: streak reminders always come first; a campaign never goes on a day a streak push went or is due, or another campaign already went.",
+    "Opt-in by default: every member receives campaign push and email until they turn it off. An explicit 'off', the global optional-email switch and the unsubscribe link always stop it.",
+  // 2026-11-05 (owner): opt-in by default is decided — no banner
+  legal: null,
+  age: "Everyone, whatever their age — no member is left out for their age (2026-11-05).",
+  cap: "At most one campaign message per member every 5 hours — never two at once. A streak push in the last 5 hours counts too.",
   window: "Sent only inside the member's own local window (10:00–20:00 by default). Quiet hours and Do Not Disturb still hold pushes.",
   channels: "Push and email are decided and recorded separately, from the member's own choices; a push never stands in for an email.",
 } as const;

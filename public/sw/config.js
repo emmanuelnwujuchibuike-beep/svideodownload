@@ -181,6 +181,8 @@ SWX.LIMITS = {
 // the reason no personalized route may ever join this list.
 SWX.PRECACHE_URLS = [
   "/brand/frenz-logo-splash.png",
+  // the launch lockup's one picture (2026-11-05) — the boot screen draws it with the first frame, offline too
+  "/brand/wordmark.png",
   "/icon-192.png",
   "/icon-512.png",
   "/icon-maskable-512.png",

@@ -39,6 +39,7 @@ describe("the generator that makes the native launch images is committed", () =>
     const gen = src("scripts/gen-splash.mjs");
     expect(gen).toContain("public/splash");
     expect(gen).toContain("FrenzSave");
+    expect(gen).toContain("public/brand/wordmark.png");
   });
 
   it("covers every size the two apple-touch-startup-image lists name", () => {
@@ -66,58 +67,52 @@ describe("the generator that makes the native launch images is committed", () =>
   });
 });
 
-describe("the lockup is the same picture on every surface", () => {
+describe("ONE wordmark picture, the loader inside it, on the same pixels on all three surfaces (owner, 2026-11-05)", () => {
+  /*
+    "the pwa loader and wordmark are moving up and down while loading and opening … only use one wordmark for the
+    loading, and the wordmark should contain the brand loader". The launch image was rendered from TEXT by Chromium on
+    the build machine while launch.html and #frenz-boot let iOS lay the same text out — a few pixels apart, so the word
+    doubled and jumped at each hand-off. Now all three draw one PNG in one centred box.
+  */
   const launch = src("public/launch.html");
   const boot = src("features/app-shell/boot-splash.tsx");
   const gen = src("scripts/gen-splash.mjs");
+  const dims = src("lib/brand/wordmark.ts");
+  const W = Number(/WORDMARK_W = (\d+)/.exec(dims)?.[1]);
+  const H = Number(/WORDMARK_H = (\d+)/.exec(dims)?.[1]);
 
-  it("the wordmark is set identically in all three", () => {
-    const FONT = 'italic 700 30px/1.08 Georgia,"Times New Roman","Hoefler Text",Didot,"Palatino Linotype",serif';
-    for (const [name, s] of [["launch.html", launch], ["boot-splash", boot], ["gen-splash", gen]] as const) {
-      expect(s, name).toContain(FONT);
-      expect(s, name).toContain("linear-gradient(100deg,#3b82f6 0%,#8b5cf6 38%,#d946ef 74%,#f472b6 100%)");
-    }
+  it("launch.html carries the very bytes of public/brand/wordmark.png, at the generated size", () => {
+    expect(W).toBeGreaterThan(100);
+    expect(H).toBeGreaterThan(20);
+    const m = /--fx-wm:url\(data:image\/png;base64,([A-Za-z0-9+/=]+)\);--fx-wm-w:(\d+)px;--fx-wm-h:(\d+)px/.exec(launch);
+    expect(m, "launch.html has no inline wordmark").not.toBeNull();
+    expect(Buffer.from(m![1]!, "base64").equals(readFileSync(join(ROOT, "public/brand/wordmark.png"))), "inline picture differs from the file").toBe(true);
+    expect([Number(m![2]), Number(m![3])]).toEqual([W, H]);
   });
 
-  it("🔴 each one sets a solid colour BEFORE the gradient", () => {
-    /*
-      `background-clip:text` needs `text-fill-color:transparent`, and a browser
-      with the latter but not the former renders INVISIBLE TEXT — on the launch
-      screen, which would look exactly like the white screen all of this exists
-      to prevent. The fallback must be outside the @supports.
-    */
-    for (const [name, s] of [["launch.html", launch], ["boot-splash", boot], ["gen-splash", gen]] as const) {
-      const i = s.indexOf("letter-spacing:.004em;color:");
-      expect(i, `${name} has no pre-@supports colour`).toBeGreaterThan(-1);
-      expect(s.indexOf("@supports"), name).toBeGreaterThan(-1);
-    }
-  });
-});
-
-describe("the written reveal plays exactly where there is no image in front of it", () => {
-  it("launch.html does NOT redraw in an installed launch", () => {
-    /*
-      The native image already shows the finished word there, so drawing it
-      again is a flicker. `.fx` is display:none outside these modes, so this
-      rule covers every case in which that lockup is seen at all.
-    */
-    expect(src("public/launch.html")).toContain(
-      "@media (display-mode:standalone),(display-mode:fullscreen),(display-mode:minimal-ui){.fx__word{animation:none;-webkit-clip-path:none;clip-path:none}}",
-    );
+  it("all three centre that one W×H box in the full screen", () => {
+    expect(launch).toContain(".fx{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center");
+    expect(launch).toContain(".fx__wm{position:relative;display:block;width:var(--fx-wm-w);height:var(--fx-wm-h)");
+    expect(boot).toContain("html.frenz-boot-on #frenz-boot{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center");
+    expect(boot).toContain(".frenz-boot__wm{position:relative;display:block;width:${WORDMARK_W}px;height:${WORDMARK_H}px}");
+    expect(boot).toContain("background:url(${WORDMARK_SRC})");
+    expect(gen).toContain(".fx{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}");
+    expect(gen).toContain(".fx__wm{display:block;width:${W}px;height:${H}px}");
   });
 
-  it("#frenz-boot DOES write it, and only outside installed modes", () => {
-    const boot = src("features/app-shell/boot-splash.tsx");
-    expect(boot).toContain("@media not all and (display-mode:standalone)");
-    expect(boot).toContain("animation:frenz-boot-write");
-    expect(boot).toContain("@keyframes frenz-boot-write");
+  it("the loader is a shine masked to the letters — nothing else is drawn beside, above or below the word", () => {
+    expect(launch).toContain(".fx__glint{position:absolute;inset:0;overflow:hidden;-webkit-mask:var(--fx-wm) center/100% 100% no-repeat");
+    expect(boot).toContain("html.frenz-boot-on .frenz-boot__glint{position:absolute;inset:0;overflow:hidden;-webkit-mask:url(${WORDMARK_SRC}) center/100% 100% no-repeat");
+    const body = launch.slice(launch.indexOf("<body>"));
+    expect(body).not.toMatch(/fx__mark|fx__word|fx__track/);
+    expect(boot.slice(boot.indexOf('<div id="frenz-boot"'))).not.toMatch(/frenz-boot__(mark|word|track)/);
+    // the native image is drawn from the picture too, never from text
+    expect(gen).not.toContain("fx__word");
   });
 
-  it("reduced motion shows the finished word instantly, not a slower draw", () => {
-    const boot = src("features/app-shell/boot-splash.tsx");
-    const rm = boot.slice(boot.indexOf("@media (prefers-reduced-motion:reduce)"));
-    expect(rm).toContain(".frenz-boot__word");
-    expect(rm).toContain("clip-path:none");
+  it("reduced motion stops the shine", () => {
+    expect(launch).toContain("@media (prefers-reduced-motion:reduce){.fx__glint,.fx__glint::after{animation:none;opacity:0}}");
+    expect(boot).toContain("@media (prefers-reduced-motion:reduce){.frenz-boot__glint::after{animation:none;opacity:0}}");
   });
 });
 

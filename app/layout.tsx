@@ -329,7 +329,7 @@ export const viewport: Viewport = {
   track: old image (track) → launch.html's first 0.6 s (no track) → the loader. Bump this, and the matching ?v= in
   public/launch.html, whenever scripts/gen-splash.mjs redraws the images.
 */
-const SPLASH_IMAGE_VERSION = "20261101";
+const SPLASH_IMAGE_VERSION = "20261105";
 const SPLASH_SCREENS: { file: string; width: number; height: number; ratio: number }[] = [
   { file: "1170x2532", width: 390, height: 844, ratio: 3 }, // iPhone 12/13/14
   { file: "1179x2556", width: 393, height: 852, ratio: 3 }, // iPhone 14 Pro/15/16
@@ -497,7 +497,7 @@ export default function RootLayout({
             cold load instead of waiting on a cache-cold fetch. */}
         {/* 🔴 Installed app only (2026-10-09 landing speed test): the splash never shows in a browser tab, so a
             browser tab must not spend its first, most contended moments on this image at HIGH priority. */}
-        <link rel="preload" as="image" href="/brand/frenz-logo-splash.png" fetchPriority="high" media="(display-mode: standalone)" />
+        <link rel="preload" as="image" href="/brand/wordmark.png" fetchPriority="high" media="(display-mode: standalone)" />
         {SPLASH_SCREENS.flatMap(({ file, width, height, ratio }) =>
           (["light", "dark"] as const).map((theme) => (
             <link

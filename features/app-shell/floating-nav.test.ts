@@ -18,7 +18,8 @@ const css = code("app/globals.css");
 
 /** The floating-pill rules as a function of the nav's source, so the teeth can run them on a broken copy. */
 function floats(src: string): boolean {
-  const wrapper = src.match(/"pointer-events-none fixed [^"]*"/)?.[0] ?? "";
+  // the wrapper may carry the frenz-mobile-nav-wrap hook first (globals.css: the nav steps aside while Reels is open)
+  const wrapper = src.match(/"(?:frenz-mobile-nav-wrap )?pointer-events-none fixed [^"]*"/)?.[0] ?? "";
   return (
     // inset from both edges, centred, capped — never edge to edge
     /\binset-x-0\b/.test(wrapper) &&

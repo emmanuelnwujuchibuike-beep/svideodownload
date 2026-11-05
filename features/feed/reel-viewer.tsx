@@ -399,6 +399,22 @@ export function ReelDeck({
   useLayoutEffect(() => suspendPlayback(), []);
   const scroller = useRef<HTMLDivElement | null>(null);
   const raf = useRef<number | null>(null);
+  /*
+    🔴 THE NAV STEPS ASIDE WHEREVER REELS IS OPEN (owner, 2026-11-05: "when I click a video from feed to reels, it shows
+    the bottom NAV on top of the comment, but if I enter from the reels it doesn't"). The nav only hid on the /reels
+    address; opened in place from the feed the address stays /home. Every open deck marks <html> (counted, so two decks
+    never unmark each other) and globals.css moves the nav off-screen while the mark is there.
+  */
+  useEffect(() => {
+    const d = document.documentElement;
+    const n = Number(d.dataset.reelsOpen ?? "0") + 1;
+    d.dataset.reelsOpen = String(n);
+    return () => {
+      const left = Number(d.dataset.reelsOpen ?? "1") - 1;
+      if (left > 0) d.dataset.reelsOpen = String(left);
+      else delete d.dataset.reelsOpen;
+    };
+  }, []);
 
   /*
     ── The ad slide, and the index model it forced ────────────────────────────

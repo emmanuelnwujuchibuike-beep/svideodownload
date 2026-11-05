@@ -468,7 +468,7 @@ export function MobileNav({
       // off-screen on a creation screen: out of the tab order too
       inert={creationScreen || undefined}
       className={cn(
-        "pointer-events-none fixed inset-x-0 bottom-[var(--frenz-nav-gap)] z-40 mx-auto flex w-[calc(100%-1.25rem)] max-w-[560px] items-center gap-1.5 min-[380px]:w-[calc(100%-1.5rem)] min-[380px]:gap-2.5 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:hidden motion-reduce:transition-none",
+        "frenz-mobile-nav-wrap pointer-events-none fixed inset-x-0 bottom-[var(--frenz-nav-gap)] z-40 mx-auto flex w-[calc(100%-1.25rem)] max-w-[560px] items-center gap-1.5 min-[380px]:w-[calc(100%-1.5rem)] min-[380px]:gap-2.5 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:hidden motion-reduce:transition-none",
         hideForScroll && "translate-y-[calc(100%+var(--frenz-nav-gap)+0.5rem)]",
       )}
     >

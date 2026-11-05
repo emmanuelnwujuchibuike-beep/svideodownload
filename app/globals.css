@@ -6110,3 +6110,34 @@ html.dark .streak-recover {
   filter: blur(30px);
   filter: blur(7.5cqw);
 }
+
+/* Reels open anywhere (the /reels route or in place over the feed): the nav steps aside — the comment bar is the bottom
+   there (owner, 2026-11-05). features/feed/reel-viewer.tsx sets html[data-reels-open]. */
+html[data-reels-open] .frenz-mobile-nav-wrap {
+  transform: translateY(calc(100% + var(--frenz-nav-gap) + 0.5rem));
+  visibility: hidden;
+}
+
+/*
+  🔴 THE NAV IS READABLE OVER DARK CONTENT (owner, 2026-11-05: "the bottom NAV text and icon is invisible on top of a dark
+  layout"). With clear glass, dark ink sat on whatever was behind it. Like iOS, the nav's glass LIGHTENS what shows
+  through it (the same one backdrop-filter, a higher brightness — no extra layer), and the ink carries a soft white halo
+  so it reads on any picture. Light and clear on a white page; never the old white pill.
+*/
+.frenz-mobile-nav-wrap .frenz-nav-glass:not(.frenz-nav-glass--immersive) {
+  -webkit-backdrop-filter: blur(var(--nav-glass-blur)) saturate(170%) brightness(1.32);
+  backdrop-filter: blur(var(--nav-glass-blur)) saturate(170%) brightness(1.32);
+  --nav-glass-fill: 0.16;
+}
+.frenz-mobile-nav-wrap .nav-ink {
+  text-shadow: 0 0 6px rgb(255 255 255 / 0.85);
+}
+.frenz-mobile-nav-wrap .nav-ink svg {
+  filter: drop-shadow(0 0 3px rgb(255 255 255 / 0.85));
+}
+.dark .frenz-mobile-nav-wrap .nav-ink {
+  text-shadow: 0 0 6px rgb(0 0 0 / 0.7);
+}
+.dark .frenz-mobile-nav-wrap .nav-ink svg {
+  filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.7));
+}

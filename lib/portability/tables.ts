@@ -205,6 +205,7 @@ export const NOT_EXPORTED: Record<string, string> = {
     "yours". Reported as not exported rather than exported with a coin-flip.
   */
   friendships: "A friendship is one row shared by two people; neither side owns it alone. Your friend list is exported through friend_requests and friend_favorites.",
+  admin_coin_deductions: "An operator's working record, with its fraud or usage notes. The amount and date of a deduction are exported on your wallet ledger.",
   user_restrictions: "A restriction is a relationship between two accounts; the half you set is exported through blocks and muted_creators.",
 };
 

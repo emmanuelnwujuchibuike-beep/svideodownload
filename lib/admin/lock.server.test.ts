@@ -145,6 +145,13 @@ describe("the lock module", () => {
     expect(rpcCalls).toHaveLength(0);
   });
 
+  it("a deduction without this browser's lock cookie never reaches the database", async () => {
+    const r = await lock.deductCoinWallet("admin-1", { pin: "135792", accountNumber: "1234567890", amountCents: 500, category: "fraud", reason: "Stolen card deposits", reference: "adm_0123456789abcdef" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.reason).toBe("locked");
+    expect(rpcCalls).toHaveLength(0);
+  });
+
   it("the dashboard password follows the admin password policy", () => {
     expect(lock.passwordProblem("short")).not.toBeNull();
     expect(lock.passwordProblem("passwordpassword")).not.toBeNull();

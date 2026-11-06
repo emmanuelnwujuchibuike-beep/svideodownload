@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 
 import { validateAdminPassword } from "@/lib/admin/password-policy";
 import { pinProblem } from "@/lib/coin/pin";
+import { isCoinDeductionCategory } from "@/lib/coin/admin-deductions";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -356,5 +357,64 @@ export async function fundCoinWallet(adminId: string, input: { pin: unknown; acc
   if (error) return err("unavailable");
   const r = (data ?? {}) as { ok?: boolean; reason?: string; funding_id?: string; duplicate?: boolean };
   if (r.ok && r.funding_id) return { ok: true, fundingId: r.funding_id, duplicate: !!r.duplicate };
+  return err(r.reason ?? "unavailable");
+}
+
+export type DeductResult =
+  | { ok: true; deductionId: string; duplicate: boolean }
+  | { ok: false; status: number; reason: string; error: string };
+
+const DEDUCT_ERRORS: Record<string, [number, string]> = {
+  invalid: [400, "Check the amount (up to $1,000), the category, a reason of 5 to 200 characters, and try again."],
+  locked: [423, "The dashboard is locked. Unlock it and try again."],
+  authorization_failed: [403, "That PIN wasn't accepted."],
+  no_recipient: [404, "No wallet has that number."],
+  self: [400, "You can't deduct from your own wallet."],
+  daily_cap: [429, "That would pass the $5,000 you can deduct in 24 hours."],
+  idempotency_conflict: [409, "This deduction was already made with different details. Start a new one."],
+};
+
+/** Deduct from a wallet (0324): an unlocked session in this browser + a fresh PIN entry, in one database transaction. */
+export async function deductCoinWallet(adminId: string, input: { pin: unknown; accountNumber: unknown; amountCents: unknown; category: unknown; reason: unknown; reference: unknown }): Promise<DeductResult> {
+  const pepper = lockPepper();
+  const err = (reason: string): DeductResult => {
+    const [status, error] = DEDUCT_ERRORS[reason] ?? [503, "The deduction couldn't be made. Nothing was taken."];
+    return { ok: false, status, reason, error };
+  };
+  if (!pepper) return err("unavailable");
+  const c = await readCookie();
+  if (!c) return err("locked");
+  const { pin, accountNumber, amountCents, category, reason, reference } = input;
+  if (typeof accountNumber !== "string" || !/^[0-9]{10}$/.test(accountNumber)) return err("no_recipient");
+  if (typeof amountCents !== "number" || !Number.isSafeInteger(amountCents) || amountCents <= 0 || amountCents > 100_000) return err("invalid");
+  if (!isCoinDeductionCategory(category)) return err("invalid");
+  if (typeof reason !== "string" || reason.trim().length < 5 || reason.trim().length > 200) return err("invalid");
+  if (typeof reference !== "string" || !/^[A-Za-z0-9_-]{16,80}$/.test(reference)) return err("invalid");
+  if (pinProblem(pin) === "format") return err("authorization_failed");
+  const b = await begin(adminId, "fund");
+  if (b === "unavailable") return err("unavailable");
+  if (b === "refused") return err("authorization_failed");
+  const key = await deriveKey("pin", pin as string, b.pinSalt, adminId, b.params, pepper);
+  const { data, error } = await createAdminClient().rpc("admin_deduct_coin_wallet", {
+    p_admin: adminId,
+    p_session: c.session,
+    p_token_hash: hex(tokenHash("session", adminId, c.token, pepper)),
+    p_attempt: b.attemptId,
+    p_pin_key: hex(key),
+    p_account_number: accountNumber,
+    p_amount: amountCents,
+    p_category: category,
+    p_reason: reason.trim(),
+    p_reference: reference,
+  });
+  if (error) {
+    // the function isn't there yet: name the migration, rather than a failure nobody can act on
+    if (/admin_deduct_coin_wallet|schema cache/i.test(error.message ?? "")) return { ok: false, status: 503, reason: "pending_migration", error: "Deductions need migration 0324 to be applied. Nothing was taken." };
+    return err("unavailable");
+  }
+  const r = (data ?? {}) as { ok?: boolean; reason?: string; deduction_id?: string; duplicate?: boolean; available?: number | null };
+  if (r.ok && r.deduction_id) return { ok: true, deductionId: r.deduction_id, duplicate: !!r.duplicate };
+  // only available coins can be taken: say how much that is, so the admin can deduct that instead
+  if (r.reason === "insufficient") return { ok: false, status: 409, reason: "insufficient", error: `That wallet only has $${(Number(r.available ?? 0) / 100).toFixed(2)} available. Coins pending or on hold can't be deducted. Nothing was taken.` };
   return err(r.reason ?? "unavailable");
 }

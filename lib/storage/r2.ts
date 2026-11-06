@@ -166,52 +166,87 @@ export async function presignPrivatePut(key: string, expiresSeconds = 300): Prom
 */
 const xmlTag = (xml: string, tag: string) => new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(xml)?.[1] ?? null;
 
-/** Opens a multipart upload in the private bucket; the object's type is set here. Returns its upload id. */
-export async function startPrivateMultipart(key: string, contentType: string): Promise<string> {
-  if (!hasPrivateR2) throw new Error("private storage is not configured");
-  const headers = { "Content-Type": contentType, "Cache-Control": "private, no-store" };
-  const signed = await r2().sign(`${privateEndpoint(key)}?uploads`, { method: "POST", headers });
+/** Where a multipart upload lives: the private bucket (Exclusive) or the public one (posts, 2026-11-06). */
+type Bucket = { endpoint: (key: string) => string; cacheControl: string; ready: () => boolean };
+const PRIVATE: Bucket = { endpoint: privateEndpoint, cacheControl: "private, no-store", ready: () => hasPrivateR2 };
+const PUBLIC: Bucket = { endpoint: objectEndpoint, cacheControl: MEDIA_CACHE_CONTROL, ready: () => hasR2 };
+
+async function startMultipart(b: Bucket, key: string, contentType: string): Promise<string> {
+  if (!b.ready()) throw new Error("storage is not configured");
+  const headers = { "Content-Type": contentType, "Cache-Control": b.cacheControl };
+  const signed = await r2().sign(`${b.endpoint(key)}?uploads`, { method: "POST", headers });
   const res = await fetch(signed.url, { method: "POST", headers: signed.headers });
   const id = res.ok ? xmlTag(await res.text(), "UploadId") : null;
   if (!id) throw new Error(`multipart start failed: ${res.status}`);
   return id;
 }
 
-/** A link for one piece (1-based), valid `expiresSeconds` — long enough for a slow connection to send a big file. */
-export async function presignPrivatePart(key: string, uploadId: string, partNumber: number, expiresSeconds = 6 * 3600): Promise<string> {
-  if (!hasPrivateR2) throw new Error("private storage is not configured");
-  const url = new URL(privateEndpoint(key));
+async function presignPart(b: Bucket, key: string, uploadId: string, partNumber: number, expiresSeconds: number): Promise<string> {
+  if (!b.ready()) throw new Error("storage is not configured");
+  const url = new URL(b.endpoint(key));
   url.searchParams.set("partNumber", String(partNumber));
   url.searchParams.set("uploadId", uploadId);
   url.searchParams.set("X-Amz-Expires", String(expiresSeconds));
   return (await r2().sign(url.toString(), { method: "PUT", aws: { signQuery: true } })).url;
 }
 
-/** Finishes from storage's own list of pieces. False when any piece is missing (the browser then retries them). */
-export async function completePrivateMultipart(key: string, uploadId: string, expectedParts: number): Promise<boolean> {
-  if (!hasPrivateR2) throw new Error("private storage is not configured");
-  const listUrl = `${privateEndpoint(key)}?uploadId=${encodeURIComponent(uploadId)}&max-parts=10000`;
-  const listed = await r2().sign(listUrl, { method: "GET" });
+/** The piece numbers storage already holds: what a resumed upload can skip. */
+async function listParts(b: Bucket, key: string, uploadId: string): Promise<{ n: number; etag: string }[] | null> {
+  const listed = await r2().sign(`${b.endpoint(key)}?uploadId=${encodeURIComponent(uploadId)}&max-parts=10000`, { method: "GET" });
   const lr = await fetch(listed.url, { headers: listed.headers });
-  if (!lr.ok) return false;
+  if (!lr.ok) return null;
   const xml = await lr.text();
-  const parts = [...xml.matchAll(/<Part>([\s\S]*?)<\/Part>/g)]
-    .map((m) => ({ n: Number(xmlTag(m[1]!, "PartNumber")), etag: xmlTag(m[1]!, "ETag") }))
+  return [...xml.matchAll(/<Part>([\s\S]*?)<\/Part>/g)]
+    .map((m) => ({ n: Number(xmlTag(m[1]!, "PartNumber")), etag: xmlTag(m[1]!, "ETag") ?? "" }))
     .filter((p) => p.n > 0 && p.etag)
-    .sort((a, b) => a.n - b.n);
-  if (parts.length !== expectedParts || parts.some((p, i) => p.n !== i + 1)) return false;
+    .sort((a, b2) => a.n - b2.n);
+}
+
+async function completeMultipart(b: Bucket, key: string, uploadId: string, expectedParts: number): Promise<boolean> {
+  if (!b.ready()) throw new Error("storage is not configured");
+  const parts = await listParts(b, key, uploadId);
+  if (!parts || parts.length !== expectedParts || parts.some((p, i) => p.n !== i + 1)) return false;
   const body = `<CompleteMultipartUpload>${parts.map((p) => `<Part><PartNumber>${p.n}</PartNumber><ETag>${p.etag}</ETag></Part>`).join("")}</CompleteMultipartUpload>`;
-  const doneUrl = `${privateEndpoint(key)}?uploadId=${encodeURIComponent(uploadId)}`;
-  const signed = await r2().sign(doneUrl, { method: "POST", body, headers: { "Content-Type": "application/xml" } });
+  const signed = await r2().sign(`${b.endpoint(key)}?uploadId=${encodeURIComponent(uploadId)}`, { method: "POST", body, headers: { "Content-Type": "application/xml" } });
   const res = await fetch(signed.url, { method: "POST", headers: signed.headers, body });
   return res.ok && !/<Error>/.test(await res.text());
 }
 
-/** Gives up an unfinished upload (its pieces are deleted by storage). Best effort. */
-export async function abortPrivateMultipart(key: string, uploadId: string): Promise<void> {
-  if (!hasPrivateR2) return;
-  const signed = await r2().sign(`${privateEndpoint(key)}?uploadId=${encodeURIComponent(uploadId)}`, { method: "DELETE" });
+async function abortMultipart(b: Bucket, key: string, uploadId: string): Promise<void> {
+  if (!b.ready()) return;
+  const signed = await r2().sign(`${b.endpoint(key)}?uploadId=${encodeURIComponent(uploadId)}`, { method: "DELETE" });
   await fetch(signed.url, { method: "DELETE", headers: signed.headers }).catch(() => null);
+}
+
+/** Opens a multipart upload in the private bucket; the object's type is set here. Returns its upload id. */
+export const startPrivateMultipart = (key: string, contentType: string) => startMultipart(PRIVATE, key, contentType);
+/** A link for one piece (1-based), valid `expiresSeconds` — long enough for a slow connection to send a big file. */
+export const presignPrivatePart = (key: string, uploadId: string, partNumber: number, expiresSeconds = 6 * 3600) => presignPart(PRIVATE, key, uploadId, partNumber, expiresSeconds);
+/** Finishes from storage's own list of pieces. False when any piece is missing (the browser then retries them). */
+export const completePrivateMultipart = (key: string, uploadId: string, expectedParts: number) => completeMultipart(PRIVATE, key, uploadId, expectedParts);
+/** Gives up an unfinished upload (its pieces are deleted by storage). Best effort. */
+export const abortPrivateMultipart = (key: string, uploadId: string) => abortMultipart(PRIVATE, key, uploadId);
+
+/*
+  2026-11-06 (Create Post): the same pieces into the PUBLIC bucket, so a post's video can pause and resume. A resumed
+  upload asks which pieces storage already holds (`publicMultipartParts`) and sends only the rest.
+*/
+export const startPublicMultipart = (key: string, contentType: string) => startMultipart(PUBLIC, key, contentType);
+export const presignPublicPart = (key: string, uploadId: string, partNumber: number, expiresSeconds = 6 * 3600) => presignPart(PUBLIC, key, uploadId, partNumber, expiresSeconds);
+export const completePublicMultipart = (key: string, uploadId: string, expectedParts: number) => completeMultipart(PUBLIC, key, uploadId, expectedParts);
+export const abortPublicMultipart = (key: string, uploadId: string) => abortMultipart(PUBLIC, key, uploadId);
+export async function publicMultipartParts(key: string, uploadId: string): Promise<number[]> {
+  if (!hasR2) return [];
+  return ((await listParts(PUBLIC, key, uploadId)) ?? []).map((p) => p.n);
+}
+
+/** Does this object exist in the public bucket, and how big is it? (The upload's completion check.) */
+export async function headR2(key: string): Promise<{ size: number; contentType: string | null } | null> {
+  if (!hasR2) return null;
+  const signed = await r2().sign(objectEndpoint(key), { method: "HEAD" });
+  const res = await fetch(signed.url, { method: "HEAD", headers: signed.headers }).catch(() => null);
+  if (!res?.ok) return null;
+  return { size: Number(res.headers.get("content-length") ?? 0), contentType: res.headers.get("content-type") };
 }
 
 /** A short-lived read URL for one private object. Call ONLY after an access check. */

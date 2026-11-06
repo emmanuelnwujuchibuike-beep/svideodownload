@@ -28,7 +28,7 @@ const MESSAGE_TOKENS = Number(process.env.RATE_LIMIT_MESSAGE_PER_MIN || 30);
 
 type LimitResult = { success: boolean; remaining: number; reset: number };
 
-interface Limiter {
+export interface Limiter {
   limit(identifier: string): Promise<LimitResult>;
 }
 
@@ -131,6 +131,18 @@ function buildLimiter(tokens: number): Limiter {
     ? createUpstashLimiter(tokens, "1 m")
     : createMemoryLimiter(tokens, 60_000);
 }
+
+/** A limiter over a longer window than a minute (Create Post, 2026-11-06). */
+function buildWindowLimiter(tokens: number, window: `${number} ${"s" | "m" | "h"}`): Limiter {
+  if (!rateLimitEnabled) return noopLimiter;
+  return hasUpstash ? createUpstashLimiter(tokens, window) : createMemoryLimiter(tokens, windowMs(window));
+}
+
+/** Create Post (owner brief 4.7): 50 posts a day and 100 photos or videos added an hour, per member. */
+export const composePostLimiter: Limiter = buildWindowLimiter(Number(process.env.RATE_LIMIT_POSTS_PER_DAY || 50), "24 h");
+export const composeMediaLimiter: Limiter = buildWindowLimiter(Number(process.env.RATE_LIMIT_POST_MEDIA_PER_HOUR || 100), "1 h");
+/** Autosave and search: generous, only there to stop a runaway loop. */
+export const composeLimiter: Limiter = buildLimiter(Number(process.env.RATE_LIMIT_COMPOSE_PER_MIN || 120));
 
 export const metadataLimiter: Limiter = buildLimiter(METADATA_TOKENS);
 export const downloadLimiter: Limiter = buildLimiter(DOWNLOAD_TOKENS);

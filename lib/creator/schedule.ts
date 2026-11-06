@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cacheGet, cacheSet } from "@/lib/cache";
+import { onPostPublished } from "@/lib/compose/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -70,13 +71,17 @@ export async function sweepDueScheduledPosts(): Promise<number> {
     // the row's own creation time, several other things read it (the journey's
     // "first upload", the feed's freshness ranking, the sitemap), and quietly
     // moving it would rewrite history to make a schedule look tidy.
-    const { error } = await db
+    const { data: done, error } = await db
       .from("posts")
       .update({ status: "published", scheduled_at: null })
       .in("id", ids)
-      .eq("status", "scheduled");
-
-    return error ? 0 : ids.length;
+      .eq("status", "scheduled")
+      .select("id");
+    if (error) return 0;
+    // 0326: what a post does when it goes live (the people mentioned are told, "share to story"), for the ones THIS
+    // sweep published. Each on its own, after the publish: a failed step never takes a post back.
+    for (const row of (done ?? []) as { id: string }[]) await onPostPublished(db, row.id).catch(() => null);
+    return ids.length;
   } catch {
     return 0;
   }

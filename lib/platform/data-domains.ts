@@ -69,6 +69,17 @@ export const DATA_DOMAINS: DataDomain[] = [
     tables: [
       "posts",
       "post_media",
+      // 0326: Create Post — drafts, tags, mentions, people on media, places, albums, the processing queue
+      "post_drafts",
+      "post_draft_media",
+      "hashtags",
+      "post_hashtags",
+      "post_mentions",
+      "post_tagged_users",
+      "post_media_tags",
+      "locations",
+      "albums",
+      "media_jobs",
       "post_comments",
       "post_reactions",
       "post_polls",

@@ -3,6 +3,7 @@ import "server-only";
 import { timingSafeEqual } from "node:crypto";
 
 import { getFlutterwaveConfig, type FlutterwaveConfig } from "@/lib/flutterwave/config";
+import { RELAY_KEY_HEADER, RELAY_MARKER_HEADER, RELAY_MARKER_VALUE, relayTarget } from "@/lib/flutterwave/relay";
 import type { ChargeStatus, VerifiedCharge } from "@/lib/payments/charge";
 
 /**
@@ -31,6 +32,8 @@ import type { ChargeStatus, VerifiedCharge } from "@/lib/payments/charge";
 
 const BASE = "https://api.flutterwave.com/v3";
 const TIMEOUT_MS = 15_000;
+/** The relay allows Flutterwave 15 s itself, so the caller waits a little longer for its answer. */
+const RELAY_TIMEOUT_MS = 20_000;
 
 /** Currencies whose minor unit is 1/100 — the only ones this client converts. */
 const TWO_DECIMAL = new Set(["USD", "NGN", "GHS", "KES", "ZAR", "EUR", "GBP"]);
@@ -69,13 +72,28 @@ type Fetch = typeof fetch;
 async function request<T>(path: string, init: { method?: "GET" | "POST" | "PUT"; body?: unknown } = {}, deps: { cfg?: FlutterwaveConfig; fetch?: Fetch } = {}): Promise<T> {
   const cfg = deps.cfg ?? (await getFlutterwaveConfig());
   if (!cfg.secretKey) throw new FlutterwaveLocalRefusal("Flutterwave is not configured");
-  const res = await (deps.fetch ?? fetch)(`${BASE}${path}`, {
-    method: init.method ?? "GET",
-    headers: { Authorization: `Bearer ${cfg.secretKey}`, "Content-Type": "application/json", Accept: "application/json" },
-    body: init.body ? JSON.stringify(init.body) : undefined,
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    cache: "no-store",
-  });
+  const method = init.method ?? "GET";
+  const target = relayTarget();
+  if (target.kind === "misconfigured") throw new FlutterwaveLocalRefusal("The Flutterwave relay is switched on but WORKER_SECRET is not set");
+  const res =
+    target.kind === "relay"
+      ? await (deps.fetch ?? fetch)(target.url, {
+          method: "POST",
+          headers: { "x-worker-secret": target.secret, [RELAY_KEY_HEADER]: cfg.secretKey, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ method, path, body: init.body }),
+          signal: AbortSignal.timeout(RELAY_TIMEOUT_MS),
+          cache: "no-store",
+        })
+      : await (deps.fetch ?? fetch)(`${BASE}${path}`, {
+          method,
+          headers: { Authorization: `Bearer ${cfg.secretKey}`, "Content-Type": "application/json", Accept: "application/json" },
+          body: init.body ? JSON.stringify(init.body) : undefined,
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+          cache: "no-store",
+        });
+  // 🔴 not marked = the relay or the edge answered, NOT Flutterwave. Its 4xx must never read as "definitely not created":
+  // a plain Error is UNKNOWN (flutterwaveFailureIsDefinite), so the caller holds the attempt and opens no second rail.
+  if (target.kind === "relay" && res.headers.get(RELAY_MARKER_HEADER) !== RELAY_MARKER_VALUE) throw new Error(`The route to Flutterwave failed (${res.status})`);
   // a non-JSON body (an HTML 5xx page) throws SyntaxError here: unknown, by design
   const json = (await res.json()) as { status?: string; message?: string } & T;
   if (!res.ok || json.status !== "success") throw new FlutterwaveHttpError(typeof json.message === "string" ? json.message.slice(0, 200) : `Flutterwave ${path} failed`, res.status);

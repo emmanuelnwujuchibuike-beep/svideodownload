@@ -611,7 +611,7 @@ Run order (by hand, each after the one before): **0278 → 0279 → 0280 → 028
 |---|---|
 | `FRENZ_COIN_PIN_PEPPER` | ≥ 32 random characters (e.g. `openssl rand -base64 48`), server-only env (Vercel encrypted env, production + preview separately), never in the database or the client. Changing it invalidates every PIN: members must reset by email. There is no rotation scheme; plan any rotation with a forced-reset notice. |
 | Flutterwave collection | Secret key, webhook secret hash (`verif-hash`, checked in constant time), USD verified, amount unit confirmed; the webhook URL `/api/flutterwave/webhook`. |
-| Flutterwave / Paystack payouts | Transfers enabled, funded NGN balance, server IP whitelisted if IP whitelisting is on, Paystack "OTP for transfers" off. |
+| Flutterwave / Paystack payouts | Transfers enabled, funded NGN balance, server IP whitelisted if IP whitelisting is on, Paystack "OTP for transfers" off. Flutterwave whitelists the Railway worker's static outbound IPs, reached with `FLUTTERWAVE_VIA_WORKER=1` on Vercel (`lib/flutterwave/relay.ts`). Turn the switch on and redeploy BEFORE adding the IPs, or Vercel's direct calls could be refused. |
 | Naira payout rate | An owner decision: `payoutRateSource` `fixed` (with `payoutMinorPerUsd`) or `market` (live, no markup). Until then coin payouts refuse. Any markup is unapproved and not implemented. |
 | Admins | Every money action needs a fresh password (`requireFinancialAdmin`); account-wide restriction too. |
 | Regulatory | Holding and transferring stored value, the payout of members' funds and Flutterwave's acceptance of the use case are unconfirmed. |

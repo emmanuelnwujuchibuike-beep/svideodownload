@@ -3,11 +3,34 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const deduct = vi.fn();
 const audit = vi.fn();
 let gate: { ok: true; user: { id: string } } | { ok: false; response: Response };
+let admin: { id: string } | null = null;
+
+/** The few tables the lookup reads: every filter is applied, so a wrong column finds nobody. */
+const TABLES: Record<string, Record<string, unknown>[]> = {
+  admin_coin_deductions: [],
+  wallet_accounts: [{ user_id: "u-ada", account_number: "1234567890" }, { user_id: "u-num", account_number: "5555555555" }],
+  profiles: [{ id: "u-ada", handle: "ada_shop", display_name: "Ada" }, { id: "u-num", handle: "1234567890", display_name: "Digits" }, { id: "u-nowallet", handle: "no_wallet", display_name: "None" }],
+  ai_product_balances: [{ user_id: "u-ada", product: "frenz_coin", balance_cents: 900, pending_cents: 200 }],
+};
+const from = (table: string) => {
+  let rows = TABLES[table] ?? [];
+  const q = {
+    select: () => q,
+    order: () => q,
+    limit: () => Promise.resolve({ data: rows }),
+    eq: (col: string, val: unknown) => {
+      rows = rows.filter((r) => r[col] === val);
+      return q;
+    },
+    maybeSingle: () => Promise.resolve({ data: rows[0] ?? null }),
+  };
+  return q;
+};
 
 vi.mock("@/lib/admin/financial-gate", () => ({ requireFinancialAdmin: async () => gate, auditAdminAction: (...a: unknown[]) => audit(...a) }));
-vi.mock("@/lib/admin/guard", () => ({ getAdminUser: async () => null }));
+vi.mock("@/lib/admin/guard", () => ({ getAdminUser: async () => admin }));
 vi.mock("@/lib/admin/lock", () => ({ deductCoinWallet: (...a: unknown[]) => deduct(...a) }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from }) }));
 
 const { GET, POST } = await import("./route");
 
@@ -51,7 +74,40 @@ describe("POST /api/admin/wallet/coin-deduct", () => {
     expect(JSON.stringify(audit.mock.calls[0])).not.toContain(BODY.pin);
   });
 
+});
+
+describe("GET /api/admin/wallet/coin-deduct: find a member by username or wallet number", () => {
+  const find = async (who: string) => {
+    const res = await GET(new Request(`http://x/api/admin/wallet/coin-deduct?who=${encodeURIComponent(who)}`));
+    return ((await res.json()) as { recipient: { name: string; accountNumber: string; availableCents: number; balanceCents: number } | null }).recipient;
+  };
+
+  beforeEach(() => {
+    admin = { id: "admin-1" };
+  });
+
   it("the lookup is admin only", async () => {
-    expect((await GET(new Request("http://x/api/admin/wallet/coin-deduct?account=1234567890"))).status).toBe(404);
+    admin = null;
+    expect((await GET(new Request("http://x/api/admin/wallet/coin-deduct?who=ada_shop"))).status).toBe(404);
+  });
+
+  it("a username shows the member, their wallet number and what is available", async () => {
+    expect(await find("ada_shop")).toMatchObject({ name: "Ada", accountNumber: "1234567890", balanceCents: 900, availableCents: 700 });
+  });
+
+  it("with an @ or capitals it is the same person", async () => {
+    expect((await find("@Ada_Shop"))?.accountNumber).toBe("1234567890");
+  });
+
+  it("a wallet number still works, and wins over a username made of the same digits", async () => {
+    expect((await find("1234567890"))?.name).toBe("Ada");
+    expect((await find("5555555555"))?.name).toBe("Digits");
+  });
+
+  it("nobody is found for an unknown name, a member with no wallet, or a malformed search (teeth)", async () => {
+    expect(await find("nobody_here")).toBeNull();
+    expect(await find("no_wallet")).toBeNull();
+    expect(await find("a;b")).toBeNull();
+    expect(await find("")).toBeNull();
   });
 });

@@ -16,26 +16,37 @@ export const dynamic = "force-dynamic";
  * last ten minutes (requireFinancialAdmin), a fresh admin PIN for THIS deduction, and the database's own door
  * (admin_deduct_coin_wallet: the session, the PIN, caps, once per key). Only available coins can be taken.
  *
- *   GET  ?account=<10-digit wallet number>   whose it is and what it holds, and the recent deductions
+ *   GET  ?who=<username or 10-digit wallet number>   whose wallet it is, its number and what it holds, and the recent deductions
  *   POST { accountNumber, amountCents, category, reason, pin, idempotencyKey }
+ *
+ * Owner, 2026-11-06: an admin knows a username, not everyone's wallet number. The lookup finds the wallet from either and
+ * shows its number. The POST still names the wallet number that lookup showed, so what is confirmed is what is charged.
  */
 export async function GET(request: Request) {
   const admin = await getAdminUser();
   if (!admin) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const account = new URL(request.url).searchParams.get("account") ?? "";
+  const who = (new URL(request.url).searchParams.get("who") ?? "").trim().replace(/^@/, "").toLowerCase();
   const db = createAdminClient();
   const recent = await db.from("admin_coin_deductions").select("id, user_id, amount_cents, category, reason, created_at, admin_id").order("created_at", { ascending: false }).limit(20);
-  let recipient: { name: string; handle: string | null; balanceCents: number; availableCents: number } | null = null;
-  if (/^[0-9]{10}$/.test(account)) {
-    const { data: acct } = await db.from("wallet_accounts").select("user_id").eq("account_number", account).maybeSingle();
-    if (acct?.user_id) {
-      const [{ data: p }, { data: bal }] = await Promise.all([
-        db.from("profiles").select("display_name, handle").eq("id", acct.user_id).maybeSingle(),
-        db.from("ai_product_balances").select("balance_cents, pending_cents").eq("user_id", acct.user_id).eq("product", "frenz_coin").maybeSingle(),
-      ]);
-      const balance = Number(bal?.balance_cents ?? 0);
-      recipient = { name: (p?.display_name as string | null) || (p?.handle ? `@${p.handle}` : "Member"), handle: (p?.handle as string | null) ?? null, balanceCents: balance, availableCents: Math.max(0, balance - Number(bal?.pending_cents ?? 0)) };
-    }
+  let recipient: { name: string; handle: string | null; accountNumber: string; balanceCents: number; availableCents: number } | null = null;
+  // a wallet number is 10 digits. A username can be all digits too, so a 10-digit search tries the wallet number first.
+  type WalletRow = { user_id: string; account_number: string };
+  const walletWhere = async (col: "account_number" | "user_id", value: string) => (await db.from("wallet_accounts").select("user_id, account_number").eq(col, value).maybeSingle()).data as WalletRow | null;
+  let acct: WalletRow | null = null;
+  if (/^[0-9]{10}$/.test(who)) {
+    acct = await walletWhere("account_number", who);
+  }
+  if (!acct && /^[a-z0-9_]{3,20}$/.test(who)) {
+    const { data: byHandle } = await db.from("profiles").select("id").eq("handle", who).maybeSingle();
+    if (byHandle?.id) acct = await walletWhere("user_id", byHandle.id as string);
+  }
+  if (acct) {
+    const [{ data: p }, { data: bal }] = await Promise.all([
+      db.from("profiles").select("display_name, handle").eq("id", acct.user_id).maybeSingle(),
+      db.from("ai_product_balances").select("balance_cents, pending_cents").eq("user_id", acct.user_id).eq("product", "frenz_coin").maybeSingle(),
+    ]);
+    const balance = Number(bal?.balance_cents ?? 0);
+    recipient = { name: (p?.display_name as string | null) || (p?.handle ? `@${p.handle}` : "Member"), handle: (p?.handle as string | null) ?? null, accountNumber: acct.account_number, balanceCents: balance, availableCents: Math.max(0, balance - Number(bal?.pending_cents ?? 0)) };
   }
   return NextResponse.json({ recipient, recent: recent.data ?? [] }, { headers: { "Cache-Control": "private, no-store" } });
 }

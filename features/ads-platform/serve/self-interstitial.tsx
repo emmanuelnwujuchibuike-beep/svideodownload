@@ -195,9 +195,15 @@ export function SelfInterstitial({
     The same dialog — skip countdown, Escape, focus and scroll lock above — around the shared
     full-screen layout. The half-height sheet images used to get is gone.
   */
+  /*
+    🔴 ABOVE EVERY VIEWER IT CAN FOLLOW (owner, 2026-11-06, screen recording: a wallpaper download's ad "just plays the
+    video under the wallpaper", seen only once the Ready card and the viewer were closed). At z-[96] it sat UNDER the
+    wallpaper viewer (z-[100]), its explore sheet (110), the Ready card (115), the gallery (120) and the reward gate
+    (130). z-[135] clears them all; its own detail sheet (ad-detail-sheet.tsx, z-[140]) still opens above it.
+  */
   return createPortal(
     <div
-      className="fixed inset-0 z-[96] bg-black animate-in fade-in duration-200 motion-reduce:animate-none"
+      className="fixed inset-0 z-[135] bg-black animate-in fade-in duration-200 motion-reduce:animate-none"
       role="dialog"
       aria-modal="true"
       data-paid-ad=""

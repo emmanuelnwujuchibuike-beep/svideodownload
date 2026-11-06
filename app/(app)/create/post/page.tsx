@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { PostComposer } from "@/features/create/surfaces/post-composer";
+import { CreatePostScreen } from "@/features/create/post/create-post-screen";
 import { getHomeProfile } from "@/lib/social/home";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,7 +37,7 @@ export default async function CreatePostPage() {
   const profile = await getHomeProfile(user.id);
 
   return (
-    <PostComposer
+    <CreatePostScreen
       displayName={profile?.displayName || "You"}
       avatarUrl={profile?.avatarUrl ?? null}
     />

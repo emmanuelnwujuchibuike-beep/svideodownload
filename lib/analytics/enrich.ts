@@ -6,6 +6,8 @@
  * with a small dependency-free matcher (good enough for dashboard breakdowns; a
  * heavier library would be overkill and add bundle/latency).
  */
+import { visitorLocation } from "@/lib/geo/visitor-location";
+
 
 export interface Geo {
   country: string | null;
@@ -14,15 +16,7 @@ export interface Geo {
 }
 
 export function geoFromHeaders(h: Headers): Geo {
-  const country = h.get("x-vercel-ip-country") || h.get("cf-ipcountry") || null;
-  const region = h.get("x-vercel-ip-country-region") || null;
-  let city: string | null = null;
-  try {
-    city = decodeURIComponent(h.get("x-vercel-ip-city") || "") || null;
-  } catch {
-    city = h.get("x-vercel-ip-city") || null;
-  }
-  return { country: country && country !== "XX" ? country : null, region, city };
+  return visitorLocation(h);
 }
 
 export interface UAInfo {

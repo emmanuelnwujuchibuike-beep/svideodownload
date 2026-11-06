@@ -1,3 +1,5 @@
+import { visitorLocation } from "@/lib/geo/visitor-location";
+
 import type { DeviceType, RequestContext, BillingPlan } from "./types";
 
 /** Cheap UA sniff — good enough for ad/affiliate targeting. */
@@ -6,14 +8,9 @@ export function deviceFromUA(ua: string | null): DeviceType {
   return /Mobi|Android|iPhone|iPad|iPod|Windows Phone/i.test(ua) ? "mobile" : "desktop";
 }
 
-/** Best-effort country from edge headers (Vercel / Cloudflare). */
+/** Best-effort country from edge headers: the visitor's real country (lib/geo/visitor-location.ts). */
 export function countryFromHeaders(headers: Headers): string | null {
-  return (
-    headers.get("x-vercel-ip-country") ||
-    headers.get("cf-ipcountry") ||
-    headers.get("x-country") ||
-    null
-  );
+  return visitorLocation(headers).country || headers.get("x-country") || null;
 }
 
 /**

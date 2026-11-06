@@ -361,7 +361,7 @@ export async function respondToFriendRequest(
     const db = createAdminClient();
     const { data: req } = await db
       .from("friend_requests")
-      .select("id, sender_id")
+      .select("id, sender_id, note")
       .eq("sender_id", otherId)
       .eq("receiver_id", userId)
       .eq("status", "pending")
@@ -419,6 +419,10 @@ export async function respondToFriendRequest(
     }
     emit("friend.added", { userId, friendId: otherId, label });
 
+    // owner, 2026-11-06: accepting opens the chat. The request's note becomes its first message (the sender's own words)
+    // and a line says it was accepted, so the person shows in Messages and either can reply at once. Never fatal.
+    await openChatAfterAccept(userId, otherId, (req as { note?: string | null }).note ?? null).catch(() => null);
+
     await db
       .from("notifications")
       .insert({ user_id: otherId, actor_id: userId, type: "friend_accepted" })
@@ -435,6 +439,14 @@ export async function respondToFriendRequest(
   } catch {
     return { ok: false, reason: "unavailable" };
   }
+}
+
+async function openChatAfterAccept(acceptorId: string, senderId: string, note: string | null): Promise<void> {
+  const { getOrCreateConversation, sendMessage } = await import("./messages");
+  const conv = await getOrCreateConversation(acceptorId, senderId);
+  if (!conv.ok) return;
+  if (note?.trim()) await sendMessage(senderId, conv.id, note.trim().slice(0, 2000));
+  await sendMessage(acceptorId, conv.id, "", { metadata: { kind: "system", text: "Request accepted. You can now chat." } });
 }
 
 /** Cancel your own pending request (also retracts the receiver's notification). */

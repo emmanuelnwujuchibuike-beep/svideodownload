@@ -478,6 +478,8 @@ export function ConversationList({
       // router.refresh() (which would blow the whole client Router Cache and
       // cause the visible reload the owner has repeatedly reported).
       void revalidate(INBOX_KEY, loadInbox, 0).catch(() => {});
+      // owner, 2026-11-06: an accepted request now has a chat ("Request accepted"): show it in All, where it lands
+      if (action === "accept") setTab("all");
     } catch {
       respondedRequestIds.delete(req.id);
       setRequests(prev);

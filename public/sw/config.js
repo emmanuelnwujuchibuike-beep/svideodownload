@@ -119,7 +119,17 @@ var SWX = (self.SWX = self.SWX || {});
 // was a plain white square. A submodule change; must bump.
 // v29 (2026-10-12): push.js closes a credits-earned notification at once while the app is
 // open and focused (still shown first — iOS revokes silent pushes). Must bump.
-SWX.VERSION = "v31";
+// v32 (2026-11-06): third-party thumbnails (TikTok, Instagram... signed CDN links) are no longer cached: an opaque
+// response cannot say it FAILED, so one refused thumbnail was stored and served again as a broken "?" picture in the
+// installed app only (owner: multi-link thumbnails blank "on pwa only"). The bump drops the old image cache, and with
+// it every broken entry already stored on a phone.
+SWX.VERSION = "v32";
+/** Image hosts whose responses are ours to cache: the site, our media domain, Supabase storage, Cloudflare Stream. */
+SWX.OWN_IMAGE_HOSTS = ["frenzsave.com", "supabase.co", "cloudflarestream.com", "r2.dev"];
+SWX.isOwnImageHost = function isOwnImageHost(url) {
+  if (url.origin === self.location.origin) return true;
+  return SWX.OWN_IMAGE_HOSTS.some((h) => url.hostname === h || url.hostname.endsWith("." + h));
+};
 SWX.STATIC_CACHE = `frenz-static-${SWX.VERSION}`;
 SWX.IMAGE_CACHE = `frenz-img-${SWX.VERSION}`;
 SWX.PAGE_CACHE = `frenz-pages-${SWX.VERSION}`;

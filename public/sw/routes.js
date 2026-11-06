@@ -150,6 +150,17 @@ self.addEventListener("fetch", (event) => {
 
   // Images — a kept history thumbnail first (config.js HISTORY_THUMB_CACHE),
   // otherwise stale-while-revalidate, capped (config.js LIMITS).
+  /*
+    v32 (2026-11-06): a THIRD-PARTY image (a TikTok or Instagram thumbnail on a signed, expiring CDN link) is never
+    cached here. Its opaque response cannot say whether it failed, so a refused one was stored and served again as a
+    broken picture, in the installed app only (owner: multi-link thumbnails blank "on pwa only"). It loads exactly as
+    in a browser tab; a history thumbnail kept for offline use still answers first.
+  */
+  if (isImage && !SWX.isOwnImageHost(url)) {
+    event.respondWith(SWX.fromHistoryThumbs(req).then((hit) => hit || fetch(req)));
+    return;
+  }
+
   if (isImage) {
     event.respondWith(
       SWX.fromHistoryThumbs(req).then((hit) => hit || SWX.staleWhileRevalidate(req, SWX.IMAGE_CACHE)),

@@ -40,7 +40,9 @@ import { describe, expect, it } from "vitest";
 
 const SW_DIR = path.resolve(process.cwd(), "public/sw");
 const ORIGIN = "https://frenz.example";
-const IMG = "https://cdn.example/photo.jpg";
+// 2026-11-06 (v32): only OUR images are cached (SWX.isOwnImageHost), so the cached sample is on our media domain
+const IMG = "https://media.frenzsave.com/photo.jpg";
+const THIRD_PARTY_IMG = "https://p16-sign-va.tiktokcdn.com/thumb.jpeg?x-expires=1";
 
 interface ResponseLike {
   ok: boolean;
@@ -193,6 +195,13 @@ describe("service worker — opaque responses and downloads", () => {
       const res = (await dispatch(h, imageRequest())) as ResponseLike;
       expect(res.type).toBe("opaque");
       expect(h.store.get(IMG)?.type).toBe("opaque");
+    });
+
+    it("🔴 never caches a third-party thumbnail: an opaque answer can hide a refusal (owner, 2026-11-06, PWA only)", async () => {
+      const h = loadWorker();
+      const res = (await dispatch(h, imageRequest(THIRD_PARTY_IMG))) as ResponseLike;
+      expect(res.type).toBe("opaque");
+      expect(h.store.get(THIRD_PARTY_IMG)).toBeUndefined();
     });
   });
 

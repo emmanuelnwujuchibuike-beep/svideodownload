@@ -7,6 +7,8 @@ import {
   noteLoginFailure,
 } from "@/lib/admin/login-throttle";
 import { clientId } from "@/lib/rate-limit";
+import { TURNSTILE_REFUSED, verifyTurnstile } from "@/lib/security/turnstile";
+import { createAuthCheckClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -51,11 +53,13 @@ const GENERIC_FAILURE = "Incorrect email or password.";
 export async function POST(request: Request) {
   let email = "";
   let password = "";
+  let turnstileToken: unknown;
 
   try {
-    const body = (await request.json()) as { email?: unknown; password?: unknown };
+    const body = (await request.json()) as { email?: unknown; password?: unknown; turnstileToken?: unknown };
     email = typeof body.email === "string" ? body.email.trim() : "";
     password = typeof body.password === "string" ? body.password : "";
+    turnstileToken = body.turnstileToken;
   } catch {
     return NextResponse.json({ error: GENERIC_FAILURE }, { status: 400 });
   }
@@ -82,19 +86,41 @@ export async function POST(request: Request) {
     );
   }
 
+  /*
+    The bot check (owner, 2026-11-06), with the visitor's real IP, after the throttle so a locked-out flood never reaches
+    Cloudflare. Its refusal says nothing about the account. Not enforced until TURNSTILE_SECRET_KEY is set.
+  */
+  const human = await verifyTurnstile(turnstileToken, { action: "admin_login", ip });
+  if (!human.ok) {
+    return NextResponse.json({ error: TURNSTILE_REFUSED, code: "turnstile" }, { status: 403 });
+  }
+
   // The escalating pre-answer delay. Applied before the attempt so it costs the
   // attacker wall-clock time whether or not the guess was right.
   if (gate.delayMs > 0) {
     await new Promise((r) => setTimeout(r, gate.delayMs));
   }
 
-  const supabase = await createClient();
+  /*
+    The password is checked on a one-off service-key client (createAuthCheckClient), which Supabase does not
+    captcha-check: the token was checked once, above, so the sign-in works the same whether or not "Bot and Abuse
+    Protection" is on in Supabase. The session it returns is then put on the cookie client, which writes the same
+    session cookies a direct sign-in would.
+  */
+  const { data, error } = await createAuthCheckClient().auth.signInWithPassword({ email, password });
 
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-
-  if (error || !data.user) {
+  if (error || !data.user || !data.session) {
     await noteLoginFailure(email, ip);
     return NextResponse.json({ error: GENERIC_FAILURE }, { status: 401 });
+  }
+
+  const supabase = await createClient();
+  const { error: sessionError } = await supabase.auth.setSession({
+    access_token: data.session.access_token,
+    refresh_token: data.session.refresh_token,
+  });
+  if (sessionError) {
+    return NextResponse.json({ error: "Could not sign in right now. Try again." }, { status: 503 });
   }
 
   /*

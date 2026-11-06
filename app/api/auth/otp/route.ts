@@ -3,12 +3,14 @@ import { z } from "zod";
 
 import { hasResend, sendOtpEmail } from "@/lib/email/resend";
 import { claimOnce, clientId, otpLimiter } from "@/lib/rate-limit";
+import { TURNSTILE_REFUSED, verifyTurnstile } from "@/lib/security/turnstile";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const schema = z.object({ email: z.string().email().max(254) });
+// 2026-11-06: + the Cloudflare Turnstile token from the email step (features/auth/turnstile.tsx)
+const schema = z.object({ email: z.string().email().max(254), turnstileToken: z.string().max(4096).optional() });
 
 /**
  * POST /api/auth/otp — send a 6-digit sign-in code to this email via Resend.
@@ -42,6 +44,15 @@ export async function POST(request: Request) {
   }
 
   if (!hasResend) return NextResponse.json({ error: "Sign-in email isn't configured yet." }, { status: 503 });
+
+  /*
+    🔴 THE BOT CHECK (owner, 2026-11-06). This route creates the account for a new email, so it is where fake sign-ups
+    would come from. The code is minted with the service key, which Supabase never captcha-checks, so the check has to be
+    here, before anything is created or sent. After the rate limits, so a flood never reaches Cloudflare either. Not
+    enforced until TURNSTILE_SECRET_KEY is set (lib/security/turnstile.ts).
+  */
+  const human = await verifyTurnstile(parsed.data.turnstileToken, { action: "email_code", ip: clientId(request.headers) });
+  if (!human.ok) return NextResponse.json({ error: TURNSTILE_REFUSED, code: "turnstile" }, { status: 403 });
 
   /*
     🔴 ONE CODE PER EMAIL PER 25 SECONDS (owner, 2026-10-19: "login otp emails send twice"). A repeat within

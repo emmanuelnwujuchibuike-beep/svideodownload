@@ -15,3 +15,17 @@ export function createAdminClient() {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 }
+
+/**
+ * A ONE-OFF service-key client for an auth call our own route has already bot-checked (owner, 2026-11-06): the admin
+ * password sign-in, the admin re-auth and the admin password reset. Those routes verify the Cloudflare Turnstile token
+ * themselves, against the visitor's real IP (lib/security/turnstile.ts). Supabase does not captcha-check a call made
+ * with the service key, so these routes keep working whether or not "Bot and Abuse Protection" is on in Supabase, and
+ * the token is checked exactly once.
+ *
+ * 🔴 Never reuse one: after `signInWithPassword` it holds that member's session, and every later call on it would run
+ * as them. Make one, use it for the one call, drop it.
+ */
+export function createAuthCheckClient() {
+  return createAdminClient();
+}

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { FrenzLogo } from "@/components/brand/frenz-logo";
+import { TurnstileError, useTurnstile } from "@/features/auth/turnstile";
 import { createClient } from "@/lib/supabase/client";
 import { MIN_ADMIN_PASSWORD_LENGTH, validateAdminPassword } from "@/lib/admin/password-policy";
 import { cn } from "@/lib/utils";
@@ -49,6 +50,8 @@ export function AdminForgotPasswordForm() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Cloudflare Turnstile (2026-11-06): checked by /api/admin/auth/forgot-password, so it can't be scripted into a mail cannon
+  const human = useTurnstile("admin_reset");
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -60,14 +63,21 @@ export function AdminForgotPasswordForm() {
     setBusy(true);
     setError(null);
     try {
-      await fetch("/api/admin/auth/forgot-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ email: email.trim() }),
-      });
+      // the server answers the same for every outcome, a refused bot check included
+      await human.withToken((turnstileToken) =>
+        fetch("/api/admin/auth/forgot-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ email: email.trim(), turnstileToken }),
+        }),
+      );
       setSent(true);
-    } catch {
+    } catch (e) {
+      if (e instanceof TurnstileError) {
+        setError(e.message);
+        return;
+      }
       // Only a TRANSPORT failure is reported. A non-2xx from the server is not
       // — the server answers 200 for every outcome by design.
       setError("Could not reach the server. Check your connection and try again.");
@@ -117,6 +127,7 @@ export function AdminForgotPasswordForm() {
           disabled={busy}
           className={cn("mt-1.5", inputClass)}
         />
+        {human.slot}
         {error ? (
           <p role="alert" className="mt-3 rounded-xl bg-rose-500/10 px-3 py-2 text-sm font-medium text-rose-600 dark:text-rose-400">
             {error}

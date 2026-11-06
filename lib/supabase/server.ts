@@ -60,6 +60,40 @@ export const createClient = cache(async () => {
 });
 
 /**
+ * The admin password-reset email, sent by a route that has already bot-checked the visitor (owner, 2026-11-06; see
+ * lib/security/turnstile.ts). Two things at once:
+ *
+ *   • WRITES cookies, with the app's cookie options, so the reset link's PKCE verifier is stored exactly where the
+ *     ordinary browser client on /admin/reset-password looks for it. A plain service-key client keeps the verifier in
+ *     memory, and the emailed link would then fail to open.
+ *   • READS none, so no member session from the request rides along: the call goes out with the service key alone,
+ *     which Supabase does not captcha-check. The route has checked the Turnstile token itself, once.
+ *
+ * Use it for that one call only.
+ */
+export async function createRecoveryClient() {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set");
+  const cookieStore = await cookies();
+  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, {
+    cookieOptions: SUPABASE_COOKIE_OPTIONS,
+    auth: { autoRefreshToken: false },
+    cookies: {
+      getAll() {
+        return [];
+      },
+      setAll(cookiesToSet: { name: string; value: string; options?: CookieOptions }[]) {
+        try {
+          cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
+        } catch {
+          /* a route handler can always write; nothing else calls this */
+        }
+      },
+    },
+  });
+}
+
+/**
  * `auth.getUser()` with a hard time-box, for SERVER PAGES on the render
  * critical path. The un-time-boxed call sits between the request and the
  * page's loading.tsx skeleton resolving — a stalled socket to Supabase's

@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 
 import { checkLoginAllowed, noteLoginFailure } from "@/lib/admin/login-throttle";
 import { clientId } from "@/lib/rate-limit";
-import { createClient } from "@/lib/supabase/server";
+import { verifyTurnstile } from "@/lib/security/turnstile";
+import { createRecoveryClient } from "@/lib/supabase/server";
 import { SITE_URL } from "@/lib/site";
 
 export const runtime = "nodejs";
@@ -39,9 +40,11 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(request: Request) {
   let email = "";
+  let turnstileToken: unknown;
   try {
-    const body = (await request.json()) as { email?: unknown };
+    const body = (await request.json()) as { email?: unknown; turnstileToken?: unknown };
     email = typeof body.email === "string" ? body.email.trim() : "";
+    turnstileToken = body.turnstileToken;
   } catch {
     /* fall through to the generic answer */
   }
@@ -68,8 +71,19 @@ export async function POST(request: Request) {
     return generic;
   }
 
+  /*
+    The bot check (owner, 2026-11-06), so this cannot be scripted into a mail cannon. A refused token gets the SAME
+    generic answer and no email: this route's one rule is that its answer never changes, and a script learns nothing.
+    A real person whose browser blocked the check is told so by the form before anything is sent. Not enforced until
+    TURNSTILE_SECRET_KEY is set.
+  */
+  const human = await verifyTurnstile(turnstileToken, { action: "admin_reset", ip });
+  if (!human.ok) return generic;
+
   try {
-    const supabase = await createClient();
+    // createRecoveryClient: the link's PKCE verifier lands in this browser's cookies as before, and the call goes out
+    // with the service key, which Supabase does not captcha-check (the token was checked once, above)
+    const supabase = await createRecoveryClient();
     await supabase.auth.resetPasswordForEmail(email, {
       /*
         Where the emailed link lands. It MUST be an absolute URL on this origin

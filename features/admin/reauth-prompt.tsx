@@ -4,6 +4,7 @@ import { Loader2, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 
 import { Portal } from "@/components/ui/portal";
+import { TurnstileError, useTurnstile } from "@/features/auth/turnstile";
 import { cn } from "@/lib/utils";
 
 /**
@@ -19,6 +20,8 @@ import { cn } from "@/lib/utils";
 export function ReauthPrompt({ onDone }: { onDone: (ok: boolean) => void }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  // Cloudflare Turnstile (2026-11-06): checked by /api/admin/auth/reauth
+  const human = useTurnstile("admin_reauth");
   const [error, setError] = useState<string | null>(null);
   /*
     Forgot the password (owner, 2026-10-23: "make to be able to reset my admin password from dashboard and they
@@ -92,12 +95,14 @@ export function ReauthPrompt({ onDone }: { onDone: (ok: boolean) => void }) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/admin/auth/reauth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ password }),
-      });
+      const res = await human.withToken((turnstileToken) =>
+        fetch("/api/admin/auth/reauth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ password, turnstileToken }),
+        }),
+      );
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
         setError(data.error ?? "Incorrect password.");
@@ -107,8 +112,8 @@ export function ReauthPrompt({ onDone }: { onDone: (ok: boolean) => void }) {
       // Cleared before the promise resolves, so it never outlives the prompt.
       setPassword("");
       onDone(true);
-    } catch {
-      setError("Could not reach the server.");
+    } catch (e) {
+      setError(e instanceof TurnstileError ? e.message : "Could not reach the server.");
       setBusy(false);
     }
   };
@@ -205,6 +210,8 @@ export function ReauthPrompt({ onDone }: { onDone: (ok: boolean) => void }) {
               Forgot password? Email me a code
             </button>
           ) : null}
+
+          {mode === "password" ? human.slot : null}
 
           {error ? (
             <p

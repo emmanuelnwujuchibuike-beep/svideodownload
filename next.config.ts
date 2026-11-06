@@ -53,7 +53,9 @@ export function buildCsp(mode: "enforce" | "report"): string {
   const streamCode = process.env.NEXT_PUBLIC_CF_STREAM_CUSTOMER_CODE;
 
   const connect = ["'self'", "https:", "wss:"];
-  const frame = ["'self'", "https://iframe.cloudflarestream.com"];
+  // 2026-11-06: Cloudflare Turnstile (features/auth/turnstile.tsx) is a script plus an iframe from this one host
+  const turnstile = "https://challenges.cloudflare.com";
+  const frame = ["'self'", "https://iframe.cloudflarestream.com", turnstile];
   if (supabaseHost) connect.push(`wss://${supabaseHost}`);
   if (r2) connect.push(r2);
   if (streamCode) frame.push(`https://customer-${streamCode}.cloudflarestream.com`);
@@ -64,7 +66,7 @@ export function buildCsp(mode: "enforce" | "report"): string {
     "object-src": ["'none'"],
     "frame-ancestors": ["'self'"],
     // Inline boot/theme scripts + JSON-LD use dangerouslySetInnerHTML, not nonces yet.
-    "script-src": ["'self'", "'unsafe-inline'"],
+    "script-src": ["'self'", "'unsafe-inline'", turnstile],
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "https:", "data:", "blob:"],
     "media-src": ["'self'", "https:", "blob:"],

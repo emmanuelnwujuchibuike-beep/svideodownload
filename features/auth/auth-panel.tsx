@@ -6,10 +6,12 @@ import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { OtpInput } from "@/features/auth/otp-input";
+import { TurnstileError, useTurnstile } from "@/features/auth/turnstile";
 import { needsMfaStepUp } from "@/lib/auth/mfa";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { safeNext } from "@/lib/auth/safe-next";
+import { turnstileMessage } from "@/lib/security/turnstile-shared";
 
 type View = "choices" | "email" | "code";
 
@@ -85,6 +87,9 @@ export function AuthPanel({
   const [pw, setPw] = useState("");
   const [resetting, setResetting] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Cloudflare Turnstile (2026-11-06): one invisible check for the email and code steps. Its script loads only once
+  // the email step is on screen, so the choices screen and every other page carry none of it.
+  const human = useTurnstile("email_code");
 
   const callbackUrl = () => `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
@@ -173,11 +178,14 @@ export function AuthPanel({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/auth/otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: target }),
-      });
+      const res = await human.withToken((turnstileToken) =>
+        fetch("/api/auth/otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          // turnstileToken is undefined (and so left out) while Turnstile is off
+          body: JSON.stringify({ email: target, turnstileToken }),
+        }),
+      );
       const d = (await res.json().catch(() => ({}))) as { error?: string; codeLength?: number };
       if (!res.ok) {
         setError(d.error || "Couldn't send the code. Try again.");
@@ -185,8 +193,8 @@ export function AuthPanel({
       }
       if (d.codeLength && d.codeLength >= 4 && d.codeLength <= 10) setCodeLength(d.codeLength);
       return true;
-    } catch {
-      setError("You appear to be offline — check your connection and try again.");
+    } catch (e) {
+      setError(e instanceof TurnstileError ? e.message : "You appear to be offline — check your connection and try again.");
       return false;
     } finally {
       setBusy(false);
@@ -205,9 +213,12 @@ export function AuthPanel({
       setError(null);
       try {
         const supabase = createClient();
-        const { error } = await supabase.auth.signInWithPassword({ email: target, password: pw });
+        // Supabase checks this token itself (Bot and Abuse Protection), so it goes with the sign-in
+        const { error } = await human.withToken((captchaToken) =>
+          supabase.auth.signInWithPassword({ email: target, password: pw, ...(captchaToken ? { options: { captchaToken } } : {}) }),
+        );
         if (error) {
-          setError("Incorrect email or password — or use a sign-in code instead.");
+          setError(/captcha/i.test(error.message) ? turnstileMessage("failed") : "Incorrect email or password — or use a sign-in code instead.");
           return;
         }
         if (await needsMfaStepUp(supabase)) {
@@ -215,8 +226,8 @@ export function AuthPanel({
           return;
         }
         go(next, true);
-      } catch {
-        setError("Sign-in is unavailable right now — try a code instead.");
+      } catch (e) {
+        setError(e instanceof TurnstileError ? e.message : "Sign-in is unavailable right now — try a code instead.");
       } finally {
         setBusy(false);
       }
@@ -531,6 +542,8 @@ export function AuthPanel({
         </motion.div>
       )}
       </AnimatePresence>
+      {/* outside the animated views, so it stays mounted from the email step through "Resend code" */}
+      {view !== "choices" ? human.slot : null}
     </>
   );
 }

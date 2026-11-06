@@ -4,7 +4,8 @@ import { requireAdminApi } from "@/lib/admin/require-admin";
 import { markReauthenticated } from "@/lib/admin/reauth";
 import { checkLoginAllowed, noteLoginFailure } from "@/lib/admin/login-throttle";
 import { clientId } from "@/lib/rate-limit";
-import { createClient } from "@/lib/supabase/server";
+import { TURNSTILE_REFUSED, verifyTurnstile } from "@/lib/security/turnstile";
+import { createAuthCheckClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,11 +31,11 @@ export const dynamic = "force-dynamic";
  * no credential material at all.
  *
  * ── Why `signInWithPassword` and not a dedicated "verify" call ────────────
- * Supabase has no password-verification endpoint that leaves the session alone.
- * Signing in again with the SAME credentials re-issues the same account's
- * session, which is a no-op from the app's point of view: same user, same
- * cookies, freshly rotated. What it proves is that the person at the keyboard
- * knows the password.
+ * Supabase has no password-verification endpoint. So the check is a sign-in
+ * with the same credentials, done since 2026-11-06 on a one-off client that
+ * never touches this request's cookies (see the call below): the admin's own
+ * session, and its 2FA level, stay exactly as they were. What it proves is
+ * that the person at the keyboard knows the password.
  */
 export async function POST(request: Request) {
   // Only an already-authenticated administrator may even attempt this. Without
@@ -43,9 +44,11 @@ export async function POST(request: Request) {
   if (!gate.ok) return gate.response;
 
   let password = "";
+  let turnstileToken: unknown;
   try {
-    const body = (await request.json()) as { password?: unknown };
+    const body = (await request.json()) as { password?: unknown; turnstileToken?: unknown };
     password = typeof body.password === "string" ? body.password : "";
+    turnstileToken = body.turnstileToken;
   } catch {
     return NextResponse.json({ error: "Enter your password." }, { status: 400 });
   }
@@ -69,10 +72,23 @@ export async function POST(request: Request) {
       { status: 429, headers: { "Retry-After": String(allowed.retryAfterSeconds) } },
     );
   }
+  // the bot check (owner, 2026-11-06), after the throttle. Not enforced until TURNSTILE_SECRET_KEY is set.
+  const human = await verifyTurnstile(turnstileToken, { action: "admin_reauth", ip });
+  if (!human.ok) {
+    return NextResponse.json({ error: TURNSTILE_REFUSED, code: "turnstile" }, { status: 403 });
+  }
+
   if (allowed.delayMs > 0) await new Promise((r) => setTimeout(r, allowed.delayMs));
 
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  /*
+    Checked on a one-off service-key client (createAuthCheckClient), so it works whether or not captcha is on in
+    Supabase, and the admin's own session is left exactly as it is: before 2026-11-06 a re-auth replaced it with a new
+    password-only session, which also dropped a 2FA-verified (aal2) session back to aal1. The session this check
+    creates is revoked straight away, so none are left behind.
+  */
+  const check = createAuthCheckClient();
+  const { error } = await check.auth.signInWithPassword({ email, password });
+  if (!error) await check.auth.signOut({ scope: "local" }).catch(() => undefined);
 
   if (error) {
     await noteLoginFailure(email, ip);

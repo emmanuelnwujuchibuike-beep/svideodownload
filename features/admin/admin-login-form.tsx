@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { FrenzLogo } from "@/components/brand/frenz-logo";
+import { TurnstileError, useTurnstile } from "@/features/auth/turnstile";
 import { cn } from "@/lib/utils";
 
 /**
@@ -50,6 +51,8 @@ export function AdminLoginForm({ next }: { next: string }) {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Cloudflare Turnstile (2026-11-06): checked by /api/admin/auth/login against the visitor's own IP
+  const human = useTurnstile("admin_login");
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -66,13 +69,15 @@ export function AdminLoginForm({ next }: { next: string }) {
     setError(null);
 
     try {
-      const res = await fetch("/api/admin/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        // `same-origin` so the session cookies the response sets are stored.
-        credentials: "same-origin",
-        body: JSON.stringify({ email: email.trim(), password }),
-      });
+      const res = await human.withToken((turnstileToken) =>
+        fetch("/api/admin/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          // `same-origin` so the session cookies the response sets are stored.
+          credentials: "same-origin",
+          body: JSON.stringify({ email: email.trim(), password, turnstileToken }),
+        }),
+      );
 
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
@@ -97,8 +102,8 @@ export function AdminLoginForm({ next }: { next: string }) {
 
       router.refresh();
       router.replace(next);
-    } catch {
-      setError("Could not reach the server. Check your connection and try again.");
+    } catch (e) {
+      setError(e instanceof TurnstileError ? e.message : "Could not reach the server. Check your connection and try again.");
       setBusy(false);
     }
   };
@@ -169,6 +174,8 @@ export function AdminLoginForm({ next }: { next: string }) {
               {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
+
+          {human.slot}
 
           {/*
             `role="alert"` so the failure is announced. Rendered in the same

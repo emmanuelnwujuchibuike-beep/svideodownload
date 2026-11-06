@@ -109,7 +109,9 @@ describe("enforced CSP — what it still genuinely blocks", () => {
 describe("report-only CSP — the stricter target we're gathering evidence for", () => {
   it("keeps script-src strict so violations enumerate the real ad origins to allowlist", () => {
     const d = directive(buildCsp("report"), "script-src");
-    expect(d).not.toContain("https:");
+    // no blanket https: source. One named host is fine: Cloudflare Turnstile (2026-11-06), the bot check on sign-in.
+    expect(d.split(" ")).not.toContain("https:");
+    expect(d.split(" ").filter((s) => s.startsWith("https://"))).toEqual(["https://challenges.cloudflare.com"]);
     expect(d).not.toContain("'unsafe-eval'");
   });
 

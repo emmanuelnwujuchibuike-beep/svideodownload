@@ -39,10 +39,13 @@ describe("/earn fee examples", () => {
 });
 
 describe("/earn is indexable and static; /earn/start is neither", () => {
-  it("the sitemap never lists /earn/start (and, since 2026-10-29, not /earn either — it is off the owner's list)", () => {
+  it("the sitemap lists /earn and its guides (owner, 2026-11-06) and never /earn/start", () => {
     const urls = sitemap().map((e) => e.url);
-    expect(urls.some((u) => u.endsWith("/earn"))).toBe(false);
-    expect(urls.some((u) => u.includes("/earn/start"))).toBe(false);
+    expect(urls.some((u) => u.endsWith("/earn"))).toBe(true);
+    expect(urls.filter((u) => u.includes("/earn/")).length).toBeGreaterThanOrEqual(9);
+    // the exact path: the guide /earn/start-earning-for-free is a real page and is listed
+    expect(urls.some((u) => /\/earn\/start($|\?)/.test(u))).toBe(false);
+    expect(urls.some((u) => u.endsWith("/earn/start-earning-for-free"))).toBe(true);
   });
 
   it("the page is force-static with its own canonical, and reads no cookie", () => {

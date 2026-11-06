@@ -25,7 +25,7 @@ function routeExists(href: string): boolean {
   const path = href.split("#")[0]!;
   if (GUIDES.some((g) => g.path === path)) return true;
   if (path === "/") return true;
-  const candidates = [`app/(marketing)${path}/page.tsx`, `app/(app)${path}/page.tsx`, `app${path}/page.tsx`];
+  const candidates = [`app/(marketing)${path}/page.tsx`, `app/(marketing)${path}/route.ts`, `app/(app)${path}/page.tsx`, `app${path}/page.tsx`];
   return candidates.some((c) => existsSync(join(ROOT, c)));
 }
 
@@ -133,7 +133,7 @@ describe("SEO guides: only what Frenz AI really does", () => {
 
 describe("SEO guides: static, light and private", () => {
   it("the template and routes load no generation code and read no session", () => {
-    const files = ["features/seo/guide-page.tsx", "app/(marketing)/frenz-ai/page.tsx", "app/(marketing)/frenz-ai/[slug]/page.tsx", "app/(marketing)/advertise/[guide]/page.tsx"];
+    const files = ["features/seo/guide-page.tsx", "app/(marketing)/frenz-ai/page.tsx", "app/(marketing)/frenz-ai/[slug]/page.tsx", "app/(marketing)/advertise/[guide]/page.tsx", "app/(marketing)/earn/[slug]/page.tsx"];
     for (const f of files) {
       const s = src(f);
       expect(s, f).not.toMatch(/from "@\/(lib|features)\/ai\//);

@@ -65,8 +65,11 @@ import { SUPPORT_ARTICLES, articleHref } from "@/lib/support/articles";
     · every app-only route (lib/auth/app-only-paths.ts): /explore, /home, /reels, profiles, sounds, …
     · every merged downloader variant (lib/seo/removed-seo-pages.ts) — they 301, and a redirect is not a page;
     · the category hubs (/sports, /news, …): feeds of member posts, not publisher content;
-    · /academy, /earn, /features and /support — not on the owner's list.
+    · /academy, /features and /support — not on the owner's list.
   app/sitemap.test.ts enforces the exclusions against the real output.
+
+  /earn and its guides came back on 2026-11-06 (owner: "the exclusive features are not indexed"). They are public, static
+  explainers. /exclusive itself and every member's posts stay gated and unlisted, and /earn/start is never listed.
 */
 export default function sitemap(): MetadataRoute.Sitemap {
   // the 11 platform pages — primaries only, so a variant added back to the config can never be listed by accident
@@ -119,6 +122,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly" as const,
       priority: g.path === "/frenz-ai" ? 0.8 : 0.7,
     })),
+    { url: `${siteUrl}/earn`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${siteUrl}/advertise`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${siteUrl}/advertise/rules`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${siteUrl}/pricing`, changeFrequency: "monthly", priority: 0.6 },

@@ -35,14 +35,18 @@
  *   · no audience sizes, rankings, testimonials or guaranteed results.
  */
 
-export type GuideSection = "frenz-ai" | "advertise";
+import { DEFAULT_EARN_FACTS, earnGuides } from "./earn-guides";
+
+export type GuideSection = "frenz-ai" | "advertise" | "earn";
 
 /** What a page's claims rest on — checked by lib/seo/guides.test.ts. */
 export type GuideCapability =
   | { kind: "genome"; id: string }
   | { kind: "kling" }
   | { kind: "advertising" }
-  | { kind: "tutorial" };
+  | { kind: "tutorial" }
+  /** the earning guides (lib/seo/earn-guides.ts) — their amounts come from the live settings */
+  | { kind: "earn" };
 
 export interface GuideBlock {
   h2: string;
@@ -711,6 +715,8 @@ export const GUIDES: readonly Guide[] = [
     related: ["/advertise", "/advertise/pricing", "/advertise/banner-ads", "/advertise/video-ads", "/advertise/rules"],
     cta: { href: "/advertise/create", label: "Start your campaign" },
   },
+  // paths, titles and dates for the sitemap and link labels: the /earn/<slug> route renders from the live settings instead
+  ...earnGuides(DEFAULT_EARN_FACTS),
 ];
 
 export function guideByPath(path: string): Guide | undefined {
@@ -736,4 +742,6 @@ export function guideLabel(path: string): string {
 const LINK_LABELS: Record<string, string> = {
   "/advertise": "Advertise on Frenzsave",
   "/advertise/rules": "Frenzsave Advertising Rules",
+  "/earn": "Earn from exclusive posts on Frenzsave",
+  "/dmca": "Report stolen content (DMCA)",
 };

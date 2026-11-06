@@ -22,6 +22,7 @@ import { SITE_URL } from "@/lib/site";
 const SECTION_NAME: Record<Guide["section"], { name: string; href: string }> = {
   "frenz-ai": { name: "Frenz AI", href: "/frenz-ai" },
   advertise: { name: "Advertise", href: "/advertise" },
+  earn: { name: "Earn", href: "/earn" },
 };
 
 /** Title, description, canonical and social cards — all from the guide's own fields. */
@@ -187,12 +188,22 @@ export function GuidePage({ guide: g, live, children }: { guide: Guide; live?: R
 }
 
 function CtaLink({ href, label }: { href: string; label: string }) {
+  const className = "inline-flex min-h-[3rem] items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 px-5 text-[15px] font-semibold text-white shadow-sm transition hover:opacity-95";
+  // /earn/start is a route handler that redirects: a client navigation can't follow that, so it stays a plain link
+  if (href === "/earn/start") {
+    return (
+      <a href={href} className={className}>
+        {label}
+        <ArrowRight className="h-4 w-4" aria-hidden />
+      </a>
+    );
+  }
   return (
     <Link
       href={href}
       // a tool's bundle is fetched when the reader chooses it, never while they read
       prefetch={isTool(href) ? false : undefined}
-      className="inline-flex min-h-[3rem] items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 px-5 text-[15px] font-semibold text-white shadow-sm transition hover:opacity-95"
+      className={className}
     >
       {label}
       <ArrowRight className="h-4 w-4" aria-hidden />

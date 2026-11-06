@@ -5,15 +5,17 @@ import Link from "next/link";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { aiButtonClass } from "@/features/ai/design/ai-button";
+import { GuideGrid } from "@/features/seo/guide-page";
 import { subscriptionCharge, usd, withdrawalSplit } from "@/lib/creator/membership/engine";
 import { getLandingSettings } from "@/lib/landing/settings";
+import { liveEarnGuides } from "@/lib/seo/earn-facts";
 import { jsonLd } from "@/lib/seo/json-ld";
 import { SITE_URL } from "@/lib/site";
 
 /*
   /earn — the public creator-monetization page (owner SEO brief 2026-10-11).
 
-  Static, exactly like /profile: the private post rules (fees, price bounds, minimum
+  Static, exactly like /profile: the Exclusive rules (fees, price bounds, minimum
   withdrawal) are read through the service-role settings read at build — no
   cookie, no request data, no per-visit query — and an admin save of those
   settings regenerates every page (`revalidatePath("/", "layout")` in
@@ -41,8 +43,8 @@ const pct = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)}%`;
 
 // the share the creator keeps comes from the live withdrawal fee — never a literal (Reality Ledger)
 const copy = (keep: number) => ({
-  title: `Frenzsave Creator Monetization — Keep ${pct(keep)} of Your Subscription Price`,
-  description: `Get paid for your content on Frenzsave. Set a monthly price, post subscriber-only photos and videos, and keep ${pct(keep)} of your price when you withdraw. See exactly how the fees work.`,
+  title: "Earn From Exclusive Posts — Monetise Your Content for Free | Frenzsave",
+  description: `Monetise your content for free on Frenzsave. Set a monthly price, make exclusive posts for paying subscribers, keep ${pct(keep)} of your price and withdraw to your bank.`,
 });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -58,7 +60,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function EarnPage() {
-  const sub = (await getLandingSettings()).frenzRewards.sub;
+  const [sub, guides] = await Promise.all([getLandingSettings().then((s) => s.frenzRewards.sub), liveEarnGuides()]);
+  // 0316: a new payment waits this long before it can be withdrawn
+  const subHold = sub.holdWorkingHours > 0 ? `${sub.holdWorkingHours} working hours after a payment` : "as soon as a payment is verified";
   const buyFee = sub.purchaseFeePercent;
   const outFee = sub.withdrawalFeePercent;
   const keep = 100 - outFee;
@@ -68,35 +72,35 @@ export default async function EarnPage() {
   const FAQ: { q: string; a: string }[] = [
     {
       q: "How can I earn money from my content on Frenzsave?",
-      a: `Turn on Private Posts, Frenzsave's paid subscriptions. You set a monthly price, post photos and videos that only your paying subscribers can open, and share your subscribe link with your followers. Each payment gives a subscriber ${sub.periodDays} days of access, and the money goes into your private post balance, which you withdraw to your bank.`,
+      a: `Turn on Frenz Exclusive, Frenzsave's paid subscriptions. You set a monthly price, post photos and videos that only your paying subscribers can open, and share your subscribe link with your followers. Each payment gives a subscriber ${sub.periodDays} days of access, and the money goes into your Exclusive balance, which you withdraw to your bank.`,
     },
     {
       q: "How do Frenzsave paid subscriptions work?",
-      a: `A follower opens your profile, taps Subscribe and pays your price plus a ${pct(buyFee)} service fee through Paystack's secure checkout. Once Paystack confirms the payment, they can open your subscriber-only posts for ${sub.periodDays} days. To keep access after that, they pay again. Automatic renewal is planned but not available yet.`,
+      a: `A follower opens your profile, taps Subscribe and pays your price plus a ${pct(buyFee)} service fee through our secure checkout. Once the payment is confirmed, they can open your subscriber-only posts for ${sub.periodDays} days. To keep access after that, they pay again.`,
     },
     {
       q: "What does Frenzsave charge?",
-      a: `Two fees, each charged once. Your subscriber pays a ${pct(buyFee)} service fee on top of your price, so the full price you set goes into your private post balance. When you withdraw, a ${pct(outFee)} withdrawal fee is taken from the amount you withdraw. In total you keep ${pct(keep)} of the price you set. Refunds and payment disputes can reverse earnings.`,
+      a: `Your subscriber pays a ${pct(buyFee)} service fee on top of your price, so the full price you set goes into your Exclusive balance. When you withdraw, a ${pct(outFee)} withdrawal fee is taken from the amount you withdraw, and a flat fee from ${usd(sub.flatFees.underCents)} comes from your balance on top. You keep ${pct(keep)} of the price you set, before the flat fee. Refunds and payment disputes can reverse earnings.`,
     },
     {
       q: "How much do I receive from a $10 subscription?",
-      a: `If your price is $10.00, your subscriber pays ${usd(ten.charge.totalCents)} (${usd(ten.charge.feeCents)} of that is the service fee) and ${usd(1000)} goes into your private post balance. When you withdraw it, the ${pct(outFee)} withdrawal fee is ${usd(ten.out.feeCents)}, and ${usd(ten.out.netCents)} is paid to your bank. This is an illustration of the fee arithmetic, not a promise of earnings.`,
+      a: `If your price is $10.00, your subscriber pays ${usd(ten.charge.totalCents)} (${usd(ten.charge.feeCents)} of that is the service fee) and ${usd(1000)} goes into your Exclusive balance. When you withdraw it, the ${pct(outFee)} withdrawal fee is ${usd(ten.out.feeCents)}, and ${usd(ten.out.netCents)} is paid to your bank. This is an illustration of the fee arithmetic, not a promise of earnings.`,
     },
     {
       q: "Can I publish exclusive posts just for subscribers?",
-      a: "Yes. Private posts are photos and videos stored privately and kept apart from your public posts. They never appear in the feed, search or reels, have no public link, and can't be reposted or shared. A subscriber's access is checked by the server every time a post is opened, and the media links expire after a few minutes. Anyone who isn't subscribed sees only the cover you choose, if any.",
+      a: "Yes. Exclusive posts are photos and videos stored privately and kept apart from your public posts. They never appear in search or your public feed, have no public link, and can't be reposted or shared. A subscriber's access is checked by the server every time a post is opened, and the media links expire after a few minutes. Anyone who isn't subscribed sees only a locked preview.",
     },
     {
-      q: "Can subscribers screenshot my private posts?",
+      q: "Can subscribers screenshot my exclusive posts?",
       a: "No website or app can fully stop screenshots or screen recording on every device. Frenzsave makes it harder: posts are covered when the app is in the background, saving and downloading are switched off, and a light watermark shows the viewer's @handle. On computers, a screenshot taken with a keyboard shortcut is reported to you. Phones don't report screenshots to web apps, so those are not detected.",
     },
     {
       q: "Do I need an account to set up subscriptions?",
-      a: "You need a free Frenzsave account to set a price, publish private posts and receive payouts. You can read everything on this page without one. When you tap Start Earning, you sign in or create an account and land straight on your setup.",
+      a: "You need a free Frenzsave account to set a price, publish exclusive posts and receive payouts. You can read everything on this page without one. When you tap Start Earning, you sign in or create an account and land straight on your setup.",
     },
     {
       q: "How do I get paid?",
-      a: `Save a bank account once and withdraw from your private post balance. In Nigeria, payouts go straight to your bank through Paystack or Flutterwave, and you can turn on automatic withdrawal so new earnings are sent as they arrive. Outside Nigeria, withdraw to a bank account (with its SWIFT code) or PayPal, and our team sends it after a quick review. The minimum withdrawal is ${usd(sub.minWithdrawalCents)}.`,
+      a: `Save a bank account once and withdraw from your Exclusive balance, ${subHold}. In Nigeria, payouts go straight to your bank through Paystack or Flutterwave, and you can turn on automatic withdrawal so new earnings are sent as they arrive. Outside Nigeria, withdraw to a bank account (with its SWIFT code) or PayPal, and our team sends it after a quick review. The minimum withdrawal is ${usd(sub.minWithdrawalCents)}.`,
     },
     {
       q: "Are subscription earnings guaranteed?",
@@ -104,14 +108,14 @@ export default async function EarnPage() {
     },
     {
       q: "How is Frenzsave different from other creator subscription platforms?",
-      a: "Many creators compare platforms such as Patreon or OnlyFans. Their fees and rules change, so we don't publish comparisons of other services. What Frenzsave charges is stated in full on this page. Your private posts page also sits inside a social app your followers already use, alongside your public posts, reels and chat. All content must follow Frenzsave's terms.",
+      a: "Many creators compare platforms such as Patreon or OnlyFans. Their fees and rules change, so we don't publish comparisons of other services. What Frenzsave charges is stated in full on this page. Your Exclusive page also sits inside a social app your followers already use, alongside your public posts, reels and chat. All content must follow Frenzsave's terms.",
     },
   ];
 
   const features = [
     { icon: Lock, title: "Subscriber-only posts", body: "Photos and videos kept in private storage and opened only by paying subscribers." },
     { icon: Wallet, title: "Your own monthly price", body: `Choose any price from ${usd(sub.minPriceCents)} to ${usd(sub.maxPriceCents)}. Each payment gives ${sub.periodDays} days of access.` },
-    { icon: Link2, title: "A link to share", body: "Your subscribe link opens your private posts page on your profile. Share it anywhere you have followers." },
+    { icon: Link2, title: "A link to share", body: "Your subscribe link opens your Exclusive tab on your profile. Share it anywhere you have followers." },
     { icon: Bell, title: "New-subscriber alerts", body: "A notification and an email each time someone subscribes or joins your community." },
     { icon: Landmark, title: "Withdraw to your bank", body: "Paid out through Paystack or Flutterwave to a saved account, with optional automatic withdrawal." },
     { icon: Eye, title: "Deterrents against copying", body: "No saving or downloading, a cover when the app is hidden, and a watermark with the viewer's @handle." },
@@ -119,10 +123,10 @@ export default async function EarnPage() {
 
   const steps = [
     { title: "Create an account or sign in", body: "Free, with the Frenzsave account you already have or a new one." },
-    { title: "Open your private post setup", body: "Start Earning takes you straight to it on your profile." },
+    { title: "Open your Exclusive setup", body: "Start Earning takes you straight to it on your profile." },
     { title: "Set your monthly price", body: "Your subscribers see your price plus the service fee before they pay." },
-    { title: "Post subscriber-only content", body: "Add photos and videos to PRIVATE POSTS. Only paying subscribers can open them." },
-    { title: "Get paid", body: "Share your link. Payments land in your private post balance, ready to withdraw." },
+    { title: "Post subscriber-only content", body: "Add photos and videos to your Exclusive tab. Only paying subscribers can open them." },
+    { title: "Get paid", body: "Share your link. Payments land in your Exclusive balance, and you withdraw them from there." },
   ];
 
   const structured = [
@@ -163,10 +167,10 @@ export default async function EarnPage() {
         <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-[calc(var(--frenz-safe-top)+5.5rem)] sm:px-6 sm:pt-[calc(var(--frenz-safe-top)+7rem)]">
           {/* ── Hero ── */}
           <p className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-[12px] font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-200">
-            <Lock className="h-3.5 w-3.5" aria-hidden /> Frenzsave Private Posts · Creator subscriptions
+            <Lock className="h-3.5 w-3.5" aria-hidden /> Frenz Exclusive · Creator subscriptions
           </p>
           <h1 className="mt-4 font-brand text-[clamp(2.1rem,9vw,3.4rem)] font-extrabold leading-[1.02] tracking-[-0.045em]">
-            Earn Money From Your Content With{" "}
+            Earn From Your Exclusive Posts With{" "}
             <span className="bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 bg-clip-text text-transparent dark:from-blue-400 dark:via-indigo-300 dark:to-violet-300">Frenzsave</span>
           </h1>
           <p className="mt-4 max-w-xl text-[16.5px] font-medium leading-relaxed text-foreground/80">
@@ -206,13 +210,13 @@ export default async function EarnPage() {
                 <li className="flex gap-2.5">
                   <span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-600" />
                   <span>
-                    <strong className="font-semibold">Your subscriber pays a {pct(buyFee)} service fee on top of your price.</strong> The full price you set goes into your private post balance.
+                    <strong className="font-semibold">Your subscriber pays a {pct(buyFee)} service fee on top of your price.</strong> The full price you set goes into your Exclusive balance.
                   </span>
                 </li>
                 <li className="flex gap-2.5">
                   <span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-600" />
                   <span>
-                    <strong className="font-semibold">A {pct(outFee)} fee comes out when you withdraw.</strong> That&apos;s all Frenzsave takes from you.
+                    <strong className="font-semibold">A {pct(outFee)} fee comes out when you withdraw.</strong> A flat fee from {usd(sub.flatFees.underCents)} per withdrawal also comes from your balance.
                   </span>
                 </li>
                 <li className="flex gap-2.5">
@@ -294,13 +298,21 @@ export default async function EarnPage() {
               <ShieldCheck className="mt-0.5 h-6 w-6 shrink-0 text-indigo-600 dark:text-indigo-300" aria-hidden />
               <div>
                 <h2 id="private" className="text-[16px] font-semibold">
-                  Private means private
+                  Exclusive means exclusive
                 </h2>
                 <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">
-                  Private posts are never in search, the feed or this page, and there is no public link to one. Access is checked by our server each time a post is opened, and media links expire within minutes. No website can stop every screenshot, and we don&apos;t claim to. The FAQ below explains what we do instead.
+                  Exclusive posts are never in search or on this page, and there is no public link to one. Access is checked by our server each time a post is opened, and media links expire within minutes. No website can stop every screenshot, and we don&apos;t claim to. The FAQ below explains what we do instead.
                 </p>
               </div>
             </div>
+          </section>
+
+          {/* ── The guides ── */}
+          <section className="mt-14" aria-labelledby="guides">
+            <h2 id="guides" className={h2}>
+              Guides for creators
+            </h2>
+            <GuideGrid guides={guides} />
           </section>
 
           {/* ── FAQ ── */}

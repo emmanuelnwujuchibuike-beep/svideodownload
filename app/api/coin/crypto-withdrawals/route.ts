@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authorizeCoinWithdrawal } from "@/lib/coin/authorization";
 import { coinMemberLabel, notifyCoin, notifyCoinAdmins } from "@/lib/coin/notify";
 import { requestCoinWithdrawal } from "@/lib/coin/server";
+import { hasApprovedCryptoDeposit } from "@/lib/crypto/deposits";
 import { cryptoPayoutDetails, CRYPTO_PAYOUT_METHOD } from "@/lib/crypto/withdrawals";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { aiJobCreateLimiter, clientId, pinLimiter } from "@/lib/rate-limit";
@@ -44,6 +45,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   const c = (await getLandingSettings()).frenzCoin;
   if (!c.enabled || !c.withdrawals.enabled || !c.crypto.withdrawals) return NextResponse.json({ error: "Crypto withdrawals aren't available right now.", reason: "disabled" }, { status: 503 });
+  if (!(await hasApprovedCryptoDeposit(user.id))) return NextResponse.json({ error: "Crypto withdrawals are for members who have deposited with crypto. Withdraw to your bank instead.", reason: "crypto_deposit_required" }, { status: 403 });
   const details = cryptoPayoutDetails(c, parsed.data.rail, parsed.data.address);
   if (!details) return NextResponse.json({ error: "Check the network and the address — it must be a valid address on that network.", reason: "invalid_details" }, { status: 400 });
   const [byUser, byIp] = await Promise.all([pinLimiter.limit(`coin-pin:${user.id}`), pinLimiter.limit(`coin-pin-ip:${clientId(request.headers)}`)]);

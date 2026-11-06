@@ -265,3 +265,12 @@ export async function expireCryptoDeposits(): Promise<number> {
 }
 
 export type { CryptoRail };
+
+/**
+ * Owner 2026-11-06: a member may withdraw in crypto only if they have deposited in crypto (an APPROVED claim). Fails
+ * CLOSED: if the lookup errors the member is treated as not eligible (a bank withdrawal still works).
+ */
+export async function hasApprovedCryptoDeposit(userId: string): Promise<boolean> {
+  const { data, error } = await createAdminClient().from("crypto_deposit_claims").select("reference").eq("user_id", userId).eq("status", "approved").limit(1);
+  return !error && !!data && data.length > 0;
+}

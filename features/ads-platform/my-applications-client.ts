@@ -1,6 +1,7 @@
 "use client";
 
 import { getClient } from "@/lib/supabase/client-lazy";
+import { normalizeTargets, type TargetLocation } from "@/lib/ads-platform/targeting";
 
 /**
  * The member's own unfinished applications, read straight from Postgres with
@@ -47,6 +48,17 @@ export interface MyApplication {
   creative: MyCreative | null;
   /** 0240: a draft bought by views (absent on a database without 0240) */
   targetViews?: number | null;
+}
+
+/** 0325: where a draft may show. Read on its own, so drafts keep loading on a database without 0325. */
+export async function loadApplicationTargets(id: string): Promise<TargetLocation[]> {
+  try {
+    const sb = await getClient();
+    const { data, error } = await sb.from("ad_campaigns").select("target_locations").eq("id", id).maybeSingle();
+    return error ? [] : normalizeTargets((data as { target_locations?: unknown } | null)?.target_locations);
+  } catch {
+    return [];
+  }
 }
 
 export async function loadMyApplications(): Promise<{ applications: MyApplication[]; businessName: string | null }> {

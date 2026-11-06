@@ -229,6 +229,10 @@ export const DATA_DOMAINS: DataDomain[] = [
       "exclusive_affiliate_commissions",
       "exclusive_affiliate_flags",
       "exclusive_affiliate_retry",
+      // 0325: creators referring advertisers. Commissions are paid into sub_balances / sub_ledger (kinds ad_referral_commission / ad_referral_reversal).
+      "ad_referral_codes",
+      "ad_referrals",
+      "ad_referral_commissions",
       "sub_posts",
       "sub_post_media",
       "sub_post_likes",
@@ -356,6 +360,11 @@ export const DATA_DOMAINS: DataDomain[] = [
       "ad_delivery_adjustments",
       "ad_campaign_reactions",
       "ad_campaign_engagement",
+      // 0325: small businesses: the first-campaign trial, the Advertise page audience and case studies, house ads
+      "ad_trial_claims",
+      "ad_audience_stats",
+      "ad_case_studies",
+      "ad_house_daily",
     ],
     storage: ["relational", "object"],
   },

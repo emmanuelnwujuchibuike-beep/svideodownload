@@ -1,5 +1,6 @@
 import { advertiserRoute, str } from "@/lib/ads-platform/advertiser-route";
 import { AdApplicationError } from "@/lib/ads-platform/advertiser-server";
+import { copyCampaign } from "@/lib/ads-platform/campaign-copy";
 import { adMessage } from "@/lib/ads-platform/messages";
 import { editDetails, extensionQuote, finalizeReplacement, removeFromList, replacementTicket, setPaused } from "@/lib/ads-platform/campaign-manage";
 
@@ -34,6 +35,8 @@ export function POST(request: Request) {
         const facts = { ...r.facts, ...r.limits };
         return { ...r, messages: r.errors.map((code) => adMessage(code, facts)) };
       }
+      case "copy":
+        return copyCampaign(db, userId, campaignId);
       case "remove":
         return removeFromList(db, userId, campaignId);
       case "extend-quote":

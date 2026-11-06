@@ -239,7 +239,6 @@ export function PaymentReturn() {
   const live = state === "live";
   const first = view?.campaigns[0] ?? null;
   const amount = view ? formatMoney(view.amountUsdCents, "USD") : null;
-  const local = view && view.providerCurrency && view.providerCurrency !== "USD" && view.providerAmount !== null ? formatMoney(view.providerAmount, view.providerCurrency as "NGN") : null;
   /** "Paid" is the server's word only — never for a payment it has not confirmed */
   const paid = view?.paymentStatus === "success";
   const ends = view?.campaigns.map((c) => c.endAt).filter(Boolean).sort().at(-1) ?? null;
@@ -288,13 +287,12 @@ export function PaymentReturn() {
           format={first.format ? FORMAT_LABEL[first.format] ?? first.format : null}
           runtime={runtimeLabel(first.durationDays, first.extraDays)}
           total={live ? null : amount}
-          totalNote={live ? null : local}
           totalLabel={paid ? "Paid" : "Amount"}
           footer={
             live ? (
               <div className="border-t border-border/70 pt-2.5">
                 <Row label="Ends" value={day(ends)} />
-                <Row muted label="Paid" value={local ? `${amount} · ${local}` : amount} />
+                <Row muted label="Paid" value={amount} />
               </div>
             ) : (
               <p className="border-t border-border/70 pt-2.5 text-[11.5px] text-muted-foreground">

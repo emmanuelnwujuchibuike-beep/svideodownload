@@ -647,7 +647,6 @@ export function PaymentList({ rows, onOpen }: { rows: PaymentRow[]; onOpen?: (id
           <div className="min-w-0">
             <p className="text-[14px] font-semibold tabular-nums">
               {usd(p.usd_cents)}
-              {p.provider_currency && p.provider_currency !== "USD" && p.provider_amount ? <span className="ml-1.5 text-[12px] font-normal text-muted-foreground">({p.provider_currency} {(p.provider_amount / 100).toLocaleString()})</span> : null}
             </p>
             <p className="mt-0.5 text-[12px] text-muted-foreground">
               {p.kind === "extension" ? "Campaign extension" : "Campaign payment"} · {p.provider === "paystack" ? "Paystack" : "Card" /* a historical payment through a since-removed provider: shown as what it was, never relabelled Paystack */} · {date(p.created_at)}

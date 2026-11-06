@@ -93,6 +93,12 @@ export const NOT_EXPORTED: Record<string, string> = {
   ad_campaign_engagement: "How many likes and shares your campaign's ad got — tied to the campaign, see ad_campaigns.",
   /* Part 8 (0206): traffic-quality internals. None is keyed by a member, and none holds an IP. */
   ad_invalid_daily: "Counts of filtered ad traffic per campaign and day. Not personal data.",
+  /* 0325 */
+  ad_audience_stats: "Site-wide audience totals shown on the Advertise page. Not personal data.",
+  ad_case_studies: "Case studies our team writes for the Advertise page. Not personal data.",
+  ad_house_daily: "Daily counts of Frenzsave's own ads per slot. Not personal data.",
+  ad_trial_claims: "The abuse check behind the free first-campaign credit (0325): device and duplicate-account signals for our team. Operator-facing fraud review, like exclusive_affiliate_flags. The credit itself shows on your campaign.",
+  ad_referrals: "Which creator referred an advertiser (0325). It names two members together, so it is not one member's to export; the commissions are exported to the creator in ad_referral_commissions.",
   ad_ingest_counters: "Short-lived counters (kept for minutes) that rate-limit ad events. Not personal data.",
   ad_risk_flags: "Admin review flags about ad campaigns — counts only, about campaigns rather than people.",
   ad_private_settings: "The platform's private hashing salt. Not personal data.",
@@ -276,6 +282,9 @@ export const OWNER_COLUMN: Record<string, string> = {
   exclusive_affiliates: "user_id",
   exclusive_affiliate_creator_optins: "creator_id",
   exclusive_affiliate_commissions: "affiliate_id",
+  // 0325: your referral code for advertisers, and the commissions it earned you
+  ad_referral_codes: "user_id",
+  ad_referral_commissions: "referrer_id",
   reward_recompute_log: "user_id",
   withdrawal_requests: "user_id",
   // 0190: the optional plan survey - the member's own answers

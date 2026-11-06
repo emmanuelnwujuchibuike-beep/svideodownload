@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { HouseAd } from "@/features/ads-platform/serve/house-ad-lazy";
 import type { ReactNode } from "react";
 
 import { useSlotProvider, type SlotState } from "@/features/ads-platform/serve/use-slot-provider";
@@ -17,9 +18,7 @@ const SelfAdBanner = dynamic(() => import("@/features/ads-platform/serve/self-ad
  * change. Slot `history_grid`, placement `history_grid` (migration 0207) — an
  * advertiser picks it in /advertise once an admin has priced it.
  *
- * 🔴 Paid only, and nothing without a live campaign: no empty square, no
- * placeholder, no "Advertise here". Until a campaign is live the grid is
- * exactly the grid it was. The tile's media is fetched only then.
+ * With no live campaign, one Frenzsave house ad per section (owner, 2026-11-06). Never an empty square.
  */
 export const HISTORY_GRID_AD_EVERY = 4;
 
@@ -39,6 +38,13 @@ export function useHistoryGridAds(): SlotState {
  * "the video ad doesn't fit in the new history grid").
  */
 export function withGridAds(tiles: readonly ReactNode[], ads: SlotState, section = 0, frenz = false): ReactNode[] {
+  if (ads.status === "ready" && ads.provider === "house") {
+    // once per section, and only after a full row's worth of downloads: a house ad is an invitation, not a pattern
+    if (tiles.length < HISTORY_GRID_AD_EVERY - 1) return [...tiles];
+    const out = [...tiles];
+    out.splice(HISTORY_GRID_AD_EVERY - 1, 0, <HouseAd key={`history-grid-house-${section}`} slot="history_grid" variant="tile" />);
+    return out;
+  }
   if (ads.status !== "ready" || ads.provider !== "frenzsave" || ads.ads.length === 0) return [...tiles];
   const out: ReactNode[] = [];
   let n = 0;

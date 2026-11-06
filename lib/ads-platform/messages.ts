@@ -127,6 +127,8 @@ export function adMessage(code: string, f: MessageFacts = {}): string {
       return "Your image or video didn't pass the checks. Please upload a new one.";
     case "not_found":
       return "We couldn't find that ad. It may have been discarded.";
+    case "targeting_unavailable":
+      return "Location targeting isn't available right now, so your locations weren't saved. Try again shortly, or choose All locations.";
     case "not_editable":
       return "This ad can no longer be changed.";
     case "not_removable":

@@ -31,6 +31,7 @@ export function POST(request: Request) {
       extension: body.extension === true,
     });
     if (r.kind === "refused") throw new AdApplicationError(r.code, r.status);
+    if (r.kind === "free") return { free: true, campaignId: r.campaignId };
     return r.kind === "redirect" ? { url: r.url, reference: r.reference } : { verifying: true, reference: r.reference };
   });
 }

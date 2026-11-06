@@ -42,12 +42,22 @@ export type AdNotice =
   /* 0242: the extensions ran out (or a suspension is held) — an admin decides, and the advertiser is told */
   | { kind: "delivery_review"; remaining: number }
   /* 0241: a live fixed-period campaign, a day before its end */
-  | { kind: "expiring_soon"; endAt: string | null };
+  | { kind: "expiring_soon"; endAt: string | null }
+  /* 0325: a campaign using the free trial waits for an admin */
+  | { kind: "trial_review" }
+  /* 0325: the summary when a campaign ends, with Run again */
+  | { kind: "campaign_ended"; impressions: number; clicks: number; spendCents: number };
 
 const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : null);
 
 function words(n: AdNotice, name: string): { title: string; body: string; money: boolean } {
   switch (n.kind) {
+    case "trial_review":
+      return { title: "Your ad is waiting for approval", body: `“${name}” uses your free first-campaign credit, so our team checks it before it goes live. We'll let you know as soon as they have.`, money: false };
+    case "campaign_ended": {
+      const ctr = n.impressions > 0 ? `${((n.clicks / n.impressions) * 100).toFixed(2)}%` : "not measured";
+      return { title: "Your campaign has ended", body: `“${name}” finished with ${n.impressions.toLocaleString("en-US")} impressions, ${n.clicks.toLocaleString("en-US")} clicks and a click-through rate of ${ctr}. Spend: ${(n.spendCents / 100).toFixed(2)}.`, money: false };
+    }
     case "payment_verified":
       return { title: "Payment received", body: `Your payment for “${name}” is confirmed.`, money: true };
     case "activated":
@@ -162,7 +172,9 @@ export async function notifyAdvertiser(db: SupabaseClient, campaignId: string, n
     }
     if (to) {
       const href = `${SITE_URL}/advertise/campaigns?c=${campaignId}`;
-      await sendProductEmail(to, { subject: w.title, heading: esc(w.title), intro: esc(w.body), ctaLabel: "View campaign", ctaHref: href });
+      // 0325: the end-of-campaign summary offers the next step: a copy of this campaign, as a new draft
+      const ended = notice.kind === "campaign_ended";
+      await sendProductEmail(to, { subject: w.title, heading: esc(w.title), intro: esc(w.body), ctaLabel: ended ? "Run again" : "View campaign", ctaHref: ended ? `${SITE_URL}/advertise/create?copy=${campaignId}` : href });
     }
   } catch (e) {
     console.warn("[ads-platform] advertiser notification failed", { campaignId, kind: notice.kind, error: String(e).slice(0, 160) });

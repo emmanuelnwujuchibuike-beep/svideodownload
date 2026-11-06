@@ -1,6 +1,8 @@
 "use client";
 
 import { ArrowLeft, CalendarPlus, Loader2, Pause, Pencil, Play, Upload } from "lucide-react";
+import { reportByDay, reportBySlot, type ReportRow } from "@/lib/ads-platform/campaign-report";
+import { usdc } from "@/lib/ads-platform/public-offer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AiPanel } from "@/features/ai/design/ai-surface";
@@ -152,15 +154,17 @@ function Body({ c, reload }: { c: CampaignRow; reload: () => void }) {
           <TapOnceLink href="/advertise/create" className="mt-2 inline-flex min-h-[2.75rem] items-center text-[13.5px] font-semibold text-indigo-700 dark:text-indigo-300">Continue →</TapOnceLink>
         </AiPanel>
       ) : null}
-      {(ended || c.status === "expired") && c.status !== "completed" && !views ? (
+      {/* 0325: Run again copies this campaign into a new draft: same slot, length, locations, words and picture. Nothing is charged until it is paid for. */}
+      {(ended || c.status === "expired" || c.status === "completed") && !blocked ? (
         <AiPanel>
           <p className="text-[14px] font-semibold">This campaign has ended</p>
-          <p className="mt-1 text-[13px] text-muted-foreground">Ended campaigns can&apos;t be edited or extended. Create a new campaign to run this ad again.</p>
-          <TapOnceLink href="/advertise/create" className="mt-2 inline-flex min-h-[2.75rem] items-center text-[13.5px] font-semibold text-indigo-700 dark:text-indigo-300">Create a new campaign →</TapOnceLink>
+          <p className="mt-1 text-[13px] text-muted-foreground">Ended campaigns can&apos;t be edited or extended. Run it again and we copy the slot, length, locations, words and picture into a new draft for you to check and pay for.</p>
+          <TapOnceLink href={`/advertise/create?copy=${c.id}`} className="mt-2 inline-flex min-h-[2.75rem] items-center text-[13.5px] font-semibold text-indigo-700 dark:text-indigo-300">Run again →</TapOnceLink>
         </AiPanel>
       ) : null}
 
       <Performance id={c.id} />
+      <Breakdown c={c} />
       <Money id={c.id} />
       <History id={c.id} />
     </div>
@@ -547,6 +551,50 @@ function Performance({ id }: { id: string }) {
           <div className="mt-3"><DayChart rows={byDay(rows)} /></div>
         </>
       )}
+    </AiPanel>
+  );
+}
+
+/** Results by slot and by day, lifetime, whatever the range above. The amount paid is shared out by impressions (campaign-report.ts). */
+function Breakdown({ c }: { c: CampaignRow }) {
+  const rows: StatRow[] | null = useDash(`perf:${c.id}:all`, () => loadStats([c.id], null)).data ?? null;
+  const paid = c.payment_verified_at ? Number(c.total_amount_minor ?? 0) : 0;
+  const slots = useMemo(() => (rows ? reportBySlot(rows, paid) : []), [rows, paid]);
+  const days = useMemo(() => (rows ? reportByDay(rows, paid) : []), [rows, paid]);
+  if (!rows || !rows.length) return null;
+  const table = (title: string, first: string, data: ReportRow[], label: (k: string) => string) => (
+    <div className="mt-3 overflow-x-auto">
+      <table className="w-full min-w-[26rem] text-left text-[13px]">
+        <caption className="pb-1.5 text-left text-[12.5px] font-semibold">{title}</caption>
+        <thead>
+          <tr className="text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
+            <th scope="col" className="py-1.5 pr-2 font-semibold">{first}</th>
+            <th scope="col" className="px-2 py-1.5 text-right font-semibold">Impressions</th>
+            <th scope="col" className="px-2 py-1.5 text-right font-semibold">Clicks</th>
+            <th scope="col" className="px-2 py-1.5 text-right font-semibold">CTR</th>
+            <th scope="col" className="py-1.5 pl-2 text-right font-semibold">Spend</th>
+          </tr>
+        </thead>
+        <tbody className="tabular-nums">
+          {data.map((r) => (
+            <tr key={r.key} className="border-t border-border/60">
+              <td className="py-2 pr-2 font-medium">{label(r.key)}</td>
+              <td className="px-2 py-2 text-right">{num(r.impressions)}</td>
+              <td className="px-2 py-2 text-right">{num(r.clicks)}</td>
+              <td className="px-2 py-2 text-right">{r.ctr === null ? "—" : `${r.ctr.toFixed(2)}%`}</td>
+              <td className="py-2 pl-2 text-right">{usdc(r.spendCents)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+  return (
+    <AiPanel>
+      <p className="text-[14px] font-semibold">Results by slot and day</p>
+      <p className="mt-0.5 text-[12.5px] text-muted-foreground">Spend is the amount you paid, in USD, shared out by impressions. Free trial credit isn&apos;t counted as spend.</p>
+      {table("By slot", "Slot", slots, (k) => (k === "other" ? "Other" : k === c.ad_placements?.code ? (c.ad_placements?.name ?? k) : k.replace(/_/g, " ")))}
+      {table("By day", "Day", days.slice(0, 60), (k) => new Date(`${k}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }))}
     </AiPanel>
   );
 }

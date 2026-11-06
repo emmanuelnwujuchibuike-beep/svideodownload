@@ -113,6 +113,8 @@ const ATTEMPT_COLUMNS = "reference, user_id, provider, status, item_id, amount_c
 export type PaymentStart =
   | { kind: "redirect"; url: string; reference: string; provider: TopupProviderId }
   | { kind: "verifying"; reference: string }
+  /** 0325: the free trial credit covers it all: no provider, and activation holds it for an admin */
+  | { kind: "free"; campaignId: string }
   | { kind: "refused"; code: string; status: number };
 
 async function openAttempt(db: Db, applicationId: string): Promise<Attempt | null> {
@@ -162,6 +164,16 @@ export async function createAdCampaignPayment(
   if (!quote || quote.status !== "open") return { kind: "refused", code: "quote_invalid", status: 409 };
   if (Date.parse(quote.expires_at as string) <= Date.now()) return { kind: "refused", code: "quote_expired", status: 409 };
   const totalUsd = Number(quote.total_minor);
+
+  // 0325: nothing to charge. The database re-checks that the total really is zero and that the credit is theirs.
+  if (totalUsd === 0) {
+    const { data: free, error: freeErr } = await db.rpc("ad_trial_settle", { p_user: input.userId, p_application: applicationId, p_quote: input.quoteId });
+    if (freeErr) throw new Error(`ad_trial_settle: ${freeErr.message}`);
+    const f = free as { ok: boolean; reason?: string; campaign_ids?: string[] };
+    if (!f.ok) return { kind: "refused", code: f.reason === "quote_expired" ? "quote_expired" : "quote_invalid", status: 409 };
+    await activatePaidCampaigns(db, f.campaign_ids ?? []);
+    return { kind: "free", campaignId: applicationId };
+  }
 
   const landing = await getLandingSettings();
   // Part 2: Flutterwave (USD, the quote as it is) when its account capability is confirmed; Paystack (NGN) otherwise or after a refusal
@@ -458,7 +470,7 @@ export async function activatePaidCampaigns(db: Db, campaignIds: readonly string
         }
       } else {
         console.warn("[ads-pay] campaign_activation_failed", { campaignId: id, reason: r.reason, flags: r.flags });
-        if (r.reason === "flagged") await notifyAdvertiser(db, id, { kind: "needs_review" });
+        if (r.reason === "flagged") await notifyAdvertiser(db, id, Array.isArray(r.flags) && (r.flags as string[]).includes("trial_review") ? { kind: "trial_review" } : { kind: "needs_review" });
       }
     } catch (e) {
       console.error("[ads-pay] campaign_activation_failed", { campaignId: id, error: String(e).slice(0, 200) });

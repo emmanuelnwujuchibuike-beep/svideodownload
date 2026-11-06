@@ -138,7 +138,10 @@ describe("admin routes and panels", () => {
   it("the two panels upgrade the existing Ads tab, load lazily, and fetch only when shown", () => {
     const page = code("app/admin/page.tsx");
     expect(page).toContain('{ id: "campaigns", label: "Campaigns", content: <AdCampaignsDeskLazy /> },');
-    expect(page).toContain('{ id: "self-serve-rules", label: "Self-serve rules", content: <AdPlatformControlsLazy /> },');
+    // 0325: the small-business settings (trial, commission, case studies) sit under the Part 7 rules
+    expect(page).toContain('{ id: "self-serve-rules", label: "Self-serve rules", content: <><AdPlatformControlsLazy /><AdGrowthControlsLazy /></> },');
+    expect(code("features/admin/ad-growth-controls-lazy.tsx")).toContain("ssr: false");
+    expect(code("features/admin/ad-growth-controls.tsx")).not.toMatch(/setInterval|refetchInterval/);
     for (const f of ["features/admin/ad-campaigns-desk-lazy.tsx", "features/admin/ad-platform-controls-lazy.tsx"]) expect(code(f)).toContain("ssr: false");
     for (const f of ["features/admin/ad-campaigns-desk.tsx", "features/admin/ad-platform-controls.tsx"]) {
       expect(code(f)).toContain("useShownOnce");

@@ -37,12 +37,18 @@ import { AdSlot } from "./ad-slot";
   thing later.
 */
 // the paid slide (card, or a video full screen) — its own chunk, loaded only when a paid slide is in the deck
+/* 0325: Frenzsave's own ad, for a slide nobody filled. Its own chunk, like the paid slide. */
+const HouseAd = dynamic(() => import("@/features/ads-platform/serve/house-ad").then((m) => m.HouseAd), { ssr: false });
+
 const PaidReelsSlide = dynamic(() => import("@/features/ads-platform/serve/paid-reels-slide").then((m) => m.PaidReelsSlide), { ssr: false });
 
 export function ReelsAdSlide({
   paid = null,
+  house = false,
   onNetworkEmpty,
 }: {
+  /** 0325: no paid ad and no network: Frenzsave's own ad takes the slide */
+  house?: boolean;
   /** the network zone did not fill — the slot passes to the next provider in order */
   onNetworkEmpty?: () => void;
   /**
@@ -66,6 +72,7 @@ export function ReelsAdSlide({
   const [filled, setFilled] = useState<boolean | null>(null);
 
   if (paid?.ads.length) return <PaidReelsSlide paid={paid} />;
+  if (house) return <HouseAd slot="reels_interstitial" variant="reel" />;
 
   return (
     <div

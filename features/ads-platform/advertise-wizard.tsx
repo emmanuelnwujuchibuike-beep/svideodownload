@@ -9,6 +9,8 @@ import { AiButton } from "@/features/ai/design/ai-button";
 import { AiActionBar } from "@/features/ai/design/ai-generate";
 import { AiPanel } from "@/features/ai/design/ai-surface";
 import { useUser } from "@/features/auth/use-user";
+import { targetLabel, type TargetLocation } from "@/lib/ads-platform/targeting";
+import { deviceSignals } from "@/lib/security/device-signals";
 import {
   APPLICATION_STATE_LABELS,
   APPLICATION_STEPS,
@@ -48,7 +50,10 @@ import { loadAdCatalog } from "./catalog-client";
 import { loadReach, reachLabel, type Reach } from "./reach-client";
 import type { UploadedCreative } from "./creative-step";
 import { TapOnceLink } from "@/features/ui/tap-once-link";
-import { loadMyApplications, type MyApplication } from "./my-applications-client";
+import { LocationPicker } from "./location-picker";
+import { loadApplicationTargets, loadMyApplications, type MyApplication } from "./my-applications-client";
+import { storedRefCode } from "./referral-capture";
+import { TrialNotice } from "./trial-notice";
 import { freeAlternatives, isFull, loadSlotAvailability, nextFreeLabel, type SlotAvailability } from "./slot-availability-client";
 import { guaranteeText, ViewsPicker, viewsEstimate } from "./views-picker";
 
@@ -97,9 +102,15 @@ interface Form {
   /** Part 2 (0240): bought by days (the original product) or by views */
   pricingModel: PricingModel;
   targetViews: number | null;
+  /** 0325: where it may show. Empty = every location. */
+  targets: TargetLocation[];
+  /** the advertiser changed it here: only then is it sent, so a copied campaign's targets are never overwritten */
+  targetsTouched: boolean;
 }
 
 const EMPTY: Form = {
+  targets: [],
+  targetsTouched: false,
   pricingModel: "fixed_period",
   targetViews: null,
   step: "format",
@@ -207,6 +218,7 @@ export function AdvertiseWizard() {
     void loadSlotAvailability().then(setSlots);
   }, []);
   const [hydrated, setHydrated] = useState(false);
+  const resumeRef = useRef<((a: MyApplication, targets: TargetLocation[]) => void) | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   /*
@@ -228,7 +240,7 @@ export function AdvertiseWizard() {
   }, []);
   const [error, setError] = useState<string | null>(null);
   const [rulesAccepted, setRulesAccepted] = useState(false);
-  const [locked, setLocked] = useState<{ total: number; currency: string; quoteId: string; expiresAt: string } | null>(null);
+  const [locked, setLocked] = useState<{ total: number; currency: string; quoteId: string; expiresAt: string; trialCreditMinor?: number } | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [mine, setMine] = useState<MyApplication[] | null>(null);
   const [localPreview, setLocalPreview] = useState<{ src: string; mediaType: "image" | "video" } | null>(null);
@@ -270,6 +282,35 @@ export function AdvertiseWizard() {
       /* private mode: the form still works for this visit */
     }
   }, [form, hydrated]);
+
+  /*
+    0325: "Run again" (the end-of-campaign email, or the campaign page). Copies it on the server into a new draft and opens
+    that. The query is taken off the address first, so a reload can never make a second copy. A signed-out visitor signs in and
+    comes straight back.
+  */
+  const copying = useRef(false);
+  useEffect(() => {
+    if (!hydrated || userLoading || copying.current) return;
+    const from = new URLSearchParams(window.location.search).get("copy");
+    if (!from) return;
+    if (!user) {
+      window.location.assign(`/login?next=${encodeURIComponent(`/advertise/create?copy=${from}`)}`);
+      return;
+    }
+    copying.current = true;
+    window.history.replaceState(null, "", "/advertise/create");
+    void (async () => {
+      const r = await api<{ campaignId: string }>("/api/ads/advertiser/manage", "POST", { action: "copy", campaignId: from });
+      if (!r.ok) {
+        setError(r.message);
+        return;
+      }
+      const [{ applications }, targets] = await Promise.all([loadMyApplications(), loadApplicationTargets(r.data.campaignId)]);
+      setMine(applications);
+      const made = applications.find((a) => a.id === r.data.campaignId);
+      if (made) resumeRef.current?.(made, targets);
+    })();
+  }, [hydrated, userLoading, user]);
 
   // a signed-in member's own drafts (RLS read) — once
   useEffect(() => {
@@ -339,7 +380,7 @@ export function AdvertiseWizard() {
   /** Create or update the draft on the server — only when the choices changed. */
   const checkpoint = async (withDetails = false): Promise<string | null> => {
     const key = choiceKey(form);
-    if (form.campaignId && form.savedKey === key && !withDetails) return form.campaignId;
+    if (form.campaignId && form.savedKey === key && !withDetails && !form.targetsTouched) return form.campaignId;
     setBusy("save");
     const r = await api<{ campaignId: string }>("/api/ads/advertiser/draft", "POST", {
       campaignId: form.campaignId,
@@ -350,6 +391,8 @@ export function AdvertiseWizard() {
       businessName: form.businessName,
       // Part 2: only a views draft names its model, so a fixed one is sent exactly as before
       ...(form.pricingModel === "views_based" ? { pricingModel: "views_based", targetViews: target } : {}),
+      // 0325: sent only when changed here, cleaned on the server
+      ...(form.targetsTouched ? { targetLocations: form.targets } : {}),
     });
     setBusy(null);
     if (!r.ok) {
@@ -399,13 +442,14 @@ export function AdvertiseWizard() {
     if (!quote) {
       quote = await submit();
       if (!quote) return;
-      if (quote.total !== est.total || quote.currency !== est.currency) {
+      // 0325: the free credit is a known difference from the estimate, not a price change
+      if (quote.total + (quote.trialCreditMinor ?? 0) !== est.total || quote.currency !== est.currency) {
         setPriceUpdated(true);
         return;
       }
     }
     setBusy("pay");
-    const r = await api<{ url?: string; verifying?: boolean; reference: string }>("/api/ads/payment/create", "POST", { campaignId: form.campaignId, quoteId: quote.quoteId });
+    const r = await api<{ url?: string; verifying?: boolean; reference: string; free?: boolean; campaignId?: string }>("/api/ads/payment/create", "POST", { campaignId: form.campaignId, quoteId: quote.quoteId });
     if (!r.ok) {
       setBusy(null);
       if (r.code === "quote_expired" || r.code === "quote_invalid" || r.code === "not_payable") {
@@ -414,6 +458,11 @@ export function AdvertiseWizard() {
         return;
       }
       setError(r.code === "server" || r.code === "network" ? adMessage("payment_not_started") : r.message);
+      return;
+    }
+    // 0325: the free credit covered it all. No checkout, and it now waits for an admin.
+    if (r.data.free) {
+      window.location.assign(`/advertise/campaigns?c=${encodeURIComponent(r.data.campaignId ?? form.campaignId)}`);
       return;
     }
     if (r.data.url) {
@@ -455,11 +504,16 @@ export function AdvertiseWizard() {
     requestAnimationFrame(() => topRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
   };
 
-  const submit = async (): Promise<{ total: number; currency: string; quoteId: string; expiresAt: string } | null> => {
+  const submit = async (): Promise<{ total: number; currency: string; quoteId: string; expiresAt: string; trialCreditMinor?: number } | null> => {
     if (!form.campaignId || !rulesAccepted) return null;
     if (!(await checkpoint(true))) return null;
     setBusy("submit");
-    const r = await api<{ currency: string; total: number; quoteId: string; expiresAt: string }>("/api/ads/advertiser/submit", "POST", {
+    // 0325: the trial's abuse check, and the referral link they followed. Neither can hold up a campaign.
+    const signals = await deviceSignals().catch(() => null);
+    const r = await api<{ currency: string; total: number; quoteId: string; expiresAt: string; trialCreditMinor?: number }>("/api/ads/advertiser/submit", "POST", {
+      referralCode: storedRefCode(),
+      deviceId: signals?.deviceId ?? null,
+      fingerprint: signals?.fingerprint ?? null,
       campaignId: form.campaignId,
       name: form.name,
       businessName: form.businessName,
@@ -476,7 +530,7 @@ export function AdvertiseWizard() {
       if (r.code === "rules_outdated") setRulesAccepted(false);
       return null;
     }
-    const q = { total: r.data.total, currency: r.data.currency, quoteId: r.data.quoteId, expiresAt: r.data.expiresAt };
+    const q = { total: r.data.total, currency: r.data.currency, quoteId: r.data.quoteId, expiresAt: r.data.expiresAt, trialCreditMinor: r.data.trialCreditMinor ?? 0 };
     // §34: the application is complete — submitted, price locked, ready to pay
     trackAd("advertise_application_completed", { format: form.formatCode, placements: form.placementCodes.length });
     setLocked(q);
@@ -494,7 +548,7 @@ export function AdvertiseWizard() {
     setMine(null);
   };
 
-  const resume = (a: MyApplication) => {
+  const resume = (a: MyApplication, targets: TargetLocation[] = []) => {
     const c = a.creative;
     const model: Pick<Form, "pricingModel" | "targetViews"> = a.targetViews ? { pricingModel: "views_based", targetViews: a.targetViews } : { pricingModel: "fixed_period", targetViews: null };
     const merged: Form = {
@@ -514,12 +568,15 @@ export function AdvertiseWizard() {
       headline: c?.headline ?? "",
       description: c?.description ?? "",
       destination: c?.destination_url ?? "",
+      targets,
+      targetsTouched: false,
     };
     const r = reconcile(merged, cat);
     setForm(r.form);
     setNotes(r.notes);
     setLocalPreview(null);
   };
+  resumeRef.current = resume;
 
   const canContinue: Record<ApplicationStep, boolean> = {
     format: !!format,
@@ -763,6 +820,8 @@ export function AdvertiseWizard() {
           {form.placementCodes[0] && form.durationId ? <PromoLine cat={cat} placement={form.placementCodes[0]} durationId={form.durationId} /> : null}
           </>
           )}
+          <LocationPicker targets={form.targets} placementCodes={form.placementCodes} onChange={(targets) => update({ targets, targetsTouched: true })} />
+          {user ? <TrialNotice cat={cat} placementCodes={form.placementCodes} viewsBased={form.pricingModel === "views_based"} /> : null}
           {!userLoading && !user ? (
             <div className="mt-4">
               <Notice icon={LogIn}>Next you&apos;ll upload your creative. You&apos;ll need to sign in to your Frenzsave account for that — your choices are kept.</Notice>
@@ -928,6 +987,8 @@ export function AdvertiseWizard() {
                       : null}
                     <Row muted label="Creative" value={form.creative ? `${form.creative.mediaType === "video" ? "Video" : "Image"}${form.creative.width ? ` · ${form.creative.width} × ${form.creative.height}` : ""}${form.creative.durationSeconds ? ` · ${Math.round(form.creative.durationSeconds)} s` : ""}` : "—"} />
                     <Row muted label="Destination" value={host ?? "—"} />
+                    <Row muted label="Locations" value={form.targets.length ? form.targets.map(targetLabel).join(" · ") : "All locations"} />
+                    {locked?.trialCreditMinor ? <Row muted label="Free trial credit" value={`−${formatMoney(locked.trialCreditMinor, locked.currency as AdCatalog["settings"]["display_currency"])}`} /> : null}
                   </div>
                 }
               />

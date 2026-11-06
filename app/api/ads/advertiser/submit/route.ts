@@ -25,6 +25,10 @@ export function POST(request: Request) {
       destinationUrl: str(body.destinationUrl, 2048),
       rulesAccepted: body.rulesAccepted === true,
       rulesVersion: str(body.rulesVersion, 32),
+      // 0325: the referral link they followed, and the device signals behind the trial's abuse check
+      referralCode: str(body.referralCode, 16) || null,
+      deviceId: str(body.deviceId, 64) || null,
+      fingerprint: str(body.fingerprint, 128) || null,
     }),
   );
 }

@@ -476,11 +476,12 @@ export function ReelDeck({
   const paid = occupant.status === "ready" && occupant.provider === "frenzsave" ? occupant : null;
   const hasPaid = !!paid;
   const networkSlide = occupant.status === "ready" && occupant.provider === "network" && adSeeded;
+  const houseSlide = occupant.status === "ready" && occupant.provider === "house";
   const { slides, itemIndexBySlide, slideIndexByItem } = useMemo(() => {
     const composed = insertAdSlots(items, {
       idOf: (item) => item.id,
       interval: REELS_AD_INTERVAL,
-      enabled: hasPaid || networkSlide,
+      enabled: hasPaid || networkSlide || houseSlide,
     });
     const bySlide: number[] = [];
     const byItem: number[] = [];
@@ -496,7 +497,7 @@ export function ReelDeck({
       bySlide[slideIndex] = Math.max(0, itemIndex);
     });
     return { slides: composed, itemIndexBySlide: bySlide, slideIndexByItem: byItem };
-  }, [items, hasPaid, networkSlide]);
+  }, [items, hasPaid, networkSlide, houseSlide]);
 
   const start = slideIndexByItem[Math.min(Math.max(0, startIndex), items.length - 1)] ?? 0;
   const [active, setActive] = useState(start);
@@ -795,7 +796,7 @@ export function ReelDeck({
               key={`ad-${entry.anchorId}`}
               className="relative flex h-[100dvh] w-full snap-start snap-always justify-center bg-black"
             >
-              <ReelsAdSlide paid={paid ? { ads: paid.ads, rules: paid.rules, page: adPage } : null} onNetworkEmpty={networkEmpty} />
+              <ReelsAdSlide paid={paid ? { ads: paid.ads, rules: paid.rules, page: adPage } : null} house={houseSlide} onNetworkEmpty={networkEmpty} />
             </section>
           ) : (
           <section key={entry.data.id} className="relative flex h-[100dvh] w-full snap-start snap-always justify-center bg-black lg:pr-[400px]">

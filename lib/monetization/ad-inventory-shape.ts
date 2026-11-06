@@ -33,6 +33,8 @@ export interface AdInventory {
    * an answer cached before it existed has no opinion, which reads as NO.
    */
   self?: boolean;
+  /** 0325: the lowest live per-day ad price in USD cents, for the house ad. Absent = it names no price. */
+  houseFromCents?: number;
 }
 
 /**
@@ -64,6 +66,7 @@ export function parseAdInventory(raw: unknown): AdInventory | null {
   if (r.v !== 1 || !slots || !vast || typeof r.global !== "boolean" || typeof r.monetag !== "boolean") return null;
   const inv: AdInventory = { v: 1, slots, vast, global: r.global, monetag: r.monetag };
   if (typeof r.self === "boolean") inv.self = r.self;
+  if (typeof r.houseFromCents === "number" && Number.isFinite(r.houseFromCents) && r.houseFromCents > 0) inv.houseFromCents = r.houseFromCents;
   return inv;
 }
 

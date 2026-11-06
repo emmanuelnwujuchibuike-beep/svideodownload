@@ -1,5 +1,7 @@
 "use client";
 
+import type { PublicAudience } from "@/lib/ads-platform/public-offer";
+
 /**
  * The measured audience reach per placement (GET /api/ads/reach — CDN-cached
  * for an hour). One request per page session, shared by every caller. `null`
@@ -8,6 +10,8 @@
 export interface Reach {
   windowDays: number;
   placements: Record<string, number> | null;
+  /** 0325: measured audience, for the reach estimate */
+  audience?: PublicAudience;
 }
 
 let pending: Promise<Reach | null> | null = null;

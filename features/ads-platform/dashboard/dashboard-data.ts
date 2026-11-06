@@ -82,6 +82,8 @@ export interface CampaignRow {
 
 export interface StatRow {
   campaign_id: string;
+  /** which slot: the by-slot report */
+  placement_code?: string | null;
   creative_id: string;
   day: string;
   impressions: number;
@@ -285,7 +287,7 @@ async function loadStatsRaw(ids: readonly string[] | null, fromDay: string | nul
     if (fromDay) q = q.gte("day", fromDay);
     return q.order("day", { ascending: true }).limit(5000);
   };
-  const base = "campaign_id, creative_id, day, impressions, clicks, video_starts, video_completes, reward_starts, reward_completes";
+  const base = "campaign_id, creative_id, placement_code, day, impressions, clicks, video_starts, video_completes, reward_starts, reward_completes";
   // 0206's and 0201's columns; a database without them yet (the deploy window) answers an older shape instead of nothing
   const with206 = await read(`${base}, conversions, outbounds, invalid_impressions, invalid_clicks`);
   if (!with206.error) return (with206.data ?? []) as unknown as StatRow[];

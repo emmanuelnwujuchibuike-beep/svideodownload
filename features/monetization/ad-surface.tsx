@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { HouseAd } from "@/features/ads-platform/serve/house-ad-lazy";
 import { useEffect, useState } from "react";
 
 import { useSlotProvider } from "@/features/ads-platform/serve/use-slot-provider";
@@ -114,6 +115,11 @@ export function AdSurface({
   }, [!!paid]);
   // A slot the resolver gave to nobody renders nothing, so it must SAY so: a parent holding a
   // reserved box open until the answer (the feed) otherwise kept an empty gap (owner 2026-10-14).
+  const house = !!slot && occupant.status === "ready" && occupant.provider === "house";
+  useEffect(() => {
+    if (house) onResolved?.(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [house]);
   const noProvider = !!slot && occupant.status !== "pending" && !paid && occupant.provider === null;
   useEffect(() => {
     if (noProvider) onResolved?.(false);
@@ -134,6 +140,7 @@ export function AdSurface({
         </div>
       );
     }
+    if (occupant.status === "ready" && occupant.provider === "house") return <HouseAd slot={slot.id} className={className} />;
     if (occupant.provider === null) return null;
   }
 

@@ -51,7 +51,28 @@ export async function runAdHousekeeping(db: Db, now: number = Date.now()) {
   out.payments = await reconcilePendingAdPayments(db, now).catch((e: unknown) => ({ error: String(e).slice(0, 160) }));
   out.views = await runViewsDelivery(db).catch((e: unknown) => ({ error: String(e).slice(0, 160) }));
   out.slots = await runSlotAlerts(db).catch((e: unknown) => ({ error: String(e).slice(0, 160) }));
+  out.growth = await runGrowth(db).catch((e: unknown) => ({ error: String(e).slice(0, 160) }));
   return out;
+}
+
+/**
+ * 0325: the audience figures (at most once a day), commissions whose hold has ended, and one summary per ended campaign,
+ * claimed in the database before it is sent. Every step stands alone, and a database without 0325 just skips them.
+ */
+async function runGrowth(db: Db) {
+  const audience = await db.rpc("ad_audience_refresh", { p_force: false });
+  if (audience.error?.code === "PGRST202") return { skipped: "needs_0325" };
+  const referrals = await db.rpc("ad_referral_release", { p_limit: 100 });
+  // an ended campaign must first be marked ended: the serving route does this only on a CDN miss
+  await db.rpc("ad_campaigns_sync_lifecycle");
+  const ended = await db.rpc("ad_campaign_end_notices", { p_limit: 50 });
+  const rows = (ended.error ? [] : (ended.data ?? [])) as { campaign_id: string; impressions: number; clicks: number; spend_minor: number; stats_multiplier: number }[];
+  for (const r of rows) {
+    // the figures as the dashboard shows them (its sample mode), so the email and the page agree
+    const m = Number(r.stats_multiplier) || 1;
+    await notifyAdvertiser(db, r.campaign_id, { kind: "campaign_ended", impressions: Number(r.impressions) * m, clicks: Number(r.clicks) * m, spendCents: Number(r.spend_minor) });
+  }
+  return { audience: audience.error ? audience.error.message : audience.data, referrals: referrals.error ? referrals.error.message : referrals.data, summaries: rows.length };
 }
 
 /** 0240: deadlines, then one notice per delivery change (claimed before it is sent, so never twice). */

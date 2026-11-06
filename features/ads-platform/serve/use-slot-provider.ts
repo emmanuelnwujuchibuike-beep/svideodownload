@@ -12,7 +12,8 @@ import { mayServeSelf, mayServeSlot } from "@/lib/monetization/ad-inventory-shap
 export type SlotState =
   | { status: "pending" }
   | { status: "ready"; provider: "frenzsave"; ads: EligibleAd[]; rules: FormatRules | null }
-  | { status: "ready"; provider: "network" | null };
+  /** 0325: nobody filled it, and this slot may carry Frenzsave's own ad */
+  | { status: "ready"; provider: "network" | "house" | null };
 
 /**
  * ONE physical slot → ONE provider (docs/AD_PLATFORM_PART5_SLOTS_ADDENDUM.md).
@@ -63,7 +64,8 @@ export function useSlotProvider(slotId: string, page: AdPageContext | null): { s
       if (!alive) return;
       const order: SlotProvider[] = providerOrder(slot, configured);
       const pick = resolveSlotProvider(order, { frenzsave: ads.length > 0, network, networkEmpty: empty });
-      setState(pick === "frenzsave" ? { status: "ready", provider: "frenzsave", ads, rules } : { status: "ready", provider: pick });
+      // owner, 2026-11-06: after the paid ad and the network, never before them, so network income is untouched
+      setState(pick === "frenzsave" ? { status: "ready", provider: "frenzsave", ads, rules } : { status: "ready", provider: pick ?? (slot.house ? "house" : null) });
     };
     resolve().catch(() => {
       // the ad layer failing must never take the network unit with it

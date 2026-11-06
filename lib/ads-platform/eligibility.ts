@@ -24,6 +24,7 @@
  */
 
 import { ALL_SLOTS_PLACEMENT, type AdMediaType, type AdPageContext } from "./catalog";
+import type { TargetLocation } from "./targeting";
 import { checkDestinationUrl } from "./creative-validation";
 import { sizedAdImageUrl, slotImageEdge } from "./media-url";
 
@@ -81,6 +82,8 @@ export interface SnapshotCampaign {
   start_at: string | null;
   end_at: string | null;
   target_pages: string[];
+  /** 0325: where this campaign may show. Absent or empty = everywhere. */
+  target_locations?: TargetLocation[] | null;
   slot_number: number | null;
   creatives: SnapshotCreative[];
 }
@@ -115,6 +118,8 @@ export interface EligibleAd {
   end: string;
   /** the campaign's own page targeting; empty = the placement's scope */
   pages: string[];
+  /** 0325: where it may show. Absent = everywhere. Applied in the browser, on the shared payload (serving-state `poolFor`). */
+  locs?: TargetLocation[];
 }
 
 export interface FormatRules {
@@ -221,6 +226,7 @@ export function eligibleForPlacement(snapshot: ServingSnapshot, placementCode: s
       start: c.start_at!,
       end: c.end_at!,
       pages: c.target_pages,
+      ...(Array.isArray(c.target_locations) && c.target_locations.length ? { locs: c.target_locations } : {}),
     });
   }
   out.sort((a, b) => (a.slot ?? 1e9) - (b.slot ?? 1e9) || time(a.start) - time(b.start));

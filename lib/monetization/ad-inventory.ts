@@ -1,4 +1,6 @@
 import { anyCampaignLive } from "@/lib/ads-platform/server";
+import { parseCatalog } from "@/lib/ads-platform/offer";
+import { priceSheet } from "@/lib/ads-platform/public-offer";
 import { AD_ZONES } from "@/lib/monetization/ad-schema";
 import type { AdInventory } from "@/lib/monetization/ad-inventory-shape";
 import { resolveMonetagPlacements, resolveMonetagTags } from "@/lib/monetization/monetag";
@@ -23,12 +25,14 @@ import {
 export async function computeAdInventory(): Promise<AdInventory> {
   const settings = await getMonetizationSettings();
   const zones = AD_ZONES.filter((z) => z !== "global");
-  const [slotHits, vastHits, globals, self] = await Promise.all([
+  const [slotHits, vastHits, globals, self, houseFromCents] = await Promise.all([
     Promise.all(zones.map(async (z) => ((await resolveSlotForFreeVisitor(z)) ? z : null))),
     Promise.all(zones.map(async (z) => ((await resolveVastSource(settings, z)) ? z : null))),
     resolveGlobalScriptsForFreeVisitor(),
     // lazily, so a missing service key is a false here and never a failed inventory
     Promise.resolve().then(() => anyCampaignLive(createAdminClient())).catch(() => false),
+    // the house ad's price: never a failed inventory, it just names no price
+    Promise.resolve().then(async () => { const { data } = await createAdminClient().rpc("ad_catalog"); return priceSheet(parseCatalog(data)).fromPerDayCents; }).catch(() => null),
   ]);
   return {
     v: 1,
@@ -37,5 +41,6 @@ export async function computeAdInventory(): Promise<AdInventory> {
     global: globals.some((a) => !!a.scriptCode),
     monetag: resolveMonetagTags(settings).length + resolveMonetagPlacements(settings).length > 0,
     self,
+    ...(houseFromCents ? { houseFromCents } : {}),
   };
 }

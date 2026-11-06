@@ -19,7 +19,7 @@ import { loadReach, reachLabel, type Reach } from "./reach-client";
  * promotion only while it is live. Nothing here is hard-coded, and the price
  * shown is "from" — the server confirms the exact total before payment.
  */
-export function AdvertisePlacementsPricing() {
+export function AdvertisePlacementsPricing({ showDurations = true }: { showDurations?: boolean } = {}) {
   const [cat, setCat] = useState<AdCatalog | null | undefined>(undefined);
   const [reach, setReach] = useState<Reach | null>(null);
   useEffect(() => {
@@ -113,6 +113,8 @@ export function AdvertisePlacementsPricing() {
         </ul>
       </section>
 
+      {/* 0325: /advertise shows its own server-rendered price table, so it leaves this part out */}
+      {showDurations ? (
       <section aria-labelledby="pricing">
         <h2 id="pricing" className="font-brand text-[1.35rem] font-bold tracking-[-0.03em]">
           Pricing and duration
@@ -142,6 +144,7 @@ export function AdvertisePlacementsPricing() {
           <p className="mt-4 rounded-[1.4rem] bg-muted p-5 text-[14px] text-muted-foreground">Prices are being set. You can prepare your ad now and save it as a draft.</p>
         )}
       </section>
+      ) : null}
     </div>
   );
 }

@@ -1,6 +1,8 @@
 "use client";
 
 import { loadAdInventory } from "@/features/monetization/ad-inventory-client";
+import { setVisitorPlace } from "@/lib/ads-platform/serving-state";
+import type { VisitorPlace } from "@/lib/ads-platform/targeting";
 import { mayServeSelf } from "@/lib/monetization/ad-inventory-shape";
 import { cdnBucket } from "@/lib/net/cdn-bucket";
 import { parseServingPayload, type ServingPayload } from "@/lib/ads-platform/serving-payload";
@@ -50,11 +52,44 @@ function store(p: ServingPayload): void {
   }
 }
 
+const PLACE_KEY = "frenz.ads.place.v1";
+let placeAsked = false;
+
+/**
+ * 0325: a targeted ad is live, so the shared payload needs this visitor's place. The existing per-visitor edge route answers
+ * it (private, never cached), once per session and only then: with no targeted campaign this request is never made. A
+ * failure leaves the place unknown, which shows untargeted ads only.
+ */
+async function learnPlace(p: ServingPayload | null): Promise<void> {
+  if (!p || placeAsked || !Object.values(p.placements).some((x) => x.ads.some((a) => a.locs?.length))) return;
+  placeAsked = true;
+  try {
+    const stored = sessionStorage.getItem(PLACE_KEY);
+    if (stored) return setVisitorPlace(JSON.parse(stored) as VisitorPlace);
+  } catch {
+    /* private mode: ask below */
+  }
+  try {
+    const r = await fetch("/api/analytics/context", { credentials: "omit" });
+    if (!r.ok) return;
+    const j = (await r.json()) as { country?: string | null; region?: string | null; city?: string | null };
+    const place: VisitorPlace = { country: j.country ?? null, region: j.region ?? null, city: j.city ?? null };
+    setVisitorPlace(place);
+    try {
+      sessionStorage.setItem(PLACE_KEY, JSON.stringify(place));
+    } catch {
+      /* the in-memory copy serves this document */
+    }
+  } catch {
+    /* unknown: untargeted ads only */
+  }
+}
+
 export function loadSelfAds(now: number = Date.now()): Promise<ServingPayload | null> {
   const b = cdnBucket(now);
   if (memo?.b === b) return memo.p;
   const stored = readStored(b);
-  const p = stored
+  const p = (stored
     ? Promise.resolve(stored)
     : loadAdInventory().then((inv) =>
         !mayServeSelf(inv)
@@ -66,7 +101,11 @@ export function loadSelfAds(now: number = Date.now()): Promise<ServingPayload | 
                 if (payload) store(payload);
                 return payload;
               }),
-      ).catch(() => null);
+      ).catch(() => null)
+  ).then(async (payload) => {
+    await learnPlace(payload);
+    return payload;
+  });
   memo = { b, p };
   void p.then((v) => {
     if (memo?.p === p) resolved = v;
@@ -86,6 +125,7 @@ export function peekSelfAds(): ServingPayload | null {
 
 /** Tests only. */
 export function __resetSelfAds(): void {
+  placeAsked = false;
   memo = null;
   resolved = null;
 }

@@ -31,6 +31,8 @@ export interface SlotSpec {
   /** canonical id — the existing network zone id where there is one */
   id: string;
   kind: "box" | "moment";
+  /** 0325: when nobody fills it, Frenzsave's own ad may. Only slots down the page or in a feed: never above the fold of a fast page. */
+  house?: boolean;
   /** the paid placement this slot carries, if any (ad_placements.code) */
   paidPlacement: string | null;
   /** the network zone that fills it today, if any */
@@ -55,15 +57,15 @@ export const AD_SLOTS: readonly SlotSpec[] = [
   { id: "downloads_top", kind: "box", paidPlacement: "global_top_banner", networkZone: "bottom_banner", pages: ["download"], aspect: { ratio: 10, tolerance: 0.35 }, order: PAID_FIRST },
   { id: "under_download", kind: "box", paidPlacement: "download_page_banner", networkZone: "under_download", pages: ["download"], aspect: { ratio: 1.6, tolerance: 0.2 }, order: PAID_FIRST },
   { id: "download_result_page", kind: "box", paidPlacement: "download_result_banner", networkZone: "download_result_page", pages: ["download_result"], aspect: { ratio: 1.6, tolerance: 0.2 }, order: PAID_FIRST },
-  { id: "feed_inline", kind: "box", paidPlacement: "feed_banner", networkZone: "feed_inline", pages: ["feed"], aspect: { ratio: 1.6, tolerance: 0.2 }, order: PAID_FIRST },
-  { id: "reels_interstitial", kind: "box", paidPlacement: "reels_banner", networkZone: "reels_interstitial", pages: ["reels", "ai_reels"], aspect: { ratio: 1.6, tolerance: 0.2 }, order: PAID_FIRST },
+  { id: "feed_inline", house: true, kind: "box", paidPlacement: "feed_banner", networkZone: "feed_inline", pages: ["feed"], aspect: { ratio: 1.6, tolerance: 0.2 }, order: PAID_FIRST },
+  { id: "reels_interstitial", house: true, kind: "box", paidPlacement: "reels_banner", networkZone: "reels_interstitial", pages: ["reels", "ai_reels"], aspect: { ratio: 1.6, tolerance: 0.2 }, order: PAID_FIRST },
   // ── genuinely new inventory (addendum §7): no compatible slot existed, the
   //    placement is sold in the advertiser catalog, the admin can switch it off
   { id: "ai_hub_card", kind: "box", paidPlacement: "ai_banner", networkZone: null, pages: ["ai"], aspect: { ratio: 1.6, tolerance: 0.2 }, order: ["frenzsave"] },
   // A square tile inside the History grid, every 4th square (owner, 2026-10-09).
   // No aspect check: the creative is cover-cropped to the tile exactly as a
   // download's thumbnail is, so any CONTENT_BANNER creative fits.
-  { id: "history_grid", kind: "box", paidPlacement: "history_grid", networkZone: null, pages: ["history"], aspect: null, order: ["frenzsave"] },
+  { id: "history_grid", house: true, kind: "box", paidPlacement: "history_grid", networkZone: null, pages: ["history"], aspect: null, order: ["frenzsave"] },
 ];
 
 const byId = new Map(AD_SLOTS.map((s) => [s.id, s]));

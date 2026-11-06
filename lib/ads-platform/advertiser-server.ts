@@ -17,6 +17,8 @@ import { deleteStreamVideo } from "@/lib/media/stream";
 import { maxPlacements, offeredDurations, offeredPlacements, parseCatalog, type AdCatalog } from "./offer";
 import { ADVERTISING_RULES_VERSION } from "./rules";
 import { createQuote } from "./payment-server";
+import { attachReferral } from "./referrals";
+import { normalizeTargets } from "./targeting";
 import { checkDestination, formatLimits, transitionCampaign, type FormatRow } from "./server";
 import { offeredViewsDurations, targetProblem, viewsRateFor, viewsTermsOf, type PricingModel } from "./views-pricing";
 
@@ -66,7 +68,7 @@ export async function loadCatalog(db: Db): Promise<AdCatalog> {
 
 /* ─────────────────────────── advertiser + ownership ─────────────────────────── */
 
-async function ensureAdvertiser(db: Db, userId: string, businessName: string | null): Promise<{ id: string; status: string }> {
+export async function ensureAdvertiser(db: Db, userId: string, businessName: string | null): Promise<{ id: string; status: string }> {
   const { data: existing, error } = await db.from("advertisers").select("id, status, business_name").eq("user_id", userId).maybeSingle();
   if (error) throw new Error(`advertisers: ${error.message}`);
   if (existing) {
@@ -117,6 +119,8 @@ async function loadOwnApplication(db: Db, userId: string, campaignId: string) {
 /* ─────────────────────────────────── drafts ─────────────────────────────────── */
 
 export interface DraftInput {
+  /** 0325: where the campaign may show; absent = leave it as it is. Cleaned by normalizeTargets. */
+  targetLocations?: unknown;
   campaignId?: string | null;
   formatCode: string;
   placementCodes: string[];
@@ -196,6 +200,7 @@ export async function saveDraft(db: Db, userId: string, input: DraftInput): Prom
     }));
     const { error } = await db.from("ad_campaigns").insert(rows);
     if (error) throw new Error(`ad_campaigns insert: ${error.message}`);
+    await saveTargets(db, id, input.targetLocations);
     return { campaignId: id };
   }
 
@@ -226,7 +231,22 @@ export async function saveDraft(db: Db, userId: string, input: DraftInput): Prom
     );
     if (error) throw new Error(`ad_campaigns insert: ${error.message}`);
   }
+  await saveTargets(db, app.primary.id, input.targetLocations);
   return { campaignId: app.primary.id };
+}
+
+/**
+ * 0325: where the application's campaigns may show. On its own, so a database without 0325 still saves an untargeted draft
+ * as before. A chosen location that can't be saved refuses: an advertiser who chose Nigeria is never silently shown everywhere.
+ */
+async function saveTargets(db: Db, applicationId: string, raw: unknown): Promise<void> {
+  if (raw === undefined) return;
+  const targets = normalizeTargets(raw);
+  const { error } = await db.from("ad_campaigns").update({ target_locations: targets }).eq("application_id", applicationId);
+  if (error) {
+    if (targets.length) refuse("targeting_unavailable", 503);
+    console.warn("[ads-platform] target_locations not saved (0325 not applied?)", { error: error.message });
+  }
 }
 
 /** Discard an unpaid application (cancelled, kept for the audit). */
@@ -652,6 +672,10 @@ export async function probeAndPublish(db: Db, cr: { id: string; storage_path: st
 /* ─────────────────────────────────── submit ─────────────────────────────────── */
 
 export interface SubmitInput {
+  /** 0325: the referral link they followed, and the device signals behind the trial's abuse check */
+  referralCode?: string | null;
+  deviceId?: string | null;
+  fingerprint?: string | null;
   campaignId: string;
   name: string;
   businessName: string;
@@ -663,6 +687,8 @@ export interface SubmitInput {
 }
 
 export interface LockedQuote {
+  /** 0325: the free credit taken off. `total` is what is really charged. */
+  trialCreditMinor?: number;
   /** 0197: the quote the advertiser pays - the only price /api/ads/payment/create accepts */
   quoteId: string;
   expiresAt: string;
@@ -802,7 +828,16 @@ export async function submitApplication(db: Db, userId: string, input: SubmitInp
     const t = await transitionCampaign(db, { campaignId: r.id, to: "awaiting_payment", expectedVersion: null, actorId: userId, actorRole: "advertiser", reason: "submitted" });
     if (!t.ok) throw new Error(`transition: ${t.reason}`);
   }
-  const total = lines.reduce((sum, l) => sum + l.total, 0);
+  // 0325: a referral link followed before this, then the free first-campaign credit. Each is best effort: on a database
+  // without 0325 the campaign is simply charged in full, and a failure here never stops a submission.
+  await attachReferral(db, userId, input.referralCode);
+  const full = lines.reduce((sum, l) => sum + l.total, 0);
+  let credit = 0;
+  const applied = await db.rpc("ad_trial_apply", { p_user: userId, p_application: app.primary.id, p_device: input.deviceId ?? null, p_fingerprint: input.fingerprint ?? null });
+  if (applied.error) {
+    if (applied.error.code !== "PGRST202") console.warn("[ads-platform] trial credit not applied", { error: applied.error.message.slice(0, 160) });
+  } else credit = Number((applied.data as { credit_applied?: number } | null)?.credit_applied ?? 0);
+  const total = Math.max(0, full - credit);
   const quote = await createQuote(db, { applicationId: app.primary.id, userId, currency: cat.settings.display_currency, total, lines });
-  return { quoteId: quote.id, expiresAt: quote.expiresAt, currency: cat.settings.display_currency, total, lines };
+  return { quoteId: quote.id, expiresAt: quote.expiresAt, currency: cat.settings.display_currency, total, lines, trialCreditMinor: credit };
 }

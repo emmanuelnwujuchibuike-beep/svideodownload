@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { publicAudience } from "@/lib/ads-platform/public-offer";
+import { loadAudienceRow } from "@/lib/ads-platform/public-page";
 import { computeReach } from "@/lib/ads-platform/reach";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -16,7 +18,9 @@ export async function GET() {
   try {
     const db = createAdminClient();
     const { data } = await db.from("ad_placements").select("code, page_scope").eq("enabled", true);
-    const answer = await computeReach(db, (data ?? []) as { code: string; page_scope: string[] }[]);
+    const [computed, row] = await Promise.all([computeReach(db, (data ?? []) as { code: string; page_scope: string[] }[]), loadAudienceRow()]);
+    // 0325: the figures behind the wizard's reach estimate, with anything too small already hidden
+    const answer = { ...computed, audience: publicAudience(row) };
     return NextResponse.json(answer, { headers: { "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=600" } });
   } catch {
     return NextResponse.json({ windowDays: 30, placements: null, measuredAt: new Date().toISOString() }, { headers: { "Cache-Control": "public, max-age=0, s-maxage=300" } });

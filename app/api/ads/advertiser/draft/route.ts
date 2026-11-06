@@ -28,6 +28,8 @@ export function POST(request: Request) {
       businessName: str(body.businessName, 200),
       pricingModel: (pm as PricingModel | undefined) ?? "fixed_period",
       targetViews,
+      // 0325: absent = leave as it is. Cleaned on the server.
+      ...(body.targetLocations !== undefined ? { targetLocations: body.targetLocations } : {}),
     });
   });
 }

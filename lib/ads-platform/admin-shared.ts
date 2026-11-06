@@ -49,5 +49,7 @@ export const FLAG_WORDS: Record<string, string> = {
   destination_not_valid: "The link is unchecked or blocked",
   placement_full: "Every slot in the placement is taken",
   safety_review: "The content safety check wants a person to look",
+  trial_review: "Uses the free trial credit: approve it to go live",
+  trial_duplicate_device: "Another trial account was used on this device",
 };
 

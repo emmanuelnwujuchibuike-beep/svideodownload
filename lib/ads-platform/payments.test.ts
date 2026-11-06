@@ -198,7 +198,8 @@ describe("the advertiser sees the server's truth", () => {
     // the held price ran out: no silent re-quote
     expect(wiz).toMatch(/if \(quote && Date\.parse\(quote\.expiresAt\) <= Date\.now\(\) \+ 30_000\) \{\s*setLocked\(null\);\s*setSessionExpired\(true\);\s*return;/);
     // the server's price differs from the estimate on screen: show it, do not pay it on this tap
-    expect(wiz).toMatch(/if \(quote\.total !== est\.total \|\| quote\.currency !== est\.currency\) \{\s*setPriceUpdated\(true\);\s*return;/);
+    // 0325: the free trial credit is the one known difference, and it is the server's figure
+    expect(wiz).toMatch(/if \(quote\.total \+ \(quote\.trialCreditMinor \?\? 0\) !== est\.total \|\| quote\.currency !== est\.currency\) \{\s*setPriceUpdated\(true\);\s*return;/);
     // the server refusing a stale quote lands on the same screen
     expect(wiz).toMatch(/r\.code === "quote_expired" \|\| r\.code === "quote_invalid" \|\| r\.code === "not_payable"\) \{\s*setLocked\(null\);\s*setSessionExpired\(true\);/);
     expect(wiz).toContain("Your payment session expired");
@@ -206,7 +207,7 @@ describe("the advertiser sees the server's truth", () => {
   });
   it("T19/T21 the browser sends a campaign and a quote - never an amount, currency, duration or status", () => {
     const wiz = src("features/ads-platform/advertise-wizard.tsx");
-    expect(wiz).toContain('api<{ url?: string; verifying?: boolean; reference: string }>("/api/ads/payment/create", "POST", { campaignId: form.campaignId, quoteId: quote.quoteId });');
+    expect(wiz).toContain('api<{ url?: string; verifying?: boolean; reference: string; free?: boolean; campaignId?: string }>("/api/ads/payment/create", "POST", { campaignId: form.campaignId, quoteId: quote.quoteId });');
     const route = src("app/api/ads/payment/create/route.ts");
     expect(route).not.toMatch(/body\.(amount|price|total|currency|duration|status|promotion|days)/);
     expect(route).toContain("market: paymentMarket(request.headers)");

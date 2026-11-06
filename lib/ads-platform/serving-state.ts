@@ -17,6 +17,7 @@
  */
 
 import type { AdPageContext } from "./catalog";
+import { locationAllowed, type VisitorPlace } from "./targeting";
 import { pageMatches, type EligibleAd, type FormatRules } from "./eligibility";
 import { __resetMomentClaims } from "./moment-events";
 import { pickNextNoRepeat } from "./rotation";
@@ -80,6 +81,12 @@ const EMPTY: Pool = { ads: [], rules: null };
  * refused it, this only means a stale cached payload can never outrun an
  * admin who just lowered the limit.
  */
+/** 0325: where this visitor is, once known (features/ads-platform/serving-client.ts). Unknown: only untargeted ads show. */
+let visitor: VisitorPlace | null = null;
+export function setVisitorPlace(place: VisitorPlace | null): void {
+  visitor = place;
+}
+
 export function poolFor(payload: ServingPayload | null, placement: string, page: AdPageContext | null, now: number = Date.now()): Pool {
   const p = payload?.enabled ? payload.placements[placement] : undefined;
   if (!p) return EMPTY;
@@ -87,6 +94,7 @@ export function poolFor(payload: ServingPayload | null, placement: string, page:
   const ads = p.ads.filter(
     (ad) =>
       !failed.has(ad.cr) &&
+      locationAllowed(ad.locs, visitor) &&
       servableOn(ad, p.pages, page, now) &&
       (ad.mediaType !== "video" || max === null || (ad.duration !== null && ad.duration > 0 && ad.duration <= max)),
   );
@@ -161,6 +169,7 @@ export function mayShowAgain(placement: string, rules: FormatRules | null, now: 
 export { claimMoment, momentClaimed, MOMENT_CLAIM_MS, type AdMoment } from "./moment-events";
 /** Tests only. */
 export function __resetServingState(): void {
+  visitor = null;
   failed.clear();
   failedListeners.clear();
   for (const k of Object.keys(memoryLast)) delete memoryLast[k];

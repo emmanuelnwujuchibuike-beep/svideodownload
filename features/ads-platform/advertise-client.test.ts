@@ -78,10 +78,14 @@ describe("no server call per tap or keystroke", () => {
   const wiz = readFileSync(join(process.cwd(), "features/ads-platform/advertise-wizard.tsx"), "utf8");
   const creative = readFileSync(join(process.cwd(), "features/ads-platform/creative-step.tsx"), "utf8");
 
-  it("the wizard calls the server at exactly five checkpoints: save draft, submit, pay, discard, and an admin's test publish", () => {
+  it("the wizard calls the server at exactly six checkpoints: save draft, submit, pay, discard, an admin's test publish, and Run again", () => {
     const sites = [...wiz.matchAll(/await api(?:<[^>]*>)?\("([^"]+)", "(POST|DELETE)"/g)].map((m) => `${m[2]} ${m[1]}`);
     // 2026-10-10: + the admin-only "Publish as test (no charge)" — one tap, refused (404) for anyone not an admin
-    expect(sites.sort()).toEqual(["DELETE /api/ads/advertiser/draft", "POST /api/ads/advertiser/draft", "POST /api/ads/advertiser/submit", "POST /api/ads/advertiser/test-publish", "POST /api/ads/payment/create"]);
+    // 2026-11-06 (0325): + Run again — one copy, only from a ?copy= link, and the query is taken off the address before it is sent
+    expect(sites.sort()).toEqual(["DELETE /api/ads/advertiser/draft", "POST /api/ads/advertiser/draft", "POST /api/ads/advertiser/manage", "POST /api/ads/advertiser/submit", "POST /api/ads/advertiser/test-publish", "POST /api/ads/payment/create"]);
+    const copy = wiz.slice(wiz.indexOf("const copying = useRef(false);"), wiz.indexOf("const copying = useRef(false);") + 1200);
+    expect(copy.indexOf("window.history.replaceState")).toBeGreaterThan(-1);
+    expect(copy.indexOf("window.history.replaceState")).toBeLessThan(copy.indexOf("\"/api/ads/advertiser/manage\""));
     // inside api(), plus ONE read on mount: is the viewer an admin (whether to show that button),
     // plus 0241 "notify me when a slot opens" — only inside that button's own tap
     expect(wiz.match(/\bfetch\(/g)).toHaveLength(3);
@@ -95,7 +99,8 @@ describe("no server call per tap or keystroke", () => {
   });
 
   it("the draft is saved only when the choices changed since the last save", () => {
-    expect(wiz).toContain("if (form.campaignId && form.savedKey === key && !withDetails) return form.campaignId;");
+    // 0325: a location change is a choice too
+    expect(wiz).toContain("if (form.campaignId && form.savedKey === key && !withDetails && !form.targetsTouched) return form.campaignId;");
   });
 
   it("the upload step: checked locally BEFORE any request, bytes go to storage, two server calls", () => {

@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// owner, 2026-11-06: activity EMAIL is off until the member turns it on. These tests are about the engine, so their member has.
+const EMAIL_ON = { onboarding: { push: true, email: true }, feature_tips: { push: true, email: true }, come_back: { push: true, email: true }, chat_reminders: { push: true, email: true } };
+
 import { fakeDb, type FakeDb } from "@/lib/testing/fake-supabase";
 
 /*
@@ -47,7 +50,7 @@ function world() {
     friendships: [],
     blocks: [],
     user_restrictions: [],
-    notification_settings: [],
+    notification_settings: [{ user_id: R, engagement_prefs: EMAIL_ON }],
     push_subscriptions: [{ id: "sub1", user_id: R }],
     profiles: [{ id: R, email: "r@example.com" }, { id: S, display_name: "Sam" }],
     push_delivery_log: [],

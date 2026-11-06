@@ -34,58 +34,63 @@ beforeEach(() => {
   sessionUser = { id: A };
 });
 
-describe("per-category channels: both, push only, email only, neither", () => {
-  it("every combination saves and reads back exactly — after a 'reload' (a fresh GET)", async () => {
-    for (const [push, email] of [[true, true], [true, false], [false, true], [false, false]] as const) {
-      expect((await ch("chat_reminders", "push", push)).status).toBe(200);
+describe("per-category channels (owner, 2026-11-06: email off until turned on, push always on)", () => {
+  it("the email switch saves both ways and reads back exactly — after a 'reload' (a fresh GET); push reads on", async () => {
+    for (const email of [true, false, true]) {
       expect((await ch("chat_reminders", "email", email)).status).toBe(200);
       const fresh = await get();
-      expect(fresh.engagement.prefs.chat_reminders, `${push}/${email}`).toEqual({ push, email });
-      expect((await getEngagementPrefs(A)).prefs.chat_reminders).toEqual({ push, email });
+      expect(fresh.engagement.prefs.chat_reminders, String(email)).toEqual({ push: true, email });
+      expect((await getEngagementPrefs(A)).prefs.chat_reminders).toEqual({ push: true, email });
     }
   });
 
-  it("changing one channel of one category moves nothing else — not the other channel, other categories, or any global switch", async () => {
-    db.tables.notification_settings!.push({ user_id: A, master_enabled: false, push_enabled: false, optional_email: false, marketing_email: false, engagement_prefs: { come_back: { push: false, email: false } }, updated_at: "2026-11-01T00:00:00.000000Z" });
-    await ch("onboarding", "email", false);
-    expect(row(A)).toMatchObject({ master_enabled: false, push_enabled: false, optional_email: false, marketing_email: false });
-    const p = row(A)!.engagement_prefs as Record<string, unknown>;
-    expect(p.onboarding).toEqual({ push: true, email: false });
-    expect(p.come_back).toEqual({ push: false, email: false });
+  it("🔴 never chose: every category's email reads OFF", async () => {
+    const fresh = await get();
+    for (const c of ["onboarding", "feature_tips", "come_back", "chat_reminders"]) expect(fresh.engagement.prefs[c], c).toEqual({ push: true, email: false });
   });
 
-  it("never turns a previously disabled choice back on: an untouched category keeps exactly what was saved", async () => {
-    db.tables.notification_settings!.push({ user_id: A, engagement_prefs: { feature_tips: { push: false, email: false } }, updated_at: "2026-11-01T00:00:00.000000Z" });
-    await ch("chat_reminders", "push", false);
-    expect((row(A)!.engagement_prefs as Record<string, unknown>).feature_tips).toEqual({ push: false, email: false });
+  it("teeth: turning push off here is refused (400) and nothing is written", async () => {
+    const res = await ch("chat_reminders", "push", false);
+    expect(res.status).toBe(400);
+    expect(row(A)).toBeUndefined();
+  });
+
+  it("changing one category's email moves nothing else — not other categories, or any global switch", async () => {
+    db.tables.notification_settings!.push({ user_id: A, master_enabled: false, push_enabled: false, optional_email: false, marketing_email: false, engagement_prefs: { come_back: { email: true } }, updated_at: "2026-11-01T00:00:00.000000Z" });
+    await ch("onboarding", "email", true);
+    expect(row(A)).toMatchObject({ master_enabled: false, push_enabled: false, optional_email: false, marketing_email: false });
+    const p = row(A)!.engagement_prefs as Record<string, { email: boolean }>;
+    expect(p.onboarding!.email).toBe(true);
+    expect(p.come_back!.email).toBe(true);
   });
 
   it("a member with no settings row gets one with only this choice (every other column keeps its default)", async () => {
-    await ch("come_back", "push", false);
+    await ch("come_back", "email", true);
     expect(Object.keys(row(A)!).sort()).toEqual(["created_at", "engagement_prefs", "id", "updated_at", "user_id"].sort());
   });
 
-  it("two taps at once (push and email of the same row) — neither is lost (compare-and-set on updated_at)", async () => {
+  it("two taps at once (two categories' emails) — neither is lost (compare-and-set on updated_at)", async () => {
     db.tables.notification_settings!.push({ user_id: A, engagement_prefs: {}, updated_at: "2026-11-01T00:00:00.000000Z" });
-    const [p, e] = await Promise.all([setEngagementChannel(A, "chat_reminders", "push", false), setEngagementChannel(A, "chat_reminders", "email", false)]);
-    expect(p.ok && e.ok).toBe(true);
-    expect((row(A)!.engagement_prefs as Record<string, unknown>).chat_reminders).toEqual({ push: false, email: false });
+    const [a, b] = await Promise.all([setEngagementChannel(A, "chat_reminders", "email", true), setEngagementChannel(A, "come_back", "email", true)]);
+    expect(a.ok && b.ok).toBe(true);
+    const p = row(A)!.engagement_prefs as Record<string, { email: boolean }>;
+    expect([p.chat_reminders!.email, p.come_back!.email]).toEqual([true, true]);
   });
 
   it("only the SESSION member's row — signed out is 401; an unknown category or channel is refused", async () => {
     sessionUser = null;
-    expect((await ch("chat_reminders", "push", false)).status).toBe(401);
+    expect((await ch("chat_reminders", "email", true)).status).toBe(401);
     sessionUser = { id: A };
-    expect((await ch("everything", "push", false)).status).toBe(400);
-    expect((await ch("chat_reminders", "sms" as never, false)).status).toBe(400);
-    expect((await patch({ engagementChannel: { category: "chat_reminders", channel: "push", on: false }, userId: B })).status).toBe(200);
+    expect((await ch("everything", "email", true)).status).toBe(400);
+    expect((await ch("chat_reminders", "sms" as never, true)).status).toBe(400);
+    expect((await patch({ engagementChannel: { category: "chat_reminders", channel: "email", on: true }, userId: B })).status).toBe(200);
     expect(row(B)).toBeUndefined();
     expect(db.tables.notification_settings!.map((r) => r.user_id)).toEqual([A]);
   });
 
   it("a database before 0322: the switch says so (503) and nothing is written", async () => {
     db.failOn.notification_settings = 'column "engagement_prefs" does not exist';
-    const res = await ch("chat_reminders", "push", false);
+    const res = await ch("chat_reminders", "email", true);
     expect(res.status).toBe(503);
   });
 });

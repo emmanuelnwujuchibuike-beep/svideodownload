@@ -40,6 +40,8 @@ export type SaveResult = { ok: true; prefs: EngagementPrefs } | { ok: false; sta
 
 /** Set one channel of one category for the SESSION member (the route passes the session user — never an id from the request). */
 export async function setEngagementChannel(userId: string, category: EngagementCategory, channel: "push" | "email", on: boolean, db: Db = createAdminClient()): Promise<SaveResult> {
+  // owner, 2026-11-06: activity push is always on and is not switched here (the global switches stop pushes)
+  if (channel === "push" && !on) return { ok: false, status: 400, error: "Push for this stays on. Turn notifications off above or in your phone's settings." };
   for (let attempt = 0; attempt < 4; attempt++) {
     const { data, error } = await db.from("notification_settings").select("engagement_prefs, updated_at").eq("user_id", userId).maybeSingle();
     if (error) return PRE_0322(error.message) ? { ok: false, status: 503, error: "These choices arrive with the next update." } : { ok: false, status: 500, error: "Couldn't save." };

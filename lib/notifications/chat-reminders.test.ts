@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// owner, 2026-11-06: activity EMAIL is off until the member turns it on. These tests are about the engine, so their member has.
+const EMAIL_ON = { onboarding: { push: true, email: true }, feature_tips: { push: true, email: true }, come_back: { push: true, email: true }, chat_reminders: { push: true, email: true } };
+
 import { fakeDb, type FakeDb } from "@/lib/testing/fake-supabase";
 
 /*
@@ -58,7 +61,7 @@ function world(opts: { campaign?: Record<string, unknown> | null; messageAt?: nu
     friendships: [],
     blocks: [],
     user_restrictions: [],
-    notification_settings: [],
+    notification_settings: [{ user_id: R, engagement_prefs: EMAIL_ON }],
     push_subscriptions: [{ id: "sub1", user_id: R }],
     profiles: [
       { id: R, email: "r@example.com", handle: "rae" },
@@ -270,7 +273,9 @@ describe("group chats — only a message that mentions them", () => {
 });
 
 describe("channels — the member's choice, each recorded on its own", () => {
-  const prefs = (chat_reminders: { push: boolean; email: boolean }) => db.tables.notification_settings!.push({ user_id: R, engagement_prefs: { chat_reminders } });
+  const prefs = (chat_reminders: { push: boolean; email: boolean }) => {
+    db.tables.notification_settings = [{ user_id: R, engagement_prefs: { chat_reminders } }];
+  };
 
   it("push only", async () => {
     world();
@@ -281,13 +286,21 @@ describe("channels — the member's choice, each recorded on its own", () => {
     expect(byChannel("email")[0]).toMatchObject({ status: "skipped", reason: "member_choice" });
   });
 
-  it("email only", async () => {
+  it("push is not a choice (owner, 2026-11-06): a stored push:false from before is ignored, the push still goes", async () => {
     world();
     prefs({ push: false, email: true });
     await run();
-    expect(pushes).toEqual([]);
+    expect(pushes).toHaveLength(1);
     expect(emails).toHaveLength(1);
-    expect(byChannel("push")[0]).toMatchObject({ status: "skipped", reason: "member_choice" });
+  });
+
+  it("🔴 a member who never chose gets the push and NO email (owner, 2026-11-06: email off until they turn it on)", async () => {
+    world();
+    db.tables.notification_settings = [];
+    await run();
+    expect(pushes).toHaveLength(1);
+    expect(emails).toEqual([]);
+    expect(byChannel("email")[0]).toMatchObject({ status: "skipped", reason: "member_choice" });
   });
 
   it("both — and a push subscription never suppresses the email", async () => {
@@ -298,21 +311,18 @@ describe("channels — the member's choice, each recorded on its own", () => {
     expect(emails).toHaveLength(1);
   });
 
-  it("neither: nothing sent, both channels recorded as the member's choice", async () => {
+  it("a stored 'neither' from before still pushes: only the email is the member's choice", async () => {
     world();
     prefs({ push: false, email: false });
     await run();
-    expect(pushes).toEqual([]);
+    expect(pushes).toHaveLength(1);
     expect(emails).toEqual([]);
-    expect(ledger().map((x) => [x.channel, x.status, x.reason]).sort()).toEqual([
-      ["email", "skipped", "member_choice"],
-      ["push", "skipped", "member_choice"],
-    ]);
+    expect(byChannel("email")[0]).toMatchObject({ status: "skipped", reason: "member_choice" });
   });
 
   it("social, not marketing: an explicit marketing NO and an unknown age do not stop it", async () => {
     world();
-    db.tables.notification_settings!.push({ user_id: R, marketing_email: false });
+    db.tables.notification_settings![0]!.marketing_email = false;
     await run();
     expect(pushes).toHaveLength(1);
     expect(emails).toHaveLength(1);

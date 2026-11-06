@@ -36,10 +36,14 @@ function globalNotes(i: EngagementInputs, hasPush: boolean, hasEmail: boolean): 
   return out;
 }
 
+/**
+ * Owner, 2026-11-06: an activity category offers its EMAIL switch only, off until the member turns it on. Its push is
+ * always on, so there is no push switch to show: the hint says how pushes are stopped instead.
+ */
 const both = (category: string, prefs: { push: boolean; email: boolean }) => [
-  { id: `${category}-push`, label: "Push", on: prefs.push, target: { engagement: { category, channel: "push" as const } } },
   { id: `${category}-email`, label: "Email", on: prefs.email, target: { engagement: { category, channel: "email" as const } } },
 ];
+export const PUSH_STAYS_ON = "Push notifications for these stay on. To stop them, turn notifications off above or in your phone's settings.";
 
 /** "Messages": the new-message email (0262, existing switch) and the 48-hour unread reminder (0322). */
 export function messageAlertsCard(i: EngagementInputs): CardModel {
@@ -63,6 +67,7 @@ export function messageAlertsCard(i: EngagementInputs): CardModel {
   }
   const notes = [
     "Pushes for new messages, mentions, comments, replies and follows use the Social switch above. They don't come by email.",
+    PUSH_STAYS_ON,
     ...globalNotes(i, true, true),
   ];
   if (!i.engagement.ready) notes.push("Unread message reminders arrive with the next update.");
@@ -89,7 +94,7 @@ export function productUpdatesCard(i: EngagementInputs): CardModel {
       { id: "come-back", title: "While you're away", desc: "A note when you haven't been on Frenz for a while.", switches: both("come_back", p.come_back) },
     );
   }
-  const notes: string[] = [];
+  const notes: string[] = [PUSH_STAYS_ON];
   if (i.marketing.ready && !i.marketing.effective) notes.push("Product update emails are off, so the email switches here have no effect until you turn them back on.");
   notes.push("Product update emails only go to members who have confirmed they're 18 or older. Chat, gift and account emails are not product updates.");
   notes.push(...globalNotes(i, true, true));

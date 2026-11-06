@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// owner, 2026-11-06: activity EMAIL is off until the member turns it on. These tests are about the engine, so their member has.
+const EMAIL_ON = { onboarding: { push: true, email: true }, feature_tips: { push: true, email: true }, come_back: { push: true, email: true }, chat_reminders: { push: true, email: true } };
+
 import { fakeDb, type FakeDb } from "@/lib/testing/fake-supabase";
 
 /*
@@ -59,6 +62,7 @@ function member(id: string, o: { age?: string | null; lastActive?: string; tz?: 
   db.tables.streaks!.push({ user_id: id, timezone: o.tz ?? "Africa/Lagos", last_activity_date: o.lastActive ?? "2026-10-31", current_streak: o.streak ?? 0 });
   if (o.age !== null) db.tables.age_checks!.push({ user_id: id, result: o.age ?? "adult", eligible_on: null });
   if (o.device !== false) db.tables.push_subscriptions!.push({ id: `sub-${id}`, user_id: id });
+  db.tables.notification_settings!.push({ user_id: id, engagement_prefs: EMAIL_ON });
 }
 
 function world(campaign: Record<string, unknown> | null = {}) {
@@ -166,20 +170,29 @@ describe("an active campaign", () => {
     expect(pushes.length + emails.length).toBe(0);
   });
 
-  it("each channel by the member's own choice: email only → no push, the email still goes", async () => {
+  it("push is not a choice (owner, 2026-11-06): a stored push:false is ignored, push AND the chosen email go", async () => {
     world();
     member(A);
-    db.tables.notification_settings!.push({ user_id: A, engagement_prefs: { come_back: { push: false, email: true } } });
+    db.tables.notification_settings!.find((r) => r.user_id === A)!.engagement_prefs = { come_back: { push: false, email: true } };
     await run();
-    expect(pushes).toHaveLength(0);
+    expect(pushes).toHaveLength(1);
     expect(emails).toHaveLength(1);
-    expect(ledger().find((l) => l.channel === "push")).toMatchObject({ status: "skipped", reason: "member_choice" });
+  });
+
+  it("🔴 a member who never turned the email on gets the push only (owner, 2026-11-06)", async () => {
+    world();
+    member(A);
+    db.tables.notification_settings = [];
+    await run();
+    expect(pushes).toHaveLength(1);
+    expect(emails).toHaveLength(0);
+    expect(ledger().find((l) => l.channel === "email")).toMatchObject({ status: "skipped", reason: "member_choice" });
   });
 
   it("an explicit marketing NO stops the email but not the push (push never stands in for email, and vice versa)", async () => {
     world();
     member(A);
-    db.tables.notification_settings!.push({ user_id: A, marketing_email: false });
+    db.tables.notification_settings!.find((r) => r.user_id === A)!.marketing_email = false;
     await run();
     expect(pushes).toHaveLength(1);
     expect(emails).toHaveLength(0);

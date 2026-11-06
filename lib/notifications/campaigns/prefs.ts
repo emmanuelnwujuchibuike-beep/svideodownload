@@ -8,8 +8,10 @@
  *
  * Stored as one small JSON object on the member's existing settings row — no table, no row per category:
  *   {"come_back": {"push": true, "email": false}}
- * A missing category, a missing key or anything that is not a boolean reads as ON — the column is new and
- * every member's object starts empty. Unknown categories are dropped on write, never stored.
+ * Owner, 2026-11-06: activity EMAIL is OFF until the member turns it on themselves: only a stored `true` is on, so a
+ * member who never chose gets none. Activity PUSH is always ON and is not a choice here: a member stops pushes with the
+ * global switches or their phone's own settings. A stored push:false (from before this rule) is ignored.
+ * Unknown categories are dropped on write, never stored.
  *
  * Pure: no database, so every rule is pinned by prefs.test.ts.
  */
@@ -33,7 +35,7 @@ export function parseEngagementPrefs(raw: unknown): EngagementPrefs {
   const out = {} as EngagementPrefs;
   for (const c of ENGAGEMENT_CATEGORIES) {
     const v = asObject(stored[c]);
-    out[c] = { push: v.push !== false, email: v.email !== false };
+    out[c] = { push: true, email: v.email === true };
   }
   return out;
 }
@@ -46,7 +48,8 @@ export function choiceOf(c: CategoryChannels): ChannelChoice {
 }
 
 export function channelsOf(choice: ChannelChoice): CategoryChannels {
-  return { push: choice === "both" || choice === "push", email: choice === "both" || choice === "email" };
+  // push is always on (owner, 2026-11-06): only the email half of a choice is a choice
+  return { push: true, email: choice === "both" || choice === "email" };
 }
 
 /**

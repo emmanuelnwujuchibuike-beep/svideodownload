@@ -17,18 +17,22 @@ const switchesOf = (rows: ReturnType<typeof messageAlertsCard>["rows"]) => Objec
 const words = (m: ReturnType<typeof messageAlertsCard>) => JSON.stringify(m);
 
 describe("the Messages card", () => {
-  it("new-message email (the existing switch) and the unread reminder with push AND email", () => {
+  it("new-message email (the existing switch) and the unread reminder with an EMAIL switch only (owner, 2026-11-06: push always on)", () => {
     const m = messageAlertsCard(base);
     expect(m.rows.map((r) => r.id)).toEqual(["chat-messages", "chat-reminders"]);
     expect(m.rows[0]!.switches.map((s) => s.target)).toEqual([{ field: "messageEmail" }]);
-    expect(m.rows[1]!.switches.map((s) => s.label)).toEqual(["Push", "Email"]);
+    expect(m.rows[1]!.switches.map((s) => s.label)).toEqual(["Email"]);
+    expect(words(m)).toContain("Push notifications for these stay on");
   });
 
-  it("starts every switch where it is saved — push only, email only, both, neither", () => {
-    for (const [push, email] of [[true, true], [true, false], [false, true], [false, false]] as const) {
-      const s = switchesOf(messageAlertsCard({ ...base, engagement: { prefs: parseEngagementPrefs({ chat_reminders: { push, email } }), ready: true } }).rows);
-      expect([s["chat_reminders-push"], s["chat_reminders-email"]]).toEqual([push, email]);
+  it("the email switch starts where it is saved, and OFF when the member never chose", () => {
+    for (const email of [true, false]) {
+      const s = switchesOf(messageAlertsCard({ ...base, engagement: { prefs: parseEngagementPrefs({ chat_reminders: { email } }), ready: true } }).rows);
+      expect(s["chat_reminders-email"]).toBe(email);
+      expect(s["chat_reminders-push"]).toBeUndefined();
     }
+    const never = switchesOf(messageAlertsCard({ ...base, engagement: { prefs: parseEngagementPrefs({}), ready: true } }).rows);
+    expect(never["chat_reminders-email"]).toBe(false);
   });
 
   it("says where mention / comment / follow pushes live instead of inventing switches for them", () => {
@@ -73,10 +77,11 @@ describe("the Product updates card — D1 wording", () => {
     expect(words(productUpdatesCard(base))).toContain("only go to members who have confirmed they're 18 or older");
   });
 
-  it("the three engagement kinds, each with push and email, starting where saved", () => {
+  it("the three engagement kinds, each with an email switch only, starting where saved (off when never chosen)", () => {
     const m = productUpdatesCard({ ...base, engagement: { prefs: parseEngagementPrefs({ come_back: { push: false, email: true } }), ready: true } });
     expect(m.rows.map((r) => r.id)).toEqual(["marketing", "onboarding", "feature-tips", "come-back"]);
     const s = switchesOf(m.rows);
-    expect([s["come_back-push"], s["come_back-email"], s["onboarding-push"]]).toEqual([false, true, true]);
+    expect([s["come_back-email"], s["onboarding-email"], s["come_back-push"]]).toEqual([true, false, undefined]);
+    expect(words(m)).toContain("Push notifications for these stay on");
   });
 });

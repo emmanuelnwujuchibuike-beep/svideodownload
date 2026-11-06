@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// owner, 2026-11-06: activity EMAIL is off until the member turns it on. These tests are about the engine, so their member has.
+const EMAIL_ON = { onboarding: { push: true, email: true }, feature_tips: { push: true, email: true }, come_back: { push: true, email: true }, chat_reminders: { push: true, email: true } };
+
 import { fakeDb, type FakeDb } from "@/lib/testing/fake-supabase";
 
 /*
@@ -87,7 +90,7 @@ describe("the audience estimate", () => {
         { user_id: B, result: "adult" },
         { user_id: K, result: "minor", eligible_on: "2030-01-01" },
       ],
-      notification_settings: [{ user_id: B, marketing_email: false }],
+      notification_settings: [{ user_id: A, engagement_prefs: EMAIL_ON }, { user_id: B, marketing_email: false, engagement_prefs: EMAIL_ON }],
       push_subscriptions: [{ user_id: A }],
     });
     const def = toCampaignDef({
@@ -97,7 +100,8 @@ describe("the audience estimate", () => {
     })!;
     const e = await estimateAudience(c(), def, new Date("2026-11-03T12:00:00Z"));
     // 2026-11-05 (owner): no age rule — the minor (K) is in the audience like everyone else
-    expect(e).toMatchObject({ scanned: 3, matched: 3, reachable: { push: 1, email: 2, either: 2 }, partial: false });
+    // 2026-11-06 (owner): activity email is off until turned on, so K (who never chose) is not an email reach: A only
+    expect(e).toMatchObject({ scanned: 3, matched: 3, reachable: { push: 1, email: 1, either: 1 }, partial: false });
     expect(e.excluded).toMatchObject({ email_no_marketing_consent: 1, push_no_device: 2 });
     expect(e.excluded.minor ?? 0).toBe(0);
     expect(db.writes).toEqual([]);

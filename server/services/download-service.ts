@@ -639,6 +639,21 @@ async function downscaleTo(format: MediaFormat, maxHeight: number, donor?: Audio
   );
 }
 
+/**
+ * The best H.264 rendition of the same post, for a device that can't play the HEVC one it picked (owner, 2026-11-06).
+ * Only a whole-post video (never one slide of a carousel), never the picked format itself, tallest first, then the
+ * higher bitrate, then the bigger file. Null when the post has none: the caller then keeps the original.
+ */
+export function playableH264Sibling(formats: readonly MediaFormat[], picked: MediaFormat): MediaFormat | null {
+  // "720p", "576x1024": the last number is the height
+  const height = (f: MediaFormat) => Number(/(\d+)p?\s*$/i.exec(f.resolution ?? "")?.[1] ?? 0) || 0;
+  const candidates = formats.filter(
+    (f) => f.kind === "video" && f.formatId !== picked.formatId && (f.vcodec ?? "").toLowerCase() === "h264" && !f.isSeparateItem && !!f.directUrl,
+  );
+  candidates.sort((a, b) => height(b) - height(a) || (b.tbr ?? 0) - (a.tbr ?? 0) || (b.filesize ?? 0) - (a.filesize ?? 0));
+  return candidates[0] ?? null;
+}
+
 function findFormat(
   meta: VideoMetadata,
   formatId: string,
@@ -829,6 +844,23 @@ export async function resolveDownload(
         3. It is HEVC ONLY. VP9, bytevc1 with no readable codec, and everything
            else still take the long, validated road.
     */
+    /*
+      🔴 NEVER A FILE THAT PLAYS ONLY SOUND (owner, 2026-11-06: "When I download this link in the highest quality [it]
+      plays only sound … make the highest quality button only download the one that can play"). A device whose browser
+      said it can't decode HEVC (`clientPlaysHevc` false) gets the post's own H.264 copy when there is one: fast, sent
+      byte for byte, and it plays. No conversion is started (owner: "Don't turn on any slow low quality path that was
+      off"). An HEVC device keeps the full-quality original below, and with no H.264 copy nothing changes.
+    */
+    if (!caps.clientPlaysHevc && isHevcCodec(probed)) {
+      const playable = playableH264Sibling(meta.formats, format!);
+      if (playable) {
+        try {
+          return { ...(await proxyDownload(playable)), title };
+        } catch {
+          // its link died: the original goes below, as before
+        }
+      }
+    }
     // Raw HEVC only when its audio is not HE-AAC either — the same rule as the
     // H.264 fast path. With HE-AAC sound only the SOUND is converted (audio-donor.ts hevcDelivery).
     const hevc = hevcDelivery(playsHevc, probed, heAac);

@@ -1,5 +1,8 @@
 "use client";
 
+import { canPlayHevc } from "@/lib/media/hevc-support";
+import { playableVideoFormats } from "@/lib/media/playable-formats";
+
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BadgeCheck,
@@ -89,9 +92,13 @@ const FREE_BATCH_SELECT_LIMIT = 20;
 const FREE_SELECT_ALL_PROMPT_AT = 20;
 
 export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
+  // 2026-11-06: a phone that can't play HEVC is not offered a "Best quality" that plays as sound only (lib/media/playable-formats.ts).
+  // Assumed yes until checked after mount, so the first paint matches the server's.
+  const [playsHevc, setPlaysHevc] = useState(true);
+  useEffect(() => setPlaysHevc(canPlayHevc()), []);
   const videoFormats = useMemo(
-    () => metadata.formats.filter((f) => f.kind === "video"),
-    [metadata.formats],
+    () => playableVideoFormats(metadata.formats, playsHevc, metadata.platform),
+    [metadata.formats, metadata.platform, playsHevc],
   );
   const audioFormats = useMemo(
     () => metadata.formats.filter((f) => f.kind === "audio"),

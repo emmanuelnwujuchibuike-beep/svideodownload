@@ -29,7 +29,7 @@ import { AdCampaignPaymentsLazy } from "@/features/admin/ad-campaign-payments-la
 import { AdCampaignsDeskLazy } from "@/features/admin/ad-campaigns-desk-lazy";
 import { AdManager } from "@/features/admin/ad-manager";
 import { AdDeliveryMonitorLazy } from "@/features/admin/ad-delivery-monitor-lazy";
-import { AdGrowthControlsLazy } from "@/features/admin/ad-growth-controls-lazy";
+import { AdCaseStudiesLazy, AdHouseStatsLazy, AdReferralSettingsLazy, AdTrialSettingsLazy } from "@/features/admin/ad-growth-controls-lazy";
 import { AdPlatformControlsLazy } from "@/features/admin/ad-platform-controls-lazy";
 import { AdSafetyCenterLazy } from "@/features/admin/ad-safety-center-lazy";
 import { AdminPanel, AdminShell } from "@/features/admin/admin-shell";
@@ -430,7 +430,12 @@ export default async function AdminPage() {
                 /* Part 8: flags, invalid traffic, unsafe creatives and links, traffic rules. */
                 { id: "traffic-safety", label: "Traffic & safety", content: <AdSafetyCenterLazy /> },
                 /* Part 7: kill switch, advertiser controls, blocked links, prices, promotions. */
-                { id: "self-serve-rules", label: "Self-serve rules", content: <><AdPlatformControlsLazy /><AdGrowthControlsLazy /></> },
+                { id: "self-serve-rules", label: "Self-serve rules", content: <AdPlatformControlsLazy /> },
+                /* 0325 (owner, 2026-11-06): one tab per job, never stacked into another tab */
+                { id: "free-trial", label: "Free trial", content: <AdTrialSettingsLazy /> },
+                { id: "creator-referrals", label: "Creator referrals", content: <AdReferralSettingsLazy /> },
+                { id: "case-studies", label: "Case studies", content: <AdCaseStudiesLazy /> },
+                { id: "house-ads", label: "House ads", content: <AdHouseStatsLazy /> },
                 {
                   id: "settings",
                   label: "Ad settings",

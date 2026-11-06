@@ -138,9 +138,16 @@ describe("admin routes and panels", () => {
   it("the two panels upgrade the existing Ads tab, load lazily, and fetch only when shown", () => {
     const page = code("app/admin/page.tsx");
     expect(page).toContain('{ id: "campaigns", label: "Campaigns", content: <AdCampaignsDeskLazy /> },');
-    // 0325: the small-business settings (trial, commission, case studies) sit under the Part 7 rules
-    expect(page).toContain('{ id: "self-serve-rules", label: "Self-serve rules", content: <><AdPlatformControlsLazy /><AdGrowthControlsLazy /></> },');
-    expect(code("features/admin/ad-growth-controls-lazy.tsx")).toContain("ssr: false");
+    expect(page).toContain('{ id: "self-serve-rules", label: "Self-serve rules", content: <AdPlatformControlsLazy /> },');
+    // 0325 (owner, 2026-11-06: "stop adding different functions in one section"): each new job is its OWN tab with ONE panel
+    for (const [id, label, panel] of [["free-trial", "Free trial", "AdTrialSettingsLazy"], ["creator-referrals", "Creator referrals", "AdReferralSettingsLazy"], ["case-studies", "Case studies", "AdCaseStudiesLazy"], ["house-ads", "House ads", "AdHouseStatsLazy"]]) {
+      expect(page).toContain(`{ id: "${id}", label: "${label}", content: <${panel} /> },`);
+    }
+    // teeth: no Ads tab stacks two panels in a fragment again
+    const stacked = /label: "[^"]+", content: <>\s*<\w+Lazy \/>\s*<\w+Lazy \/>/;
+    expect(page).not.toMatch(stacked);
+    expect('{ id: "x", label: "X", content: <><AdPlatformControlsLazy /><AdTrialSettingsLazy /></> },').toMatch(stacked);
+    expect(code("features/admin/ad-growth-controls-lazy.tsx").match(/ssr: false/g)).toHaveLength(4);
     expect(code("features/admin/ad-growth-controls.tsx")).not.toMatch(/setInterval|refetchInterval/);
     for (const f of ["features/admin/ad-campaigns-desk-lazy.tsx", "features/admin/ad-platform-controls-lazy.tsx"]) expect(code(f)).toContain("ssr: false");
     for (const f of ["features/admin/ad-campaigns-desk.tsx", "features/admin/ad-platform-controls.tsx"]) {

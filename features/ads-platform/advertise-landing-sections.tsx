@@ -4,6 +4,7 @@ import { NEU_RAISED } from "@/components/landing/landing-classes";
 import { TapOnceLink } from "@/features/ui/tap-once-link";
 import { compactCount, usdc, type PriceSheet, type PublicAudience } from "@/lib/ads-platform/public-offer";
 import type { CaseStudy } from "@/lib/ads-platform/public-page";
+import { countryName } from "@/lib/geo/countries";
 
 /**
  * The server-rendered parts of /advertise (owner, 2026-11-06). They are generated with the page (daily, and when an admin
@@ -13,13 +14,6 @@ import type { CaseStudy } from "@/lib/ads-platform/public-page";
 
 const H2 = "font-brand text-[1.35rem] font-bold tracking-[-0.03em]";
 
-const countryName = (code: string) => {
-  try {
-    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-};
 
 /** Daily price by slot, and what the example lengths really cost. USD only. */
 export function PriceTable({ sheet }: { sheet: PriceSheet }) {

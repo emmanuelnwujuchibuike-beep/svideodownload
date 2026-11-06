@@ -1,5 +1,7 @@
 "use client";
 
+import { recordView } from "@/lib/media/video-coordinator";
+
 import {
   AnimatePresence,
   motion } from "framer-motion";
@@ -96,6 +98,10 @@ export function ImageViewer({
 }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  // 2026-11-06: opening a photo full screen is a view (deduped per session and per person per day)
+  useEffect(() => {
+    if (item?.id) recordView(item.id);
+  }, [item?.id]);
 
   if (!mounted) return null;
   return createPortal(

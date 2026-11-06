@@ -880,7 +880,11 @@ const FULL_ENTRY_CEILINGS: Record<string, number> = {
   "/(marketing)/page": 248 * 1024,
   "/(marketing)/[downloader]/page": 238 * 1024,
   "/(app)/downloads/page": 262 * 1024,
-  "/(app)/home/page": 330 * 1024,
+  // 2026-11-06 — JUSTIFIED RAISE, +1 kB (owner: "the view count only counts self view and not other users' view on video
+  // or image"). A photo seen in the feed, and a video whose autoplay the phone blocked, never counted a view. The fix is
+  // one effect in the feed card that loads the counter AFTER paint (its own chunk, features/feed/use-seen-view.ts) and
+  // one in the photo viewer; what is left in the first load is that effect and its chunk reference: measured 331 kB.
+  "/(app)/home/page": 331 * 1024,
 };
 
 describe("ancestorEntries", () => {

@@ -174,6 +174,22 @@ function FeedPostCardImpl({
   const repostState = useRepostState(item.id, item.viewerReposted ?? false, item.repostsCount ?? 0);
   const [likes, setLikes] = useState(mem?.likes ?? item.likesCount);
   const articleRef = useRef<HTMLElement>(null);
+  // 2026-11-06: a photo or video SEEN here counts as a view, not only a video that starts playing
+  // (features/feed/use-seen-view.ts). Its own chunk, loaded after paint: the cold-entry budget carries none of it.
+  useEffect(() => {
+    const el = articleRef.current;
+    // an Exclusive post is not a public post: its views are not counted here
+    if (exclusive || !el) return;
+    let stop: (() => void) | undefined;
+    let alive = true;
+    void import("@/features/feed/use-seen-view").then((m) => {
+      if (alive) stop = m.watchSeen(el, item.id);
+    });
+    return () => {
+      alive = false;
+      stop?.();
+    };
+  }, [item.id, exclusive]);
   // without the fade-in there is no animation end to strip framer's resting transform (see the article): strip it now
   useEffect(() => {
     if (!enter && articleRef.current) articleRef.current.style.transform = "";
@@ -1249,7 +1265,9 @@ function ExclusiveMarks({ creatorHandle, items }: { creatorHandle: string | null
 function ViewsRow({ count }: { count: number }) {
   if (count <= 0) return <div className="mb-3" />;
   return (
-    <p className="mb-3 mt-1 text-right text-[11px] font-medium tabular-nums text-muted-foreground">
+    // 2026-11-06 (owner: the views count sat "too unprofessionally to the right edge"): left, on the caption's own
+    // inset (px-4) under the action row, the way Instagram and TikTok set it
+    <p className="mb-3 mt-0.5 px-4 text-[12.5px] font-semibold tabular-nums text-frenz-ink/70">
       {formatCompactNumber(count)} views
     </p>
   );

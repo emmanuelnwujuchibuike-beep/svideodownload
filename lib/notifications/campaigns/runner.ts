@@ -42,6 +42,8 @@ type Db = ReturnType<typeof createAdminClient>;
 
 /** Members read per campaign per run — bounded; a run that reaches it says so (`truncated`). */
 export const MAX_MEMBERS_PER_RUN = 1000;
+/** Members sent to at once inside one campaign (each its own ledger row). */
+const SEND_CONCURRENCY = 8;
 /** Active campaigns read per run. */
 const MAX_CAMPAIGNS = 25;
 const SOCIAL_KEYS = new Set((CAMPAIGNS as readonly CampaignDef[]).filter((c) => c.audience === "social").map((c) => c.key));
@@ -179,16 +181,17 @@ async function runOne(db: Db, row: CampaignRow, def: CampaignDef, now: Date, dea
     }
     const caps = await readEngagementTodayMany(db, due.map((d) => ({ userId: d.f.snapshot.userId, tz: d.f.snapshot.timezone })), now, def.key);
 
-    for (const { f, anchor } of due) {
-      if (Date.now() > deadline) {
-        out.truncated = true;
-        break scan;
-      }
+    /*
+      🔴 8 MEMBERS AT A TIME, NOT ONE BY ONE (owner, 2026-11-05: "I didn't receive any marketing email or push"). Each
+      member is ~6 round trips plus the send, so one at a time reached ~30 members in the 20 s run. Different members never
+      share a ledger row (the claim is unique per member and occurrence), so a batch cannot double-send.
+    */
+    const one = async ({ f, anchor }: { f: MemberFacts; anchor: string }): Promise<void> => {
       const userId = f.snapshot.userId;
       const cap = campaignAllowedToday(caps.get(userId) ?? { campaignsSent: 1, streakPushes: 1, streakDue: true }, def.key);
       if (!cap.allowed) {
         skip(cap.reason);
-        continue;
+        return;
       }
       out.due++;
 
@@ -206,7 +209,7 @@ async function runOne(db: Db, row: CampaignRow, def: CampaignDef, now: Date, dea
         if (won) claimed.push({ channel, ...won });
         else skip(`${channel}_already_handled`);
       }
-      if (!claimed.length) continue;
+      if (!claimed.length) return;
 
       // 🔴 recheck immediately before delivery, from fresh reads
       const fresh = (await readMembers(db, [userId], { usage }))?.get(userId) ?? null;
@@ -230,7 +233,7 @@ async function runOne(db: Db, row: CampaignRow, def: CampaignDef, now: Date, dea
       if (reason) {
         for (const k of claimed) await finish(db, k.id, "skipped", reason, now);
         skip(reason);
-        continue;
+        return;
       }
       const plan2 = planChannels(def, channelInputs(def, fresh!));
 
@@ -277,6 +280,13 @@ async function runOne(db: Db, row: CampaignRow, def: CampaignDef, now: Date, dea
           }
         }),
       );
+    };
+    for (let i = 0; i < due.length; i += SEND_CONCURRENCY) {
+      if (Date.now() > deadline) {
+        out.truncated = true;
+        break scan;
+      }
+      await Promise.all(due.slice(i, i + SEND_CONCURRENCY).map((d) => one(d).catch(() => undefined)));
     }
 
     if (reachedStart) break;
@@ -297,8 +307,17 @@ export async function runCampaigns(opts: { now?: Date; budgetMs?: number; db?: D
   const deadline = started + (opts.budgetMs ?? 20_000);
   const db = opts.db ?? createAdminClient();
   const out: CampaignsRun = { active: 0, campaigns: [], truncated: false, ms: 0 };
-  const rows = await activeCampaignRows(db);
-  for (const row of rows) {
+  /*
+    🔴 EVERY CAMPAIGN GETS ITS OWN SHARE OF THE RUN, AND THE FIRST ONE ROTATES (owner, 2026-11-05). They used to run in
+    key order on ONE shared deadline: the first campaign with members due used the whole run and the rest never sent —
+    in its whole history only come_back_10d had sent anything. Now the order starts at a different campaign each hour
+    and each one may use at most its fair part of what is left (an unused share passes on to the next).
+  */
+  const all = await activeCampaignRows(db);
+  const shift = all.length ? Math.floor(now.getTime() / 3_600_000) % all.length : 0;
+  const rows = [...all.slice(shift), ...all.slice(0, shift)];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]!;
     const def = defForRow(row, now);
     if (!def) continue;
     out.active++;
@@ -306,8 +325,9 @@ export async function runCampaigns(opts: { now?: Date; budgetMs?: number; db?: D
       out.truncated = true;
       break;
     }
+    const share = Math.max(1_500, (deadline - Date.now()) / (rows.length - i));
     // one campaign's failure never stops the next
-    const r = await runOne(db, row, def, now, deadline).catch(() => null);
+    const r = await runOne(db, row, def, now, Math.min(deadline, Date.now() + share)).catch(() => null);
     if (r) {
       out.campaigns.push(r);
       if (r.truncated) out.truncated = true;

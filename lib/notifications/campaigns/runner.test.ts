@@ -13,12 +13,13 @@ let db: FakeDb;
 type PushOutcome = { decision: string; reasons: string[]; devices: number; accepted: number };
 const pushes: { userId: string; title: string; url?: string; tag?: string; priority: string; category: string; record: unknown }[] = [];
 const emails: { userId: string; kind: string; subject: string; image?: unknown }[] = [];
-const outcome = { push: { decision: "push", reasons: [], devices: 1, accepted: 1 } as PushOutcome, email: "sent" as "sent" | "skipped" | "failed" };
+const outcome = { push: { decision: "push", reasons: [], devices: 1, accepted: 1 } as PushOutcome, email: "sent" as "sent" | "skipped" | "failed", delayMs: 0 };
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => db.client() }));
 vi.mock("@/lib/notifications/smart-delivery", () => ({
   sendSmartPush: async (userId: string, p: { title: string; url?: string; tag?: string }, priority: string, category: string, record: unknown) => {
+    if (outcome.delayMs) await new Promise((r) => setTimeout(r, outcome.delayMs));
     pushes.push({ userId, title: p.title, url: p.url, tag: p.tag, priority, category, record });
     return outcome.push;
   },
@@ -82,6 +83,7 @@ beforeEach(() => {
   emails.length = 0;
   outcome.push = { decision: "push", reasons: [], devices: 1, accepted: 1 };
   outcome.email = "sent";
+  outcome.delayMs = 0;
 });
 
 describe("off until an admin activates", () => {
@@ -248,5 +250,15 @@ describe("bounded scanning", () => {
     expect(r.active).toBe(1);
     expect(r.campaigns.map((x) => x.key)).toEqual(["come_back_2d"]);
     expect(pushes).toHaveLength(1);
+  });
+
+  it("🔴 a slow first campaign cannot use the whole run — every active campaign gets its turn (owner, 2026-11-05: only come_back_10d had ever sent)", async () => {
+    world({ key: "a_first_slow" });
+    db.tables.notification_campaigns!.push({ key: "z_second", status: "active", channels: ["push", "email"], content: CONTENT, segment: {}, local_window_start: 10, local_window_end: 20, updated_at: "2026-11-01T00:00:00.000Z" });
+    for (let i = 0; i < 40; i++) member(`${i.toString(16).padStart(2, "0")}000000-0000-4000-8000-0000000000aa`);
+    outcome.delayMs = 60;
+    const r = await runCampaigns({ now: NOW, db: db.client() as never, budgetMs: 900 });
+    expect(r.campaigns.map((c) => c.key).sort()).toEqual(["a_first_slow", "z_second"]);
+    expect(r.campaigns.every((c) => c.scanned > 0)).toBe(true);
   });
 });

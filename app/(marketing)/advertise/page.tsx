@@ -19,12 +19,15 @@ import { withSocial } from "@/lib/seo/page-metadata";
 import { cn } from "@/lib/utils";
 
 /*
-  Static, regenerated once a day (owner, 2026-11-06: audience numbers "cached and refreshed daily") and straight away when
-  an admin changes the trial, the commission or a case study (/api/admin/ads/growth). A visit reads no cookie and makes no
+  Static, regenerated every hour, by itself and by the hourly ad housekeeping (app/api/cron/ad-housekeeping), and straight
+  away when an admin changes the trial, the commission or a case study (/api/admin/ads/growth). The audience figures
+  themselves are recomputed once a day. Hourly, not daily, because the page is first built on the GitHub runner, which has
+  no service key: that first version carries the prices (public) but not the trial, audience or case studies, and must be
+  replaced on the live server soon after every deploy. A visit reads no cookie and makes no
   database call: the prices, the audience and the case studies are in the HTML. The formats and placements islands still
   read the live catalog after paint, as before.
 */
-export const revalidate = 86400;
+export const revalidate = 3600;
 
 export const metadata: Metadata = withSocial({
   title: "Advertise on Frenzsave — prices, audience and a free first campaign",

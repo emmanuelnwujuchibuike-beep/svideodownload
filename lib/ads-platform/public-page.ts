@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createClient } from "@supabase/supabase-js";
+
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { parseCatalog } from "./offer";
@@ -38,22 +40,38 @@ export async function loadAudienceRow(): Promise<AudienceRow | null> {
   }
 }
 
+/** The prices are public (the browser reads the same catalog), so they come with the public key, which every build has. */
+async function readCatalog(): Promise<unknown> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anon) return null;
+  try {
+    const { data, error } = await createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } }).rpc("ad_catalog");
+    return error ? null : data;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Read when /advertise is generated (daily, and on an admin save), never per visitor, so a visit costs nothing but the
+ * Read when /advertise is generated (hourly, and on an admin save), never per visitor, so a visit costs nothing but the
  * static file. Each part fails open on its own: a section with nothing real to say simply isn't shown.
  */
 export async function getAdvertisePageData(): Promise<AdvertisePageData> {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return NOTHING;
+  const catalog = await readCatalog();
+  const sheet = priceSheet(parseCatalog(catalog));
+  // the GitHub build has no service key (it is read at runtime only): the prices still ship, the rest arrives on the
+  // live server's first regeneration (hourly, see app/(marketing)/advertise/page.tsx)
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return { ...NOTHING, sheet };
   const db = createAdminClient();
-  const [catalog, settings, row, studies] = await Promise.all([
-    Promise.resolve(db.rpc("ad_catalog")).catch(() => ({ data: null, error: true })),
+  const [settings, row, studies] = await Promise.all([
     Promise.resolve(db.from("ad_platform_settings").select("trial_enabled, trial_credit_minor, referral_enabled, referral_commission_bp, referral_window_days").limit(1).maybeSingle()).catch(() => ({ data: null, error: true })),
     loadAudienceRow(),
     Promise.resolve(db.from("ad_case_studies").select("id, business_name, headline, body, result_label, image_url, link_url").eq("published", true).order("sort_order", { ascending: true }).limit(12)).catch(() => ({ data: null, error: true })),
   ]);
   const s = settings.error ? null : (settings.data as { trial_enabled?: boolean; trial_credit_minor?: number; referral_enabled?: boolean; referral_commission_bp?: number; referral_window_days?: number } | null);
   return {
-    sheet: priceSheet(catalog.error ? null : parseCatalog(catalog.data)),
+    sheet,
     audience: publicAudience(row),
     caseStudies: (studies.error ? [] : ((studies.data ?? []) as { id: string; business_name: string; headline: string; body: string; result_label: string | null; image_url: string | null; link_url: string | null }[])).map((c) => ({
       id: c.id, businessName: c.business_name, headline: c.headline, body: c.body, resultLabel: c.result_label, imageUrl: c.image_url, linkUrl: c.link_url,

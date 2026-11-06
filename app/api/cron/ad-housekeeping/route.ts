@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 
 import { runAdHousekeeping } from "@/lib/ads-platform/housekeeping";
@@ -17,7 +18,18 @@ export const maxDuration = 60;
  */
 async function run(request: Request) {
   if (!(await cronAuthorized(request))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  return NextResponse.json(await runAdHousekeeping(createAdminClient()));
+  const out = await runAdHousekeeping(createAdminClient());
+  /*
+    0325: regenerate /advertise every hour, on the live server where the service key exists. The GitHub build has no
+    service key (it is read at runtime only), so the build-time page has its prices but no trial, audience or case
+    studies until this first runs. Best effort: the page also regenerates by itself every hour.
+  */
+  try {
+    revalidatePath("/advertise");
+  } catch {
+    /* the page's own hourly regeneration is the backstop */
+  }
+  return NextResponse.json(out);
 }
 
 export const GET = run;

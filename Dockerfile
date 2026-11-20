@@ -12,6 +12,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 FROM base AS deps
 WORKDIR /app
 COPY package.json package-lock.json* ./
+COPY .npmrc ./
 RUN npm ci
 
 # ---- builder ----

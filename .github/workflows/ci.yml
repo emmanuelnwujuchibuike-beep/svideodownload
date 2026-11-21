@@ -123,7 +123,7 @@ jobs:
         run: vercel build --prod --token="$VERCEL_TOKEN"
 
       - name: Deploy the prebuilt output
-        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+        run: vercel deploy --prebuilt --prod --archive=split-tgz --token="$VERCEL_TOKEN"
 
       # 🔴 Rebuild the static pages ON VERCEL with live data (owner, 2026-11-05: /downloads kept shipping without the
       # More from Frenz Studio button). The runner's build is what visitors get until the next regeneration; this one

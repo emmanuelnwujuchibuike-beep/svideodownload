@@ -21,7 +21,7 @@ export default async function NotificationPage({ params }: { params: Promise<{ i
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect(`/login?next=${encodeURIComponent(`/notifications/${id}`)}`);
+  if (!user) redirect("/login?next=" + encodeURIComponent(`/notifications/${id}`));
 
   const detail = await getNotificationDetail(user.id, id);
 

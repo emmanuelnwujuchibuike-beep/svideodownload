@@ -8,7 +8,8 @@ describe("feed ads are full width like posts", () => {
   });
   it("the paid card drops its 320 px cap and uses the post media frame (feed-frame.ts), filling it like a post", () => {
     const card = readFileSync("features/ads-platform/serve/self-ad-card.tsx", "utf8");
-    expect(card).toContain('feedFrame ? "w-full" : "mx-auto w-full max-w-[320px]"');
+    // 2026-11-27: a third branch for the wider landing / download-page card (`wide`) — the feed still fills the frame
+    expect(card).toContain('feedFrame ? "w-full" : wide ? "mx-auto w-full max-w-[600px]" : "mx-auto w-full max-w-[320px]"');
     const banner = readFileSync("features/ads-platform/serve/self-ad-banner.tsx", "utf8");
     expect(banner).toContain("feedFrameStyle(current.w && current.h ? current.w / current.h : null)");
     expect(banner).toContain('fit={variant === "strip" || feedFrame ? "cover" : "contain"}');

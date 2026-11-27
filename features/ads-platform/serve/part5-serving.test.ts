@@ -408,7 +408,8 @@ describe("ONE physical slot → ONE provider (slots addendum)", () => {
     // 2026-10-12: …except a VIDEO in the download-result card, which takes that slot's 320 × 200 and gets the backdrop back
     expect(banner).toContain("backdrop: fixedVideo })");
     expect(banner).toContain('const fixedVideo = current.mediaType === "video" && placement === "download_result_banner";');
-    expect(banner).toContain("const box = fixedVideo ? RESULT_VIDEO_BOX : cardMediaBox(current.w, current.h);");
+    // 2026-11-27: the landing / download pages' wide card is the same ratio rule inside a larger box (CARD_WIDE_MAX)
+    expect(banner).toContain("const box = fixedVideo ? RESULT_VIDEO_BOX : cardMediaBox(current.w, current.h, wide ? CARD_WIDE_MAX : undefined);");
     expect(src("lib/ads-platform/media-spec.ts")).toContain("export const RESULT_VIDEO_BOX = { width: 320, height: 200 } as const;");
     expect(banner).toContain("aspectRatio: `${box.width} / ${box.height}`");
     expect(src("features/ads-platform/serve/self-ad-banner.tsx")).not.toMatch(/fit=\{variant === "strip" \? "contain" : "cover"\}/);

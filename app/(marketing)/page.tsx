@@ -98,7 +98,7 @@ export const metadata: Metadata = withSocial({
 function SectionAd() {
   return (
     <div className="container max-w-5xl px-3 py-2">
-      <LazyAdSurface zone="landing_section_break" fullBleed />
+      <LazyAdSurface zone="landing_section_break" fullBleed wideSelfAd />
     </div>
   );
 }
@@ -333,7 +333,7 @@ export default async function HomePage() {
 
         {/* An ad above the platform links — the section the hero's "All platforms" lands on. */}
         <div className="container max-w-5xl px-3 py-2">
-          <AdSurface zone="homepage_top" maxWidth="max-w-3xl" />
+          <AdSurface zone="homepage_top" maxWidth="max-w-3xl" wideSelfAd />
         </div>
 
         {/* The internal links to each platform page (how those pages are discovered). */}

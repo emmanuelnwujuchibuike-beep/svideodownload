@@ -41,6 +41,8 @@ export function LazyAdSurface({
   maxWidth,
   /** Passed straight through — see `AdSurface`. */
   fullBleed,
+  /** Passed straight through — a paid campaign here uses the wide card (owner, 2026-11-27). */
+  wideSelfAd,
   /**
    * How far ahead of the viewport to start loading.
    *
@@ -54,6 +56,7 @@ export function LazyAdSurface({
   className?: string;
   maxWidth?: string;
   fullBleed?: boolean;
+  wideSelfAd?: boolean;
   rootMargin?: string;
 }) {
   const { showAds, ready } = useShowAds(zone);
@@ -123,7 +126,7 @@ export function LazyAdSurface({
     */
     <div ref={host} className={className}>
       {eligible ? (
-        <AdSurface zone={zone} maxWidth={maxWidth} fullBleed={fullBleed} />
+        <AdSurface zone={zone} maxWidth={maxWidth} fullBleed={fullBleed} wideSelfAd={wideSelfAd} />
       ) : (
         // Inert and zero-height, but a real node — it exists so the box can be
         // measured. No shimmer: an animated skeleton at every section break

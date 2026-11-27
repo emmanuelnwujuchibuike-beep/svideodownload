@@ -30,6 +30,13 @@ export const FIT_RULE = "contain" as const;
  */
 export const CARD_MAX = { width: 320, height: 500 } as const;
 
+/**
+ * The WIDE card on the landing and download pages (owner, 2026-11-27: "expand the width of self ad slot on the landing
+ * and Download page"). Same rule — the creative's own ratio, never cropped — up to 600 px wide, so on a phone it fills
+ * the content column (the box is a ceiling; `max-w-full` shrinks it to the column, the aspect ratio keeps its shape).
+ */
+export const CARD_WIDE_MAX = { width: 600, height: 600 } as const;
+
 /** A video creative in the download-result card: the slot's own 320 × 200, shown whole (owner 2026-10-12). */
 export const RESULT_VIDEO_BOX = { width: 320, height: 200 } as const;
 

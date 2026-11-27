@@ -139,7 +139,7 @@ export function DownloadPageCore({
         <div className="mt-6">
           {/* 2026-10-09 (owner): one slot that rotates between the networks, never stacked */}
           <RotatingAdStack>
-            <LazyAdSurface zone="landing_under_wallpaper" />
+            <LazyAdSurface zone="landing_under_wallpaper" wideSelfAd />
             <HilltopSlot slot="landing" lazy />
           </RotatingAdStack>
         </div>
@@ -147,7 +147,7 @@ export function DownloadPageCore({
       {showStorage ? <StorageRow items={items} /> : null}
       {/* below Cloud storage, given room (owner, 2026-08-30); fullBleed — no white frame round the unit */}
       {/* waits for the first scroll/tap like every first-screen ad (features/monetization/first-interaction.ts) */}
-      <LazyAdSurface zone="under_download" fullBleed className="mt-6" />
+      <LazyAdSurface zone="under_download" fullBleed wideSelfAd className="mt-6" />
       {hideEmptyStats && items.length === 0 ? null : (
         <div className="mt-3">
           <DownloadStats items={items} />

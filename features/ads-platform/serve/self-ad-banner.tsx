@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { EligibleAd, FormatRules } from "@/lib/ads-platform/eligibility";
 import { feedFrameStyle } from "@/features/media/feed-frame";
-import { cardMediaBox, RESULT_VIDEO_BOX, topStripStyle } from "@/lib/ads-platform/media-spec";
+import { CARD_WIDE_MAX, cardMediaBox, RESULT_VIDEO_BOX, topStripStyle } from "@/lib/ads-platform/media-spec";
 import { dwellSeconds, VIDEO_MIN_DWELL_SECONDS, VIDEO_STALL_SECONDS } from "@/lib/ads-platform/rotation";
 
 /** How far outside the viewport a tile/card keeps its media mounted — about a screen, so scrolling meets a ready ad. */
@@ -44,12 +44,15 @@ export function SelfAdBanner({
   variant,
   startAt = 0,
   feedFrame = false,
+  wide = false,
   className,
 }: {
   ads: readonly EligibleAd[];
   rules: FormatRules | null;
   placement: string;
   page: string;
+  /** The landing and download pages' wider card (owner, 2026-11-27) — CARD_WIDE_MAX instead of 320 × 500. */
+  wide?: boolean;
   /** "tile" = a square History-grid tile, dressed like a download beside it */
   variant: "strip" | "card" | "tile";
   /** where in the pool this unit starts, so several tiles on one page differ */
@@ -230,7 +233,8 @@ export function SelfAdBanner({
       soft blur of its own poster where the shapes differ (FIT_RULE).
     */
     const fixedVideo = current.mediaType === "video" && placement === "download_result_banner";
-    const box = fixedVideo ? RESULT_VIDEO_BOX : cardMediaBox(current.w, current.h);
+    // the landing and download pages' wide card (2026-11-27): the same ratio rule inside 600 × 600, shrunk to the column
+    const box = fixedVideo ? RESULT_VIDEO_BOX : cardMediaBox(current.w, current.h, wide ? CARD_WIDE_MAX : undefined);
     const frame = feedFrame ? feedFrameStyle(current.w && current.h ? current.w / current.h : null) : null;
     return (
       <a

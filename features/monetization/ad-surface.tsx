@@ -68,6 +68,7 @@ export function AdSurface({
    */
   fullBleed = false,
   feedFrame = false,
+  wideSelfAd = false,
   onResolved,
 }: {
   zone: AdZone;
@@ -75,6 +76,8 @@ export function AdSurface({
   maxWidth?: string;
   label?: string | null;
   fullBleed?: boolean;
+  /** A PAID (self-serve) campaign here uses the wide card — the landing and download pages (owner, 2026-11-27). */
+  wideSelfAd?: boolean;
   /** The feed (2026-10-24): a paid card spans the feed's full width like a post, its media in the post frame. */
   feedFrame?: boolean;
   /**
@@ -136,7 +139,7 @@ export function AdSurface({
     if (paid) {
       return (
         <div data-ad-slot={slot.id} data-ad-provider="frenzsave" className={className}>
-          <SelfAdCard ads={paid.ads} rules={paid.rules} placement={slot.paidPlacement!} page={slot.pages?.[0] ?? "all_pages"} feedFrame={feedFrame} />
+          <SelfAdCard ads={paid.ads} rules={paid.rules} placement={slot.paidPlacement!} page={slot.pages?.[0] ?? "all_pages"} feedFrame={feedFrame} wide={wideSelfAd} />
         </div>
       );
     }

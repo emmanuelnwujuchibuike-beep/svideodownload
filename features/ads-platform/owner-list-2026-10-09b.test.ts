@@ -133,7 +133,8 @@ describe("stacked network units rotate in one slot", () => {
     return open !== -1 && close !== -1 && at - open < 200;
   };
   it("under the wallpaper button and between history periods", () => {
-    expect(rotates(code("features/downloads/download-page-core.tsx"), '<LazyAdSurface zone="landing_under_wallpaper" />')).toBe(true);
+    // 2026-11-27: the slot also asks for the wide self-ad card (owner: "expand the width of self ad slot")
+    expect(rotates(code("features/downloads/download-page-core.tsx"), '<LazyAdSurface zone="landing_under_wallpaper" wideSelfAd />')).toBe(true);
     expect(rotates(code("features/history/media-gallery.tsx"), '<AdSurface zone="history_between_periods"')).toBe(true);
   });
   it("teeth: the old stacked markup fails", () => {

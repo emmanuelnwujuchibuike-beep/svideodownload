@@ -53,7 +53,7 @@ import { TapOnceLink } from "@/features/ui/tap-once-link";
 import { LocationPicker } from "./location-picker";
 import { loadApplicationTargets, loadMyApplications, type MyApplication } from "./my-applications-client";
 import { storedRefCode } from "./referral-capture";
-import { TrialNotice } from "./trial-notice";
+import { TrialNotice, trialOff, useTrial } from "./trial-notice";
 import { freeAlternatives, isFull, loadSlotAvailability, nextFreeLabel, type SlotAvailability } from "./slot-availability-client";
 import { guaranteeText, ViewsPicker, viewsEstimate } from "./views-picker";
 
@@ -348,6 +348,9 @@ export function AdvertiseWizard() {
     requestAnimationFrame(() => topRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
   }, []);
 
+  // the member's free trial (one request, shared with the notice) — a hook, so above the early returns
+  const trial = useTrial(!!user);
+
   if (cat === undefined || !hydrated) return <WizardSkeleton />;
   if (cat === null || offeredFormats(cat).length === 0) return <Unavailable />;
 
@@ -370,6 +373,12 @@ export function AdvertiseWizard() {
         ? { currency: cat.settings.display_currency, lines: [], subtotal: viewsEstimate(target, rates), discount: viewsEstimate(target, rates) - viewsEstimate(target, rates, discountPct), total: viewsEstimate(target, rates, discountPct) }
         : null
       : estimate(cat, form.placementCodes, form.durationId);
+  /*
+    The unused free trial, off the total BEFORE checkout (owner, 2026-11-27: "show minus their free trial balance and
+    not the full payment amount"). `est` itself stays the full price — it is what the server's quote is checked against
+    (quote.total + trialCreditMinor === est.total), so only what is SHOWN subtracts it.
+  */
+  const estTrial = est ? trialOff(trial, est.total, views) : 0;
   const stepIndex = APPLICATION_STEPS.indexOf(form.step);
   const multi = maxPlacements(cat) > 1;
   const dest = normalizeDestination(form.destination);
@@ -956,7 +965,8 @@ export function AdvertiseWizard() {
             const duration = cat.durations.find((d) => d.id === form.durationId) ?? null;
             const promo = est?.lines.find((l) => l.promotion)?.promotion ?? null;
             const extra = est ? Math.max(0, ...est.lines.map((l) => l.extraDays)) : 0;
-            const total = locked ? formatMoney(locked.total, locked.currency as AdCatalog["settings"]["display_currency"]) : est ? formatMoney(est.total, est.currency) : null;
+            // before the price is locked, the unused free trial already comes off what they see (2026-11-27)
+            const total = locked ? formatMoney(locked.total, locked.currency as AdCatalog["settings"]["display_currency"]) : est ? formatMoney(est.total - estTrial, est.currency) : null;
             return (
               <CampaignSummaryCard
                 className="mt-4"
@@ -988,7 +998,11 @@ export function AdvertiseWizard() {
                     <Row muted label="Creative" value={form.creative ? `${form.creative.mediaType === "video" ? "Video" : "Image"}${form.creative.width ? ` · ${form.creative.width} × ${form.creative.height}` : ""}${form.creative.durationSeconds ? ` · ${Math.round(form.creative.durationSeconds)} s` : ""}` : "—"} />
                     <Row muted label="Destination" value={host ?? "—"} />
                     <Row muted label="Locations" value={form.targets.length ? form.targets.map(targetLabel).join(" · ") : "All locations"} />
-                    {locked?.trialCreditMinor ? <Row muted label="Free trial credit" value={`−${formatMoney(locked.trialCreditMinor, locked.currency as AdCatalog["settings"]["display_currency"])}`} /> : null}
+                        {locked?.trialCreditMinor ? (
+                      <Row muted label="Free trial credit" value={`−${formatMoney(locked.trialCreditMinor, locked.currency as AdCatalog["settings"]["display_currency"])}`} />
+                    ) : !locked && est && estTrial > 0 ? (
+                      <Row muted label="Free trial credit" value={`−${formatMoney(estTrial, est.currency)}`} />
+                    ) : null}
                   </div>
                 }
               />
@@ -1094,7 +1108,7 @@ export function AdvertiseWizard() {
           */}
           <AiActionBar className="dark:[&_.ai-glass]:bg-card/90 dark:[&_.ai-glass]:ring-white/10">
             {(() => {
-              const shown = locked && !sessionExpired ? { total: locked.total, currency: locked.currency as AdCatalog["settings"]["display_currency"] } : est;
+              const shown = locked && !sessionExpired ? { total: locked.total, currency: locked.currency as AdCatalog["settings"]["display_currency"] } : est ? { total: est.total - estTrial, currency: est.currency } : null;
               const label = busy === "save" || busy === "submit" ? "Preparing Payment…" : busy === "pay" ? "Opening Secure Checkout…" : "Continue to Payment";
               const working = busy === "save" || busy === "submit" || busy === "pay";
               return (
@@ -1145,7 +1159,10 @@ export function AdvertiseWizard() {
 
       {est && stepIndex >= 2 && form.step !== "review" ? (
         <p className="mt-3 text-right text-[12.5px] text-muted-foreground">
-          Estimated total <strong className="tabular-nums text-foreground">{formatMoney(est.total, est.currency)}</strong>
+          Estimated total{" "}
+          {estTrial > 0 ? <s className="mr-1 tabular-nums opacity-70">{formatMoney(est.total, est.currency)}</s> : null}
+          <strong className="tabular-nums text-foreground">{formatMoney(est.total - estTrial, est.currency)}</strong>
+          {estTrial > 0 ? <span className="ml-1 text-emerald-600 dark:text-emerald-400">· free trial applied</span> : null}
         </p>
       ) : null}
 

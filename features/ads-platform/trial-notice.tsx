@@ -18,6 +18,31 @@ function loadTrial(): Promise<Trial | null> {
   return pending;
 }
 
+/** The member's trial (one request per page, shared with the notice). Null until known, or for a guest. */
+export function useTrial(enabled: boolean): Trial | null {
+  const [t, setT] = useState<Trial | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    void loadTrial().then((v) => alive && setT(v));
+    return () => {
+      alive = false;
+    };
+  }, [enabled]);
+  return t;
+}
+
+/**
+ * What the unused free trial takes off THIS total before checkout (owner, 2026-11-27: "make the ad estimated and
+ * checkout of users who haven't used their free trial show minus their free trial balance and not the full payment
+ * amount"). The server's own rule (`ad_trial_apply`, advertiser-server.ts): the credit, never more than the total, and
+ * never on a guaranteed-views campaign. The server still decides — the locked quote's figure replaces this.
+ */
+export function trialOff(trial: Trial | null, total: number, viewsBased: boolean): number {
+  if (!trial?.eligible || viewsBased || !(trial.creditCents > 0) || !(total > 0)) return 0;
+  return Math.min(trial.creditCents, total);
+}
+
 /** The 2-day price of what they picked (every chosen slot together), or the cheapest 2 days on sale when nothing is picked. */
 export function twoDayPrice(cat: AdCatalog, placementCodes: readonly string[]): number | null {
   const two = cat.durations.find((d) => d.days === 2);

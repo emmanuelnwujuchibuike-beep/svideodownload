@@ -15,7 +15,7 @@ import { useEntitlements } from "@/features/auth/use-entitlements";
 import { useGatewayMemory } from "@/features/download-hub/use-gateway-memory";
 import { useDownloader } from "@/features/downloader/use-downloader";
 import { useScrollToResult } from "@/features/downloader/use-result-scroll";
-import { onDownloadCompleted, startDownload } from "@/features/downloads/manager";
+import { guestSignInRequired, onDownloadCompleted, startDownload } from "@/features/downloads/manager";
 import { useHasDownloadActivity, warmFloatingProgress } from "@/features/downloads/use-download-activity";
 import { useHistory } from "@/features/history/use-history";
 import { limitForPlan, totalUsedBytes } from "@/features/history/usage";
@@ -202,6 +202,8 @@ export function DownloadBox({
 
   const onDownload = (formatId: string, kind: MediaKind) => {
     if (!metadata) return;
+    // a guest's second download opens the sign-up prompt instead (lib/downloads/guest-gate.ts, 2026-11-27)
+    if (guestSignInRequired()) return;
     // Over the plan ceiling → open the upgrade-or-clear gate instead of starting.
     // Fail open until entitlements resolve so a paid visitor is never wrongly held.
     const limitBytes = planReady ? limitForPlan(plan) : Infinity;

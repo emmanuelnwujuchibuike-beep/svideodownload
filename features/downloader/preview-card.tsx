@@ -27,7 +27,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { MONETAG_MOMENT_EVENTS } from "@/lib/monetization/monetag-events";
 
 import { BatchAdGate, type BatchAuthorization } from "@/features/downloader/batch-ad-gate";
-import { startDownload as enqueueDownload, warmDownloadPath } from "@/features/downloads/manager";
+import { startDownload as enqueueDownload, guestSignInRequired, warmDownloadPath } from "@/features/downloads/manager";
 import { ResultAd } from "@/features/monetization/result-ad";
 import { ResultProBanner } from "@/features/monetization/result-pro-banner";
 import { RewardConsentSheet } from "@/features/monetization/reward-consent-sheet";
@@ -312,6 +312,8 @@ export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
 
   /** Queue the items and let the gate decide whether an ad runs first. */
   const batchDownload = (explicit?: typeof batchItems) => {
+    // a guest's second download (a batch is one) asks them to sign up — before the batch ad (guest-gate.ts)
+    if (guestSignInRequired()) return;
     setPendingBatch(explicit ?? batchItems.filter((f) => selected.has(f.formatId)));
   };
 
@@ -502,6 +504,8 @@ export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
     hdNetwork.gptAdUnitPath,
   );
   const startDownload = (formatId: string, kind: MediaKind) => {
+    // a guest's second download asks them to sign up — BEFORE any reward ad (lib/downloads/guest-gate.ts, 2026-11-27)
+    if (guestSignInRequired()) return;
     /*
       Every branch below ends in a download, and every download ends in the
       completion ad — so this is the one place that covers all of them, and it

@@ -20,7 +20,7 @@ import { useDirectLink } from "@/features/monetization/use-direct-link";
 import { useShowAds } from "@/features/monetization/use-show-ads";
 
 import { FetchAdGate } from "./fetch-ad-gate";
-import { startDownload as enqueueDownload } from "@/features/downloads/manager";
+import { startDownload as enqueueDownload, guestSignInRequired } from "@/features/downloads/manager";
 import type { RewardSessionItem } from "@/features/monetization/use-reward-session";
 import { track } from "@/lib/analytics/client";
 import type { BatchPolicy } from "@/lib/downloads/multi-link-config";
@@ -293,6 +293,8 @@ export function MultiLinkPanel({
   /** Step 4: ask the server whether this batch may run at all. */
   const authorizeAndStart = async (items: BatchItem[]) => {
     if (items.length === 0) return;
+    // a guest's second download asks them to sign up — before the batch is authorized or an ad runs (guest-gate.ts)
+    if (guestSignInRequired()) return;
     setError(null);
     track("multilink_download_clicked", { items: items.length, sources: filled.length });
     dispatch({ type: "setPhase", phase: "authorizing" });

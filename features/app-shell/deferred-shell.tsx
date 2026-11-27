@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { PageTranslation } from "@/components/i18n/page-translation";
 import { SelfAdsGate } from "@/features/ads-platform/serve/self-ads-gate";
+import { GuestSignInTrigger } from "@/features/downloads/guest-sign-in-trigger";
 import { MediaProtection } from "@/features/media/media-protection";
 import { VastDownloadCompleteTrigger } from "@/features/monetization/vast-interstitial/download-complete-trigger";
 import { ReferralBannerTrigger } from "@/features/rewards/referral-banner-trigger";
@@ -175,6 +176,11 @@ export function DeferredShell() {
         downloads none of it.
       */}
       <StorageFullGate />
+      {/*
+        A guest's second download opens the sign-up prompt (owner, 2026-11-27 — lib/downloads/guest-gate.ts). One
+        listener and one string until it fires; the prompt is a dynamic import.
+      */}
+      <GuestSignInTrigger />
       <CommandCenterMount />
       <RegisterServiceWorker />
       <GlobalErrorCapture />

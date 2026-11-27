@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 
-import { startDownload } from "@/features/downloads/manager";
+import { guestSignInRequired, startDownload } from "@/features/downloads/manager";
 import { useShowAds } from "@/features/monetization/use-show-ads";
 import { rewardAdsFor, type RewardAd } from "@/lib/monetization/reward-policy";
 import type { DownloadRecord } from "@/types";
@@ -77,6 +77,8 @@ export function useGatedRetry(): {
 
   const begin = useCallback(
     (record: DownloadRecord) => {
+      // a guest retrying from History is asked to sign up first, before any ad (lib/downloads/guest-gate.ts)
+      if (guestSignInRequired()) return;
       const owed = rewardAdsFor({
         filesize: record.size ?? null,
         showAds,

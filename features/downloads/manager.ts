@@ -7,6 +7,7 @@ import { readEntitlements } from "@/features/auth/use-entitlements";
 import { addDownload, getSnapshot as getHistorySnapshot } from "@/features/history/store";
 import { limitForPlan, totalUsedBytes } from "@/features/history/usage";
 import { STORAGE_FULL_EVENT, type StorageFullDetail } from "@/lib/downloads/storage-full-event";
+import { guestMustSignIn, recordGuestDownload, requestGuestSignIn } from "@/lib/downloads/guest-gate";
 import { getMedia, mediaKey, saveMedia } from "@/features/downloads/local-media";
 import { toast } from "@/features/ui/toast";
 import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
@@ -632,6 +633,8 @@ async function run(id: string) {
       durationSeconds: task.durationSeconds ?? null,
       directUrl: task.directUrl ?? null,
     });
+    // a guest's first download is counted — the next one asks them to sign up (lib/downloads/guest-gate.ts)
+    recordGuestDownload(task.batchId);
     if (!ios) toast("Download complete — saved to your device & library", "success");
   } catch (err) {
     if (controller.signal.aborted) return; // paused/canceled handled elsewhere
@@ -877,6 +880,18 @@ export function warmDownloadPath(): Promise<void> {
   return warming;
 }
 
+/**
+ * True — and the sign-up prompt is opened — when a guest has had their one free download and this is another
+ * (lib/downloads/guest-gate.ts). Screens call it on the tap, BEFORE any reward ad; `startDownload` calls it again
+ * so no path can skip it. A guest's completed History counts, so one who downloaded before this shipped is asked too.
+ */
+export function guestSignInRequired(batchId?: string): boolean {
+  const completedInHistory = getHistorySnapshot().filter((r) => (r.status ?? "completed") === "completed").length;
+  if (!guestMustSignIn({ batchId, completedInHistory })) return false;
+  requestGuestSignIn();
+  return true;
+}
+
 export function startDownload(input: {
   url: string;
   formatId: string;
@@ -925,6 +940,14 @@ export function startDownload(input: {
       (t.status === "queued" || t.status === "preparing" || t.status === "downloading"),
   );
   if (inFlight) return inFlight.id;
+
+  /*
+    ONE FREE DOWNLOAD FOR A GUEST (owner, 2026-11-27: "make anonymous users see a sign in prompt … after the 1st
+    download so they have to sign in or login to continue"). Here because every download in the product funnels
+    through this function — the screens check first too, so a guest is never shown a reward ad for a download this
+    would then refuse. Refused, and SAID so: the app shell opens the sign-up prompt.
+  */
+  if (guestSignInRequired(input.batchId)) return null;
 
   /*
     ═══════════════════════════════════════════════════════════════════════════

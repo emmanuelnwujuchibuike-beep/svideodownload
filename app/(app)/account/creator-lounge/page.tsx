@@ -3,11 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { ReferralCard } from "@/features/ads-platform/referral-card";
 import { AppContent } from "@/features/app-shell/app-content";
-import { loadReferralSummary } from "@/lib/ads-platform/referrals";
+import { LoungeAffiliateSection } from "@/features/exclusive-affiliate/lounge-affiliate-section";
+import { loadAffiliateDashboardProps } from "@/lib/exclusive-affiliate/dashboard-props";
 import { getCreatorLounge } from "@/lib/social/creator-lounge";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { formatCompactNumber } from "@/lib/utils";
 
@@ -35,7 +34,8 @@ export default async function CreatorLoungePage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login?next=/account/creator-lounge");
 
-  const [lounge, referral] = await Promise.all([getCreatorLounge(user.id), loadReferralSummary(createAdminClient(), user.id)]);
+  // the Exclusive affiliate programme lives here; the advertisers' referral link moved to the ads page (owner, 2026-11-27)
+  const [lounge, affiliate] = await Promise.all([getCreatorLounge(user.id), loadAffiliateDashboardProps(user.id)]);
   const isEmpty =
     lounge.unanswered.length === 0 &&
     lounge.topComments.length === 0 &&
@@ -52,8 +52,8 @@ export default async function CreatorLoungePage() {
           <p className="mt-2 text-muted-foreground">What&apos;s happening in the comments on your posts.</p>
         </header>
 
-        {/* 0325: the creator's link for businesses, and what it has earned */}
-        {referral ? <ReferralCard r={referral} /> : null}
+        {/* the Exclusive affiliate programme — the whole setup opens right here (owner, 2026-11-27) */}
+        <LoungeAffiliateSection {...affiliate} />
 
         {isEmpty ? (
           <div className="rounded-2xl border border-dashed border-border/70 p-10 text-center text-sm text-muted-foreground">

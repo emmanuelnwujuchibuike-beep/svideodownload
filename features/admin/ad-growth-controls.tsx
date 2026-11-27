@@ -92,7 +92,7 @@ export function AdTrialSettings() {
 export function AdReferralSettings() {
   const g = useGrowth();
   return (
-    <Tab g={g} intro="Creators share a link from their Creator Lounge. When a business that has never advertised signs up through it, the creator earns a share of what that business really pays for ads. The free trial credit never counts. It goes to their Exclusive balance after the hold, and is taken back on a refund.">
+    <Tab g={g} intro="Creators share a link from Your ads (the advertiser page). When a business that has never advertised signs up through it, the creator earns a share of what that business really pays for ads. The free trial credit never counts. It goes to their Exclusive balance after the hold, and is taken back on a refund.">
       {(_s, set) => (
         <Section title="Referral commission" hint="Changes apply to payments made from now on.">
           <Row label="Run the programme">

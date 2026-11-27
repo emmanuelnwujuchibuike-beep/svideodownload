@@ -6,7 +6,7 @@ import { useState } from "react";
 import { usdc } from "@/lib/ads-platform/public-offer";
 import type { ReferralSummary } from "@/lib/ads-platform/referral-rules";
 
-/** Creator Lounge: a creator's link for businesses, and what it has earned. Real figures only, from the database. */
+/** The ads page (Your ads): a creator's link for businesses, and what it has earned. Real figures only, from the database. */
 export function ReferralCard({ r }: { r: ReferralSummary }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {

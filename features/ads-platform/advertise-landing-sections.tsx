@@ -151,9 +151,10 @@ export function CreatorReferralBand({ percent, windowDays }: { percent: number |
         <Megaphone className="h-4 w-4 text-indigo-600" aria-hidden /> Creator? Earn when businesses you bring advertise
       </h2>
       <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
-        Share your link from the Creator Lounge. For {windowDays} days you earn {percent.toLocaleString("en-US")}% of what a business you referred pays for ads, into your Exclusive balance. Free trial credit doesn&apos;t count.
+        Share your link from Your ads. For {windowDays} days you earn {percent.toLocaleString("en-US")}% of what a business you referred pays for ads, into your Exclusive balance. Free trial credit doesn&apos;t count.
       </p>
-      <TapOnceLink href="/account/creator-lounge" prefetch={false} className="mt-2 inline-flex min-h-[2.75rem] items-center gap-1 text-[13.5px] font-semibold text-indigo-700 dark:text-indigo-300">
+      {/* the link lives on the ads page now, not the Creator Lounge (owner, 2026-11-27) */}
+      <TapOnceLink href="/advertise/campaigns" prefetch={false} className="mt-2 inline-flex min-h-[2.75rem] items-center gap-1 text-[13.5px] font-semibold text-indigo-700 dark:text-indigo-300">
         Get your link <ArrowRight className="h-3.5 w-3.5" aria-hidden />
       </TapOnceLink>
     </section>

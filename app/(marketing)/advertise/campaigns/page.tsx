@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { SiteHeader } from "@/components/layout/site-header";
 import { MyCampaigns, Skeleton } from "@/features/ads-platform/my-campaigns";
+import { ReferralCardLoader } from "@/features/ads-platform/referral-card-loader";
 
 /*
   Static: the dashboard is a client island that reads Postgres directly with
@@ -25,6 +26,10 @@ export default function MyCampaignsPage() {
             <Suspense fallback={<Skeleton />}>
               <MyCampaigns />
             </Suspense>
+          </div>
+          {/* the link for businesses you refer — moved here from the Creator Lounge (owner, 2026-11-27) */}
+          <div className="mt-6">
+            <ReferralCardLoader />
           </div>
         </div>
       </main>

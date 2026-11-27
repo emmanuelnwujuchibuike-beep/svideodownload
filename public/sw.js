@@ -28,6 +28,9 @@
  * (text/x-component — the raw `1:"$Sreact.fragment"` page the owner saw), re-fetching the document instead, and never
  * writes or serves one from the page cache. Behaviour only added; no cache renamed.
  *
+ * rev 2026-11-27 (v31 kept, same reason): /launch.html assembles its wordmark from tiles, F → e (the owner's screen
+ * recording). Launch document only — no cache renamed.
+ *
  * rev 2026-11-05 c (v31 kept, same reason): /launch.html waits at most 0.9 s for the stylesheet (was 2.5 s).
  *
  * rev 2026-11-05 b (v31 kept, same reason): /launch.html centres its wordmark on the SCREEN's height on iPhone (it sat

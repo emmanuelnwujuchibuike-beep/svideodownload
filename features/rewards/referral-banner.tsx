@@ -1,11 +1,15 @@
 "use client";
 
-import { Gift, Share2, X } from "lucide-react";
+import { Crown, Gift, Share2, Timer, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { useEntitlements } from "@/features/auth/use-entitlements";
+import { UpgradeButton } from "@/features/monetization/upgrade-button";
+import { useProOffer } from "@/features/monetization/use-pro-offer";
 import { toast } from "@/features/ui/toast";
+import { formatCountdown } from "@/lib/monetization/sale";
 import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { haptic } from "@/lib/motion/haptics";
 import { attributionLink, reportReferralShared, shareOrCopy } from "@/lib/referrals/share-client";
@@ -35,7 +39,8 @@ import { markSharedToday } from "./referral-shared-today";
  *    Reduced motion drops the motion.
  *  · Signed in → "Share my link" (their attribution link, one share helper).
  *    Guest → "Sign in to get your link": a guest has no account to credit.
- *  · Frenz AI glass (`ai-glass`), portalled to <body> (the fixed-overlay law).
+ *  · The Frenz AI / Wallpapers soft gradient (2026-11-27 — no longer glass), portalled to <body> (the fixed-overlay
+ *    law). A free plan also sees the Pro offer under the credits; Pro / Business see the credits only.
  */
 const RULES_KEY = "frenz:rewards-public";
 
@@ -70,7 +75,41 @@ async function readRules(): Promise<PublicRules | null> {
   }
 }
 
+/** The free plan's Pro offer inside the card — the same numbers and clock as the daily-limit sheet (useProOffer). */
+function ProOfferStrip() {
+  const offer = useProOffer();
+  if (!offer) return null;
+  return (
+    <div className="mt-3 rounded-2xl bg-white/70 p-3 ring-1 ring-inset ring-white/80 dark:bg-white/5 dark:ring-white/10">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[13px] font-bold">
+          <Crown className="h-4 w-4 text-amber-500" aria-hidden /> Frenz Pro
+          {offer.showSale ? (
+            <span className="rounded-full bg-neutral-950 px-2 py-0.5 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-amber-200">
+              {offer.sale.label} · {offer.off}% off
+            </span>
+          ) : null}
+        </span>
+        {offer.showSale && offer.leftMs !== null ? (
+          <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-rose-600">
+            <Timer className="h-3.5 w-3.5" aria-hidden /> Ending soon <span className="font-mono tabular-nums">{formatCountdown(offer.leftMs)}</span>
+          </span>
+        ) : null}
+      </div>
+      <p className="mt-1 flex items-baseline gap-1.5">
+        <span className="text-[22px] font-extrabold tracking-[-0.03em]">{offer.price}</span>
+        <span className="fz-soft-muted text-[12.5px] font-semibold">{offer.period}</span>
+        {offer.off !== null ? <s className="fz-soft-muted text-[13px] font-semibold">{offer.originalPrice}</s> : null}
+      </p>
+      <UpgradeButton plan="pro" className="mt-2 flex min-h-[2.75rem] w-full items-center justify-center gap-1.5 rounded-full bg-neutral-950 text-[14px] font-bold text-white transition active:scale-[0.98] disabled:opacity-60">
+        <Crown className="h-4 w-4 text-amber-300" aria-hidden /> Upgrade to Pro
+      </UpgradeButton>
+    </div>
+  );
+}
+
 export function ReferralBanner({ onClose }: { onClose: () => void }) {
+  const { plan, ready } = useEntitlements();
   const [rules, setRules] = useState<PublicRules | null>(null);
   const [signedIn, setSignedIn] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -128,7 +167,10 @@ export function ReferralBanner({ onClose }: { onClose: () => void }) {
   const n = rules.referralCredits;
   return createPortal(
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[130] flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" role="dialog" aria-modal="false" aria-labelledby="referral-banner-title">
-      <div className="referral-banner ai-glass pointer-events-auto relative w-full max-w-md overflow-hidden rounded-[1.5rem] p-4 text-slate-900 shadow-[0_24px_60px_-28px_rgba(49,46,129,0.55)] ring-1 ring-inset ring-white/70">
+      {/* 🔴 2026-11-27 (owner): not liquid transparent glass — the Frenz AI / Wallpapers soft gradient (globals.css .fz-soft).
+          A compact card docked at the bottom, never full screen, for every plan. */}
+      <div className="referral-banner fz-soft pointer-events-auto relative max-h-[calc(100dvh-var(--frenz-safe-top)-1.5rem)] w-full max-w-md overflow-y-auto rounded-[28px] p-4">
+
         <button
           type="button"
           onClick={onClose}
@@ -178,6 +220,13 @@ export function ReferralBanner({ onClose }: { onClose: () => void }) {
               Sign in to get your link
             </Link>
           )}
+          {/*
+            FREE plans also see the Pro offer under the credits (owner, 2026-11-27: "pro and above … the modal with only earn
+            credit content … same with free users but the earn credit / upgrade modal"): the season sale, the original price
+            crossed out, the ending-soon countdown, and Upgrade to Pro straight to checkout. Pro / Business: credits only.
+            Unknown plan (still loading) shows nothing extra — an offer is never flashed at someone who has paid.
+          */}
+          {ready && plan === "free" ? <ProOfferStrip /> : null}
           <button type="button" onClick={understood} className="mt-1.5 block min-h-[2.25rem] w-full text-center text-[12.5px] font-semibold text-indigo-700 hover:text-indigo-900">
             I understood, don&apos;t show this again this week
           </button>

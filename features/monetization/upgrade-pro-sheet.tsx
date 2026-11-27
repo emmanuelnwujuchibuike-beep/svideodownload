@@ -1,12 +1,13 @@
 "use client";
 
 import { Check, Crown, Lock, Timer, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 import { Portal } from "@/components/ui/portal";
 import { UpgradeButton } from "@/features/monetization/upgrade-button";
+import { useProOffer } from "@/features/monetization/use-pro-offer";
 import { PRO_FEATURES } from "@/lib/monetization/plan-features";
-import { cleanSale, DEFAULT_SALE, formatCountdown, percentOff, saleEndsAt, type SeasonSale } from "@/lib/monetization/sale";
+import { formatCountdown } from "@/lib/monetization/sale";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -23,78 +24,12 @@ import { cleanSale, DEFAULT_SALE, formatCountdown, percentOff, saleEndsAt, type 
  *     type and the spacing.
  *   · The price shown is what checkout charges (Admin → Pricing); the original is crossed out beside it only when it is
  *     really higher, and the "% off" is worked out from those two numbers — never typed in (lib/monetization/sale.ts).
- *   · The countdown lives on this device; when it ends it starts again (the owner's rule).
+ *   · The countdown lives on this device and starts again when it ends (useProOffer — shared with the earn-credits card).
  *   · "Upgrade to Pro" is the same button the pricing page uses (UpgradeButton): checkout opens directly for a member;
  *     a guest signs up first.
  */
-interface PriceInfo {
-  pro: { price: string; period: string; originalPrice: string };
-  sale: SeasonSale;
-}
-
-const ENDS_KEY = "frenz:sale-ends:v1";
-
-function storedEndsAt(): number | null {
-  try {
-    const v = Number(localStorage.getItem(ENDS_KEY));
-    return Number.isFinite(v) && v > 0 ? v : null;
-  } catch {
-    return null;
-  }
-}
-
 export function UpgradeProSheet({ onClose }: { onClose: () => void }) {
-  const [info, setInfo] = useState<PriceInfo | null>(null);
-  const [endsAt, setEndsAt] = useState<number | null>(null);
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    let alive = true;
-    fetch("/api/pricing")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j: { pro?: PriceInfo["pro"]; sale?: unknown } | null) => {
-        if (!alive || !j?.pro) return;
-        setInfo({ pro: { price: j.pro.price, period: j.pro.period, originalPrice: j.pro.originalPrice ?? "" }, sale: cleanSale(j.sale ?? DEFAULT_SALE) });
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  const sale = info?.sale;
-  const off = info ? percentOff(info.pro) : null;
-  const showSale = !!sale?.enabled && off !== null;
-
-  // the countdown: this device's window, started fresh when the last one has run out
-  useEffect(() => {
-    if (!showSale || !sale) return;
-    const at = saleEndsAt(storedEndsAt(), sale.hours);
-    try {
-      localStorage.setItem(ENDS_KEY, String(at));
-    } catch {
-      /* the countdown still runs for this view */
-    }
-    setEndsAt(at);
-  }, [showSale, sale]);
-  useEffect(() => {
-    if (!endsAt) return;
-    const t = window.setInterval(() => {
-      const n = Date.now();
-      setNow(n);
-      // finished → it starts again (owner, 2026-11-27: "the countdown should reset every time it finishes")
-      if (n >= endsAt && sale) {
-        const next = saleEndsAt(null, sale.hours, n);
-        try {
-          localStorage.setItem(ENDS_KEY, String(next));
-        } catch {
-          /* in-memory is enough for this view */
-        }
-        setEndsAt(next);
-      }
-    }, 1000);
-    return () => window.clearInterval(t);
-  }, [endsAt, sale]);
+  const offer = useProOffer();
 
   // Escape closes; the page behind does not scroll
   useEffect(() => {
@@ -140,24 +75,24 @@ export function UpgradeProSheet({ onClose }: { onClose: () => void }) {
 
           {/* the offer: the black-and-gold card */}
           <div className="mt-6 overflow-hidden rounded-[28px] bg-neutral-950 p-5 text-white shadow-[0_24px_50px_-24px_rgb(0_0_0/0.7)] ring-1 ring-amber-300/20">
-            {showSale && sale ? (
+            {offer?.showSale ? (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="rounded-full bg-gradient-to-r from-amber-200 to-amber-500 px-3 py-1 text-[12px] font-extrabold uppercase tracking-[0.08em] text-neutral-950">
-                  {sale.label} · {off}% off
+                  {offer.sale.label} · {offer.off}% off
                 </span>
-                {endsAt ? (
+                {offer.leftMs !== null ? (
                   <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-amber-200" aria-live="off">
-                    <Timer className="h-4 w-4" aria-hidden /> Ending soon <span className="font-mono tabular-nums text-white">{formatCountdown(endsAt - now)}</span>
+                    <Timer className="h-4 w-4" aria-hidden /> Ending soon <span className="font-mono tabular-nums text-white">{formatCountdown(offer.leftMs)}</span>
                   </span>
                 ) : null}
               </div>
             ) : null}
-            <div className={showSale ? "mt-4" : ""}>
-              {info ? (
+            <div className={offer?.showSale ? "mt-4" : ""}>
+              {offer ? (
                 <p className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-[44px] font-extrabold leading-none tracking-[-0.04em]">{info.pro.price}</span>
-                  <span className="text-[15px] font-semibold text-white/60">{info.pro.period}</span>
-                  {off !== null ? <s className="text-[18px] font-semibold text-white/45 decoration-amber-300/80 decoration-2">{info.pro.originalPrice}</s> : null}
+                  <span className="text-[44px] font-extrabold leading-none tracking-[-0.04em]">{offer.price}</span>
+                  <span className="text-[15px] font-semibold text-white/60">{offer.period}</span>
+                  {offer.off !== null ? <s className="text-[18px] font-semibold text-white/45 decoration-amber-300/80 decoration-2">{offer.originalPrice}</s> : null}
                 </p>
               ) : (
                 <span className="block h-11 w-40 animate-pulse rounded-xl bg-white/10" aria-hidden />

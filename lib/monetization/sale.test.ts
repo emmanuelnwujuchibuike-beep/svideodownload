@@ -53,10 +53,25 @@ describe("wired", () => {
     expect(s).toContain("PRO_FEATURES.map(");
     expect(s).toContain('<UpgradeButton\n              plan="pro"');
     expect(s).toContain("Ending soon");
-    expect(s).toContain("const showSale = !!sale?.enabled && off !== null;");
+    // the numbers and the clock come from the one shared hook (also the earn-credits card's)
+    expect(s).toContain("const offer = useProOffer();");
+    expect(src("features/monetization/use-pro-offer.ts")).toContain("showSale: sale.enabled && off !== null");
     // teeth: never the pricing page
     expect(s).not.toContain('href="/pricing"');
     expect(src("features/monetization/upgrade-button.tsx")).toContain('fetch("/api/checkout"');
+  });
+  /*
+    Owner, 2026-11-27: "pro and above users … should see the modal with only earn credit content on it and no full
+    screen. Same with free users but the earn credit / upgrade modal should not be liquid transparent glass, rather it
+    should use the same gradient style as the Frenz AI and Wallpaper button."
+  */
+  it("the earn-credits card: the soft gradient (not glass), never full screen; the Pro offer only for FREE plans", () => {
+    const b = src("features/rewards/referral-banner.tsx");
+    expect(b).toContain('className="referral-banner fz-soft pointer-events-auto');
+    expect(b).not.toContain("ai-glass");
+    expect(b).toContain('aria-modal="false"');
+    expect(b).toContain('{ready && plan === "free" ? <ProOfferStrip /> : null}');
+    expect(b).toContain('<UpgradeButton plan="pro"');
   });
   it("the admin sets the original prices and the sale; /pricing crosses the original out too", () => {
     expect(src("app/api/admin/pricing/route.ts")).toContain("originalPrice: z.string().trim().max(20).optional(),");

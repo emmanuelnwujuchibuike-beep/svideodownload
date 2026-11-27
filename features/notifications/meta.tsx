@@ -328,8 +328,21 @@ export function isActorType(type: NotificationType): boolean {
   );
 }
 
+/**
+ * A destination that IS the thing the notification is about — a post, a chat, a wallpaper — so tapping goes there.
+ * Anything else (a dashboard, the feed, a settings page) is where the notification POINTS, not what it says.
+ */
+export function isContentHref(href: string | null | undefined): boolean {
+  return !!href && /^\/(p\/|messages\/|wallpapers\?w=)/.test(href);
+}
+
+/** The full view of one notification (app/(app)/notifications/[id]). */
+export const notificationDetailHref = (id: string) => `/notifications/${encodeURIComponent(id)}`;
+
 /** Deep link for a notification — shared by the bell, live toast and cards. */
 export function hrefFor(n: {
+  /** The notification's id. With it, a notification that is not about a post / chat / person opens in FULL. */
+  id?: string;
   type: NotificationType;
   actor: { handle: string } | null;
   postId: string | null;
@@ -344,14 +357,15 @@ export function hrefFor(n: {
   if ((n.type === "message" || n.type === "message_reaction" || n.type === "message_mention") && n.conversationId) return `/messages/${n.conversationId}`;
   // 0322: the row's own link first — it is the secret thread for a secret chat — then the chat, then the inbox
   if (n.type === "chat_reminder") return n.href ?? (n.conversationId ? `/messages/${n.conversationId}` : "/messages");
-  if (n.type === "moderation_appeal_resolved") return "/account/appeals";
   if (n.postId) return `/p/${n.postId}`;
+  if (isContentHref(n.href)) return n.href!;
   /*
-    Was a flat `return "/notifications"` — a link from the Notification Center
-    back to the Notification Center, i.e. a dead tap for every security alert,
-    payment, download outcome and system message. The resolved destination now
-    stands behind it (owner, 2026-08-26).
+    🔴 Owner, 2026-11-27: notifications "just go to the feed page instead of opening the notification in full … so users
+    can read clearly and see details of it". A sign-in alert, a download result, a security or payment notice, a system
+    message: tapping it opens the notification itself, whole, with an "Open …" button to the page it relates to
+    (which is where these used to jump — the admin's alerts, linked to the site root, landed on the feed).
   */
+  if (n.id) return notificationDetailHref(n.id);
   return n.href ?? defaultHrefFor(n.type);
 }
 

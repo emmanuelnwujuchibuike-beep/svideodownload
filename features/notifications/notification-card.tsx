@@ -7,7 +7,7 @@ import Link from "next/link";
 import { memo, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { iconFor, isActorType, tintFor, timeAgo, verbFor } from "@/features/notifications/meta";
+import { iconFor, isActorType, isContentHref, notificationDetailHref, tintFor, timeAgo, verbFor } from "@/features/notifications/meta";
 import { useLongPress } from "@/lib/dom/use-long-press";
 import { haptic } from "@/lib/motion/haptics";
 import { actionsFor } from "@/lib/notifications/actions";
@@ -55,7 +55,10 @@ function hrefFor(g: NotificationGroup): string {
   ) {
     return `${profilePath(first.handle)}`;
   }
-  return g.href;
+  if (g.type === "chat_reminder" || isContentHref(g.href)) return g.href;
+  // owner, 2026-11-27: anything not about a post / chat / person opens IN FULL — the newest notification of the group
+  const id = g.notificationIds[0] ?? g.id;
+  return id ? notificationDetailHref(id) : g.href;
 }
 
 /** Feature 20 (0233): pin / archive. Absent until the migration is live — the menu then offers neither. */

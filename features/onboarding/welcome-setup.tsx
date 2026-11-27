@@ -4,6 +4,7 @@ import { ArrowRight, Check, Loader2, Hand } from "lucide-react";
 import { useState } from "react";
 
 import { ImageUpload } from "@/components/social/image-upload";
+import { BIRTH_DATE_PROBLEM_TEXT, checkBirthDate, evaluateBirthDate } from "@/lib/age/age";
 import { SHOWCASE_PLATFORMS } from "@/lib/platforms";
 import { cn } from "@/lib/utils";
 
@@ -42,8 +43,20 @@ export function WelcomeSetup({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  /*
+    Date of birth, with the username (owner, 2026-11-27: "make users that are signing in set up their date of birth on
+    sign-in while writing the username"). It is the existing age check (lib/age, /api/age, 0261): the server decides
+    from the date and keeps only the outcome — adult, or the day a minor turns 18 — never the date itself. An adult
+    date needs the "I'm 18 or older" confirmation, as everywhere else the check is asked.
+  */
+  const [dob, setDob] = useState("");
+  const [adultConfirmed, setAdultConfirmed] = useState(false);
+  const dobChecked = dob ? checkBirthDate(dob) : null;
+  const dobAdult = dobChecked?.ok ? evaluateBirthDate(dobChecked.dob).result === "adult" : false;
+  const dobValid = !!dobChecked?.ok && (!dobAdult || adultConfirmed);
+
   const cleanHandle = handle.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
-  const valid = cleanHandle.length >= 3 && cleanHandle.length <= 20;
+  const valid = cleanHandle.length >= 3 && cleanHandle.length <= 20 && dobValid;
 
   const submit = async () => {
     if (!valid || busy) return;
@@ -62,6 +75,17 @@ export function WelcomeSetup({
       const json = await res.json();
       if (!res.ok) {
         setErr(json.error ?? "Couldn't save. Try another username.");
+        return;
+      }
+      // the age check, now that the account exists — a database without 0261 never stops them getting in
+      const age = await fetch("/api/age", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ birthDate: dob, confirm: dobAdult && adultConfirmed }),
+      }).catch(() => null);
+      if (age && !age.ok && age.status !== 503) {
+        const a = (await age.json().catch(() => null)) as { error?: string } | null;
+        setErr(a?.error ?? "Couldn't save your date of birth. Check it and try again.");
         return;
       }
       // Hard navigation guarantees /home re-renders with the fresh handle (no
@@ -126,6 +150,29 @@ export function WelcomeSetup({
             {valid ? <Check className="mr-3 h-4 w-4 text-emerald-500" /> : null}
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">3–20 letters, numbers or underscores. You&apos;ll be <span className="font-medium text-foreground">@{cleanHandle || "yourname"}</span></p>
+
+          {/* Date of birth — with the username (owner, 2026-11-27) */}
+          <label htmlFor="welcome-dob" className="mb-1.5 mt-4 block text-xs font-medium text-muted-foreground">Date of birth</label>
+          <input
+            id="welcome-dob"
+            type="date"
+            value={dob}
+            onChange={(e) => setDob(e.target.value)}
+            max={new Date().toISOString().slice(0, 10)}
+            required
+            className="h-12 w-full rounded-xl bg-background px-3.5 text-sm outline-none ring-1 ring-inset ring-border transition focus:ring-2 focus:ring-primary"
+          />
+          {dob && dobChecked && !dobChecked.ok ? (
+            <p className="mt-1 text-[11px] text-red-400">{BIRTH_DATE_PROBLEM_TEXT[dobChecked.problem]}</p>
+          ) : (
+            <p className="mt-1 text-[11px] text-muted-foreground">Only used to check your age — the date itself is never kept or shown.</p>
+          )}
+          {dobAdult ? (
+            <label className="mt-2 flex items-center gap-2 text-[13px]">
+              <input type="checkbox" checked={adultConfirmed} onChange={(e) => setAdultConfirmed(e.target.checked)} className="h-4 w-4" />
+              I confirm I&apos;m 18 or older
+            </label>
+          ) : null}
 
           {/* Display name */}
           <label className="mb-1.5 mt-4 block text-xs font-medium text-muted-foreground">Display name</label>

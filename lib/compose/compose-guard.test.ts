@@ -98,3 +98,20 @@ describe("keys stay on the server, and no model is called (owner, 2026-11-06)", 
     for (const f of ["app/api/compose/captions/route.ts", "lib/compose/rules.ts", "lib/compose/server.ts"]) expect(src(f), f).not.toMatch(/anthropic|claude-|openai|@ai-sdk/i);
   });
 });
+
+describe("a caption on its own is a post (owner, 2026-11-27)", () => {
+  const s = src("lib/compose/server.ts");
+  it("text-only posts are on, and the composer screen lets the Post button through for a caption", () => {
+    expect(s).toContain("export const TEXT_ONLY_POSTS = true;");
+    expect(src("features/create/post/create-post-screen.tsx")).toContain("(c.jobs.length > 0 || caption.trim().length > 0)");
+  });
+  it("it is written as the 'text' kind every render path knows (migration 0128) — never an empty 'image'", () => {
+    expect(s).toContain('media_kind: !first ? "text" : first.kind === "video" ? "video" : "image",');
+    expect(s).toContain("const sourceUrl = first?.url ?? `frenz:text:${d.id}`;");
+    // teeth: the kind the database allows for a write-up is 'text'
+    expect(src("supabase/migrations/0128_text_only_posts.sql")).toContain("check (media_kind in ('video', 'image', 'audio', 'text'))");
+  });
+  it("an EMPTY draft is still refused", () => {
+    expect(s).toContain('if (!caption && !f.poll) refuse("empty", 400, "Write something or add a photo or video.");');
+  });
+});

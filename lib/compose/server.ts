@@ -50,8 +50,12 @@ import {
  */
 type Db = SupabaseClient;
 
-/** Text-only and poll-only posts: the server supports them, but the feed has no card for a post without media yet. */
-export const TEXT_ONLY_POSTS = false;
+/**
+ * Text-only and poll-only posts — ON (owner, 2026-11-27: "when I create a post it doesn't post only caption, it should").
+ * The feed, the profile grid and the post viewer have rendered `media_kind = 'text'` since migration 0128 (2026-08-23,
+ * Story Studio's write-ups); this switch was the only thing refusing them here.
+ */
+export const TEXT_ONLY_POSTS = true;
 
 export class ComposeError extends Error {
   constructor(
@@ -426,7 +430,9 @@ async function writePost(db: Db, userId: string, d: Draft): Promise<PublishResul
   const first = d.media[0];
   const rendering = d.media.some((m) => needsRender(m.edits ?? {}));
   const status: PublishResult["status"] = f.scheduledAt ? "scheduled" : rendering ? "processing" : "published";
-  const sourceUrl = first?.url ?? `https://frenzsave.com/p/text/${d.id}`;
+  // a post with no media is a write-up: the `frenz:text:` stand-in source every text post uses (lib/social/posts.ts),
+  // one per draft, so the (publisher, source hash) dedupe never mistakes two "gm" posts for the same link
+  const sourceUrl = first?.url ?? `frenz:text:${d.id}`;
   const cover = first ? (first.kind === "video" ? (first.cover_url ?? first.thumbnail_url) : first.url) : null;
 
   const row = {
@@ -434,7 +440,9 @@ async function writePost(db: Db, userId: string, d: Draft): Promise<PublishResul
     source_url: sourceUrl,
     source_url_hash: createHash("sha256").update(sourceUrl).digest("hex"),
     platform: "frenz",
-    media_kind: first?.kind === "video" ? "video" : "image",
+    // 'text' when there is no media — the kind the feed card, profile grid and viewer branch on (migration 0128);
+    // 'image' here painted a picture box with nothing in it
+    media_kind: !first ? "text" : first.kind === "video" ? "video" : "image",
     title: caption,
     media_url: first?.url ?? null,
     thumbnail_url: cover,

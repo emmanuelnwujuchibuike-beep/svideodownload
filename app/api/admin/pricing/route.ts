@@ -11,14 +11,18 @@ const tier = z.object({
   name: z.string().trim().min(1).max(40),
   price: z.string().trim().min(1).max(20),
   period: z.string().trim().max(10),
+  // 2026-11-27: the original price, crossed out beside the current one ("" = none)
+  originalPrice: z.string().trim().max(20).optional(),
 });
+// 2026-11-27: the season sale on the upgrade sheet — switch, label, countdown hours
+const sale = z.object({ enabled: z.boolean(), label: z.string().trim().min(1).max(40), hours: z.number().int().min(1).max(72) });
 // the Nigeria 3-month bundles (2026-10-24): "" = off, else a plain dollar price — validated so the checkout can price it
 const bundlePrice = z
   .string()
   .trim()
   .max(20)
   .regex(/^(|\$?\d{1,6}(\.\d{1,2})?)$/, "A 3-month bundle price is a dollar amount like $4.99 (or empty for off).");
-const schema = z.object({ pro: tier, business: tier, ngQuarterly: z.object({ pro: bundlePrice, business: bundlePrice }).optional() });
+const schema = z.object({ pro: tier, business: tier, ngQuarterly: z.object({ pro: bundlePrice, business: bundlePrice }).optional(), sale: sale.optional() });
 
 /** Admin-only: update the displayed pricing shown on /pricing. */
 export async function POST(request: Request) {

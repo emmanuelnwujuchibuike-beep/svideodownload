@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { PageTranslation } from "@/components/i18n/page-translation";
 import { SelfAdsGate } from "@/features/ads-platform/serve/self-ads-gate";
 import { GuestSignInTrigger } from "@/features/downloads/guest-sign-in-trigger";
+import { UpgradeProTrigger } from "@/features/monetization/upgrade-pro-trigger";
 import { MediaProtection } from "@/features/media/media-protection";
 import { VastDownloadCompleteTrigger } from "@/features/monetization/vast-interstitial/download-complete-trigger";
 import { ReferralBannerTrigger } from "@/features/rewards/referral-banner-trigger";
@@ -181,6 +182,8 @@ export function DeferredShell() {
         listener and one string until it fires; the prompt is a dynamic import.
       */}
       <GuestSignInTrigger />
+      {/* the daily-limit Upgrade to Pro, full screen (owner, 2026-11-27) — one listener; the sheet is a dynamic import */}
+      <UpgradeProTrigger />
       <CommandCenterMount />
       <RegisterServiceWorker />
       <GlobalErrorCapture />

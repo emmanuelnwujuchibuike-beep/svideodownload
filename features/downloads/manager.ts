@@ -8,9 +8,9 @@ import { addDownload, getSnapshot as getHistorySnapshot } from "@/features/histo
 import { limitForPlan, totalUsedBytes } from "@/features/history/usage";
 import { STORAGE_FULL_EVENT, type StorageFullDetail } from "@/lib/downloads/storage-full-event";
 import { guestMustSignIn, recordGuestDownload, requestGuestSignIn } from "@/lib/downloads/guest-gate";
+import { requestUpgradeSheet } from "@/lib/monetization/upgrade-event";
 import { getMedia, mediaKey, saveMedia } from "@/features/downloads/local-media";
 import { toast } from "@/features/ui/toast";
-import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { isIosDevice, saveBlob, saveFilesToDevice, saveToDevice } from "@/lib/client-download";
 import { DOWNLOAD_COMPLETED_EVENT, DOWNLOAD_PREPARING_EVENT, type DownloadPreparingDetail } from "@/lib/downloads/completion-event";
 import { DOWNLOAD_502_MESSAGE, DOWNLOAD_FAILED_MESSAGE, downloadFailureMessage } from "@/lib/downloads/failure-copy";
@@ -789,12 +789,13 @@ async function run(id: string) {
     */
     if (/^Daily (download )?limit reached/.test(reason)) {
       const isFree = /Upgrade to Pro to continue|Sign up or upgrade/.test(reason);
-      toast(isFree ? "Daily limit reached. Upgrade to Pro to continue." : reason, "error", {
-        duration: 8000,
-        action: isFree
-          ? { label: "Upgrade to Pro", onClick: () => window.location.assign(hasAuthCookie() ? "/plan" : `/login?next=${encodeURIComponent("/plan")}`) }
-          : undefined,
-      });
+      /*
+        🔴 A FREE member at the limit gets the full-screen Upgrade to Pro (owner, 2026-11-27: "a full screen
+        professional premium luxurious high end upgrade to Pro with all Pro features and an Upgrade to Pro button that
+        opens direct checkout, not the pricing page"). A paid plan's (far higher) cap gets the honest message, no offer.
+      */
+      if (isFree) requestUpgradeSheet();
+      else toast(reason, "error", { duration: 8000 });
     } else {
       /*
         Owner, 2026-10-04. "Download failed — tap retry" named the action and

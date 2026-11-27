@@ -11,17 +11,27 @@ interface Tier {
   name: string;
   price: string;
   period: string;
+  /** 2026-11-27: the original price, crossed out beside the current one */
+  originalPrice?: string;
+}
+interface Sale {
+  enabled: boolean;
+  label: string;
+  hours: number;
 }
 interface Pricing {
   pro: Tier;
   business: Tier;
   ngQuarterly?: { pro: string; business: string };
+  sale?: Sale;
 }
 
 export function PricingEditor({ pricing }: { pricing: Pricing }) {
   const router = useRouter();
-  const [pro, setPro] = useState<Tier>(pricing.pro);
-  const [business, setBusiness] = useState<Tier>(pricing.business);
+  const [pro, setPro] = useState<Tier>({ ...pricing.pro, originalPrice: pricing.pro.originalPrice ?? "" });
+  const [business, setBusiness] = useState<Tier>({ ...pricing.business, originalPrice: pricing.business.originalPrice ?? "" });
+  // the season sale on the daily-limit upgrade sheet (owner, 2026-11-27)
+  const [sale, setSale] = useState<Sale>(pricing.sale ?? { enabled: false, label: "Season sale", hours: 12 });
   // the Nigeria 3-month bundles (2026-10-24): carried in every save
   const [ngQuarterly, setNgQuarterly] = useState(pricing.ngQuarterly ?? { pro: "", business: "" });
   const [busy, setBusy] = useState(false);
@@ -42,7 +52,7 @@ export function PricingEditor({ pricing }: { pricing: Pricing }) {
       const res = await sensitiveFetch("/api/admin/pricing", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pro, business, ngQuarterly }),
+        body: JSON.stringify({ pro, business, ngQuarterly, sale }),
       });
       const json = await res.json();
       setMsg(
@@ -71,6 +81,41 @@ export function PricingEditor({ pricing }: { pricing: Pricing }) {
       <form onSubmit={save} className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <TierFields label="Pro" tier={pro} onChange={setPro} />
         <TierFields label="Business" tier={business} onChange={setBusiness} />
+        <fieldset className="space-y-2 sm:col-span-2">
+          <legend className="text-sm font-semibold">Season sale — on the Upgrade to Pro sheet</legend>
+          <p className="text-xs text-muted-foreground">
+            Shown when a free member reaches the daily limit: the label, the % off (worked out from each plan&apos;s Original
+            price and Price above) and an &ldquo;Ending soon&rdquo; countdown that starts again each time it ends.
+            ⚠️ A countdown that never really ends can count as a misleading offer in some countries — switch the sale off
+            when it is over.
+          </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={sale.enabled} onChange={(e) => setSale((s) => ({ ...s, enabled: e.target.checked }))} className="h-4 w-4" />
+              Sale on
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">Label</span>
+              <input
+                value={sale.label}
+                maxLength={40}
+                onChange={(e) => setSale((s) => ({ ...s, label: e.target.value }))}
+                className="h-10 w-full rounded-xl bg-background px-3 text-sm outline-none ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary"
+              />
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">Countdown (hours)</span>
+              <input
+                type="number"
+                min={1}
+                max={72}
+                value={sale.hours}
+                onChange={(e) => setSale((s) => ({ ...s, hours: Math.min(72, Math.max(1, Math.round(Number(e.target.value) || 12))) }))}
+                className="h-10 w-full rounded-xl bg-background px-3 text-sm outline-none ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary"
+              />
+            </label>
+          </div>
+        </fieldset>
         <fieldset className="space-y-2 sm:col-span-2">
           <legend className="text-sm font-semibold">Nigeria — 3-month bundles</legend>
           <p className="text-xs text-muted-foreground">
@@ -130,7 +175,14 @@ function TierFields({
       <div className="space-y-2">
         <label className="block text-xs text-muted-foreground">Display name</label>
         <input className={input} value={tier.name} onChange={(e) => onChange({ ...tier, name: e.target.value })} />
-        <label className="block text-xs text-muted-foreground">Price (with symbol)</label>
+        <label className="block text-xs text-muted-foreground">Original price — shown crossed out (empty = none)</label>
+        <input
+          className={input}
+          value={tier.originalPrice ?? ""}
+          placeholder="$9.98"
+          onChange={(e) => onChange({ ...tier, originalPrice: e.target.value })}
+        />
+        <label className="block text-xs text-muted-foreground">Price (with symbol) — what members pay</label>
         <input
           className={input}
           value={tier.price}

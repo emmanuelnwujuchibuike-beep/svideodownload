@@ -8,6 +8,7 @@ import { UpgradeButton } from "@/features/monetization/upgrade-button";
 import { ProBadge } from "@/features/monetization/pro-badge";
 import { BUSINESS_FEATURES, FREE_FEATURES, PRO_FEATURES } from "@/lib/monetization/plan-features";
 import { getPricing } from "@/lib/monetization/pricing";
+import { percentOff } from "@/lib/monetization/sale";
 import { cn } from "@/lib/utils";
 import { withSocial } from "@/lib/seo/page-metadata";
 
@@ -32,6 +33,8 @@ interface Tier {
   name: string;
   price: string;
   period?: string;
+  /** 2026-11-27: the admin's original price, crossed out beside `price` — only when it is really higher */
+  was?: string;
   tagline: string;
   icon: LucideIcon;
   features: string[];
@@ -74,9 +77,11 @@ interface Tier {
  * higher limit, never as "exclusive access."
  */
 function buildTiers(pricing: {
-  pro: { name: string; price: string; period: string };
-  business: { name: string; price: string; period: string };
+  pro: { name: string; price: string; period: string; originalPrice?: string };
+  business: { name: string; price: string; period: string; originalPrice?: string };
 }): Tier[] {
+  // the original price shows crossed out only when it is a real saving (owner, 2026-11-27) — lib/monetization/sale.ts
+  const was = (t: { price: string; originalPrice?: string }) => (percentOff(t) !== null ? t.originalPrice : undefined);
   return [
     {
       id: "free",
@@ -93,6 +98,7 @@ function buildTiers(pricing: {
       name: pricing.pro.name,
       price: pricing.pro.price,
       period: pricing.pro.period,
+      was: was(pricing.pro),
       tagline: "For people who save a lot.",
       icon: Crown,
       features: [...PRO_FEATURES],
@@ -105,6 +111,7 @@ function buildTiers(pricing: {
       name: pricing.business.name,
       price: pricing.business.price,
       period: pricing.business.period,
+      was: was(pricing.business),
       tagline: "For creators & power users who want everything.",
       icon: Gem,
       features: [...BUSINESS_FEATURES],
@@ -285,6 +292,9 @@ export default async function PricingPage() {
                     >
                       {t.period}
                     </span>
+                  ) : null}
+                  {t.was ? (
+                    <s className={cn("mb-1.5 ml-1 text-base font-semibold", t.prestige ? "text-slate-500" : "text-muted-foreground/70")}>{t.was}</s>
                   ) : null}
                 </div>
                 <p

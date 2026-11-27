@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
 
 import { Portal } from "@/components/ui/portal";
+
+const PersonDetail = dynamic(() => import("./person-detail").then((m) => m.PersonDetail), { ssr: false });
 import type { ActivityItem } from "@/lib/admin/activity";
 import { cn } from "@/lib/utils";
 
@@ -79,6 +82,7 @@ function renderValue(value: unknown): string {
 
 export function ActivityDetail({ item, onClose }: { item: ActivityItem; onClose: () => void }) {
   const closeBtn = useRef<HTMLButtonElement | null>(null);
+  const [person, setPerson] = useState(false);
 
   useEffect(() => {
     closeBtn.current?.focus();
@@ -208,8 +212,28 @@ export function ActivityDetail({ item, onClose }: { item: ActivityItem; onClose:
               above.
             </p>
           ) : null}
+
+          {/*
+            Owner, 2026-11-27: live activity with "same details and banning". A member's row opens their full person
+            sheet — devices, IPs, network, visits, pages, the ban. Anonymous rows here carry no visitor id (they come
+            from the download and event tables), so anonymous people are opened from Live activity -> Visitors.
+          */}
+          {item.actor?.id ? (
+            <button
+              type="button"
+              onClick={() => setPerson(true)}
+              className="mt-3 w-full rounded-full bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground"
+            >
+              Open {item.actor.displayName}&apos;s details &amp; ban
+            </button>
+          ) : (
+            <p className="mt-3 text-[11.5px] text-muted-foreground">Anonymous visitors: open Live activity → Visitors for their devices, IP and the ban.</p>
+          )}
         </div>
       </div>
+      {person && item.actor?.id ? (
+        <PersonDetail personRef={{ kind: "user", id: item.actor.id }} title={item.actor.displayName} onClose={() => setPerson(false)} />
+      ) : null}
     </Portal>
   );
 }

@@ -501,7 +501,8 @@ export const DATA_DOMAINS: DataDomain[] = [
     owner: "lib/analytics",
     description:
       "The unified event stream and derived traffic/engagement rollups, plus the enterprise analytics event pipeline: an append-only, exactly-once event log (analytics_events) and a canonical per-download record (analytics_downloads) for accurate, dedup-safe counting.",
-    tables: ["events", "analytics", "traffic_logs", "platform_stats", "analytics_events", "analytics_downloads"],
+    // visitor_devices (0329): every device, network address and browser a visitor was seen with — the admin people pages and banning
+    tables: ["events", "analytics", "traffic_logs", "platform_stats", "analytics_events", "analytics_downloads", "visitor_devices"],
     storage: ["relational", "event-log"],
   },
   {

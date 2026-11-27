@@ -171,6 +171,7 @@ import { PricingEditor } from "@/features/admin/pricing-editor";
 import { ModerationQueue } from "@/features/admin/moderation-queue";
 import { TrustSignals } from "@/features/admin/trust-signals";
 import { SignedInUsersLazy } from "@/features/admin/signed-in-users-lazy";
+import { LiveVisitorsLazy } from "@/features/admin/live-visitors-lazy";
 import { UserModeration } from "@/features/admin/user-moderation";
 import { AppealsQueue } from "@/features/admin/appeals-queue";
 import { MomentumEditor } from "@/features/admin/momentum-editor";
@@ -535,6 +536,15 @@ export default async function AdminPage() {
                       <ActivitySection />
                     </Suspense>
                   ),
+                },
+                {
+                  /*
+                    Owner, 2026-11-27: "live activity should also have same details and banning for all users including
+                    anonymous users." Everyone in the window, each opening the person sheet with the ban.
+                  */
+                  id: "visitors",
+                  label: "Visitors",
+                  content: <LiveVisitorsLazy />,
                 },
                 {
                   /*

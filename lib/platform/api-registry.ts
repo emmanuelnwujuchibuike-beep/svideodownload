@@ -187,6 +187,10 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
   { method: "POST", path: "/api/admin/verification/paid-settings", auth: "admin", category: "account", description: "0268: save the paid-verification switch, price and period (clamped)." },
   { method: "POST", path: "/api/admin/ratings/ban", auth: "admin", category: "security", description: "0267: ban the person behind an app rating — account (suspended, audited) and every device identifier the rating carried; the fetch route then refuses them." },
   { method: "DELETE", path: "/api/admin/ratings/ban", auth: "admin", category: "security", description: "0267: lift a rating ban (and the account suspension it made)." },
+  { method: "GET", path: "/api/admin/person", auth: "admin", category: "security", description: "0329: one member or anonymous visitor — every device, address, network, location, visit length, page time and interactions, the timeline, and ban state." },
+  { method: "POST", path: "/api/admin/person/ban", auth: "admin", category: "security", description: "0329: ban a member or anonymous visitor by every device, fingerprint and address-with-browser they used (and suspend the account); never an administrator." },
+  { method: "DELETE", path: "/api/admin/person/ban", auth: "admin", category: "security", description: "0329: lift a person ban (and the account suspension it made)." },
+  { method: "GET", path: "/api/admin/visitors", auth: "admin", category: "security", description: "0329: everyone active in the window, signed in or anonymous, with their newest address and network — Live activity's people list." },
   // Flutterwave admin controls (Parts 2, 3.3, 5)
   { method: "GET", path: "/api/pricing", auth: "session-optional", category: "payments", description: "The Pro and Business display prices (Admin → Pricing) for upgrade prompts; public, edge-cached 5 minutes. Never a charged amount." },
   { method: "GET", path: "/api/admin/flutterwave", auth: "admin", category: "payments", description: "Flutterwave settings: masks and sources of the key and hash (never the secrets), the capability gate per purpose, plan ids, the webhook URL." },

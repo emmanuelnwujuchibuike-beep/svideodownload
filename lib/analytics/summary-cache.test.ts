@@ -110,7 +110,8 @@ describe("the admin skeletons are visible against the page", () => {
 });
 
 describe("the member modal obeys the portal law", () => {
-  const modal = code("features/admin/signed-in-users.tsx");
+  // 2026-11-27: the member sheet became the person sheet (members AND anonymous visitors, with the ban)
+  const modal = code("features/admin/person-detail.tsx");
 
   it("renders through the portal, not as a bare fixed overlay", () => {
     /*
@@ -135,9 +136,11 @@ describe("the member modal obeys the portal law", () => {
     // Owner: "make the details not to take much of scrolling, just more of
     // clicking buttons to review details than scrolling."
     expect(modal).toMatch(/role="tablist"/);
-    for (const t of ["overview", "downloads", "platforms", "pages", "activity"]) {
+    for (const t of ["overview", "devices", "visits", "downloads", "pages", "activity"]) {
       expect(modal, `the ${t} tab is gone`).toContain(`"${t}"`);
     }
+    // platforms are one of the Downloads tab's breakdowns now
+    expect(modal).toContain('["Platforms", by("platform")]');
   });
 
   it("never calls a count of events a count of downloads", () => {
@@ -146,6 +149,7 @@ describe("the member modal obeys the portal law", () => {
       events as four downloads would overstate by 4x on a screen an operator
       makes decisions from — a fabricated stat with a chart behind it.
     */
-    expect(modal).toMatch(/\{r\.count\} events/);
+    expect(modal).toMatch(/\{n\} events/);
+    expect(modal).toContain("interaction event");
   });
 });

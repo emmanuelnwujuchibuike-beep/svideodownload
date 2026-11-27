@@ -83,6 +83,8 @@ export const COMPONENTS: ComponentDef[] = [
   { id: "history-panel", name: "Download history panel", category: "surface", source: "features/history/history-panel.tsx", status: "live", a11y: "Search input labelled; icon buttons carry aria-labels.", motion: "None beyond hover." },
 
   /* ── Overlays ── */
+  { id: "admin-person-detail", name: "Admin person sheet (member or anonymous) + ban", category: "overlay", source: "features/admin/person-detail.tsx", status: "live", a11y: "role=dialog, aria-modal, tablist; Escape closes; body scroll-locked; portalled.", motion: "None — instant open." },
+  { id: "admin-live-visitors", name: "Live activity — Visitors (anonymous included)", category: "surface", source: "features/admin/live-visitors.tsx", status: "live", a11y: "Each visitor is a button row; filter and window are buttons.", motion: "None." },
   { id: "guest-sign-in-prompt", name: "Guest sign-up prompt (2nd download)", category: "overlay", source: "features/downloads/guest-sign-in-prompt.tsx", status: "live", a11y: "role=dialog, aria-modal, aria-labelledby; Escape closes; body scroll-locked.", motion: "Spring in; portalled." },
   { id: "quota-gate", name: "Quota gate dialog", category: "overlay", source: "features/downloads/quota-gate.tsx", status: "live", a11y: "role=dialog, aria-modal, aria-labelledby; Escape closes; body scroll-locked.", motion: "Spring in/out; respects AnimatePresence + reduced-motion." },
   { id: "command-center", name: "Command centre (⌘K)", category: "overlay", source: "features/navigation/command-center.tsx", status: "live", a11y: "Dialog semantics; arrow-key navigation; focus trapped; labelled results.", motion: "Fade/scale in; reduced-motion aware." },

@@ -22,6 +22,8 @@ import { eventDetail, eventLabel, NOTABLE } from "./activity-format";
  */
 
 export interface ActivityActor {
+  /** The member's id — opens their person sheet from the row (2026-11-27). Optional: older cached answers lack it. */
+  id?: string;
   handle: string;
   displayName: string;
 }
@@ -377,7 +379,7 @@ export async function fetchRecentActivity(
         .in("id", userIds);
       for (const p of (profs ?? []) as { id: string; handle: string | null; display_name: string | null }[]) {
         if (!p.handle) continue;
-        actorById.set(p.id, { handle: p.handle, displayName: p.display_name || `@${p.handle}` });
+        actorById.set(p.id, { id: p.id, handle: p.handle, displayName: p.display_name || `@${p.handle}` });
       }
     }
 

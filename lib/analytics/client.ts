@@ -1,5 +1,6 @@
 "use client";
 
+import { deviceCtx, primeDeviceCtx } from "./device-context";
 import { featureOf } from "./features";
 import { postIngest, primeIdentity } from "./ingest";
 import type { AnalyticsEventInput, AnalyticsEventType, DownloadStatus } from "./types";
@@ -393,18 +394,20 @@ async function flush(unloading = false): Promise<void> {
   */
   if (!unloading) {
     try {
-      await ensureContext(batch[0]!.sessionId);
+      // the device details (0329) are worked out once per session in idle time — awaited here, after the debounce,
+      // never on a tap; on the way out whatever is cached goes
+      await Promise.all([ensureContext(batch[0]!.sessionId), primeDeviceCtx()]);
     } catch {
       /* enrichment is never allowed to block the send */
     }
   }
   const ctx = context;
+  const eventRows = batch.map((e) => toRow(e, ctx));
+  // who sent it: on the FIRST row only — track_events reads it once per batch (migration 0329)
+  const device = deviceCtx();
+  if (device && eventRows[0]) eventRows[0].device_ctx = device;
 
-  const ok = await postIngest(
-    "track_events",
-    { p_events: batch.map((e) => toRow(e, ctx)) },
-    unloading,
-  );
+  const ok = await postIngest("track_events", { p_events: eventRows }, unloading);
   if (!ok) {
     /*
       Put it back at the FRONT and try on the next flush — the same contract

@@ -3,6 +3,7 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { after } from "next/server";
 
 import { normalizeCaption } from "@/lib/social/caption";
 import { bustHomeFeedCache } from "@/lib/social/home-feed";
@@ -396,8 +397,8 @@ export async function publishDraft(db: Db, userId: string, draftId: string): Pro
     postId = result.postId;
     await db.from("post_drafts").update({ status: "published", post_id: postId }).eq("id", draftId);
     if (result.status === "published") {
-      const after = await onPostPublished(db, postId);
-      return { ...result, ...(after.storySkipped ? { storySkipped: after.storySkipped } : {}) };
+      const live = await onPostPublished(db, postId);
+      return { ...result, ...(live.storySkipped ? { storySkipped: live.storySkipped } : {}) };
     }
     return result;
   } catch (e) {
@@ -581,13 +582,47 @@ export async function onPostPublished(db: Db, postId: string): Promise<{ storySk
   // a story video is checked from the file, as /api/stories does (60 s, a codec every phone plays): the post never waits on it
   const storyVideo = wantsStory && post.media_kind === "video" ? await checkStoryVideo(post.media_url as string) : { ok: true as const };
   if (wantsStory && !storyVideo.ok) storySkipped = storyVideo.message;
+  let story: { id: string; audience: "everyone" | "close_friends" } | null = null;
   if (wantsStory && storyVideo.ok) {
-    const { error } = await db.from("stories").insert({
-      user_id: author, media_url: post.media_url, media_kind: post.media_kind === "video" ? "video" : "image", caption: (post.title as string) || null,
-      thumbnail_url: post.media_kind === "video" ? post.thumbnail_url : null, audience: fields.shareToCloseFriends ? "close_friends" : "everyone", source_post_id: postId,
-    });
+    const storyAudience = fields.shareToCloseFriends ? "close_friends" : "everyone";
+    const { data: made, error } = await db
+      .from("stories")
+      .insert({
+        user_id: author, media_url: post.media_url, media_kind: post.media_kind === "video" ? "video" : "image", caption: (post.title as string) || null,
+        thumbnail_url: post.media_kind === "video" ? post.thumbnail_url : null, audience: storyAudience, source_post_id: postId,
+      })
+      .select("id")
+      .maybeSingle();
     if (error) storySkipped = "The post is live, but the story couldn't be added.";
+    else if (made?.id) story = { id: made.id as string, audience: storyAudience };
   }
   await bustHomeFeedCache(author).catch(() => null);
+  tellFriends(author, postId, (post.title as string) || null, story);
   return storySkipped ? { storySkipped } : {};
+}
+
+/**
+ * The friends-activity push and email for a post made in Create Post (owner, 2026-11-27: "the friends activities push
+ * is not working"). The old publish path (lib/social/posts.ts) has always run `notifyNewPost`; this one — every post
+ * since the new composer (2026-11-06) — never did, so nobody heard about them. Runs when the post goes LIVE (here:
+ * now, or when its scheduled time comes), and `notifyNewPost` itself refuses anything not published and visible.
+ * "Also share to your story" tells them about the story too, as /api/stories does.
+ *
+ * after(), not a bare void: a serverless function may freeze the moment the response is sent, cutting a fan-out off
+ * half way. Outside a request (the scheduler's script path) it simply runs now. Imported lazily, like posts.ts, so the
+ * push stack is parsed only when a post is actually published.
+ */
+function tellFriends(author: string, postId: string, caption: string | null, story: { id: string; audience: "everyone" | "close_friends" } | null): void {
+  const fanOut = () =>
+    import("@/lib/social/creator-notify-emit")
+      .then(async (m) => {
+        await m.notifyNewPost(author, postId, caption);
+        if (story) await m.notifyNewStory(author, story.id, story.audience);
+      })
+      .catch(() => {});
+  try {
+    after(fanOut);
+  } catch {
+    void fanOut();
+  }
 }

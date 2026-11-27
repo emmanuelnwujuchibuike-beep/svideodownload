@@ -6,6 +6,7 @@ import { ENGAGEMENT_CATEGORIES } from "@/lib/notifications/campaigns/prefs";
 import { getEngagementPrefs, setEngagementChannel } from "@/lib/notifications/campaigns/settings";
 import { getGiftNotifyPrefs, setGiftNotifyPrefs } from "@/lib/gift/notify-prefs";
 import { getMessageRequestPrefs, setMessageRequestPrefs } from "@/lib/social/message-request";
+import { getFriendActivityPrefs, setFriendActivityPrefs } from "@/lib/social/friend-activity-prefs";
 import { getMessageEmailSetting, setMessageEmail } from "@/lib/social/message-email";
 import { trackLimiter } from "@/lib/rate-limit";
 import { DEFAULT_NOTIFICATION_SETTINGS, getNotificationSettings, setNotificationSettings } from "@/lib/social/notification-settings";
@@ -26,7 +27,7 @@ export async function GET() {
   // database without the column still answers everything else unchanged
   // 0262: email me new messages — and whether push is on a device (turning email off needs it)
   // 0322 (Phase 3): the per-category channel choices and the marketing answer, read the same way
-  const [settings, optionalEmail, messageEmail, giftNotify, messageRequest, engagement, marketingEmail] = await Promise.all([
+  const [settings, optionalEmail, messageEmail, giftNotify, messageRequest, engagement, marketingEmail, friendActivity] = await Promise.all([
     getNotificationSettings(user.id),
     getOptionalEmailSetting(user.id),
     getMessageEmailSetting(user.id),
@@ -34,8 +35,9 @@ export async function GET() {
     getMessageRequestPrefs(user.id),
     getEngagementPrefs(user.id),
     getMarketingEmailSetting(user.id),
+    getFriendActivityPrefs(user.id),
   ]);
-  return NextResponse.json({ settings, optionalEmail, messageEmail, giftNotify, messageRequest, engagement, marketingEmail }, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json({ settings, optionalEmail, messageEmail, giftNotify, messageRequest, engagement, marketingEmail, friendActivity }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 const categoryPrefSchema = z.object({
@@ -72,6 +74,9 @@ const schema = z.object({
   // 0295: the two message-request switches, each on its own
   messageRequestPush: z.boolean().optional(),
   messageRequestEmail: z.boolean().optional(),
+  // 0328: friend activity — push (on by default) and email (off by default), each on its own
+  friendActivityPush: z.boolean().optional(),
+  friendActivityEmail: z.boolean().optional(),
   // 0322 (Phase 3): one channel of one engagement category (lib/notifications/campaigns/settings.ts) — nothing else changes
   engagementChannel: z.object({ category: z.enum(ENGAGEMENT_CATEGORIES), channel: z.enum(["push", "email"]), on: z.boolean() }).optional(),
   // 0322 (Phase 3): the member's own marketing-email answer, stored with when and where (source 'settings')
@@ -110,7 +115,16 @@ export async function PATCH(request: Request) {
     const out = await setNotificationSettings(user.id, { ...defaults, categoryPrefs });
     return out.ok || out.pending ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Couldn't reset." }, { status: 500 });
   }
-  const { optionalEmail, messageEmail, giftPush, giftEmail, messageRequestPush, messageRequestEmail, engagementChannel, marketingEmail, ...rest } = parsed.data;
+  const { optionalEmail, messageEmail, giftPush, giftEmail, messageRequestPush, messageRequestEmail, friendActivityPush, friendActivityEmail, engagementChannel, marketingEmail, ...rest } = parsed.data;
+  // 0328: the session member's own friend-activity switches. A request carrying ONLY these is done here.
+  if (friendActivityPush !== undefined || friendActivityEmail !== undefined) {
+    const f = await setFriendActivityPrefs(user.id, { push: friendActivityPush, email: friendActivityEmail });
+    if (!f.ok) return NextResponse.json({ error: f.error }, { status: f.status });
+    const nothingElse =
+      Object.keys(rest).length === 0 &&
+      [optionalEmail, messageEmail, giftPush, giftEmail, messageRequestPush, messageRequestEmail, engagementChannel, marketingEmail].every((v) => v === undefined);
+    if (nothingElse) return NextResponse.json({ ok: true });
+  }
   // Phase 3: the session member's OWN choices — never an id from the request; a failure stops before anything else is written
   if (engagementChannel) {
     const r = await setEngagementChannel(user.id, engagementChannel.category, engagementChannel.channel, engagementChannel.on);

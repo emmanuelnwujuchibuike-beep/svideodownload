@@ -6,6 +6,8 @@ import { NotificationControlCenter } from "@/features/account/notification-contr
 import { NotificationSettingsEditor } from "@/features/account/notification-settings-editor";
 import { GiftNotificationSettings } from "@/features/account/gift-notification-settings";
 import { MessageRequestSettings } from "@/features/account/message-request-settings";
+import { FriendActivitySettings } from "@/features/account/friend-activity-settings";
+import { getFriendActivityPrefs } from "@/lib/social/friend-activity-prefs";
 import { OptionalEmailSetting } from "@/features/account/optional-email-setting";
 import { PushDevices } from "@/features/notifications/push-devices";
 import { MessageAlertSettings, ProductUpdateSettings } from "@/features/account/engagement-settings";
@@ -27,7 +29,7 @@ export default async function NotificationSettingsPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [notificationSettings, optionalEmail, giftNotify, messageRequest, messageEmail, engagement, marketing] = await Promise.all([
+  const [notificationSettings, optionalEmail, giftNotify, messageRequest, messageEmail, engagement, marketing, friendActivity] = await Promise.all([
     getNotificationSettings(user.id),
     getOptionalEmailSetting(user.id),
     getGiftNotifyPrefs(user.id),
@@ -35,6 +37,7 @@ export default async function NotificationSettingsPage() {
     getMessageEmailSetting(user.id),
     getEngagementPrefs(user.id),
     getMarketingEmailSetting(user.id),
+    getFriendActivityPrefs(user.id),
   ]);
   // Phase 3: the saved choices AND the global switches, so the cards can say when a global switch silences them
   const engagementInputs = {
@@ -59,6 +62,8 @@ export default async function NotificationSettingsPage() {
       <GiftNotificationSettings initial={giftNotify} />
       {/* 0295 — message requests from people you don't follow: push and email, each on its own, never the message */}
       <MessageRequestSettings initial={messageRequest} />
+      {/* 0328 — friend activity: push on by default, email off unless the member turns it on */}
+      <FriendActivitySettings initial={friendActivity} />
       {/* Feature 20 Part 5 — Delivery Rules, suggestions, profiles, backup (saves tap by tap) */}
       <NotificationControlCenter initialRules={notificationSettings.rules} />
       {/* Feature 20 Part 6 — where pushes land, and how the last one went */}

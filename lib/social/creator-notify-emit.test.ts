@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import { smartCategoryOf } from "@/lib/notifications/smart-category";
 
-import { contentNoun, eligibleViewers } from "./creator-notify-emit";
+import { contentNoun, eligibleViewers, emailOptedIn, wantsPush } from "./creator-notify-emit";
+import { DEFAULT_FRIEND_ACTIVITY_PREFS, prefsFromRow } from "./friend-activity-prefs";
 
 /*
   Premium notification brief (2026-10-12) — "Notify me when Sarah posts" must never
@@ -42,6 +43,46 @@ describe("the publish pipeline's guards, in the real file", () => {
   it("runs in after(), never as a bare fire-and-forget on the publish path", () => {
     expect(readFileSync("lib/social/posts.ts", "utf8")).toMatch(/after\(fanOut\)/);
     expect(readFileSync("app/api/stories/route.ts", "utf8")).toMatch(/after\(\(\) => notifyNewStory\(/);
+  });
+});
+
+/*
+  Owner, 2026-11-27: "the friends activities push is not working" and "I told you before that email push should be
+  default off, not the push." Two faults: posts made in Create Post never fanned out at all, and friend-activity email
+  went to everyone by default.
+*/
+describe("friend activity: push ON by default, email OFF by default (0328)", () => {
+  it("no row, or a row that never set them → push on, email off", () => {
+    expect(prefsFromRow(null)).toEqual({ push: true, email: false });
+    expect(prefsFromRow({})).toEqual({ push: true, email: false });
+    expect(DEFAULT_FRIEND_ACTIVITY_PREFS).toEqual({ push: true, email: false });
+  });
+  it("the member's own choices are kept", () => {
+    expect(prefsFromRow({ friend_activity_push: false, friend_activity_email: true })).toEqual({ push: false, email: true });
+  });
+  it("email goes ONLY to those who turned it on; push to all but those who turned it off (teeth)", () => {
+    const prefs = new Map([
+      ["on", { push: true, email: true }],
+      ["mute", { push: false, email: false }],
+    ]);
+    // "nobody" has no row at all
+    expect(emailOptedIn(prefs, ["on", "mute", "nobody"])).toEqual(["on"]);
+    expect(wantsPush(prefs, "nobody")).toBe(true);
+    expect(wantsPush(prefs, "mute")).toBe(false);
+  });
+  it("both fan-outs read the switches, and email is sent to the opted-in list only", () => {
+    const s = readFileSync("lib/social/creator-notify-emit.ts", "utf8");
+    expect(s.match(/push: daytime && wantsPush\(prefs, userId\) \?/g)).toHaveLength(2);
+    expect(s.match(/await emailActivity\(emailOptedIn\(prefs, viewers\), who,/g)).toHaveLength(2);
+    // teeth: no fan-out emails the whole viewer list any more
+    expect(s).not.toMatch(/await emailActivity\(viewers, who,/);
+  });
+  it("Create Post tells friends when a post goes live — in after(), like the old publish path", () => {
+    const c = readFileSync("lib/compose/server.ts", "utf8");
+    const live = c.slice(c.indexOf("export async function onPostPublished"));
+    expect(live).toContain("tellFriends(author, postId, (post.title as string) || null, story);");
+    expect(c).toContain("await m.notifyNewPost(author, postId, caption);");
+    expect(c).toMatch(/after\(fanOut\)/);
   });
 });
 

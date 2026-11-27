@@ -5,6 +5,7 @@ import { pushPerson } from "@/lib/push/identity";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { subscribersFor } from "./creator-notifications";
+import { DEFAULT_FRIEND_ACTIVITY_PREFS, friendActivityPrefsFor, type FriendActivityPrefs } from "./friend-activity-prefs";
 import { profilePath } from "@/lib/social/profile-url";
 
 /**
@@ -108,6 +109,16 @@ async function emailActivity(viewers: readonly string[], who: { name: string; ha
   }
 }
 
+/** Push unless the member switched friend-activity push OFF (0328 — on by default). */
+export function wantsPush(prefs: ReadonlyMap<string, FriendActivityPrefs>, userId: string): boolean {
+  return prefs.get(userId)?.push ?? DEFAULT_FRIEND_ACTIVITY_PREFS.push;
+}
+
+/** Only the members who switched friend-activity email ON (0328 — off by default). */
+export function emailOptedIn(prefs: ReadonlyMap<string, FriendActivityPrefs>, viewers: readonly string[]): string[] {
+  return viewers.filter((id) => prefs.get(id)?.email ?? DEFAULT_FRIEND_ACTIVITY_PREFS.email);
+}
+
 async function deliver(viewers: readonly string[], build: (viewerId: string) => Parameters<typeof publishNotification>[0]): Promise<number> {
   let sent = 0;
   for (let i = 0; i < viewers.length; i += BATCH) {
@@ -151,7 +162,7 @@ export async function notifyNewPost(publisherId: string, postId: string, caption
     if (!viewers.length) return;
 
     // rich identity: the creator is the title and the photo, what they shared is the text
-    const who = await pushPerson(publisherId);
+    const [who, prefs] = await Promise.all([pushPerson(publisherId), friendActivityPrefsFor(viewers)]);
     const noun = contentNoun(p);
     const preview = (caption ?? "").replace(/\s+/g, " ").trim().slice(0, 90);
     // night in Lagos: the in-app notification only — no push, no email (owner: never midnight or late night)
@@ -161,7 +172,8 @@ export async function notifyNewPost(publisherId: string, postId: string, caption
       type: "news_following",
       actorId: publisherId,
       postId,
-      push: daytime ? {
+      // the member's own friend-activity push switch (0328, ON by default) — off = in-app only
+      push: daytime && wantsPush(prefs, userId) ? {
         title: who.name,
         body: `Shared ${noun}${preview ? ` · ${preview}` : ""}`,
         // shown on a locked screen with previews off — reveals nothing
@@ -171,7 +183,8 @@ export async function notifyNewPost(publisherId: string, postId: string, caption
         tag: `new-post:${postId}`,
       } : undefined,
     }));
-    await emailActivity(viewers, who, {
+    // email only to those who turned it ON (0328: friend-activity email is OFF by default — owner, 2026-11-27)
+    await emailActivity(emailOptedIn(prefs, viewers), who, {
       subject: `${who.name} just shared ${noun}`,
       heading: `${who.name} shared ${noun}`,
       intro: preview || "Someone you have been talking to just posted on Frenz.",
@@ -213,12 +226,14 @@ export async function notifyNewStory(publisherId: string, storyId?: string | nul
     const viewers = eligibleViewers({ publisherId, subscribers, visibility: "public", follows: new Set(), excluded });
     if (!viewers.length) return;
     const daytime = lagosDaytime();
+    const prefs = await friendActivityPrefsFor(viewers);
     const storyPath = who.handle ? `${profilePath(who.handle)}` : "/friends";
     await deliver(viewers, (userId) => ({
       userId,
       type: "news_following",
       actorId: publisherId,
-      push: daytime ? {
+      // the member's own friend-activity push switch (0328, ON by default) — off = in-app only
+      push: daytime && wantsPush(prefs, userId) ? {
         title: who.name,
         body: "Added to their story",
         genericBody: "New story from someone you follow.",
@@ -228,7 +243,8 @@ export async function notifyNewStory(publisherId: string, storyId?: string | nul
         tag: `new-story:${publisherId}${storyId ? `:${storyId}` : ""}`,
       } : undefined,
     }));
-    await emailActivity(viewers, who, {
+    // email only to those who turned it ON (0328: friend-activity email is OFF by default)
+    await emailActivity(emailOptedIn(prefs, viewers), who, {
       subject: `${who.name} added to their story`,
       heading: `${who.name} added to their story`,
       intro: "Someone you have been talking to just shared a new story on Frenz.",

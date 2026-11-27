@@ -59,7 +59,7 @@ export function ContinueWatching() {
         if (cancelled) return;
         const key = mediaKey(r.url, r.formatId, r.kind);
         if (await hasMedia(key)) continue;
-        await warmMediaCache({ url: r.url, formatId: r.formatId, kind: r.kind, title: r.title });
+        await warmMediaCache({ id: r.id, url: r.url, formatId: r.formatId, kind: r.kind, title: r.title });
       }
     })();
     return () => {

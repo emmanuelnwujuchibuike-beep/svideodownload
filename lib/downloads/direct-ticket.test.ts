@@ -69,4 +69,28 @@ describe("the worker address", () => {
     expect(directWorkerBase({ DOWNLOAD_WORKER_URL: "https://w.up.railway.app\n" })).toBe("https://w.up.railway.app");
     expect(directWorkerBase({ DOWNLOAD_WORKER_URL: " https://w.up.railway.app/ " })).toBe("https://w.up.railway.app");
   });
+
+  /*
+    2026-11-27: the new Vercel project's DOWNLOAD_WORKER_URL was the bare host. The live /api/health answered
+    "Failed to parse URL from svideodownload-worker-production-00f93178.up.railway.app/api/health", and every ticket
+    URL became a relative path on our own site. A missing scheme is now https.
+  */
+  it("a bare host gets https:// — the ticket the browser follows is absolute", async () => {
+    const { directWorkerBase } = await import("@/lib/downloads/direct-ticket");
+    const host = "svideodownload-worker-production-00f93178.up.railway.app";
+    expect(directWorkerBase({ DOWNLOAD_WORKER_URL: `${host}\n` })).toBe(`https://${host}`);
+    expect(directWorkerBase({ DOWNLOAD_WORKER_URL: `${host}/` })).toBe(`https://${host}`);
+    // teeth: what the old code returned for the same value was not a URL fetch() accepts
+    expect(() => new Request(host.trim())).toThrow();
+    expect(() => new Request(`${directWorkerBase({ DOWNLOAD_WORKER_URL: host })}/api/health`)).not.toThrow();
+  });
+
+  it("an explicit scheme is kept, an empty value stays empty", async () => {
+    const { normalizeOrigin } = await import("@/lib/worker");
+    expect(normalizeOrigin("http://localhost:3001/")).toBe("http://localhost:3001");
+    expect(normalizeOrigin("https://w.example")).toBe("https://w.example");
+    expect(normalizeOrigin("")).toBe("");
+    expect(normalizeOrigin(undefined)).toBe("");
+    expect(normalizeOrigin("  \n")).toBe("");
+  });
 });

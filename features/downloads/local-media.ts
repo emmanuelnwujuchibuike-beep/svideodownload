@@ -1,6 +1,5 @@
 "use client";
 
-import { downloadUrl } from "@/lib/client-download";
 import { getSyncConditions } from "@/lib/media/network-conditions";
 import type { MediaKind } from "@/types";
 
@@ -107,13 +106,15 @@ export async function hasMedia(key: string): Promise<boolean> {
  * blocks or delays the native save, and any failure here is silent (the real
  * download already succeeded independently via the anchor).
  */
-export async function warmMediaCache(payload: { url: string; formatId: string; kind: MediaKind; title?: string }): Promise<void> {
+export async function warmMediaCache(payload: { id?: string; url: string; formatId: string; kind: MediaKind; title?: string }): Promise<void> {
   const key = mediaKey(payload.url, payload.formatId, payload.kind);
   if (await hasMedia(key)) return;
   const { saveData, effectiveType } = getSyncConditions();
   if (saveData || effectiveType === "slow-2g" || effectiveType === "2g" || effectiveType === "3g") return;
   try {
-    const res = await fetch(downloadUrl(payload));
+    // the worker, like every download — never a Vercel GET (fetch-download.ts, 2026-11-27). Loaded on demand.
+    const { fetchRecordMedia } = await import("./fetch-download");
+    const res = await fetchRecordMedia(payload);
     if (!res.ok) return;
     const blob = await res.blob();
     await saveMedia(key, blob);

@@ -8,6 +8,11 @@ export interface DownloadPayload {
   formatId: string;
   kind: MediaKind;
   title?: string;
+  /**
+   * The quota receipt id (`t=`, app/api/download/route.ts): every fetch that carries the same id spends ONE unit of
+   * the daily cap between them. History passes the record's id, so warming, preloading and playing one item cost one.
+   */
+  t?: string;
 }
 
 /** Builds the browser-navigable download URL for a payload. */
@@ -19,6 +24,7 @@ export function downloadUrl(payload: DownloadPayload): string {
   });
   // only the file name — shortened, so a long caption can never make the request refused (lib/downloads/title.ts)
   if (payload.title) params.set("title", clampTitle(payload.title));
+  if (payload.t) params.set("t", payload.t);
   return `/api/download?${params.toString()}`;
 }
 

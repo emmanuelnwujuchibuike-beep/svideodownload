@@ -134,7 +134,9 @@ describe("AI history opens in the downloads viewer", () => {
     // the address must be a real redirect to the file (download=1&redirect=1), never the JSON answer
     expect(d.slice(d.indexOf("export function aiJobRecord"))).toContain("const href = aiResultDownloadHref(job.id);");
     expect(d).toContain("aiJobId: job.id,");
-    expect(code("features/downloads/download-player.tsx")).toContain("fetch(rec.directUrl || downloadUrl(");
+    // an AI record's directUrl is fetched as-is; only a record without one goes through the download door
+    expect(code("features/downloads/download-player.tsx")).toContain("fetchRecordMedia(rec, controller.signal)");
+    expect(code("features/downloads/fetch-download.ts")).toContain("if (rec.directUrl) return fetch(rec.directUrl, { signal });");
   });
   it("teeth: an AI video is never published as a plain post from the viewer", () => {
     const p = code("features/downloads/download-player.tsx");

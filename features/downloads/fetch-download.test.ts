@@ -5,8 +5,65 @@ vi.mock("@/lib/supabase/client-lazy", () => ({
 }));
 let sessionToken: string | null = null;
 
-import { fetchDownload } from "@/features/downloads/fetch-download";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { fetchDownload, fetchRecordMedia } from "@/features/downloads/fetch-download";
 import { directDownloadBody, DOWNLOAD_ORIGIN } from "@/features/downloads/worker-direct";
+
+/*
+  2026-11-27 (owner): History's player, its preloads, the Continue Watching warm-up and Publish-as-sound fetched
+  `/api/download` from VERCEL. That broke when the new DOWNLOAD_WORKER_URL lacked https:// ("old downloads in history
+  failed to reload"), and before that it let a free visitor at the daily limit get the file from History — Vercel
+  counts a guest by a different IP than the worker does, so the limit spent on one counter was fresh on the other.
+*/
+describe("history media goes through the download door (the worker), never a Vercel GET", () => {
+  it("a record without its own file is POSTed to the worker, with the record id as the quota receipt", async () => {
+    const calls: { u: string; init?: RequestInit }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (u: string, init?: RequestInit) => {
+      calls.push({ u, init });
+      return new Response("bytes");
+    }));
+    const res = await fetchRecordMedia({ id: "rec-1", url: "https://x.com/a", formatId: "f1", kind: "video", title: "A" });
+    expect(await res.text()).toBe("bytes");
+    expect(calls.map((c) => c.u)).toEqual([`${DOWNLOAD_ORIGIN}/api/download`]);
+    expect(JSON.parse(String(calls[0]!.init?.body))).toMatchObject({ url: "https://x.com/a", formatId: "f1", kind: "video", t: "rec-1" });
+  });
+
+  it("the daily limit's 429 comes back to the caller as a 429 (the player says so) — not retried, not bypassed", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+      calls.push(u);
+      return new Response(JSON.stringify({ error: "Daily limit reached. Upgrade to Pro to continue.", code: "RATE_LIMITED" }), {
+        status: 429,
+        headers: { "content-type": "application/json", "access-control-allow-origin": "https://frenzsave.com" },
+      });
+    }));
+    const res = await fetchRecordMedia({ id: "rec-2", url: "https://x.com/b", formatId: "f", kind: "video" });
+    expect(res.status).toBe(429);
+    expect(calls).toEqual([`${DOWNLOAD_ORIGIN}/api/download`]);
+    expect(calls.some((u) => u.startsWith("/api/download"))).toBe(false);
+  });
+
+  it("a record that names its own file (AI result, wallpaper, post) is fetched from it as-is", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+      calls.push(u);
+      return new Response("bytes");
+    }));
+    await fetchRecordMedia({ id: "r", url: "x", formatId: "frenz-ai", kind: "video", directUrl: "/api/ai/jobs/j/result?download=1&redirect=1" });
+    expect(calls).toEqual(["/api/ai/jobs/j/result?download=1&redirect=1"]);
+  });
+
+  it("teeth: no history loader fetches the download route itself", () => {
+    const strip = (p: string) => readFileSync(join(process.cwd(), p), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    for (const file of ["features/downloads/download-player.tsx", "features/downloads/local-media.ts", "features/history/publish-sound-sheet.tsx"]) {
+      const src = strip(file);
+      expect(src, file).not.toMatch(/fetch\(\s*(rec\.directUrl\s*\|\|\s*)?downloadUrl\(/);
+      expect(src, file).toContain("fetchRecordMedia(");
+    }
+  });
+});
 
 /**
  * FOT brief (owner, 2026-10-06): a download's bytes come from the worker

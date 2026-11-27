@@ -1,4 +1,27 @@
+import { downloadUrl } from "@/lib/client-download";
+import type { MediaKind } from "@/types";
+
 import { accessToken, isOldWorkerRefusal, needsSiteForReward, postDirectDownload, workerDirectEnabled } from "./worker-direct";
+
+/**
+ * A history item's file, fetched to PLAY it, preload it or warm the cache — the SAME door as a download.
+ *
+ * 🔴 2026-11-27 (owner: "old downloads in history failed to reload" — and before that, a free visitor at the daily
+ * limit whose download failed could still get it by opening it from History). These callers used a plain
+ * `fetch("/api/download?…")`: a GET on VERCEL, which proxies every byte from the worker (the cost the 10-08 direct
+ * path removed) and keys a guest's daily cap on the IP Vercel sees — a different counter from the worker's, so the
+ * limit reached on one was fresh on the other. Through `fetchDownload` it is the worker, one counter, no Vercel.
+ *
+ * `t` is the record's id: the warm-up, the preload and the play of ONE item share one receipt, so they cost one
+ * unit between them, not one each.
+ */
+export function fetchRecordMedia(
+  rec: { id?: string; url: string; formatId: string; kind: MediaKind; title?: string; directUrl?: string | null },
+  signal: AbortSignal = new AbortController().signal,
+): Promise<Response> {
+  if (rec.directUrl) return fetch(rec.directUrl, { signal });
+  return fetchDownload(downloadUrl({ url: rec.url, formatId: rec.formatId, kind: rec.kind, title: rec.title, t: rec.id }), signal);
+}
 
 /**
  * The download's bytes — from the worker DIRECTLY when the server allows it.

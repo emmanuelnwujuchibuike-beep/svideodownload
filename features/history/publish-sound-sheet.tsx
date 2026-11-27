@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 
 import { getMedia, mediaKey } from "@/features/downloads/local-media";
 import { toast } from "@/features/ui/toast";
-import { downloadUrl } from "@/lib/client-download";
+import { fetchRecordMedia } from "@/features/downloads/fetch-download";
 import { computeAudioPeaks } from "@/lib/media/comment-recording";
 import { haptic } from "@/lib/motion/haptics";
 import { springs } from "@/lib/motion/springs";
@@ -66,7 +66,8 @@ export function PublishSoundSheet({ open, onClose, item }: { open: boolean; onCl
       const key = mediaKey(item.url, item.formatId, item.kind);
       let blob = await getMedia(key);
       if (!blob) {
-        const res = await fetch(downloadUrl({ url: item.url, formatId: item.formatId, kind: item.kind, title: item.title }));
+        // the worker, like every download — never a Vercel GET (fetch-download.ts, 2026-11-27)
+        const res = await fetchRecordMedia(item);
         if (!res.ok) throw new Error();
         blob = await res.blob();
       }

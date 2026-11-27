@@ -12,8 +12,22 @@ import { capToHeader, isTooLarge, MAX_BYTES_HEADER, maxDownloadBytes, tooLargeMe
  *    matching `x-worker-secret` header so only the trusted frontend can use it.
  */
 
-// trimmed: the production value ends in a newline (measured 2026-10-06)
-export const WORKER_URL = (process.env.DOWNLOAD_WORKER_URL || "").trim().replace(/\/$/, "");
+/**
+ * An env value → a usable origin: trimmed (the production value once ended in a newline, measured 2026-10-06), no
+ * trailing slash, and `https://` when no scheme was given.
+ *
+ * 🔴 2026-11-27 (owner: after the Vercel + Railway move "download doesn't work when it fails and old downloads in
+ * history fail to reload"): the new DOWNLOAD_WORKER_URL was entered as the bare host
+ * `svideodownload-worker-…up.railway.app`. `fetch()` refuses a URL with no scheme ("Failed to parse URL", read on the
+ * live /api/health), so every Vercel → worker call died — the ticket fallback, history playback, the sound mixer.
+ */
+export function normalizeOrigin(raw: string | undefined): string {
+  const v = (raw || "").trim().replace(/\/+$/, "");
+  if (!v) return "";
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? v : `https://${v.replace(/^\/+/, "")}`;
+}
+
+export const WORKER_URL = normalizeOrigin(process.env.DOWNLOAD_WORKER_URL);
 export const WORKER_SECRET = process.env.WORKER_SECRET || "";
 
 /** True on the FRONTEND role: requests should be proxied to the worker. */

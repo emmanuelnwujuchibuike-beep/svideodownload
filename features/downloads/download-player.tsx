@@ -26,7 +26,8 @@ import { requestPaidHistoryStoryAd } from "@/lib/ads-platform/history-story-even
 import { SendToChatSheet } from "@/features/downloads/send-to-chat-sheet";
 import { removeDownload, toggleFavorite } from "@/features/history/store";
 import { toast } from "@/features/ui/toast";
-import { downloadUrl, isIosDevice, saveToDevice } from "@/lib/client-download";
+import { fetchRecordMedia } from "@/features/downloads/fetch-download";
+import { isIosDevice, saveToDevice } from "@/lib/client-download";
 import { haptic } from "@/lib/motion/haptics";
 import { attributionLink } from "@/lib/referrals/share-client";
 import { springs } from "@/lib/motion/springs";
@@ -50,7 +51,7 @@ async function prefetchMedia(rec: DownloadRecord): Promise<void> {
   try {
     const key = mediaKey(rec.url, rec.formatId, rec.kind);
     if (await getMedia(key)) return; // already on device
-    const res = await fetch(rec.directUrl || downloadUrl({ url: rec.url, formatId: rec.formatId, kind: rec.kind, title: rec.title }));
+    const res = await fetchRecordMedia(rec);
     if (!res.ok) return;
     const blob = await res.blob();
     void saveMedia(key, blob);
@@ -255,7 +256,8 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
   const [url, setUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [cachePct, setCachePct] = useState<number | null>(null);
-  const [error, setError] = useState(false);
+  /** true = the file could not be loaded · "limit" = the daily download limit refused it */
+  const [error, setError] = useState<boolean | "limit">(false);
   const [publishing, setPublishing] = useState(false);
   // a published post (Explore / Discover) already has its id — Share is offered, Publish is not
   const [postId, setPostId] = useState<string | null>(rec.post?.id ?? null);
@@ -473,9 +475,16 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
 
       // Not cached yet → stream it once for in-browser playback, then store it.
       setCachePct(0);
+      let limitHit = false;
       try {
         // 2026-10-07: a record that names its own file (an AI result, a wallpaper) is fetched from it — the extractor knows nothing about those
-        const res = await fetch(rec.directUrl || downloadUrl({ url: rec.url, formatId: rec.formatId, kind: rec.kind, title: rec.title }), { signal: controller.signal });
+        // the same door as a download — the worker, one daily-cap counter, no Vercel (fetch-download.ts, 2026-11-27)
+        const res = await fetchRecordMedia(rec, controller.signal);
+        // the daily limit is a limit, not a broken source — say so (owner, 2026-11-27: the limit must hold from History)
+        if (res.status === 429) {
+          limitHit = true;
+          throw new Error();
+        }
         if (!res.ok || !res.body) throw new Error();
         const total = Number(res.headers.get("content-length")) || 0;
         const ct = res.headers.get("content-type") || "video/mp4";
@@ -497,7 +506,7 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
         play(blob);
       } catch {
         if (alive && !controller.signal.aborted) {
-          setError(true);
+          setError(limitHit ? "limit" : true);
           setLoading(false);
           setCachePct(null);
         }
@@ -1325,8 +1334,17 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
         {error ? (
           <div className="max-w-sm px-6 text-center text-white">
             <span className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white/10"><AlertCircle className="h-7 w-7" /></span>
-            <p className="text-lg font-semibold">Couldn&apos;t load this video</p>
-            <p className="mt-1 text-sm text-white/70">The source may be unavailable. Try again later.</p>
+            {error === "limit" ? (
+              <>
+                <p className="text-lg font-semibold">Daily limit reached</p>
+                <p className="mt-1 text-sm text-white/70">Upgrade to Pro to continue.</p>
+              </>
+            ) : (
+              <>
+                <p className="text-lg font-semibold">Couldn&apos;t load this video</p>
+                <p className="mt-1 text-sm text-white/70">The source may be unavailable. Try again later.</p>
+              </>
+            )}
           </div>
         ) : cachePct !== null && !url ? (
           <div className="w-full max-w-xs px-6 text-center text-white">

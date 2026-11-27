@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { downloadRequestSchema, type DownloadRequest } from "@/lib/validation";
+import { normalizeOrigin } from "@/lib/worker";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -93,8 +94,8 @@ export function directDownloadsEnabled(env: Record<string, string | undefined> =
 
 /** The worker's address as a BROWSER reaches it (may differ from the server-to-server one). */
 export function directWorkerBase(env: Record<string, string | undefined> = process.env): string {
-  // trimmed: the production DOWNLOAD_WORKER_URL value ends in a newline (measured 2026-10-06)
-  return (env.DOWNLOAD_WORKER_PUBLIC_URL || env.DOWNLOAD_WORKER_URL || "").trim().replace(/\/$/, "");
+  // trimmed + scheme added when missing — a bare host became a RELATIVE ticket URL the browser refused (2026-11-27)
+  return normalizeOrigin(env.DOWNLOAD_WORKER_PUBLIC_URL || env.DOWNLOAD_WORKER_URL);
 }
 
 /** Origins the worker answers CORS for: the site, plus any listed in DOWNLOAD_DIRECT_ORIGINS. */

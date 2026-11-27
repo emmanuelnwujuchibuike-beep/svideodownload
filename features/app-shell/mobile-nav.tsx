@@ -5,7 +5,6 @@ import type { ComponentType, ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
-import { useBottomAdBarPresent } from "@/lib/dom/bottom-ad-bar";
 import { useScrollDirection } from "@/lib/dom/use-scroll-direction";
 import { useResumeViewportRepair } from "@/lib/pwa/resume-viewport";
 import { warmAvatars } from "@/components/ui/stable-avatar";
@@ -24,7 +23,6 @@ import { playSound } from "@/lib/notifications/sound-fx";
 import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { isSlowConnection } from "@/lib/pwa/use-network-status";
 import { cn } from "@/lib/utils";
-import { watchNavBackdrop } from "@/features/app-shell/nav-backdrop";
 import { isProfilePath, profilePath } from "@/lib/social/profile-url";
 
 /**
@@ -145,8 +143,6 @@ export function MobileNav({
   useAiGlassTier();
   // iOS resumes with a stale viewport and the nav floats mid-screen (lib/pwa/resume-viewport.ts)
   useResumeViewportRepair();
-  /* Whether a real, filled ad bar is docked below — see bottom-ad-bar.ts. */
-  const bottomAdBarPresent = useBottomAdBarPresent();
   const router = useRouter();
   const { handle, ready } = useEntitlements();
   /*
@@ -304,14 +300,13 @@ export function MobileNav({
   // dock directly above it without hardcoding a height. Ported from the
   // marketing-only nav this component now replaces — see the module doc.
   const navRef = useRef<HTMLElement | null>(null);
-  // the ink follows what is behind the bar — light page: dark ink, dark page/picture/video: white ink (nav-backdrop.ts)
+  /*
+    🔴 2026-11-27 (owner): "make the bottom NAV pure white and not liquid glass, and the text colour shouldn't have to
+    change on background colour." The bar is solid white now, so its ink is fixed — the backdrop watcher that turned
+    the ink white over dark pages, pictures and video (nav-backdrop.ts) no longer runs, and nothing probes the page
+    on scroll for it any more.
+  */
   const wrapRef = useRef<HTMLDivElement>(null);
-  useEffect(() => (wrapRef.current ? watchNavBackdrop(wrapRef.current) : undefined), []);
-  useEffect(() => {
-    // a new page under the bar: probe once it has painted
-    const id = requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
-    return () => cancelAnimationFrame(id);
-  }, [pathname]);
   useEffect(() => {
     const el = navRef.current;
     const root = document.documentElement;
@@ -359,7 +354,13 @@ export function MobileNav({
     exactly where it is. Two facts that used to be derived separately are now
     one fact, read from one place.
   */
-  const hideForScroll = (bottomAdBarPresent && scrollDir === "down") || creationScreen;
+  /*
+    🔴 2026-11-27 (owner): "the bottom NAV should hide on scrolling down just like it does on as network global bottom
+    ad slot." It now steps aside on EVERY scroll down — not only when a docked ad bar is there to take its place — and
+    comes back on the first scroll up. When an ad bar IS docked, the two still trade places exactly as before (the bar
+    reads the same scroll direction).
+  */
+  const hideForScroll = scrollDir === "down" || creationScreen;
 
   /*
     The tap answers at once (owner, 2026-10-17: "the history page still doesn't have a stripe loader
@@ -500,7 +501,8 @@ export function MobileNav({
           check the other.
         */
         className={cn(
-          "liquid-glass liquid-glass-bar frenz-ui pointer-events-auto relative flex h-[var(--frenz-nav-height)] min-w-0 flex-1 items-center gap-0.5 rounded-full p-1.5",
+          // solid white, not glass (owner, 2026-11-27) — `liquid-glass-bar` keeps only the capsule shape and the press
+          "frenz-nav-solid liquid-glass-bar frenz-ui pointer-events-auto relative flex h-[var(--frenz-nav-height)] min-w-0 flex-1 items-center gap-0.5 rounded-full bg-white p-1.5 shadow-[0_8px_24px_-12px_rgb(14_14_20/0.28)] ring-1 ring-black/[0.06] dark:bg-card dark:ring-white/10",
           immersive && "liquid-glass--dark frenz-nav-glass--immersive [&_.nav-ink]:!text-white/85",
         )}
         style={{ touchAction: "pan-y", ["--i" as string]: Math.max(lensAt, 0) }}
@@ -572,7 +574,8 @@ export function MobileNav({
         aria-label="Profile"
         aria-current={profileActive ? "page" : undefined}
         className={cn(
-          "liquid-glass liquid-glass-circle pointer-events-auto relative flex h-[58px] w-[58px] shrink-0 self-center rounded-full min-[380px]:h-[66px] min-[380px]:w-[66px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2",
+          // the same solid white as the bar (owner, 2026-11-27)
+          "frenz-nav-solid liquid-glass-circle pointer-events-auto relative flex h-[58px] w-[58px] shrink-0 self-center rounded-full bg-white shadow-[0_8px_24px_-12px_rgb(14_14_20/0.28)] ring-1 ring-black/[0.06] dark:bg-card dark:ring-white/10 min-[380px]:h-[66px] min-[380px]:w-[66px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2",
           // the bar's Reels rule on this button too (owner, 2026-11-01: it "was exempt from the bottom NAV blur ban") —
           // the same dark glass with no live blur over the playing reel
           immersive && "liquid-glass--dark frenz-nav-glass--immersive",

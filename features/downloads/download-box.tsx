@@ -15,7 +15,7 @@ import { useEntitlements } from "@/features/auth/use-entitlements";
 import { useGatewayMemory } from "@/features/download-hub/use-gateway-memory";
 import { useDownloader } from "@/features/downloader/use-downloader";
 import { useScrollToResult } from "@/features/downloader/use-result-scroll";
-import { guestSignInRequired, onDownloadCompleted, startDownload } from "@/features/downloads/manager";
+import { guestSignInRequired, onDownloadPreparing, startDownload } from "@/features/downloads/manager";
 import { useHasDownloadActivity, warmFloatingProgress } from "@/features/downloads/use-download-activity";
 import { useHistory } from "@/features/history/use-history";
 import { limitForPlan, totalUsedBytes } from "@/features/history/usage";
@@ -141,10 +141,10 @@ export function DownloadBox({
     limitBytes: 0,
   });
 
-  // The after-download ad fires on a REAL completion, not the button press —
-  // the manager's completion beat is the only honest signal a transfer finished.
+  // The download-complete ad opens while the file PREPARES, before it arrives (owner, 2026-11-27: "all download complete
+  // ads should show before download start") — once per download, from the manager's own preparing beat.
   const [completeAdOpen, setCompleteAdOpen] = useState(false);
-  useEffect(() => onDownloadCompleted(() => setCompleteAdOpen(true)), []);
+  useEffect(() => onDownloadPreparing(() => setCompleteAdOpen(true)), []);
 
   const isBusy = status === "fetching";
   const hasDownloadActivity = useHasDownloadActivity();

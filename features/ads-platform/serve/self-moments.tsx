@@ -12,7 +12,7 @@ import { PAID_REWARD_EVENT, type PaidRewardRequest } from "@/lib/ads-platform/pa
 import { claimMoment, lastShownCr, mayShowAgain, nextFromPool, pageForPath, poolFor, recordShown } from "@/lib/ads-platform/serving-state";
 import { MOMENT_SLOTS } from "@/lib/ads-platform/slot-moments";
 import { providerOrder, resolveSlotProvider } from "@/lib/ads-platform/slot-registry";
-import { DOWNLOAD_COMPLETED_EVENT } from "@/lib/downloads/completion-event";
+import { DOWNLOAD_PREPARING_EVENT, type DownloadPreparingDetail } from "@/lib/downloads/completion-event";
 import { mayServeSlot } from "@/lib/monetization/ad-inventory-shape";
 import { RETURN_INTERSTITIAL_ENABLED } from "@/lib/monetization/return-interstitial";
 import { anotherModalOpen } from "@/lib/ui/modal-open";
@@ -59,6 +59,8 @@ interface Showing {
   after?: () => void;
   /** 0203: a download reward GATE — what to say, and who to tell how it ended */
   gate?: { text: string; onComplete: () => void; onDismiss: () => void; done: boolean };
+  /** 2026-11-27: the download-complete ad played while a download prepares — cut short, it stops that download */
+  prep?: { stop: DownloadPreparingDetail["stop"]; watched: boolean };
 }
 
 const REWARD_PLACEMENTS = new Set(["ai_video_save_reward", "hd_download_reward", "batch_download_reward"]);
@@ -195,10 +197,19 @@ export function SelfMoments() {
     return () => window.removeEventListener(AI_VIDEO_SAVE_EVENT, onSave);
   }, [pick, open]);
 
-  // A finished download → the completed interstitial, after delivery
+  /*
+    🔴 The "download complete" interstitial plays WHILE THE FILE PREPARES, before it arrives (owner, 2026-11-27: "make
+    the download complete ad on self ad play before download starts, not when it completes, so users don't exit before
+    watching the ad … if the ad is stopped by network or exit, the download stops also"). The manager announces the
+    preparing stage once per download; the ad covers the preparing card while the file keeps preparing and downloading
+    underneath. Watched to its skip point (or its end) it has done its job. Closed before that, or its media failing
+    mid-play, stops the download (`detail.stop`) — and its batch.
+  */
   useEffect(() => {
     let cancelWait: (() => void) | null = null;
-    const onCompleted = () => {
+    const onCompleted = (e: Event) => {
+      const detail = (e as CustomEvent<DownloadPreparingDetail>).detail;
+      if (detail && detail.attempt !== 1) return;
       const now = Date.now();
       // the AI save already had its moment, and a batch is one moment
       if (now - aiSaveAt.current < 60_000 || now - lastMomentAt.current < SAME_MOMENT_MS) return;
@@ -210,8 +221,9 @@ export function SelfMoments() {
         pages it is served as the Download page's. Pro / Business never get here (SelfAdsGate stops ad-free plans).
       */
       const onWallpapers = /^\/wallpapers(\/|$)/.test(where.current.pathname);
-      const s = pick("download_completed_interstitial", "download-complete", onWallpapers ? { page: "download" } : {});
-      if (!s) return;
+      const picked = pick("download_completed_interstitial", "download-complete", onWallpapers ? { page: "download" } : {});
+      if (!picked) return;
+      const s: Showing = detail ? { ...picked, prep: { stop: detail.stop, watched: false } } : picked;
       lastMomentAt.current = now;
       if (!isPlayerOpen()) {
         open(s);
@@ -234,9 +246,9 @@ export function SelfMoments() {
         window.removeEventListener(SAVED_TO_DEVICE_EVENT, done);
       };
     };
-    window.addEventListener(DOWNLOAD_COMPLETED_EVENT, onCompleted);
+    window.addEventListener(DOWNLOAD_PREPARING_EVENT, onCompleted);
     return () => {
-      window.removeEventListener(DOWNLOAD_COMPLETED_EVENT, onCompleted);
+      window.removeEventListener(DOWNLOAD_PREPARING_EVENT, onCompleted);
       cancelWait?.();
     };
   }, [pick, open]);
@@ -273,6 +285,23 @@ export function SelfMoments() {
       g.done = true;
       g.onDismiss();
     }
+    // the preparing-stage ad left before it was watched → its download stops (2026-11-27)
+    const p = showingRef.current?.prep;
+    if (p && !p.watched) {
+      p.watched = true;
+      p.stop("ad_exited");
+    }
+    showingRef.current?.after?.();
+    setShowing(null);
+  }, []);
+  /** its media failed mid-play — the network took it away → the download stops, and the ad closes */
+  const interrupted = useCallback(() => {
+    const p = showingRef.current?.prep;
+    if (p && !p.watched) {
+      p.watched = true;
+      p.stop("ad_interrupted");
+    }
+    busy.current = false;
     showingRef.current?.after?.();
     setShowing(null);
   }, []);
@@ -298,6 +327,15 @@ export function SelfMoments() {
       }
       slot={showing.slot}
       swipeNext={showing.placement === HISTORY_STORY}
+      // the preparing-stage ad: reaching its skip point is watching it; losing its media mid-play stops the download
+      onWatched={
+        showing.prep
+          ? () => {
+              if (showing.prep) showing.prep.watched = true;
+            }
+          : undefined
+      }
+      onInterrupted={showing.prep ? interrupted : undefined}
       onClose={close}
     />
   );

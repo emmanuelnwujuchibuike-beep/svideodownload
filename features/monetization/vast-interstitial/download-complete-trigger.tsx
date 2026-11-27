@@ -3,53 +3,35 @@
 import { useEffect } from "react";
 
 import { momentClaimed } from "@/lib/ads-platform/moment-events";
-import { DOWNLOAD_COMPLETED_EVENT } from "@/lib/downloads/completion-event";
+import { DOWNLOAD_PREPARING_EVENT, type DownloadPreparingDetail } from "@/lib/downloads/completion-event";
 
 /**
- * The skippable video ad that plays once a download has actually FINISHED.
+ * The skippable "download complete" video ad — now played WHILE THE FILE PREPARES, before it arrives.
  *
- * Owner, 2026-08-30: "download completed in the landing pages and download,
- * history and all pages should trigger a 5 to 15 sec skipable video ad."
+ * Owner, 2026-08-30: "download completed … should trigger a 5 to 15 sec skipable video ad."
+ * Owner, 2026-11-27: "make the download complete ad play before download starts, not when it completes, so users don't
+ * exit before watching the ad. All download complete ads should show before download start. It should show during the
+ * preparing stage … the download should still prepare and download while the ad is playing; if the ad is stopped by
+ * network or exit, the download stops also."
  *
- * ── Why a completion event and not a call site ────────────────────────────────
+ * ── The moment ────────────────────────────────────────────────────────────────
+ * The download manager announces a download entering its preparing stage (`DOWNLOAD_PREPARING_EVENT`, once per download,
+ * attempt 1). Every download path funnels through it — the downloader, History, wallpapers, posts, the batch panel — so
+ * arming this once covers all of them. The full-screen ad covers the preparing card; the file keeps preparing and
+ * downloading underneath. Pro / Business never get it (the shared ad gates).
  *
- * A download can be started from the downloader, the history tiles, the media
- * gallery, a wallpaper, a public post page and the multi-link batch panel. Six
- * call sites, each of which would have to remember to fire this — and the
- * seventh, added later, would not. Every one of those paths funnels through the
- * download manager's completion path, which dispatches
- * `DOWNLOAD_COMPLETED_EVENT`, so arming this once covers all of them and cannot
- * drift.
+ * ── If the ad is cut short ────────────────────────────────────────────────────
+ * An ad that STARTED and then lost its stream (`endedBy: "interrupted"`) stops the download (`detail.stop`) — the
+ * download was the ad's bargain. An ad that never loads (no fill, blocked, too slow to start) costs nothing: the download
+ * simply goes ahead, as it always has (a missing ad is never the visitor's fault).
  *
  * ── It costs a cold page load nothing ─────────────────────────────────────────
- *
- * Mounted from `DeferredShell` (the ROOT layout — the "all pages" half of the
- * ask), so what it imports matters more than what it does. It imports one
- * string. The manager is NOT imported here: see
- * `lib/downloads/completion-event.ts` for why that distinction is the whole
- * reason the event exists. The config fetch, the VAST request and the player
- * all stay behind a dynamic `import()`, so nothing about the ad is parsed until
- * a download has genuinely completed.
- *
- * ── A batch finishes N times and must show ONE ad ─────────────────────────────
- *
- * The event fires once PER FILE, so a twelve-photo TikTok slideshow fires twelve
- * times within a few seconds. Two existing guards handle that and neither is
- * re-implemented here: `requestVastInterstitial` refuses while one is already in
- * flight (`phase !== "idle"` → "busy"), and the cooldown refuses for
- * `cooldownMs` afterwards. The batch's own completion ad
- * (`batchCompleteSeconds`) is a separate, longer-standing placement, untouched.
+ * Mounted from `DeferredShell`, it imports one string. The config, the VAST request and the player stay behind a dynamic
+ * `import()` until a download genuinely starts preparing. A batch announces N times; one ad still plays (the request's
+ * busy phase and cooldown).
  */
 export function VastDownloadCompleteTrigger() {
-  /*
-    Warm the modules and the config while the browser is idle, so a completed
-    download pays for the VAST request and the media file and nothing else. See
-    `warmVastInterstitial`.
-
-    `requestIdleCallback` where it exists, a late timeout where it does not —
-    this must never compete with the page load it is mounted into, and Safari
-    still has no idle callback.
-  */
+  // warm the modules and the config while the browser is idle (Safari has no idle callback: a late timeout instead)
   useEffect(() => {
     let cancelled = false;
     const warm = () => {
@@ -71,22 +53,25 @@ export function VastDownloadCompleteTrigger() {
   }, []);
 
   useEffect(() => {
-    const onCompleted = () => {
+    const onPreparing = (e: Event) => {
+      const detail = (e as CustomEvent<DownloadPreparingDetail>).detail;
+      // one ad per download — a resume or an automatic retry never earns a second
+      if (detail && detail.attempt !== 1) return;
       void import("./request")
-        // A paid campaign that took this finished download (Ad Platform Part 5)
-        // is its one ad — checked after the import, so the paid listener has
-        // always run by then whatever the listener order.
-        .then((m) => (momentClaimed("download-complete") ? undefined : m.requestVastInterstitial("download-complete")))
+        // A paid campaign that took this moment (SelfMoments) is its one ad — checked after the import, so the paid
+        // listener has always run by then whatever the listener order.
+        .then(async (m) => {
+          if (momentClaimed("download-complete")) return;
+          const r = await m.requestVastInterstitial("download-complete");
+          // the network took a playing ad away → the download it was paying for stops too
+          if (r.endedBy === "interrupted") detail?.stop("ad_interrupted");
+        })
         .catch(() => {
-          /*
-            An ad that cannot load its own module is not the visitor's problem —
-            and this fires AFTER the file is saved, so there is nothing left for
-            a failure here to break.
-          */
+          /* an ad that cannot load its own module is not the visitor's problem — the download carries on */
         });
     };
-    window.addEventListener(DOWNLOAD_COMPLETED_EVENT, onCompleted);
-    return () => window.removeEventListener(DOWNLOAD_COMPLETED_EVENT, onCompleted);
+    window.addEventListener(DOWNLOAD_PREPARING_EVENT, onPreparing);
+    return () => window.removeEventListener(DOWNLOAD_PREPARING_EVENT, onPreparing);
   }, []);
 
   return null;

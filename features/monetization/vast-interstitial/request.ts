@@ -310,6 +310,11 @@ export interface InterstitialResult {
     | "blocked"
     | "timeout"
     | "error";
+  /**
+   * How a SHOWN ad ended (2026-11-27). `interrupted` = it started and the network took it away; the download-complete
+   * ad, now played while the file prepares, stops the download on it.
+   */
+  endedBy?: "completed" | "skipped" | "error" | "interrupted";
 }
 
 /**
@@ -951,7 +956,8 @@ export async function requestVastInterstitial(
     phase = "idle";
     // A completion that arrived while this was on screen now gets its turn.
     drainPendingCompletion();
-    return { shown: outcome === "completed" || outcome === "skipped", reason: "shown" };
+    // an interrupted ad was still SEEN (its impression counted) — the caller learns how it ended from `endedBy`
+    return { shown: outcome === "completed" || outcome === "skipped" || outcome === "interrupted", reason: "shown", endedBy: outcome };
   } catch (err) {
     clearTimeout(budget);
     phase = "idle";

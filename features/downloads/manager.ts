@@ -12,7 +12,7 @@ import { getMedia, mediaKey, saveMedia } from "@/features/downloads/local-media"
 import { toast } from "@/features/ui/toast";
 import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { isIosDevice, saveBlob, saveFilesToDevice, saveToDevice } from "@/lib/client-download";
-import { DOWNLOAD_COMPLETED_EVENT, DOWNLOAD_PREPARING_EVENT } from "@/lib/downloads/completion-event";
+import { DOWNLOAD_COMPLETED_EVENT, DOWNLOAD_PREPARING_EVENT, type DownloadPreparingDetail } from "@/lib/downloads/completion-event";
 import { DOWNLOAD_502_MESSAGE, DOWNLOAD_FAILED_MESSAGE, downloadFailureMessage } from "@/lib/downloads/failure-copy";
 import { clampTitle } from "@/lib/downloads/title";
 import { beginCriticalActivity } from "@/lib/pwa/activity-lock";
@@ -264,6 +264,39 @@ export function onDownloadCompleted(cb: (info: DownloadCompletion) => void): () 
   completionListeners.add(cb);
   return () => completionListeners.delete(cb);
 }
+
+/* the downloads whose preparing stage has been announced — one ad per download, never one per attempt (2026-11-27) */
+const preparingAnnounced = new Set<string>();
+const preparingListeners = new Set<(info: DownloadPreparingDetail) => void>();
+
+/**
+ * Subscribe to a download ENTERING its preparing stage — once per download (2026-11-27: the download-complete ad plays
+ * here now, before the file). `info.stop()` ends the download because its ad was cut short.
+ */
+export function onDownloadPreparing(cb: (info: DownloadPreparingDetail) => void): () => void {
+  preparingListeners.add(cb);
+  return () => preparingListeners.delete(cb);
+}
+
+/**
+ * Its ad was stopped — the network dropped it, or the visitor left it — so the download stops too (owner, 2026-11-27).
+ * The whole batch it belongs to, since a batch is one download with one ad. Only what is still in flight: a file that
+ * has already landed is theirs. Said once, plainly, with the way back (History keeps the link as cancelled).
+ */
+export function stopDownloadForAd(id: string, reason: "ad_interrupted" | "ad_exited"): void {
+  const task = tasks.find((t) => t.id === id);
+  if (!task) return;
+  const inFlight = (t: DownloadTask) => t.status === "queued" || t.status === "preparing" || t.status === "downloading" || t.status === "paused";
+  const targets = tasks.filter((t) => (t.id === id || (task.batchId && t.batchId === task.batchId)) && inFlight(t));
+  if (!targets.length) return;
+  for (const t of targets) cancelDownload(t.id);
+  toast(
+    reason === "ad_interrupted"
+      ? "Download stopped — the ad couldn't finish playing. Check your connection and try again."
+      : "Download stopped — the ad was closed before it finished. Download again to get your file.",
+    "error",
+  );
+}
 // Finished files kept briefly so the completion card's "Save to device" button
 // (iOS — the share sheet requires a user gesture) can hand them over.
 //
@@ -507,10 +540,35 @@ async function run(id: string) {
     slowPrepare: false,
     attempts: task.attempts ?? 1,
   });
+  /*
+    🔴 THE DOWNLOAD-COMPLETE AD PLAYS NOW, BEFORE THE FILE (owner, 2026-11-27: "make the download complete ad play before
+    download starts, not when it completes, so users don't exit before watching the ad … it should show during
+    preparing … the download should still prepare and download while the ad is playing; if the ad is stopped by
+    network or exit, the download stops also"). Announced ONCE per download — a resume or an automatic retry is the same
+    download and never earns a second ad. The ad layers (SelfMoments, the VAST trigger, the completion panel) take the
+    moment from here; `stop` is how an ad that was cut short ends the download it was paying for.
+  */
+  const firstPrepare = !preparingAnnounced.has(id);
+  preparingAnnounced.add(id);
+  const detail: DownloadPreparingDetail = {
+    id,
+    batchId: task.batchId ?? null,
+    attempt: firstPrepare ? 1 : 2,
+    stop: (reason) => stopDownloadForAd(id, reason),
+  };
   try {
-    window.dispatchEvent(new Event(DOWNLOAD_PREPARING_EVENT));
+    window.dispatchEvent(new CustomEvent<DownloadPreparingDetail>(DOWNLOAD_PREPARING_EVENT, { detail }));
   } catch {
     /* a listener must never fail the download */
+  }
+  if (firstPrepare) {
+    for (const cb of preparingListeners) {
+      try {
+        cb(detail);
+      } catch {
+        /* a listener must never fail the download */
+      }
+    }
   }
 
   /*

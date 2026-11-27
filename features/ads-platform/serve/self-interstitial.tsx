@@ -16,6 +16,8 @@ import { trackAdEvent, type AdView } from "../ad-events-client";
 
 /** How far a finger must travel for a swipe to move on (the History viewer's ad). */
 const SWIPE_PX = 50;
+/** buffering this long while meant to be playing = the network took the ad away (as the network player's STALL_ABORT_SECONDS) */
+const STALL_ABORT_MS = 12_000;
 
 // loaded only when a full-screen ad opens — a page that never shows one never fetches it
 const FullscreenAd = dynamic(() => import("./fullscreen-video-ad").then((m) => m.FullscreenAd), { ssr: false });
@@ -51,8 +53,14 @@ export function SelfInterstitial({
   onRewardComplete,
   slot,
   swipeNext = false,
+  onWatched,
+  onInterrupted,
   onClose,
 }: {
+  /** 2026-11-27: the ad reached its skip point (or its end) — it has been watched */
+  onWatched?: () => void;
+  /** 2026-11-27: its media failed or stalled mid-play — the network took it away */
+  onInterrupted?: () => void;
   /**
    * The History viewer's ad (owner, 2026-10-15: "users should be able to next it by swiping
    * or tapping at the left or right but during the count down nothing swipe or next should
@@ -103,11 +111,78 @@ export function SelfInterstitial({
       alive = false;
     };
   }, [reward]);
+  /*
+    🔴 A PAUSED AD STOPS ITS TIMER (owner, 2026-11-27: "if a video ad is paused the timer should stop counting, so users
+    don't pause the ad all through the timer"). `held` is true while the ad's video is paused (the ad's own pause
+    control, or the browser pausing it) or while the app is in the background; the countdown does not tick while held.
+    Media events do not bubble, so they are caught on the way down (capture) at the dialog — whatever renders the video.
+  */
+  const [held, setHeld] = useState(false);
+  const onInterruptedRef = useRef(onInterrupted);
+  onInterruptedRef.current = onInterrupted;
   useEffect(() => {
-    if (left <= 0) return;
+    const root = dialog.current;
+    if (!root) return;
+    // buffering for STALL_ABORT_MS while meant to be playing = the stream is gone (same rule as the network player).
+    // Event-driven — armed on `waiting`, cleared on `playing` — never a polling interval (the ad platform's rule).
+    let stall: number | undefined;
+    const clearStall = () => {
+      window.clearTimeout(stall);
+      stall = undefined;
+    };
+    const isVideo = (t: EventTarget | null): t is HTMLVideoElement => t instanceof HTMLVideoElement;
+    const onPause = (e: Event) => {
+      if (isVideo(e.target) && !e.target.ended) {
+        clearStall();
+        setHeld(true);
+      }
+    };
+    const onPlaying = (e: Event) => {
+      if (!isVideo(e.target)) return;
+      clearStall();
+      setHeld(document.visibilityState === "hidden");
+    };
+    const onWaiting = (e: Event) => {
+      if (!isVideo(e.target) || stall !== undefined || document.visibilityState === "hidden") return;
+      stall = window.setTimeout(() => onInterruptedRef.current?.(), STALL_ABORT_MS);
+    };
+    // a video or image that cannot load — the network took the ad away
+    const onError = (e: Event) => {
+      // an image only counts when it IS the ad — a video ad's poster failing is not the ad failing
+      if (isVideo(e.target) || (e.target instanceof HTMLImageElement && !root.querySelector("video"))) onInterruptedRef.current?.();
+    };
+    const onVis = () => {
+      // the background is not the network failing: the stall watch waits, the timer holds
+      if (document.visibilityState === "hidden") clearStall();
+      setHeld(document.visibilityState === "hidden" || !!root.querySelector("video")?.paused);
+    };
+    root.addEventListener("pause", onPause, true);
+    root.addEventListener("playing", onPlaying, true);
+    root.addEventListener("waiting", onWaiting, true);
+    root.addEventListener("error", onError, true);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      root.removeEventListener("pause", onPause, true);
+      root.removeEventListener("playing", onPlaying, true);
+      root.removeEventListener("waiting", onWaiting, true);
+      root.removeEventListener("error", onError, true);
+      document.removeEventListener("visibilitychange", onVis);
+      clearStall();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (left <= 0 || held) return;
     const t = window.setTimeout(() => setLeft((n) => n - 1), 1000);
     return () => window.clearTimeout(t);
-  }, [left]);
+  }, [left, held]);
+  // reaching the skip point is watching it (2026-11-27 — the preparing-stage ad's download is then safe)
+  const watchedSent = useRef(false);
+  useEffect(() => {
+    if (left > 0 || watchedSent.current || reward) return;
+    watchedSent.current = true;
+    onWatched?.();
+  }, [left, reward, onWatched]);
   useEffect(() => {
     if (canSkip) closeBtn.current?.focus();
   }, [canSkip]);
@@ -157,6 +232,11 @@ export function SelfInterstitial({
   const handleEnded = () => {
     if (reward && view.current) trackAdEvent(view.current, "reward_video_complete");
     if (reward) onRewardComplete?.();
+    // played to the end — watched, whatever the countdown said
+    if (!watchedSent.current) {
+      watchedSent.current = true;
+      onWatched?.();
+    }
     setEnded(true);
   };
 

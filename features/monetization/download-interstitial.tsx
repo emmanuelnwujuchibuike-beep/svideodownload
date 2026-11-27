@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useEntitlements } from "@/features/auth/use-entitlements";
-import { getCompletedCount, onDownloadCompleted } from "@/features/downloads/manager";
+import { onDownloadPreparing } from "@/features/downloads/manager";
 import { getWatchCount, isPlayerOpen, onVideoWatched } from "@/features/downloads/player-store";
 
 import { FullscreenInterstitial } from "./fullscreen-interstitial";
@@ -131,9 +131,13 @@ export function DownloadInterstitial({
     }
 
     if (triggers.includes("download")) {
-      offs.push(onDownloadCompleted(() => {
+      // every EVERY-th download, as it PREPARES — before the file (owner, 2026-11-27: "all download complete ads should
+      // show before download start"); counted per download, never per attempt
+      let prepared = 0;
+      offs.push(onDownloadPreparing(() => {
+        prepared++;
         if (isPlayerOpen()) return; // never interrupt a clip mid-watch
-        if (getCompletedCount() % EVERY === 0) show();
+        if (prepared % EVERY === 0) show();
       }));
     }
 

@@ -55,7 +55,8 @@ describe("the Skip / X actually closes it", () => {
 describe("owner, 2026-10-15: shown while PREPARING, never at completion, and not intrusive", () => {
   const t = () => src("features/rewards/referral-banner-trigger.tsx");
   it("opens on the preparing event; a download that finishes first drops it", () => {
-    expect(src("features/downloads/manager.ts")).toContain("window.dispatchEvent(new Event(DOWNLOAD_PREPARING_EVENT));");
+    // 2026-11-27: the event now carries the download (the download-complete ad plays here and can stop it)
+    expect(src("features/downloads/manager.ts")).toContain("window.dispatchEvent(new CustomEvent<DownloadPreparingDetail>(DOWNLOAD_PREPARING_EVENT, { detail }));");
     expect(t()).toContain("window.addEventListener(DOWNLOAD_PREPARING_EVENT, onPreparing);");
     // teeth: the completion event must only CANCEL a pending show, never open it
     const completed = t().slice(t().indexOf("const onCompleted = () => {"), t().indexOf("window.addEventListener(DOWNLOAD_PREPARING_EVENT"));

@@ -34,7 +34,16 @@ import {
  * the listeners and the body lock cannot survive any of them.
  */
 
-export type Outcome = "completed" | "skipped" | "error";
+/**
+ * `interrupted` (2026-11-27): the ad STARTED and then the network took it away — out of renditions mid-play, or no
+ * playback progress for `STALL_ABORT_SECONDS` while it was meant to be playing. The impression was real, so callers that
+ * only care whether it was seen treat it like `completed`; the download-complete ad (now played while the file
+ * prepares) stops the download on it — owner: "if the ad is stopped by network … the download stops also".
+ */
+export type Outcome = "completed" | "skipped" | "error" | "interrupted";
+
+/** A playing ad that makes no progress for this long (not paused, page visible) was stopped by the network. */
+export const STALL_ABORT_SECONDS = 12;
 
 /** Fire a tracking pixel. Image, not fetch: no CORS, no preflight, non-blocking. */
 function pixel(urls: string[] | undefined) {
@@ -172,6 +181,29 @@ export function showInterstitial({
     let settled = false;
     let started = false;
     let countdownTimer: ReturnType<typeof setInterval> | null = null;
+    /*
+      🔴 A PAUSED AD STOPS ITS TIMER (owner, 2026-11-27: "if a video ad is paused the timer should stop counting, so
+      users don't pause the ad all through the timer"). The wall-clock half of the skip countdown (its stall safety
+      net) only counts time the ad was meant to be PLAYING: a pause, or the app sent to the background, is subtracted.
+    */
+    let pausedMs = 0;
+    let pausedSince: number | null = null;
+    const holdStart = () => {
+      if (pausedSince === null) pausedSince = Date.now();
+    };
+    const holdEnd = () => {
+      if (pausedSince !== null) {
+        pausedMs += Date.now() - pausedSince;
+        pausedSince = null;
+      }
+    };
+    const heldMs = () => pausedMs + (pausedSince !== null ? Date.now() - pausedSince : 0);
+    // stall watch: the last moment playback moved forward
+    let lastProgressAt = 0;
+    let lastPosition = 0;
+    // declared here, assigned below, so `finish()` can always clean them up — whenever it runs
+    let stallTimer: ReturnType<typeof setInterval> | null = null;
+    let onVisibility: () => void = () => {};
 
     // ── Stage ────────────────────────────────────────────────────────────────
     const root = document.createElement("div");
@@ -353,6 +385,8 @@ export function showInterstitial({
       if (settled) return;
       settled = true;
       if (countdownTimer) clearInterval(countdownTimer);
+      if (stallTimer) clearInterval(stallTimer);
+      document.removeEventListener("visibilitychange", onVisibility);
       releaseSession();
       try {
         video.pause();
@@ -446,6 +480,52 @@ export function showInterstitial({
       pixel(creative.tracking.playerExpand);
     };
 
+    /*
+      The pause / background bookkeeping (2026-11-27). A pause the visitor made, or the browser made because the app
+      went to the background, holds the timer; playing again releases it. Leaving the app pauses the ad outright, so it
+      cannot keep "playing" unseen; coming back resumes it.
+    */
+    video.addEventListener("pause", () => {
+      if (started && !video.ended) holdStart();
+    });
+    video.addEventListener("playing", () => {
+      holdEnd();
+      lastProgressAt = Date.now();
+    });
+    onVisibility = () => {
+      if (!started || settled) return;
+      if (document.visibilityState === "hidden") {
+        holdStart();
+        try {
+          video.pause();
+        } catch {
+          /* already paused */
+        }
+      } else {
+        holdEnd();
+        lastProgressAt = Date.now();
+        void video.play().catch(() => {});
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    /*
+      The network stopping the ad (2026-11-27). Meant to be playing — started, not paused, the page visible — and the
+      position has not moved for STALL_ABORT_SECONDS: the stream is gone. `interrupted`, so the download it was paying
+      for stops too (the caller decides; most ads just close).
+    */
+    stallTimer = setInterval(() => {
+      if (!started || settled || pausedSince !== null || document.visibilityState === "hidden") return;
+      if (video.currentTime > lastPosition + 0.05) {
+        lastPosition = video.currentTime;
+        lastProgressAt = Date.now();
+        return;
+      }
+      if (lastProgressAt && Date.now() - lastProgressAt > STALL_ABORT_SECONDS * 1000) {
+        track("vast_error", { reason: "stalled", at: Math.round(video.currentTime) });
+        finish("interrupted");
+      }
+    }, 1000);
+
     video.addEventListener("playing", () => {
       if (started) return;
       started = true;
@@ -485,7 +565,8 @@ export function showInterstitial({
           remaining = skipRemainingSeconds({
             skipAtSeconds: skipAt,
             playedSeconds: video.currentTime,
-            elapsedSeconds: (Date.now() - startedAtMs) / 1000,
+            // paused / backgrounded time never counts (2026-11-27)
+            elapsedSeconds: (Date.now() - startedAtMs - heldMs()) / 1000,
           });
           paintSkip();
           if (remaining === 0 && countdownTimer) {
@@ -621,7 +702,8 @@ export function showInterstitial({
         view, not a no-fill, and `finish` is told which. Closing is right either
         way: there is nothing left to show.
       */
-      finish(started ? "completed" : "error");
+      // a truncated view after a real start: the network took it away (2026-11-27 — the caller decides what that costs)
+      finish(started ? "interrupted" : "error");
     });
 
     if (creative.clickThrough) {

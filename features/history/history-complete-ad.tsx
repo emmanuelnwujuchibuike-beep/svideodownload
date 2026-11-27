@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 
-import { onDownloadCompleted } from "@/features/downloads/manager";
+import { onDownloadPreparing } from "@/features/downloads/manager";
 
 /*
   Split, because it renders nothing until a transfer completes — most visits to
@@ -33,6 +33,7 @@ const DownloadCompleteAd = dynamic(
  */
 export function HistoryCompleteAd() {
   const [open, setOpen] = useState(false);
-  useEffect(() => onDownloadCompleted(() => setOpen(true)), []);
+  // while the file PREPARES, before it arrives (owner, 2026-11-27: "all download complete ads should show before download start")
+  useEffect(() => onDownloadPreparing(() => setOpen(true)), []);
   return <DownloadCompleteAd open={open} onClose={() => setOpen(false)} />;
 }

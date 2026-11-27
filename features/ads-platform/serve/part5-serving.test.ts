@@ -271,7 +271,10 @@ describe("one ad per moment — paid first, the network stands down", () => {
   });
 
   it("every network unit for the same moment checks the claim", () => {
-    expect(src("features/monetization/vast-interstitial/download-complete-trigger.tsx")).toContain('momentClaimed("download-complete") ? undefined : m.requestVastInterstitial("download-complete")');
+    // 2026-11-27: the moment is now the PREPARING stage; the claim is still checked before the network asks
+    const trig = src("features/monetization/vast-interstitial/download-complete-trigger.tsx");
+    expect(trig).toContain('if (momentClaimed("download-complete")) return;');
+    expect(trig.indexOf('if (momentClaimed("download-complete")) return;')).toBeLessThan(trig.indexOf('m.requestVastInterstitial("download-complete")'));
     expect(src("features/monetization/download-complete-ad.tsx")).toContain('if (open && momentClaimed("download-complete")) close();');
     const idle = src("features/monetization/idle-interstitial.tsx");
     expect(idle).toContain('if (momentClaimed("return")) return false;');
@@ -284,13 +287,39 @@ describe("one ad per moment — paid first, the network stands down", () => {
   });
 });
 
-describe("DOWNLOAD_COMPLETED — only after a real completion, never over the save", () => {
-  it("listens to the manager's completion event and waits while the viewer holds the file", () => {
+/*
+  Owner, 2026-11-27: "make the download complete ad on self ad play before download starts, not when it completes, so
+  users don't exit before watching the ad … during preparing … if the ad is stopped by network or exit, the download
+  stops also." The moment moved from the completion to the preparing stage.
+*/
+describe("DOWNLOAD_COMPLETED interstitial — plays while the file PREPARES, and its download depends on it", () => {
+  it("listens to the manager's preparing event, once per download, never over a viewer holding a file", () => {
     const m = code("features/ads-platform/serve/self-moments.tsx");
-    expect(m).toContain("window.addEventListener(DOWNLOAD_COMPLETED_EVENT, onCompleted);");
+    expect(m).toContain("window.addEventListener(DOWNLOAD_PREPARING_EVENT, onCompleted);");
+    expect(m).toContain("if (detail && detail.attempt !== 1) return;");
+    expect(m).not.toContain("DOWNLOAD_COMPLETED_EVENT");
     expect(m).toContain("if (!isPlayerOpen()) {");
     expect(m).toContain("window.addEventListener(SAVED_TO_DEVICE_EVENT, done);");
     expect(m).toContain("now - lastMomentAt.current < SAME_MOMENT_MS"); // a batch is one moment
+  });
+  it("closed before it was watched, or its media failing, stops the download; watched, it is safe", () => {
+    const m = code("features/ads-platform/serve/self-moments.tsx");
+    expect(m).toContain('p.stop("ad_exited");');
+    expect(m).toContain('p.stop("ad_interrupted");');
+    const i = code("features/ads-platform/serve/self-interstitial.tsx");
+    expect(i).toContain("if (left <= 0 || held) return;"); // a paused / backgrounded ad does not count down
+    expect(i).toContain("onWatched?.();");
+    // the network player: paused time never counts, and a stall mid-play is `interrupted`
+    const o = code("features/monetization/vast-interstitial/overlay.ts");
+    expect(o).toContain("elapsedSeconds: (Date.now() - startedAtMs - heldMs()) / 1000,");
+    expect(o).toContain('finish("interrupted");');
+    expect(code("features/monetization/vast-interstitial/download-complete-trigger.tsx")).toContain('if (r.endedBy === "interrupted") detail?.stop("ad_interrupted");');
+  });
+  it("teeth: the panels and the every-N interstitial open while preparing, not on completion", () => {
+    expect(code("features/downloads/download-box.tsx")).toContain("useEffect(() => onDownloadPreparing(() => setCompleteAdOpen(true)), []);");
+    expect(code("features/history/history-complete-ad.tsx")).toContain("useEffect(() => onDownloadPreparing(() => setOpen(true)), []);");
+    expect(code("features/downloader/downloader.tsx")).toContain('if (task.status === "preparing" && !announced.current.has(task.id)) {');
+    expect(code("features/monetization/download-interstitial.tsx")).toContain("offs.push(onDownloadPreparing(() => {");
   });
 });
 

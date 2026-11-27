@@ -28,3 +28,19 @@ export const DOWNLOAD_COMPLETED_EVENT = "frenz:download:completed";
  * dependency-free-constant reason as above.
  */
 export const DOWNLOAD_PREPARING_EVENT = "frenz:download:preparing";
+
+/**
+ * What the preparing event carries (2026-11-27). The download-complete ad now plays HERE, before the file arrives
+ * (owner: "make the download complete ad play before download starts, not when it completes, so users don't exit
+ * before watching the ad … the download should still prepare and download while the ad is playing; if the ad is
+ * stopped by network or exit, the download stops also").
+ *
+ *   attempt  1 on the first try — an automatic retry is the same download and gets no second ad
+ *   stop()   ends this download (and its batch) because its ad was cut short; a no-op once the file has landed
+ */
+export interface DownloadPreparingDetail {
+  id: string;
+  batchId: string | null;
+  attempt: number;
+  stop: (reason: "ad_interrupted" | "ad_exited") => void;
+}

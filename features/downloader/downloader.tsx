@@ -189,8 +189,10 @@ export function Downloader({
   useEffect(() => {
     for (const task of tasks) {
       // Keyed per task id so a second download in the same session shows again,
-      // while re-renders of the same finished task do not.
-      if (task.status === "completed" && !announced.current.has(task.id)) {
+      // while re-renders of the same task do not.
+      // 🔴 2026-11-27 (owner: "all download complete ads should show before download start … during preparing"): the
+      // panel opens as the file PREPARES, not when it has landed.
+      if (task.status === "preparing" && !announced.current.has(task.id)) {
         announced.current.add(task.id);
         setCompleteAdOpen(true);
       }

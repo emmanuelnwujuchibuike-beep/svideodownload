@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { getAdminUser } from "@/lib/admin/guard";
 import { setMultiLinkSettings } from "@/lib/downloads/multi-link";
+import { MAX_BATCH_SOURCES } from "@/lib/downloads/multi-link-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,8 +18,9 @@ export const dynamic = "force-dynamic";
 */
 const schema = z.object({
   enabled: z.boolean(),
-  freeSourceLimit: z.number().int().min(1).max(20),
-  proSourceLimit: z.number().int().min(1).max(20),
+  // the batch API's own ceiling (lib/downloads/multi-link-config.ts) — never a hardcoded 20 (owner, 2026-11-27)
+  freeSourceLimit: z.number().int().min(1).max(MAX_BATCH_SOURCES),
+  proSourceLimit: z.number().int().min(1).max(MAX_BATCH_SOURCES),
   freeDailyBatches: z.number().int().min(0).max(100),
   rewardRequired: z.boolean(),
   proSkipsReward: z.boolean(),

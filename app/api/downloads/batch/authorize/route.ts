@@ -4,6 +4,7 @@ import { z } from "zod";
 import { trackEvent } from "@/lib/analytics/events";
 import { resolveBatchIdentity, withBatchIdentity } from "@/lib/downloads/batch-identity";
 import { authorizeBatch } from "@/lib/downloads/multi-link";
+import { MAX_BATCH_SOURCES } from "@/lib/downloads/multi-link-config";
 import { clientId, rewardStartLimiter } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { sourceUrlSchema } from "@/lib/validation";
@@ -26,7 +27,7 @@ export const dynamic = "force-dynamic";
   policed and an array of 100 empty strings must not read as 100 sources.
 */
 const schema = z.object({
-  sources: z.array(sourceUrlSchema).min(1).max(64),
+  sources: z.array(sourceUrlSchema).min(1).max(MAX_BATCH_SOURCES),
   itemCount: z.number().int().min(1).max(500),
   /* The localStorage mirror of the browser id — used only when the request
      carries no cookie. See lib/downloads/batch-identity.ts. */

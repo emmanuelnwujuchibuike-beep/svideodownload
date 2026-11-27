@@ -56,6 +56,16 @@ export const DEFAULT_MULTI_LINK: MultiLinkSettings = {
 export const MAX_BATCH_ITEMS = 50;
 
 /**
+ * The most source links one batch can carry — the ceiling on the ADMIN's choice, not a product limit.
+ *
+ * Owner, 2026-11-27: "make admin can set the amount of batch download limit for free users, not a hardcoded 20."
+ * The admin form and its API refused anything above 20 for "sources / batch", although the batch API itself accepts
+ * 64 (`/api/downloads/batch/authorize`). One number now, read by all three, so the admin can choose anything the
+ * batch flow will actually honour — and a typo still cannot set 10,000.
+ */
+export const MAX_BATCH_SOURCES = 64;
+
+/**
  * How many sources this plan may submit.
  *
  * The single definition, used by BOTH the client (to draw the right number of

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Switch } from "@/components/ui/switch";
-import { MAX_BATCH_ITEMS, type MultiLinkSettings } from "@/lib/downloads/multi-link-config";
+import { MAX_BATCH_ITEMS, MAX_BATCH_SOURCES, type MultiLinkSettings } from "@/lib/downloads/multi-link-config";
 import { cn } from "@/lib/utils";
 
 /**
@@ -94,10 +94,10 @@ export function MultiLinkEditor({ settings }: { settings: MultiLinkSettings }) {
             id="ml-free-sources"
             type="number"
             min={1}
-            max={20}
+            max={MAX_BATCH_SOURCES}
             className={input}
             value={state.freeSourceLimit}
-            onChange={(e) => set("freeSourceLimit", num(e.target.value, 1, 20))}
+            onChange={(e) => set("freeSourceLimit", num(e.target.value, 1, MAX_BATCH_SOURCES))}
           />
         </div>
         <div>
@@ -108,10 +108,10 @@ export function MultiLinkEditor({ settings }: { settings: MultiLinkSettings }) {
             id="ml-pro-sources"
             type="number"
             min={1}
-            max={20}
+            max={MAX_BATCH_SOURCES}
             className={input}
             value={state.proSourceLimit}
-            onChange={(e) => set("proSourceLimit", num(e.target.value, 1, 20))}
+            onChange={(e) => set("proSourceLimit", num(e.target.value, 1, MAX_BATCH_SOURCES))}
           />
         </div>
         <div>

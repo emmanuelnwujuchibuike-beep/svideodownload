@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_MULTI_LINK,
   MAX_BATCH_ITEMS,
+  MAX_BATCH_SOURCES,
   dailyBatchLimitFor,
   rewardRequiredFor,
   sourceLimitFor,
@@ -57,6 +58,24 @@ describe("the item ceiling matches what the reward API accepts", () => {
     Download, and meets a 400 — which is the worst possible moment to discover
     a limit. Asserted against the real sources rather than restated here.
   */
+  /*
+    Owner, 2026-11-27: "make admin can set the amount of batch download limit for free users, not a hardcoded 20."
+    The admin form and route refused more than 20 sources per batch while the batch API accepts 64.
+  */
+  it("sources per batch: the admin form, the admin route and the batch API share ONE ceiling — no hardcoded 20", () => {
+    const editor = read("features/admin/multi-link-editor.tsx");
+    const adminRoute = read("app/api/admin/multi-link/route.ts");
+    expect(MAX_BATCH_SOURCES).toBe(64);
+    expect(adminRoute).toContain("freeSourceLimit: z.number().int().min(1).max(MAX_BATCH_SOURCES),");
+    expect(adminRoute).toContain("proSourceLimit: z.number().int().min(1).max(MAX_BATCH_SOURCES),");
+    expect(editor).toContain('set("freeSourceLimit", num(e.target.value, 1, MAX_BATCH_SOURCES))');
+    expect(editor).toContain('set("proSourceLimit", num(e.target.value, 1, MAX_BATCH_SOURCES))');
+    expect(read("app/api/downloads/batch/authorize/route.ts")).toContain("sources: z.array(sourceUrlSchema).min(1).max(MAX_BATCH_SOURCES),");
+    // teeth: the old literal ceiling is gone from both admin files
+    expect(adminRoute).not.toMatch(/SourceLimit: z\.number\(\)\.int\(\)\.min\(1\)\.max\(20\)/);
+    expect(editor).not.toMatch(/max=\{20\}/);
+  });
+
   it("equals MAX_ITEMS.batch in reward-sessions.ts", () => {
     const src = read("lib/monetization/reward-sessions.ts");
     const match = src.match(/MAX_ITEMS:\s*Record<RewardType,\s*number>\s*=\s*\{[^}]*batch:\s*(\d+)/);

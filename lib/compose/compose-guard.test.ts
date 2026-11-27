@@ -111,6 +111,14 @@ describe("a caption on its own is a post (owner, 2026-11-27)", () => {
     // teeth: the kind the database allows for a write-up is 'text'
     expect(src("supabase/migrations/0128_text_only_posts.sql")).toContain("check (media_kind in ('video', 'image', 'audio', 'text'))");
   });
+  it("the header row sits BELOW the status bar in the installed app (owner screenshot, 2026-11-27)", () => {
+    const screen = src("features/create/post/create-post-screen.tsx");
+    const header = screen.slice(screen.indexOf("<header"), screen.indexOf(">", screen.indexOf("<header")));
+    expect(header).toContain("min-h-[calc(3.5rem+env(safe-area-inset-top))]");
+    expect(header).toContain("pt-[env(safe-area-inset-top)]");
+    // teeth: a fixed h-14 with the inset padding on the same box is what pushed the buttons into the clock
+    expect(header).not.toMatch(/\bh-14\b/);
+  });
   it("an EMPTY draft is still refused", () => {
     expect(s).toContain('if (!caption && !f.poll) refuse("empty", 400, "Write something or add a photo or video.");');
   });

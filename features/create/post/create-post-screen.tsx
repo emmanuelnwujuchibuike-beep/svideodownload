@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import { BottomSheet } from "@/features/ui/bottom-sheet";
 import { toast } from "@/features/ui/toast";
 import { AUDIENCES, CAPTION_MAX, MAX_ITEMS, mediaProblem, type Audience, type MediaKind } from "@/lib/compose/rules";
+import { markJustPublished } from "@/lib/social/just-published";
 import { cn } from "@/lib/utils";
 
 import { CaptionEditor } from "./caption-editor";
@@ -64,6 +65,12 @@ export function CreatePostScreen({ displayName, avatarUrl }: { displayName: stri
     setBusy(true);
     try {
       const r = await c.publish();
+      /*
+        Your post, on top of the feed (owner, 2026-11-27: "since the new create post system, posts made don't show at
+        the top of the feed after uploading"). The old composers mark the new post (lib/social/just-published.ts) and
+        the Home feed reloads page 0 with it hoisted — this screen never did. A scheduled post isn't live yet.
+      */
+      if (r.status !== "scheduled") markJustPublished(r.postId);
       toast(r.status === "scheduled" ? "Post scheduled" : "Posted", "success");
       router.replace("/home");
       router.refresh();
@@ -95,7 +102,12 @@ export function CreatePostScreen({ displayName, avatarUrl }: { displayName: stri
 
   return (
     <div className="fixed inset-0 z-[120] flex flex-col bg-white text-neutral-900" role="dialog" aria-label="Create post">
-      <header className="flex h-14 shrink-0 items-center justify-between px-3 pt-[env(safe-area-inset-top)]">
+      {/*
+        Owner, 2026-11-27 (screenshot, installed app): the X / New post / Post row sat under the clock and battery.
+        `h-14` and the safe-area padding were on ONE box, so on an iPhone (inset ≈ 47–59 px) the padding ate the 56 px
+        and the buttons were pushed up into the status bar. The padding now sits ABOVE a full 56 px row.
+      */}
+      <header className="flex min-h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center justify-between px-3 pt-[env(safe-area-inset-top)]">
         <button type="button" onClick={close} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full active:bg-neutral-100">
           <X className="h-6 w-6" />
         </button>

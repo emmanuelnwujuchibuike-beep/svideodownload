@@ -52,6 +52,11 @@ describe("a new post opens the feed on top (owner, 2026-10-14)", () => {
   it("the composer marks, and the feed takes and hoists", () => {
     expect(src("features/create/composer-core.ts")).toContain("if (postId) markJustPublished(postId);");
     expect(src("features/social/publish-button.tsx")).toContain("markJustPublished(json.id as string);");
+    // 2026-11-27: the new Create Post screen (/create/post) never marked — its posts landed wherever ranking put them
+    const screen = src("features/create/post/create-post-screen.tsx");
+    expect(screen).toContain('if (r.status !== "scheduled") markJustPublished(r.postId);');
+    // teeth: marked BEFORE it leaves for /home, where the feed takes the mark on mount
+    expect(screen.indexOf("markJustPublished(r.postId)")).toBeLessThan(screen.indexOf('router.replace("/home")'));
     const feed = src("features/feed/smart-feed.tsx");
     expect(feed).toContain("const postId = takeJustPublished();");
     expect(feed).toContain("entry.items = hoistById(entry.items, postId);");

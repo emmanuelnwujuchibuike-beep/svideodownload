@@ -502,7 +502,8 @@ export function MobileNav({
         */
         className={cn(
           // solid white, not glass (owner, 2026-11-27) — `liquid-glass-bar` keeps only the capsule shape and the press
-          "frenz-nav-solid liquid-glass-bar frenz-ui pointer-events-auto relative flex h-[var(--frenz-nav-height)] min-w-0 flex-1 items-center gap-0.5 rounded-full bg-white p-1.5 shadow-[0_8px_24px_-12px_rgb(14_14_20/0.28)] ring-1 ring-black/[0.06] dark:bg-card dark:ring-white/10",
+          // 2026-11-27: the design file's soft gradient, lighter and thinner (globals.css .fz-soft-nav) — still opaque, so the ink never changes
+          "frenz-nav-solid fz-soft-nav liquid-glass-bar frenz-ui pointer-events-auto relative flex h-[var(--frenz-nav-height)] min-w-0 flex-1 items-center gap-0.5 rounded-full bg-white p-1.5 shadow-[0_8px_24px_-12px_rgb(14_14_20/0.28)] dark:bg-card",
           immersive && "liquid-glass--dark frenz-nav-glass--immersive [&_.nav-ink]:!text-white/85",
         )}
         style={{ touchAction: "pan-y", ["--i" as string]: Math.max(lensAt, 0) }}
@@ -575,7 +576,7 @@ export function MobileNav({
         aria-current={profileActive ? "page" : undefined}
         className={cn(
           // the same solid white as the bar (owner, 2026-11-27)
-          "frenz-nav-solid liquid-glass-circle pointer-events-auto relative flex h-[58px] w-[58px] shrink-0 self-center rounded-full bg-white shadow-[0_8px_24px_-12px_rgb(14_14_20/0.28)] ring-1 ring-black/[0.06] dark:bg-card dark:ring-white/10 min-[380px]:h-[66px] min-[380px]:w-[66px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2",
+          "frenz-nav-solid fz-soft-nav liquid-glass-circle pointer-events-auto relative flex h-[58px] w-[58px] shrink-0 self-center rounded-full bg-white shadow-[0_8px_24px_-12px_rgb(14_14_20/0.28)] dark:bg-card min-[380px]:h-[66px] min-[380px]:w-[66px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2",
           // the bar's Reels rule on this button too (owner, 2026-11-01: it "was exempt from the bottom NAV blur ban") —
           // the same dark glass with no live blur over the playing reel
           immersive && "liquid-glass--dark frenz-nav-glass--immersive",

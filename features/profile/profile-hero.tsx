@@ -16,12 +16,6 @@ import { cn, formatCompactNumber } from "@/lib/utils";
   only arranges them.
 */
 
-/** A smooth zig-zag lower edge as a mask (black = shown). Two phases, so the back layer reads as light spilling past the front. */
-const zig = (d: string) => `url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 400 100%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27${d}%27/%3E%3C/svg%3E")`;
-const COVER_ZIGZAG_FRONT = zig("M0 0H400V56C382 56 374 84 352 84C328 84 322 42 296 42C270 42 262 90 236 90C210 90 204 34 176 34C148 34 142 78 116 78C90 78 84 48 58 48C34 48 26 70 0 70Z");
-const COVER_ZIGZAG_BACK = zig("M0 0H400V70C374 70 366 98 340 98C314 98 306 56 278 56C250 56 244 96 216 96C188 96 182 50 154 50C126 50 120 90 92 90C64 90 58 62 30 62C16 62 8 80 0 80Z");
-const COVER_SPILL_FRONT = "radial-gradient(120% 90% at 50% 0%, hsl(var(--frenz-blue) / .95) 0%, hsl(var(--frenz-violet) / .9) 55%, hsl(var(--frenz-magenta) / .8) 100%), linear-gradient(90deg, hsl(var(--frenz-blue)), hsl(var(--frenz-violet)) 60%, hsl(var(--frenz-magenta)))";
-const COVER_SPILL_BACK = "linear-gradient(180deg, hsl(var(--frenz-violet) / .9), hsl(var(--frenz-magenta) / .5) 70%, hsl(var(--frenz-blue) / .25))";
 
 /** The cover: the member's banner (or the Living Profile light), a soft scrim at its foot for the avatar. */
 export function ProfileCover({ bannerUrl, joinedAt, children }: { bannerUrl: string | null; joinedAt: string; children?: ReactNode }) {
@@ -36,21 +30,10 @@ export function ProfileCover({ bannerUrl, joinedAt, children }: { bannerUrl: str
           <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[90px] bg-gradient-to-t from-black/55 to-transparent" />
         </>
       ) : (
-        // no cover picture: a premium glow that spills down from the top edge through the safe area — blue → violet →
-        // magenta light with a soft zig-zag liquid edge (owner, 2026-11-06). Static CSS + SVG masks only: no blur filter,
-        // no animation, so it costs nothing at rest. The page itself stays white (hard law).
-        <>
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--frenz-safe-top)+118px)] opacity-45"
-            style={{ background: COVER_SPILL_BACK, WebkitMaskImage: COVER_ZIGZAG_BACK, maskImage: COVER_ZIGZAG_BACK, WebkitMaskSize: "100% 100%", maskSize: "100% 100%" }}
-          />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--frenz-safe-top)+84px)]"
-            style={{ background: COVER_SPILL_FRONT, WebkitMaskImage: COVER_ZIGZAG_FRONT, maskImage: COVER_ZIGZAG_FRONT, WebkitMaskSize: "100% 100%", maskSize: "100% 100%" }}
-          />
-        </>
+        // no cover picture (owner's design file, 2026-11-27): the purple wave is gone — a vertical light sky blue fading
+        // into white (#BBD6FF → #D9E9FF → #EEF5FF → white), like TikTok's default cover, running up under the status
+        // bar so the top edge has no line. One static gradient (globals.css .fz-cover): nothing at rest.
+        <div aria-hidden className="fz-cover pointer-events-none absolute inset-0" />
       )}
       {children}
     </div>

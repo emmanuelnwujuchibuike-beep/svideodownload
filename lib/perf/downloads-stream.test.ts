@@ -54,9 +54,11 @@ describe("the landing and /downloads read no wallpapers and no AI promotion", ()
       expect(s, f).not.toContain("HomeTools");
     }
   });
-  it("the rows are static glass, warmed after load: no fetch, no timer, nothing that turns", () => {
+  it("the rows are static paint, warmed after load: no fetch, no timer, nothing that turns", () => {
     const row = code("features/downloads/tool-rows.tsx");
-    expect(row).toContain("frenz-nav-glass frenz-nav-glass--static");
+    // 2026-11-27: the design file's soft gradient (globals.css .fz-soft) — static: no blur, no glow, no animation
+    expect(row).toContain('"fz-soft flex min-w-0 flex-1 flex-col rounded-[28px]');
+    expect(row).not.toMatch(/backdrop-blur|animate-/);
     expect(row).toContain("spinner={false}");
     // warmed once the page has LOADED (TapOnceLink's warmOnIdle → afterPageLoad), never by a viewport prefetch
     expect(row).toContain("warmOnIdle");

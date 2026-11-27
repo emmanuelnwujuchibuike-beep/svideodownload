@@ -33,12 +33,12 @@ function floats(src: string): boolean {
     // the bar: glass, fully round (design/frenz-exclusive-feed.html, owner 2026-10-31), a fixed height every page can reserve
     // 2026-11-01: the shared liquid glass (app/globals.css .liquid-glass, features/ui/liquid-glass.test.ts)
     // 2026-11-27 (owner): "pure white and not liquid glass" — solid white, the capsule shape kept
-    /"frenz-nav-solid liquid-glass-bar frenz-ui pointer-events-auto relative flex h-\[var\(--frenz-nav-height\)\] min-w-0 flex-1[^"]*rounded-full bg-white/.test(src) &&
+    /"frenz-nav-solid fz-soft-nav liquid-glass-bar frenz-ui pointer-events-auto relative flex h-\[var\(--frenz-nav-height\)\] min-w-0 flex-1[^"]*rounded-full bg-white/.test(src) &&
     // a SEPARATE round CLEAR-GLASS button (Profile, 66 px) beside the bar — no purple gradient (owner, 2026-10-31) — and
     // ONE glass lens under the active tab
     // 58 px under 380 px wide so the four tabs keep their room (owner, 2026-11-01: "the bottom NAV feels a bit tight on
     // small screen"), 66 px from there up
-    /"frenz-nav-solid liquid-glass-circle pointer-events-auto relative flex h-\[58px\] w-\[58px\][^"]*rounded-full bg-white[^"]*min-\[380px\]:h-\[66px\] min-\[380px\]:w-\[66px\]/.test(src) &&
+    /"frenz-nav-solid fz-soft-nav liquid-glass-circle pointer-events-auto relative flex h-\[58px\] w-\[58px\][^"]*rounded-full bg-white[^"]*min-\[380px\]:h-\[66px\] min-\[380px\]:w-\[66px\]/.test(src) &&
     !/#5B5BF0,#7B5CF0,#B86CF2/.test(src) &&
     // the lens springs on the shared liquid-glass curve and squishes once per tap (cleared when the keyframe ends)
     /<span aria-hidden ref=\{lensRef\} className="frenz-nav-lens liquid-glass-lens" data-off=\{lensAt < 0 \|\| undefined\} onAnimationEnd=/.test(src) &&
@@ -62,14 +62,14 @@ describe("the floating glass bottom nav", () => {
     expect(floats(nav.replace("min-[380px]:w-[calc(100%-1.5rem)]", "w-full"))).toBe(false);
     expect(floats(nav.split("onGo={tap}").join("onGo={go}"))).toBe(false);
     expect(floats(nav.replace("relative flex h-[var(--frenz-nav-height)] min-w-0 flex-1 items-center gap-0.5 rounded-full", "relative flex h-[var(--frenz-nav-height)] min-w-0 flex-1 items-center gap-0.5 rounded-none"))).toBe(false);
-    expect(floats(nav.replace("frenz-nav-solid liquid-glass-circle pointer-events-auto relative flex h-[58px] w-[58px]", "pointer-events-auto relative flex h-[58px] w-[58px]"))).toBe(false);
+    expect(floats(nav.replace("frenz-nav-solid fz-soft-nav liquid-glass-circle pointer-events-auto relative flex h-[58px] w-[58px]", "pointer-events-auto relative flex h-[58px] w-[58px]"))).toBe(false);
     expect(floats(nav.replace("self-center rounded-full", "self-center rounded-full bg-[linear-gradient(135deg,#5B5BF0,#7B5CF0,#B86CF2)]"))).toBe(false);
     expect(floats(nav.replace('className="frenz-nav-lens liquid-glass-lens"', 'className="frenz-nav-tile"'))).toBe(false);
     expect(floats(nav.replace('["--i" as string]: Math.max(lensAt, 0)', '["--i" as string]: 0'))).toBe(false);
     expect(floats(nav.replace("const lensAt = pendingTab >= 0 ? pendingTab : routeActive.indexOf(true);", "const lensAt = routeActive.indexOf(true);"))).toBe(false);
-    expect(floats(nav.replace("frenz-nav-solid liquid-glass-bar frenz-ui pointer-events-auto", "border-t border-border bg-background pointer-events-auto"))).toBe(false);
+    expect(floats(nav.replace("frenz-nav-solid fz-soft-nav liquid-glass-bar frenz-ui pointer-events-auto", "border-t border-border bg-background pointer-events-auto"))).toBe(false);
     // teeth (2026-11-27): the glass coming back on the bar fails
-    expect(floats(nav.replace("frenz-nav-solid liquid-glass-bar", "liquid-glass liquid-glass-bar"))).toBe(false);
+    expect(floats(nav.replace("frenz-nav-solid fz-soft-nav liquid-glass-bar", "liquid-glass liquid-glass-bar"))).toBe(false);
     expect(floats(nav.replace("active={secondActive}", "attract={true}\n            active={secondActive}"))).toBe(false);
   });
 

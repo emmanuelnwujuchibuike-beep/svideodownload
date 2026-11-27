@@ -25,13 +25,18 @@ export function ToolRows({ className }: { className?: string }) {
   return (
     // pb-2: room under the floating cards for their lift shadow (the nav's glass, app/globals.css .frenz-nav-glass) before Batch download
     <div className={cn("flex gap-3 pb-2", className)}>
-      <ToolCard href="/ai" track="ai_clicked" icon={<VideoIcon size={18} />} title="Frenz AI" description="Turn photos and words into videos" />
-      <ToolCard href="/wallpapers" track="wallpapers_clicked" icon={<ImageIcon size={18} />} title="Wallpapers" description="Fresh HD looks for your lock screen" />
+      <ToolCard href="/ai" track="ai_clicked" icon={<VideoIcon size={24} />} title="Frenz AI" description="Turn photos and words into videos" />
+      <ToolCard href="/wallpapers" track="wallpapers_clicked" icon={<ImageIcon size={24} />} title="Wallpapers" description="Fresh HD looks for your lock screen" wall />
     </div>
   );
 }
 
-function ToolCard({ href, track, icon, title, description }: { href: string; track: string; icon: ReactNode; title: string; description: string }) {
+/*
+  🔴 2026-11-27 (owner's design file, design/frenzsave-design.zip): the soft gradient card — Frenz AI leans blue, Wallpapers
+  leans violet, 28 px corners, a thin lilac edge, a frosted 52 px icon tile, the title in #14141F and the description in
+  #5B5F7A, a 0.97 press. No shadow and no glow anywhere (globals.css .fz-soft).
+*/
+function ToolCard({ href, track, icon, title, description, wall = false }: { href: string; track: string; icon: ReactNode; title: string; description: string; wall?: boolean }) {
   return (
     <TapOnceLink
       href={href}
@@ -39,16 +44,16 @@ function ToolCard({ href, track, icon, title, description }: { href: string; tra
       warmOnIdle
       spinner={false}
       data-track={track}
-      className="frenz-nav-glass frenz-nav-glass--static flex min-w-0 flex-1 flex-col gap-1.5 rounded-[20px] px-3 py-3 text-left text-frenz-ink no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet"
+      className={cn(
+        "fz-soft flex min-w-0 flex-1 flex-col rounded-[28px] p-4 text-left no-underline transition-transform duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet min-[380px]:p-[18px]",
+        wall && "fz-soft--wall",
+      )}
     >
-      {/* icon beside the title; on a phone under 360 px (a ~138 px card) the icon sits above it, so "Wallpapers" is never cut */}
-      <span className="flex flex-col items-start gap-1.5 min-[360px]:flex-row min-[360px]:items-center min-[360px]:gap-2.5">
-        <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-frenz-violet/10 text-frenz-violet">
-          {icon}
-        </span>
-        <span className="min-w-0 text-[15px] font-bold">{title}</span>
+      <span aria-hidden className="fz-icon-tile mb-3 flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[18px] min-[380px]:mb-4">
+        {icon}
       </span>
-      <span className="text-[12.5px] leading-snug text-frenz-muted">{description}</span>
+      <span className="min-w-0 text-[17px] font-bold tracking-[-0.01em] min-[380px]:text-[18px]">{title}</span>
+      <span className="fz-soft-muted mt-1 text-[13px] leading-[1.4] min-[380px]:text-[14px]">{description}</span>
     </TapOnceLink>
   );
 }

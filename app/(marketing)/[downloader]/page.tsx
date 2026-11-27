@@ -312,7 +312,8 @@ export default async function DownloaderPage({
                 <div className="frenz-ui mt-10 w-full max-w-2xl scroll-mt-24 text-left text-frenz-ink" id="download">
                   {/* the service-status warning, right above the paste box (features/downloads/service-notice.tsx) */}
                   {landing.serviceNoticeEnabled ? <ServiceNotice className="mb-3" /> : null}
-                  <Card as="section" raised aria-label="Download a link" className="rounded-[26px] p-3.5">
+                  {/* the box's BACKGROUND in the soft gradient, its contents unchanged (owner, 2026-11-27) */}
+                  <Card as="section" raised aria-label="Download a link" className="fz-soft rounded-[26px] p-3.5">
                     <DownloadBox surface="frenz" multiLink={publicMultiLinkConfig(multiLink)} />
                   </Card>
                   <MultiLinkButton config={publicMultiLinkConfig(multiLink)} surface="frenz" className="mt-3" />

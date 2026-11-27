@@ -278,10 +278,8 @@ export function DownloadBox({
     () => frenz ? (
       /* The design's one line of names (design/Main.dc.html); "+N more" opens the full, tappable grid with each platform's status. */
       <>
-        {/* the platform line in the same soft gradient, as a strip (owner, 2026-11-27, marked on a screenshot) */}
-        <p className="fz-soft fz-soft--wall mt-3 rounded-2xl px-3.5 py-2.5 text-[13px]">
-          <span className="fz-soft-muted">
-          {FRENZ_PLATFORM_NAMES.join(", ")}</span>{" "}
+        <p className="mt-3 px-0.5 text-[13px] text-frenz-muted">
+          {FRENZ_PLATFORM_NAMES.join(", ")}{" "}
           <button type="button" onClick={toggleMore} aria-expanded={morePlatforms} className="font-bold text-frenz-blue hover:text-frenz-violet">
             {morePlatforms ? "Show less" : `+${FRENZ_MORE_COUNT} more`}
           </button>
@@ -352,9 +350,7 @@ export function DownloadBox({
         /* The redesigned Home's paste box (design/Main.dc.html): the link well on the input fill with Paste inside it, the
            gradient Download button under it. Same handlers, same validation, same fetch as every other surface. */
         <form onSubmit={onSubmit} className="flex flex-col gap-3">
-          {/* the paste well + the Download button in the Frenz AI / Wallpapers soft gradient (owner, 2026-11-27, marked on a
-              screenshot — globals.css .fz-soft) */}
-          <div className="fz-soft fz-soft--wall flex h-[54px] items-center gap-2.5 rounded-2xl pl-3.5 pr-1.5 focus-within:ring-2 focus-within:ring-frenz-violet/40">
+          <div className="flex h-[54px] items-center gap-2.5 rounded-2xl bg-frenz-fill pl-3.5 pr-1.5 focus-within:ring-2 focus-within:ring-frenz-violet/40">
             <LinkIcon size={18} className="shrink-0 text-frenz-violet" />
             <input
               ref={inputRef}
@@ -388,7 +384,7 @@ export function DownloadBox({
             type="submit"
             disabled={isBusy}
             aria-busy={isBusy || undefined}
-            className="fz-soft flex h-[54px] items-center justify-center gap-2.5 rounded-2xl font-heading text-[17px] font-bold transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2 disabled:opacity-60"
+            className="flex h-[54px] items-center justify-center gap-2.5 rounded-2xl bg-frenz-ink text-frenz-page shadow-[0_14px_28px_-14px_rgb(18_17_26/0.6)] font-heading text-[17px] font-bold transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2 disabled:opacity-60"
           >
             {isBusy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <DownloadIcon size={20} strokeWidth={2.4} />} Download
           </button>

@@ -180,7 +180,8 @@ export function SiteHeader({
   cover = false,
 }: {
   /**
-   * The profile cover's sky-blue → white wash across the header + safe area, continuing into the page under it (owner,
+   * The profile cover's pale blue → white wash, with a slight lilac (owner, later the same day: "too much coloured and
+   * too down … add slight purple"), across the header + safe area, continuing into the page under it (owner,
    * 2026-11-27: "put the profile cover gradient on the landing and Download page top and header so it blends with the
    * top hero section, header and safe area"). The page's own wrapper carries the same `.fz-cover-top` from the document
    * top, so at rest header and hero are one surface; on scroll the opaque bar keeps the top of the wash. Image only — the

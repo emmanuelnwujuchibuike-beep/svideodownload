@@ -134,6 +134,10 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           sleep 20
-          status=$(curl -sS -o /tmp/refresh.json -w "%{http_code}" -X POST "https://frenzsave.com/api/cron/refresh-static" -H "Authorization: Bearer $CRON_SECRET" || echo "000")
+          # 🔴 www, not the bare domain (2026-11-27): frenzsave.com answers 308 → www.frenzsave.com, curl does not follow a
+          # redirect without -L (and drops the Authorization header on a host change when it does), so this call had been
+          # logging "HTTP 308" and refreshing NOTHING — /downloads kept the runner's build without the Studio button.
+          status=$(curl -sS -o /tmp/refresh.json -w "%{http_code}" -X POST "https://www.frenzsave.com/api/cron/refresh-static" -H "Authorization: Bearer $CRON_SECRET" || echo "000")
           echo "refresh-static HTTP $status"; cat /tmp/refresh.json || true; echo
-          curl -sS -o /dev/null -w "warm / %{http_code}\n" https://frenzsave.com/ || true
+          if [ "$status" != "200" ]; then echo "::warning::refresh-static answered $status — the static pages keep the runner's build"; fi
+          curl -sS -L -o /dev/null -w "warm / %{http_code}\n" https://www.frenzsave.com/ || true

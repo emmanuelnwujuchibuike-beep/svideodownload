@@ -3973,7 +3973,8 @@ body:has(.frenz-canvas-page) {
 /* 🔴 SUPERSEDED FOR THE TOP OF /downloads AND THE LANDING (owner, 2026-11-27, an explicit fresh ask: "put the profile
    cover gradient on the landing and Download page top and header so it blends with the top hero section, header and
    safe area"). The profile cover's sky-blue → white wash (.fz-cover) runs from the very top of the document — under the
-   status bar, behind the header, into the hero — and fades out by 560 px, so the rest of the page stays plain white.
+   status bar, behind the header, into the hero — with a slight lilac, and fades out by 320 px, so the rest of the page
+   stays plain white.
 
    One gradient, anchored to the DOCUMENT top on every layer that shows it: the page ground (the landing's wrapper, or
    <body> here, whose background is drawn from the top of the page) and the bar itself (pinned at the top, so at rest it
@@ -3983,8 +3984,11 @@ body:has(.frenz-canvas-page) {
 body:has(.fz-cover-page),
 body:has(.fz-cover-page) [data-app-topbar],
 body:has(.fz-cover-page) [data-app-topbar-strip] {
-  background-image: linear-gradient(180deg, #bbd6ff 0px, #d9e9ff 190px, #eef5ff 380px, rgb(238 245 255 / 0) 560px);
-  background-size: 100% 560px;
+  /* owner, later 2026-11-27: "too much coloured and too down … add slight purple" — paler, a lilac blend, gone by 320 px */
+  background-image:
+    radial-gradient(70% 240px at 100% 0, rgb(196 181 253 / 0.28), rgb(196 181 253 / 0) 100%),
+    linear-gradient(180deg, #e3ebff 0px, #ebe8ff 120px, #f5f3ff 220px, rgb(245 243 255 / 0) 320px);
+  background-size: 100% 320px;
   background-repeat: no-repeat;
   background-position: 0 0;
 }
@@ -3992,7 +3996,9 @@ body:has(.fz-cover-page) [data-app-topbar-strip] {
 .dark body:has(.fz-cover-page),
 .dark body:has(.fz-cover-page) [data-app-topbar],
 .dark body:has(.fz-cover-page) [data-app-topbar-strip] {
-  background-image: linear-gradient(180deg, #1c2a44 0px, #172033 220px, rgb(23 32 51 / 0) 560px);
+  background-image:
+    radial-gradient(70% 240px at 100% 0, rgb(139 92 246 / 0.16), rgb(139 92 246 / 0) 100%),
+    linear-gradient(180deg, #1a2238 0px, #1c1a33 140px, rgb(28 26 51 / 0) 320px);
 }
 /* no hairline between the bar and the hero it blends into */
 body:has(.fz-cover-page) [data-app-topbar] {

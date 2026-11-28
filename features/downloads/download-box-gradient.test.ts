@@ -21,7 +21,7 @@ describe("the download box: the gradient is the card's background only", () => {
   it("the profile cover wash runs under the safe area, the header and the hero on the landing and /downloads", () => {
     const css = read("app/globals.css");
     // one gradient, anchored to the document top, on every layer that shows it
-    const rule = /\.fz-cover-top,\s*body:has\(\.fz-cover-page\),\s*body:has\(\.fz-cover-page\) \[data-app-topbar\],\s*body:has\(\.fz-cover-page\) \[data-app-topbar-strip\] \{\s*background-image: linear-gradient\(180deg, #bbd6ff 0px/;
+    const rule = /\.fz-cover-top,\s*body:has\(\.fz-cover-page\),\s*body:has\(\.fz-cover-page\) \[data-app-topbar\],\s*body:has\(\.fz-cover-page\) \[data-app-topbar-strip\] \{[^}]*background-image:\s*radial-gradient\(70% 240px at 100% 0, rgb\(196 181 253 \/ 0\.28\)[^}]*linear-gradient\(180deg, #e3ebff 0px[^}]*background-size: 100% 320px;/;
     expect(rule.test(css)).toBe(true);
     expect(rule.test(css.replace("body:has(.fz-cover-page) [data-app-topbar],", ""))).toBe(false);
     expect(css).toContain("body:has(.fz-cover-page) [data-app-topbar] {\n  border-bottom-color: transparent;");

@@ -68,14 +68,26 @@ function normalizePrice(price: string): string {
 }
 
 export async function getPricing(): Promise<Pricing> {
-  if (!hasSupabase) return DEFAULT_PRICING;
+  return (await readPricing()) ?? DEFAULT_PRICING;
+}
+
+/**
+ * The admin's prices, or null when they could not be READ (no database, or the read failed). `getPricing` turns null
+ * into the built-in defaults for /pricing; the upgrade prompts (GET /api/pricing) must not: a failed read there showed
+ * the built-in "$4.99" on the result card — the old Pro price, and the admin's crossed-out Business price — with no
+ * slash (owner, 2026-11-27: "the pricing on the result card is showing the business price and no slashing").
+ * A settings row that does not exist yet is not a failure: the defaults ARE the prices then.
+ */
+export async function readPricing(): Promise<Pricing | null> {
+  if (!hasSupabase) return null;
   try {
     const db = createAdminClient();
-    const { data } = await db
+    const { data, error } = await db
       .from("settings")
       .select("value")
       .eq("key", "pricing")
       .maybeSingle();
+    if (error) return null;
     const v = (data?.value ?? null) as Partial<Pricing> | null;
     if (!v) return DEFAULT_PRICING;
     const merged = {
@@ -98,7 +110,7 @@ export async function getPricing(): Promise<Pricing> {
       },
     };
   } catch {
-    return DEFAULT_PRICING;
+    return null;
   }
 }
 

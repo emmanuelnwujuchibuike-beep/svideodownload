@@ -4081,7 +4081,8 @@ html[data-cover-scrolled] .fz-cover-bar {
   pointer-events: none;
   overflow: hidden;
   contain: strict;
-  background: linear-gradient(180deg, #eeeeff 0%, #f4f4ff 45%, #fbfbff 75%, #fff 100%);
+  /* lighter (owner, 2026-11-28: "reduce the thickness of the hero gradient color so it becomes a bit lighter") */
+  background: linear-gradient(180deg, #f3f3ff 0%, #f7f7ff 45%, #fcfcff 75%, #fff 100%);
   -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 78%, transparent 100%);
   mask-image: linear-gradient(180deg, #000 0%, #000 78%, transparent 100%);
 }
@@ -4103,7 +4104,7 @@ html[data-cover-scrolled] .fz-cover-bar {
   border-radius: 50%;
 }
 .fz-fx.is-on .fz-fx__aur {
-  opacity: 0.9;
+  opacity: 0.62;
   transition-duration: 1.6s;
   animation: fz-fx-a1 34s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
@@ -4134,7 +4135,7 @@ html[data-cover-scrolled] .fz-cover-bar {
   background: radial-gradient(closest-side, rgb(214 206 255 / 0.8), rgb(214 206 255 / 0.35) 55%, rgb(214 206 255 / 0));
 }
 .fz-fx.is-on .fz-fx__a3 {
-  opacity: 0.7;
+  opacity: 0.48;
   animation-name: fz-fx-a3;
   animation-duration: 38s;
   animation-delay: -17s;
@@ -4147,7 +4148,7 @@ html[data-cover-scrolled] .fz-cover-bar {
   background: radial-gradient(closest-side, rgb(176 226 255 / 0.75), rgb(176 226 255 / 0.3) 55%, rgb(176 226 255 / 0));
 }
 .fz-fx.is-on .fz-fx__a4 {
-  opacity: 0.5;
+  opacity: 0.34;
   animation-name: fz-fx-a4;
   animation-duration: 44s;
   animation-delay: -23s;
@@ -4275,6 +4276,12 @@ html:not(.dark):not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar {
 }
 html:not(.dark):not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar {
   background-color: transparent;
+}
+/* scrolled a little but still over the hero (owner, 2026-11-28: plain "when they scrolled passed the hero section that
+   has the gradient, not on every scroll down"): the bar takes the hero's own top colour, solid, so the headline sliding
+   under it never shows through the icons; past the hero it is plain white (data-cover-scrolled, above) */
+html:not(.dark)[data-cover-moving]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {
+  background-color: #f3f3ff;
 }
 html:not(.dark) .fz-cover-page:has(> .fz-fx)::before {
   content: none;

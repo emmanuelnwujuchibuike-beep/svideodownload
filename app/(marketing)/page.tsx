@@ -91,7 +91,7 @@ export const dynamic = "force-static";
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: dark)", color: "#171a2c" },
-    { media: "(prefers-color-scheme: light)", color: "#eeeeff" },
+    { media: "(prefers-color-scheme: light)", color: "#f3f3ff" },
   ],
 };
 

@@ -52,17 +52,19 @@ describe("the download box is plain white", () => {
     expect(hook).toContain('window.addEventListener("scroll", check, { passive: true });');
     expect(hook).toContain('root.removeAttribute("data-cover-scrolled");');
     expect(hook).toContain("if (now === scrolled) return;");
+    // 2026-11-28: plain only once the hero's COLOUR has scrolled past the bar — not on the first pixel of scroll
+    expect(hook).toContain("const now = y > (at ?? 4);");
     expect(read("features/app-shell/app-topbar.tsx")).toContain('<div aria-hidden data-app-topbar-strip="" className=');
   });
 
   it("the browser's status-bar strip carries the wash's first colour on both pages (owner: reach the safe area)", () => {
     for (const f of ["app/(marketing)/page.tsx", "app/(app)/downloads/page.tsx"]) {
       const src = read(f);
-      expect(src, f).toContain('{ media: "(prefers-color-scheme: light)", color: "#eeeeff" },');
+      expect(src, f).toContain('{ media: "(prefers-color-scheme: light)", color: "#f3f3ff" },');
       expect(src, f).toContain("export const viewport: Viewport = {");
     }
     // the alive hero's first colour IS that theme colour (2026-11-28) — the two cannot drift apart unnoticed
-    expect(read("app/globals.css")).toContain("background: linear-gradient(180deg, #eeeeff 0%,");
+    expect(read("app/globals.css")).toContain("background: linear-gradient(180deg, #f3f3ff 0%,");
   });
 
   it("the Frenz AI and Wallpapers cards are just light (owner: reduce the colour)", () => {

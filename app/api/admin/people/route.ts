@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getAdminUser } from "@/lib/admin/guard";
-import { fetchMemberActivity, fetchSignedInUsers } from "@/lib/admin/people";
+import { fetchMemberActivity, fetchMemberCountryWeeks, fetchSignedInUsers } from "@/lib/admin/people";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
  *
  *   ?hours=24            the roster over that window (default 24, max 720)
  *   ?user=<uuid>&hours=  that member's detailed activity, newest first
+ *   ?countries=8         members by country for each of the last N 7-day periods (2026-11-28, migration 0330)
  *
  * Owner, 2026-09-27: "Make a place in admin dashboard where I can see all
  * signed in users and detailed activities."
@@ -43,6 +44,13 @@ export async function GET(request: Request) {
   const hoursRaw = Number(params.get("hours"));
   const hours = Number.isFinite(hoursRaw) && hoursRaw > 0 ? hoursRaw : undefined;
   const user = params.get("user");
+
+  // where members came from, week by week — read once when the panel opens, never on the roster's poll
+  const countries = params.get("countries");
+  if (countries !== null) {
+    const weeks = await fetchMemberCountryWeeks(Number(countries) || 8);
+    return NextResponse.json({ weeks }, { headers: { "Cache-Control": "no-store" } });
+  }
 
   if (user) {
     // A malformed id would otherwise reach PostgREST and come back as a 400

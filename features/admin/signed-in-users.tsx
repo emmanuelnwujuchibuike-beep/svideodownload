@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { SignedInRoster, SignedInUser } from "@/lib/admin/people";
 import { adminJson, useAdminLive } from "./live/use-admin-live";
+import { MemberCountries } from "./member-countries";
 import { useFeatureStream } from "./live/use-feature-stream";
 import { cn, formatCompactNumber } from "@/lib/utils";
 
@@ -182,6 +183,9 @@ export function SignedInUsers() {
             <Mini label="Active in last 5 min" value={formatCompactNumber(liveNow)} />
             <Mini label="Member accounts" value={formatCompactNumber(data.totalMembers)} />
           </div>
+
+          {/* where they are from — this window, and which country led each week (owner, 2026-11-28) */}
+          <MemberCountries users={users} windowLabel={`Last ${WINDOWS.find((w) => w.hours === hours)?.label ?? `${hours}h`}`} />
 
           {users.length === 0 ? (
             <p className="rounded-2xl bg-secondary/40 px-4 py-6 text-center text-sm text-muted-foreground">

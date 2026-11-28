@@ -5,6 +5,7 @@ import { paginatedSelect } from "@/lib/supabase/paginate";
 
 import { featureOf } from "@/lib/analytics/features";
 import { eventLabel } from "./activity-format";
+import { buildCountryWeeks, type CountryWeek } from "./member-countries";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -324,4 +325,24 @@ export async function fetchMemberActivity(
   }));
 
   return { items, windowHours: hours };
+}
+
+/**
+ * Where signed-in members came from, week by week (owner, 2026-11-28: "show the period of which country has the
+ * highest"). One aggregate in the database (migration 0330) — never weeks of raw events paged through here. `null`
+ * when it can't be read (the function not applied yet, a timeout): the panel says so rather than showing a guess.
+ */
+export async function fetchMemberCountryWeeks(weeksRaw?: number): Promise<CountryWeek[] | null> {
+  const weeks = Math.max(1, Math.min(12, Math.floor(weeksRaw ?? 8)));
+  try {
+    const { data, error } = await createAdminClient().rpc("admin_member_countries", { p_weeks: weeks });
+    if (error || !Array.isArray(data)) {
+      console.error("[admin/people] member countries unreadable", { error: error?.message ?? "no rows array" });
+      return null;
+    }
+    return buildCountryWeeks(data as Array<{ weeks_ago: number; country: string; members: number | string }>, weeks);
+  } catch (e) {
+    console.error("[admin/people] member countries threw", { error: e instanceof Error ? e.name : "unknown" });
+    return null;
+  }
 }

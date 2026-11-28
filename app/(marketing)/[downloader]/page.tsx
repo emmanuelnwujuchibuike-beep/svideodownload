@@ -336,7 +336,7 @@ export default async function DownloaderPage({
                 </div>
 
                 <p className={`mt-5 text-sm ${onDark ? "text-white/75" : "text-black/70"}`}>
-                  Free · No login · Works on iPhone, Android &amp; PC
+                  Free · your first download needs no account · iPhone, Android &amp; PC
                 </p>
                 {/* the rights notice under the tool (owner, 2026-10-29) */}
                 <RightsNotice className={`mt-2 max-w-xl ${onDark ? "text-white/85" : "text-black/75"}`} />

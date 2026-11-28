@@ -38,7 +38,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Do I need an account to save something?",
-    a: "No. Saving works with no sign-up at all. You only need an account for the community features — posting, following people, keeping your library across devices, and this support chat.",
+    a: "Your first download needs no account. After that, a free account keeps you saving — and it is what unlocks the community features: posting, following people, keeping your library across devices, and this support chat.",
   },
   {
     q: "Do you store the videos I save?",

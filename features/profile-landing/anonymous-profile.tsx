@@ -108,7 +108,7 @@ export function AnonymousProfile({ earn, cashOut, sub, wallpapers }: AnonymousPr
       <section id="downloads" aria-labelledby="ap-dl" className={cn(SECTION, "mt-8")}>
         <div className={cn(CARD, "p-[22px] sm:p-8")}>
           <h2 id="ap-dl" className={H2}>Save anything you can link to</h2>
-          <p className={LEAD}>Paste a link to save the video, photos or audio. No account needed.</p>
+          <p className={LEAD}>Paste a link to save the video, photos or audio. Your first save needs no account.</p>
           <ul className="mt-4 grid grid-cols-3 gap-2.5 text-center text-[13px] font-semibold">
             <Capability icon={Film} label="Videos" />
             <Capability icon={ImageIcon} label="Photos" />

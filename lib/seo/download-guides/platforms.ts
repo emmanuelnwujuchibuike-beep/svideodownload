@@ -309,7 +309,7 @@ export const PLATFORM_GUIDES: DownloadGuide[] = [
     platform: "pinterest",
     name: "Pinterest Video Pins",
     title: "Download Pinterest Video Pins",
-    description: "Save Pinterest video pins and Idea Pins as MP4, or image pins at full size. Paste the pin link into Frenzsave and download — free, no account needed.",
+    description: "Save Pinterest video pins and Idea Pins as MP4, or image pins at full size. Paste the pin link into Frenzsave and download — free on any device.",
     h1: "Download Pinterest Video Pins",
     sub: "Save video pins as MP4 — and image pins at full size.",
     intro: [

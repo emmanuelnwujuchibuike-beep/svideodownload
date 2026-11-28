@@ -180,7 +180,7 @@ export default async function BlogPostPage({
               <div className="relative">
                 <h2 className="text-xl font-bold text-white">Try it now</h2>
                 <p className="mt-2 text-sm text-white/85">
-                  Use our free {tool.primaryKeyword} — no app, no login.
+                  Use our free {tool.primaryKeyword} — no app needed.
                 </p>
                 <Link
                   href={`/${tool.slug}`}

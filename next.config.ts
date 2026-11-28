@@ -451,11 +451,14 @@ const nextConfig: NextConfig = {
             key: "Strict-Transport-Security",
             value: "max-age=63072000; includeSubDomains; preload",
           },
-          // Blocks a same-origin popup/tab from getting a `window.opener` handle
-          // back to this page (reverse-tabnabbing) while still allowing OAuth
-          // popups to open — Supabase's Google sign-in is a full-page redirect
-          // anyway, not a popup, so this has no functional effect on that flow.
-          { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+          /*
+            🔴 NO Cross-Origin-Opener-Policy (owner, 2026-11-28: "adjust the header if it will make the measurement
+            work"). `same-origin-allow-popups` (since 2026-07-09) made Chrome swap the page into a new browsing-context
+            group on every navigation, and Lighthouse / PageSpeed lost the trace: every page — live frenzsave.com
+            included — returned NO_NAVSTART and no performance score. Measured: with only this header stripped, the
+            same pages scored normally. What it guarded (reverse-tabnabbing via window.opener) modern browsers already
+            block for target=_blank links (implicit noopener), and sign-in is a full-page redirect, not a popup.
+          */
           // BOTH headers ship, and they are not redundant — they do different jobs:
           //  • enforce  — actually blocks. Permissive script-src so the ad system
           //               keeps working; everything else is real protection TODAY

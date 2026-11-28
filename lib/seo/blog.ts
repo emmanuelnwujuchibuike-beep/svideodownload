@@ -69,7 +69,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         heading: "Is it safe and legal?",
         paragraphs: [
-          "The tool itself is safe: there's no login to compromise, files aren't stored, and transfers are encrypted. Legally, you're responsible for only saving content you own or have permission to use, and for respecting TikTok's terms and the creator's rights. If a video isn't yours, ask the creator before saving it, and never re-upload someone else's work as your own.",
+          "The tool itself is safe: you never enter your TikTok password, files aren't stored, and transfers are encrypted. Legally, you're responsible for only saving content you own or have permission to use, and for respecting TikTok's terms and the creator's rights. If a video isn't yours, ask the creator before saving it, and never re-upload someone else's work as your own.",
         ],
       },
     ],
@@ -92,7 +92,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         heading: "1. Browser-based downloader (recommended)",
         paragraphs: [
-          "The simplest, safest option needs no install and no login. Copy the Reel's link from the share menu, paste it into our Instagram Reels downloader, and save the HD MP4 (or extract MP3 audio). It works identically on iPhone, Android and desktop.",
+          "The simplest, safest option needs no install and never asks for your Instagram password. Copy the Reel's link from the share menu, paste it into our Instagram Reels downloader, and save the HD MP4 (or extract MP3 audio). It works identically on iPhone, Android and desktop.",
         ],
       },
       {
@@ -199,7 +199,7 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "how-to-download-twitter-x-videos",
     title: "How to Save Twitter / X Videos to Watch Offline",
     description:
-      "Save videos and GIFs from X (Twitter) in HD to watch offline — including videos inside quoted posts — free and without an account.",
+      "Save videos and GIFs from X (Twitter) in HD to watch offline — including videos inside quoted posts — free on any device.",
     updated: "2026-10-29",
     date: "2026-06-17",
     readingMinutes: 4,
@@ -236,7 +236,7 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "how-to-download-facebook-videos",
     title: "How to Download Facebook Videos & Reels in HD",
     description:
-      "Save public Facebook videos, Reels and Watch clips in HD or SD — free, on any device, with no login.",
+      "Save public Facebook videos, Reels and Watch clips in HD or SD — free, on any device.",
     date: "2026-06-18",
     readingMinutes: 4,
     toolSlug: "facebook-video-downloader",
@@ -272,7 +272,7 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "how-to-download-snapchat-stories-and-spotlight",
     title: "How to Download Snapchat Stories & Spotlight Videos",
     description:
-      "Save public Snapchat Stories and Spotlight clips as MP4 — free, no app, no login — before they disappear.",
+      "Save public Snapchat Stories and Spotlight clips as MP4 — free, no app — before they disappear.",
     date: "2026-06-19",
     readingMinutes: 4,
     toolSlug: "snapchat-story-downloader",

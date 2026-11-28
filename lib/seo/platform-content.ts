@@ -130,7 +130,7 @@ export const PLATFORM_CONTENT: Partial<Record<PlatformId, PlatformContent>> = {
   instagram: {
     title: "Instagram Downloader — Reels, Videos, Photos & Carousels",
     description:
-      "Download public Instagram Reels, feed videos, photos and full carousels in their original resolution. No app, no login.",
+      "Download public Instagram Reels, feed videos, photos and full carousels in their original resolution. No app needed.",
     heading: "Instagram Downloader",
     subtitle: "Reels, feed posts, carousels and profile pictures at full size.",
     intro: [
@@ -153,7 +153,7 @@ export const PLATFORM_CONTENT: Partial<Record<PlatformId, PlatformContent>> = {
       { title: "Original photos", text: "Feed photos download as the largest JPEG Instagram stores, rather than the smaller display version." },
       { title: "Audio as MP3", text: "Pull the sound out of a Reel when you only need the track or the voiceover." },
       { title: "Public accounts only", text: "Content from private accounts, and Stories you would need to be logged in to see, are not reachable and are not attempted." },
-      { title: "No account needed", text: "You never sign in to Instagram here and we never ask for your password." },
+      { title: "No Instagram login", text: "You never sign in to Instagram here and we never ask for your password." },
     ],
     faqs: [
       { q: "What is the difference between downloading a Reel and a feed video?", a: "Mechanically very little — both are single video files and both download at the best resolution Instagram stores. The practical difference is shape: Reels are vertical 9:16 and feed videos are often 4:5 or square, so the file you get matches how it was uploaded." },
@@ -229,7 +229,7 @@ export const PLATFORM_CONTENT: Partial<Record<PlatformId, PlatformContent>> = {
       { title: "Reels supported", text: "Facebook Reels are vertical video posts and download as the full-resolution file, the same as feed videos." },
       { title: "Audio as MP3", text: "Extract the soundtrack from any public video when you only need the audio." },
       { title: "Public content only", text: "Videos limited to friends, or inside private groups, are not publicly served and are not attempted." },
-      { title: "No login, nothing stored", text: "You never connect a Facebook account, and the file is streamed to your device rather than kept." },
+      { title: "No Facebook login, nothing stored", text: "You never connect a Facebook account, and the file is streamed to your device rather than kept." },
     ],
     faqs: [
       { q: "Which Facebook link formats work?", a: "All the common ones: fb.watch share links, facebook.com/watch/?v=, a Page's /videos/ path, and /reel/ URLs. Tracking parameters that Facebook appends to shared links are harmless and can be left on." },
@@ -381,7 +381,7 @@ export const PLATFORM_CONTENT: Partial<Record<PlatformId, PlatformContent>> = {
       { title: "Crossposts followed", text: "A crosspost points at the original submission; we follow it to the actual media." },
       { title: "Externally hosted posts", text: "Many Reddit posts link elsewhere. Where that destination is a platform we support, the media is fetched from there." },
       { title: "Public subreddits only", text: "Private and approved-only subreddits are not publicly served and cannot be fetched." },
-      { title: "No login", text: "You never connect a Reddit account and no credentials are involved." },
+      { title: "No Reddit login", text: "You never connect a Reddit account and no credentials are involved." },
     ],
     faqs: [
       { q: "Why are Reddit videos silent when I save them elsewhere?", a: "Because Reddit hosts the video and the audio as two separate files, and tools that only grab the video stream produce a silent clip. This downloader fetches both and merges them into one MP4, which is the main reason to use it for Reddit links." },
@@ -476,7 +476,7 @@ export const PLATFORM_CONTENT: Partial<Record<PlatformId, PlatformContent>> = {
     heading: "Telegram Downloader",
     subtitle: "Media from public channels, by message link.",
     intro: [
-      "Telegram's public channels are effectively web pages: anyone with the link can read them without an account, and the media in them is served openly. That is the part this tool works with. A t.me link that points at a specific message in a public channel resolves to the file attached to it.",
+      "Telegram's public channels are effectively web pages: anyone with the link can read them without signing in to Telegram, and the media in them is served openly. That is the part this tool works with. A t.me link that points at a specific message in a public channel resolves to the file attached to it.",
       "Private groups, one-to-one chats and channels that require an invite are a different matter entirely. They are not publicly served, and nothing here attempts to reach them — no account is connected, no session is borrowed, and there is no mechanism by which a private conversation could be fetched.",
     ],
     mobileSteps: [

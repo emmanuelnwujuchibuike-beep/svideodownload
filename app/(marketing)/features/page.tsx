@@ -279,7 +279,7 @@ export default function FeaturesPage() {
         <div className={`mt-16 rounded-[28px] p-8 text-center ${NEU_RAISED}`}>
           <h2 className="text-xl font-bold tracking-tight">Start with a link</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-            No account needed to download. Paste a link and go.
+            Your first download needs no account — a free account keeps you going after that.
           </p>
           <Link
             href="/#download"

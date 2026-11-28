@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a0c3f">
+<title>Frenzsave — Brick Hero</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{background:#fff}
+  body{font-family:"DM Sans","Inter",-apple-system,sans-serif;color:#0f0f16;-webkit-font-smoothing:antialiased;position:relative;overflow-x:hidden}
+  button{font-family:inherit;border:0;background:none;color:inherit}
+
+  /* =====================================================================
+     BRICK HERO BACKGROUND
+     Dark purple bricks. A light moves underneath; bricks lift, tilt and
+     split apart as it passes, so light breaks through the cracks.
+     Animates only transform + opacity (GPU friendly), pauses off-screen.
+     ===================================================================== */
+  .bx{
+    position:absolute;inset:0 0 auto 0;height:420px;z-index:-1;pointer-events:none;overflow:hidden;
+    background:#12072e;
+    /* dark until mid-card, then dissolve into the white page */
+    -webkit-mask-image:linear-gradient(180deg,#000 0,#000 82%,transparent 100%);
+            mask-image:linear-gradient(180deg,#000 0,#000 82%,transparent 100%);
+  }
+  /* the light that travels under the bricks */
+  .bx .under{position:absolute;inset:0;background:radial-gradient(120% 70% at 50% 0%,#1a0b45 0%,#0d0524 70%)}
+  .bx .core{
+    position:absolute;left:0;top:0;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;
+    background:radial-gradient(circle,#ffffff 0%,#d8c8ff 12%,#9b7bff 30%,#5b8cff 48%,rgba(91,140,255,0) 70%);
+    will-change:transform;
+    animation:travel 6s linear infinite;
+  }
+  .bx .core.b{width:220px;height:220px;margin:-110px 0 0 -110px;opacity:.7;
+    background:radial-gradient(circle,#e9e2ff 0%,#8f6bff 30%,rgba(143,107,255,0) 70%);
+    animation-delay:-3s}
+  @keyframes travel{from{transform:translate3d(-100px,-80px,0)}to{transform:translate3d(460px,440px,0)}}
+
+  /* bricks */
+  .bx .wall{position:absolute;inset:0}
+  .bx .k{
+    position:absolute;width:var(--w);height:var(--h);border-radius:5px;
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 40%),
+      linear-gradient(160deg,hsl(262 62% var(--l)),hsl(258 66% calc(var(--l) - 7%)));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.10), inset 0 -1px 0 rgba(0,0,0,.35);
+    will-change:transform;
+    animation:push 6s cubic-bezier(.3,.7,.3,1) infinite;animation-delay:var(--d);
+  }
+  /* bright cracked edge that flashes as the brick splits */
+  .bx .k::after{
+    content:"";position:absolute;inset:0;border-radius:5px;opacity:0;
+    box-shadow:inset 0 0 0 1px rgba(200,180,255,.9), 0 0 14px rgba(160,130,255,.75);
+    animation:edge 6s ease-out infinite;animation-delay:var(--d);
+  }
+  @keyframes push{
+    0%,30%,100%{transform:translate3d(0,0,0) rotate(0) scale(1)}
+    6% {transform:translate3d(var(--px),var(--py),0) rotate(var(--r)) scale(.84)}
+    12%{transform:translate3d(calc(var(--px)*-.3),calc(var(--py)*-.3),0) rotate(calc(var(--r)*-.35)) scale(1.03)}
+    20%{transform:translate3d(0,0,0) rotate(0) scale(.99)}
+  }
+  @keyframes edge{0%,100%{opacity:0}5%{opacity:1}16%{opacity:0}}
+
+  /* depth: darken edges and behind text so it stays readable */
+  .bx .shade{position:absolute;inset:0;
+    background:
+      radial-gradient(120% 55% at 35% 48%,rgba(12,5,32,.62),rgba(12,5,32,0) 72%),
+      linear-gradient(180deg,rgba(14,6,36,.35) 0%,rgba(14,6,36,0) 25%,rgba(14,6,36,0) 70%,rgba(14,6,36,.6) 100%)}
+  .bx .grain{position:absolute;inset:0;opacity:.07;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+
+  .bx.paused *,.bx.paused *::after{animation-play-state:paused!important}
+  @media (prefers-reduced-motion:reduce){ .bx *,.bx *::after{animation:none!important} }
+  /* =================== end brick hero background =================== */
+
+  /* ----- header + hero restyled for the dark background ----- */
+  .header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:4px;padding:12px 14px 10px;color:#fff}
+  .hbtn{width:40px;height:40px;display:grid;place-items:center;position:relative}
+  .hbtn svg{width:23px;height:23px}
+  .logo{font-family:"Inter Display","Inter",sans-serif;font-weight:800;font-size:19px;letter-spacing:-.5px;margin:0 auto 0 4px;
+    background:linear-gradient(90deg,#c7d2ff,#d8b4fe);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .badge{position:absolute;top:2px;left:20px;min-width:22px;height:17px;padding:0 5px;border-radius:9px;background:#ff3b30;color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;box-shadow:0 0 0 2px #1a0c3f}
+  .hero{padding:30px 22px 34px}
+  h1{font-family:"Inter Display","Inter",sans-serif;font-size:42px;line-height:1.04;letter-spacing:-1.2px;font-weight:800;color:#fff;text-shadow:0 2px 20px rgba(10,4,30,.5)}
+  h1 span{background:linear-gradient(95deg,#c8a8ff,#8ab4ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{margin-top:16px;font-size:16.5px;line-height:1.55;color:rgba(235,230,255,.78);text-shadow:0 1px 12px rgba(10,4,30,.6)}
+  .lede b{color:#fff}
+  .dl{margin:0 16px;padding:12px;border-radius:30px;background:#fff;box-shadow:0 0 0 1px rgba(30,20,70,.06),0 24px 50px -20px rgba(20,8,60,.55)}
+  .field{display:flex;align-items:center;gap:11px;height:60px;padding:0 6px 0 16px;border-radius:21px;background:#f5f4f9}
+  .field svg{width:21px;height:21px;color:#6c3cf0}
+  .field span{flex:1;font-size:16px;color:#8f8f9f}
+  .paste{height:46px;padding:0 17px;border-radius:15px;background:#fff;font-size:15px;font-weight:700;color:#6c3cf0;box-shadow:0 1px 2px rgba(30,20,70,.06),0 4px 10px -4px rgba(30,20,70,.12)}
+  .go{margin-top:10px;width:100%;height:60px;border-radius:999px;background:linear-gradient(180deg,#22222d,#0c0c12);color:#fff;font-family:"Inter Display",sans-serif;font-size:18.5px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px}
+  .go svg{width:21px;height:21px}
+  .plats{padding:13px 8px 3px;font-size:14px;color:#6e6e7e}
+  .plats a{color:#4f5bf0;font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+
+<!-- ===== BRICK HERO BACKGROUND markup (first element in the page) ===== -->
+<div class="bx" aria-hidden="true">
+  <div class="under"></div>
+  <div class="core"></div><div class="core b"></div>
+  <div class="wall" id="wall"></div>
+  <div class="shade"></div>
+  <div class="grain"></div>
+</div>
+<script>
+(function(){
+  var wall=document.getElementById('wall'), bx=wall.parentNode;
+  function build(){
+    wall.innerHTML='';
+    var W=bx.offsetWidth, H=bx.offsetHeight, bw=52, bh=26, gap=3, html='';
+    // light path: (-100,-80) -> (460,440) over 6s, scaled to width
+    var sx=W/360, ax=-100*sx, ay=-80, vx=560*sx, vy=520, vv=vx*vx+vy*vy;
+    for(var r=0, y=0; y<H; r++, y+=bh+gap){
+      var off=(r%2)?-(bw+gap)/2:0;
+      for(var x=off; x<W; x+=bw+gap){
+        var cx=x+bw/2, cy=y+bh/2;
+        var s=((cx-ax)*vx+(cy-ay)*vy)/vv;          // when the light reaches this brick
+        var d=(s*6-0.36);                           // seconds
+        var rnd=Math.sin(cx*12.9898+cy*78.233)*43758.5453; rnd-=Math.floor(rnd);
+        var rnd2=Math.sin(cx*39.3+cy*11.7)*9631.7; rnd2-=Math.floor(rnd2);
+        html+='<i class="k" style="left:'+x.toFixed(1)+'px;top:'+y+'px;--w:'+bw+'px;--h:'+bh+'px;'+
+          '--l:'+(17+rnd*6).toFixed(1)+'%;--d:'+(d-6).toFixed(2)+'s;'+
+          '--px:'+((rnd-.5)*8).toFixed(1)+'px;--py:'+(-2-rnd2*5).toFixed(1)+'px;--r:'+((rnd2-.5)*9).toFixed(1)+'deg"></i>';
+      }
+    }
+    wall.innerHTML=html;
+  }
+  build(); addEventListener('resize',function(){clearTimeout(build.t);build.t=setTimeout(build,200)});
+  if('IntersectionObserver' in window) new IntersectionObserver(function(e){bx.classList.toggle('paused',!e[0].isIntersecting)}).observe(bx);
+})();
+</script>
+<!-- ===== end ===== -->
+
+<header class="header">
+  <button class="hbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg></button>
+  <span class="logo">Frenzsave</span>
+  <button class="hbtn" style="color:#c4b5fd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"><path d="M3.5 10.2v3.6c0 .6.4 1.1 1 1.2l2.5.5L19 19.5c.6.2 1-.2 1-.8V5.3c0-.6-.4-1-1-.8L7 8.5l-2.5.5c-.6.1-1 .6-1 1.2z"/><path d="M7.5 15.6 8.6 20"/></svg></button>
+  <button class="hbtn" style="color:#a5b4fc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13.5" rx="3.5"/><path d="M15.5 11h5.5v4.5h-5.5a2.25 2.25 0 0 1 0-4.5z"/></svg></button>
+  <button class="hbtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.6 2.6 0 0 0 2.5-2h-5A2.6 2.6 0 0 0 12 22zm7.3-5.3-1.3-1.6V11a6 6 0 0 0-4.6-5.84V4.4a1.4 1.4 0 0 0-2.8 0v.76A6 6 0 0 0 6 11v4.1l-1.3 1.6A.8.8 0 0 0 5.3 18h13.4a.8.8 0 0 0 .6-1.3z"/></svg><span class="badge">9+</span></button>
+</header>
+
+<section class="hero">
+  <h1>Save. <span>Discover.</span><br>Create and earn.</h1>
+  <p class="lede">Save from the platforms you already use, discover what people share, and create with AI — all in <b>one super app.</b></p>
+</section>
+
+<div class="dl">
+  <div class="field">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>
+    <span>Paste a video or image link</span><button class="paste">Paste</button>
+  </div>
+  <button class="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-5-5m5 5 5-5M5 20h14"/></svg>Download</button>
+  <div class="plats">TikTok, Instagram, X, Snapchat <a href="#">+7 more</a></div>
+</div>
+<div style="height:200px"></div>
+</body>
+</html>

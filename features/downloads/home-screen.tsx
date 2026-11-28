@@ -34,16 +34,17 @@ const UsageDashboard = dynamic(() => import("@/features/downloads/usage-dashboar
 /** The existing H1 and its line (owner: "it should be all the hero H1 that is already existed"), in the display face. */
 export function HomeHero() {
   return (
+    // fz-hero-*: over the brick hero these turn white / lilac (globals.css, owner 2026-11-28); elsewhere they are unchanged
     <section className="px-1 pt-1">
-      <h1 className="font-display text-[clamp(1.85rem,9vw,2.75rem)] font-extrabold leading-[1.02] tracking-[-0.035em] text-frenz-ink">
+      <h1 className="fz-hero-h1 font-display text-[clamp(1.85rem,9vw,2.75rem)] font-extrabold leading-[1.02] tracking-[-0.035em] text-frenz-ink">
         <span className="block">
-          Save. <span className="text-frenz-violet">Discover.</span>
+          Save. <span className="fz-hero-accent text-frenz-violet">Discover.</span>
         </span>
         <span className="block">Create and earn.</span>
       </h1>
-      <p className="mt-3 max-w-md text-pretty text-[15px] leading-relaxed text-frenz-muted">
+      <p className="fz-hero-lede mt-3 max-w-md text-pretty text-[15px] leading-relaxed text-frenz-muted">
         Save from the platforms you already use, discover what people share, and create with AI — all in{" "}
-        <span className="font-semibold text-frenz-ink">one super app.</span>
+        <span className="fz-hero-strong font-semibold text-frenz-ink">one super app.</span>
       </p>
     </section>
   );

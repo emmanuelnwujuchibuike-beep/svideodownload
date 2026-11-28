@@ -4063,16 +4063,17 @@ html[data-cover-scrolled] .fz-cover-bar {
 .dark .frenz-wordmark-edge {
   -webkit-text-stroke: 0;
 }
-/* ── THE ALIVE HERO (owner, 2026-11-28, design/frenzsave-hero-alive.html: "premium and lively … every animation should
-   load after the page opens and only light weight CSS to never cause over heating") ─────────────────────────────────
-   features/downloads/hero-fx.tsx. Behind the header and hero of the landing and /downloads, light mode only; it
-   replaces the plain cover wash there (the wash stays for dark mode).
-   🔴 LIGHT BY CONSTRUCTION — keep it that way:
-   · only `transform` and `opacity` animate (compositor-only, no per-frame paint). The mock-up's `filter: blur()` blobs
-     are soft radial gradients here; its animated `mask-size` pulse (a repaint every frame) is gone; its
-     `mix-blend-mode` grain is plain opacity. Never add filter, blur, mask or blend animation to this block.
-   · every layer is hidden and paused until `.is-on` — set after the window `load` event and an idle moment — and
-     paused again by `.is-paused` off screen; Reduce Motion never starts it. `contain: strict` keeps its work inside. */
+/* ── THE BRICK HERO (owner, 2026-11-28, design/frenzsave-hero-bricks.html — chosen: "build the dark design, light")
+   features/downloads/hero-fx.tsx. Behind the header and hero of the landing and /downloads, in both themes: a dark
+   purple brick wall with a glowing light travelling underneath; light breaks through the mortar, and the bricks near
+   its path lift, tilt and crack as it passes. It replaces the light "alive hero" (aurora, halo, wall) of the same day.
+   🔴 LIGHT BY CONSTRUCTION — keep it that way (owner: "only light weight CSS to never cause over heating"):
+   · only `transform` and `opacity` animate — the light, the moving bricks and their crack glow are finished layers
+     the compositor moves; every gradient, shadow and glow is drawn once. No will-change, no filter, no blend.
+   · of the ~110 bricks only those near the light's path move (features/downloads/hero-fx.tsx BAND) — the rest are
+     drawn once and never touched. The bricks are built after the page has opened (`load` + an idle moment); until
+     then the hero is its plain dark ground, which is what first paint shows.
+   · it pauses off screen (`.is-paused`), and Reduce Motion / Data Saver never start it. `contain: strict`. */
 .fz-fx {
   position: absolute;
   inset: 0 0 auto 0;
@@ -4081,228 +4082,161 @@ html[data-cover-scrolled] .fz-cover-bar {
   pointer-events: none;
   overflow: hidden;
   contain: strict;
-  /* lighter (owner, 2026-11-28: "reduce the thickness of the hero gradient color so it becomes a bit lighter") */
-  background: linear-gradient(180deg, #f3f3ff 0%, #f7f7ff 45%, #fcfcff 75%, #fff 100%);
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 78%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0%, #000 78%, transparent 100%);
+  background: #12072e;
+  /* dark until mid-card, then dissolve into the white page */
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 82%, transparent 100%);
 }
-/* no animation is even attached until .is-on (a paused animation would still show its frame) */
 .fz-fx > i {
   position: absolute;
   display: block;
+}
+.fz-fx.is-paused *,
+.fz-fx.is-paused *::after {
+  animation-play-state: paused !important;
+}
+/* the ground under the bricks */
+.fz-fx__under {
+  inset: 0;
+  background: radial-gradient(120% 70% at 50% 0%, #1a0b45 0%, #0d0524 70%);
+}
+/* the light that travels under the wall, corner to corner (its path is set by the component: --fx-x0 … --fx-y1) */
+.fz-fx__core {
+  left: 0;
+  top: 0;
+  width: 300px;
+  height: 300px;
+  margin: -150px 0 0 -150px;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+  background: radial-gradient(circle, #ffffff 0%, #d8c8ff 12%, #9b7bff 30%, #5b8cff 48%, rgb(91 140 255 / 0) 70%);
+}
+.fz-fx__core.is-b {
+  width: 220px;
+  height: 220px;
+  margin: -110px 0 0 -110px;
+  background: radial-gradient(circle, #e9e2ff 0%, #8f6bff 30%, rgb(143 107 255 / 0) 70%);
+}
+.fz-fx.is-on .fz-fx__core {
+  opacity: 1;
+  animation: fz-fx-travel 6s linear infinite;
+}
+.fz-fx.is-on .fz-fx__core.is-b {
+  opacity: 0.7;
+  animation-delay: -3s;
+}
+@keyframes fz-fx-travel {
+  from { transform: translate3d(var(--fx-x0, -100px), var(--fx-y0, -80px), 0); }
+  to { transform: translate3d(var(--fx-x1, 460px), var(--fx-y1, 440px), 0); }
+}
+/* the bricks — built by the component once the page has opened */
+.fz-fx__wall {
+  inset: 0;
   opacity: 0;
   transition: opacity 0.9s ease;
 }
-.fz-fx.is-paused > i {
-  animation-play-state: paused !important;
-}
-/* 1. the light — four soft colour fields (lilac, periwinkle, sky, a breath of cyan) on long, unrelated loops
-   (owner, 2026-11-28: "the wave animation is too amateur … something professional and premium"). Premium is restraint:
-   slow (30–44 s), small (≤ 40 px, ≤ 6 %), never ping-pong — each field travels a closed path through three waypoints
-   with its own period, so the composition never visibly repeats. Soft gradients, no blur filter. */
-.fz-fx__aur {
-  border-radius: 50%;
-}
-.fz-fx.is-on .fz-fx__aur {
-  opacity: 0.62;
-  transition-duration: 1.6s;
-  animation: fz-fx-a1 34s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-}
-.fz-fx__a1 {
-  width: 420px;
-  height: 340px;
-  left: -150px;
-  top: -120px;
-  background: radial-gradient(closest-side, rgb(206 196 255 / 0.95), rgb(206 196 255 / 0.45) 55%, rgb(206 196 255 / 0));
-}
-.fz-fx__a2 {
-  width: 400px;
-  height: 330px;
-  right: -170px;
-  top: -100px;
-  background: radial-gradient(closest-side, rgb(182 205 255 / 0.95), rgb(182 205 255 / 0.45) 55%, rgb(182 205 255 / 0));
-}
-.fz-fx.is-on .fz-fx__a2 {
-  animation-name: fz-fx-a2;
-  animation-duration: 41s;
-  animation-delay: -9s;
-}
-.fz-fx__a3 {
-  width: 340px;
-  height: 260px;
-  left: calc(32% - 60px);
-  top: 70px;
-  background: radial-gradient(closest-side, rgb(214 206 255 / 0.8), rgb(214 206 255 / 0.35) 55%, rgb(214 206 255 / 0));
-}
-.fz-fx.is-on .fz-fx__a3 {
-  opacity: 0.48;
-  animation-name: fz-fx-a3;
-  animation-duration: 38s;
-  animation-delay: -17s;
-}
-.fz-fx__a4 {
-  width: 240px;
-  height: 200px;
-  right: calc(8% - 40px);
-  top: 130px;
-  background: radial-gradient(closest-side, rgb(176 226 255 / 0.75), rgb(176 226 255 / 0.3) 55%, rgb(176 226 255 / 0));
-}
-.fz-fx.is-on .fz-fx__a4 {
-  opacity: 0.34;
-  animation-name: fz-fx-a4;
-  animation-duration: 44s;
-  animation-delay: -23s;
-}
-@keyframes fz-fx-a1 {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  33% { transform: translate3d(36px, 18px, 0) scale(1.05); }
-  66% { transform: translate3d(14px, 34px, 0) scale(0.98); }
-}
-@keyframes fz-fx-a2 {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  33% { transform: translate3d(-30px, 26px, 0) scale(0.97); }
-  66% { transform: translate3d(-40px, 6px, 0) scale(1.06); }
-}
-@keyframes fz-fx-a3 {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  33% { transform: translate3d(-34px, -14px, 0) scale(1.04); }
-  66% { transform: translate3d(22px, -22px, 0) scale(0.97); }
-}
-@keyframes fz-fx-a4 {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  33% { transform: translate3d(-26px, -18px, 0) scale(1.06); }
-  66% { transform: translate3d(-8px, 16px, 0) scale(0.96); }
-}
-/* 2. the dot grid — a quiet, static texture at the very top, fading out well before the headline */
-.fz-fx__grid {
-  inset: 0 0 auto 0;
-  height: 240px;
-  background-image: radial-gradient(circle at 1px 1px, rgb(88 90 240 / 0.13) 1px, transparent 1.4px);
-  background-size: 20px 20px;
-  -webkit-mask-image: radial-gradient(110% 75% at 50% 0%, #000 15%, transparent 70%);
-  mask-image: radial-gradient(110% 75% at 50% 0%, #000 15%, transparent 70%);
-}
-.fz-fx.is-on .fz-fx__grid {
+.fz-fx.is-on .fz-fx__wall,
+.fz-fx.is-still .fz-fx__wall {
   opacity: 1;
-  transition-duration: 1.6s;
-}
-/* 3. the halo and the scan (owner, 2026-11-28: the spreading ring "too amateur" → "upgrade it to look more
-   professional and more modern and futuristic"). Where the ring used to spread, top right: a hairline orbit with one
-   bright arc travelling round it, and inside it a fine tick ring — an instrument dial — turning the other way. Every piece only ROTATES or SLIDES (transform), its gradients and
-   masks are static, so the compositor turns finished layers and nothing repaints. */
-.fz-fx__halo,
-.fz-fx__ticks {
-  border-radius: 50%;
-}
-/* sized to stay in the top corner, behind the header's icons — it never crosses the headline */
-.fz-fx__halo {
-  width: 210px;
-  height: 210px;
-  left: calc(86% - 105px);
-  top: -115px;
-  /* the orbit: a faint full hairline, and a brighter violet → sky arc on it */
-  background:
-    conic-gradient(from 0deg, rgb(124 92 255 / 0) 0deg, rgb(124 92 255 / 0.62) 70deg, rgb(96 165 250 / 0.42) 115deg, rgb(96 165 250 / 0) 160deg, rgb(124 92 255 / 0) 360deg),
-    rgb(124 92 255 / 0.16);
-  -webkit-mask-image: radial-gradient(closest-side, transparent calc(100% - 1.6px), #000 calc(100% - 1.2px), #000 calc(100% - 0.2px), transparent 100%);
-  mask-image: radial-gradient(closest-side, transparent calc(100% - 1.6px), #000 calc(100% - 1.2px), #000 calc(100% - 0.2px), transparent 100%);
-}
-.fz-fx.is-on .fz-fx__halo {
-  opacity: 1;
-  transition-duration: 1.6s;
-  animation: fz-fx-spin 24s linear infinite;
-}
-.fz-fx__ticks {
-  width: 160px;
-  height: 160px;
-  left: calc(86% - 80px);
-  top: -90px;
-  background: repeating-conic-gradient(rgb(124 92 255 / 0.42) 0deg 0.8deg, transparent 0.8deg 6deg);
-  -webkit-mask-image: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px), #000 calc(100% - 1px), transparent 100%);
-  mask-image: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px), #000 calc(100% - 1px), transparent 100%);
-}
-.fz-fx.is-on .fz-fx__ticks {
-  opacity: 0.55;
-  transition-duration: 1.6s;
-  animation: fz-fx-spin 60s linear infinite reverse;
-}
-@keyframes fz-fx-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-/* the brick wall (owner, 2026-11-28: "a black brick the whole of the hero" — chosen: "black brick wall behind hero",
-   faint so the headline stays readable). One static picture of black bricks in running bond (an SVG tile), cut into
-   large blocks of the wall; every 14 s the wall breaks — each block slides, tilts and dims on its own path (--x, --y,
-   --r) — then flies back and locks together. Blocks sit on whole tiles, so the joints line up when it is whole. Only
-   translate, rotate and opacity animate; the bricks are drawn once. Phones get the three columns they can see. */
-.fz-fx__wall {
-  inset: 0;
-}
-.fz-fx.is-on .fz-fx__wall {
-  opacity: 1;
-  transition-duration: 1.6s;
 }
 .fz-fx__wall > i {
   position: absolute;
   display: block;
-  width: 144px;
-  height: 96px;
-  opacity: 0.075;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='32'><g fill='%23000'><rect x='1' y='1' width='34' height='14' rx='2'/><rect x='-17' y='17' width='34' height='14' rx='2'/><rect x='19' y='17' width='34' height='14' rx='2'/></g></svg>");
-  background-size: 36px 32px;
+  width: 52px;
+  height: 26px;
+  border-radius: 5px;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 40%),
+    linear-gradient(160deg, hsl(262 62% var(--l)), hsl(258 66% calc(var(--l) - 7%)));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 -1px 0 rgb(0 0 0 / 0.35);
 }
-.fz-fx.is-on .fz-fx__wall > i {
-  animation: fz-fx-block 14s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+/* a brick near the light's path: lifts, tilts and settles as the light passes; its cracked edge flashes */
+.fz-fx.is-on .fz-fx__wall > .is-live {
+  animation: fz-fx-push 6s cubic-bezier(0.3, 0.7, 0.3, 1) infinite;
+  animation-delay: var(--d);
 }
-.fz-fx.is-paused .fz-fx__wall > i {
-  animation-play-state: paused !important;
-}
-@media (max-width: 479px) {
-  .fz-fx__wall > .is-far {
-    display: none;
-  }
-}
-@keyframes fz-fx-block {
-  0%, 40% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0.075; }
-  52% { transform: translate3d(var(--x), var(--y), 0) rotate(var(--r)); opacity: 0.05; }
-  66% { transform: translate3d(calc(var(--x) * 1.2), calc(var(--y) * 1.2), 0) rotate(calc(var(--r) * 1.25)); opacity: 0.04; }
-  82%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0.075; }
-}
-/* 4. (the mock-up's rising flames were removed — owner, 2026-11-28: "remove the moving circle like fire that floats above") */
-/* 5. a fine grain for a premium, non-flat finish — a static texture, plain opacity, no blend mode */
-.fz-fx__grain {
+.fz-fx__wall > .is-live::after {
+  content: "";
+  position: absolute;
   inset: 0;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.6'/></svg>");
+  border-radius: 5px;
+  opacity: 0;
+  box-shadow: inset 0 0 0 1px rgb(200 180 255 / 0.9), 0 0 14px rgb(160 130 255 / 0.75);
 }
-.fz-fx.is-on .fz-fx__grain {
-  opacity: 0.05;
+.fz-fx.is-on .fz-fx__wall > .is-live::after {
+  animation: fz-fx-edge 6s ease-out infinite;
+  animation-delay: var(--d);
+}
+@keyframes fz-fx-push {
+  0%, 30%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  6% { transform: translate3d(var(--px), var(--py), 0) rotate(var(--r)) scale(0.84); }
+  12% { transform: translate3d(calc(var(--px) * -0.3), calc(var(--py) * -0.3), 0) rotate(calc(var(--r) * -0.35)) scale(1.03); }
+  20% { transform: translate3d(0, 0, 0) rotate(0deg) scale(0.99); }
+}
+@keyframes fz-fx-edge {
+  0%, 100% { opacity: 0; }
+  5% { opacity: 1; }
+  16% { opacity: 0; }
+}
+/* depth: darker at the edges and behind the text, so the headline stays readable */
+.fz-fx__shade {
+  inset: 0;
+  background:
+    radial-gradient(120% 55% at 35% 48%, rgb(12 5 32 / 0.62), rgb(12 5 32 / 0) 72%),
+    linear-gradient(180deg, rgb(14 6 36 / 0.35) 0%, rgb(14 6 36 / 0) 25%, rgb(14 6 36 / 0) 70%, rgb(14 6 36 / 0.6) 100%);
 }
 @media (prefers-reduced-motion: reduce) {
-  .fz-fx > i {
+  .fz-fx *,
+  .fz-fx *::after {
     animation: none !important;
   }
 }
-/* dark mode keeps its own quiet wash — the alive hero is a light-mode surface */
-.dark .fz-fx {
-  display: none;
-}
-/* where the alive hero is drawn (light mode), it IS the top of the page: the plain cover wash steps aside and the
-   bars are see-through at the top, so the header floats over it */
-html:not(.dark) .fz-cover-top:has(> .fz-fx),
-html:not(.dark):not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar {
+/* where the brick hero is drawn it IS the top of the page: the plain cover wash steps aside, and the bars are
+   see-through at the top so the header sits on the bricks */
+.fz-cover-top:has(> .fz-fx),
+html:not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar {
   background-image: none;
 }
-html:not(.dark):not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar {
+html:not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar {
   background-color: transparent;
 }
-/* scrolled a little but still over the hero (owner, 2026-11-28: plain "when they scrolled passed the hero section that
-   has the gradient, not on every scroll down"): the bar takes the hero's own top colour, solid, so the headline sliding
-   under it never shows through the icons; past the hero it is plain white (data-cover-scrolled, above) */
-html:not(.dark)[data-cover-moving]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {
-  background-color: #f3f3ff;
+/* scrolled a little but still over the hero (owner, 2026-11-28: plain only "when they scrolled passed the hero
+   section"): the bar takes the hero's own dark, solid, so the headline sliding under it never shows through the
+   icons; past the hero it is the plain bar again (data-cover-scrolled) */
+html[data-cover-moving]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {
+  background-color: #12072e;
 }
-html:not(.dark) .fz-cover-page:has(> .fz-fx)::before {
+/* over the dark hero the bar's icons and words are white (they are black on the plain bar — owner, same day) */
+html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]),
+html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) :is(.text-frenz-ink, .text-foreground) {
+  color: #fff;
+}
+/* and the Frenzsave wordmark takes the design's light lilac, without its black edge */
+html:not([data-cover-scrolled]) body:has(.fz-fx) .frenz-wordmark-edge {
+  -webkit-text-stroke: 0;
+  background-image: linear-gradient(90deg, #c7d2ff, #d8b4fe);
+}
+.fz-cover-page:has(> .fz-fx)::before {
   content: none;
+}
+/* the hero's words over the bricks: white headline, the design's lilac → blue accent, a soft light lede */
+:is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-h1 {
+  color: #fff;
+  text-shadow: 0 2px 20px rgb(10 4 30 / 0.5);
+}
+:is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-accent {
+  background-image: linear-gradient(95deg, #c8a8ff, #8ab4ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+:is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-lede {
+  color: rgb(235 230 255 / 0.78);
+  text-shadow: 0 1px 12px rgb(10 4 30 / 0.6);
+}
+:is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-lede .fz-hero-strong {
+  color: #fff;
 }
 /* on /downloads the page box starts below the shell's bar — the hero reaches up to the top of the document, exactly as
    the wash's ::before did; on a desktop it stays over the content column */

@@ -20,7 +20,7 @@ describe("the bar turns plain only once the hero's colour has scrolled past it",
     expect(hook).toContain("const mid = !now && y > 4;");
     expect(hook).toContain('root.removeAttribute("data-cover-moving");');
     expect(readFileSync("app/globals.css", "utf8")).toMatch(
-      /html:not\(\.dark\)\[data-cover-moving\]:not\(\[data-cover-scrolled\]\) body:has\(\.fz-fx\) :is\(\.fz-cover-bar, \[data-app-topbar\], \[data-app-topbar-strip\]\) \{\s*background-color: #f3f3ff;/,
+      /html\[data-cover-moving\]:not\(\[data-cover-scrolled\]\) body:has\(\.fz-fx\) :is\(\.fz-cover-bar, \[data-app-topbar\], \[data-app-topbar-strip\]\) \{\s*background-color: #12072e;/,
     );
   });
 

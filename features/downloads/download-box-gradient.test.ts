@@ -60,11 +60,13 @@ describe("the download box is plain white", () => {
   it("the browser's status-bar strip carries the wash's first colour on both pages (owner: reach the safe area)", () => {
     for (const f of ["app/(marketing)/page.tsx", "app/(app)/downloads/page.tsx"]) {
       const src = read(f);
-      expect(src, f).toContain('{ media: "(prefers-color-scheme: light)", color: "#f3f3ff" },');
+      // the brick hero is dark in both themes (2026-11-28)
+      expect(src, f).toContain('{ media: "(prefers-color-scheme: light)", color: "#12072e" },');
+      expect(src, f).toContain('{ media: "(prefers-color-scheme: dark)", color: "#12072e" },');
       expect(src, f).toContain("export const viewport: Viewport = {");
     }
-    // the alive hero's first colour IS that theme colour (2026-11-28) — the two cannot drift apart unnoticed
-    expect(read("app/globals.css")).toContain("background: linear-gradient(180deg, #f3f3ff 0%,");
+    // the brick hero's ground IS that theme colour — the two cannot drift apart unnoticed
+    expect(read("app/globals.css")).toMatch(/\.fz-fx \{[^}]*background: #12072e;/);
   });
 
   it("the Frenz AI and Wallpapers cards are just light (owner: reduce the colour)", () => {

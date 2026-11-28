@@ -60,8 +60,21 @@ describe("a Paystack Pro keeps the month it paid for", () => {
     expect(row!.status).toBe("canceled");
   });
 
-  it("a renewing Paystack plan is untouched by the period check", async () => {
+  it("a renewing Paystack card subscription is never dropped by a stale date — its card renews it", async () => {
     const { flutterwaveSitePlanCurrent } = await import("@/lib/monetization/plan");
-    expect(flutterwaveSitePlanCurrent({ provider: "paystack", current_period_end: new Date(Date.now() - 10 * DAY).toISOString(), cancel_at_period_end: false })).toBe(true);
+    expect(flutterwaveSitePlanCurrent({ provider: "paystack", current_period_end: new Date(Date.now() - 40 * DAY).toISOString(), cancel_at_period_end: false })).toBe(true);
+  });
+
+  it("a manual admin grant is one month (owner: 'manual admin should have a monthly')", async () => {
+    const { flutterwaveSitePlanCurrent } = await import("@/lib/monetization/plan");
+    const inMonth = new Date(Date.now() + 20 * DAY).toISOString();
+    expect(flutterwaveSitePlanCurrent({ provider: "manual", current_period_end: inMonth, cancel_at_period_end: true })).toBe(true);
+    expect(flutterwaveSitePlanCurrent({ provider: "manual", current_period_end: inMonth, cancel_at_period_end: true }, Date.now() + 21 * DAY)).toBe(false);
+    const { readFileSync } = await import("node:fs");
+    const route = readFileSync("app/api/admin/plan/route.ts", "utf8");
+    expect(route).toContain("monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1);");
+    // a member with a Paystack card subscription stays on it, so the card renews the grant
+    expect(route).toContain('const renewsByCard = active && held?.provider === "paystack" && !!held.subscription_ref;');
+    expect(route).toContain('provider: renewsByCard ? "paystack" : "manual",');
   });
 });

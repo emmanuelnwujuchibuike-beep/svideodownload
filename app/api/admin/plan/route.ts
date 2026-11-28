@@ -57,12 +57,27 @@ export async function POST(request: Request) {
   const userId = profile.id as string;
 
   const active = plan !== "free";
+  /*
+    🔴 A MANUAL GRANT IS ONE MONTH, AND RENEWS LIKE THE MEMBER'S OWN SUBSCRIPTION (owner, 2026-11-28: "manual admin
+    should have a monthly and renew with the previous card sub method"). Before, a manual grant never expired.
+    · The member already has a Paystack card subscription (subscription_ref): the row stays a Paystack row, so the
+      card's next charge renews it through the webhook exactly as before; this grant covers the month until then.
+    · No card subscription: a "manual" month that simply ends (lib/monetization/plan.ts).
+  */
+  const { data: heldRow } = await db.from("subscriptions").select("provider, subscription_ref").eq("user_id", userId).maybeSingle();
+  const held = heldRow as { provider?: string | null; subscription_ref?: string | null } | null;
+  const renewsByCard = active && held?.provider === "paystack" && !!held.subscription_ref;
+  const monthEnd = new Date();
+  monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1);
   const { error } = await db.from("subscriptions").upsert(
     {
       user_id: userId,
       plan: active ? plan : "free",
       status: active ? "active" : "canceled",
-      provider: "manual",
+      provider: renewsByCard ? "paystack" : "manual",
+      current_period_end: active ? monthEnd.toISOString() : null,
+      // a card subscription renews; a manual month ends at its date
+      cancel_at_period_end: active ? !renewsByCard : false,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "user_id" },
@@ -83,5 +98,5 @@ export async function POST(request: Request) {
     metadata: { plan, source: "admin_manual", by: admin.email },
   });
 
-  return NextResponse.json({ ok: true, email, plan });
+  return NextResponse.json({ ok: true, email, plan, periodEnd: active ? monthEnd.toISOString() : null, renewsByCard });
 }

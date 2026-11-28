@@ -31,9 +31,21 @@ export function flutterwaveSitePlanCurrent(row: { provider?: string | null; curr
     disabled after a transfer payment, 2026-11-28): it counts exactly to its paid-through date, then lapses.
   */
   if (row.provider === "paystack") {
+    /*
+      A renewing card subscription stays lifecycle-driven (Paystack's own disable / failed-payment events end it): older
+      rows can carry a stale date from before every renewal recorded one, and judging them by it would drop paying
+      members. A plan SET TO END (not renewing, or disabled after a transfer — sync.ts, 2026-11-28) counts exactly to
+      its paid-through date.
+    */
     if (!row.cancel_at_period_end || !row.current_period_end) return true;
     const paidThrough = Date.parse(row.current_period_end);
     return !Number.isFinite(paidThrough) || now <= paidThrough;
+  }
+  // a manual admin grant is one month (2026-11-28); an older grant with no date keeps going
+  if (row.provider === "manual") {
+    if (!row.current_period_end) return true;
+    const until = Date.parse(row.current_period_end);
+    return !Number.isFinite(until) || now <= until;
   }
   if (row.provider !== "flutterwave" && row.provider !== "wallet") return true;
   const end = row.current_period_end ? Date.parse(row.current_period_end) : NaN;

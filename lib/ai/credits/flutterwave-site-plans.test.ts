@@ -318,7 +318,10 @@ describe("renewals, cancellation and expiry (Part 3.3)", () => {
     expect(flutterwaveSitePlanCurrent({ provider: "flutterwave", current_period_end: ago(2 * DAY), cancel_at_period_end: true })).toBe(false);
     expect(flutterwaveSitePlanCurrent({ provider: "flutterwave", current_period_end: ago(4 * DAY) })).toBe(false);
     expect(flutterwaveSitePlanCurrent({ provider: "flutterwave", current_period_end: null })).toBe(false);
+    // a renewing Paystack card subscription stays lifecycle-driven (a stale date never drops a paying member) …
     expect(flutterwaveSitePlanCurrent({ provider: "paystack", current_period_end: ago(400 * DAY) })).toBe(true);
+    // … only one SET TO END follows its date (2026-11-28)
+    expect(flutterwaveSitePlanCurrent({ provider: "paystack", current_period_end: ago(DAY), cancel_at_period_end: true })).toBe(false);
     db.tables.subscriptions!.push(fwRow({ current_period_end: ago(4 * DAY) }));
     expect(await getUserPlan(USER)).toBe("free");
   });

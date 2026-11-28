@@ -41,7 +41,7 @@ export function PlanManager({ subscribers }: { subscribers: Subscriber[] }) {
         text:
           targetPlan === "free"
             ? `Removed ${targetEmail} from paid plan.`
-            : `Set ${targetEmail} to ${targetPlan}.`,
+            : `Set ${targetEmail} to ${targetPlan} until ${json.periodEnd ? new Date(json.periodEnd).toLocaleDateString() : "next month"}${json.renewsByCard ? " — renews on their card" : ""}.`,
       });
       setEmail("");
       router.refresh();
@@ -63,8 +63,8 @@ export function PlanManager({ subscribers }: { subscribers: Subscriber[] }) {
         <UserPlus className="h-5 w-5 text-primary" /> Members &amp; plans
       </h2>
       <p className="mb-4 text-sm text-muted-foreground">
-        Manually grant or remove Pro/Business by email. (Doesn&apos;t cancel a
-        live Paystack subscription — use it for comps &amp; support.)
+        Grant or remove Pro/Business by email. A grant lasts one month; if the member has a Paystack card subscription,
+        their card renews it as usual, otherwise it ends after the month.
       </p>
 
       <form onSubmit={onSubmit} className="flex flex-wrap items-center gap-2">

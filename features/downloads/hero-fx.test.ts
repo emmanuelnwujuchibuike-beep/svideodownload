@@ -82,22 +82,29 @@ describe("the alive hero is light", () => {
     expect(rules).toMatch(/\.fz-fx\.is-on \.fz-fx__ticks \{[^}]*animation: fz-fx-spin 60s linear infinite reverse;/);
   });
 
-  it("no light scan; a brick that moves, shatters and rebuilds (owner, 2026-11-28)", () => {
+  it("no light scan, no small brick: a faint black brick wall behind the whole hero breaks and rebuilds (owner, 2026-11-28)", () => {
     const c = readFileSync("features/downloads/hero-fx.tsx", "utf8");
     const rules = block(css).replace(/\/\*[\s\S]*?\*\//g, "");
-    expect(c).not.toContain("fz-fx__scan");
-    expect(rules).not.toMatch(/fz-fx__scan|fz-fx-scan/);
-    // six pieces, each with its own shatter path
-    const brick = c.slice(c.indexOf('<i className="fz-fx__brick">'), c.indexOf("</i>", c.indexOf('<i className="fz-fx__brick">')) + 4);
-    expect(brick.match(/"--x": "-?\d+px", "--y": "-?\d+px", "--r": "-?\d+deg"/g)).toHaveLength(6);
-    // whole at the start and the end of the loop, apart in the middle — by translate / rotate / opacity only
-    const shard = /@keyframes fz-fx-shard \{([\s\S]*?\})\s*\}/.exec(rules)?.[1] ?? "";
-    expect(shard).toMatch(/0%, 30% \{ transform: translate3d\(0, 0, 0\) rotate\(0deg\); opacity: 1; \}/);
-    expect(shard).toMatch(/44% \{ transform: translate3d\(var\(--x\), var\(--y\), 0\) rotate\(var\(--r\)\);/);
-    expect(shard).toMatch(/78%, 100% \{ transform: translate3d\(0, 0, 0\) rotate\(0deg\); opacity: 1; \}/);
-    expect(rules).toMatch(/\.fz-fx\.is-on \.fz-fx__brick > i \{\s*animation: fz-fx-shard 12s/);
-    // its pieces pause off screen with the rest
-    expect(rules).toMatch(/\.fz-fx\.is-paused \.fz-fx__brick > i \{\s*animation-play-state: paused !important;/);
+    expect(c).not.toMatch(/fz-fx__scan|fz-fx__brick/);
+    expect(rules).not.toMatch(/fz-fx__scan|fz-fx-scan|fz-fx__brick|fz-fx-shard/);
+    // 24 blocks of 144 × 96 — whole brick tiles (36 × 32), so the joints line up when the wall is whole
+    expect(c).toContain("const WALL = Array.from({ length: 24 }");
+    expect(c).toContain("left: b.c * 144, top: b.r * 96");
+    expect(rules).toMatch(/\.fz-fx__wall > i \{[^}]*width: 144px;\s*height: 96px;[^}]*background-size: 36px 32px;/);
+    // black bricks, faint enough for the headline
+    expect(rules).toMatch(/fill='%23000'/);
+    const op = Number(/\.fz-fx__wall > i \{[^}]*opacity: ([\d.]+);/.exec(rules)?.[1]);
+    expect(op).toBeGreaterThan(0);
+    expect(op).toBeLessThanOrEqual(0.1);
+    // whole at the start and the end of the loop, apart in the middle — translate / rotate / opacity only
+    const kf = /@keyframes fz-fx-block \{([\s\S]*?\})\s*\}/.exec(rules)?.[1] ?? "";
+    expect(kf).toMatch(/0%, 40% \{ transform: translate3d\(0, 0, 0\) rotate\(0deg\);/);
+    expect(kf).toMatch(/52% \{ transform: translate3d\(var\(--x\), var\(--y\), 0\) rotate\(var\(--r\)\);/);
+    expect(kf).toMatch(/82%, 100% \{ transform: translate3d\(0, 0, 0\) rotate\(0deg\);/);
+    expect(rules).toMatch(/\.fz-fx\.is-on \.fz-fx__wall > i \{\s*animation: fz-fx-block 14s/);
+    // its blocks pause off screen with the rest, and phones carry only the columns they can see
+    expect(rules).toMatch(/\.fz-fx\.is-paused \.fz-fx__wall > i \{\s*animation-play-state: paused !important;/);
+    expect(rules).toMatch(/@media \(max-width: 479px\) \{\s*\.fz-fx__wall > \.is-far \{\s*display: none;/);
   });
 
   it("is behind the hero on both pages", () => {

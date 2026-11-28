@@ -4230,46 +4230,43 @@ html[data-cover-scrolled] .fz-cover-bar {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
-/* the brick (owner, 2026-11-28: "remove the white sparkling light that moves from left to right, instead use an
-   animation that is like a brick that moves and shatter and rebuild"). A small glowing brick of six pieces drifts a
-   little, shatters — each piece tumbling out on its own path (--x, --y, --r) — then flies back and locks together,
-   every 12 s. The brick and its pieces only translate, rotate and fade; their gradients are static. */
-.fz-fx__brick {
-  right: 9%;
-  top: 128px;
-  width: 54px;
-  height: 22px;
+/* the brick wall (owner, 2026-11-28: "a black brick the whole of the hero" — chosen: "black brick wall behind hero",
+   faint so the headline stays readable). One static picture of black bricks in running bond (an SVG tile), cut into
+   large blocks of the wall; every 14 s the wall breaks — each block slides, tilts and dims on its own path (--x, --y,
+   --r) — then flies back and locks together. Blocks sit on whole tiles, so the joints line up when it is whole. Only
+   translate, rotate and opacity animate; the bricks are drawn once. Phones get the three columns they can see. */
+.fz-fx__wall {
+  inset: 0;
 }
-.fz-fx.is-on .fz-fx__brick {
-  opacity: 0.85;
+.fz-fx.is-on .fz-fx__wall {
+  opacity: 1;
   transition-duration: 1.6s;
-  animation: fz-fx-brick 12s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
-.fz-fx__brick > i {
+.fz-fx__wall > i {
   position: absolute;
   display: block;
-  width: 17px;
-  height: 10px;
-  border-radius: 2.5px;
-  background: linear-gradient(135deg, #a78bfa, #7c5cff 55%, #60a5fa);
-  box-shadow: 0 0 10px rgb(124 92 255 / 0.35);
+  width: 144px;
+  height: 96px;
+  opacity: 0.075;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='32'><g fill='%23000'><rect x='1' y='1' width='34' height='14' rx='2'/><rect x='-17' y='17' width='34' height='14' rx='2'/><rect x='19' y='17' width='34' height='14' rx='2'/></g></svg>");
+  background-size: 36px 32px;
 }
-.fz-fx.is-on .fz-fx__brick > i {
-  animation: fz-fx-shard 12s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+.fz-fx.is-on .fz-fx__wall > i {
+  animation: fz-fx-block 14s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
-.fz-fx.is-paused .fz-fx__brick > i {
+.fz-fx.is-paused .fz-fx__wall > i {
   animation-play-state: paused !important;
 }
-@keyframes fz-fx-brick {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  30% { transform: translate3d(-14px, 4px, 0); }
-  70% { transform: translate3d(-6px, -3px, 0); }
+@media (max-width: 479px) {
+  .fz-fx__wall > .is-far {
+    display: none;
+  }
 }
-@keyframes fz-fx-shard {
-  0%, 30% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
-  44% { transform: translate3d(var(--x), var(--y), 0) rotate(var(--r)); opacity: 0.55; }
-  62% { transform: translate3d(calc(var(--x) * 1.15), calc(var(--y) * 1.15), 0) rotate(calc(var(--r) * 1.2)); opacity: 0.45; }
-  78%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+@keyframes fz-fx-block {
+  0%, 40% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0.075; }
+  52% { transform: translate3d(var(--x), var(--y), 0) rotate(var(--r)); opacity: 0.05; }
+  66% { transform: translate3d(calc(var(--x) * 1.2), calc(var(--y) * 1.2), 0) rotate(calc(var(--r) * 1.25)); opacity: 0.04; }
+  82%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0.075; }
 }
 /* 4. (the mock-up's rising flames were removed — owner, 2026-11-28: "remove the moving circle like fire that floats above") */
 /* 5. a fine grain for a premium, non-flat finish — a static texture, plain opacity, no blend mode */

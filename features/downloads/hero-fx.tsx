@@ -8,7 +8,7 @@ import { useEffect, useRef } from "react";
  * animation should load after the page opens and only light weight CSS to never cause over heating").
  *
  * Behind the header and the hero of the landing and /downloads: four soft colour fields drifting on long, unrelated
- * loops, a quiet dot grid at the top, a small glowing brick that drifts, shatters and rebuilds itself, a hairline halo with a
+ * loops, a quiet dot grid at the top, a faint black brick wall behind the whole hero that breaks apart and rebuilds, a hairline halo with a
  * travelling arc and a fine tick ring turning the other way (top right, where the mock-up's spreading ring was — same day:
  * "too amateur … upgrade it to look more professional and more modern and futuristic"), a fine grain. The mock-up's rising flames are gone (owner, 2026-11-28: "remove the moving circle like
  * fire that floats above"). The look is the mock-up's; the cost is not:
@@ -19,6 +19,17 @@ import { useEffect, useRef } from "react";
  *     first paint and LCP are exactly what they were;
  *   · it pauses the moment it scrolls out of view, never runs for Reduce Motion or Data Saver, and is off in dark mode.
  */
+/*
+  The wall's blocks: 6 columns × 4 rows of 144 × 96 px (4 × 3 brick tiles), so the joints line up when the wall is
+  whole. Each block breaks away from the wall's centre on its own fixed path — the same every visit, no randomness.
+*/
+const WALL = Array.from({ length: 24 }, (_, i) => {
+  const c = i % 6;
+  const r = Math.floor(i / 6);
+  const jitter = ((i * 37) % 11) - 5;
+  return { c, r, x: Math.round((c - 1.5) * 9 + jitter), y: Math.round((r - 1.5) * 12 - jitter / 2), rot: (i % 2 ? 1 : -1) * (5 + ((i * 7) % 9)) };
+});
+
 export function HeroFx() {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -61,14 +72,15 @@ export function HeroFx() {
       <i className="fz-fx__grid" />
       <i className="fz-fx__halo" />
       <i className="fz-fx__ticks" />
-      {/* the brick: six pieces in two courses, each with its own shatter path (owner, 2026-11-28) */}
-      <i className="fz-fx__brick">
-        <i style={{ left: 0, top: 0, "--x": "-26px", "--y": "-20px", "--r": "-38deg" } as CSSProperties} />
-        <i style={{ left: 18, top: 0, "--x": "2px", "--y": "-30px", "--r": "24deg" } as CSSProperties} />
-        <i style={{ left: 36, top: 0, "--x": "28px", "--y": "-16px", "--r": "52deg" } as CSSProperties} />
-        <i style={{ left: -9, top: 11, "--x": "-30px", "--y": "16px", "--r": "30deg" } as CSSProperties} />
-        <i style={{ left: 9, top: 11, "--x": "-4px", "--y": "28px", "--r": "-46deg" } as CSSProperties} />
-        <i style={{ left: 27, top: 11, "--x": "24px", "--y": "22px", "--r": "-22deg" } as CSSProperties} />
+      {/* the brick wall behind the whole hero: blocks of the wall that break apart and lock back (owner, 2026-11-28) */}
+      <i className="fz-fx__wall">
+        {WALL.map((b) => (
+          <i
+            key={`${b.c}-${b.r}`}
+            className={b.c >= 3 ? "is-far" : undefined}
+            style={{ left: b.c * 144, top: b.r * 96, "--x": `${b.x}px`, "--y": `${b.y}px`, "--r": `${b.rot}deg` } as CSSProperties}
+          />
+        ))}
       </i>
       <i className="fz-fx__grain" />
     </div>

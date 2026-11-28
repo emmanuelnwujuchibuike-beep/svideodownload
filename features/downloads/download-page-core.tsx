@@ -119,8 +119,8 @@ export function DownloadPageCore({
     <div className="frenz-ui mx-auto max-w-2xl px-1 text-frenz-ink">
       <HomeHero />
       {notice ? <div className="mt-5">{notice}</div> : null}
-      {/* the box's BACKGROUND in the soft gradient, its contents unchanged (owner, 2026-11-27) */}
-      <Card as="section" raised id="download" aria-label="Download a link" className="fz-soft mt-5 scroll-mt-20 rounded-[26px] p-3.5">
+      {/* the paste box is plain white (owner, 2026-11-27) — no gradient on it or inside it */}
+      <Card as="section" raised id="download" aria-label="Download a link" className="mt-5 scroll-mt-20 rounded-[26px] p-3.5">
         <DownloadBox surface="frenz" platformStatus={platformStatus} multiLink={multiLink} afterForm={installBanner ? <InstallHeroBanner /> : null} />
       </Card>
       {studio ? <div className="mt-3">{studio}</div> : null}

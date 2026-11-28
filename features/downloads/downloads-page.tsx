@@ -51,9 +51,9 @@ export function DownloadsPage({
       <HomeHero />
       {notice ? <div className="mt-5">{notice}</div> : null}
 
-      {/* the box's BACKGROUND in the Frenz AI / Wallpapers soft gradient; the field, button and platform line inside stay as
-          they were (owner, 2026-11-27: "I said the background, not the button") */}
-      <Card as="section" raised id="download" aria-label="Download a link" className="fz-soft mt-5 scroll-mt-20 rounded-[26px] p-3.5">
+      {/* the paste box is plain white (owner, 2026-11-27: "why is this placeholder background still gradient instead of
+          plain white") — no gradient on it or on anything inside it */}
+      <Card as="section" raised id="download" aria-label="Download a link" className="mt-5 scroll-mt-20 rounded-[26px] p-3.5">
         <DownloadBox surface="frenz" platformStatus={platformStatus} multiLink={multiLink} />
       </Card>
       {studio ? <div className="mt-3">{studio}</div> : null}

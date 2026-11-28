@@ -350,8 +350,8 @@ export function DownloadBox({
         /* The redesigned Home's paste box (design/Main.dc.html): the link well on the input fill with Paste inside it, the
            gradient Download button under it. Same handlers, same validation, same fetch as every other surface. */
         <form onSubmit={onSubmit} className="flex flex-col gap-3">
-          {/* white on the gradient card (owner, 2026-11-27: "convert the placeholder background back to white") */}
-          <div className="flex h-[54px] items-center gap-2.5 rounded-2xl bg-frenz-card pl-3.5 pr-1.5 focus-within:ring-2 focus-within:ring-frenz-violet/40">
+          {/* exactly as before the 11-27 gradient work: the light fill well inside the plain white card */}
+          <div className="flex h-[54px] items-center gap-2.5 rounded-2xl bg-frenz-fill pl-3.5 pr-1.5 focus-within:ring-2 focus-within:ring-frenz-violet/40">
             <LinkIcon size={18} className="shrink-0 text-frenz-violet" />
             <input
               ref={inputRef}

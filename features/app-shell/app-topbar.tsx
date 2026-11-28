@@ -16,6 +16,7 @@ import { PromoteButton } from "@/features/downloads/promote-button";
 import { setTopbarHidden } from "@/features/app-shell/topbar-visibility";
 import { isSlowConnection } from "@/lib/pwa/use-network-status";
 import { useTopbarCenter } from "@/features/app-shell/topbar-slot";
+import { useCoverScrolled } from "@/features/app-shell/use-cover-scrolled";
 import { useEntitlements } from "@/features/auth/use-entitlements";
 import { UserMenu } from "@/features/auth/user-menu";
 import { CoinHeaderPillLazy as CoinHeaderPill } from "@/features/wallet/coin-entry-lazy";
@@ -150,6 +151,8 @@ export function AppTopbar() {
     one), so no listener is added; near the top of the page the bar always shows.
   */
   const scrollDir = useScrollDirection();
+  // the cover wash on the Download page's bar shows at the top only (owner, 2026-11-27) — no other route runs this
+  useCoverScrolled(pathname === "/downloads");
   // …and only when there IS a banner to make room for (owner 2026-10-12: no ad, e.g. Pro → the bar stays)
   const topAd = useTopAdPresent();
   const slideAway = pathname === "/downloads" && topAd && scrollDir === "down" && !searchActive;

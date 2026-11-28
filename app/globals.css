@@ -3978,9 +3978,15 @@ body:has(.frenz-canvas-page) {
 
    One gradient, anchored to the DOCUMENT top on every layer that shows it: the page ground (the landing's wrapper, or
    <body> here, whose background is drawn from the top of the page) and the bar itself (pinned at the top, so at rest it
-   shows exactly the same slice). Header and hero are one surface at rest; scrolled, the opaque bar keeps the top of the
-   wash. Background-IMAGE only — every colour underneath stays, nothing becomes see-through, nothing animates. */
+   shows exactly the same slice). Header and hero are one surface at rest. Background-IMAGE only — every colour
+   underneath stays, nothing becomes see-through, nothing animates.
+
+   🔴 THE BAR CARRIES IT AT THE TOP ONLY (owner, same day, screenshot of the scrolled landing: "the header shouldn't
+   paint the gradient on scroll or aside the landing or download page"). Once the page leaves the top,
+   features/app-shell/use-cover-scrolled.ts marks <html data-cover-scrolled> and the bar is plain white again, with its
+   hairline back. Only the landing's header (.fz-cover-bar, SiteHeader `cover`) and /downloads' bar carry it at all. */
 .fz-cover-top,
+.fz-cover-bar,
 body:has(.fz-cover-page),
 body:has(.fz-cover-page) [data-app-topbar],
 body:has(.fz-cover-page) [data-app-topbar-strip] {
@@ -3993,6 +3999,7 @@ body:has(.fz-cover-page) [data-app-topbar-strip] {
   background-position: 0 0;
 }
 .dark .fz-cover-top,
+.dark .fz-cover-bar,
 .dark body:has(.fz-cover-page),
 .dark body:has(.fz-cover-page) [data-app-topbar],
 .dark body:has(.fz-cover-page) [data-app-topbar-strip] {
@@ -4000,9 +4007,16 @@ body:has(.fz-cover-page) [data-app-topbar-strip] {
     radial-gradient(70% 240px at 100% 0, rgb(139 92 246 / 0.16), rgb(139 92 246 / 0) 100%),
     linear-gradient(180deg, #1a2238 0px, #1c1a33 140px, rgb(28 26 51 / 0) 320px);
 }
-/* no hairline between the bar and the hero it blends into */
-body:has(.fz-cover-page) [data-app-topbar] {
+/* no hairline between the bar and the hero it blends into — at the top only */
+html:not([data-cover-scrolled]) .fz-cover-bar,
+html:not([data-cover-scrolled]) body:has(.fz-cover-page) [data-app-topbar] {
   border-bottom-color: transparent;
+}
+/* scrolled: the bar (and the Download page's status-bar strip) is plain again — the page under it keeps its own wash */
+html[data-cover-scrolled] .fz-cover-bar,
+html[data-cover-scrolled] body:has(.fz-cover-page) [data-app-topbar],
+html[data-cover-scrolled] body:has(.fz-cover-page) [data-app-topbar-strip] {
+  background-image: none;
 }
 
 /*

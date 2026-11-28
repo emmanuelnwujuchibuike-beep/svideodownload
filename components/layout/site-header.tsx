@@ -16,6 +16,7 @@ import { InstallCta, InstallHeaderCta } from "@/features/pwa/install-button";
 import { PromoteButton } from "@/features/downloads/promote-button";
 import { LanguageSelector } from "@/components/i18n/language-selector";
 import { useShowAds } from "@/features/monetization/use-show-ads";
+import { useCoverScrolled } from "@/features/app-shell/use-cover-scrolled";
 import { SearchTrigger, SearchTriggerIcon } from "@/features/navigation/search-trigger";
 import { DESTINATIONS } from "@/lib/navigation/registry";
 import type { Destination } from "@/lib/navigation/types";
@@ -357,6 +358,8 @@ export function SiteHeader({
   const homeHref = handle ? "/downloads" : "/";
   const homePrefetch = handle || !hasAuthCookie() ? undefined : false;
   const { showAds, ready } = useShowAds();
+  // the cover wash stays at the top only (owner, 2026-11-27)
+  useCoverScrolled(cover);
   const isPremium = ready && !showAds;
 
   return (
@@ -384,7 +387,8 @@ export function SiteHeader({
         // untouched.
         topGradient && "bg-[image:linear-gradient(to_bottom,hsl(var(--brand-purple)/0.16),hsl(var(--brand-purple)/0.05)_60%,transparent)] dark:bg-[image:none]",
         // the profile cover wash, continuous with the page under it (see `cover`) — no hairline between them
-        cover && "fz-cover-top border-transparent",
+        // at the top only — plain again once the page scrolls (useCoverScrolled, globals.css .fz-cover-bar)
+        cover && "fz-cover-bar",
       )}
     >
       {/* On mobile SOCIAL surfaces (posts/profiles) the bar has no content — the

@@ -51,10 +51,27 @@ export async function syncPaystackEvent(
   let cancelAtEnd = false;
   let effectivePlan = plan;
 
+  // what the member holds now — its paid-through date decides whether a "disable" may end the plan today
+  const { data: heldRow } = await supabase.from("subscriptions").select("plan, current_period_end").eq("user_id", userId).maybeSingle();
+  const held = heldRow as { plan?: string | null; current_period_end?: string | null } | null;
+  const heldEnd = held?.current_period_end ? Date.parse(held.current_period_end) : NaN;
+  const paidThroughFuture = Number.isFinite(heldEnd) && heldEnd > Date.now() && !!held?.plan && held.plan !== "free";
+
   switch (eventType) {
     case "subscription.disable":
-      status = "canceled";
-      effectivePlan = "free";
+      /*
+        🔴 A DISABLED SUBSCRIPTION IS NOT A REFUND (owner, 2026-11-28: "pro users go out of pro in just few days").
+        Paystack disables a subscription it cannot charge again — every Pro paid by bank transfer or USSD, whose
+        authorization is not reusable — days after the member PAID for the month. This used to drop them to Free on the
+        spot. While the paid period is still running, the plan stays and simply ends at that date (cancel at period end).
+      */
+      if (paidThroughFuture) {
+        cancelAtEnd = true;
+        effectivePlan = held!.plan as typeof effectivePlan;
+      } else {
+        status = "canceled";
+        effectivePlan = "free";
+      }
       break;
     case "subscription.not_renew":
       cancelAtEnd = true; // stays active until period end
@@ -92,6 +109,15 @@ export async function syncPaystackEvent(
   if (data.email_token) patch.email_token = data.email_token;
   if (data.next_payment_date) {
     patch.current_period_end = new Date(data.next_payment_date).toISOString();
+  } else if (eventType === "charge.success" && effectivePlan !== "free") {
+    /*
+      A paid month with no next-payment date (a transfer / USSD payment carries none): the period is one month from the
+      payment, never shortened below what the member already holds — so every Paystack Pro has a real paid-through date.
+    */
+    const paid = data.paid_at ? Date.parse(data.paid_at) : Date.now();
+    const end = new Date(Number.isFinite(paid) ? paid : Date.now());
+    end.setUTCMonth(end.getUTCMonth() + 1);
+    patch.current_period_end = new Date(Math.max(end.getTime(), Number.isFinite(heldEnd) ? heldEnd : 0)).toISOString();
   }
 
   await supabase.from("subscriptions").upsert(patch, { onConflict: "user_id" });

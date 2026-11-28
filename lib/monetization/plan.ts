@@ -26,6 +26,15 @@ export async function getUserPlan(userId: string | null | undefined): Promise<Bi
  * grace (lib/ai/credits/flutterwave-plans.ts). A Paystack row is driven by its own lifecycle events, as before.
  */
 export function flutterwaveSitePlanCurrent(row: { provider?: string | null; current_period_end?: string | null; cancel_at_period_end?: boolean | null }, now = Date.now()): boolean {
+  /*
+    Paystack is lifecycle-driven — EXCEPT a plan marked to end at its period (not renewing, or a subscription Paystack
+    disabled after a transfer payment, 2026-11-28): it counts exactly to its paid-through date, then lapses.
+  */
+  if (row.provider === "paystack") {
+    if (!row.cancel_at_period_end || !row.current_period_end) return true;
+    const paidThrough = Date.parse(row.current_period_end);
+    return !Number.isFinite(paidThrough) || now <= paidThrough;
+  }
   if (row.provider !== "flutterwave" && row.provider !== "wallet") return true;
   const end = row.current_period_end ? Date.parse(row.current_period_end) : NaN;
   if (!Number.isFinite(end)) return false;

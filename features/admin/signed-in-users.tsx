@@ -213,6 +213,8 @@ export function SignedInUsers() {
                         {u.isSuspended ? <Tag tone="bg-red-500/12 text-red-600">Suspended</Tag> : null}
                         {u.isHidden ? <Tag tone="bg-amber-500/12 text-amber-600">Hidden</Tag> : null}
                       </div>
+                      {/* the member's email, so the admin knows who it is (owner, 2026-11-28) */}
+                      {u.email ? <p className="truncate text-[12px] font-medium text-foreground/80">{u.email}</p> : null}
                       <p className="truncate text-[12px] text-muted-foreground">
                         {ago(u.lastSeen)} · {u.events} events · {u.sessions} session{u.sessions === 1 ? "" : "s"}
                         {u.downloads > 0 ? ` · ${u.downloads} download${u.downloads === 1 ? "" : "s"}` : ""}

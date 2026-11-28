@@ -67,6 +67,8 @@ export interface SignedInUser {
   userId: string;
   handle: string | null;
   displayName: string | null;
+  /** the member's account email — admin only (owner, 2026-11-28: the admin could not see who a member was) */
+  email: string | null;
   avatarUrl: string | null;
   isAdmin: boolean;
   isSuspended: boolean;
@@ -136,6 +138,7 @@ interface ProfileRow {
   id: string;
   handle: string | null;
   display_name: string | null;
+  email?: string | null;
   avatar_url: string | null;
   is_admin: boolean | null;
   role: string | null;
@@ -221,7 +224,7 @@ export async function fetchSignedInUsers(windowHours?: number): Promise<SignedIn
   if (ids.length > 0) {
     const { data } = await db
       .from("profiles")
-      .select("id,handle,display_name,avatar_url,is_admin,role,is_suspended,is_hidden")
+      .select("id,handle,display_name,email,avatar_url,is_admin,role,is_suspended,is_hidden")
       .in("id", ids);
     for (const p of (data ?? []) as ProfileRow[]) profiles.set(p.id, p);
   }
@@ -248,6 +251,7 @@ export async function fetchSignedInUsers(windowHours?: number): Promise<SignedIn
       userId: id,
       handle: p?.handle ?? null,
       displayName: p?.display_name ?? null,
+      email: p?.email ?? null,
       avatarUrl: p?.avatar_url ?? null,
       // Either signal means admin — 0144 kept `role` working alongside the flag.
       isAdmin: !!p?.is_admin || p?.role === "admin",

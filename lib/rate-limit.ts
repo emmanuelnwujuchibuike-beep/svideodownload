@@ -318,6 +318,22 @@ export async function alreadyCounted(receiptKey: string, maxRides = Number.POSIT
 }
 
 /**
+ * Counts one more ride of `key` and answers whether it is still within `maxRides` (6 h window). Used for a link's
+ * SAME file (owner, 2026-11-28 — a link is one download, but one file re-fetched again and again is not: the
+ * 2026-10-06 egress spike was single Telegram posts fetched up to 76 times). Fail-open like the rest of this file.
+ */
+export async function withinRides(key: string, maxRides: number): Promise<boolean> {
+  if (!dailyRedis) return true;
+  try {
+    const rides = await dailyRedis.incr(`svd:rides:${key}`);
+    if (rides === 1) await dailyRedis.expire(`svd:rides:${key}`, 60 * 60 * 6);
+    return rides <= maxRides;
+  } catch {
+    return true;
+  }
+}
+
+/**
  * True the FIRST time `key` is seen within `ttlSeconds` (one SET NX). Used so a
  * download's retries and fallbacks — the same client id reaching the worker and
  * then Vercel — are written to the activity log once, not once per attempt.

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { getPlanLimits, getUserPlan } from "@/lib/monetization/plan";
 import type { BillingPlan } from "@/lib/monetization/types";
-import { alreadyCounted, consumeDaily } from "@/lib/rate-limit";
+import { alreadyCounted, consumeDaily, withinRides } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { WORKER_SECRET } from "@/lib/worker";
 
@@ -30,6 +30,25 @@ export interface DownloadQuota {
   used: number;
   limit: number;
   plan: BillingPlan;
+  /** true when this request rode a unit already paid (the same link, batch or retry) — nothing new was charged */
+  rode?: boolean;
+}
+
+/** One LINK is one download (owner, 2026-11-28): every file in it, every format and every retry rides on one unit. */
+export const MAX_LINK_RIDES = 100;
+
+/** The link a request is for, normalised so the same post counts once (no hash, no tracking query, no trailing slash). */
+export function linkOf(subject: string | null | undefined): string | null {
+  const raw = (subject ?? "").split("|")[0]?.trim();
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    u.hash = "";
+    for (const k of [...u.searchParams.keys()]) if (/^(utm_|igsh|igshid|si|_r|_t|share|ref|mibextid|s)$/i.test(k) || k.startsWith("utm_")) u.searchParams.delete(k);
+    return `${u.hostname.replace(/^www\./, "").toLowerCase()}${u.pathname.replace(/\/+$/, "")}${u.search}`;
+  } catch {
+    return raw.toLowerCase();
+  }
 }
 
 export async function checkDownloadQuota(
@@ -117,8 +136,16 @@ export async function checkDownloadQuota(
     for all its retries. Preferring the batch id is what makes a 12-photo
     slideshow cost one instead of twelve.
   */
+  /*
+    🔴 COUNTED BY LINK (owner, 2026-11-28: "download should be counting by links — if a link has 20 medias it is still
+    1"). Without a batch, the unit is the LINK: a 20-snap Story, a 12-photo slideshow, every quality of one video and
+    every retry all ride on the first file's charge (bounded by MAX_LINK_RIDES). It used to be the per-file download id,
+    so a 20-item link cost 20 of the day's downloads.
+  */
+  const link = linkOf(subject);
+  const linkKey = link ? createHash("sha256").update(link).digest("base64url").slice(0, 22) : null;
   const bound = subject ? `:${createHash("sha256").update(subject).digest("base64url").slice(0, 16)}` : "";
-  const receipt = batchId ? `${key}:b:${batchId}` : downloadId ? `${key}:${downloadId}${bound}` : undefined;
+  const receipt = batchId ? `${key}:b:${batchId}` : linkKey ? `${key}:l:${linkKey}` : downloadId ? `${key}:${downloadId}${bound}` : undefined;
 
   // A retry — or a sibling of an already-paid batch — passes straight through.
   /*
@@ -126,8 +153,13 @@ export async function checkDownloadQuota(
     of rides — the retries one download really makes, or the files one batch
     really has. Past that the request is charged like any new download.
   */
-  if (receipt && (await alreadyCounted(receipt, batchId ? MAX_BATCH_RIDES : MAX_RETRY_RIDES))) {
-    return { allowed: true, used: 0, limit, plan };
+  if (receipt && (await alreadyCounted(receipt, batchId ? MAX_BATCH_RIDES : linkKey ? MAX_LINK_RIDES : MAX_RETRY_RIDES))) {
+    /*
+      A link's OTHER files ride free; the SAME file only for its retries (MAX_RETRY_RIDES + the first) — one large
+      Telegram post re-fetched dozens of times was the 2026-10-06 egress spike. Past that the file is charged again.
+    */
+    const sameFileOk = batchId || !linkKey || !bound ? true : await withinRides(`${receipt}${bound}`, MAX_RETRY_RIDES + 1);
+    if (sameFileOk) return { allowed: true, used: 0, limit, plan, rode: true };
   }
 
   const r = await consumeDaily(key, limit, receipt);

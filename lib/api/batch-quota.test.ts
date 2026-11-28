@@ -34,9 +34,9 @@ describe("a batch is charged once", () => {
   const preview = read("features/downloader/preview-card.tsx");
 
   it("prefers the batch receipt over the per-download one", () => {
-    // Most-inclusive unit of work wins: a batch covers all its files, a
-    // download covers all its retries.
-    expect(quota).toMatch(/batchId \? `\$\{key\}:b:\$\{batchId\}` : downloadId/);
+    // Most-inclusive unit of work wins: a batch covers all its files, then the LINK (2026-11-28: a link with 20
+    // media is one download), then a download covers its retries.
+    expect(quota).toMatch(/batchId \? `\$\{key\}:b:\$\{batchId\}` : linkKey \? `\$\{key\}:l:\$\{linkKey\}` : downloadId/);
   });
 
   it("writes the receipt only on a successful charge", () => {

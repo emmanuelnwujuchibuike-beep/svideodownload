@@ -46,7 +46,7 @@ async function enforceDailyCap(
   data?: DownloadRequest,
   /** Identity the route already verified (browser-direct calls); undefined = the cookie. */
   knownUserId?: string | null,
-): Promise<{ denied: Response | null; maxBytes: number }> {
+): Promise<{ denied: Response | null; maxBytes: number; rode?: boolean }> {
   /*
     The worker learns the caller's size cap from the trusted proxy (it carries
     the worker secret); without the header it applies the free cap.
@@ -59,7 +59,7 @@ async function enforceDailyCap(
   const maxBytes = data
     ? capForDownload(quota.plan, data.url)
     : maxDownloadBytesFor(quota.plan);
-  if (quota.allowed) return { denied: null, maxBytes };
+  if (quota.allowed) return { denied: null, maxBytes, rode: quota.rode };
   const denied = NextResponse.json<ApiError>(
     {
       error:
@@ -105,9 +105,13 @@ async function processDownload(
     history sync writes the download WITH their account (features/history/sync.ts), so the row written here — always
     without a user — was a second copy: every member download counted twice and showed as "Anonymous". Guests only now.
   */
-  recordAs: { internal: boolean; downloadId: string | null; member?: boolean } = { internal: false, downloadId: null },
+  recordAs: { internal: boolean; downloadId: string | null; member?: boolean; rode?: boolean } = { internal: false, downloadId: null },
 ): Promise<Response> {
-  const { success, reset } = await downloadLimiter.limit(clientIp);
+  /*
+    The per-minute burst limiter guards against a flood of NEW downloads. The other files of a link already paid for
+    (a 20-snap Story saved snap by snap) are one download, so they don't spend it (owner, 2026-11-28).
+  */
+  const { success, reset } = recordAs.rode ? { success: true, reset: 0 } : await downloadLimiter.limit(clientIp);
   if (!success) {
     return NextResponse.json<ApiError>(
       { error: "Too many downloads. Please wait a moment.", code: "RATE_LIMITED" },
@@ -195,12 +199,12 @@ async function browserDirectDownload(request: Request): Promise<Response> {
     data = parsed.data;
   }
 
-  const { denied, maxBytes } = await enforceDailyCap(request, clientIp, idParam(body.t), idParam(body.b), data, userId);
+  const { denied, maxBytes, rode } = await enforceDailyCap(request, clientIp, idParam(body.t), idParam(body.b), data, userId);
   if (denied) {
     for (const [k, v] of Object.entries(cors)) denied.headers.set(k, v);
     return denied;
   }
-  return processDownload(data, clientIp, body.hevc === true, false, maxBytes, cors, { internal: false, downloadId: idParam(body.t), member: !!userId });
+  return processDownload(data, clientIp, body.hevc === true, false, maxBytes, cors, { internal: false, downloadId: idParam(body.t), member: !!userId, rode });
 }
 
 /** Only a non-simple request would preflight; answered anyway, cheaply. */
@@ -227,13 +231,14 @@ export async function POST(request: Request) {
   }
 
   const clientIp = clientId(request.headers);
-  const { denied, maxBytes } = await enforceDailyCap(request, clientIp, null, null, parsed.data);
+  const { denied, maxBytes, rode } = await enforceDailyCap(request, clientIp, null, null, parsed.data);
   if (denied) return denied;
 
   return processDownload(parsed.data, clientIp, new URL(request.url).searchParams.get("hevc") === "1", false, maxBytes, {}, {
     internal: isInternalWorkerCall(request),
     downloadId: null,
     member: hasMemberCookie(request),
+    rode,
   });
 }
 
@@ -320,13 +325,14 @@ export async function GET(request: Request) {
   */
   const batchId = (sp.get("b") ?? "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) || null;
   const wantsDirect = sp.get("direct") === "1";
-  const { denied, maxBytes } = await enforceDailyCap(request, clientIp, downloadId, batchId, data);
+  const { denied, maxBytes, rode } = await enforceDailyCap(request, clientIp, downloadId, batchId, data);
   if (denied) return denied;
 
   return processDownload(data, clientIp, sp.get("hevc") === "1", wantsDirect, maxBytes, {}, {
     internal: isInternalWorkerCall(request),
     downloadId,
     member: hasMemberCookie(request),
+    rode,
   });
 }
 

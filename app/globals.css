@@ -4081,8 +4081,7 @@ html[data-cover-scrolled] .fz-cover-bar {
   opacity: 0;
   transition: opacity 0.9s ease;
 }
-.fz-fx.is-paused > i,
-.fz-fx.is-paused > i::before {
+.fz-fx.is-paused > i {
   animation-play-state: paused !important;
 }
 /* 1. aurora — lilac and blue, slowly drifting (soft gradients, no blur filter) */
@@ -4173,61 +4172,7 @@ html[data-cover-scrolled] .fz-cover-bar {
   70% { opacity: 0.6; }
   100% { transform: scale(4.2); opacity: 0; }
 }
-/* 4. rising flames — violet, and blue (.is-s); the flame body flickers (transform only) */
-.fz-fx__p {
-  width: 12px;
-  height: 19px;
-  margin-left: -6px;
-}
-.fz-fx.is-on .fz-fx__p {
-  transition: none;
-  animation: fz-fx-rise var(--d, 7s) cubic-bezier(0.3, 0.1, 0.6, 1) infinite;
-  animation-delay: var(--dl, 0s);
-}
-.fz-fx__p::after {
-  content: "";
-  position: absolute;
-  inset: -12px -11px -26px;
-  border-radius: 50%;
-  background: radial-gradient(40% 50% at 50% 34%, rgb(192 132 252 / 0.85), rgb(147 51 234 / 0.35) 45%, rgb(124 58 237 / 0.12) 65%, transparent 80%);
-}
-.fz-fx__p::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
-  background: radial-gradient(55% 48% at 50% 66%, #fff 0 26%, #fbe4ff 40%, #d8a4ff 58%, #9b4dff 78%, rgb(124 58 237 / 0) 100%);
-  transform-origin: 50% 80%;
-}
-.fz-fx.is-on .fz-fx__p::before {
-  animation: fz-fx-flick 0.22s ease-in-out infinite alternate;
-  animation-delay: var(--fl, 0s);
-}
-.fz-fx__p.is-s::after {
-  background: radial-gradient(40% 50% at 50% 34%, rgb(125 180 255 / 0.85), rgb(79 91 240 / 0.35) 45%, rgb(79 91 240 / 0.12) 65%, transparent 80%);
-}
-.fz-fx__p.is-s::before {
-  background: radial-gradient(55% 45% at 50% 68%, #fff 0 22%, #dbeafe 38%, #93c5fd 58%, #4f5bf0 78%, rgb(79 91 240 / 0) 100%);
-}
-.fz-fx__p.is-sm {
-  width: 9px;
-  height: 14px;
-  margin-left: -4.5px;
-}
-@keyframes fz-fx-flick {
-  0% { transform: scale(1, 1) skewX(0deg); }
-  50% { transform: scale(0.9, 1.18) skewX(4deg); }
-  100% { transform: scale(1.06, 0.92) skewX(-4deg); }
-}
-@keyframes fz-fx-rise {
-  0% { transform: translate3d(0, 0, 0) scale(0.7); opacity: 0; }
-  10% { opacity: 1; }
-  25% { transform: translate3d(calc(var(--dx, 10px) * 0.6), -45px, 0) scale(1.1); }
-  50% { transform: translate3d(calc(var(--dx, 10px) * -0.4), -95px, 0) scale(0.95); opacity: 0.95; }
-  75% { transform: translate3d(calc(var(--dx, 10px) * 0.8), -140px, 0) scale(0.7); opacity: 0.65; }
-  100% { transform: translate3d(var(--dx, 10px), -185px, 0) scale(0.2); opacity: 0; }
-}
+/* 4. (the mock-up's rising flames were removed — owner, 2026-11-28: "remove the moving circle like fire that floats above") */
 /* 5. a fine grain for a premium, non-flat finish — a static texture, plain opacity, no blend mode */
 .fz-fx__grain {
   inset: 0;
@@ -4237,8 +4182,7 @@ html[data-cover-scrolled] .fz-cover-bar {
   opacity: 0.05;
 }
 @media (prefers-reduced-motion: reduce) {
-  .fz-fx > i,
-  .fz-fx > i::before {
+  .fz-fx > i {
     animation: none !important;
   }
 }

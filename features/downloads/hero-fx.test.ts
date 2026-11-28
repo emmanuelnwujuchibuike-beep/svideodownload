@@ -55,6 +55,13 @@ describe("the alive hero is light", () => {
     expect(css).toMatch(/\.dark \.fz-fx \{\s*display: none;/);
   });
 
+  it("has no rising flames (owner, 2026-11-28: \"remove the moving circle like fire that floats above\")", () => {
+    const c = readFileSync("features/downloads/hero-fx.tsx", "utf8");
+    expect(c).not.toMatch(/fz-fx__p\b|EMBERS/);
+    expect(c).toContain('<i className="fz-fx__pulse" />'); // the pulse ring stays
+    expect(block(css).replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/\.fz-fx__p\b|fz-fx-rise|fz-fx-flick/);
+  });
+
   it("is behind the hero on both pages", () => {
     expect(readFileSync("app/(marketing)/page.tsx", "utf8")).toMatch(/<div className="fz-cover-top relative isolate[^"]*">\s*<HeroFx \/>\s*<SiteHeader landing cover \/>/);
     expect(readFileSync("features/downloads/downloads-page.tsx", "utf8")).toMatch(/<HeroFx \/>\s*<HomeHero \/>/);

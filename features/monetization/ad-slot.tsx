@@ -4,14 +4,13 @@ import { X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { allowsGoogleAds, allowsGoogleAdsInZone } from "@/lib/monetization/ad-policy";
+import { allowsGoogleAds } from "@/lib/monetization/ad-policy";
 import { isPersistentZone, sizeFromScript } from "@/lib/monetization/ad-schema";
 import type { AdTiming } from "@/lib/monetization/ad-timing";
 import { cn } from "@/lib/utils";
 import type { AdSlotData, AdZone } from "@/lib/monetization/types";
 
 import { loadZoneAd } from "./ad-cache";
-import { AdSenseUnit } from "./adsense-unit";
 import { injectAdMarkup } from "./inject";
 
 function beacon(kind: "impression" | "click", zone: string, adId: string) {
@@ -43,9 +42,8 @@ function beacon(kind: "impression" | "click", zone: string, adId: string) {
  * new format needs a case here AND a branch there, and the test file asserts
  * they agree.
  *
- * `adsense` is excluded on purpose — a configured AdSense unit may still return
- * no creative (unapproved account, no demand) and collapse to nothing, so only
- * the unit itself can answer. That comes back later through `onFill`.
+ * `adsense` paints nothing since 2026-11-28 (AdSense removed — the owner uses the self ads), so it reports
+ * "nothing to frame" at once like any empty slot.
  */
 function rendersVisibly(ad: AdSlotData | null): boolean {
   if (!ad) return false;
@@ -55,7 +53,7 @@ function rendersVisibly(ad: AdSlotData | null): boolean {
     case "display":
       return !!ad.scriptCode;
     case "adsense":
-      return !!ad.adClient && !!ad.adSlotId;
+      return false;
     /*
       `pop` and `video` are REAL ads that paint no box of their own: a pop binds
       a handler for the next interaction (`display: contents`), and a video is
@@ -165,7 +163,7 @@ export function AdSlot({
           parent's card and "Sponsored" label wrapped around empty space. For
           that format the answer comes from `data-ad-status` via `onFill` below.
         */
-        if (!notified.current && found?.format !== "adsense") {
+        if (!notified.current) {
           notified.current = true;
           /*
             Whether it will PAINT, not whether a row was found — see
@@ -382,47 +380,14 @@ export function AdSlot({
     Returning null rather than falling through to another network: a page that
     may not carry Google's ad has not thereby asked for somebody else's.
   */
-  if (ad.format === "adsense" && !allowsGoogleAdsInZone(pathname, zone)) return null;
-
-  // AdSense — back on 2026-10-29 (owner, AdSense review; the 2026-10-23 "off" is replaced).
-  // Must run in the top-level document, never in the display iframe.
-  if (ad.format === "adsense" && ad.adClient && ad.adSlotId) {
-    return (
-      <div ref={hostRef} className={cn("relative flex justify-center", className)}>
-        {closeBtn}
-        <AdSenseUnit
-          client={ad.adClient}
-          slotId={ad.adSlotId}
-          /*
-            🔴 A full-bleed slot forces a RESPONSIVE unit (owner, 2026-08-30:
-            "make adsense video ad to be able to work and fit in the slot when i
-            want to switch").
-
-            These placements are shaped for a creative that spans the column. An
-            AdSense row carrying a fixed `width`/`height` — or a layout like
-            `rectangle` — would render a 300x250 island in the middle of a slot
-            built for something full-width, which is the mismatch that makes a
-            network switch look broken.
-
-            `auto` is AdSense's own responsive mode and the fixed dimensions are
-            dropped, so the unit sizes itself to the slot exactly as the ExoClick
-            video does. Non-full-bleed placements are untouched: there a declared
-            size is the operator's deliberate choice.
-          */
-          layout={fullBleed ? "auto" : ad.adLayout}
-          width={fullBleed ? null : ad.width}
-          height={fullBleed ? null : ad.height}
-          className="w-full"
-          /* The real answer for this format — see the fetch above. */
-          onFill={(filled) => {
-            if (notified.current) return;
-            notified.current = true;
-            onResolved?.(filled);
-          }}
-        />
-      </div>
-    );
-  }
+  /*
+    🔴 NO ADSENSE (owner, 2026-11-28: "remove Adsense completely from the loading for more speed — I don't use Adsense,
+    I use the self ad"). An ad row still set to the `adsense` format renders NOTHING: no <ins class="adsbygoogle">
+    and no adsbygoogle.js (~1.1 s of main thread measured in Lighthouse). The self ads and every other format are
+    untouched. Bringing AdSense back means restoring features/monetization/adsense-unit.tsx here and
+    <AdSenseSiteScript /> in app/(marketing)/layout.tsx.
+  */
+  if (ad.format === "adsense") return null;
 
   /*
     `pop` — a self-injecting script, executed in the page rather than in the

@@ -71,11 +71,11 @@ describe("AdSlot reports visibility, not mere existence", () => {
     expect(body).toMatch(/case "display":\s*\n\s*return !!ad\.scriptCode;/);
   });
 
-  it("still lets AdSense answer for itself, later", () => {
-    // A configured unit can return no creative and collapse; only the unit
-    // knows, and it reports through onFill.
-    expect(SLOT).toMatch(/found\?\.format !== "adsense"/);
-    expect(SLOT).toMatch(/onFill=\{/);
+  it("an AdSense row shows nothing and says so at once (AdSense removed, owner 2026-11-28)", () => {
+    expect(SLOT).toContain('if (ad.format === "adsense") return null;');
+    expect(SLOT).toMatch(/case "adsense":\s*return false;/);
+    expect(SLOT).not.toContain("AdSenseUnit");
+    expect(SLOT).not.toContain('found?.format !== "adsense"');
   });
 
   it("keeps a case for every format the render branches on", () => {

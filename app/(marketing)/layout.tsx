@@ -1,7 +1,6 @@
 import { MobileAppNav } from "@/components/landing/mobile-app-nav";
 import { ReelsWarmup } from "@/components/landing/reels-warmup";
 import { AiJobAlertMount } from "@/features/ai/ai-job-alert-mount";
-import { AdSenseSiteScript } from "@/features/monetization/adsense-site-script";
 import { DeferredAdFurniture } from "@/features/monetization/deferred-ad-furniture";
 import { PageRefresh } from "@/features/app-shell/page-refresh";
 import { getFeed } from "@/lib/social/feed";
@@ -88,12 +87,10 @@ export default async function MarketingLayout({ children }: { children: React.Re
         be read and tested; this is where it is enforced for Google.
       */}
       {/*
-        🟢 BACK ON (owner, 2026-10-29: preparing the AdSense review — "verify AdSense code is working … make sure it doesn't
-        affect the landing or download page LCP"). Replaces the 2026-10-23 "off". What reaches the first byte is only the
-        <meta name="google-adsense-account"> and a ~400-byte inline bootstrap; adsbygoogle.js itself is appended after
-        the window `load` event AND an idle callback (4s cap), so it never competes with the LCP element or hydration.
+        🔴 NO ADSENSE LOADER (owner, 2026-11-28: "remove Adsense completely from the loading for more speed — I don't use
+        Adsense, I use the self ad"). Replaces the 2026-10-29 "back on": no <meta name="google-adsense-account">, no inline
+        bootstrap, no adsbygoogle.js on any page. The self ads are unaffected.
       */}
-      <AdSenseSiteScript />
       {/* Reserve room for the fixed TOP bars: the GLOBAL announcement bar
           (--frenz-announce-h) plus the content-page top ad stacked below it
           (--frenz-topbanner-h). Each is 0 when absent, so an unbannered page keeps

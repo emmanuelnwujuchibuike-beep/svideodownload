@@ -49,85 +49,95 @@ export function UpgradeProSheet({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="upgrade-pro-title"
-        className="fixed inset-0 z-[150] overflow-y-auto overscroll-contain bg-white text-neutral-950 animate-in fade-in duration-200 motion-reduce:animate-none"
+        /*
+          🔴 ONE SCREEN, NO SCROLL (owner, 2026-11-27, screenshot of this sheet running past the bottom: "it shouldn't be
+          scrollable, it should fit in one page screen unless on a small screen"). The sheet is exactly the screen's height
+          (h-full under the safe areas) and laid out as a column: the headline, the offer card and the button keep their
+          size; the feature list takes whatever is left and is the only part that scrolls — and only on a screen too short
+          to hold it. Sizes step down on short screens (max-height queries) before that ever happens.
+        */
+        className="fixed inset-0 z-[150] overscroll-contain bg-white text-neutral-950 animate-in fade-in duration-200 motion-reduce:animate-none"
         style={{ paddingTop: "var(--frenz-safe-top)", paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pb-8">
-          <div className="flex justify-end pt-3">
-            <button type="button" onClick={onClose} aria-label="Close" className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-100 text-neutral-600 active:scale-95">
-              <X className="h-5 w-5" />
-            </button>
-          </div>
+        <div className="relative mx-auto flex h-full w-full max-w-md flex-col px-5 pb-4 [@media(max-height:700px)]:pb-3">
+          <button type="button" onClick={onClose} aria-label="Close" className="absolute right-4 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-neutral-100 text-neutral-600 active:scale-95">
+            <X className="h-5 w-5" />
+          </button>
 
           {/* the emblem and the headline */}
-          <div className="mt-1 text-center">
-            <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-[22px] bg-gradient-to-br from-amber-200 via-amber-400 to-amber-600 text-white shadow-[0_12px_30px_-10px_rgb(180_120_20/0.7)]">
-              <Crown className="h-8 w-8" strokeWidth={2.2} />
+          <div className="shrink-0 pt-3 text-center [@media(max-height:700px)]:pt-2">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-[18px] bg-gradient-to-br from-amber-200 via-amber-400 to-amber-600 text-white shadow-[0_12px_30px_-10px_rgb(180_120_20/0.7)] [@media(max-height:700px)]:h-11 [@media(max-height:700px)]:w-11 [@media(max-height:700px)]:rounded-2xl">
+              <Crown className="h-6 w-6 [@media(max-height:700px)]:h-6 [@media(max-height:700px)]:w-6" strokeWidth={2.2} />
             </span>
-            <p className="mt-4 text-[12px] font-bold uppercase tracking-[0.22em] text-amber-700">Frenz Pro</p>
-            <h1 id="upgrade-pro-title" className="mt-1.5 text-[27px] font-extrabold leading-[1.12] tracking-[-0.03em]">
+            <p className="mt-2 text-[11.5px] font-bold uppercase tracking-[0.22em] text-amber-700">Frenz Pro</p>
+            <h1 id="upgrade-pro-title" className="mt-1 text-[25px] font-extrabold leading-[1.12] tracking-[-0.03em] [@media(max-height:700px)]:text-[22px]">
               You&apos;ve reached today&apos;s free limit
             </h1>
-            <p className="mx-auto mt-2 max-w-[20rem] text-[15px] leading-relaxed text-neutral-500">
+            <p className="mx-auto mt-1.5 max-w-[21rem] text-[14px] leading-snug text-neutral-500">
               Go Pro and keep downloading — more every day, no ads in your way, and everything Pro unlocks.
             </p>
           </div>
 
           {/* the offer: the black-and-gold card */}
-          <div className="mt-6 overflow-hidden rounded-[28px] bg-neutral-950 p-5 text-white shadow-[0_24px_50px_-24px_rgb(0_0_0/0.7)] ring-1 ring-amber-300/20">
+          <div className="mt-4 shrink-0 overflow-hidden rounded-[26px] bg-neutral-950 px-5 py-4 text-white shadow-[0_24px_50px_-24px_rgb(0_0_0/0.7)] ring-1 ring-amber-300/20 [@media(max-height:700px)]:mt-3 [@media(max-height:700px)]:py-3">
             {offer?.showSale ? (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="rounded-full bg-gradient-to-r from-amber-200 to-amber-500 px-3 py-1 text-[12px] font-extrabold uppercase tracking-[0.08em] text-neutral-950">
+              /* one row: the sale and its clock side by side, so the card does not grow a line on a phone */
+              /* nothing is ever cut: on a narrow phone the clock drops under the pill instead */
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-gradient-to-r from-amber-200 to-amber-500 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.06em] text-neutral-950">
                   {offer.sale.label} · {offer.off}% off
                 </span>
                 {offer.leftMs !== null ? (
-                  <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-amber-200" aria-live="off">
-                    <Timer className="h-4 w-4" aria-hidden /> Ending soon <span className="font-mono tabular-nums text-white">{formatCountdown(offer.leftMs)}</span>
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-amber-200" aria-live="off">
+                    <Timer className="h-3.5 w-3.5" aria-hidden /> Ending soon <span className="font-mono tabular-nums text-white">{formatCountdown(offer.leftMs)}</span>
                   </span>
                 ) : null}
               </div>
             ) : null}
-            <div className={offer?.showSale ? "mt-4" : ""}>
+            <div className={offer?.showSale ? "mt-3" : ""}>
               {offer ? (
                 <p className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-[44px] font-extrabold leading-none tracking-[-0.04em]">{offer.price}</span>
+                  <span className="text-[40px] font-extrabold leading-none tracking-[-0.04em] [@media(max-height:700px)]:text-[34px]">{offer.price}</span>
                   <span className="text-[15px] font-semibold text-white/60">{offer.period}</span>
                   {offer.off !== null ? <s className="text-[18px] font-semibold text-white/45 decoration-amber-300/80 decoration-2">{offer.originalPrice}</s> : null}
                 </p>
               ) : (
                 <span className="block h-11 w-40 animate-pulse rounded-xl bg-white/10" aria-hidden />
               )}
-              <p className="mt-1.5 text-[13px] text-white/55">Billed as shown · cancel anytime</p>
+              <p className="mt-1 text-[12.5px] text-white/55">Billed as shown · cancel anytime</p>
             </div>
           </div>
 
-          {/* every Pro feature */}
-          <h2 className="mt-7 text-[13px] font-bold uppercase tracking-[0.14em] text-neutral-400">Everything in Pro</h2>
-          <ul className="mt-3 space-y-3">
+          {/* every Pro feature — the one part that gives way: it scrolls only when the screen cannot hold it */}
+          <h2 className="mt-3.5 shrink-0 text-[12px] font-bold uppercase tracking-[0.14em] text-neutral-400 [@media(max-height:700px)]:mt-3">Everything in Pro</h2>
+          <ul data-pro-features="" className="mt-2 min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain [@media(max-height:700px)]:space-y-1.5">
             {PRO_FEATURES.map((f) => (
-              <li key={f} className="flex items-start gap-3 text-[15px] leading-snug">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
-                  <Check className="h-3.5 w-3.5" strokeWidth={3} />
+              <li key={f} className="flex items-start gap-2.5 text-[13.5px] leading-snug [@media(max-height:700px)]:text-[13px]">
+                <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                  <Check className="h-3 w-3" strokeWidth={3} />
                 </span>
                 <span className="text-neutral-800">{f}</span>
               </li>
             ))}
           </ul>
 
-          {/* straight to checkout — the pricing page's own button */}
-          <div className="mt-8">
+          {/* straight to checkout — the pricing page's own button, always on screen */}
+          <div className="shrink-0 pt-3">
             <UpgradeButton
               plan="pro"
-              className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-neutral-950 text-[16.5px] font-bold text-white shadow-[0_16px_30px_-14px_rgb(0_0_0/0.8)] transition active:scale-[0.98] disabled:opacity-60"
+              className="flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-neutral-950 text-[16.5px] font-bold text-white shadow-[0_16px_30px_-14px_rgb(0_0_0/0.8)] transition active:scale-[0.98] disabled:opacity-60"
             >
               <Crown className="h-5 w-5 text-amber-300" /> Upgrade to Pro
             </UpgradeButton>
-            <p className="mt-3 flex items-center justify-center gap-1.5 text-[12.5px] text-neutral-400">
-              <Lock className="h-3.5 w-3.5" aria-hidden /> Secure checkout
-            </p>
-            <button type="button" onClick={onClose} className="mx-auto mt-2 block min-h-11 px-4 text-[14px] font-semibold text-neutral-500">
-              Maybe later
-            </button>
+            <div className="mt-1 flex items-center justify-center gap-3 text-[12.5px]">
+              <span className="flex items-center gap-1.5 text-neutral-400">
+                <Lock className="h-3.5 w-3.5" aria-hidden /> Secure checkout
+              </span>
+              <span aria-hidden className="text-neutral-300">·</span>
+              <button type="button" onClick={onClose} className="min-h-10 px-1 text-[13.5px] font-semibold text-neutral-500">
+                Maybe later
+              </button>
+            </div>
           </div>
         </div>
       </div>

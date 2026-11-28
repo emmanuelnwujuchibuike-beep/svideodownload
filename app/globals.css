@@ -4098,7 +4098,7 @@ html[data-cover-scrolled] .fz-cover-bar {
 /* the ground under the bricks */
 .fz-fx__under {
   inset: 0;
-  background: radial-gradient(120% 70% at 50% 0%, #1a0b45 0%, #0d0524 70%);
+  background: radial-gradient(120% 70% at 50% 0%, #140836 0%, #08031a 70%);
 }
 /* the light that travels under the wall, corner to corner (its path is set by the component: --fx-x0 … --fx-y1) */
 .fz-fx__core {
@@ -4110,7 +4110,7 @@ html[data-cover-scrolled] .fz-cover-bar {
   border-radius: 50%;
   opacity: 0;
   transition: opacity 1.2s ease;
-  background: radial-gradient(circle, #ffffff 0%, #d8c8ff 12%, #9b7bff 30%, #5b8cff 48%, rgb(91 140 255 / 0) 70%);
+  background: radial-gradient(circle, #ffffff 0%, #efe8ff 10%, #b59cff 26%, #6f8dff 44%, rgb(91 140 255 / 0) 70%);
 }
 .fz-fx__core.is-b {
   width: 220px;
@@ -4118,23 +4118,28 @@ html[data-cover-scrolled] .fz-cover-bar {
   margin: -110px 0 0 -110px;
   background: radial-gradient(circle, #e9e2ff 0%, #8f6bff 30%, rgb(143 107 255 / 0) 70%);
 }
+/* the light's travel is a Web Animation started by the component (plain numbers — see hero-fx.tsx) */
 .fz-fx.is-on .fz-fx__core {
   opacity: 1;
-  animation: fz-fx-travel 6s linear infinite;
 }
 .fz-fx.is-on .fz-fx__core.is-b {
   opacity: 0.7;
-  animation-delay: -3s;
 }
-@keyframes fz-fx-travel {
-  from { transform: translate3d(var(--fx-x0, -100px), var(--fx-y0, -80px), 0); }
-  to { transform: translate3d(var(--fx-x1, 460px), var(--fx-y1, 440px), 0); }
-}
-/* the bricks — built by the component once the page has opened */
+/* the bricks — a real wall (owner, 2026-11-28: "it looks like cartoon … the file in the design folder is more realistic
+   and the motion and movement is more realistic"). Each brick is a fired-clay face: a static noise texture (soft-light),
+   a lit top-left, tone and hue varying brick to brick, bevelled edges. The wall has depth (perspective): a brick near
+   the light's path rises toward you over the bump, tilts away from the way the light travels, cracks apart, then lands
+   with a small thud and settles — while light spills up its edges and its shadow falls on the wall behind.
+   Built by the component once the page has opened. All of it is drawn ONCE; only transform and opacity move. The
+   design file's blurred contact shadow (filter: blur) is a soft radial gradient here, so nothing is filtered. */
 .fz-fx__wall {
   inset: 0;
   opacity: 0;
   transition: opacity 0.9s ease;
+  perspective: 520px;
+  perspective-origin: 50% 35%;
+  transform-style: preserve-3d;
+  --tex: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='t'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' seed='4'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 2.2 -.6'/></filter><rect width='100%' height='100%' filter='url(%23t)'/></svg>");
 }
 .fz-fx.is-on .fz-fx__wall,
 .fz-fx.is-still .fz-fx__wall {
@@ -4143,42 +4148,50 @@ html[data-cover-scrolled] .fz-cover-bar {
 .fz-fx__wall > i {
   position: absolute;
   display: block;
-  width: 52px;
-  height: 26px;
-  border-radius: 5px;
+  width: 50px;
+  height: 24px;
+  border-radius: 3px;
+  transform-style: preserve-3d;
+}
+/* the face: rough fired surface, colour variation, bevelled edges */
+.fz-fx__wall > i > b {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: 3px;
   background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 40%),
-    linear-gradient(160deg, hsl(262 62% var(--l)), hsl(258 66% calc(var(--l) - 7%)));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 -1px 0 rgb(0 0 0 / 0.35);
+    var(--tex) var(--tx) var(--ty) / 120px 120px,
+    radial-gradient(120% 90% at 30% 20%, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0) 60%),
+    linear-gradient(180deg, hsl(var(--hu) 55% var(--l)), hsl(var(--hu) 60% calc(var(--l) - 6%)));
+  background-blend-mode: soft-light, normal, normal;
+  box-shadow:
+    inset 0 1.5px 0 rgb(255 255 255 / 0.13),
+    inset 1px 0 0 rgb(255 255 255 / 0.05),
+    inset 0 -2px 0 rgb(0 0 0 / 0.45),
+    inset -1px 0 0 rgb(0 0 0 / 0.3);
 }
-/* a brick near the light's path: lifts, tilts and settles as the light passes; its cracked edge flashes */
-.fz-fx.is-on .fz-fx__wall > .is-live {
-  animation: fz-fx-push 6s cubic-bezier(0.3, 0.7, 0.3, 1) infinite;
-  animation-delay: var(--d);
-}
-.fz-fx__wall > .is-live::after {
+/* light spilling up the edges as the brick lifts (drawn once; only its opacity moves) */
+.fz-fx__wall > .is-live > b::after {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   opacity: 0;
-  box-shadow: inset 0 0 0 1px rgb(200 180 255 / 0.9), 0 0 14px rgb(160 130 255 / 0.75);
+  box-shadow: inset 0 -3px 6px -2px rgb(190 170 255 / 0.9), inset 0 0 0 1px rgb(170 150 255 / 0.35);
 }
-.fz-fx.is-on .fz-fx__wall > .is-live::after {
-  animation: fz-fx-edge 6s ease-out infinite;
-  animation-delay: var(--d);
+/* its contact shadow on the wall behind — a soft gradient, not a blur filter */
+.fz-fx__wall > .is-live::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 6px;
+  opacity: 0;
+  background: radial-gradient(closest-side, rgb(5 2 15 / 0.9), rgb(5 2 15 / 0.55) 60%, rgb(5 2 15 / 0) 100%);
+  transform: translate3d(0, 5px, -6px);
 }
-@keyframes fz-fx-push {
-  0%, 30%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
-  6% { transform: translate3d(var(--px), var(--py), 0) rotate(var(--r)) scale(0.84); }
-  12% { transform: translate3d(calc(var(--px) * -0.3), calc(var(--py) * -0.3), 0) rotate(calc(var(--r) * -0.35)) scale(1.03); }
-  20% { transform: translate3d(0, 0, 0) rotate(0deg) scale(0.99); }
-}
-@keyframes fz-fx-edge {
-  0%, 100% { opacity: 0; }
-  5% { opacity: 1; }
-  16% { opacity: 0; }
-}
+/* 🔴 the bricks' lift, the spill and the shadow are Web Animations started by the component with every value resolved
+   (features/downloads/hero-fx.tsx). The same motion as CSS @keyframes reading var() kept the landing's main thread
+   rendering frames (~60 style recalculations / 5 s, measured on the production build); as element.animate() it is 0. */
 /* depth: darker at the edges and behind the text, so the headline stays readable */
 .fz-fx__shade {
   inset: 0;

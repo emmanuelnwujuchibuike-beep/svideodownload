@@ -6,12 +6,13 @@ import { useEffect, useRef } from "react";
  * The alive hero background (owner, 2026-11-28, design/frenzsave-hero-alive.html: "a premium and lively hero … every
  * animation should load after the page opens and only light weight CSS to never cause over heating").
  *
- * Behind the header and the hero of the landing and /downloads: a soft lilac-blue aurora drifting, a dot grid with a
- * pulse ring, a fine grain. The mock-up's rising flames are gone (owner, 2026-11-28: "remove the moving circle like
+ * Behind the header and the hero of the landing and /downloads: four soft colour fields drifting on long, unrelated
+ * loops, a quiet dot grid at the top, a fine grain. The pulse ring went too (same day: "the wave animation is too
+ * amateur … something professional and premium"). The mock-up's rising flames are gone (owner, 2026-11-28: "remove the moving circle like
  * fire that floats above"). The look is the mock-up's; the cost is not:
  *   · nothing animates but `transform` and `opacity` — the compositor moves finished layers, nothing is repainted per
- *     frame (the mock-up's animated blur filters, animated mask and blend mode are replaced by soft gradients, a
- *     scaling glow ring and a plain-opacity grain; globals.css `.fz-fx`);
+ *     frame (the mock-up's animated blur filters, animated mask and blend mode are replaced by soft gradients and a
+ *     plain-opacity grain; globals.css `.fz-fx`);
  *   · it starts only AFTER the page has opened — the window `load` event, then an idle moment — and fades in, so the
  *     first paint and LCP are exactly what they were;
  *   · it pauses the moment it scrolls out of view, never runs for Reduce Motion or Data Saver, and is off in dark mode.
@@ -56,7 +57,6 @@ export function HeroFx() {
       <i className="fz-fx__aur fz-fx__a3" />
       <i className="fz-fx__aur fz-fx__a4" />
       <i className="fz-fx__grid" />
-      <i className="fz-fx__pulse" />
       <i className="fz-fx__grain" />
     </div>
   );

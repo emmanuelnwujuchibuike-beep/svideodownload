@@ -58,7 +58,14 @@ describe("the alive hero is light", () => {
   it("has no rising flames (owner, 2026-11-28: \"remove the moving circle like fire that floats above\")", () => {
     const c = readFileSync("features/downloads/hero-fx.tsx", "utf8");
     expect(c).not.toMatch(/fz-fx__p\b|EMBERS/);
-    expect(c).toContain('<i className="fz-fx__pulse" />'); // the pulse ring stays
+    // nor the spreading pulse ring ("the wave animation is too amateur")
+    expect(c).not.toContain("fz-fx__pulse");
+    const rules = block(css).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(rules).not.toMatch(/fz-fx__pulse|fz-fx-pulse/);
+    // premium is slow: every drifting field takes at least 30 s per loop
+    const durations = [...rules.matchAll(/animation(?:-duration)?:\s*(?:fz-fx-\w+\s+)?(\d+(?:\.\d+)?)s/g)].map((m) => Number(m[1]));
+    expect(durations.length).toBeGreaterThanOrEqual(4);
+    for (const d of durations) expect(d).toBeGreaterThanOrEqual(30);
     expect(block(css).replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/\.fz-fx__p\b|fz-fx-rise|fz-fx-flick/);
   });
 

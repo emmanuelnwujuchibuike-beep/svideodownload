@@ -62,11 +62,27 @@ describe("the alive hero is light", () => {
     expect(c).not.toContain("fz-fx__pulse");
     const rules = block(css).replace(/\/\*[\s\S]*?\*\//g, "");
     expect(rules).not.toMatch(/fz-fx__pulse|fz-fx-pulse/);
-    // premium is slow: every drifting field takes at least 30 s per loop
-    const durations = [...rules.matchAll(/animation(?:-duration)?:\s*(?:fz-fx-\w+\s+)?(\d+(?:\.\d+)?)s/g)].map((m) => Number(m[1]));
-    expect(durations.length).toBeGreaterThanOrEqual(4);
-    for (const d of durations) expect(d).toBeGreaterThanOrEqual(30);
+    // premium is slow: the colour fields take at least 30 s per loop, and nothing else in the hero is quicker than 12 s
+    const timed = [...rules.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap((r) => {
+      const d = /animation(?:-duration)?:\s*(?:fz-fx-[\w-]+\s+)?(\d+(?:\.\d+)?)s/.exec(r[2] ?? "");
+      return d ? [{ sel: (r[1] ?? "").trim(), s: Number(d[1]) }] : [];
+    });
+    expect(timed.length).toBeGreaterThanOrEqual(7);
+    for (const t of timed) expect(t.s, t.sel).toBeGreaterThanOrEqual(/fz-fx__a/.test(t.sel) ? 30 : 12);
     expect(block(css).replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/\.fz-fx__p\b|fz-fx-rise|fz-fx-flick/);
+  });
+
+  it("the halo and the scan replace the ring (owner, 2026-11-28: \"more professional and more modern and futuristic\")", () => {
+    const c = readFileSync("features/downloads/hero-fx.tsx", "utf8");
+    for (const el of ["fz-fx__scan", "fz-fx__halo", "fz-fx__ticks"]) expect(c).toContain(`<i className="${el}" />`);
+    const rules = block(css).replace(/\/\*[\s\S]*?\*\//g, "");
+    // they only turn or glide: their keyframes are rotate / translate, never a scale (the old spreading ring was a scale)
+    expect(rules).toMatch(/@keyframes fz-fx-spin \{\s*from \{ transform: rotate\(0deg\); \}\s*to \{ transform: rotate\(360deg\); \}/);
+    expect(rules).toMatch(/\.fz-fx\.is-on \.fz-fx__halo \{[^}]*animation: fz-fx-spin 24s linear infinite;/);
+    expect(rules).toMatch(/\.fz-fx\.is-on \.fz-fx__ticks \{[^}]*animation: fz-fx-spin 60s linear infinite reverse;/);
+    const scan = /@keyframes fz-fx-scan \{([\s\S]*?\})\s*\}/.exec(rules)?.[1] ?? "";
+    expect(scan).toContain("translate3d(");
+    expect(scan).not.toContain("scale(");
   });
 
   it("is behind the hero on both pages", () => {

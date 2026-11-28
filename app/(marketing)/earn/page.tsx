@@ -11,6 +11,7 @@ import { getLandingSettings } from "@/lib/landing/settings";
 import { liveEarnGuides } from "@/lib/seo/earn-facts";
 import { jsonLd } from "@/lib/seo/json-ld";
 import { SITE_URL } from "@/lib/site";
+import { fitDescription, fitTitle } from "@/lib/seo/fit";
 
 /*
   /earn — the public creator-monetization page (owner SEO brief 2026-10-11).
@@ -50,8 +51,8 @@ const copy = (keep: number) => ({
 export async function generateMetadata(): Promise<Metadata> {
   const { title, description } = copy(100 - (await getLandingSettings()).frenzRewards.sub.withdrawalFeePercent);
   return {
-    title: { absolute: title },
-    description,
+    title: fitTitle(title.replace(/ \| Frenzsave$/, "")),
+    description: fitDescription(description),
     alternates: { canonical: "/earn" },
     robots: { index: true, follow: true },
     openGraph: { type: "website", url: `${SITE_URL}/earn`, siteName: "Frenzsave", title, description },

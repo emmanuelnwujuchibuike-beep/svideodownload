@@ -50,7 +50,7 @@ export const REVIEW_PRIORITY: LocaleCode[] = [
 export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
   /* ───────────────────────────── Europe (Romance) ─────────────────────────── */
   fr: {
-    "nav.home": "Accueil", "nav.features": "Fonctionnalités",     "nav.download": "Télécharger", "nav.pricing": "Tarifs", "nav.academy": "Académie",
+    "nav.home": "Accueil", "nav.features": "Fonctionnalités",     "nav.download": "Télécharger", "nav.pricing": "Tarifs", "nav.academy": "Académie", "nav.guides": "Guides",
     "nav.support": "Assistance", "nav.ai": "Frenz AI", "nav.advertise": "Publicité", "nav.login": "Se connecter",
     "nav.openMenu": "Ouvrir le menu", "nav.closeMenu": "Fermer le menu",
     "footer.blurb": "Frenz est votre super-application tout-en-un pour télécharger, créer, partager et rester connecté. Économisez plus. Faites plus. Soyez plus.",
@@ -63,7 +63,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Conçu avec précision et soin.",
   },
   es: {
-    "nav.home": "Inicio", "nav.features": "Funciones",     "nav.download": "Descargar", "nav.pricing": "Precios", "nav.academy": "Academia",
+    "nav.home": "Inicio", "nav.features": "Funciones",     "nav.download": "Descargar", "nav.pricing": "Precios", "nav.academy": "Academia", "nav.guides": "Guías",
     "nav.support": "Soporte", "nav.ai": "Frenz AI", "nav.advertise": "Publicidad", "nav.login": "Iniciar sesión",
     "nav.openMenu": "Abrir menú", "nav.closeMenu": "Cerrar menú",
     "footer.blurb": "Frenz es tu superaplicación todo en uno para descargar, crear, compartir y conectar. Ahorra más. Haz más. Sé más.",
@@ -76,7 +76,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Creado con precisión y cuidado.",
   },
   pt: {
-    "nav.home": "Início", "nav.features": "Funcionalidades",     "nav.download": "Descarregar", "nav.pricing": "Preços", "nav.academy": "Academia",
+    "nav.home": "Início", "nav.features": "Funcionalidades",     "nav.download": "Descarregar", "nav.pricing": "Preços", "nav.academy": "Academia", "nav.guides": "Guias",
     "nav.support": "Apoio", "nav.ai": "Frenz AI", "nav.advertise": "Publicidade", "nav.login": "Iniciar sessão",
     "nav.openMenu": "Abrir menu", "nav.closeMenu": "Fechar menu",
     "footer.blurb": "A Frenz é a sua super-aplicação tudo-em-um para descarregar, criar, partilhar e manter-se ligado. Poupe mais. Faça mais. Seja mais.",
@@ -89,7 +89,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Criado com precisão e cuidado.",
   },
   it: {
-    "nav.home": "Home", "nav.features": "Funzionalità",     "nav.download": "Scarica", "nav.pricing": "Prezzi", "nav.academy": "Accademia",
+    "nav.home": "Home", "nav.features": "Funzionalità",     "nav.download": "Scarica", "nav.pricing": "Prezzi", "nav.academy": "Accademia", "nav.guides": "Guide",
     "nav.support": "Assistenza", "nav.ai": "Frenz AI", "nav.advertise": "Pubblicità", "nav.login": "Accedi",
     "nav.openMenu": "Apri il menu", "nav.closeMenu": "Chiudi il menu",
     "footer.blurb": "Frenz è la tua super app tutto-in-uno per scaricare, creare, condividere e restare in contatto. Risparmia di più. Fai di più. Sii di più.",
@@ -102,7 +102,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Realizzato con precisione e cura.",
   },
   ro: {
-    "nav.home": "Acasă", "nav.features": "Funcții",     "nav.download": "Descarcă", "nav.pricing": "Prețuri", "nav.academy": "Academie",
+    "nav.home": "Acasă", "nav.features": "Funcții",     "nav.download": "Descarcă", "nav.pricing": "Prețuri", "nav.academy": "Academie", "nav.guides": "Ghiduri",
     "nav.support": "Asistență", "nav.ai": "Frenz AI", "nav.advertise": "Publicitate", "nav.login": "Autentificare",
     "nav.openMenu": "Deschide meniul", "nav.closeMenu": "Închide meniul",
     "footer.blurb": "Frenz este super-aplicația ta all-in-one pentru descărcare, creare, partajare și conectare. Economisește mai mult. Fă mai mult. Fii mai mult.",
@@ -117,7 +117,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
 
   /* ───────────────────────── Europe (Germanic / Nordic) ───────────────────── */
   de: {
-    "nav.home": "Startseite", "nav.features": "Funktionen",     "nav.download": "Herunterladen", "nav.pricing": "Preise", "nav.academy": "Akademie",
+    "nav.home": "Startseite", "nav.features": "Funktionen",     "nav.download": "Herunterladen", "nav.pricing": "Preise", "nav.academy": "Akademie", "nav.guides": "Anleitungen",
     "nav.support": "Support", "nav.ai": "Frenz AI", "nav.advertise": "Werbung", "nav.login": "Anmelden",
     "nav.openMenu": "Menü öffnen", "nav.closeMenu": "Menü schließen",
     "footer.blurb": "Frenz ist deine All-in-one-Super-App zum Herunterladen, Erstellen, Teilen und Verbinden. Spare mehr. Mach mehr. Sei mehr.",
@@ -130,7 +130,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Mit Präzision und Sorgfalt gebaut.",
   },
   nl: {
-    "nav.home": "Home", "nav.features": "Functies",     "nav.download": "Downloaden", "nav.pricing": "Prijzen", "nav.academy": "Academie",
+    "nav.home": "Home", "nav.features": "Functies",     "nav.download": "Downloaden", "nav.pricing": "Prijzen", "nav.academy": "Academie", "nav.guides": "Handleidingen",
     "nav.support": "Ondersteuning", "nav.ai": "Frenz AI", "nav.advertise": "Adverteren", "nav.login": "Inloggen",
     "nav.openMenu": "Menu openen", "nav.closeMenu": "Menu sluiten",
     "footer.blurb": "Frenz is jouw alles-in-één super-app om te downloaden, creëren, delen en verbinden. Bespaar meer. Doe meer. Wees meer.",
@@ -143,7 +143,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Gebouwd met precisie en zorg.",
   },
   sv: {
-    "nav.home": "Hem", "nav.features": "Funktioner",     "nav.download": "Ladda ner", "nav.pricing": "Priser", "nav.academy": "Akademi",
+    "nav.home": "Hem", "nav.features": "Funktioner",     "nav.download": "Ladda ner", "nav.pricing": "Priser", "nav.academy": "Akademi", "nav.guides": "Guider",
     "nav.support": "Support", "nav.ai": "Frenz AI", "nav.advertise": "Annonsera", "nav.login": "Logga in",
     "nav.openMenu": "Öppna menyn", "nav.closeMenu": "Stäng menyn",
     "footer.blurb": "Frenz är din allt-i-ett-superapp för att ladda ner, skapa, dela och hålla kontakten. Spara mer. Gör mer. Var mer.",
@@ -156,7 +156,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Byggd med precision och omsorg.",
   },
   da: {
-    "nav.home": "Hjem", "nav.features": "Funktioner",     "nav.download": "Download", "nav.pricing": "Priser", "nav.academy": "Akademi",
+    "nav.home": "Hjem", "nav.features": "Funktioner",     "nav.download": "Download", "nav.pricing": "Priser", "nav.academy": "Akademi", "nav.guides": "Guider",
     "nav.support": "Support", "nav.ai": "Frenz AI", "nav.advertise": "Annoncér", "nav.login": "Log ind",
     "nav.openMenu": "Åbn menu", "nav.closeMenu": "Luk menu",
     "footer.blurb": "Frenz er din alt-i-én-superapp til at downloade, skabe, dele og holde kontakten. Spar mere. Gør mere. Vær mere.",
@@ -169,7 +169,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Bygget med præcision og omhu.",
   },
   no: {
-    "nav.home": "Hjem", "nav.features": "Funksjoner",     "nav.download": "Last ned", "nav.pricing": "Priser", "nav.academy": "Akademi",
+    "nav.home": "Hjem", "nav.features": "Funksjoner",     "nav.download": "Last ned", "nav.pricing": "Priser", "nav.academy": "Akademi", "nav.guides": "Guider",
     "nav.support": "Kundestøtte", "nav.ai": "Frenz AI", "nav.advertise": "Annonser", "nav.login": "Logg inn",
     "nav.openMenu": "Åpne menyen", "nav.closeMenu": "Lukk menyen",
     "footer.blurb": "Frenz er din alt-i-ett-superapp for å laste ned, skape, dele og holde kontakten. Spar mer. Gjør mer. Vær mer.",
@@ -182,7 +182,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Bygget med presisjon og omtanke.",
   },
   fi: {
-    "nav.home": "Etusivu", "nav.features": "Ominaisuudet",     "nav.download": "Lataa", "nav.pricing": "Hinnat", "nav.academy": "Akatemia",
+    "nav.home": "Etusivu", "nav.features": "Ominaisuudet",     "nav.download": "Lataa", "nav.pricing": "Hinnat", "nav.academy": "Akatemia", "nav.guides": "Oppaat",
     "nav.support": "Tuki", "nav.ai": "Frenz AI", "nav.advertise": "Mainosta", "nav.login": "Kirjaudu sisään",
     "nav.openMenu": "Avaa valikko", "nav.closeMenu": "Sulje valikko",
     "footer.blurb": "Frenz on kaikki yhdessä -supersovelluksesi lataamiseen, luomiseen, jakamiseen ja yhteydenpitoon. Säästä enemmän. Tee enemmän. Ole enemmän.",
@@ -197,7 +197,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
 
   /* ─────────────────────────── Europe (Slavic + other) ────────────────────── */
   ru: {
-    "nav.home": "Главная", "nav.features": "Возможности",     "nav.download": "Скачать", "nav.pricing": "Цены", "nav.academy": "Академия",
+    "nav.home": "Главная", "nav.features": "Возможности",     "nav.download": "Скачать", "nav.pricing": "Цены", "nav.academy": "Академия", "nav.guides": "Руководства",
     "nav.support": "Поддержка", "nav.ai": "Frenz AI", "nav.advertise": "Реклама", "nav.login": "Войти",
     "nav.openMenu": "Открыть меню", "nav.closeMenu": "Закрыть меню",
     "footer.blurb": "Frenz — ваше универсальное супер-приложение для скачивания, творчества, обмена и общения. Экономьте больше. Делайте больше. Будьте больше.",
@@ -210,7 +210,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Создано с точностью и заботой.",
   },
   uk: {
-    "nav.home": "Головна", "nav.features": "Можливості",     "nav.download": "Завантажити", "nav.pricing": "Ціни", "nav.academy": "Академія",
+    "nav.home": "Головна", "nav.features": "Можливості",     "nav.download": "Завантажити", "nav.pricing": "Ціни", "nav.academy": "Академія", "nav.guides": "Посібники",
     "nav.support": "Підтримка", "nav.ai": "Frenz AI", "nav.advertise": "Реклама", "nav.login": "Увійти",
     "nav.openMenu": "Відкрити меню", "nav.closeMenu": "Закрити меню",
     "footer.blurb": "Frenz — ваш універсальний суперзастосунок для завантаження, створення, обміну та спілкування. Заощаджуйте більше. Робіть більше. Будьте більше.",
@@ -223,7 +223,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Створено з точністю та турботою.",
   },
   pl: {
-    "nav.home": "Strona główna", "nav.features": "Funkcje",     "nav.download": "Pobierz", "nav.pricing": "Cennik", "nav.academy": "Akademia",
+    "nav.home": "Strona główna", "nav.features": "Funkcje",     "nav.download": "Pobierz", "nav.pricing": "Cennik", "nav.academy": "Akademia", "nav.guides": "Poradniki",
     "nav.support": "Pomoc", "nav.ai": "Frenz AI", "nav.advertise": "Reklama", "nav.login": "Zaloguj się",
     "nav.openMenu": "Otwórz menu", "nav.closeMenu": "Zamknij menu",
     "footer.blurb": "Frenz to Twoja super aplikacja all-in-one do pobierania, tworzenia, udostępniania i kontaktu. Oszczędzaj więcej. Rób więcej. Bądź kimś więcej.",
@@ -236,7 +236,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Zbudowane z precyzją i starannością.",
   },
   cs: {
-    "nav.home": "Domů", "nav.features": "Funkce",     "nav.download": "Stáhnout", "nav.pricing": "Ceny", "nav.academy": "Akademie",
+    "nav.home": "Domů", "nav.features": "Funkce",     "nav.download": "Stáhnout", "nav.pricing": "Ceny", "nav.academy": "Akademie", "nav.guides": "Návody",
     "nav.support": "Podpora", "nav.ai": "Frenz AI", "nav.advertise": "Reklama", "nav.login": "Přihlásit se",
     "nav.openMenu": "Otevřít nabídku", "nav.closeMenu": "Zavřít nabídku",
     "footer.blurb": "Frenz je vaše všestranná super aplikace pro stahování, tvorbu, sdílení a spojení. Ušetřete více. Zvládněte více. Buďte více.",
@@ -249,7 +249,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Vytvořeno s přesností a péčí.",
   },
   sk: {
-    "nav.home": "Domov", "nav.features": "Funkcie",     "nav.download": "Stiahnuť", "nav.pricing": "Ceny", "nav.academy": "Akadémia",
+    "nav.home": "Domov", "nav.features": "Funkcie",     "nav.download": "Stiahnuť", "nav.pricing": "Ceny", "nav.academy": "Akadémia", "nav.guides": "Návody",
     "nav.support": "Podpora", "nav.ai": "Frenz AI", "nav.advertise": "Reklama", "nav.login": "Prihlásiť sa",
     "nav.openMenu": "Otvoriť ponuku", "nav.closeMenu": "Zavrieť ponuku",
     "footer.blurb": "Frenz je vaša všestranná super aplikácia na sťahovanie, tvorbu, zdieľanie a spojenie. Ušetrite viac. Urobte viac. Buďte viac.",
@@ -262,7 +262,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Vytvorené s presnosťou a starostlivosťou.",
   },
   hr: {
-    "nav.home": "Početna", "nav.features": "Značajke",     "nav.download": "Preuzmi", "nav.pricing": "Cijene", "nav.academy": "Akademija",
+    "nav.home": "Početna", "nav.features": "Značajke",     "nav.download": "Preuzmi", "nav.pricing": "Cijene", "nav.academy": "Akademija", "nav.guides": "Vodiči",
     "nav.support": "Podrška", "nav.ai": "Frenz AI", "nav.advertise": "Oglašavanje", "nav.login": "Prijava",
     "nav.openMenu": "Otvori izbornik", "nav.closeMenu": "Zatvori izbornik",
     "footer.blurb": "Frenz je vaša sveobuhvatna super aplikacija za preuzimanje, stvaranje, dijeljenje i povezivanje. Uštedite više. Učinite više. Budite više.",
@@ -275,7 +275,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Izrađeno s preciznošću i pažnjom.",
   },
   sr: {
-    "nav.home": "Почетна", "nav.features": "Функције",     "nav.download": "Преузми", "nav.pricing": "Цене", "nav.academy": "Академија",
+    "nav.home": "Почетна", "nav.features": "Функције",     "nav.download": "Преузми", "nav.pricing": "Цене", "nav.academy": "Академија", "nav.guides": "Водичи",
     "nav.support": "Подршка", "nav.ai": "Frenz AI", "nav.advertise": "Оглашавање", "nav.login": "Пријава",
     "nav.openMenu": "Отвори мени", "nav.closeMenu": "Затвори мени",
     "footer.blurb": "Frenz је ваша свестрана супер апликација за преузимање, стварање, дељење и повезивање. Уштедите више. Урадите више. Будите више.",
@@ -288,7 +288,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Направљено с прецизношћу и пажњом.",
   },
   bg: {
-    "nav.home": "Начало", "nav.features": "Функции",     "nav.download": "Изтегли", "nav.pricing": "Цени", "nav.academy": "Академия",
+    "nav.home": "Начало", "nav.features": "Функции",     "nav.download": "Изтегли", "nav.pricing": "Цени", "nav.academy": "Академия", "nav.guides": "Ръководства",
     "nav.support": "Поддръжка", "nav.ai": "Frenz AI", "nav.advertise": "Реклама", "nav.login": "Вход",
     "nav.openMenu": "Отвори менюто", "nav.closeMenu": "Затвори менюто",
     "footer.blurb": "Frenz е вашето всичко-в-едно супер приложение за изтегляне, създаване, споделяне и свързване. Спестявайте повече. Правете повече. Бъдете повече.",
@@ -301,7 +301,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Създадено с прецизност и грижа.",
   },
   hu: {
-    "nav.home": "Kezdőlap", "nav.features": "Funkciók",     "nav.download": "Letöltés", "nav.pricing": "Árak", "nav.academy": "Akadémia",
+    "nav.home": "Kezdőlap", "nav.features": "Funkciók",     "nav.download": "Letöltés", "nav.pricing": "Árak", "nav.academy": "Akadémia", "nav.guides": "Útmutatók",
     "nav.support": "Támogatás", "nav.ai": "Frenz AI", "nav.advertise": "Hirdetés", "nav.login": "Bejelentkezés",
     "nav.openMenu": "Menü megnyitása", "nav.closeMenu": "Menü bezárása",
     "footer.blurb": "A Frenz a mindent egyben szuperalkalmazásod letöltéshez, alkotáshoz, megosztáshoz és kapcsolattartáshoz. Spórolj többet. Tegyél többet. Legyél több.",
@@ -314,7 +314,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Precizitással és gondossággal készült.",
   },
   el: {
-    "nav.home": "Αρχική", "nav.features": "Λειτουργίες",     "nav.download": "Λήψη", "nav.pricing": "Τιμές", "nav.academy": "Ακαδημία",
+    "nav.home": "Αρχική", "nav.features": "Λειτουργίες",     "nav.download": "Λήψη", "nav.pricing": "Τιμές", "nav.academy": "Ακαδημία", "nav.guides": "Οδηγοί",
     "nav.support": "Υποστήριξη", "nav.ai": "Frenz AI", "nav.advertise": "Διαφήμιση", "nav.login": "Σύνδεση",
     "nav.openMenu": "Άνοιγμα μενού", "nav.closeMenu": "Κλείσιμο μενού",
     "footer.blurb": "Το Frenz είναι η all-in-one super εφαρμογή σου για λήψη, δημιουργία, κοινοποίηση και σύνδεση. Εξοικονόμησε περισσότερα. Κάνε περισσότερα. Γίνε περισσότερα.",
@@ -327,7 +327,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Φτιαγμένο με ακρίβεια και φροντίδα.",
   },
   tr: {
-    "nav.home": "Ana sayfa", "nav.features": "Özellikler",     "nav.download": "İndir", "nav.pricing": "Fiyatlandırma", "nav.academy": "Akademi",
+    "nav.home": "Ana sayfa", "nav.features": "Özellikler",     "nav.download": "İndir", "nav.pricing": "Fiyatlandırma", "nav.academy": "Akademi", "nav.guides": "Rehberler",
     "nav.support": "Destek", "nav.ai": "Frenz AI", "nav.advertise": "Reklam ver", "nav.login": "Giriş yap",
     "nav.openMenu": "Menüyü aç", "nav.closeMenu": "Menüyü kapat",
     "footer.blurb": "Frenz; indirmek, oluşturmak, paylaşmak ve bağlanmak için hepsi bir arada süper uygulamanız. Daha çok tasarruf edin. Daha çok yapın. Daha fazlası olun.",
@@ -342,7 +342,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
 
   /* ─────────────────────────────── Middle East (RTL) ──────────────────────── */
   ar: {
-    "nav.home": "الرئيسية", "nav.features": "المميزات",     "nav.download": "تنزيل", "nav.pricing": "الأسعار", "nav.academy": "الأكاديمية",
+    "nav.home": "الرئيسية", "nav.features": "المميزات",     "nav.download": "تنزيل", "nav.pricing": "الأسعار", "nav.academy": "الأكاديمية", "nav.guides": "أدلة",
     "nav.support": "الدعم", "nav.ai": "Frenz AI", "nav.advertise": "أعلن معنا", "nav.login": "تسجيل الدخول",
     "nav.openMenu": "فتح القائمة", "nav.closeMenu": "إغلاق القائمة",
     "footer.blurb": "‏Frenz هو تطبيقك الشامل للتنزيل والإنشاء والمشاركة والتواصل. وفّر أكثر. أنجز أكثر. كن أكثر.",
@@ -355,7 +355,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "صُنع بدقة وعناية.",
   },
   he: {
-    "nav.home": "בית", "nav.features": "תכונות",     "nav.download": "הורדה", "nav.pricing": "מחירים", "nav.academy": "אקדמיה",
+    "nav.home": "בית", "nav.features": "תכונות",     "nav.download": "הורדה", "nav.pricing": "מחירים", "nav.academy": "אקדמיה", "nav.guides": "מדריכים",
     "nav.support": "תמיכה", "nav.ai": "Frenz AI", "nav.advertise": "פרסום", "nav.login": "התחברות",
     "nav.openMenu": "פתיחת התפריט", "nav.closeMenu": "סגירת התפריט",
     "footer.blurb": "‏Frenz היא סופר-אפליקציית הכול-באחד שלך להורדה, יצירה, שיתוף וחיבור. חסוך יותר. עשה יותר. היה יותר.",
@@ -368,7 +368,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "נבנה בדיוק ובקפידה.",
   },
   fa: {
-    "nav.home": "خانه", "nav.features": "ویژگی‌ها",     "nav.download": "دانلود", "nav.pricing": "قیمت‌ها", "nav.academy": "آکادمی",
+    "nav.home": "خانه", "nav.features": "ویژگی‌ها",     "nav.download": "دانلود", "nav.pricing": "قیمت‌ها", "nav.academy": "آکادمی", "nav.guides": "راهنماها",
     "nav.support": "پشتیبانی", "nav.ai": "Frenz AI", "nav.advertise": "تبلیغات", "nav.login": "ورود",
     "nav.openMenu": "باز کردن منو", "nav.closeMenu": "بستن منو",
     "footer.blurb": "‏Frenz ابرنرم‌افزار همه‌کاره شما برای دانلود، ساخت، اشتراک‌گذاری و ارتباط است. بیشتر صرفه‌جویی کنید. بیشتر انجام دهید. بیشتر باشید.",
@@ -381,7 +381,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "ساخته‌شده با دقت و توجه.",
   },
   ur: {
-    "nav.home": "ہوم", "nav.features": "خصوصیات",     "nav.download": "ڈاؤن لوڈ", "nav.pricing": "قیمتیں", "nav.academy": "اکیڈمی",
+    "nav.home": "ہوم", "nav.features": "خصوصیات",     "nav.download": "ڈاؤن لوڈ", "nav.pricing": "قیمتیں", "nav.academy": "اکیڈمی", "nav.guides": "رہنما",
     "nav.support": "معاونت", "nav.ai": "Frenz AI", "nav.advertise": "اشتہار دیں", "nav.login": "لاگ ان",
     "nav.openMenu": "مینو کھولیں", "nav.closeMenu": "مینو بند کریں",
     "footer.blurb": "‏Frenz ڈاؤن لوڈ، تخلیق، اشتراک اور رابطے کے لیے آپ کی آل اِن ون سپر ایپ ہے۔ زیادہ بچائیں۔ زیادہ کریں۔ زیادہ بنیں۔",
@@ -396,7 +396,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
 
   /* ──────────────────────────────── South Asia ────────────────────────────── */
   hi: {
-    "nav.home": "होम", "nav.features": "विशेषताएँ",     "nav.download": "डाउनलोड करें", "nav.pricing": "मूल्य", "nav.academy": "अकादमी",
+    "nav.home": "होम", "nav.features": "विशेषताएँ",     "nav.download": "डाउनलोड करें", "nav.pricing": "मूल्य", "nav.academy": "अकादमी", "nav.guides": "गाइड",
     "nav.support": "सहायता", "nav.ai": "Frenz AI", "nav.advertise": "विज्ञापन दें", "nav.login": "लॉग इन करें",
     "nav.openMenu": "मेन्यू खोलें", "nav.closeMenu": "मेन्यू बंद करें",
     "footer.blurb": "Frenz डाउनलोड करने, बनाने, साझा करने और जुड़ने के लिए आपका ऑल-इन-वन सुपर ऐप है। ज़्यादा बचाएँ। ज़्यादा करें। ज़्यादा बनें।",
@@ -409,7 +409,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "सटीकता और देखभाल के साथ बनाया गया।",
   },
   bn: {
-    "nav.home": "হোম", "nav.features": "বৈশিষ্ট্য",     "nav.download": "ডাউনলোড", "nav.pricing": "মূল্য", "nav.academy": "একাডেমি",
+    "nav.home": "হোম", "nav.features": "বৈশিষ্ট্য",     "nav.download": "ডাউনলোড", "nav.pricing": "মূল্য", "nav.academy": "একাডেমি", "nav.guides": "গাইড",
     "nav.support": "সহায়তা", "nav.ai": "Frenz AI", "nav.advertise": "বিজ্ঞাপন দিন", "nav.login": "লগ ইন",
     "nav.openMenu": "মেনু খুলুন", "nav.closeMenu": "মেনু বন্ধ করুন",
     "footer.blurb": "Frenz হলো ডাউনলোড, তৈরি, শেয়ার এবং সংযোগের জন্য আপনার অল-ইন-ওয়ান সুপার অ্যাপ। বেশি সাশ্রয় করুন। বেশি করুন। আরও বেশি হয়ে উঠুন।",
@@ -422,7 +422,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "যত্ন ও নিখুঁততার সঙ্গে তৈরি।",
   },
   mr: {
-    "nav.home": "मुख्यपृष्ठ", "nav.features": "वैशिष्ट्ये",     "nav.download": "डाउनलोड करा", "nav.pricing": "किंमत", "nav.academy": "अकादमी",
+    "nav.home": "मुख्यपृष्ठ", "nav.features": "वैशिष्ट्ये",     "nav.download": "डाउनलोड करा", "nav.pricing": "किंमत", "nav.academy": "अकादमी", "nav.guides": "मार्गदर्शक",
     "nav.support": "मदत", "nav.ai": "Frenz AI", "nav.advertise": "जाहिरात द्या", "nav.login": "लॉग इन करा",
     "nav.openMenu": "मेनू उघडा", "nav.closeMenu": "मेनू बंद करा",
     "footer.blurb": "Frenz हे डाउनलोड, निर्मिती, सामायिकरण आणि संपर्कासाठी तुमचे ऑल-इन-वन सुपर अ‍ॅप आहे. अधिक वाचवा. अधिक करा. अधिक व्हा.",
@@ -435,7 +435,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "अचूकतेने आणि काळजीने तयार केले.",
   },
   te: {
-    "nav.home": "హోమ్", "nav.features": "ఫీచర్లు",     "nav.download": "డౌన్‌లోడ్", "nav.pricing": "ధరలు", "nav.academy": "అకాడమీ",
+    "nav.home": "హోమ్", "nav.features": "ఫీచర్లు",     "nav.download": "డౌన్‌లోడ్", "nav.pricing": "ధరలు", "nav.academy": "అకాడమీ", "nav.guides": "గైడ్‌లు",
     "nav.support": "మద్దతు", "nav.ai": "Frenz AI", "nav.advertise": "ప్రకటన ఇవ్వండి", "nav.login": "లాగిన్",
     "nav.openMenu": "మెనూ తెరవండి", "nav.closeMenu": "మెనూ మూసివేయండి",
     "footer.blurb": "డౌన్‌లోడ్, సృష్టి, భాగస్వామ్యం మరియు అనుసంధానం కోసం Frenz మీ ఆల్-ఇన్-వన్ సూపర్ యాప్. ఎక్కువ ఆదా చేయండి. ఎక్కువ చేయండి. ఎక్కువగా ఉండండి.",
@@ -448,7 +448,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "ఖచ్చితత్వం మరియు శ్రద్ధతో నిర్మించబడింది.",
   },
   ta: {
-    "nav.home": "முகப்பு", "nav.features": "அம்சங்கள்",     "nav.download": "பதிவிறக்கு", "nav.pricing": "விலை", "nav.academy": "அகாடமி",
+    "nav.home": "முகப்பு", "nav.features": "அம்சங்கள்",     "nav.download": "பதிவிறக்கு", "nav.pricing": "விலை", "nav.academy": "அகாடமி", "nav.guides": "வழிகாட்டிகள்",
     "nav.support": "ஆதரவு", "nav.ai": "Frenz AI", "nav.advertise": "விளம்பரம் செய்யுங்கள்", "nav.login": "உள்நுழை",
     "nav.openMenu": "மெனுவைத் திற", "nav.closeMenu": "மெனுவை மூடு",
     "footer.blurb": "பதிவிறக்க, உருவாக்க, பகிர மற்றும் இணைய Frenz உங்கள் ஆல்-இன்-ஒன் சூப்பர் ஆப். அதிகம் சேமியுங்கள். அதிகம் செய்யுங்கள். அதிகமாக இருங்கள்.",
@@ -461,7 +461,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "துல்லியத்துடனும் அக்கறையுடனும் உருவாக்கப்பட்டது.",
   },
   gu: {
-    "nav.home": "હોમ", "nav.features": "વિશેષતાઓ",     "nav.download": "ડાઉનલોડ કરો", "nav.pricing": "કિંમત", "nav.academy": "એકેડમી",
+    "nav.home": "હોમ", "nav.features": "વિશેષતાઓ",     "nav.download": "ડાઉનલોડ કરો", "nav.pricing": "કિંમત", "nav.academy": "એકેડમી", "nav.guides": "માર્ગદર્શિકાઓ",
     "nav.support": "સહાય", "nav.ai": "Frenz AI", "nav.advertise": "જાહેરાત આપો", "nav.login": "લોગ ઇન",
     "nav.openMenu": "મેનૂ ખોલો", "nav.closeMenu": "મેનૂ બંધ કરો",
     "footer.blurb": "Frenz એ ડાઉનલોડ, સર્જન, શેર અને જોડાણ માટેની તમારી ઓલ-ઇન-વન સુપર એપ છે. વધુ બચાવો. વધુ કરો. વધુ બનો.",
@@ -474,7 +474,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "ચોકસાઈ અને કાળજી સાથે બનાવેલ.",
   },
   kn: {
-    "nav.home": "ಮುಖಪುಟ", "nav.features": "ವೈಶಿಷ್ಟ್ಯಗಳು",     "nav.download": "ಡೌನ್‌ಲೋಡ್", "nav.pricing": "ಬೆಲೆ", "nav.academy": "ಅಕಾಡೆಮಿ",
+    "nav.home": "ಮುಖಪುಟ", "nav.features": "ವೈಶಿಷ್ಟ್ಯಗಳು",     "nav.download": "ಡೌನ್‌ಲೋಡ್", "nav.pricing": "ಬೆಲೆ", "nav.academy": "ಅಕಾಡೆಮಿ", "nav.guides": "ಮಾರ್ಗದರ್ಶಿಗಳು",
     "nav.support": "ಬೆಂಬಲ", "nav.ai": "Frenz AI", "nav.advertise": "ಜಾಹೀರಾತು ನೀಡಿ", "nav.login": "ಲಾಗಿನ್",
     "nav.openMenu": "ಮೆನು ತೆರೆಯಿರಿ", "nav.closeMenu": "ಮೆನು ಮುಚ್ಚಿ",
     "footer.blurb": "ಡೌನ್‌ಲೋಡ್, ರಚನೆ, ಹಂಚಿಕೆ ಮತ್ತು ಸಂಪರ್ಕಕ್ಕಾಗಿ Frenz ನಿಮ್ಮ ಆಲ್-ಇನ್-ಒನ್ ಸೂಪರ್ ಆ್ಯಪ್. ಹೆಚ್ಚು ಉಳಿಸಿ. ಹೆಚ್ಚು ಮಾಡಿ. ಹೆಚ್ಚು ಆಗಿ.",
@@ -487,7 +487,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "ನಿಖರತೆ ಮತ್ತು ಕಾಳಜಿಯಿಂದ ನಿರ್ಮಿಸಲಾಗಿದೆ.",
   },
   pa: {
-    "nav.home": "ਹੋਮ", "nav.features": "ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ",     "nav.download": "ਡਾਊਨਲੋਡ ਕਰੋ", "nav.pricing": "ਕੀਮਤ", "nav.academy": "ਅਕੈਡਮੀ",
+    "nav.home": "ਹੋਮ", "nav.features": "ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ",     "nav.download": "ਡਾਊਨਲੋਡ ਕਰੋ", "nav.pricing": "ਕੀਮਤ", "nav.academy": "ਅਕੈਡਮੀ", "nav.guides": "ਗਾਈਡ",
     "nav.support": "ਸਹਾਇਤਾ", "nav.ai": "Frenz AI", "nav.advertise": "ਇਸ਼ਤਿਹਾਰ ਦਿਓ", "nav.login": "ਲੌਗ ਇਨ",
     "nav.openMenu": "ਮੀਨੂ ਖੋਲ੍ਹੋ", "nav.closeMenu": "ਮੀਨੂ ਬੰਦ ਕਰੋ",
     "footer.blurb": "Frenz ਡਾਊਨਲੋਡ, ਸਿਰਜਣਾ, ਸਾਂਝਾ ਕਰਨ ਅਤੇ ਜੁੜਨ ਲਈ ਤੁਹਾਡੀ ਆਲ-ਇਨ-ਵਨ ਸੁਪਰ ਐਪ ਹੈ। ਵੱਧ ਬਚਾਓ। ਵੱਧ ਕਰੋ। ਵੱਧ ਬਣੋ।",
@@ -500,7 +500,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "ਸ਼ੁੱਧਤਾ ਅਤੇ ਧਿਆਨ ਨਾਲ ਬਣਾਇਆ ਗਿਆ।",
   },
   ne: {
-    "nav.home": "गृहपृष्ठ", "nav.features": "विशेषताहरू",     "nav.download": "डाउनलोड गर्नुहोस्", "nav.pricing": "मूल्य", "nav.academy": "एकेडेमी",
+    "nav.home": "गृहपृष्ठ", "nav.features": "विशेषताहरू",     "nav.download": "डाउनलोड गर्नुहोस्", "nav.pricing": "मूल्य", "nav.academy": "एकेडेमी", "nav.guides": "गाइडहरू",
     "nav.support": "सहयोग", "nav.ai": "Frenz AI", "nav.advertise": "विज्ञापन दिनुहोस्", "nav.login": "लग इन",
     "nav.openMenu": "मेनु खोल्नुहोस्", "nav.closeMenu": "मेनु बन्द गर्नुहोस्",
     "footer.blurb": "Frenz डाउनलोड, सिर्जना, साझेदारी र जडानका लागि तपाईंको अल-इन-वन सुपर एप हो। बढी बचाउनुहोस्। बढी गर्नुहोस्। बढी बन्नुहोस्।",
@@ -515,7 +515,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
 
   /* ────────────────────────────── East / SE Asia ──────────────────────────── */
   zh: {
-    "nav.home": "首页", "nav.features": "功能",     "nav.download": "下载", "nav.pricing": "价格", "nav.academy": "学院",
+    "nav.home": "首页", "nav.features": "功能",     "nav.download": "下载", "nav.pricing": "价格", "nav.academy": "学院", "nav.guides": "指南",
     "nav.support": "支持", "nav.ai": "Frenz AI", "nav.advertise": "广告投放", "nav.login": "登录",
     "nav.openMenu": "打开菜单", "nav.closeMenu": "关闭菜单",
     "footer.blurb": "Frenz 是您集下载、创作、分享与连接于一体的超级应用。省得更多，做得更多，成就更多。",
@@ -528,7 +528,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "以精准与用心打造。",
   },
   ja: {
-    "nav.home": "ホーム", "nav.features": "機能",     "nav.download": "ダウンロード", "nav.pricing": "料金", "nav.academy": "アカデミー",
+    "nav.home": "ホーム", "nav.features": "機能",     "nav.download": "ダウンロード", "nav.pricing": "料金", "nav.academy": "アカデミー", "nav.guides": "ガイド",
     "nav.support": "サポート", "nav.ai": "Frenz AI", "nav.advertise": "広告掲載", "nav.login": "ログイン",
     "nav.openMenu": "メニューを開く", "nav.closeMenu": "メニューを閉じる",
     "footer.blurb": "Frenz は、ダウンロード・作成・共有・つながりのすべてをかなえるオールインワンのスーパーアプリです。もっと節約し、もっと創り、もっと自分らしく。",
@@ -541,7 +541,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "精密さと心配りをこめて。",
   },
   ko: {
-    "nav.home": "홈", "nav.features": "기능",     "nav.download": "다운로드", "nav.pricing": "요금제", "nav.academy": "아카데미",
+    "nav.home": "홈", "nav.features": "기능",     "nav.download": "다운로드", "nav.pricing": "요금제", "nav.academy": "아카데미", "nav.guides": "가이드",
     "nav.support": "지원", "nav.ai": "Frenz AI", "nav.advertise": "광고하기", "nav.login": "로그인",
     "nav.openMenu": "메뉴 열기", "nav.closeMenu": "메뉴 닫기",
     "footer.blurb": "Frenz는 다운로드, 제작, 공유, 연결을 한 번에 해결하는 올인원 슈퍼 앱입니다. 더 아끼고, 더 해내고, 더 나답게.",
@@ -554,7 +554,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "정교함과 정성으로 만들었습니다.",
   },
   vi: {
-    "nav.home": "Trang chủ", "nav.features": "Tính năng",     "nav.download": "Tải xuống", "nav.pricing": "Bảng giá", "nav.academy": "Học viện",
+    "nav.home": "Trang chủ", "nav.features": "Tính năng",     "nav.download": "Tải xuống", "nav.pricing": "Bảng giá", "nav.academy": "Học viện", "nav.guides": "Hướng dẫn",
     "nav.support": "Hỗ trợ", "nav.ai": "Frenz AI", "nav.advertise": "Quảng cáo", "nav.login": "Đăng nhập",
     "nav.openMenu": "Mở menu", "nav.closeMenu": "Đóng menu",
     "footer.blurb": "Frenz là siêu ứng dụng tất-cả-trong-một để tải xuống, sáng tạo, chia sẻ và kết nối. Tiết kiệm hơn. Làm được nhiều hơn. Trở nên hơn thế.",
@@ -567,7 +567,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Được tạo nên bằng sự chỉn chu và tận tâm.",
   },
   th: {
-    "nav.home": "หน้าแรก", "nav.features": "ฟีเจอร์",     "nav.download": "ดาวน์โหลด", "nav.pricing": "ราคา", "nav.academy": "อะคาเดมี",
+    "nav.home": "หน้าแรก", "nav.features": "ฟีเจอร์",     "nav.download": "ดาวน์โหลด", "nav.pricing": "ราคา", "nav.academy": "อะคาเดมี", "nav.guides": "คู่มือ",
     "nav.support": "ช่วยเหลือ", "nav.ai": "Frenz AI", "nav.advertise": "ลงโฆษณา", "nav.login": "เข้าสู่ระบบ",
     "nav.openMenu": "เปิดเมนู", "nav.closeMenu": "ปิดเมนู",
     "footer.blurb": "Frenz คือซูเปอร์แอปครบวงจรสำหรับการดาวน์โหลด สร้างสรรค์ แบ่งปัน และเชื่อมต่อ ประหยัดกว่า ทำได้มากกว่า เป็นได้มากกว่า",
@@ -580,7 +580,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "สร้างขึ้นอย่างพิถีพิถันและใส่ใจ",
   },
   id: {
-    "nav.home": "Beranda", "nav.features": "Fitur",     "nav.download": "Unduh", "nav.pricing": "Harga", "nav.academy": "Akademi",
+    "nav.home": "Beranda", "nav.features": "Fitur",     "nav.download": "Unduh", "nav.pricing": "Harga", "nav.academy": "Akademi", "nav.guides": "Panduan",
     "nav.support": "Dukungan", "nav.ai": "Frenz AI", "nav.advertise": "Beriklan", "nav.login": "Masuk",
     "nav.openMenu": "Buka menu", "nav.closeMenu": "Tutup menu",
     "footer.blurb": "Frenz adalah super app serba bisa untuk mengunduh, berkarya, berbagi, dan terhubung. Hemat lebih banyak. Lakukan lebih banyak. Jadilah lebih.",
@@ -593,7 +593,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Dibuat dengan presisi dan kesungguhan.",
   },
   ms: {
-    "nav.home": "Laman utama", "nav.features": "Ciri",     "nav.download": "Muat turun", "nav.pricing": "Harga", "nav.academy": "Akademi",
+    "nav.home": "Laman utama", "nav.features": "Ciri",     "nav.download": "Muat turun", "nav.pricing": "Harga", "nav.academy": "Akademi", "nav.guides": "Panduan",
     "nav.support": "Sokongan", "nav.ai": "Frenz AI", "nav.advertise": "Beriklan", "nav.login": "Log masuk",
     "nav.openMenu": "Buka menu", "nav.closeMenu": "Tutup menu",
     "footer.blurb": "Frenz ialah aplikasi super serba boleh anda untuk memuat turun, mencipta, berkongsi dan berhubung. Jimat lebih. Buat lebih. Jadi lebih.",
@@ -606,7 +606,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Dibina dengan ketelitian dan penuh teliti.",
   },
   fil: {
-    "nav.home": "Home", "nav.features": "Mga tampok",     "nav.download": "I-download", "nav.pricing": "Presyo", "nav.academy": "Academy",
+    "nav.home": "Home", "nav.features": "Mga tampok",     "nav.download": "I-download", "nav.pricing": "Presyo", "nav.academy": "Academy", "nav.guides": "Mga gabay",
     "nav.support": "Suporta", "nav.ai": "Frenz AI", "nav.advertise": "Mag-advertise", "nav.login": "Mag-log in",
     "nav.openMenu": "Buksan ang menu", "nav.closeMenu": "Isara ang menu",
     "footer.blurb": "Ang Frenz ang all-in-one super app mo para mag-download, lumikha, magbahagi, at kumonekta. Makatipid nang higit. Gumawa nang higit. Maging higit pa.",
@@ -621,7 +621,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
 
   /* ──────────────────────────────── Africa ────────────────────────────────── */
   sw: {
-    "nav.home": "Mwanzo", "nav.features": "Vipengele",     "nav.download": "Pakua", "nav.pricing": "Bei", "nav.academy": "Akademia",
+    "nav.home": "Mwanzo", "nav.features": "Vipengele",     "nav.download": "Pakua", "nav.pricing": "Bei", "nav.academy": "Akademia", "nav.guides": "Miongozo",
     "nav.support": "Msaada", "nav.ai": "Frenz AI", "nav.advertise": "Tangaza", "nav.login": "Ingia",
     "nav.openMenu": "Fungua menyu", "nav.closeMenu": "Funga menyu",
     "footer.blurb": "Frenz ni programu yako kuu ya kupakua, kuunda, kushiriki na kuungana. Okoa zaidi. Fanya zaidi. Kuwa zaidi.",
@@ -634,7 +634,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "Imeundwa kwa umakini na uangalifu.",
   },
   ha: {
-    "nav.home": "Gida", "nav.features": "Fasaloli",     "nav.download": "Sauke", "nav.pricing": "Farashi", "nav.academy": "Makaranta",
+    "nav.home": "Gida", "nav.features": "Fasaloli",     "nav.download": "Sauke", "nav.pricing": "Farashi", "nav.academy": "Makaranta", "nav.guides": "Jagorori",
     "nav.support": "Tallafi", "nav.ai": "Frenz AI", "nav.advertise": "Talla", "nav.login": "Shiga",
     "nav.openMenu": "Buɗe menu", "nav.closeMenu": "Rufe menu",
     "footer.blurb": "Frenz shi ne babbar manhajarka don saukewa, ƙirƙira, rabawa da haɗuwa. Ka ajiye ƙari. Ka yi ƙari. Ka zama ƙari.",
@@ -647,7 +647,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "An gina shi da kulawa da inganci.",
   },
   yo: {
-    "nav.home": "Ilé", "nav.features": "Àwọn ẹ̀ya",     "nav.download": "Gbà sílẹ̀", "nav.pricing": "Iye owó", "nav.academy": "Ilé-ẹ̀kọ́",
+    "nav.home": "Ilé", "nav.features": "Àwọn ẹ̀ya",     "nav.download": "Gbà sílẹ̀", "nav.pricing": "Iye owó", "nav.academy": "Ilé-ẹ̀kọ́", "nav.guides": "Àwọn ìtọ́sọ́nà",
     "nav.support": "Ìrànlọ́wọ́", "nav.ai": "Frenz AI", "nav.advertise": "Ìpolówó", "nav.login": "Wọlé",
     "nav.openMenu": "Ṣí àkójọ", "nav.closeMenu": "Ti àkójọ",
     "footer.blurb": "Frenz ni ohun èlò gbogbo-nínú-ọ̀kan rẹ fún gbígbà sílẹ̀, ṣíṣẹ̀dá, pínpín àti ìsopọ̀. Fi púpọ̀ pamọ́. Ṣe púpọ̀. Jẹ́ púpọ̀ sí i.",
@@ -660,7 +660,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "A kọ́ ọ pẹ̀lú ìtọ́jú àti pípéye.",
   },
   ig: {
-    "nav.home": "Ụlọ", "nav.features": "Njirimara",     "nav.download": "Budata", "nav.pricing": "Ọnụahịa", "nav.academy": "Ụlọakwụkwọ",
+    "nav.home": "Ụlọ", "nav.features": "Njirimara",     "nav.download": "Budata", "nav.pricing": "Ọnụahịa", "nav.academy": "Ụlọakwụkwọ", "nav.guides": "Ntụziaka",
     "nav.support": "Nkwado", "nav.ai": "Frenz AI", "nav.advertise": "Mgbasa ozi", "nav.login": "Banye",
     "nav.openMenu": "Mepee menu", "nav.closeMenu": "Mechie menu",
     "footer.blurb": "Frenz bụ nnukwu ngwa gị maka ibudata, ike, ikesa na ijikọ. Chekwaa karịa. Mee karịa. Bụrụ karịa.",
@@ -673,7 +673,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "E ji nlezianya na izi ezi wuo ya.",
   },
   am: {
-    "nav.home": "መነሻ", "nav.features": "ባህሪያት",     "nav.download": "አውርድ", "nav.pricing": "ዋጋ", "nav.academy": "አካዳሚ",
+    "nav.home": "መነሻ", "nav.features": "ባህሪያት",     "nav.download": "አውርድ", "nav.pricing": "ዋጋ", "nav.academy": "አካዳሚ", "nav.guides": "መመሪያዎች",
     "nav.support": "ድጋፍ", "nav.ai": "Frenz AI", "nav.advertise": "ያስተዋውቁ", "nav.login": "ግባ",
     "nav.openMenu": "ምናሌ ክፈት", "nav.closeMenu": "ምናሌ ዝጋ",
     "footer.blurb": "Frenz ለማውረድ፣ ለመፍጠር፣ ለማጋራት እና ለመገናኘት የሚያገለግል ሁሉን-በአንድ ሱፐር መተግበሪያዎ ነው። የበለጠ ይቆጥቡ። የበለጠ ያድርጉ። የበለጠ ይሁኑ።",
@@ -686,7 +686,7 @@ export const CATALOGUES: Record<Exclude<LocaleCode, "en">, Messages> = {
     "footer.builtWith": "በጥንቃቄ እና በትክክለኛነት የተሰራ።",
   },
   zu: {
-    "nav.home": "Ikhaya", "nav.features": "Izici",     "nav.download": "Landa", "nav.pricing": "Amanani", "nav.academy": "I-Academy",
+    "nav.home": "Ikhaya", "nav.features": "Izici",     "nav.download": "Landa", "nav.pricing": "Amanani", "nav.academy": "I-Academy", "nav.guides": "Imihlahlandlela",
     "nav.support": "Usekelo", "nav.ai": "Frenz AI", "nav.advertise": "Khangisa", "nav.login": "Ngena",
     "nav.openMenu": "Vula imenyu", "nav.closeMenu": "Vala imenyu",
     "footer.blurb": "I-Frenz iyi-super app yakho yakho konke ukulanda, ukudala, ukwabelana nokuxhumana. Onga okwengeziwe. Yenza okwengeziwe. Yiba ngokwengeziwe.",

@@ -16,6 +16,7 @@ import { jsonLd } from "@/lib/seo/json-ld";
 import { getPrimaryPages } from "@/lib/seo/seo-pages";
 import { PersonalItemControls } from "@/features/personal/item-controls";
 import { SITE_URL as siteUrl } from "@/lib/site";
+import { fitDescription, fitTitle } from "@/lib/seo/fit";
 
 /*
  * Static by contract, not by inference. Vercel was building `/` as DYNAMIC while
@@ -49,8 +50,8 @@ export async function generateMetadata({
   if (!lesson) return {};
   const dates = lessonDates(lesson.slug);
   return {
-    title: lesson.title,
-    description: lesson.description,
+    title: fitTitle(lesson.title),
+    description: fitDescription(lesson.description),
     alternates: { canonical: `/learn/${lesson.slug}` },
     openGraph: {
       type: "article",

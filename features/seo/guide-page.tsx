@@ -8,6 +8,7 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { guideLabel, type Guide } from "@/lib/seo/guides";
 import { jsonLd } from "@/lib/seo/json-ld";
 import { SITE_URL } from "@/lib/site";
+import { fitDescription, fitTitle } from "@/lib/seo/fit";
 
 /**
  * One public guide (lib/seo/guides.ts), rendered on the server.
@@ -29,8 +30,8 @@ const SECTION_NAME: Record<Guide["section"], { name: string; href: string }> = {
 export function guideMetadata(g: Guide): Metadata {
   return {
     // `absolute`: the guide titles already carry the brand; the root template would double it
-    title: { absolute: g.title },
-    description: g.description,
+    title: fitTitle(g.title),
+    description: fitDescription(g.description),
     alternates: { canonical: g.path },
     openGraph: { type: g.article ? "article" : "website", title: g.title, description: g.description, url: g.path, ...(g.article ? { modifiedTime: g.updated } : {}) },
     twitter: { card: "summary_large_image", title: g.title, description: g.description },

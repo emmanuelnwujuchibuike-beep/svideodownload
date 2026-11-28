@@ -8,6 +8,7 @@ import { translator } from "@/lib/i18n/messages";
 import { FooterTools } from "@/components/monetization/footer-tools";
 import { FooterMemberLinks } from "@/components/layout/footer-member-links";
 import { SecretAdminGesture } from "@/features/account/secret-admin";
+import { DOWNLOAD_GUIDES } from "@/lib/seo/download-guides";
 
 /**
  * Social links, per the mockup's icon row.
@@ -178,7 +179,8 @@ export function SiteFooter({ locale = DEFAULT_LOCALE }: { locale?: LocaleCode } 
             // the public Frenz AI explainers (2026-10-09) — the tools stay at /ai
             ["Frenz AI guides", "/frenz-ai"],
             ["Topics", "/topics"],
-            ["Guides", "/learn"],
+            // "Lessons", not "Guides": /guides is the download guides hub now (2026-11-28)
+            ["Lessons", "/learn"],
             ["Glossary", "/glossary"],
           ]}
         />
@@ -203,6 +205,27 @@ export function SiteFooter({ locale = DEFAULT_LOCALE }: { locale?: LocaleCode } 
           <NewsletterForm t={t} />
         </div>
       </div>
+
+      {/*
+        Downloaders — every SEO download guide (owner's SEO brief, 2026-11-28 §6), straight from the guide registry so a
+        new guide is linked here the moment it exists. A full-width row: fifteen links do not fit a column.
+      */}
+      <nav aria-label="Downloaders" className="container mt-12 border-t border-border/40 pt-8">
+        <h3 className="text-sm font-semibold tracking-wide">
+          <Link href="/guides" className="transition-colors hover:text-foreground">
+            Downloaders
+          </Link>
+        </h3>
+        <ul className="mt-3 grid gap-x-6 gap-y-2.5 text-sm text-muted-foreground sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+          {DOWNLOAD_GUIDES.map((g) => (
+            <li key={g.slug}>
+              <Link href={`/${g.slug}`} className="transition-colors hover:text-foreground">
+                {g.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       {/* Admin-managed recommended tools (renders nothing when empty/disabled) */}
       <div className="container">

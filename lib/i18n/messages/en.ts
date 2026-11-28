@@ -34,6 +34,7 @@ export const en = {
   "nav.download": "Download",
   "nav.pricing": "Pricing",
   "nav.academy": "Academy",
+  "nav.guides": "Guides",
   "nav.support": "Support",
   // Landing + Download brief §18 (2026-10-08): the AI and Advertise gateways
   "nav.ai": "Frenz AI",

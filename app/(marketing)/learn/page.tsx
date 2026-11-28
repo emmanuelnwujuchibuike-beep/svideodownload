@@ -9,6 +9,7 @@ import type { LessonTopic } from "@/lib/learning/types";
 import { jsonLd } from "@/lib/seo/json-ld";
 import { SITE_URL as siteUrl } from "@/lib/site";
 import { withSocial } from "@/lib/seo/page-metadata";
+import { fitDescription, fitTitle } from "@/lib/seo/fit";
 
 /*
  * Static by contract, not by inference. Vercel was building `/` as DYNAMIC while
@@ -20,7 +21,7 @@ import { withSocial } from "@/lib/seo/page-metadata";
 export const dynamic = "force-static";
 
 export const metadata: Metadata = withSocial({
-  title: "Learning Academy — guides for saving, editing and publishing media",
+  title: fitTitle("Learning Academy — guides for saving, editing and publishing media"),
   description:
     "Practical guides on downloading responsibly, editing without quality loss, writing captions, and building a creator workflow.",
   alternates: { canonical: "/learn" },

@@ -9,6 +9,7 @@ import { centreOf } from "@/lib/support/sections";
 import { jsonLd } from "@/lib/seo/json-ld";
 import { SITE_URL as siteUrl } from "@/lib/site";
 import { withSocial } from "@/lib/seo/page-metadata";
+import { fitDescription, fitTitle } from "@/lib/seo/fit";
 
 export const dynamic = "force-static";
 
@@ -28,8 +29,8 @@ export async function generateMetadata({
   if (!article || centreOf(article.section).id !== "help") return {};
 
   return withSocial({
-    title: `${article.title} — Frenzsave Help Center`,
-    description: article.description,
+    title: fitTitle(`${article.title} — Help Center`),
+    description: fitDescription(article.description),
     alternates: { canonical: articleHref(article) },
   });
 }

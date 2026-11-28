@@ -124,6 +124,7 @@ export const DESTINATIONS: Destination[] = [
   { id: "advertise", label: "Advertise", href: "/advertise", kind: "page", icon: Megaphone, keywords: ["ads", "promote", "business", "campaign", "advertising"], canAccess: everyone },
   { id: "pricing", label: "Pricing", href: "/pricing", kind: "page", icon: CreditCard, keywords: ["upgrade", "pro", "plans", "billing", "subscription"], canAccess: everyone },
   { id: "developers", label: "Developer API", href: "/developers", kind: "docs", icon: KeyRound, workspace: "developer", keywords: ["api", "docs", "keys", "integration", "rest"], canAccess: everyone },
+  { id: "guides", label: "Guides", href: "/guides", kind: "docs", icon: GraduationCap, workspace: "learning", keywords: ["guides", "how to", "save", "download", "snapchat", "tiktok", "instagram", "watermark", "clip", "screen record"], canAccess: everyone },
   { id: "learn", label: "Learning Academy", href: "/learn", kind: "docs", icon: GraduationCap, workspace: "learning", keywords: ["guides", "tutorials", "how to", "help", "academy", "learn", "editing", "subtitles", "captions", "quality"], canAccess: everyone },
   /*
     Academy, Trust Center and Glossary. Registering them here is what puts them in

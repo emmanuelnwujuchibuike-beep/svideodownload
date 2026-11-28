@@ -18,6 +18,7 @@ import {
 } from "@/lib/seo/topics";
 import { SITE_URL as siteUrl } from "@/lib/site";
 import { withSocial } from "@/lib/seo/page-metadata";
+import { fitDescription, fitTitle } from "@/lib/seo/fit";
 
 export const dynamic = "force-static";
 
@@ -65,8 +66,8 @@ export async function generateMetadata({
   if (!topic) return {};
 
   return withSocial({
-    title: `${topic.title} — Frenzsave`,
-    description: topic.description,
+    title: fitTitle(topic.title),
+    description: fitDescription(topic.description),
     alternates: { canonical: topicHref(topic) },
   });
 }

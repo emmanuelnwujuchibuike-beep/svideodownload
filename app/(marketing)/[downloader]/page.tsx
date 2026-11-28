@@ -37,6 +37,9 @@ import { LateStylesheet } from "@/features/perf/late-stylesheet";
 import { CRITICAL_CSS as DOWNLOADER_CSS } from "@/lib/perf/critical/downloader";
 import { ServiceNotice } from "@/features/downloads/service-notice";
 import { getLandingSettings } from "@/lib/landing/settings";
+import { fitDescription, fitTitle } from "@/lib/seo/fit";
+import { DownloadGuidePage, downloadGuideMetadata } from "@/features/seo/download-guide-page";
+import { DOWNLOAD_GUIDE_SLUGS, getDownloadGuide } from "@/lib/seo/download-guides";
 
 /*
  * Static by contract, not by inference. Vercel was building `/` as DYNAMIC while
@@ -62,7 +65,13 @@ export const dynamic = "force-static";
   code and change nothing about how an SEO_SLUGS value is handled.
 */
 export function generateStaticParams() {
-  return [...SEO_SLUGS.map((downloader) => ({ downloader })), ...CATEGORIES.map((downloader) => ({ downloader }))];
+  /*
+    The SEO download guides (2026-11-28, lib/seo/download-guides) share this slot too. Four of them reuse an existing
+    platform page's URL (instagram-reels-, twitter-, pinterest-, telegram-video-downloader — owner: "rebuild them in the
+    template"), so the list is de-duplicated and a guide always wins over the old platform page below.
+  */
+  const slugs = new Set([...DOWNLOAD_GUIDE_SLUGS, ...SEO_SLUGS, ...CATEGORIES]);
+  return [...slugs].map((downloader) => ({ downloader }));
 }
 
 export const dynamicParams = false;
@@ -73,26 +82,28 @@ export async function generateMetadata({
   params: Promise<{ downloader: string }>;
 }): Promise<Metadata> {
   const { downloader } = await params;
+  const guide = getDownloadGuide(downloader);
+  if (guide) return downloadGuideMetadata(guide);
   if (isCategory(downloader) && !getSeoPage(downloader)) return categoryHubMetadata(downloader);
   const page = getSeoPage(downloader);
   if (!page) return {};
 
   const url = `${siteUrl}/${page.slug}`;
   return {
-    title: page.title,
-    description: page.description,
+    title: fitTitle(page.title),
+    description: fitDescription(page.description),
     alternates: { canonical: `/${page.slug}` },
     openGraph: {
       type: "website",
       url,
       siteName: "FrenzSave",
       title: page.title,
-      description: page.description,
+      description: fitDescription(page.description),
     },
     twitter: {
       card: "summary_large_image",
       title: page.title,
-      description: page.description,
+      description: fitDescription(page.description),
     },
     robots: { index: true, follow: true },
   };
@@ -104,6 +115,11 @@ export default async function DownloaderPage({
   params: Promise<{ downloader: string }>;
 }) {
   const { downloader } = await params;
+  const guide = getDownloadGuide(downloader);
+  if (guide) {
+    const [guideMultiLink, guideLanding] = await Promise.all([getMultiLinkSettings(), getLandingSettings()]);
+    return <DownloadGuidePage guide={guide} multiLink={publicMultiLinkConfig(guideMultiLink)} serviceNotice={guideLanding.serviceNoticeEnabled} />;
+  }
   if (isCategory(downloader) && !getSeoPage(downloader)) {
     return (
       <>

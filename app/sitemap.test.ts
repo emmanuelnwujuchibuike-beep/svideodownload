@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { isAppOnlyPath } from "@/lib/auth/app-only-paths";
+import { DOWNLOAD_GUIDES } from "@/lib/seo/download-guides";
 import { REMOVED_SEO_PAGES } from "@/lib/seo/removed-seo-pages";
 import { getPrimaryPages } from "@/lib/seo/seo-pages";
 import { CATEGORIES } from "@/lib/social/categories";
@@ -73,10 +74,14 @@ describe("sitemap contents — public content only (owner, 2026-10-29)", () => {
     expect(forbidden(bad)).toEqual(bad.slice(0, 5));
   });
 
-  it("lists exactly the 11 platform pages, one per platform", () => {
+  it("lists the 11 platform pages and every download guide — each URL exactly once", () => {
+    // 2026-11-28: the SEO download guides joined the sitemap; four of them reuse a platform page's URL (listed once)
+    const expected = new Set([...getPrimaryPages().map((p) => `/${p.slug}`), ...DOWNLOAD_GUIDES.map((g) => `/${g.slug}`)]);
+    for (const p of expected) expect(paths, p).toContain(p);
+    expect(new Set(paths).size).toBe(paths.length);
     const downloaders = paths.filter((p) => /-downloader$/.test(p));
-    expect(downloaders.sort()).toEqual(getPrimaryPages().map((p) => `/${p.slug}`).sort());
-    expect(downloaders).toHaveLength(11);
+    expect(downloaders.sort()).toEqual([...expected].filter((p) => /-downloader$/.test(p)).sort());
+    expect(paths).toContain("/guides");
   });
 
   it("keeps the owner's public pages", () => {

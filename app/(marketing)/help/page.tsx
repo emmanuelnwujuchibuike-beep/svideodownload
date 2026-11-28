@@ -11,11 +11,12 @@ import { localeAlternates } from "@/lib/i18n/alternates";
 import { jsonLd } from "@/lib/seo/json-ld";
 import { SITE_URL as siteUrl } from "@/lib/site";
 import { withSocial } from "@/lib/seo/page-metadata";
+import { fitDescription, fitTitle } from "@/lib/seo/fit";
 
 export const dynamic = "force-static";
 
 export const metadata: Metadata = withSocial({
-  title: "Help Center — getting started and troubleshooting",
+  title: fitTitle("Help Center — getting started and troubleshooting"),
   description:
     "How to save your first video, what an account adds, how to install Frenzsave on your phone, and what to do when a link will not download.",
   alternates: { canonical: "/help", ...localeAlternates("/help") },

@@ -51,7 +51,8 @@ import { profilePath } from "@/lib/social/profile-url";
   switch and the menu in one row: "tightly packed with irrelevant buttons"). Four, as in design/frenz-landing.html — every
   other destination, search, language and the theme are in the menu drawer, which every desktop visitor now has.
 */
-const DESKTOP_NAV = new Set(["/#download", "/features", "/ai", "/pricing"]);
+// + Guides (owner's SEO brief, 2026-11-28 §6: "add a Guides link to the main navigation") — the download guides hub
+const DESKTOP_NAV = new Set(["/#download", "/guides", "/features", "/ai", "/pricing"]);
 
 const NAV_LINKS: { href: string; labelKey: MessageKey }[] = [
   { href: "/", labelKey: "nav.home" },
@@ -60,6 +61,7 @@ const NAV_LINKS: { href: string; labelKey: MessageKey }[] = [
   // whose anchor (#products) is now the landing's Discover section.
   { href: "/ai", labelKey: "nav.ai" },
   { href: "/#download", labelKey: "nav.download" },
+  { href: "/guides", labelKey: "nav.guides" },
   { href: "/pricing", labelKey: "nav.pricing" },
   // §17/§18: the business door, for everyone (signed in or not)
   { href: "/advertise", labelKey: "nav.advertise" },
@@ -108,7 +110,7 @@ const MENU_GROUPS: { title: string; ids: string[] }[] = [
   { title: "Discover", ids: ["home", "frenz-ai", "explore", "reels", "search"] },
   { title: "Create", ids: ["create-post", "create-reel", "create-story"] },
   { title: "Your stuff", ids: ["downloads", "saved", "messages", "friends", "notifications"] },
-  { title: "Learn", ids: ["academy", "topics", "learn", "glossary", "blog"] },
+  { title: "Learn", ids: ["guides", "academy", "topics", "learn", "glossary", "blog"] },
   { title: "Help & trust", ids: ["help", "trust", "contact", "developers", "pricing"] },
   // §19 (2026-10-08): advertising reachable from the menu, not a permanent nav item
   { title: "Business", ids: ["advertise"] },

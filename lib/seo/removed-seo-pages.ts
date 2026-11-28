@@ -183,9 +183,17 @@ const ROUND_4_MERGED: { primary: string; from: readonly string[] }[] = [
   { primary: "telegram-video-downloader", from: ["telegram-hd-downloader", "telegram-mp3-downloader"] },
 ];
 
-export const REMOVED_SEO_PAGES: RemovedSeoPage[] = [
+/**
+ * Live again (owner, 2026-11-28 SEO brief — chosen: "yes, build them"): these two URLs are SEO download guides now
+ * (lib/seo/download-guides), so their old redirects are lifted. Every other removal above still redirects.
+ */
+export const REVIVED_AS_GUIDES = ["youtube-shorts-downloader", "facebook-reels-downloader"] as const;
+
+const ALL_REMOVED: RemovedSeoPage[] = [
   ...CLUSTERS.flatMap(({ stem, primary, had }) => had.map((modifierSlug) => ({ from: `${stem}-${modifierSlug}`, to: primary }))),
   ...YOUTUBE_CLUSTER_REMOVED,
   ...DEVICE_MERGED.flatMap(({ stem, primary, had }) => had.map((modifierSlug) => ({ from: `${stem}-${modifierSlug}`, to: primary }))),
   ...ROUND_4_MERGED.flatMap(({ primary, from }) => from.map((slug) => ({ from: slug, to: primary }))),
 ];
+
+export const REMOVED_SEO_PAGES: RemovedSeoPage[] = ALL_REMOVED.filter((r) => !(REVIVED_AS_GUIDES as readonly string[]).includes(r.from));

@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 
+import Link from "next/link";
+
 import { DeferredSection } from "@/components/landing/deferred-section";
+import { getDownloadGuide, HOMEPAGE_GUIDE_SLUGS } from "@/lib/seo/download-guides";
 import { FaqJsonLd } from "@/components/landing/faq";
 import { Hero } from "@/components/landing/hero";
 import { HeroFx } from "@/features/downloads/hero-fx";
@@ -13,7 +16,7 @@ import { getPublicAdSummary } from "@/lib/ads-platform/public-summary";
 import { productJsonLd } from "@/lib/content/genome/queries";
 import { jsonLd } from "@/lib/seo/json-ld";
 import { withSocial } from "@/lib/seo/page-metadata";
-import { SHARE_DESCRIPTION, SHARE_TITLE } from "@/lib/seo/share";
+import { HOME_SEARCH_TITLE, SHARE_DESCRIPTION, SHARE_TITLE } from "@/lib/seo/share";
 import { SITE_URL } from "@/lib/site";
 import { AppBand, CreatorBand } from "@/components/landing/creator-app-bands";
 import { AdSurface } from "@/features/monetization/ad-surface";
@@ -96,9 +99,12 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = withSocial({
-  title: { absolute: SHARE_TITLE },
+  title: { absolute: HOME_SEARCH_TITLE },
   description: SHARE_DESCRIPTION,
   alternates: { canonical: "/" },
+  // link previews keep the full owner title (2026-10-07); only the search title is shortened
+  openGraph: { title: SHARE_TITLE },
+  twitter: { title: SHARE_TITLE },
 });
 
 /**
@@ -351,6 +357,32 @@ export default async function HomePage() {
         <div className="container max-w-5xl px-3 py-2">
           <AdSurface zone="homepage_top" maxWidth="max-w-3xl" wideSelfAd />
         </div>
+
+        {/*
+          The four most important guides, linked from the homepage in the FIRST HTML (owner's SEO brief, 2026-11-28 §6).
+          Deliberately not a DeferredSection: those arrive on scroll, and a link a crawler never receives passes nothing.
+          Four plain links — no images, no script, a few hundred bytes.
+        */}
+        <nav aria-labelledby="popular-guides" className="container max-w-5xl px-3 py-6">
+          <h2 id="popular-guides" className="text-xl font-semibold tracking-[-0.02em]">
+            Popular guides
+          </h2>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {HOMEPAGE_GUIDE_SLUGS.map((slug) => {
+              const g = getDownloadGuide(slug);
+              return g ? (
+                <li key={slug}>
+                  <Link href={`/${slug}`} className="block rounded-2xl border border-border/70 bg-card px-4 py-3 text-[15px] font-semibold text-foreground transition hover:border-primary/40">
+                    {g.h1}
+                  </Link>
+                </li>
+              ) : null;
+            })}
+          </ul>
+          <Link href="/guides" className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">
+            All guides
+          </Link>
+        </nav>
 
         {/* The internal links to each platform page (how those pages are discovered). */}
         <DeferredSection part="platforms" id="platforms" minHeight={918} />

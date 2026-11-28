@@ -3,6 +3,7 @@ import type { MetadataRoute } from "next";
 import { LESSON_SLUGS } from "@/lib/learning/catalog";
 import { lessonDates } from "@/lib/learning/dates";
 import { BLOG_POSTS } from "@/lib/seo/blog";
+import { DOWNLOAD_GUIDES } from "@/lib/seo/download-guides";
 import { GUIDES } from "@/lib/seo/guides";
 import { getPrimaryPages } from "@/lib/seo/seo-pages";
 import { publishableClusters, topicHref } from "@/lib/seo/topics";
@@ -73,7 +74,19 @@ import { SUPPORT_ARTICLES, articleHref } from "@/lib/support/articles";
 */
 export default function sitemap(): MetadataRoute.Sitemap {
   // the 11 platform pages — primaries only, so a variant added back to the config can never be listed by accident
-  const downloaders: MetadataRoute.Sitemap = getPrimaryPages().map((page) => ({
+  /*
+    The SEO download guides (lib/seo/download-guides, 2026-11-28) — every one listed automatically, with its real
+    last-change date. Four reuse a platform page's URL, so those platform pages are not listed a second time.
+  */
+  const guideSlugs = new Set(DOWNLOAD_GUIDES.map((g) => g.slug));
+  const downloadGuides: MetadataRoute.Sitemap = DOWNLOAD_GUIDES.map((g) => ({
+    url: `${siteUrl}/${g.slug}`,
+    lastModified: g.updated,
+    changeFrequency: "monthly",
+    priority: 0.9,
+  }));
+
+  const downloaders: MetadataRoute.Sitemap = getPrimaryPages().filter((page) => !guideSlugs.has(page.slug)).map((page) => ({
     url: `${siteUrl}/${page.slug}`,
     changeFrequency: "weekly",
     priority: 0.9,
@@ -114,6 +127,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: siteUrl, changeFrequency: "daily", priority: 1 },
     ...downloaders,
+    { url: `${siteUrl}/guides`, changeFrequency: "weekly", priority: 0.8 },
+    ...downloadGuides,
     { url: `${siteUrl}/wallpapers`, changeFrequency: "daily", priority: 0.8 },
     // the public Frenz AI explainers and the advertising guides, each with its content's real last-change date
     ...GUIDES.map((g) => ({

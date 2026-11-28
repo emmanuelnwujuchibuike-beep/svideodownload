@@ -17,6 +17,7 @@ import { AUTOMATED_VALIDATION_NOTICE } from "@/lib/ads-platform/rules";
 import { jsonLd } from "@/lib/seo/json-ld";
 import { withSocial } from "@/lib/seo/page-metadata";
 import { cn } from "@/lib/utils";
+import { fitDescription, fitTitle } from "@/lib/seo/fit";
 
 /*
   Static, regenerated every hour, by itself and by the hourly ad housekeeping (app/api/cron/ad-housekeeping), and straight
@@ -30,10 +31,10 @@ import { cn } from "@/lib/utils";
 export const revalidate = 3600;
 
 export const metadata: Metadata = withSocial({
-  title: "Advertise on Frenzsave — prices, audience and a free first campaign",
+  title: fitTitle("Advertise on Frenzsave — prices, audience and a free first campaign"),
   /* Owner 2026-10-09 asked for "reach millions of users globally". The global reach is
      said; the "millions" figure waits for a measured source (reality-ledger rule). */
-  description: "Promote your business to Frenzsave users. See daily prices in US dollars, preview your ad in the Feed and Reels, target by location and track impressions, clicks and spend.",
+  description: fitDescription("Promote your business to Frenzsave users. See daily prices in US dollars, preview your ad in the Feed and Reels, target by location and track impressions, clicks and spend."),
   alternates: { canonical: "/advertise" },
 });
 

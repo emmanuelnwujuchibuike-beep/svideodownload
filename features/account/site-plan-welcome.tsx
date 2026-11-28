@@ -27,6 +27,9 @@ export function SitePlanWelcome({ plan, benefits }: { plan: "free" | "pro" | "bu
     if (!params.has("upgraded") && !params.has("plan_welcome")) return;
     params.delete("upgraded");
     params.delete("plan_welcome");
+    // Paystack's return adds these; the page already confirmed the charge with them
+    params.delete("reference");
+    params.delete("trxref");
     const rest = params.toString();
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
     if (plan === "pro" || plan === "business") setShow(true);

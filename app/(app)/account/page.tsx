@@ -39,6 +39,7 @@ import { SettingsBack } from "@/features/account/settings-back";
 import { SettingsLink, SettingsList, type SettingsRowSpec } from "@/features/account/settings-list";
 import { SettingsSearch } from "@/features/account/settings-search";
 import { SitePlanWelcome } from "@/features/account/site-plan-welcome";
+import { activateSitePlanFromReference, returnReference } from "@/lib/paystack/site-plan-verify";
 import { AppContent } from "@/features/app-shell/app-content";
 import { Avatar, VerifiedBadge } from "@/features/frenz-ui/primitives";
 import { isAdmin } from "@/lib/admin";
@@ -80,7 +81,7 @@ type Row = SettingsRowSpec;
  * Each row is a prefetched <Link>, so opening Settings warms every category and
  * they open instantly with no loading spinner.
  */
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (!hasSupabase) redirect("/login");
 
   const supabase = await createClient();
@@ -88,6 +89,22 @@ export default async function AccountPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+
+  /*
+    Back from a Paystack Pro / Business checkout (?upgraded=1&reference=…, owner 2026-11-28): confirm the charge with
+    Paystack HERE, before the plan is read, so the member lands upgraded even when the webhook is late or left out the
+    plan code (lib/paystack/site-plan-verify.ts). Only on that return; a failure leaves the page as it was.
+  */
+  const query = await searchParams;
+  const paidRef = query.upgraded !== undefined ? returnReference(query) : null;
+  if (paidRef) {
+    try {
+      const out = await activateSitePlanFromReference(paidRef, user.id);
+      if (!out.ok) console.info("[account] site plan return did not activate", { reference: paidRef, reason: out.reason });
+    } catch (e) {
+      console.error("[account] site plan return verify failed", { reference: paidRef, error: e instanceof Error ? e.name : "unknown" });
+    }
+  }
 
   const [{ data: profile }, { data: sub }, ownProfile, verification, identity, storedModules] = await Promise.all([
     supabase.from("profiles").select("role, avatar_url, is_verified").eq("id", user.id).single(),

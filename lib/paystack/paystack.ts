@@ -93,6 +93,17 @@ export const paystackRequest = paystack;
 
 /** The plan's amount (in kobo). Paystack's initialize requires an amount even
  * when a plan is passed, so we read it from the plan to stay correct. */
+/** A Paystack plan's own price (minor units) and currency — null when it can't be read. */
+export async function planFacts(planCode: string): Promise<{ amount: number; currency: string } | null> {
+  try {
+    const p = await paystack<{ data: { amount?: number; currency?: string } }>(`/plan/${planCode}`);
+    const amount = Number(p.data?.amount);
+    return Number.isFinite(amount) && amount > 0 ? { amount, currency: String(p.data?.currency ?? "") } : null;
+  } catch {
+    return null;
+  }
+}
+
 async function planAmount(planCode: string): Promise<number | undefined> {
   try {
     const p = await paystack<{ data: { amount: number } }>(`/plan/${planCode}`);
@@ -256,6 +267,8 @@ export async function initializeAdCheckout(opts: {
 
 /** 0227: a subscriber paying for a creator's SUB. Its own purpose: it can never credit an AI wallet or touch a plan. */
 export const SUB_PURPOSE = "frenz_sub";
+/** A Pro / Business (site plan) checkout on Paystack (2026-11-28) — echoed back with `site_plan`, so a charge whose plan code is missing still names its plan. */
+export const SITE_PLAN_PURPOSE = "frenz_site_plan";
 
 /** A hosted checkout for a SUB purchase (lib/sub/checkout.ts): the server's amount, currency and reference. */
 export async function initializeSubCheckout(opts: { email: string; userId: string; amount: number; currency: string; reference: string; callbackUrl: string; metadata: Record<string, string | number | null> }): Promise<string> {
@@ -343,7 +356,7 @@ export interface PaystackVerifiedCharge {
   amount?: number;
   currency?: string;
   reference?: string;
-  metadata?: { user_id?: string; purpose?: string; ai_topup_cents?: number | string; wallet_currency?: string; charged_currency?: string; fx_minor_per_usd?: number | string | null; ai_topup_pack?: string | null; ai_topup_credits?: number | string };
+  metadata?: { user_id?: string; purpose?: string; ai_topup_cents?: number | string; wallet_currency?: string; charged_currency?: string; fx_minor_per_usd?: number | string | null; ai_topup_pack?: string | null; ai_topup_credits?: number | string; site_plan?: string };
   /**
    * The receipt fields (2026-09-13). `gateway_response` is Paystack's
    * CUSTOMER-FACING status line — "Approved", "Insufficient Funds",
@@ -404,7 +417,7 @@ export interface PaystackEventData {
    * both arrive as `charge.success`, and this is the only thing that tells them
    * apart — see the branch in the webhook route.
    */
-  metadata?: { user_id?: string; purpose?: string; ai_topup_cents?: number | string; wallet_currency?: string; charged_currency?: string; fx_minor_per_usd?: number | string | null; ai_topup_pack?: string | null; ai_topup_credits?: number | string };
+  metadata?: { user_id?: string; purpose?: string; ai_topup_cents?: number | string; wallet_currency?: string; charged_currency?: string; fx_minor_per_usd?: number | string | null; ai_topup_pack?: string | null; ai_topup_credits?: number | string; site_plan?: string };
   /**
    * Minor units, as PAYSTACK reports them.
    *

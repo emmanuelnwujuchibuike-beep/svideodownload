@@ -12,7 +12,7 @@ import { normalizePaystackCountries, type PaymentMarket } from "@/lib/ai/credits
 import { displayPriceUsdCents, flutterwavePlanCompat } from "@/lib/payments/plan-compat";
 import { newFlutterwaveReference } from "@/lib/payments/references";
 import { firstRail, paymentCountry, paymentMarket, routePayment, type RailAttempt } from "@/lib/payments/router";
-import { initializeTransaction, paystackEnabled, paystackRefusedForSure, planCodeForPlan } from "@/lib/paystack/paystack";
+import { initializeTransaction, paystackEnabled, paystackRefusedForSure, planCodeForPlan, SITE_PLAN_PURPOSE } from "@/lib/paystack/paystack";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { SITE_URL } from "@/lib/site";
@@ -180,7 +180,8 @@ async function openFlutterwaveSitePlan(c: SiteCheckoutCtx): Promise<SiteRail> {
 async function openPaystackSitePlan(c: SiteCheckoutCtx): Promise<SiteRail> {
   if (!c.paystackPlanCode) return { ok: false, refusal: "definite", status: 503, error: "That plan isn't available yet." };
   try {
-    const url = await initializeTransaction({ email: c.email, planCode: c.paystackPlanCode, userId: c.userId, callbackUrl: c.callbackUrl });
+    // the plan named in OUR metadata too (2026-11-28): a charge whose event lost the plan code still activates — at its full price only (lib/paystack/site-plan-verify.ts)
+    const url = await initializeTransaction({ email: c.email, planCode: c.paystackPlanCode, userId: c.userId, callbackUrl: c.callbackUrl, metadata: { purpose: SITE_PLAN_PURPOSE, site_plan: c.planId } });
     return { ok: true, value: { url, provider: "paystack" } };
   } catch (e) {
     // no attempt row on this rail (Paystack picks the reference); a refusal is safe to report, an unknown outcome too —

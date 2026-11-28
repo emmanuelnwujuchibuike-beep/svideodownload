@@ -4,12 +4,13 @@ import { announceCharacterReplaceRecharge, creditVerifiedCharacterReplaceRecharg
 import { resolveCredit } from "@/lib/ai/character-replace/topup-fx";
 import { WALLET_UNIT } from "@/lib/ai/credits/units";
 import { getLandingSettings } from "@/lib/landing/settings";
-import { AD_CAMPAIGN_PURPOSE, AI_TOPUP_PURPOSE, CHARACTER_REPLACE_TOPUP_PURPOSE, COIN_DEPOSIT_PURPOSE, SUB_PURPOSE, VERIFICATION_PURPOSE, verifyPaystackSignature, type PaystackEventData } from "@/lib/paystack/paystack";
+import { AD_CAMPAIGN_PURPOSE, AI_TOPUP_PURPOSE, CHARACTER_REPLACE_TOPUP_PURPOSE, COIN_DEPOSIT_PURPOSE, planForPlanCode, SITE_PLAN_PURPOSE, SUB_PURPOSE, VERIFICATION_PURPOSE, verifyPaystackSignature, type PaystackEventData } from "@/lib/paystack/paystack";
 import { coinDepositProviderOf, notePaystackCoinDepositEvent, settleCoinDeposit } from "@/lib/coin/deposits";
 import { confirmVerificationPayment, reversePaidVerification } from "@/lib/social/paid-verification";
 import { confirmSubPayment, reverseSub, reverseSubForRefund } from "@/lib/sub/server";
 import { isAiPlanEvent } from "@/lib/ai/credits/paystack";
 import { handleAiPlanWebhook } from "@/lib/ai/credits/plan-webhook";
+import { activateSitePlanFromReference } from "@/lib/paystack/site-plan-verify";
 import { syncPaystackEvent } from "@/lib/paystack/sync";
 import { handlePaystackAdCharge, handlePaystackAdReversal } from "@/lib/ads-platform/payment-server";
 import { claimProviderEvent, markProviderEvent } from "@/lib/payments/events";
@@ -418,6 +419,22 @@ export async function POST(request: Request) {
       console.error("[paystack] ai plan sync threw", { event: event.event, error: String(e).slice(0, 200) });
       // A redelivery can succeed; the site-plan sync must not see this event.
       return NextResponse.json({ error: "ai plan sync failed" }, { status: 500 });
+    }
+    /*
+      🔴 A Pro / Business charge whose event carries no plan code (owner, 2026-11-28: a Business payment arrived and the
+      member was not upgraded). The sync below reads the plan ONLY from that code, so without it the member kept their
+      old plan. Ask Paystack about the reference instead (lib/paystack/site-plan-verify.ts) — the plan code, or our own
+      checkout metadata at the plan's full price. Our own site-plan charge that cannot be confirmed yet is a 500, so
+      Paystack redelivers; anything else carries on to the sync exactly as before.
+    */
+    if (event.event === "charge.success" && event.data?.reference && (await planForPlanCode(event.data.plan?.plan_code)) === "free") {
+      try {
+        const out = await activateSitePlanFromReference(event.data.reference, null);
+        if (out.ok) return NextResponse.json({ received: true, sitePlan: out.plan });
+      } catch (e) {
+        console.error("[paystack] site plan verify failed", { reference: event.data.reference, error: e instanceof Error ? e.name : "unknown" });
+        if (event.data.metadata?.purpose === SITE_PLAN_PURPOSE) return NextResponse.json({ error: "Retry" }, { status: 500 });
+      }
     }
     try {
       await syncPaystackEvent(event.event, event.data);

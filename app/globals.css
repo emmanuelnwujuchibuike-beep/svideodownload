@@ -4054,6 +4054,15 @@ html[data-cover-scrolled] .fz-cover-bar {
   background-image: none;
 }
 
+/* the top bar's "Frenzsave" wordmark: a thin black edge around the gradient letters, so it reads over the alive hero
+   (owner, 2026-11-28: "give the frenzsave text a black edges for more visibility"); light mode only.
+   Outside @layer on purpose: a components-layer rule is dropped from a sheet whose pages never name the class. */
+.frenz-wordmark-edge {
+  -webkit-text-stroke: 0.5px #0b0b12;
+}
+.dark .frenz-wordmark-edge {
+  -webkit-text-stroke: 0;
+}
 /* ── THE ALIVE HERO (owner, 2026-11-28, design/frenzsave-hero-alive.html: "premium and lively … every animation should
    load after the page opens and only light weight CSS to never cause over heating") ─────────────────────────────────
    features/downloads/hero-fx.tsx. Behind the header and hero of the landing and /downloads, light mode only; it

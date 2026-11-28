@@ -36,8 +36,9 @@ export function PromoteButton({ className }: { size?: "dock" | "header"; classNa
       )}
     >
       <IconTile>
-        <Megaphone className="h-[22px] w-[22px] text-violet-600 group-data-[pending]:hidden dark:text-violet-300" strokeWidth={2.2} aria-hidden />
-        <span aria-hidden className="hidden h-[18px] w-[18px] animate-spin rounded-full border-2 border-violet-600 border-t-transparent group-data-[pending]:inline-block motion-reduce:animate-none dark:border-violet-300 dark:border-t-transparent" />
+        {/* black like every icon in the top bar (owner, 2026-11-28: "use black on all this icons at the top") — the page ink, so it stays light in dark mode */}
+        <Megaphone className="h-[22px] w-[22px] text-frenz-ink group-data-[pending]:hidden" strokeWidth={2.2} aria-hidden />
+        <span aria-hidden className="hidden h-[18px] w-[18px] animate-spin rounded-full border-2 border-frenz-ink border-t-transparent group-data-[pending]:inline-block motion-reduce:animate-none" />
       </IconTile>
     </TapOnceLink>
   );

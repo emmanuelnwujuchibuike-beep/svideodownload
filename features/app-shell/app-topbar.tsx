@@ -283,7 +283,8 @@ export function AppTopbar() {
         {onDownloads ? (
           <Link
             href="/downloads"
-            className="font-brand text-gradient shrink-0 text-[15px] font-bold sm:text-[17px]"
+            // a thin black edge on the gradient wordmark so it reads over the hero (owner, 2026-11-28) — globals.css .frenz-wordmark-edge
+            className="frenz-wordmark-edge font-brand text-gradient shrink-0 text-[15px] font-bold sm:text-[17px]"
           >
             Frenzsave
           </Link>

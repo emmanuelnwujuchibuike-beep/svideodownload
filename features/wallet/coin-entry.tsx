@@ -32,18 +32,12 @@ export function CoinHeaderPill({ className }: { className?: string }) {
     >
       <IconTile>
       <TapPending size={18} className="text-frenz-violet">
-      <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-        {/* userSpaceOnUse: a gradient on straight strokes paints nothing in objectBoundingBox units */}
-        <defs>
-          <linearGradient id="frenz-wallet-glyph" x1="3" y1="4" x2="21" y2="20" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor="hsl(var(--frenz-blue))" />
-            <stop offset="1" stopColor="hsl(var(--frenz-violet))" />
-          </linearGradient>
-        </defs>
-        <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H17a1 1 0 0 1 1 1v2" stroke="url(#frenz-wallet-glyph)" />
-        <rect x="3.5" y="8" width="17" height="11.5" rx="2.6" stroke="url(#frenz-wallet-glyph)" />
-        <path d="M20.5 12h-3.25a1.75 1.75 0 0 0 0 3.5h3.25" stroke="url(#frenz-wallet-glyph)" />
-        <circle cx="17.4" cy="13.75" r="0.9" fill="hsl(var(--frenz-violet))" />
+      {/* black like every icon in the top bar (owner, 2026-11-28: "use black on all this icons at the top") — the page ink */}
+      <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="text-frenz-ink">
+        <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H17a1 1 0 0 1 1 1v2" />
+        <rect x="3.5" y="8" width="17" height="11.5" rx="2.6" />
+        <path d="M20.5 12h-3.25a1.75 1.75 0 0 0 0 3.5h3.25" />
+        <circle cx="17.4" cy="13.75" r="0.9" fill="currentColor" stroke="none" />
       </svg>
       </TapPending>
       </IconTile>

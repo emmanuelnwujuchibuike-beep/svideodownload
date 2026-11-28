@@ -13,6 +13,7 @@ import { cancelUploadAhead, getUploadAhead, releaseUploadAhead, startUploadAhead
 import { getMedia, mediaKey, saveMedia } from "@/features/downloads/local-media";
 import {
   closePlayer,
+  isPlayable,
   SAVED_TO_DEVICE_EVENT,
   playerAdDone,
   playerClipEnded,
@@ -465,6 +466,20 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
         alive = false;
         controller.abort();
         document.body.style.overflowY = "";
+      };
+    }
+
+    /*
+      Belt and braces for player-store's isPlayable (owner, 2026-11-27: "failed download still plays on history"): a
+      record that did not complete is never fetched here — no file, so nothing to play and nothing for Save to save.
+    */
+    if (!isPlayable(rec)) {
+      setError(true);
+      setLoading(false);
+      setCachePct(null);
+      return () => {
+        alive = false;
+        controller.abort();
       };
     }
 

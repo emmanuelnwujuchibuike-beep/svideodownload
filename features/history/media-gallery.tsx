@@ -37,7 +37,7 @@ import { Fragment, type ComponentType, type ReactNode, useEffect, useMemo, useRe
 
 import { SmartThumb } from "@/components/ui/smart-thumb";
 import { startDownload } from "@/features/downloads/manager";
-import { openPlayerQueue, openPlayerQueueWithAds } from "@/features/downloads/player-store";
+import { isPlayable, openPlayerQueue, openPlayerQueueWithAds } from "@/features/downloads/player-store";
 import { estimateBytes } from "@/features/history/usage";
 import { useGatedRetry } from "@/features/history/use-gated-retry";
 import { haptic } from "@/lib/motion/haptics";
@@ -405,6 +405,16 @@ export function MediaGallery({
   }, [groupByDay, effSort, sorted]);
   const openAt = (idx: number) => {
     haptic("light");
+    /*
+      A failed / cancelled record is never played (owner, 2026-11-27: "failed download still plays on history and users
+      still save through history"). Tapping it RETRIES it — through the same reward gate and daily cap as its Retry button
+      (useGatedRetry), never a free play. The player store refuses it too (player-store.ts isPlayable).
+    */
+    const tapped = sorted[idx];
+    if (tapped && !isPlayable(tapped)) {
+      retry.begin(tapped);
+      return;
+    }
     /*
       History is the ONLY surface that opens the queue with story ads.
       Continue Watching, the review player and the floating card all call

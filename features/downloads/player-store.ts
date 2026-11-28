@@ -55,16 +55,31 @@ export function onPlayerChange(cb: () => void): () => void {
 /** Fired when the viewer's Save to device actually delivered the file (iOS's real "download complete"). */
 export const SAVED_TO_DEVICE_EVENT = "frenz:download:saved-to-device";
 
+/**
+ * 🔴 ONLY A COMPLETED DOWNLOAD PLAYS (owner, 2026-11-27: "failed download still plays on history and users still save
+ * through history"). A failed or cancelled record stays in History so it can be RETRIED (2026-08-23) — but the player
+ * fetched its file anyway, and for a reward / batch item that fetch is an /api/download?rewardToken=… link the daily cap
+ * never sees, so a download refused at the limit could still be watched and saved from History. Every surface opens the
+ * player through here (History, Continue Watching, the review player, the floating card), so this is the one gate: a
+ * record that did not complete never reaches the player. Absent status means completed (records older than 2026-08-23).
+ */
+export function isPlayable(rec: DownloadRecord): boolean {
+  return (rec.status ?? "completed") === "completed";
+}
+
 /** Open a single item with no queue context (e.g. from the Downloads list). */
 export function openPlayer(rec: DownloadRecord) {
+  if (!isPlayable(rec)) return;
   current = { items: [rec], index: 0 };
   emit();
 }
 
-/** Open a queue (Continue Watching's row) seeded at whichever item was tapped. */
+/** Open a queue (Continue Watching's row) seeded at whichever item was tapped — completed items only. */
 export function openPlayerQueue(items: DownloadRecord[], startIndex = 0) {
-  if (items.length === 0) return;
-  current = { items, index: Math.max(0, Math.min(items.length - 1, startIndex)) };
+  const tapped = items[Math.max(0, Math.min(items.length - 1, startIndex))];
+  if (!tapped || !isPlayable(tapped)) return;
+  const playable = items.filter(isPlayable);
+  current = { items: playable, index: Math.max(0, playable.indexOf(tapped)) };
   emit();
 }
 

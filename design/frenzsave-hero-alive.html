@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Frenzsave — Alive Hero</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{background:#fff}
+  body{font-family:"DM Sans","Inter",-apple-system,sans-serif;color:#0f0f16;-webkit-font-smoothing:antialiased;position:relative;overflow-x:hidden}
+  button{font-family:inherit;border:0;background:none;color:inherit}
+
+  /* =====================================================================
+     ALIVE HERO BACKGROUND — drop this block + the .fx markup into your page
+     Sits behind the header + hero and fades to white before the card.
+     ===================================================================== */
+  .fx{
+    position:absolute;inset:0 0 auto 0;height:440px;z-index:-1;pointer-events:none;overflow:hidden;
+    background:linear-gradient(180deg,#eeeeff 0%,#f4f4ff 45%,#fbfbff 75%,#fff 100%);
+    -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 78%,transparent 100%);
+            mask-image:linear-gradient(180deg,#000 0%,#000 78%,transparent 100%);
+  }
+
+  /* 1. Aurora — lighter lilac blended with blue, slowly drifting */
+  .fx .aur{position:absolute;border-radius:50%;filter:blur(46px);opacity:.85;will-change:transform;transform:translateZ(0)}
+  .fx .a1{width:300px;height:240px;left:-90px;top:-60px;background:#d2c6ff;animation:a1 16s ease-in-out infinite alternate}
+  .fx .a2{width:280px;height:230px;right:-110px;top:-40px;background:#b4ccff;animation:a2 19s ease-in-out infinite alternate}
+  .fx .a3{width:220px;height:180px;left:30%;top:90px;background:#c9d6ff;opacity:.6;animation:a3 14s ease-in-out infinite alternate}
+  .fx .a4{width:140px;height:120px;right:10%;top:150px;background:#a8e4ff;opacity:.45;animation:a4 21s ease-in-out infinite alternate}
+  @keyframes a1{to{transform:translate3d(70px,40px,0) scale(1.15)}}
+  @keyframes a2{to{transform:translate3d(-80px,50px,0) scale(1.1)}}
+  @keyframes a3{to{transform:translate3d(-60px,-30px,0) scale(1.25)}}
+  @keyframes a4{to{transform:translate3d(-90px,-40px,0) scale(.85)}}
+
+  /* 2. Tech dot-grid, brightest at the top, gently fading */
+  .fx .grid,.fx .pulse{
+    position:absolute;left:0;right:0;top:0;height:270px;
+    background-image:radial-gradient(circle at 1px 1px,rgba(88,90,240,.22) 1px,transparent 1.4px);
+    background-size:18px 18px;
+    -webkit-mask-image:radial-gradient(120% 80% at 50% 0%,#000 20%,transparent 75%);
+            mask-image:radial-gradient(120% 80% at 50% 0%,#000 20%,transparent 75%);
+  }
+  /* 3. Data pulse — a glowing ring travels through the grid */
+  .fx .pulse{
+    background-image:radial-gradient(circle at 1px 1px,rgba(96,84,245,1) 1.5px,transparent 2.2px);
+    -webkit-mask-image:radial-gradient(circle at center,transparent 0 38%,#000 46%,transparent 54%);
+            mask-image:radial-gradient(circle at center,transparent 0 38%,#000 46%,transparent 54%);
+    -webkit-mask-size:200% 200%;mask-size:200% 200%;
+    -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+    animation:pulse 5.5s cubic-bezier(.35,0,.25,1) infinite;
+    opacity:0;
+  }
+  @keyframes pulse{
+    0%  {-webkit-mask-size:0% 0%;mask-size:0% 0%;-webkit-mask-position:85% 0%;mask-position:85% 0%;opacity:0}
+    10% {opacity:1}
+    70% {opacity:.6}
+    100%{-webkit-mask-size:420% 420%;mask-size:420% 420%;-webkit-mask-position:85% 0%;mask-position:85% 0%;opacity:0}
+  }
+
+  /* 4. Rising embers — floating dots that burn like violet fire */
+  .fx .p{
+    position:absolute;width:12px;height:19px;margin-left:-6px;
+    opacity:0;will-change:transform,opacity;
+    animation:rise var(--d,7s) cubic-bezier(.3,.1,.6,1) infinite;animation-delay:var(--dl,0s)
+  }
+  /* outer flame glow */
+  .fx .p::after{
+    content:"";position:absolute;inset:-12px -11px -26px;border-radius:50%;
+    background:radial-gradient(40% 50% at 50% 34%,rgba(192,132,252,.85),rgba(147,51,234,.35) 45%,rgba(124,58,237,.12) 65%,transparent 80%);
+  }
+  /* teardrop flame with white-hot core */
+  .fx .p::before{
+    content:"";position:absolute;inset:0;z-index:1;
+    border-radius:50% 50% 50% 50% / 62% 62% 38% 38%;
+    background:radial-gradient(55% 48% at 50% 66%,#fff 0 26%,#fbe4ff 40%,#d8a4ff 58%,#9b4dff 78%,rgba(124,58,237,0) 100%);
+    transform-origin:50% 80%;
+    animation:flick .18s ease-in-out infinite alternate;animation-delay:var(--fl,0s)
+  }
+  /* blue-flame variant */
+  .fx .p.s::after{background:radial-gradient(40% 50% at 50% 34%,rgba(125,180,255,.85),rgba(79,91,240,.35) 45%,rgba(79,91,240,.12) 65%,transparent 80%)}
+  .fx .p.s::before{background:radial-gradient(55% 45% at 50% 68%,#fff 0 22%,#dbeafe 38%,#93c5fd 58%,#4f5bf0 78%,rgba(79,91,240,0) 100%)}
+  .fx .p.sm{width:9px;height:14px;margin-left:-4.5px}
+  @keyframes flick{
+    0%  {transform:scale(1,1) skewX(0deg);opacity:1}
+    50% {transform:scale(.9,1.18) skewX(4deg);opacity:.85}
+    100%{transform:scale(1.06,.92) skewX(-4deg);opacity:1}
+  }
+  @keyframes rise{
+    0%  {transform:translate3d(0,0,0) scale(.7);opacity:0}
+    10% {opacity:1}
+    25% {transform:translate3d(calc(var(--dx,10px)*.6),-45px,0) scale(1.1)}
+    50% {transform:translate3d(calc(var(--dx,10px)*-.4),-95px,0) scale(.95);opacity:.95}
+    75% {transform:translate3d(calc(var(--dx,10px)*.8),-140px,0) scale(.7);opacity:.65}
+    100%{transform:translate3d(var(--dx,10px),-185px,0) scale(.2);opacity:0}
+  }
+
+  /* 5. Fine grain for a premium, non-flat finish */
+  .fx .grain{position:absolute;inset:0;opacity:.05;mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+
+  /* pause off-screen + respect Reduce Motion (saves battery) */
+  .fx.paused *{animation-play-state:paused!important}
+  @media (prefers-reduced-motion:reduce){ .fx *{animation:none!important} }
+  /* =================== end alive hero background =================== */
+
+  /* ----- your existing header / hero (for preview) ----- */
+  .header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:4px;padding:12px 14px 10px}
+  .hbtn{width:40px;height:40px;display:grid;place-items:center;position:relative}
+  .hbtn svg{width:23px;height:23px}
+  .logo{font-family:"Inter Display","Inter",sans-serif;font-weight:800;font-size:19px;letter-spacing:-.5px;margin:0 auto 0 4px;
+    background:linear-gradient(90deg,#4f5bf0,#7c3aed);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .badge{position:absolute;top:2px;left:20px;min-width:22px;height:17px;padding:0 5px;border-radius:9px;background:#ff3b30;color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;box-shadow:0 0 0 2px #eeebff}
+  .hero{padding:30px 22px 28px}
+  h1{font-family:"Inter Display","Inter",sans-serif;font-size:42px;line-height:1.04;letter-spacing:-1.2px;font-weight:800}
+  h1 span{background:linear-gradient(95deg,#6c3cf0,#9b6bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{margin-top:16px;font-size:16.5px;line-height:1.55;color:#4b4b5c}
+  .lede b{color:#0f0f16}
+  .dl{margin:0 16px;padding:12px;border-radius:30px;background:#fff;box-shadow:0 0 0 1px rgba(30,20,70,.06),0 18px 40px -18px rgba(60,30,140,.22)}
+  .field{display:flex;align-items:center;gap:11px;height:60px;padding:0 6px 0 16px;border-radius:21px;background:#f5f4f9}
+  .field svg{width:21px;height:21px;color:#6c3cf0}
+  .field span{flex:1;font-size:16px;color:#8f8f9f}
+  .paste{height:46px;padding:0 17px;border-radius:15px;background:#fff;font-size:15px;font-weight:700;color:#6c3cf0;box-shadow:0 1px 2px rgba(30,20,70,.06),0 4px 10px -4px rgba(30,20,70,.12)}
+  .go{margin-top:10px;width:100%;height:60px;border-radius:999px;background:linear-gradient(180deg,#22222d,#0c0c12);color:#fff;font-family:"Inter Display",sans-serif;font-size:18.5px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px}
+  .go svg{width:21px;height:21px}
+  .plats{padding:13px 8px 3px;font-size:14px;color:#6e6e7e}
+  .plats a{color:#4f5bf0;font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+
+<!-- ===== ALIVE HERO BACKGROUND markup (place as first child of the page/top section) ===== -->
+<div class="fx" aria-hidden="true">
+  <div class="aur a1"></div><div class="aur a2"></div><div class="aur a3"></div><div class="aur a4"></div>
+  <div class="grid"></div>
+  <div class="pulse"></div>
+  <i class="p " style="left:12%;top:230px;--d:7s;--dl:-1s;--dx:8px;--fl:0s"></i>
+  <i class="p s" style="left:24%;top:300px;--d:9s;--dl:-4s;--dx:-10px;--fl:0.05s"></i>
+  <i class="p sm" style="left:38%;top:262px;--d:8s;--dl:-2.5s;--dx:12px;--fl:0.1s"></i>
+  <i class="p s" style="left:52%;top:318px;--d:10s;--dl:-6s;--dx:-6px;--fl:0.03s"></i>
+  <i class="p " style="left:66%;top:242px;--d:7.5s;--dl:-3.5s;--dx:10px;--fl:0.08s"></i>
+  <i class="p s sm" style="left:78%;top:292px;--d:8.5s;--dl:-0.5s;--dx:-12px;--fl:0.12s"></i>
+  <i class="p " style="left:90%;top:252px;--d:9.5s;--dl:-5s;--dx:6px;--fl:0.06s"></i>
+  <i class="p s" style="left:6%;top:330px;--d:11s;--dl:-7s;--dx:14px;--fl:0.02s"></i>
+  <i class="p sm" style="left:58%;top:205px;--d:6.5s;--dl:-2s;--dx:-8px;--fl:0.09s"></i>
+  <i class="p " style="left:31%;top:325px;--d:8.8s;--dl:-6.6s;--dx:9px;--fl:0.14s"></i>
+  <i class="p sm" style="left:84%;top:330px;--d:7.8s;--dl:-1.8s;--dx:-9px;--fl:0.04s"></i>
+  <div class="grain"></div>
+</div>
+<script>
+  /* pause the background when it scrolls out of view */
+  (function(){var fx=document.querySelector('.fx');if(!('IntersectionObserver' in window)||!fx)return;
+    new IntersectionObserver(function(e){fx.classList.toggle('paused',!e[0].isIntersecting)}).observe(fx);})();
+</script>
+<!-- ===== end ===== -->
+
+<header class="header">
+  <button class="hbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg></button>
+  <span class="logo">Frenzsave</span>
+  <button class="hbtn" style="color:#7c3aed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"><path d="M3.5 10.2v3.6c0 .6.4 1.1 1 1.2l2.5.5L19 19.5c.6.2 1-.2 1-.8V5.3c0-.6-.4-1-1-.8L7 8.5l-2.5.5c-.6.1-1 .6-1 1.2z"/><path d="M7.5 15.6 8.6 20"/></svg></button>
+  <button class="hbtn" style="color:#4f5bf0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13.5" rx="3.5"/><path d="M15.5 11h5.5v4.5h-5.5a2.25 2.25 0 0 1 0-4.5z"/></svg></button>
+  <button class="hbtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.6 2.6 0 0 0 2.5-2h-5A2.6 2.6 0 0 0 12 22zm7.3-5.3-1.3-1.6V11a6 6 0 0 0-4.6-5.84V4.4a1.4 1.4 0 0 0-2.8 0v.76A6 6 0 0 0 6 11v4.1l-1.3 1.6A.8.8 0 0 0 5.3 18h13.4a.8.8 0 0 0 .6-1.3z"/></svg><span class="badge">9+</span></button>
+</header>
+
+<section class="hero">
+  <h1>Save. <span>Discover.</span><br>Create and earn.</h1>
+  <p class="lede">Save from the platforms you already use, discover what people share, and create with AI — all in <b>one super app.</b></p>
+</section>
+
+<div class="dl">
+  <div class="field">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>
+    <span>Paste a video or image link</span><button class="paste">Paste</button>
+  </div>
+  <button class="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-5-5m5 5 5-5M5 20h14"/></svg>Download</button>
+  <div class="plats">TikTok, Instagram, X, Snapchat <a href="#">+7 more</a></div>
+</div>
+<div style="height:200px"></div>
+</body>
+</html>

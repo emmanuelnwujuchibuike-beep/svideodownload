@@ -4052,6 +4052,229 @@ html[data-cover-scrolled] .fz-cover-bar {
   background-image: none;
 }
 
+/* ── THE ALIVE HERO (owner, 2026-11-28, design/frenzsave-hero-alive.html: "premium and lively … every animation should
+   load after the page opens and only light weight CSS to never cause over heating") ─────────────────────────────────
+   features/downloads/hero-fx.tsx. Behind the header and hero of the landing and /downloads, light mode only; it
+   replaces the plain cover wash there (the wash stays for dark mode).
+   🔴 LIGHT BY CONSTRUCTION — keep it that way:
+   · only `transform` and `opacity` animate (compositor-only, no per-frame paint). The mock-up's `filter: blur()` blobs
+     are soft radial gradients here; its animated `mask-size` pulse (a repaint every frame) is a scaling glow ring; its
+     `mix-blend-mode` grain is plain opacity. Never add filter, blur, mask or blend animation to this block.
+   · every layer is hidden and paused until `.is-on` — set after the window `load` event and an idle moment — and
+     paused again by `.is-paused` off screen; Reduce Motion never starts it. `contain: strict` keeps its work inside. */
+.fz-fx {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 440px;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+  background: linear-gradient(180deg, #eeeeff 0%, #f4f4ff 45%, #fbfbff 75%, #fff 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 78%, transparent 100%);
+}
+/* no animation is even attached until .is-on (a paused animation would still show its frame) */
+.fz-fx > i {
+  position: absolute;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.fz-fx.is-paused > i,
+.fz-fx.is-paused > i::before {
+  animation-play-state: paused !important;
+}
+/* 1. aurora — lilac and blue, slowly drifting (soft gradients, no blur filter) */
+.fz-fx__aur {
+  border-radius: 50%;
+}
+.fz-fx.is-on .fz-fx__aur {
+  opacity: 0.85;
+  animation: fz-fx-a1 16s ease-in-out infinite alternate;
+}
+.fz-fx__a1 {
+  width: 400px;
+  height: 330px;
+  left: -140px;
+  top: -105px;
+  background: radial-gradient(closest-side, #d2c6ff, rgb(210 198 255 / 0.5) 55%, rgb(210 198 255 / 0));
+}
+.fz-fx__a2 {
+  width: 380px;
+  height: 320px;
+  right: -160px;
+  top: -85px;
+  background: radial-gradient(closest-side, #b4ccff, rgb(180 204 255 / 0.5) 55%, rgb(180 204 255 / 0));
+}
+.fz-fx.is-on .fz-fx__a2 {
+  animation-name: fz-fx-a2;
+  animation-duration: 19s;
+}
+.fz-fx__a3 {
+  width: 300px;
+  height: 250px;
+  left: calc(30% - 40px);
+  top: 55px;
+  background: radial-gradient(closest-side, #c9d6ff, rgb(201 214 255 / 0.45) 55%, rgb(201 214 255 / 0));
+}
+.fz-fx.is-on .fz-fx__a3 {
+  animation-name: fz-fx-a3;
+  animation-duration: 14s;
+}
+.fz-fx__a4 {
+  width: 200px;
+  height: 180px;
+  right: calc(10% - 30px);
+  top: 120px;
+  background: radial-gradient(closest-side, #a8e4ff, rgb(168 228 255 / 0.4) 55%, rgb(168 228 255 / 0));
+}
+.fz-fx.is-on .fz-fx__a4 {
+  animation-name: fz-fx-a4;
+  animation-duration: 21s;
+}
+.fz-fx.is-on .fz-fx__a3 {
+  opacity: 0.6;
+}
+.fz-fx.is-on .fz-fx__a4 {
+  opacity: 0.45;
+}
+@keyframes fz-fx-a1 { to { transform: translate3d(70px, 40px, 0) scale(1.15); } }
+@keyframes fz-fx-a2 { to { transform: translate3d(-80px, 50px, 0) scale(1.1); } }
+@keyframes fz-fx-a3 { to { transform: translate3d(-60px, -30px, 0) scale(1.25); } }
+@keyframes fz-fx-a4 { to { transform: translate3d(-90px, -40px, 0) scale(0.85); } }
+/* 2. the dot grid, brightest at the top (static) */
+.fz-fx__grid {
+  inset: 0 0 auto 0;
+  height: 270px;
+  background-image: radial-gradient(circle at 1px 1px, rgb(88 90 240 / 0.22) 1px, transparent 1.4px);
+  background-size: 18px 18px;
+  -webkit-mask-image: radial-gradient(120% 80% at 50% 0%, #000 20%, transparent 75%);
+  mask-image: radial-gradient(120% 80% at 50% 0%, #000 20%, transparent 75%);
+}
+.fz-fx.is-on .fz-fx__grid {
+  opacity: 1;
+}
+/* 3. the pulse — a soft violet ring spreading from the top right through the grid (scale + opacity only) */
+.fz-fx__pulse {
+  width: 240px;
+  height: 240px;
+  left: calc(85% - 120px);
+  top: -120px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 0 70%, rgb(96 84 245 / 0.22) 82%, rgb(96 84 245 / 0.08) 90%, transparent 100%);
+}
+.fz-fx.is-on .fz-fx__pulse {
+  animation: fz-fx-pulse 5.5s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+}
+@keyframes fz-fx-pulse {
+  0% { transform: scale(0.05); opacity: 0; }
+  10% { opacity: 1; }
+  70% { opacity: 0.6; }
+  100% { transform: scale(4.2); opacity: 0; }
+}
+/* 4. rising flames — violet, and blue (.is-s); the flame body flickers (transform only) */
+.fz-fx__p {
+  width: 12px;
+  height: 19px;
+  margin-left: -6px;
+}
+.fz-fx.is-on .fz-fx__p {
+  transition: none;
+  animation: fz-fx-rise var(--d, 7s) cubic-bezier(0.3, 0.1, 0.6, 1) infinite;
+  animation-delay: var(--dl, 0s);
+}
+.fz-fx__p::after {
+  content: "";
+  position: absolute;
+  inset: -12px -11px -26px;
+  border-radius: 50%;
+  background: radial-gradient(40% 50% at 50% 34%, rgb(192 132 252 / 0.85), rgb(147 51 234 / 0.35) 45%, rgb(124 58 237 / 0.12) 65%, transparent 80%);
+}
+.fz-fx__p::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(55% 48% at 50% 66%, #fff 0 26%, #fbe4ff 40%, #d8a4ff 58%, #9b4dff 78%, rgb(124 58 237 / 0) 100%);
+  transform-origin: 50% 80%;
+}
+.fz-fx.is-on .fz-fx__p::before {
+  animation: fz-fx-flick 0.22s ease-in-out infinite alternate;
+  animation-delay: var(--fl, 0s);
+}
+.fz-fx__p.is-s::after {
+  background: radial-gradient(40% 50% at 50% 34%, rgb(125 180 255 / 0.85), rgb(79 91 240 / 0.35) 45%, rgb(79 91 240 / 0.12) 65%, transparent 80%);
+}
+.fz-fx__p.is-s::before {
+  background: radial-gradient(55% 45% at 50% 68%, #fff 0 22%, #dbeafe 38%, #93c5fd 58%, #4f5bf0 78%, rgb(79 91 240 / 0) 100%);
+}
+.fz-fx__p.is-sm {
+  width: 9px;
+  height: 14px;
+  margin-left: -4.5px;
+}
+@keyframes fz-fx-flick {
+  0% { transform: scale(1, 1) skewX(0deg); }
+  50% { transform: scale(0.9, 1.18) skewX(4deg); }
+  100% { transform: scale(1.06, 0.92) skewX(-4deg); }
+}
+@keyframes fz-fx-rise {
+  0% { transform: translate3d(0, 0, 0) scale(0.7); opacity: 0; }
+  10% { opacity: 1; }
+  25% { transform: translate3d(calc(var(--dx, 10px) * 0.6), -45px, 0) scale(1.1); }
+  50% { transform: translate3d(calc(var(--dx, 10px) * -0.4), -95px, 0) scale(0.95); opacity: 0.95; }
+  75% { transform: translate3d(calc(var(--dx, 10px) * 0.8), -140px, 0) scale(0.7); opacity: 0.65; }
+  100% { transform: translate3d(var(--dx, 10px), -185px, 0) scale(0.2); opacity: 0; }
+}
+/* 5. a fine grain for a premium, non-flat finish — a static texture, plain opacity, no blend mode */
+.fz-fx__grain {
+  inset: 0;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.6'/></svg>");
+}
+.fz-fx.is-on .fz-fx__grain {
+  opacity: 0.05;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fz-fx > i,
+  .fz-fx > i::before {
+    animation: none !important;
+  }
+}
+/* dark mode keeps its own quiet wash — the alive hero is a light-mode surface */
+.dark .fz-fx {
+  display: none;
+}
+/* where the alive hero is drawn (light mode), it IS the top of the page: the plain cover wash steps aside and the
+   bars are see-through at the top, so the header floats over it */
+html:not(.dark) .fz-cover-top:has(> .fz-fx),
+html:not(.dark):not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar {
+  background-image: none;
+}
+html:not(.dark):not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar {
+  background-color: transparent;
+}
+html:not(.dark) .fz-cover-page:has(> .fz-fx)::before {
+  content: none;
+}
+/* on /downloads the page box starts below the shell's bar — the hero reaches up to the top of the document, exactly as
+   the wash's ::before did; on a desktop it stays over the content column */
+.fz-cover-page > .fz-fx {
+  left: 50%;
+  right: auto;
+  width: 100vw;
+  transform: translateX(-50%);
+  top: calc(-1 * (5rem + var(--frenz-safe-top, 0px) + var(--frenz-announce-h, 0px) + var(--frenz-topbanner-h, 0px)));
+}
+@media (min-width: 1024px) {
+  .fz-cover-page > .fz-fx {
+    left: -1rem;
+    width: calc(100% + 2rem);
+    transform: none;
+  }
+}
+
 /*
   ── "Attract" pulse for the Feed entry point ────────────────────────────────
   Owner, 2026-08-24: "Make the feed button icon should to animate after 2secs of

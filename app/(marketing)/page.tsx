@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { DeferredSection } from "@/components/landing/deferred-section";
 import { FaqJsonLd } from "@/components/landing/faq";
 import { Hero } from "@/components/landing/hero";
+import { HeroFx } from "@/features/downloads/hero-fx";
 import { PromoteSection } from "@/components/landing/ecosystem";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -90,7 +91,7 @@ export const dynamic = "force-static";
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: dark)", color: "#171a2c" },
-    { media: "(prefers-color-scheme: light)", color: "#eef1fd" },
+    { media: "(prefers-color-scheme: light)", color: "#eeeeff" },
   ],
 };
 
@@ -172,7 +173,9 @@ export default async function HomePage() {
         about the gray ground, and the owner was explicit it's /downloads-only.
       */}
       {/* the profile cover wash from the very top — safe area, header and hero as one (owner, 2026-11-27) */}
-      <div className="fz-cover-top bg-background text-foreground">
+      {/* relative + isolate: the alive hero (owner, 2026-11-28) sits behind the header and hero, inside this box */}
+      <div className="fz-cover-top relative isolate bg-background text-foreground">
+        <HeroFx />
         <SiteHeader landing cover />
         <main>
         <Hero />

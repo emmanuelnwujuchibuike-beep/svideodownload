@@ -29,7 +29,7 @@ describe("the download box is plain white", () => {
     expect(read("features/downloads/downloads-page.tsx")).toContain('<div className="fz-cover-page frenz-ui');
     // the landing: its wrapper from the document top, and its header
     const landing = read("app/(marketing)/page.tsx");
-    expect(landing).toContain('<div className="fz-cover-top bg-background text-foreground">\n        <SiteHeader landing cover />');
+    expect(landing).toContain('<div className="fz-cover-top relative isolate bg-background text-foreground">\n        <HeroFx />\n        <SiteHeader landing cover />');
     expect(read("components/layout/site-header.tsx")).toContain('cover && "fz-cover-bar"');
   });
 
@@ -58,11 +58,11 @@ describe("the download box is plain white", () => {
   it("the browser's status-bar strip carries the wash's first colour on both pages (owner: reach the safe area)", () => {
     for (const f of ["app/(marketing)/page.tsx", "app/(app)/downloads/page.tsx"]) {
       const src = read(f);
-      expect(src, f).toContain('{ media: "(prefers-color-scheme: light)", color: "#eef1fd" },');
+      expect(src, f).toContain('{ media: "(prefers-color-scheme: light)", color: "#eeeeff" },');
       expect(src, f).toContain("export const viewport: Viewport = {");
     }
-    // the wash's first colour IS that theme colour — the two cannot drift apart unnoticed
-    expect(read("app/globals.css")).toContain("linear-gradient(180deg, #eef1fd 0px,");
+    // the alive hero's first colour IS that theme colour (2026-11-28) — the two cannot drift apart unnoticed
+    expect(read("app/globals.css")).toContain("background: linear-gradient(180deg, #eeeeff 0%,");
   });
 
   it("the Frenz AI and Wallpapers cards are just light (owner: reduce the colour)", () => {

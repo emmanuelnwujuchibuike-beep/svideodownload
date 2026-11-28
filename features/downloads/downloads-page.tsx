@@ -4,6 +4,7 @@ import { AppBand, CreatorBand } from "@/components/landing/creator-app-bands";
 import { DownloadDisclaimer } from "@/components/legal/download-disclaimer";
 import { DownloadBox } from "@/features/downloads/download-box";
 import { ToolRows } from "@/features/downloads/tool-rows";
+import { HeroFx } from "@/features/downloads/hero-fx";
 import { HomeHero, LiveDownloads, StorageRow } from "@/features/downloads/home-screen";
 import { MultiLinkButton } from "@/features/downloader/multi-link/multi-link-button";
 import { Card } from "@/features/frenz-ui/primitives";
@@ -48,6 +49,8 @@ export function DownloadsPage({
     // fz-cover-page: the profile cover wash behind the safe area, the app's top bar and this page's hero, as one surface
     // (owner, 2026-11-27) — globals.css body:has(.fz-cover-page), so the shell's bar is reached without a prop
     <div className="fz-cover-page frenz-ui mx-auto max-w-2xl px-1 text-frenz-ink">
+      {/* the alive hero behind the bar and the hero (owner, 2026-11-28) — starts after the page opens */}
+      <HeroFx />
       <HomeHero />
       {notice ? <div className="mt-5">{notice}</div> : null}
 

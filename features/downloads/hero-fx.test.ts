@@ -1,0 +1,62 @@
+import { readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+/*
+  Owner, 2026-11-28 (design/frenzsave-hero-alive.html): "a premium and lively hero … every animation should load after
+  the page opens and only light weight CSS to never cause over heating". Guards that the alive hero stays cheap.
+*/
+const css = readFileSync("app/globals.css", "utf8");
+const block = (src: string) => {
+  const from = src.indexOf("/* ── THE ALIVE HERO");
+  const to = src.indexOf("/* dark mode keeps its own quiet wash", from);
+  return src.slice(from, to);
+};
+
+/** Problems that would make the alive hero heavy: a non-compositor property animated, a filter / blend, or an animation attached before `.is-on`. */
+function heavy(src: string): string[] {
+  const out: string[] = [];
+  const fx = src.replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const m of fx.matchAll(/@keyframes\s+([\w-]+)\s*\{([\s\S]*?\})\s*\}/g)) {
+    const props = [...(m[2] ?? "").matchAll(/([a-z-]+)\s*:/g)].map((p) => p[1]);
+    for (const p of props) if (p !== "transform" && p !== "opacity") out.push(`${m[1]} animates ${p}`);
+  }
+  if (/filter\s*:\s*blur|backdrop-filter|mix-blend-mode|will-change/.test(fx)) out.push("filter / blend / will-change");
+  for (const rule of fx.replace(/@keyframes[\s\S]*?\}\s*\}/g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const sel = rule[1] ?? "";
+    if (/(^|[\s;])animation(-name)?\s*:(?!\s*none)/.test(rule[2] ?? "") && !/\.fz-fx\.is-on/.test(sel) && !/prefers-reduced-motion|\.is-paused/.test(sel)) {
+      out.push(`animation attached before .is-on: ${sel.trim().split("\n").pop()}`);
+    }
+  }
+  return out;
+}
+
+describe("the alive hero is light", () => {
+  it("only transform and opacity animate, no filter or blend, nothing before the page has opened", () => {
+    const fx = block(css);
+    expect(fx.length).toBeGreaterThan(1000);
+    expect(heavy(fx)).toEqual([]);
+  });
+
+  it("teeth: a blur, an animated mask, or an animation that runs from first paint are caught", () => {
+    const fx = block(css);
+    expect(heavy(fx + "\n.fz-fx__x { filter: blur(46px); }")).not.toEqual([]);
+    expect(heavy(fx + "\n@keyframes bad { to { mask-size: 400% 400%; } }")).not.toEqual([]);
+    expect(heavy(fx + "\n.fz-fx__x {\n  animation: fz-fx-a1 9s infinite;\n}")).not.toEqual([]);
+  });
+
+  it("starts after load and an idle moment, pauses off screen, never for Reduce Motion or Data Saver", () => {
+    const c = readFileSync("features/downloads/hero-fx.tsx", "utf8");
+    expect(c).toContain('if (document.readyState === "complete") start();');
+    expect(c).toContain('else window.addEventListener("load", start, { once: true });');
+    expect(c).toContain("idle = ric(turnOn, { timeout: 1500 });");
+    expect(c).toContain('el.classList.toggle("is-paused", !e?.isIntersecting)');
+    expect(c).toContain('if (nav.connection?.saveData || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;');
+    expect(css).toMatch(/\.dark \.fz-fx \{\s*display: none;/);
+  });
+
+  it("is behind the hero on both pages", () => {
+    expect(readFileSync("app/(marketing)/page.tsx", "utf8")).toMatch(/<div className="fz-cover-top relative isolate[^"]*">\s*<HeroFx \/>\s*<SiteHeader landing cover \/>/);
+    expect(readFileSync("features/downloads/downloads-page.tsx", "utf8")).toMatch(/<HeroFx \/>\s*<HomeHero \/>/);
+  });
+});

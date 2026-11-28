@@ -3970,6 +3970,35 @@ body:has(.frenz-canvas-page) {
    Do not re-add it. The matching `theme-color` override that made the PWA status
    strip lavender on /downloads was removed with it — see the note in that page. */
 
+/* 🔴 SUPERSEDED FOR THE TOP OF /downloads AND THE LANDING (owner, 2026-11-27, an explicit fresh ask: "put the profile
+   cover gradient on the landing and Download page top and header so it blends with the top hero section, header and
+   safe area"). The profile cover's sky-blue → white wash (.fz-cover) runs from the very top of the document — under the
+   status bar, behind the header, into the hero — and fades out by 560 px, so the rest of the page stays plain white.
+
+   One gradient, anchored to the DOCUMENT top on every layer that shows it: the page ground (the landing's wrapper, or
+   <body> here, whose background is drawn from the top of the page) and the bar itself (pinned at the top, so at rest it
+   shows exactly the same slice). Header and hero are one surface at rest; scrolled, the opaque bar keeps the top of the
+   wash. Background-IMAGE only — every colour underneath stays, nothing becomes see-through, nothing animates. */
+.fz-cover-top,
+body:has(.fz-cover-page),
+body:has(.fz-cover-page) [data-app-topbar],
+body:has(.fz-cover-page) [data-app-topbar-strip] {
+  background-image: linear-gradient(180deg, #bbd6ff 0px, #d9e9ff 190px, #eef5ff 380px, rgb(238 245 255 / 0) 560px);
+  background-size: 100% 560px;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+}
+.dark .fz-cover-top,
+.dark body:has(.fz-cover-page),
+.dark body:has(.fz-cover-page) [data-app-topbar],
+.dark body:has(.fz-cover-page) [data-app-topbar-strip] {
+  background-image: linear-gradient(180deg, #1c2a44 0px, #172033 220px, rgb(23 32 51 / 0) 560px);
+}
+/* no hairline between the bar and the hero it blends into */
+body:has(.fz-cover-page) [data-app-topbar] {
+  border-bottom-color: transparent;
+}
+
 /*
   ── "Attract" pulse for the Feed entry point ────────────────────────────────
   Owner, 2026-08-24: "Make the feed button icon should to animate after 2secs of
@@ -6217,6 +6246,12 @@ html[data-reels-open] .frenz-mobile-nav-wrap {
 }
 .frenz-mobile-nav-wrap .nav-ink svg {
   filter: none;
+}
+/* the dark THEME's solid bar is dark (dark:bg-card), so its fixed ink is light — still one colour per theme, never
+   following what scrolls under the bar (owner, 2026-11-27). Without it Friends / History / Chats were #26262C on a
+   near-black bar. */
+.dark .frenz-mobile-nav-wrap .nav-ink {
+  color: #e6e6ec;
 }
 .frenz-mobile-nav-wrap.frenz-nav-on-dark .nav-ink {
   color: #f2f2f5;

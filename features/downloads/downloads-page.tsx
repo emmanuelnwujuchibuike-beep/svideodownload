@@ -45,7 +45,9 @@ export function DownloadsPage({
   const { items } = useHistory();
 
   return (
-    <div className="frenz-ui mx-auto max-w-2xl px-1 text-frenz-ink">
+    // fz-cover-page: the profile cover wash behind the safe area, the app's top bar and this page's hero, as one surface
+    // (owner, 2026-11-27) — globals.css body:has(.fz-cover-page), so the shell's bar is reached without a prop
+    <div className="fz-cover-page frenz-ui mx-auto max-w-2xl px-1 text-frenz-ink">
       <HomeHero />
       {notice ? <div className="mt-5">{notice}</div> : null}
 

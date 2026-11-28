@@ -159,8 +159,9 @@ export default async function HomePage() {
         header's `topGradient` wash stays removed either way — that was never
         about the gray ground, and the owner was explicit it's /downloads-only.
       */}
-      <div className="bg-background text-foreground">
-        <SiteHeader landing />
+      {/* the profile cover wash from the very top — safe area, header and hero as one (owner, 2026-11-27) */}
+      <div className="fz-cover-top bg-background text-foreground">
+        <SiteHeader landing cover />
         <main>
         <Hero />
         {/*

@@ -177,7 +177,16 @@ export function SiteHeader({
   canvas = false,
   topGradient = false,
   landing = false,
+  cover = false,
 }: {
+  /**
+   * The profile cover's sky-blue → white wash across the header + safe area, continuing into the page under it (owner,
+   * 2026-11-27: "put the profile cover gradient on the landing and Download page top and header so it blends with the
+   * top hero section, header and safe area"). The page's own wrapper carries the same `.fz-cover-top` from the document
+   * top, so at rest header and hero are one surface; on scroll the opaque bar keeps the top of the wash. Image only — the
+   * bar's colour underneath stays, so it is never see-through.
+   */
+  cover?: boolean;
   social?: boolean;
   desktopHidden?: boolean;
   /**
@@ -373,6 +382,8 @@ export function SiteHeader({
         // over — it only adds a background-IMAGE, the colour underneath is
         // untouched.
         topGradient && "bg-[image:linear-gradient(to_bottom,hsl(var(--brand-purple)/0.16),hsl(var(--brand-purple)/0.05)_60%,transparent)] dark:bg-[image:none]",
+        // the profile cover wash, continuous with the page under it (see `cover`) — no hairline between them
+        cover && "fz-cover-top border-transparent",
       )}
     >
       {/* On mobile SOCIAL surfaces (posts/profiles) the bar has no content — the

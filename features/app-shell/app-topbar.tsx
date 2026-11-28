@@ -191,7 +191,7 @@ export function AppTopbar() {
   return (
     <>
     {/* the status-bar strip that stays while the Download page's bar is slid away (zero tall in a browser tab) */}
-    {pathname === "/downloads" ? <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-40 h-[var(--frenz-safe-top)] bg-background lg:hidden" /> : null}
+    {pathname === "/downloads" ? <div aria-hidden data-app-topbar-strip="" className="pointer-events-none fixed inset-x-0 top-0 z-40 h-[var(--frenz-safe-top)] bg-background lg:hidden" /> : null}
     <header
       // repaint-chrome.ts finds the bar by this (the one-frame repaint after Reels unlocks the page)
       data-app-topbar=""

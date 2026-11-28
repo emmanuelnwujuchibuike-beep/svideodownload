@@ -18,10 +18,31 @@ describe("the download box: the gradient is the card's background only", () => {
     }
   });
 
+  it("the profile cover wash runs under the safe area, the header and the hero on the landing and /downloads", () => {
+    const css = read("app/globals.css");
+    // one gradient, anchored to the document top, on every layer that shows it
+    const rule = /\.fz-cover-top,\s*body:has\(\.fz-cover-page\),\s*body:has\(\.fz-cover-page\) \[data-app-topbar\],\s*body:has\(\.fz-cover-page\) \[data-app-topbar-strip\] \{\s*background-image: linear-gradient\(180deg, #bbd6ff 0px/;
+    expect(rule.test(css)).toBe(true);
+    expect(rule.test(css.replace("body:has(.fz-cover-page) [data-app-topbar],", ""))).toBe(false);
+    expect(css).toContain("body:has(.fz-cover-page) [data-app-topbar] {\n  border-bottom-color: transparent;");
+    // the landing: its wrapper from the document top, and its header
+    const landing = read("app/(marketing)/page.tsx");
+    expect(landing).toContain('<div className="fz-cover-top bg-background text-foreground">\n        <SiteHeader landing cover />');
+    expect(read("components/layout/site-header.tsx")).toContain('cover && "fz-cover-top border-transparent"');
+    // /downloads marks itself; the shell's bar and its status-bar strip answer
+    expect(read("features/downloads/downloads-page.tsx")).toContain('<div className="fz-cover-page frenz-ui');
+    expect(read("features/app-shell/app-topbar.tsx")).toContain('<div aria-hidden data-app-topbar-strip="" className=');
+  });
+
+  it("the dark theme's bottom nav has light fixed ink (the bar is dark there)", () => {
+    expect(read("app/globals.css")).toContain(".dark .frenz-mobile-nav-wrap .nav-ink {\n  color: #e6e6ec;");
+  });
+
   it("the paste field, the Download button and the platform line inside are back to how they were", () => {
     const box = read("features/downloads/download-box.tsx");
     expect(box).not.toContain("fz-soft");
-    expect(box).toContain('<div className="flex h-[54px] items-center gap-2.5 rounded-2xl bg-frenz-fill pl-3.5 pr-1.5');
+    // the paste field is white (bg-frenz-card) on the gradient card — owner, later the same day
+    expect(box).toContain('<div className="flex h-[54px] items-center gap-2.5 rounded-2xl bg-frenz-card pl-3.5 pr-1.5');
     expect(box).toContain('className="flex h-[54px] items-center justify-center gap-2.5 rounded-2xl bg-frenz-ink text-frenz-page');
     expect(box).toContain('<p className="mt-3 px-0.5 text-[13px] text-frenz-muted">');
   });

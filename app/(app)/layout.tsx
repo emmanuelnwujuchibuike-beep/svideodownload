@@ -53,7 +53,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       layout, so the guarantee is unchanged where it matters.
     */
     <MotionConfig reducedMotion="user">
-    <div className="flex min-h-screen">
+    {/* data-app-root: the page that wants the cover wash (/downloads, .fz-cover-page) paints it on THIS box — it starts at
+        the top of the document and sits above the root layout's fixed white ground, which hid a <body> wash (2026-11-27) */}
+    <div data-app-root="" className="flex min-h-screen">
       <AppSidebar handle={null} />
       <div className="flex min-w-0 flex-1 flex-col">
         <AppTopbar />

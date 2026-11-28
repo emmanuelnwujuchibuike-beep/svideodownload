@@ -431,7 +431,8 @@ describe("the Multi-Link card: one row that explains itself (2026-10-09 referenc
       thing that comes back when one of the two halves is edited alone.
     */
     const page = read("app/(marketing)/page.tsx");
-    expect(page).toMatch(/<SiteHeader landing \/>/);
+    // the landing header (with its Install CTA); `cover` = the top wash, 2026-11-27 — any other prop order fails
+    expect(page).toMatch(/<SiteHeader landing(?: cover)? \/>/);
     expect(read("components/landing/hero.tsx")).toMatch(/installBanner=\{false\}/);
   });
 });

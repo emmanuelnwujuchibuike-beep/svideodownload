@@ -20,6 +20,12 @@ describe("the self-ad card is wide on the landing and download pages", () => {
     const core = src("features/downloads/download-page-core.tsx");
     expect(core).toContain('<LazyAdSurface zone="landing_under_wallpaper" wideSelfAd />');
     expect(core).toContain('<LazyAdSurface zone="under_download" fullBleed wideSelfAd className="mt-6" />');
+    // the signed-in Download page (/downloads) too — its own component, missed the first time (owner, 2026-11-27)
+    const downloads = src("features/downloads/downloads-page.tsx");
+    expect(downloads).toContain('<LazyAdSurface zone="under_download" fullBleed wideSelfAd className="mt-6" />');
+    expect(downloads).toContain('<DownloadHistoryAd position="top" maxWidth="max-w-3xl" wideSelfAd />');
+    expect(downloads).toContain('<DownloadHistoryAd position="bottom" maxWidth="max-w-3xl" wideSelfAd />');
+    expect(src("features/monetization/download-history-ad.tsx")).toContain("wideSelfAd={wideSelfAd}");
     expect(src("features/monetization/lazy-ad-surface.tsx")).toContain("wideSelfAd={wideSelfAd}");
     expect(src("features/monetization/ad-surface.tsx")).toContain("wide={wideSelfAd}");
     expect(src("features/ads-platform/serve/self-ad-card.tsx")).toContain('wide ? "mx-auto w-full max-w-[600px]"');

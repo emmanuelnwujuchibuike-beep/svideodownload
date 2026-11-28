@@ -3973,11 +3973,12 @@ body:has(.frenz-canvas-page) {
 /* 🔴 SUPERSEDED FOR THE TOP OF /downloads AND THE LANDING (owner, 2026-11-27, an explicit fresh ask: "put the profile
    cover gradient on the landing and Download page top and header so it blends with the top hero section, header and
    safe area"). The profile cover's sky-blue → white wash (.fz-cover) runs from the very top of the document — under the
-   status bar, behind the header, into the hero — with a slight lilac, and fades out by 320 px, so the rest of the page
-   stays plain white.
+   status bar, behind the header, into the hero — soft and faded like the profile cover, a touch of lilac, gone by
+   240 px (above the paste box), so the rest of the page stays plain white.
 
    One gradient, anchored to the DOCUMENT top on every layer that shows it: the page ground (the landing's wrapper, or
-   <body> here, whose background is drawn from the top of the page) and the bar itself (pinned at the top, so at rest it
+   the app shell's root box [data-app-root] on /downloads — NOT <body>: the root layout's fixed white ground sits over
+   <body>'s background and hid the wash, leaving only a thick band on the bar, owner 2026-11-27) and the bar itself (pinned at the top, so at rest it
    shows exactly the same slice). Header and hero are one surface at rest. Background-IMAGE only — every colour
    underneath stays, nothing becomes see-through, nothing animates.
 
@@ -3987,25 +3988,32 @@ body:has(.frenz-canvas-page) {
    hairline back. Only the landing's header (.fz-cover-bar, SiteHeader `cover`) and /downloads' bar carry it at all. */
 .fz-cover-top,
 .fz-cover-bar,
-body:has(.fz-cover-page),
+body:has(.fz-cover-page) [data-app-root],
 body:has(.fz-cover-page) [data-app-topbar],
 body:has(.fz-cover-page) [data-app-topbar-strip] {
-  /* owner, later 2026-11-27: "too much coloured and too down … add slight purple" — paler, a lilac blend, gone by 320 px */
+  /* owner, 2026-11-27, with the profile cover as the reference: "make it as soft and faded like this … blended light
+     gradient … with a touch of lilac … I didn't tell you to paint my header purple". The profile cover's own soft sky
+     blue, much lighter, a faint lilac breath at the top right only, faded to nothing by 240 px — above the paste box.
+     Then the owner's own mock-up of the Download page (same day, "this is what I asked for … at the hero description it
+     stopped"): a soft lavender — light blue-lavender at the top left, a little more lilac at the top right — fading
+     out over the hero description, the header bar part of the same wash. */
+  /* the colours SAMPLED from that mock-up's pixels (left edge, top to bottom): #e4eafb at the top, #e8e8fb 60 px,
+     #ece9fb 100 px, #f1eefc 140 px, #f6f4fd 180 px, #fcfbfe 220 px, white by 245 px; the top right is lilac #dbd8f9 */
   background-image:
-    radial-gradient(70% 240px at 100% 0, rgb(196 181 253 / 0.28), rgb(196 181 253 / 0) 100%),
-    linear-gradient(180deg, #e3ebff 0px, #ebe8ff 120px, #f5f3ff 220px, rgb(245 243 255 / 0) 320px);
-  background-size: 100% 320px;
+    radial-gradient(100% 140px at 100% 0, rgb(212 204 248 / 0.6), rgb(212 204 248 / 0) 100%),
+    linear-gradient(180deg, #e4eafb 0px, #e8e8fb 60px, #ece9fb 100px, #f1eefc 140px, #f6f4fd 180px, #fcfbfe 220px, rgb(255 255 255 / 0) 245px);
+  background-size: 100% 245px;
   background-repeat: no-repeat;
   background-position: 0 0;
 }
 .dark .fz-cover-top,
 .dark .fz-cover-bar,
-.dark body:has(.fz-cover-page),
+.dark body:has(.fz-cover-page) [data-app-root],
 .dark body:has(.fz-cover-page) [data-app-topbar],
 .dark body:has(.fz-cover-page) [data-app-topbar-strip] {
   background-image:
-    radial-gradient(70% 240px at 100% 0, rgb(139 92 246 / 0.16), rgb(139 92 246 / 0) 100%),
-    linear-gradient(180deg, #1a2238 0px, #1c1a33 140px, rgb(28 26 51 / 0) 320px);
+    radial-gradient(65% 230px at 100% 0, rgb(139 92 246 / 0.12), rgb(139 92 246 / 0) 100%),
+    linear-gradient(180deg, #1a1d33 0px, #17182b 130px, rgb(23 24 43 / 0) 260px);
 }
 /* no hairline between the bar and the hero it blends into — at the top only */
 html:not([data-cover-scrolled]) .fz-cover-bar,

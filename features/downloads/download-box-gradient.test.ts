@@ -21,7 +21,11 @@ describe("the download box is plain white", () => {
   it("the profile cover wash runs under the safe area, the header and the hero on the landing and /downloads", () => {
     const css = read("app/globals.css");
     // one gradient, anchored to the document top, on every layer that shows it
-    const rule = /\.fz-cover-top,\s*\.fz-cover-bar,\s*body:has\(\.fz-cover-page\),\s*body:has\(\.fz-cover-page\) \[data-app-topbar\],\s*body:has\(\.fz-cover-page\) \[data-app-topbar-strip\] \{[^}]*background-image:\s*radial-gradient\(70% 240px at 100% 0, rgb\(196 181 253 \/ 0\.28\)[^}]*linear-gradient\(180deg, #e3ebff 0px[^}]*background-size: 100% 320px;/;
+    // the /downloads ground is the shell's root box, not <body> (the root layout's fixed white layer covers <body>)
+    expect(read("app/(app)/layout.tsx")).toContain('<div data-app-root="" className="flex min-h-screen">');
+    expect(read("app/layout.tsx")).toContain('className="pointer-events-none fixed inset-0 -z-10 bg-background"');
+    expect(css).not.toMatch(/body:has\(\.fz-cover-page\),/);
+    const rule = /\.fz-cover-top,\s*\.fz-cover-bar,\s*body:has\(\.fz-cover-page\) \[data-app-root\],\s*body:has\(\.fz-cover-page\) \[data-app-topbar\],\s*body:has\(\.fz-cover-page\) \[data-app-topbar-strip\] \{[^}]*background-image:\s*radial-gradient\(100% 140px at 100% 0, rgb\(212 204 248 \/ 0\.6\)[^}]*linear-gradient\(180deg, #e4eafb 0px[^}]*background-size: 100% 245px;/;
     expect(rule.test(css)).toBe(true);
     expect(rule.test(css.replace("body:has(.fz-cover-page) [data-app-topbar],", ""))).toBe(false);
     expect(css).toContain("html:not([data-cover-scrolled]) .fz-cover-bar,\nhtml:not([data-cover-scrolled]) body:has(.fz-cover-page) [data-app-topbar] {\n  border-bottom-color: transparent;");

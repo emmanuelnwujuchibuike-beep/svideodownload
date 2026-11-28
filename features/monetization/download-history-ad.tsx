@@ -12,14 +12,18 @@ import { AdSurface } from "./ad-surface";
 export function DownloadHistoryAd({
   position,
   maxWidth = "max-w-2xl",
+  wideSelfAd = false,
 }: {
   position: "top" | "bottom";
   maxWidth?: string;
+  /** the wider self-ad card, as on the landing (owner, 2026-11-27: the Download page's ads must be as wide) */
+  wideSelfAd?: boolean;
 }) {
   return (
     <AdSurface
       zone={position === "top" ? "download_history_top" : "download_history_bottom"}
       maxWidth={maxWidth}
+      wideSelfAd={wideSelfAd}
     />
   );
 }

@@ -67,13 +67,15 @@ export function DownloadsPage({
 
       {/* the ad sits where the Frenz AI and Wallpapers cards were (owner, 2026-10-19); they are rows above Batch download now */}
       {/* waits for the first scroll/tap like every first-screen ad (features/monetization/first-interaction.ts) */}
-      <LazyAdSurface zone="under_download" fullBleed className="mt-6" />
+      {/* the wide self-ad card, the same width as the landing's (owner, 2026-11-27: "the Download page ad … width didn't
+          get bigger like the landing page") */}
+      <LazyAdSurface zone="under_download" fullBleed wideSelfAd className="mt-6" />
 
       <StorageRow items={items} />
 
-      <DownloadHistoryAd position="top" maxWidth="max-w-3xl" />
+      <DownloadHistoryAd position="top" maxWidth="max-w-3xl" wideSelfAd />
       <TiredOfAds />
-      <DownloadHistoryAd position="bottom" maxWidth="max-w-3xl" />
+      <DownloadHistoryAd position="bottom" maxWidth="max-w-3xl" wideSelfAd />
 
       {/* the new design's Creator Lounge and app bands (owner, 2026-10-28); the app band hides once installed */}
       <CreatorBand inPage />

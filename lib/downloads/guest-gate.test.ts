@@ -118,10 +118,15 @@ describe("wired where every download passes", () => {
     expect(code("features/app-shell/deferred-shell.tsx")).toContain("<GuestSignInTrigger />");
   });
 
-  it("the prompt says what the owner wrote, and opens /login with the way back", () => {
+  it("the prompt says what the owner wrote, and signs in right there with the way back (owner 2026-11-28)", () => {
     const p = readFileSync(join(process.cwd(), "features/downloads/guest-sign-in-prompt.tsx"), "utf8");
     expect(p).toContain("Sign up so you don&apos;t lose your downloads across devices, and use other features with faster repeated downloads.");
-    expect(p).toContain("/login?next=${encodeURIComponent(here)}");
-    expect(p).toContain('router.prefetch("/login")');
+    // the /login buttons themselves, in the sheet — not links to another page
+    expect(p).toContain("<AuthPanel next={here} showX={showX} />");
+    expect(p).not.toContain("/login?next=");
+    expect(p).not.toMatch(/>s*Log ins*</);
+    // X only on the same answer /login uses, and that route is declared
+    expect(p).toContain('fetch("/api/auth/providers"');
+    expect(readFileSync(join(process.cwd(), "app/api/auth/providers/route.ts"), "utf8")).toContain("oauthButtons()");
   });
 });

@@ -1,31 +1,37 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Download, LogIn, UserPlus, X } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo } from "react";
+import { Download, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Portal } from "@/components/ui/portal";
+import { AuthPanel } from "@/features/auth/auth-panel";
 
 /**
  * The sign-up prompt a guest sees on their SECOND download (owner, 2026-11-27): "sign up so you don't lose your
  * download across devices, and use other features with faster repeated downloads." The download does not start —
  * they sign up or log in to continue (lib/downloads/guest-gate.ts).
  *
- * "Opens the sign in page instantly": /login is prefetched the moment this shows (a real tap already happened, so
- * this is not load-time prefetching), and both buttons are plain links. `next` brings them back to the page they
- * were on, where the download is one tap away again — signed in this time.
+ * Signs in RIGHT HERE (owner, 2026-11-28: "users sign in directly without going to another page"): the same
+ * Continue with Google / X / Email buttons as /login (AuthPanel), and the email code is typed in this sheet too.
+ * `next` is the page they were on, so Google / X / the code all bring them back to it, where the download is one tap
+ * away again — signed in this time. X shows only once Supabase can start it (/api/auth/providers, the same answer
+ * /login renders); that is asked when the prompt opens, a real tap, never on page load.
  */
 export function GuestSignInPrompt({ onClose }: { onClose: () => void }) {
-  const router = useRouter();
-  const href = useMemo(() => {
-    const here = typeof window === "undefined" ? "/" : `${window.location.pathname}${window.location.search}`;
-    return `/login?next=${encodeURIComponent(here)}`;
+  const here = useMemo(() => (typeof window === "undefined" ? "/" : `${window.location.pathname}${window.location.search}`), []);
+  const [showX, setShowX] = useState(false);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch("/api/auth/providers", { signal: ctrl.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: { x?: boolean } | null) => setShowX(b?.x === true))
+      .catch(() => {});
+    return () => ctrl.abort();
   }, []);
 
   useEffect(() => {
-    router.prefetch("/login");
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -36,7 +42,7 @@ export function GuestSignInPrompt({ onClose }: { onClose: () => void }) {
       document.body.style.overflowY = previous;
       window.removeEventListener("keydown", onKey);
     };
-  }, [router, onClose]);
+  }, [onClose]);
 
   /* Portalled: a `fixed` overlay is clipped by any blurred/transformed ancestor (components/ui/portal.tsx). */
   return (
@@ -50,7 +56,7 @@ export function GuestSignInPrompt({ onClose }: { onClose: () => void }) {
           initial={{ y: 24, opacity: 0, scale: 0.98 }}
           animate={{ y: 0, opacity: 1, scale: 1 }}
           transition={{ type: "spring", stiffness: 360, damping: 30 }}
-          className="relative w-full max-w-md overflow-hidden rounded-3xl border border-border/70 bg-card p-6 shadow-elevated"
+          className="frenz-ui relative max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border border-border/70 bg-card p-6 shadow-elevated"
           style={{ marginBottom: "env(safe-area-inset-bottom)" }}
         >
           <button
@@ -73,23 +79,8 @@ export function GuestSignInPrompt({ onClose }: { onClose: () => void }) {
             Sign up so you don&apos;t lose your downloads across devices, and use other features with faster repeated downloads.
           </p>
 
-          <div className="mt-6 flex flex-col gap-2.5">
-            <Link
-              href={href}
-              prefetch
-              onClick={onClose}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 via-violet-600 to-purple-600 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-violet-500/25 transition hover:opacity-95 active:scale-[0.98]"
-            >
-              <UserPlus className="h-4 w-4" /> Sign up
-            </Link>
-            <Link
-              href={href}
-              prefetch
-              onClick={onClose}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-border/70 px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-secondary active:scale-[0.98]"
-            >
-              <LogIn className="h-4 w-4" /> Log in
-            </Link>
+          <div className="mt-6">
+            <AuthPanel next={here} showX={showX} />
           </div>
         </motion.div>
       </motion.div>

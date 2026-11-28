@@ -4063,147 +4063,56 @@ html[data-cover-scrolled] .fz-cover-bar {
 .dark .frenz-wordmark-edge {
   -webkit-text-stroke: 0;
 }
-/* ── THE BRICK HERO (owner, 2026-11-28, design/frenzsave-hero-bricks.html — chosen: "build the dark design, light")
-   features/downloads/hero-fx.tsx. Behind the header and hero of the landing and /downloads, in both themes: a dark
-   purple brick wall with a glowing light travelling underneath; light breaks through the mortar, and the bricks near
-   its path lift, tilt and crack as it passes. It replaces the light "alive hero" (aurora, halo, wall) of the same day.
-   🔴 LIGHT BY CONSTRUCTION — keep it that way (owner: "only light weight CSS to never cause over heating"):
-   · only `transform` and `opacity` animate — the light, the moving bricks and their crack glow are finished layers
-     the compositor moves; every gradient, shadow and glow is drawn once. No will-change, no filter, no blend.
-   · of the ~110 bricks only those near the light's path move (features/downloads/hero-fx.tsx BAND) — the rest are
-     drawn once and never touched. The bricks are built after the page has opened (`load` + an idle moment); until
-     then the hero is its plain dark ground, which is what first paint shows.
-   · it pauses off screen (`.is-paused`), and Reduce Motion / Data Saver never start it. `contain: strict`. */
+/* ── THE 3D BRICK HERO (owner, 2026-11-28, design/frenzsave-hero-bricks-3d.html: "I want everything exactly, on dark
+   mode it should be dark but same design and animation … never over heat on small device or cause load or slow the
+   page speed"). features/downloads/hero-fx.tsx + hero-3d.ts. Behind the header and hero of the landing and /downloads:
+   a wall of real 3D lilac → blue bricks with a water-drop ripple; deep purple in the dark theme.
+   🔴 LIGHT BY CONSTRUCTION — keep it that way:
+   · first paint is THIS: a still gradient ground and the haze, drawn once — no script, nothing animates in CSS;
+   · the 3D wall is a <canvas> the component adds after the page has opened (load + idle) and fades in (opacity only);
+     its motion runs on the GPU at 30 fps on phones and stops off screen (hero-3d.ts). No filter, blend or will-change.
+   · `contain: strict`; it never takes a pointer. */
 .fz-fx {
   position: absolute;
   inset: 0 0 auto 0;
-  height: 440px;
+  height: 420px;
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
   contain: strict;
-  background: #12072e;
-  /* dark until mid-card, then dissolve into the white page */
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 82%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0%, #000 82%, transparent 100%);
+  background: linear-gradient(135deg, #e7e1fb, #e1e8fb);
+  /* the wall until mid-card, then it dissolves into the white page (the design's mask) */
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 80%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0, #000 80%, transparent 100%);
 }
-.fz-fx > i {
+.dark .fz-fx {
+  background: linear-gradient(135deg, #1b1240, #131a42);
+}
+.fz-fx > canvas {
   position: absolute;
-  display: block;
-}
-.fz-fx.is-paused *,
-.fz-fx.is-paused *::after {
-  animation-play-state: paused !important;
-}
-/* the ground under the bricks */
-.fz-fx__under {
   inset: 0;
-  background: radial-gradient(120% 70% at 50% 0%, #140836 0%, #08031a 70%);
-}
-/* the light that travels under the wall, corner to corner (its path is set by the component: --fx-x0 … --fx-y1) */
-.fz-fx__core {
-  left: 0;
-  top: 0;
-  width: 300px;
-  height: 300px;
-  margin: -150px 0 0 -150px;
-  border-radius: 50%;
+  width: 100%;
+  height: 100%;
+  display: block;
   opacity: 0;
-  transition: opacity 1.2s ease;
-  background: radial-gradient(circle, #ffffff 0%, #efe8ff 10%, #b59cff 26%, #6f8dff 44%, rgb(91 140 255 / 0) 70%);
+  transition: opacity 0.8s ease;
 }
-.fz-fx__core.is-b {
-  width: 220px;
-  height: 220px;
-  margin: -110px 0 0 -110px;
-  background: radial-gradient(circle, #e9e2ff 0%, #8f6bff 30%, rgb(143 107 255 / 0) 70%);
-}
-/* the light's travel is a Web Animation started by the component (plain numbers — see hero-fx.tsx) */
-.fz-fx.is-on .fz-fx__core {
+.fz-fx.is-on > canvas {
   opacity: 1;
 }
-.fz-fx.is-on .fz-fx__core.is-b {
-  opacity: 0.7;
-}
-/* the bricks — a real wall (owner, 2026-11-28: "it looks like cartoon … the file in the design folder is more realistic
-   and the motion and movement is more realistic"). Each brick is a fired-clay face: a static noise texture (soft-light),
-   a lit top-left, tone and hue varying brick to brick, bevelled edges. The wall has depth (perspective): a brick near
-   the light's path rises toward you over the bump, tilts away from the way the light travels, cracks apart, then lands
-   with a small thud and settles — while light spills up its edges and its shadow falls on the wall behind.
-   Built by the component once the page has opened. All of it is drawn ONCE; only transform and opacity move. The
-   design file's blurred contact shadow (filter: blur) is a soft radial gradient here, so nothing is filtered. */
-.fz-fx__wall {
-  inset: 0;
-  opacity: 0;
-  transition: opacity 0.9s ease;
-  perspective: 520px;
-  perspective-origin: 50% 35%;
-  transform-style: preserve-3d;
-  --tex: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='t'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' seed='4'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 2.2 -.6'/></filter><rect width='100%' height='100%' filter='url(%23t)'/></svg>");
-}
-.fz-fx.is-on .fz-fx__wall,
-.fz-fx.is-still .fz-fx__wall {
-  opacity: 1;
-}
-.fz-fx__wall > i {
-  position: absolute;
-  display: block;
-  width: 50px;
-  height: 24px;
-  border-radius: 3px;
-  transform-style: preserve-3d;
-}
-/* the face: rough fired surface, colour variation, bevelled edges */
-.fz-fx__wall > i > b {
+/* the soft haze behind the words, so the headline reads over the bricks (the design's .veil) */
+.fz-fx__veil {
   position: absolute;
   inset: 0;
   display: block;
-  border-radius: 3px;
   background:
-    var(--tex) var(--tx) var(--ty) / 120px 120px,
-    radial-gradient(120% 90% at 30% 20%, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0) 60%),
-    linear-gradient(180deg, hsl(var(--hu) 55% var(--l)), hsl(var(--hu) 60% calc(var(--l) - 6%)));
-  background-blend-mode: soft-light, normal, normal;
-  box-shadow:
-    inset 0 1.5px 0 rgb(255 255 255 / 0.13),
-    inset 1px 0 0 rgb(255 255 255 / 0.05),
-    inset 0 -2px 0 rgb(0 0 0 / 0.45),
-    inset -1px 0 0 rgb(0 0 0 / 0.3);
+    radial-gradient(95% 34% at 34% 46%, rgb(248 246 255 / 0.82), rgb(248 246 255 / 0.5) 45%, rgb(248 246 255 / 0) 78%),
+    linear-gradient(180deg, rgb(248 246 255 / 0.75) 0, rgb(248 246 255 / 0.55) 11%, rgb(248 246 255 / 0) 20%);
 }
-/* light spilling up the edges as the brick lifts (drawn once; only its opacity moves) */
-.fz-fx__wall > .is-live > b::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 3px;
-  opacity: 0;
-  box-shadow: inset 0 -3px 6px -2px rgb(190 170 255 / 0.9), inset 0 0 0 1px rgb(170 150 255 / 0.35);
-}
-/* its contact shadow on the wall behind — a soft gradient, not a blur filter */
-.fz-fx__wall > .is-live::before {
-  content: "";
-  position: absolute;
-  inset: -4px;
-  border-radius: 6px;
-  opacity: 0;
-  background: radial-gradient(closest-side, rgb(5 2 15 / 0.9), rgb(5 2 15 / 0.55) 60%, rgb(5 2 15 / 0) 100%);
-  transform: translate3d(0, 5px, -6px);
-}
-/* 🔴 the bricks' lift, the spill and the shadow are Web Animations started by the component with every value resolved
-   (features/downloads/hero-fx.tsx). The same motion as CSS @keyframes reading var() kept the landing's main thread
-   rendering frames (~60 style recalculations / 5 s, measured on the production build); as element.animate() it is 0. */
-/* depth: darker at the edges and behind the text, so the headline stays readable */
-.fz-fx__shade {
-  inset: 0;
+.dark .fz-fx__veil {
   background:
-    radial-gradient(120% 55% at 35% 48%, rgb(12 5 32 / 0.62), rgb(12 5 32 / 0) 72%),
-    linear-gradient(180deg, rgb(14 6 36 / 0.35) 0%, rgb(14 6 36 / 0) 25%, rgb(14 6 36 / 0) 70%, rgb(14 6 36 / 0.6) 100%);
-}
-@media (prefers-reduced-motion: reduce) {
-  .fz-fx *,
-  .fz-fx *::after {
-    animation: none !important;
-  }
+    radial-gradient(95% 34% at 34% 46%, rgb(14 8 34 / 0.78), rgb(14 8 34 / 0.46) 45%, rgb(14 8 34 / 0) 78%),
+    linear-gradient(180deg, rgb(14 8 34 / 0.72) 0, rgb(14 8 34 / 0.5) 11%, rgb(14 8 34 / 0) 20%);
 }
 /* where the brick hero is drawn it IS the top of the page: the plain cover wash steps aside, and the bars are
    see-through at the top so the header sits on the bricks */
@@ -4215,65 +4124,99 @@ html:not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar {
   background-color: transparent;
 }
 /* scrolled a little but still over the hero (owner, 2026-11-28: plain only "when they scrolled passed the hero
-   section"): the bar takes the hero's own dark, solid, so the headline sliding under it never shows through the
+   section"): the bar takes the hero's own top colour, solid, so the headline sliding under it never shows through the
    icons; past the hero it is the plain bar again (data-cover-scrolled) */
 html[data-cover-moving]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {
-  background-color: #12072e;
+  background-color: #efebfd;
 }
-/* over the dark hero the bar's icons and words are white (they are black on the plain bar — owner, same day) */
+html.dark[data-cover-moving]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {
+  background-color: #170f36;
+}
+/* the design's header over the hero: black icons (light), white (dark) */
 html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]),
 html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) :is(.text-frenz-ink, .text-foreground) {
+  color: #0f0f16;
+}
+html.dark:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]),
+html.dark:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) :is(.text-frenz-ink, .text-foreground) {
   color: #fff;
 }
-/* and the Frenzsave wordmark takes the design's light lilac, without its black edge */
+/* the Frenzsave wordmark: the design's blue → violet (light), its light lilac (dark) */
 html:not([data-cover-scrolled]) body:has(.fz-fx) .frenz-wordmark-edge {
   -webkit-text-stroke: 0;
+  background-image: linear-gradient(90deg, #4f5bf0, #7c3aed);
+}
+html.dark:not([data-cover-scrolled]) body:has(.fz-fx) .frenz-wordmark-edge {
   background-image: linear-gradient(90deg, #c7d2ff, #d8b4fe);
+}
+/* the design's header tints over the hero: the megaphone violet, the wallet blue (lighter in the dark theme) */
+html:not([data-cover-scrolled]) body:has(.fz-fx) a[aria-label="My ads"] svg.text-frenz-ink {
+  color: #7c3aed;
+}
+html:not([data-cover-scrolled]) body:has(.fz-fx) a[aria-label="Frenz Coin wallet"] svg.text-frenz-ink {
+  color: #4f5bf0;
+}
+html.dark:not([data-cover-scrolled]) body:has(.fz-fx) a[aria-label="My ads"] svg.text-frenz-ink {
+  color: #c4b5fd;
+}
+html.dark:not([data-cover-scrolled]) body:has(.fz-fx) a[aria-label="Frenz Coin wallet"] svg.text-frenz-ink {
+  color: #a5b4fc;
 }
 .fz-cover-page:has(> .fz-fx)::before {
   content: none;
 }
-/* the hero's words over the bricks: white headline, the design's lilac → blue accent, a soft light lede */
+/* the hero's words over the bricks — the design's: near-black headline, violet → blue accent, a firm dark lede */
 :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-h1 {
-  color: #fff;
-  text-shadow: 0 2px 20px rgb(10 4 30 / 0.5);
+  color: #0b0b12;
+  font-weight: 900;
 }
 :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-accent {
-  background-image: linear-gradient(95deg, #c8a8ff, #8ab4ff);
+  background-image: linear-gradient(95deg, #5a22e6, #3550f5);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-lede {
-  color: rgb(235 230 255 / 0.78);
-  text-shadow: 0 1px 12px rgb(10 4 30 / 0.6);
+  color: #1d1d30;
+  font-weight: 600;
 }
 :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-lede .fz-hero-strong {
+  color: #0b0b12;
+  font-weight: 800;
+}
+/* the same design in the dark theme: white headline, lilac → blue accent, a soft light lede */
+.dark :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-h1 {
+  color: #fff;
+  text-shadow: 0 2px 20px rgb(10 4 30 / 0.5);
+}
+.dark :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-accent {
+  background-image: linear-gradient(95deg, #c8a8ff, #8ab4ff);
+}
+.dark :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-lede {
+  color: rgb(235 230 255 / 0.8);
+  text-shadow: 0 1px 12px rgb(10 4 30 / 0.6);
+}
+.dark :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-lede .fz-hero-strong {
   color: #fff;
 }
-/* the design's sizes on a phone (h1 42 px / -1.2 px, lede 16.5 px / 1.55) and its 34 px between the words and the
-   floating paste box; larger screens keep their own scale */
+/* the design's sizes on a phone (h1 clamp(34px, 11.2vw, 46px) / 1.02 / -0.022em, lede 17 px / 1.55) and its 34 px
+   between the words and the floating paste box; larger screens keep their own scale */
 @media (max-width: 639px) {
   :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-h1 {
-    font-size: 42px;
-    line-height: 1.04;
-    letter-spacing: -1.2px;
+    font-size: clamp(34px, 11.2vw, 46px);
+    line-height: 1.02;
+    letter-spacing: -0.022em;
+    word-spacing: 0.04em;
   }
   :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-lede {
     margin-top: 16px;
-    font-size: 16.5px;
+    font-size: 17px;
     line-height: 1.55;
+    letter-spacing: -0.1px;
   }
 }
 :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) #download {
   margin-top: 34px;
-}
-/* the design's header tints over the hero: the megaphone lilac, the wallet periwinkle */
-html:not([data-cover-scrolled]) body:has(.fz-fx) a[aria-label="My ads"] svg.text-frenz-ink {
-  color: #c4b5fd;
-}
-html:not([data-cover-scrolled]) body:has(.fz-fx) a[aria-label="Frenz Coin wallet"] svg.text-frenz-ink {
-  color: #a5b4fc;
 }
 /* on /downloads the page box starts below the shell's bar — the hero reaches up to the top of the document, exactly as
    the wash's ::before did; on a desktop it stays over the content column */

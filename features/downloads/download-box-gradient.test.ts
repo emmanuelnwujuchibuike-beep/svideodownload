@@ -60,13 +60,13 @@ describe("the download box is plain white", () => {
   it("the browser's status-bar strip carries the wash's first colour on both pages (owner: reach the safe area)", () => {
     for (const f of ["app/(marketing)/page.tsx", "app/(app)/downloads/page.tsx"]) {
       const src = read(f);
-      // the brick hero is dark in both themes (2026-11-28)
-      expect(src, f).toContain('{ media: "(prefers-color-scheme: light)", color: "#12072e" },');
-      expect(src, f).toContain('{ media: "(prefers-color-scheme: dark)", color: "#12072e" },');
+      // the 3D brick hero's ground in each theme (2026-11-28, design/frenzsave-hero-bricks-3d.html)
+      expect(src, f).toContain('{ media: "(prefers-color-scheme: light)", color: "#ece9ff" },');
+      expect(src, f).toContain('{ media: "(prefers-color-scheme: dark)", color: "#1b1240" },');
       expect(src, f).toContain("export const viewport: Viewport = {");
     }
     // the brick hero's ground IS that theme colour — the two cannot drift apart unnoticed
-    expect(read("app/globals.css")).toMatch(/\.fz-fx \{[^}]*background: #12072e;/);
+    expect(read("app/globals.css")).toMatch(/\.dark \.fz-fx \{\s*background: linear-gradient\(135deg, #1b1240,/);
   });
 
   it("the Frenz AI and Wallpapers cards are just light (owner: reduce the colour)", () => {
@@ -94,7 +94,7 @@ describe("the download box is plain white", () => {
     expect(box).toContain('<p className="px-2 pb-[3px] pt-[13px] text-[14px] text-[#6e6e7e] dark:text-frenz-muted">');
     // .dl: the floating card on the faded hero, on both hero pages
     for (const f of ["features/downloads/downloads-page.tsx", "features/downloads/download-page-core.tsx"]) {
-      expect(read(f), f).toContain("rounded-[30px] border-transparent p-3 shadow-[0_0_0_1px_rgba(30,20,70,0.06),0_24px_50px_-20px_rgba(20,8,60,0.55)]");
+      expect(read(f), f).toContain("rounded-[30px] border-transparent p-3 shadow-[0_0_0_1px_rgba(30,20,70,0.06),0_24px_50px_-20px_rgba(60,40,140,0.35)]");
     }
   });
 });

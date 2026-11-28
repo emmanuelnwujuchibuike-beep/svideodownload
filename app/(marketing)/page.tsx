@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 
 import { DeferredSection } from "@/components/landing/deferred-section";
@@ -82,6 +82,18 @@ export const dynamic = "force-static";
  * The landing's own canonical and share URL — "/" — set here and nowhere else (2026-10-29): the root layout used to
  * carry them, so every page without its own override pointed at the homepage. Static data: no request read.
  */
+/**
+ * The browser's own status-bar strip in the top wash's first colour, so the wash reaches the safe area in a browser tab
+ * too (owner, 2026-11-27: "the gradient top section doesn't go to the safe area on browser"). Safari and Chrome colour
+ * that strip from theme-color, which the page cannot paint. Only themeColor — the root layout's other viewport fields stay.
+ */
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#171a2c" },
+    { media: "(prefers-color-scheme: light)", color: "#eef1fd" },
+  ],
+};
+
 export const metadata: Metadata = withSocial({
   title: { absolute: SHARE_TITLE },
   description: SHARE_DESCRIPTION,

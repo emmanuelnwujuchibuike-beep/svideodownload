@@ -1131,17 +1131,19 @@
      light in the top-left corner, a thin lilac edge, 28 px corners, NO shadow and NO glow. The same wash is used by the
      download box's paste field, Download button and platform line, and the earn-credits / upgrade modal; the bottom nav
      takes a lighter, thinner version (.fz-soft-nav). Static paint only — no blur, no animation, nothing at rest. */
+  /* owner, later 2026-11-27: "reduce the gradient … colour … also the Frenz AI and Wallpaper button — it should be just
+     light": the same blue → lilac, about half as strong, with a fainter edge */
   .fz-soft {
-    border: 1px solid rgb(139 125 255 / 0.22);
+    border: 1px solid rgb(139 125 255 / 0.14);
     background:
       radial-gradient(120% 90% at 0% 0%, rgb(255 255 255 / 0.85) 0%, rgb(255 255 255 / 0) 55%),
-      linear-gradient(145deg, #e6f1ff 0%, #eee9ff 55%, #f6eeff 100%);
+      linear-gradient(145deg, #f2f7ff 0%, #f6f4ff 55%, #faf6ff 100%);
     color: #14141f;
   }
   .fz-soft--wall {
     background:
       radial-gradient(120% 90% at 0% 0%, rgb(255 255 255 / 0.85) 0%, rgb(255 255 255 / 0) 55%),
-      linear-gradient(145deg, #eee9ff 0%, #e9eeff 55%, #e3f1ff 100%);
+      linear-gradient(145deg, #f6f4ff 0%, #f3f6ff 55%, #f0f7ff 100%);
   }
   /* the frosted icon tile; its glyph strokes in the blue → purple of the design (#6F8CFF → #8B5CF6) */
   .fz-icon-tile {
@@ -3976,54 +3978,77 @@ body:has(.frenz-canvas-page) {
    status bar, behind the header, into the hero — soft and faded like the profile cover, a touch of lilac, gone by
    240 px (above the paste box), so the rest of the page stays plain white.
 
-   One gradient, anchored to the DOCUMENT top on every layer that shows it: the page ground (the landing's wrapper, or
-   the app shell's root box [data-app-root] on /downloads — NOT <body>: the root layout's fixed white ground sits over
-   <body>'s background and hid the wash, leaving only a thick band on the bar, owner 2026-11-27) and the bar itself (pinned at the top, so at rest it
-   shows exactly the same slice). Header and hero are one surface at rest. Background-IMAGE only — every colour
-   underneath stays, nothing becomes see-through, nothing animates.
+   One gradient, anchored to the DOCUMENT top. Never on <body>: the root layout's fixed white ground sits over <body>'s
+   background and hid the wash, leaving only a thick band on the bar (owner, 2026-11-27). Nothing animates.
 
    🔴 THE BAR CARRIES IT AT THE TOP ONLY (owner, same day, screenshot of the scrolled landing: "the header shouldn't
    paint the gradient on scroll or aside the landing or download page"). Once the page leaves the top,
    features/app-shell/use-cover-scrolled.ts marks <html data-cover-scrolled> and the bar is plain white again, with its
    hairline back. Only the landing's header (.fz-cover-bar, SiteHeader `cover`) and /downloads' bar carry it at all. */
+/* 🔴 JUST LIGHT, AND NEVER A BAND ON THE BAR (owner, 2026-11-27, two screenshots of /downloads: "if I navigate to a
+   different page and come back the top header only shows the gradient, which I don't want … reduce the gradient
+   thickness and colour … it should be just light").
+   - The wash is light: the mock-up's blue-lavender at about half strength, a faint lilac at the top right, gone by
+     190 px.
+   - On /downloads the PAGE draws it: .fz-cover-page::before reaches up behind the shell's bar to the top of the
+     document, so the wash comes and goes with the page itself. The bar NEVER paints a gradient of its own — at the top
+     it is see-through and shows the page's wash; scrolled, it is its own plain white. The worst case is a white bar,
+     never a band.
+   - The landing keeps its wrapper (.fz-cover-top) and header (.fz-cover-bar): the same document-top slice. */
 .fz-cover-top,
 .fz-cover-bar,
-body:has(.fz-cover-page) [data-app-root],
-body:has(.fz-cover-page) [data-app-topbar],
-body:has(.fz-cover-page) [data-app-topbar-strip] {
-  /* owner, 2026-11-27, with the profile cover as the reference: "make it as soft and faded like this … blended light
-     gradient … with a touch of lilac … I didn't tell you to paint my header purple". The profile cover's own soft sky
-     blue, much lighter, a faint lilac breath at the top right only, faded to nothing by 240 px — above the paste box.
-     Then the owner's own mock-up of the Download page (same day, "this is what I asked for … at the hero description it
-     stopped"): a soft lavender — light blue-lavender at the top left, a little more lilac at the top right — fading
-     out over the hero description, the header bar part of the same wash. */
-  /* the colours SAMPLED from that mock-up's pixels (left edge, top to bottom): #e4eafb at the top, #e8e8fb 60 px,
-     #ece9fb 100 px, #f1eefc 140 px, #f6f4fd 180 px, #fcfbfe 220 px, white by 245 px; the top right is lilac #dbd8f9 */
+.fz-cover-page::before {
   background-image:
-    radial-gradient(100% 140px at 100% 0, rgb(212 204 248 / 0.6), rgb(212 204 248 / 0) 100%),
-    linear-gradient(180deg, #e4eafb 0px, #e8e8fb 60px, #ece9fb 100px, #f1eefc 140px, #f6f4fd 180px, #fcfbfe 220px, rgb(255 255 255 / 0) 245px);
-  background-size: 100% 245px;
+    radial-gradient(100% 120px at 100% 0, rgb(222 216 250 / 0.5), rgb(222 216 250 / 0) 100%),
+    linear-gradient(180deg, #eef1fd 0px, #f1f1fd 60px, #f6f5fe 120px, #fbfbff 160px, rgb(255 255 255 / 0) 190px);
+  background-size: 100% 190px;
   background-repeat: no-repeat;
   background-position: 0 0;
 }
 .dark .fz-cover-top,
 .dark .fz-cover-bar,
-.dark body:has(.fz-cover-page) [data-app-root],
-.dark body:has(.fz-cover-page) [data-app-topbar],
-.dark body:has(.fz-cover-page) [data-app-topbar-strip] {
+.dark .fz-cover-page::before {
   background-image:
-    radial-gradient(65% 230px at 100% 0, rgb(139 92 246 / 0.12), rgb(139 92 246 / 0) 100%),
-    linear-gradient(180deg, #1a1d33 0px, #17182b 130px, rgb(23 24 43 / 0) 260px);
+    radial-gradient(100% 120px at 100% 0, rgb(139 92 246 / 0.08), rgb(139 92 246 / 0) 100%),
+    linear-gradient(180deg, #171a2c 0px, #141625 100px, rgb(20 22 37 / 0) 190px);
 }
-/* no hairline between the bar and the hero it blends into — at the top only */
-html:not([data-cover-scrolled]) .fz-cover-bar,
-html:not([data-cover-scrolled]) body:has(.fz-cover-page) [data-app-topbar] {
+/* the Download page's own wash, from the top of the document: the page box starts below the bar (4 rem + the safe area),
+   the announcement bar, the top ad slot and the content's 1 rem — ::before reaches up by exactly that */
+.fz-cover-page {
+  position: relative;
+  isolation: isolate;
+}
+.fz-cover-page::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  top: calc(-1 * (5rem + var(--frenz-safe-top, 0px) + var(--frenz-announce-h, 0px) + var(--frenz-topbanner-h, 0px)));
+  height: 190px;
+}
+/* on a desktop the sidebar sits beside the content: the wash stays over the content column, never over the sidebar */
+@media (min-width: 1024px) {
+  .fz-cover-page::before {
+    left: -1rem;
+    width: calc(100% + 2rem);
+    transform: none;
+  }
+}
+/* at the top of /downloads the shell's bar and its status-bar strip are see-through, so the page's wash shows through
+   them — no hairline; scrolled, they are their own plain white again */
+html:not([data-cover-scrolled]) body:has(.fz-cover-page) [data-app-topbar],
+html:not([data-cover-scrolled]) body:has(.fz-cover-page) [data-app-topbar-strip] {
+  background-color: transparent;
   border-bottom-color: transparent;
 }
-/* scrolled: the bar (and the Download page's status-bar strip) is plain again — the page under it keeps its own wash */
-html[data-cover-scrolled] .fz-cover-bar,
-html[data-cover-scrolled] body:has(.fz-cover-page) [data-app-topbar],
-html[data-cover-scrolled] body:has(.fz-cover-page) [data-app-topbar-strip] {
+/* the landing header: the same slice at the top, plain white once scrolled */
+html:not([data-cover-scrolled]) .fz-cover-bar {
+  border-bottom-color: transparent;
+}
+html[data-cover-scrolled] .fz-cover-bar {
   background-image: none;
 }
 

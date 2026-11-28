@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 
 import { AppContent } from "@/features/app-shell/app-content";
@@ -56,6 +56,18 @@ export const dynamic = "force-static";
   So the root layout's white `theme-color` is exactly right for this page and
   needs no per-route override, and `AppTopbar` keeps its default `bg-background`.
 */
+
+/**
+ * 🔴 SUPERSEDES the 2026-08-11 note above for the status strip (owner, 2026-11-27: "the gradient top section doesn't go
+ * to the safe area on browser"). The browser colours its status-bar strip from theme-color, so it carries the top wash's
+ * first colour here, the same as the landing. Only themeColor — the root layout's other viewport fields stay.
+ */
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#171a2c" },
+    { media: "(prefers-color-scheme: light)", color: "#eef1fd" },
+  ],
+};
 
 export const metadata: Metadata = {
   title: "Downloads",

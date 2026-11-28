@@ -18,28 +18,33 @@ describe("the download box is plain white", () => {
     }
   });
 
-  it("the profile cover wash runs under the safe area, the header and the hero on the landing and /downloads", () => {
+  it("the top wash is just light, and on /downloads the PAGE draws it — reaching up behind the shell's bar", () => {
     const css = read("app/globals.css");
-    // one gradient, anchored to the document top, on every layer that shows it
-    // the /downloads ground is the shell's root box, not <body> (the root layout's fixed white layer covers <body>)
-    expect(read("app/(app)/layout.tsx")).toContain('<div data-app-root="" className="flex min-h-screen">');
-    expect(read("app/layout.tsx")).toContain('className="pointer-events-none fixed inset-0 -z-10 bg-background"');
-    expect(css).not.toMatch(/body:has\(\.fz-cover-page\),/);
-    const rule = /\.fz-cover-top,\s*\.fz-cover-bar,\s*body:has\(\.fz-cover-page\) \[data-app-root\],\s*body:has\(\.fz-cover-page\) \[data-app-topbar\],\s*body:has\(\.fz-cover-page\) \[data-app-topbar-strip\] \{[^}]*background-image:\s*radial-gradient\(100% 140px at 100% 0, rgb\(212 204 248 \/ 0\.6\)[^}]*linear-gradient\(180deg, #e4eafb 0px[^}]*background-size: 100% 245px;/;
+    // one light wash for the landing wrapper, the landing header and the Download page's own ::before
+    const rule = /\.fz-cover-top,\s*\.fz-cover-bar,\s*\.fz-cover-page::before \{\s*background-image:\s*radial-gradient\(100% 120px at 100% 0, rgb\(222 216 250 \/ 0\.5\)[^}]*linear-gradient\(180deg, #eef1fd 0px[^}]*background-size: 100% 190px;/;
     expect(rule.test(css)).toBe(true);
-    expect(rule.test(css.replace("body:has(.fz-cover-page) [data-app-topbar],", ""))).toBe(false);
-    expect(css).toContain("html:not([data-cover-scrolled]) .fz-cover-bar,\nhtml:not([data-cover-scrolled]) body:has(.fz-cover-page) [data-app-topbar] {\n  border-bottom-color: transparent;");
+    expect(rule.test(css.replace("#eef1fd 0px", "#e4eafb 0px"))).toBe(false);
+    // the page's own wash starts at the top of the document: bar (4 rem + safe area) + announcement + top ad + 1 rem
+    expect(css).toContain("top: calc(-1 * (5rem + var(--frenz-safe-top, 0px) + var(--frenz-announce-h, 0px) + var(--frenz-topbanner-h, 0px)));");
+    expect(read("features/downloads/downloads-page.tsx")).toContain('<div className="fz-cover-page frenz-ui');
     // the landing: its wrapper from the document top, and its header
     const landing = read("app/(marketing)/page.tsx");
     expect(landing).toContain('<div className="fz-cover-top bg-background text-foreground">\n        <SiteHeader landing cover />');
     expect(read("components/layout/site-header.tsx")).toContain('cover && "fz-cover-bar"');
   });
 
-  it("the BAR shows the wash at the top only — plain once the page scrolls (owner: not on scroll)", () => {
+  it("the shell's bar NEVER paints a gradient of its own — see-through at the top, plain white scrolled (owner: no band after navigating back)", () => {
     const css = read("app/globals.css");
-    const plain = /html\[data-cover-scrolled\] \.fz-cover-bar,\s*html\[data-cover-scrolled\] body:has\(\.fz-cover-page\) \[data-app-topbar\],\s*html\[data-cover-scrolled\] body:has\(\.fz-cover-page\) \[data-app-topbar-strip\] \{\s*background-image: none;/;
-    expect(plain.test(css)).toBe(true);
-    expect(plain.test(css.replace(/(\[data-app-topbar-strip\] \{\s*)background-image: none;/, "$1background-image: inherit;"))).toBe(false);
+    // no gradient rule names the app bar, its strip or a body/root ground any more
+    expect(css).not.toMatch(/\[data-app-topbar\][^{]*\{[^}]*background-image/);
+    expect(css).not.toMatch(/\[data-app-topbar-strip\][^{]*\{[^}]*background-image/);
+    expect(css).not.toMatch(/\[data-app-root\]/);
+    // at the top it is see-through (no hairline) so the page's wash shows; anything else is the bar's own white
+    const clear = /html:not\(\[data-cover-scrolled\]\) body:has\(\.fz-cover-page\) \[data-app-topbar\],\s*html:not\(\[data-cover-scrolled\]\) body:has\(\.fz-cover-page\) \[data-app-topbar-strip\] \{\s*background-color: transparent;\s*border-bottom-color: transparent;/;
+    expect(clear.test(css)).toBe(true);
+    expect(clear.test(css.replace(/(\[data-app-topbar-strip\] \{\s*)background-color: transparent;/, "$1background-color: white;"))).toBe(false);
+    // the landing header: plain once scrolled
+    expect(css).toContain("html[data-cover-scrolled] .fz-cover-bar {\n  background-image: none;");
     // only the two bars that carry the wash run the scroll check
     expect(read("components/layout/site-header.tsx")).toContain("useCoverScrolled(cover);");
     expect(read("features/app-shell/app-topbar.tsx")).toContain('useCoverScrolled(pathname === "/downloads");');
@@ -47,9 +52,24 @@ describe("the download box is plain white", () => {
     expect(hook).toContain('window.addEventListener("scroll", check, { passive: true });');
     expect(hook).toContain('root.removeAttribute("data-cover-scrolled");');
     expect(hook).toContain("if (now === scrolled) return;");
-    // /downloads marks itself; the shell's bar and its status-bar strip answer
-    expect(read("features/downloads/downloads-page.tsx")).toContain('<div className="fz-cover-page frenz-ui');
     expect(read("features/app-shell/app-topbar.tsx")).toContain('<div aria-hidden data-app-topbar-strip="" className=');
+  });
+
+  it("the browser's status-bar strip carries the wash's first colour on both pages (owner: reach the safe area)", () => {
+    for (const f of ["app/(marketing)/page.tsx", "app/(app)/downloads/page.tsx"]) {
+      const src = read(f);
+      expect(src, f).toContain('{ media: "(prefers-color-scheme: light)", color: "#eef1fd" },');
+      expect(src, f).toContain("export const viewport: Viewport = {");
+    }
+    // the wash's first colour IS that theme colour — the two cannot drift apart unnoticed
+    expect(read("app/globals.css")).toContain("linear-gradient(180deg, #eef1fd 0px,");
+  });
+
+  it("the Frenz AI and Wallpapers cards are just light (owner: reduce the colour)", () => {
+    const css = read("app/globals.css");
+    expect(css).toContain("linear-gradient(145deg, #f2f7ff 0%, #f6f4ff 55%, #faf6ff 100%);");
+    expect(css).toContain("linear-gradient(145deg, #f6f4ff 0%, #f3f6ff 55%, #f0f7ff 100%);");
+    expect(css).not.toContain("#e6f1ff 0%, #eee9ff 55%, #f6eeff 100%");
   });
 
   it("the dark theme's bottom nav has light fixed ink (the bar is dark there)", () => {

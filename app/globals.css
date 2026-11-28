@@ -4238,6 +4238,30 @@ html:not([data-cover-scrolled]) body:has(.fz-fx) .frenz-wordmark-edge {
 :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-lede .fz-hero-strong {
   color: #fff;
 }
+/* the design's sizes on a phone (h1 42 px / -1.2 px, lede 16.5 px / 1.55) and its 34 px between the words and the
+   floating paste box; larger screens keep their own scale */
+@media (max-width: 639px) {
+  :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-h1 {
+    font-size: 42px;
+    line-height: 1.04;
+    letter-spacing: -1.2px;
+  }
+  :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-lede {
+    margin-top: 16px;
+    font-size: 16.5px;
+    line-height: 1.55;
+  }
+}
+:is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) #download {
+  margin-top: 34px;
+}
+/* the design's header tints over the hero: the megaphone lilac, the wallet periwinkle */
+html:not([data-cover-scrolled]) body:has(.fz-fx) a[aria-label="My ads"] svg.text-frenz-ink {
+  color: #c4b5fd;
+}
+html:not([data-cover-scrolled]) body:has(.fz-fx) a[aria-label="Frenz Coin wallet"] svg.text-frenz-ink {
+  color: #a5b4fc;
+}
 /* on /downloads the page box starts below the shell's bar — the hero reaches up to the top of the document, exactly as
    the wash's ::before did; on a desktop it stays over the content column */
 .fz-cover-page > .fz-fx {

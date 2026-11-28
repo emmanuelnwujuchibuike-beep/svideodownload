@@ -278,9 +278,9 @@ export function DownloadBox({
     () => frenz ? (
       /* The design's one line of names (design/Main.dc.html); "+N more" opens the full, tappable grid with each platform's status. */
       <>
-        <p className="mt-3 px-0.5 text-[13px] text-frenz-muted">
+        <p className="px-2 pb-[3px] pt-[13px] text-[14px] text-[#6e6e7e] dark:text-frenz-muted">
           {FRENZ_PLATFORM_NAMES.join(", ")}{" "}
-          <button type="button" onClick={toggleMore} aria-expanded={morePlatforms} className="font-bold text-frenz-blue hover:text-frenz-violet">
+          <button type="button" onClick={toggleMore} aria-expanded={morePlatforms} className="font-bold text-[#4f5bf0] hover:text-frenz-violet dark:text-frenz-blue">
             {morePlatforms ? "Show less" : `+${FRENZ_MORE_COUNT} more`}
           </button>
         </p>
@@ -349,10 +349,11 @@ export function DownloadBox({
       {frenz ? (
         /* The redesigned Home's paste box (design/Main.dc.html): the link well on the input fill with Paste inside it, the
            gradient Download button under it. Same handlers, same validation, same fetch as every other surface. */
-        <form onSubmit={onSubmit} className="flex flex-col gap-3">
-          {/* exactly as before the 11-27 gradient work: the light fill well inside the plain white card */}
-          <div className="flex h-[54px] items-center gap-2.5 rounded-2xl bg-frenz-fill pl-3.5 pr-1.5 focus-within:ring-2 focus-within:ring-frenz-violet/40">
-            <LinkIcon size={18} className="shrink-0 text-frenz-violet" />
+        <form onSubmit={onSubmit} className="flex flex-col gap-2.5">
+          {/* the design's paste box (owner, 2026-11-28, design/frenzsave-hero-bricks.html: "the hero and placeholder exactly
+              like that … only the placeholder might become dark in dark mode") — light values from the file, dark tokens in dark */}
+          <div className="flex h-[60px] items-center gap-[11px] rounded-[21px] bg-[#f5f4f9] pl-4 pr-1.5 focus-within:ring-2 focus-within:ring-frenz-violet/40 dark:bg-frenz-fill">
+            <LinkIcon size={21} className="shrink-0 text-[#6c3cf0] dark:text-frenz-violet" />
             <input
               ref={inputRef}
               type="url"
@@ -365,7 +366,7 @@ export function DownloadBox({
               onChange={(e) => setUrl(e.target.value)}
               placeholder={picked ? `Paste ${picked}` : PASTE_LINK_PLACEHOLDER}
               aria-label="Video or image link"
-              className="min-w-0 flex-1 bg-transparent text-base text-frenz-ink outline-none text-ellipsis placeholder:text-frenz-muted"
+              className="min-w-0 flex-1 bg-transparent text-base text-frenz-ink outline-none text-ellipsis placeholder:text-[#8f8f9f] dark:placeholder:text-frenz-muted"
             />
             {url ? (
               <button type="button" onClick={clear} aria-label="Clear — paste a different link" className="flex h-11 w-9 shrink-0 items-center justify-center rounded-full text-frenz-muted active:scale-90">
@@ -376,7 +377,7 @@ export function DownloadBox({
               type="button"
               onClick={handlePaste}
               aria-label="Paste link from clipboard"
-              className="h-[42px] shrink-0 rounded-xl bg-frenz-card px-3.5 text-sm font-bold text-frenz-violet shadow-frenz-raised transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet"
+              className="h-[46px] shrink-0 rounded-[15px] bg-white px-[17px] text-[15px] font-bold text-[#6c3cf0] shadow-[0_1px_2px_rgba(30,20,70,0.06),0_4px_10px_-4px_rgba(30,20,70,0.12)] transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet dark:bg-frenz-card dark:text-frenz-violet"
             >
               Paste
             </button>
@@ -385,9 +386,9 @@ export function DownloadBox({
             type="submit"
             disabled={isBusy}
             aria-busy={isBusy || undefined}
-            className="flex h-[54px] items-center justify-center gap-2.5 rounded-2xl bg-frenz-ink text-frenz-page shadow-[0_14px_28px_-14px_rgb(18_17_26/0.6)] font-heading text-[17px] font-bold transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2 disabled:opacity-60"
+            className="flex h-[60px] items-center justify-center gap-2.5 rounded-full bg-[linear-gradient(180deg,#22222d,#0c0c12)] text-white font-heading text-[18.5px] font-bold transition dark:bg-frenz-ink dark:bg-none dark:text-frenz-page active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2 disabled:opacity-60"
           >
-            {isBusy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <DownloadIcon size={20} strokeWidth={2.4} />} Download
+            {isBusy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <DownloadIcon size={21} strokeWidth={2.4} />} Download
           </button>
         </form>
       ) : (

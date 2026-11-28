@@ -78,6 +78,12 @@ describe("the brick hero is light", () => {
   it("the words over it are white, the bar's icons white while over it — and the hero is on both pages", () => {
     expect(css).toMatch(/:is\(\.fz-cover-top, \.fz-cover-page\):has\(> \.fz-fx\) \.fz-hero-h1 \{\s*color: #fff;/);
     expect(css).toMatch(/html:not\(\[data-cover-scrolled\]\) body:has\(\.fz-fx\) :is\(\.fz-cover-bar, \[data-app-topbar\]\) :is\(\.text-frenz-ink, \.text-foreground\) \{\s*color: #fff;/);
+    // the design's phone sizes, its 34 px gap above the paste box, and its header tints (owner: "exactly like that")
+    expect(css).toMatch(/\.fz-hero-h1 \{\s*font-size: 42px;\s*line-height: 1\.04;\s*letter-spacing: -1\.2px;/);
+    expect(css).toMatch(/\.fz-hero-lede \{\s*margin-top: 16px;\s*font-size: 16\.5px;\s*line-height: 1\.55;/);
+    expect(css).toMatch(/:has\(> \.fz-fx\) #download \{\s*margin-top: 34px;/);
+    expect(css).toMatch(/a\[aria-label="My ads"\] svg\.text-frenz-ink \{\s*color: #c4b5fd;/);
+    expect(css).toMatch(/a\[aria-label="Frenz Coin wallet"\] svg\.text-frenz-ink \{\s*color: #a5b4fc;/);
     const hero = readFileSync("features/downloads/home-screen.tsx", "utf8");
     for (const k of ["fz-hero-h1", "fz-hero-accent", "fz-hero-lede", "fz-hero-strong"]) expect(hero).toContain(k);
     expect(readFileSync("app/(marketing)/page.tsx", "utf8")).toMatch(/<div className="fz-cover-top relative isolate[^"]*">\s*<HeroFx \/>\s*<SiteHeader landing cover \/>/);

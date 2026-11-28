@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { useEffect, useRef } from "react";
 
 /**
@@ -7,7 +8,7 @@ import { useEffect, useRef } from "react";
  * animation should load after the page opens and only light weight CSS to never cause over heating").
  *
  * Behind the header and the hero of the landing and /downloads: four soft colour fields drifting on long, unrelated
- * loops, a quiet dot grid at the top with a soft scan of light gliding across it now and then, a hairline halo with a
+ * loops, a quiet dot grid at the top, a small glowing brick that drifts, shatters and rebuilds itself, a hairline halo with a
  * travelling arc and a fine tick ring turning the other way (top right, where the mock-up's spreading ring was — same day:
  * "too amateur … upgrade it to look more professional and more modern and futuristic"), a fine grain. The mock-up's rising flames are gone (owner, 2026-11-28: "remove the moving circle like
  * fire that floats above"). The look is the mock-up's; the cost is not:
@@ -58,9 +59,17 @@ export function HeroFx() {
       <i className="fz-fx__aur fz-fx__a3" />
       <i className="fz-fx__aur fz-fx__a4" />
       <i className="fz-fx__grid" />
-      <i className="fz-fx__scan" />
       <i className="fz-fx__halo" />
       <i className="fz-fx__ticks" />
+      {/* the brick: six pieces in two courses, each with its own shatter path (owner, 2026-11-28) */}
+      <i className="fz-fx__brick">
+        <i style={{ left: 0, top: 0, "--x": "-26px", "--y": "-20px", "--r": "-38deg" } as CSSProperties} />
+        <i style={{ left: 18, top: 0, "--x": "2px", "--y": "-30px", "--r": "24deg" } as CSSProperties} />
+        <i style={{ left: 36, top: 0, "--x": "28px", "--y": "-16px", "--r": "52deg" } as CSSProperties} />
+        <i style={{ left: -9, top: 11, "--x": "-30px", "--y": "16px", "--r": "30deg" } as CSSProperties} />
+        <i style={{ left: 9, top: 11, "--x": "-4px", "--y": "28px", "--r": "-46deg" } as CSSProperties} />
+        <i style={{ left: 27, top: 11, "--x": "24px", "--y": "22px", "--r": "-22deg" } as CSSProperties} />
+      </i>
       <i className="fz-fx__grain" />
     </div>
   );

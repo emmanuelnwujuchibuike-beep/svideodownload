@@ -4188,8 +4188,7 @@ html[data-cover-scrolled] .fz-cover-bar {
 }
 /* 3. the halo and the scan (owner, 2026-11-28: the spreading ring "too amateur" → "upgrade it to look more
    professional and more modern and futuristic"). Where the ring used to spread, top right: a hairline orbit with one
-   bright arc travelling round it, and inside it a fine tick ring — an instrument dial — turning the other way. Across
-   the grid, now and then, a soft scan of light. Every piece only ROTATES or SLIDES (transform), its gradients and
+   bright arc travelling round it, and inside it a fine tick ring — an instrument dial — turning the other way. Every piece only ROTATES or SLIDES (transform), its gradients and
    masks are static, so the compositor turns finished layers and nothing repaints. */
 .fz-fx__halo,
 .fz-fx__ticks {
@@ -4231,24 +4230,46 @@ html[data-cover-scrolled] .fz-cover-bar {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
-/* the scan: a soft band of light gliding across the grid, then a long rest */
-.fz-fx__scan {
-  left: 0;
-  top: 0;
-  width: 42%;
-  height: 260px;
-  background: linear-gradient(100deg, rgb(255 255 255 / 0) 0%, rgb(255 255 255 / 0.5) 46%, rgb(199 186 255 / 0.32) 54%, rgb(255 255 255 / 0) 100%);
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%);
-  transform: translate3d(-110%, 0, 0);
+/* the brick (owner, 2026-11-28: "remove the white sparkling light that moves from left to right, instead use an
+   animation that is like a brick that moves and shatter and rebuild"). A small glowing brick of six pieces drifts a
+   little, shatters — each piece tumbling out on its own path (--x, --y, --r) — then flies back and locks together,
+   every 12 s. The brick and its pieces only translate, rotate and fade; their gradients are static. */
+.fz-fx__brick {
+  right: 9%;
+  top: 128px;
+  width: 54px;
+  height: 22px;
 }
-.fz-fx.is-on .fz-fx__scan {
-  opacity: 1;
-  animation: fz-fx-scan 12s cubic-bezier(0.55, 0, 0.35, 1) 2s infinite;
+.fz-fx.is-on .fz-fx__brick {
+  opacity: 0.85;
+  transition-duration: 1.6s;
+  animation: fz-fx-brick 12s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
-@keyframes fz-fx-scan {
-  0% { transform: translate3d(-110%, 0, 0); }
-  38%, 100% { transform: translate3d(260%, 0, 0); }
+.fz-fx__brick > i {
+  position: absolute;
+  display: block;
+  width: 17px;
+  height: 10px;
+  border-radius: 2.5px;
+  background: linear-gradient(135deg, #a78bfa, #7c5cff 55%, #60a5fa);
+  box-shadow: 0 0 10px rgb(124 92 255 / 0.35);
+}
+.fz-fx.is-on .fz-fx__brick > i {
+  animation: fz-fx-shard 12s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.fz-fx.is-paused .fz-fx__brick > i {
+  animation-play-state: paused !important;
+}
+@keyframes fz-fx-brick {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  30% { transform: translate3d(-14px, 4px, 0); }
+  70% { transform: translate3d(-6px, -3px, 0); }
+}
+@keyframes fz-fx-shard {
+  0%, 30% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+  44% { transform: translate3d(var(--x), var(--y), 0) rotate(var(--r)); opacity: 0.55; }
+  62% { transform: translate3d(calc(var(--x) * 1.15), calc(var(--y) * 1.15), 0) rotate(calc(var(--r) * 1.2)); opacity: 0.45; }
+  78%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
 }
 /* 4. (the mock-up's rising flames were removed — owner, 2026-11-28: "remove the moving circle like fire that floats above") */
 /* 5. a fine grain for a premium, non-flat finish — a static texture, plain opacity, no blend mode */

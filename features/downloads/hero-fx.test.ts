@@ -72,17 +72,32 @@ describe("the alive hero is light", () => {
     expect(block(css).replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/\.fz-fx__p\b|fz-fx-rise|fz-fx-flick/);
   });
 
-  it("the halo and the scan replace the ring (owner, 2026-11-28: \"more professional and more modern and futuristic\")", () => {
+  it("the halo replaces the ring (owner, 2026-11-28: \"more professional and more modern and futuristic\")", () => {
     const c = readFileSync("features/downloads/hero-fx.tsx", "utf8");
-    for (const el of ["fz-fx__scan", "fz-fx__halo", "fz-fx__ticks"]) expect(c).toContain(`<i className="${el}" />`);
+    for (const el of ["fz-fx__halo", "fz-fx__ticks"]) expect(c).toContain(`<i className="${el}" />`);
     const rules = block(css).replace(/\/\*[\s\S]*?\*\//g, "");
-    // they only turn or glide: their keyframes are rotate / translate, never a scale (the old spreading ring was a scale)
+    // it only turns: rotate keyframes, never a scale (the old spreading ring was a scale)
     expect(rules).toMatch(/@keyframes fz-fx-spin \{\s*from \{ transform: rotate\(0deg\); \}\s*to \{ transform: rotate\(360deg\); \}/);
     expect(rules).toMatch(/\.fz-fx\.is-on \.fz-fx__halo \{[^}]*animation: fz-fx-spin 24s linear infinite;/);
     expect(rules).toMatch(/\.fz-fx\.is-on \.fz-fx__ticks \{[^}]*animation: fz-fx-spin 60s linear infinite reverse;/);
-    const scan = /@keyframes fz-fx-scan \{([\s\S]*?\})\s*\}/.exec(rules)?.[1] ?? "";
-    expect(scan).toContain("translate3d(");
-    expect(scan).not.toContain("scale(");
+  });
+
+  it("no light scan; a brick that moves, shatters and rebuilds (owner, 2026-11-28)", () => {
+    const c = readFileSync("features/downloads/hero-fx.tsx", "utf8");
+    const rules = block(css).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(c).not.toContain("fz-fx__scan");
+    expect(rules).not.toMatch(/fz-fx__scan|fz-fx-scan/);
+    // six pieces, each with its own shatter path
+    const brick = c.slice(c.indexOf('<i className="fz-fx__brick">'), c.indexOf("</i>", c.indexOf('<i className="fz-fx__brick">')) + 4);
+    expect(brick.match(/"--x": "-?\d+px", "--y": "-?\d+px", "--r": "-?\d+deg"/g)).toHaveLength(6);
+    // whole at the start and the end of the loop, apart in the middle — by translate / rotate / opacity only
+    const shard = /@keyframes fz-fx-shard \{([\s\S]*?\})\s*\}/.exec(rules)?.[1] ?? "";
+    expect(shard).toMatch(/0%, 30% \{ transform: translate3d\(0, 0, 0\) rotate\(0deg\); opacity: 1; \}/);
+    expect(shard).toMatch(/44% \{ transform: translate3d\(var\(--x\), var\(--y\), 0\) rotate\(var\(--r\)\);/);
+    expect(shard).toMatch(/78%, 100% \{ transform: translate3d\(0, 0, 0\) rotate\(0deg\); opacity: 1; \}/);
+    expect(rules).toMatch(/\.fz-fx\.is-on \.fz-fx__brick > i \{\s*animation: fz-fx-shard 12s/);
+    // its pieces pause off screen with the rest
+    expect(rules).toMatch(/\.fz-fx\.is-paused \.fz-fx__brick > i \{\s*animation-play-state: paused !important;/);
   });
 
   it("is behind the hero on both pages", () => {

@@ -120,7 +120,9 @@ describe("wired where every download passes", () => {
 
   it("the prompt says what the owner wrote, and signs in right there with the way back (owner 2026-11-28)", () => {
     const p = readFileSync(join(process.cwd(), "features/downloads/guest-sign-in-prompt.tsx"), "utf8");
-    expect(p).toContain("Sign up so you don&apos;t lose your downloads across devices, and use other features with faster repeated downloads.");
+    // the download sheet's own words are its defaults (the same sheet asks a referred advertiser to sign in, 2026-11-29)
+    expect(p).toContain('title = "Sign up to keep downloading",');
+    expect(p).toContain('body = "Sign up so you don\u2019t lose your downloads across devices, and use other features with faster repeated downloads.",');
     // the /login buttons themselves, in the sheet — not links to another page
     expect(p).toContain("<AuthPanel next={here} showX={showX} />");
     expect(p).not.toContain("/login?next=");

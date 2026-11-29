@@ -192,7 +192,9 @@ export function SignedInUsers() {
               No signed-in activity in this window.
             </p>
           ) : (
-            <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60">
+            // full width to the card's edges (owner, 2026-11-29: "the section below that is without a drop down button
+            // should be full width to the edges") — out past the panel's 24 px padding, a rule above and below
+            <ul className="-mx-6 divide-y divide-border/60 border-y border-border/60">
               {users.map((u) => (
                 <li key={u.userId}>
                   <button

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-import { HERO_FADE_MS, HERO_PREPARE_MS, HERO_TURN_MS, heroOnScreen, heroTopColour, otherHero, paintThemeColour, rememberNext, setTopColour, showHero, tweenTopColour, type HeroKind } from "./hero-rotation";
+import { HERO_PREPARE_MS, HERO_TURN_MS, heroOnScreen, otherHero, paintThemeColour, rememberNext, showHero, THEME_AT_MS, type HeroKind } from "./hero-rotation";
 
 /**
  * The hero of the landing and /downloads — two scenes that take turns, 10 s each:
@@ -68,8 +68,8 @@ export function HeroFx() {
     let prep = 0;
     let onScreen = true;
     let waiting = false;
-    // the running walk of the top colour (bar, strip, theme-color) at a turn — see hero-rotation.ts tweenTopColour
-    let stopTween: (() => void) | null = null;
+    // theme-color's change at a turn, half-way through the fade (hero-rotation.ts THEME_AT_MS)
+    let themeAt = 0;
     // no turns for a still hero; set for good when a scene cannot run here
     let stopped = still;
 
@@ -118,8 +118,8 @@ export function HeroFx() {
       if (cur === "robot") {
         cur = "wave";
         showHero(root, store, "wave");
-        stopTween?.();
-        setTopColour(root, document, heroTopColour("wave", dark()));
+        window.clearTimeout(themeAt);
+        paintThemeColour(document, "wave", dark());
         void load("wave").then((s) => s?.setActive(true));
       }
       rememberNext(store, "wave");
@@ -150,12 +150,11 @@ export function HeroFx() {
         if (!s) return giveUp(next);
         scenes[cur]?.setActive(false);
         s.setActive(true);
-        const was = cur;
         cur = next;
         showHero(root, store, next);
-        // the top colour walks with the scenes' fade, frame by frame — the strip and the bar change WITH the hero
-        stopTween?.();
-        stopTween = tweenTopColour(root, document, heroTopColour(was, dark()), heroTopColour(next, dark()), HERO_FADE_MS);
+        // the header and strip are see-through (they ARE the hero); only the browser's theme-color is set, once
+        window.clearTimeout(themeAt);
+        themeAt = window.setTimeout(() => paintThemeColour(document, next, dark()), THEME_AT_MS);
         schedule();
       });
     };
@@ -204,8 +203,8 @@ export function HeroFx() {
     // the theme switch repaints both scenes in the other palette
     const mo = new MutationObserver(() => {
       for (const s of Object.values(scenes)) s?.setDark(dark());
-      stopTween?.();
-      setTopColour(root, document, heroTopColour(cur, dark()));
+      window.clearTimeout(themeAt);
+      paintThemeColour(document, cur, dark());
     });
     mo.observe(root, { attributes: true, attributeFilter: ["class"] });
 
@@ -217,9 +216,7 @@ export function HeroFx() {
       window.clearTimeout(timer);
       window.clearTimeout(turn);
       window.clearTimeout(prep);
-      stopTween?.();
-      // the page's own top colour belongs to this hero — gone with it
-      root.style.removeProperty("--fz-top");
+      window.clearTimeout(themeAt);
       io.disconnect();
       document.removeEventListener("visibilitychange", onVis);
       mo.disconnect();

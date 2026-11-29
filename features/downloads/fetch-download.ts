@@ -1,4 +1,6 @@
+import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { downloadUrl } from "@/lib/client-download";
+import { deviceId } from "@/lib/security/device-signals";
 import type { MediaKind } from "@/types";
 
 import { accessToken, isOldWorkerRefusal, needsSiteForReward, postDirectDownload, workerDirectEnabled } from "./worker-direct";
@@ -60,8 +62,20 @@ function isOurAnswer(res: Response): boolean {
   return res.ok || (res.headers.get("content-type") ?? "").includes("application/json");
 }
 
+/**
+ * A guest's download carries this device's id (`d`): with the network address it is the key of the server's
+ * one-download-a-day lock (lib/downloads/guest-pass.ts, owner 2026-11-29). A member's never does — they are known by
+ * their account.
+ */
+export function withDevice(target: string): string {
+  if (hasAuthCookie() || /[?&]d=/.test(target)) return target;
+  const d = deviceId();
+  return d ? `${target}&d=${encodeURIComponent(d)}` : target;
+}
+
 export async function fetchDownload(target: string, signal: AbortSignal): Promise<Response> {
   if (!target.startsWith("/api/download?")) return fetch(target, { signal });
+  target = withDevice(target);
 
   /*
     2026-10-08 (owner: "fix the vercel issue … the speed is what needs

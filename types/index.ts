@@ -277,7 +277,9 @@ export interface ApiError {
     | "QUALITY_NOT_AVAILABLE"
     | "AD_UNAVAILABLE"
     | "FEATURE_DISABLED"
-    | "INVALID_REQUEST";
+    | "INVALID_REQUEST"
+    // a guest's one download of the day is used — sign in (lib/downloads/guest-pass.ts)
+    | "SIGN_IN_REQUIRED";
 }
 
 export type ApiResult<T> = { ok: true; data: T } | ({ ok: false } & ApiError);

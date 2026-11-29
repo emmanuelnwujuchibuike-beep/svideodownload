@@ -39,6 +39,8 @@ export function isRetryable(reason: string): boolean {
   if (/\b429\b|too many|rate limit|daily (?:download )?limit/i.test(reason)) return false;
   // A definitive "not there" or "not allowed" says the same thing every time.
   if (/\b(?:404|403|401|410)\b/.test(reason)) return false;
+  // a guest's one download of the day is used — only signing in changes that (lib/downloads/guest-pass.ts)
+  if (/^Sign in to keep downloading/.test(reason)) return false;
   if (/private|removed|expired|not found|unavailable in your/i.test(reason)) return false;
   // Too large is a fact about the file (lib/downloads/size-cap.ts). Retrying it
   // re-sent hundreds of MB out of Railway per attempt (2026-10-06).

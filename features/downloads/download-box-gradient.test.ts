@@ -40,7 +40,10 @@ describe("the download box is plain white", () => {
     // (body:has(.fz-fx)) — so it can never stay behind as a band after navigating away
     const barGradients = [...css.matchAll(/([^{}]*\[data-app-topbar(?:-strip)?\][^{}]*)\{[^}]*background-image/g)].map((m) => m[1]!);
     for (const sel of barGradients) expect(sel, sel).toContain("body:has(.fz-fx)");
-    expect(css).not.toMatch(/\[data-app-topbar-strip\][^{]*\{[^}]*background-image/);
+    // the strip never paints an image (it may switch one off: `none`)
+    const stripImage = /\[data-app-topbar-strip\][^{]*\{[^}]*background-image:(?!\s*none;)/;
+    expect(css).not.toMatch(stripImage);
+    expect("[data-app-topbar-strip] {\n  background-image: linear-gradient(red, blue);").toMatch(stripImage);
     expect(css).not.toMatch(/\[data-app-root\]/);
     // at the top it is see-through (no hairline) so the page's wash shows; anything else is the bar's own white
     const clear = /html:not\(\[data-cover-scrolled\]\) body:has\(\.fz-cover-page\) \[data-app-topbar\],\s*html:not\(\[data-cover-scrolled\]\) body:has\(\.fz-cover-page\) \[data-app-topbar-strip\] \{\s*background-color: transparent;\s*border-bottom-color: transparent;/;

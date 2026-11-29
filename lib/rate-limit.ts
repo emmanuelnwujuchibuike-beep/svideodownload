@@ -1,6 +1,8 @@
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
+import type { GuestStore } from "@/lib/downloads/guest-pass";
+
 /**
  * Sliding-window rate limiter backed by Upstash Redis.
  *
@@ -510,3 +512,27 @@ export async function claimOnce(key: string, seconds: number): Promise<boolean> 
   onceMemory.set(key, now + seconds * 1000);
   return true;
 }
+
+/**
+ * The guest-download lock's store (lib/downloads/guest-pass.ts) — the daily counters' Redis, so it is off exactly when
+ * they are (no Upstash / rate limiting disabled ⇒ null ⇒ the lock fails open, like everything here).
+ */
+export const guestStore: GuestStore | null = dailyRedis
+  ? {
+      async claim(key, value, ttlSeconds) {
+        const r = await dailyRedis.set(key, value, { nx: true, ex: ttlSeconds });
+        return r === "OK" ? value : await dailyRedis.get<string>(key);
+      },
+      async add(key, member, ttlSeconds) {
+        const n = await dailyRedis.sadd(key, member);
+        if (n === 1) await dailyRedis.expire(key, ttlSeconds);
+        return n;
+      },
+      async has(key, member) {
+        return (await dailyRedis.sismember(key, member)) === 1;
+      },
+      async count(key) {
+        return await dailyRedis.scard(key);
+      },
+    }
+  : null;

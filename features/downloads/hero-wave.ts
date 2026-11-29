@@ -17,7 +17,7 @@
 /* the design's shader (design/frenzsave-hero-wave.html), as GLSL ES 3.0 */
 export const WAVE_FS = `#version 300 es
 precision highp float;
-uniform vec2 R; uniform float T; uniform float CY; uniform float HZ; uniform float S; uniform float E; uniform float F;
+uniform vec2 R; uniform float T; uniform float CY; uniform float HZ; uniform float S;
 out vec4 o;
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void edges(float x,float t,float id,out float tp,out float bt){
@@ -89,7 +89,6 @@ void main(){
  col=ribbon(col,uv,px,T,1.);
  col=ribbon(col,uv,px,T,0.);
  col=ribbon(col,uv,px,T,2.);
- col=mix(col,vec3(.08,.04,.22),smoothstep(1.-E-F,1.-E,uv.y));
  o=vec4(col,1.);
 }`;
 
@@ -113,23 +112,11 @@ export const WIDE_FROM = 640;
 export const RIBBON_BELOW_LEDE_WIDE = 34;
 export const HORIZON_BELOW_LEDE_WIDE = 40;
 export const RIBBON_SCALE = 118;
-/**
- * The top of the sky melts into exactly its darkest colour (#140a38 = the shader's vec3(.08,.04,.22)) over this many CSS
- * px (owner, 2026-11-29, an iPhone screenshot: "on Browser the safe area isn't the same with the hero"). In a browser tab
- * the status-bar strip above the page is the browser's, painted in the page's theme-color — #140a38 — and the nebula and
- * stars at the very top made the first row lighter than the strip, a visible seam. The design's picture is unchanged
- * below it.
- */
-export const TOP_SEAM = 56;
-/**
- * 2026-11-29 (owner: "the safe area theme doesn't rotate also with the hero"): the status-bar strip and the top bar
- * now carry the hero's top colour as a SOLID background (globals.css), so whatever the browser copies the strip's
- * colour from — theme-color on older Safari, the fixed top bar on Safari 26 — it changes with each turn. Under that bar
- * the sky is perfectly flat (E = the bar's measured height), then it fades into the design over FADE px, so the solid
- * bar shows no edge.
- */
-/** @deprecated the fade now spans the bar's own lower 55% (see place()) — kept for the comment above. */
-export const FADE = 40;
+/*
+  🔴 No top seam (owner, 2026-11-29: "a dark purple at the top … the reference file doesn't have any"). The sky is the
+  design's from the first row: the header and the status-bar strip are see-through over it (globals.css), so nothing
+  needs to be flattened to meet them.
+*/
 
 /** The design's reduced-motion frame. */
 export const STILL_T = 2.0;
@@ -188,13 +175,11 @@ export function mountWave(host: HTMLElement, opts: WaveOptions): WaveHandle | nu
   let active = opts.active;
   let ready = false;
   let tired = false;
-  let u: Record<"R" | "T" | "CY" | "HZ" | "S" | "E" | "F", WebGLUniformLocation | null> | null = null;
+  let u: Record<"R" | "T" | "CY" | "HZ" | "S", WebGLUniformLocation | null> | null = null;
   // the design's place(): fractions of the canvas height, from the bottom
   let CY = 0.35;
   let HZ = 0.22;
   let SC = 0.27;
-  let EDGE = 0.1;
-  let FADE_F = 0.08;
 
   const setup = () => {
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
@@ -205,7 +190,7 @@ export function mountWave(host: HTMLElement, opts: WaveOptions): WaveHandle | nu
     const loc = gl.getAttribLocation(prog, "a");
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    u = { R: gl.getUniformLocation(prog, "R"), T: gl.getUniformLocation(prog, "T"), CY: gl.getUniformLocation(prog, "CY"), HZ: gl.getUniformLocation(prog, "HZ"), S: gl.getUniformLocation(prog, "S"), E: gl.getUniformLocation(prog, "E"), F: gl.getUniformLocation(prog, "F") };
+    u = { R: gl.getUniformLocation(prog, "R"), T: gl.getUniformLocation(prog, "T"), CY: gl.getUniformLocation(prog, "CY"), HZ: gl.getUniformLocation(prog, "HZ"), S: gl.getUniformLocation(prog, "S") };
     return true;
   };
 
@@ -218,13 +203,6 @@ export function mountWave(host: HTMLElement, opts: WaveOptions): WaveHandle | nu
     CY = 1 - (ledeBottom + (wide ? RIBBON_BELOW_LEDE_WIDE : RIBBON_BELOW_LEDE)) / H;
     HZ = 1 - (ledeBottom + (wide ? HORIZON_BELOW_LEDE_WIDE : HORIZON_BELOW_LEDE)) / H;
     SC = RIBBON_SCALE / H;
-    // the top bar's real bottom edge (status-bar inset included in the installed app), at least TOP_SEAM
-    const bar = document.querySelector<HTMLElement>(".fz-cover-bar, [data-app-topbar]")?.getBoundingClientRect();
-    const barPx = bar ? Math.min(220, Math.max(TOP_SEAM, bar.bottom - f.top)) : TOP_SEAM;
-    // flat for the bar's top 45%, faded out by its bottom edge — the same span as the bar's own fade (globals.css),
-    // so the night stops at the header instead of running below it (owner, 2026-11-29)
-    EDGE = (barPx * 0.45) / H;
-    FADE_F = (barPx * 0.55) / H;
   };
   const resize = () => {
     const w = host.clientWidth;
@@ -244,8 +222,6 @@ export function mountWave(host: HTMLElement, opts: WaveOptions): WaveHandle | nu
     gl.uniform1f(u.CY, CY);
     gl.uniform1f(u.HZ, HZ);
     gl.uniform1f(u.S, SC);
-    gl.uniform1f(u.E, EDGE);
-    gl.uniform1f(u.F, FADE_F);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 

@@ -787,7 +787,10 @@ async function run(id: string) {
       for a signed-in member, the sign-in page (back to the plans after) for a guest. The older server wording is still
       read, so a stale deploy's message gets the same button.
     */
-    if (/^Daily (download )?limit reached/.test(reason)) {
+    if (/^Sign in to keep downloading/.test(reason)) {
+      // the server's guest lock (lib/downloads/guest-pass.ts): the same sign-in sheet as the browser's own check
+      requestGuestSignIn();
+    } else if (/^Daily (download )?limit reached/.test(reason)) {
       const isFree = /Upgrade to Pro to continue|Sign up or upgrade/.test(reason);
       /*
         🔴 A FREE member at the limit gets the full-screen Upgrade to Pro (owner, 2026-11-27: "a full screen

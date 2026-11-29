@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 
 import { checkDownloadQuota, isInternalWorkerCall } from "@/lib/api/download-quota";
+import { deviceParam } from "@/lib/downloads/guest-pass";
 import { browserCorsHeaders, isBrowserDirectCall, readTextJson, trustedClientIp, userIdFromAccessToken } from "@/lib/downloads/browser-direct";
 import { capForDownload, capFromHeader, capToHeader, MAX_BYTES_HEADER, maxDownloadBytes, maxDownloadBytesFor } from "@/lib/downloads/size-cap";
 import { directDownloadsEnabled, directWorkerBase, mintDirectTicket } from "@/lib/downloads/direct-ticket";
@@ -26,6 +27,9 @@ export const dynamic = "force-dynamic";
 // On the Docker worker there is no ceiling and this hint is ignored.
 export const maxDuration = 300;
 
+/** The guest lock's sentence — the client keys the sign-in sheet off its start (features/downloads/manager.ts). */
+const GUEST_SIGN_IN_MESSAGE = "Sign in to keep downloading. Your free download for today is used.";
+
 function fail(error: string, code: ApiError["code"], status: number) {
   return NextResponse.json<ApiError>({ error, code }, { status });
 }
@@ -46,6 +50,8 @@ async function enforceDailyCap(
   data?: DownloadRequest,
   /** Identity the route already verified (browser-direct calls); undefined = the cookie. */
   knownUserId?: string | null,
+  /** The device id the client sent (`d`) — the guest lock's second key. */
+  device?: string | null,
 ): Promise<{ denied: Response | null; maxBytes: number; rode?: boolean }> {
   /*
     The worker learns the caller's size cap from the trusted proxy (it carries
@@ -53,13 +59,20 @@ async function enforceDailyCap(
   */
   if (isInternalWorkerCall(request)) return { denied: null, maxBytes: capFromHeader(request.headers.get(MAX_BYTES_HEADER)) };
   const subject = data ? `${data.url}|${data.formatId}|${data.kind}` : null;
-  const quota = await checkDownloadQuota(request, clientIp, downloadId, batchId, subject, knownUserId);
+  const quota = await checkDownloadQuota(request, clientIp, downloadId, batchId, subject, knownUserId, device);
   // Owner, 2026-10-06: files of 200 MB and over are for Pro / Business only.
   // …and a Telegram source has its own ceiling on every path (lib/downloads/size-cap.ts).
   const maxBytes = data
     ? capForDownload(quota.plan, data.url)
     : maxDownloadBytesFor(quota.plan);
   if (quota.allowed) return { denied: null, maxBytes, rode: quota.rode };
+  /*
+    A guest's one download of the day is used (owner, 2026-11-29). 401 + SIGN_IN_REQUIRED: never retried
+    (retry-policy.ts), and the download manager opens the guest sign-in sheet on it (manager.ts).
+  */
+  if (quota.signIn) {
+    return { denied: NextResponse.json<ApiError>({ error: GUEST_SIGN_IN_MESSAGE, code: "SIGN_IN_REQUIRED" }, { status: 401, headers: { "Cache-Control": "no-store" } }), maxBytes };
+  }
   const denied = NextResponse.json<ApiError>(
     {
       error:
@@ -199,7 +212,7 @@ async function browserDirectDownload(request: Request): Promise<Response> {
     data = parsed.data;
   }
 
-  const { denied, maxBytes, rode } = await enforceDailyCap(request, clientIp, idParam(body.t), idParam(body.b), data, userId);
+  const { denied, maxBytes, rode } = await enforceDailyCap(request, clientIp, idParam(body.t), idParam(body.b), data, userId, deviceParam(body.d));
   if (denied) {
     for (const [k, v] of Object.entries(cors)) denied.headers.set(k, v);
     return denied;
@@ -325,7 +338,7 @@ export async function GET(request: Request) {
   */
   const batchId = (sp.get("b") ?? "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) || null;
   const wantsDirect = sp.get("direct") === "1";
-  const { denied, maxBytes, rode } = await enforceDailyCap(request, clientIp, downloadId, batchId, data);
+  const { denied, maxBytes, rode } = await enforceDailyCap(request, clientIp, downloadId, batchId, data, undefined, deviceParam(sp.get("d")));
   if (denied) return denied;
 
   return processDownload(data, clientIp, sp.get("hevc") === "1", wantsDirect, maxBytes, {}, {

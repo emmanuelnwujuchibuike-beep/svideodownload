@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 
 import { getPlanLimits, getUserPlan } from "@/lib/monetization/plan";
 import type { BillingPlan } from "@/lib/monetization/types";
-import { alreadyCounted, consumeDaily, withinRides } from "@/lib/rate-limit";
+import { guestPass } from "@/lib/downloads/guest-pass";
+import { alreadyCounted, consumeDaily, guestStore, withinRides } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { WORKER_SECRET } from "@/lib/worker";
 
@@ -32,6 +33,8 @@ export interface DownloadQuota {
   plan: BillingPlan;
   /** true when this request rode a unit already paid (the same link, batch or retry) — nothing new was charged */
   rode?: boolean;
+  /** a guest past their one download of the day — the client opens the sign-in sheet (lib/downloads/guest-pass.ts) */
+  signIn?: boolean;
 }
 
 /** One LINK is one download (owner, 2026-11-28): every file in it, every format and every retry rides on one unit. */
@@ -107,6 +110,8 @@ export async function checkDownloadQuota(
    * cookie (lib/downloads/browser-direct.ts). `undefined` = read the cookie.
    */
   knownUserId?: string | null,
+  /** The device's abuse-protection id (lib/security/device-signals.ts) — with the IP, the guest lock's key. */
+  device?: string | null,
 ): Promise<DownloadQuota> {
   // Resolve the caller's identity from the session cookie (null = anonymous).
   // Skip the Supabase round-trip entirely when there's no auth cookie — the
@@ -146,6 +151,17 @@ export async function checkDownloadQuota(
   const linkKey = link ? createHash("sha256").update(link).digest("base64url").slice(0, 22) : null;
   const bound = subject ? `:${createHash("sha256").update(subject).digest("base64url").slice(0, 16)}` : "";
   const receipt = batchId ? `${key}:b:${batchId}` : linkKey ? `${key}:l:${linkKey}` : downloadId ? `${key}:${downloadId}${bound}` : undefined;
+
+  /*
+    🔴 A GUEST GETS ONE LINK OR ONE BATCH A DAY, THEN SIGNS IN (owner, 2026-11-29: "after first download of the day, that
+    device and IP must sign in to download, no reset for anonymous download"). Checked before any receipt, so nothing a
+    guest's browser forgets — or never knew — can reopen it. lib/downloads/guest-pass.ts.
+  */
+  if (!userId) {
+    const unit = batchId ? `b:${batchId}` : linkKey ? `l:${linkKey}` : downloadId ? `t:${downloadId}` : `s:${bound || "none"}`;
+    const verdict = await guestPass(guestStore, { ip: clientIp, device: device ?? null, unit, link: linkKey, file: bound || downloadId || unit });
+    if (verdict === "sign-in") return { allowed: false, used: 0, limit, plan, signIn: true };
+  }
 
   // A retry — or a sibling of an already-paid batch — passes straight through.
   /*

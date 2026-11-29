@@ -67,55 +67,9 @@ export function rememberNext(storage: Pick<Storage, "setItem"> | null, next: Her
 }
 
 /*
-  🔴 THE TOP COLOUR STEPS WITH THE HERO, FRAME BY FRAME (owner, 2026-11-29, a screen recording: the header and the
-  status-bar strip snapped to the new colour in ONE frame while the hero below took ~0.6 s to cross-fade). Safari picks
-  the strip's colour from the page (the top bar / theme-color) and jumps straight to a CSS transition's END value, so a
-  CSS transition can never keep it in step. So at a turn the page itself walks the top colour from the old hero's to the
-  new one on the scenes' own curve (CSS ease-in-out, HERO_FADE_MS): every frame it writes --fz-top (the bar and strip
-  read it) and theme-color. Whatever Safari samples, it samples an in-between colour, in step with the hero.
+  🔴 ONLY theme-color follows a turn, ONCE, half-way through the scenes' cross-fade (owner, 2026-11-29: the painted
+  header/strip and a frame-by-frame colour walk made the header, the strip and the hero change "differently"). The header
+  and the strip are see-through over the hero (globals.css), so they change with it by construction; theme-color is the
+  one thing the page cannot draw, and a browser that samples it late sees the new hero's colour, never an in-between one.
 */
-
-/** CSS `ease-in-out` (cubic-bezier(.42, 0, .58, 1)) at progress x ∈ [0, 1]. */
-export function easeInOut(x: number): number {
-  if (x <= 0) return 0;
-  if (x >= 1) return 1;
-  // solve bezier x(t) = x for t (Newton), then y(t)
-  const bx = (t: number) => 3 * (1 - t) * (1 - t) * t * 0.42 + 3 * (1 - t) * t * t * 0.58 + t * t * t;
-  const dx = (t: number) => 3 * (1 - t) * (1 - t) * 0.42 + 6 * (1 - t) * t * (0.58 - 0.42) + 3 * t * t * (1 - 0.58);
-  let t = x;
-  for (let i = 0; i < 6; i++) {
-    const d = dx(t);
-    if (Math.abs(d) < 1e-6) break;
-    t -= (bx(t) - x) / d;
-    t = Math.min(1, Math.max(0, t));
-  }
-  return 3 * (1 - t) * t * t + t * t * t; // y control points 0 and 1
-}
-
-/** `#rrggbb` between a and b at t ∈ [0, 1]. */
-export function mixHex(a: string, b: string, t: number): string {
-  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const [x, y] = [p(a), p(b)];
-  return `#${x.map((v, i) => Math.round(v + (y[i]! - v) * t).toString(16).padStart(2, "0")).join("")}`;
-}
-
-/** Write one top colour everywhere the browser may take the strip's colour from. */
-export function setTopColour(root: { style: { setProperty(n: string, v: string): void } }, doc: Pick<Document, "querySelectorAll">, hex: string) {
-  root.style.setProperty("--fz-top", hex);
-  for (const m of doc.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) if (m.content !== hex) m.content = hex;
-}
-
-/** Walk the top colour from → to over `ms` on the scenes' curve. Returns a cancel. */
-export function tweenTopColour(root: { style: { setProperty(n: string, v: string): void } }, doc: Pick<Document, "querySelectorAll">, from: string, to: string, ms: number): () => void {
-  let raf = 0;
-  const start = performance.now();
-  const step = (now: number) => {
-    const p = Math.min(1, (now - start) / ms);
-    setTopColour(root, doc, mixHex(from, to, easeInOut(p)));
-    raf = p < 1 ? requestAnimationFrame(step) : 0;
-  };
-  raf = requestAnimationFrame(step);
-  return () => {
-    if (raf) cancelAnimationFrame(raf);
-  };
-}
+export const THEME_AT_MS = HERO_FADE_MS / 2;

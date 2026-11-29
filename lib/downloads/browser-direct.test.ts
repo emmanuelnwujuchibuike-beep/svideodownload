@@ -38,7 +38,7 @@ describe("browser-direct calls to the worker", () => {
     expect(fn).toContain("const clientIp = trustedClientIp(request.headers);");
     expect(fn).toContain("const userId = await userIdFromAccessToken(body.accessToken);");
     expect(fn).toContain("await redeemRewardItem({");
-    expect(fn).toContain("await enforceDailyCap(request, clientIp, idParam(body.t), idParam(body.b), data, userId);");
+    expect(fn).toContain("await enforceDailyCap(request, clientIp, idParam(body.t), idParam(body.b), data, userId, deviceParam(body.d));");
     // processDownload runs the per-IP limiter first
     expect(fn).toContain("return processDownload(data, clientIp, body.hevc === true, false, maxBytes, cors, { internal: false, downloadId: idParam(body.t), member: !!userId, rode });");
   });

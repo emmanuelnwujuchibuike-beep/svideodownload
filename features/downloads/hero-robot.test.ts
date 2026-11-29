@@ -71,9 +71,9 @@ describe("the wave and the robot take turns, and the next visit opens with the o
     const darkRoot = Object.assign(new Root(), { classList: { contains: (c: string) => c === "dark" } });
     new Function("localStorage", "document", HERO_BOOT_JS)({ getItem: () => "robot" }, { documentElement: darkRoot, querySelectorAll: () => metas });
     expect(metas[0]!.c).toBe("#1d1446");
-    // the same colours the robot's ground starts with, and the ones the turns paint (hero-rotation.ts heroTopColour)
-    expect(css).toMatch(/\.fz-fx__robo::after \{[^}]*background: linear-gradient\(180deg, #ece8ff 0,/);
-    expect(css).toMatch(/\.dark \.fz-fx__robo::after \{\s*background: linear-gradient\(180deg, #1d1446 0,/);
+    // the same colours the robot's ground starts with (hero-rotation.ts heroTopColour)
+    expect(css).toMatch(/\.fz-fx__robo \{[^}]*background: linear-gradient\(180deg, #ece8ff 0%/);
+    expect(css).toMatch(/\.dark \.fz-fx__robo \{\s*background: linear-gradient\(180deg, #1d1446 0%/);
     // storage that throws (private mode) never breaks the page
     expect(() => new Function("localStorage", "document", HERO_BOOT_JS)({ getItem: () => { throw new Error("denied"); } }, { documentElement: new Root() })).not.toThrow();
     expect(() => rememberNext({ setItem: () => { throw new Error("full"); } }, "robot")).not.toThrow();
@@ -208,21 +208,13 @@ describe("the robot never heats a phone and nothing runs when nobody is looking"
   });
 });
 
-describe("the top colour walks with the hero on the scenes' own curve (owner's recording, 2026-11-29)", () => {
-  it("CSS ease-in-out, and colours mixed between the two heroes' tops", async () => {
-    const { easeInOut, mixHex, heroTopColour } = await import("./hero-rotation");
-    expect(easeInOut(0)).toBe(0);
-    expect(easeInOut(1)).toBe(1);
-    expect(easeInOut(0.5)).toBeCloseTo(0.5, 3);
-    // slow at the ends, like the scenes' opacity fade
-    expect(easeInOut(0.1)).toBeLessThan(0.05);
-    expect(easeInOut(0.9)).toBeGreaterThan(0.95);
-    expect(mixHex("#140a38", "#ece8ff", 0)).toBe("#140a38");
-    expect(mixHex("#140a38", "#ece8ff", 1)).toBe("#ece8ff");
-    expect(mixHex("#000000", "#ffffff", 0.5)).toBe("#808080");
+describe("theme-color is each hero's own top colour", () => {
+  it("the wave's night, the robot's lilac (dark: its deep violet)", async () => {
+    const { heroTopColour } = await import("./hero-rotation");
     expect(heroTopColour("wave", false)).toBe("#140a38");
     expect(heroTopColour("robot", false)).toBe("#ece8ff");
-    // teeth: a straight line is not the scenes' curve
-    expect(Math.abs(easeInOut(0.2) - 0.2)).toBeGreaterThan(0.05);
+    expect(heroTopColour("robot", true)).toBe("#1d1446");
+    // teeth
+    expect(heroTopColour("robot", false)).not.toBe(heroTopColour("wave", false));
   });
 });

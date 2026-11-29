@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#150b3d">
+<title>Frenzsave — Sound Wave Hero</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{background:#fff}
+  body{font-family:"DM Sans","Inter",-apple-system,sans-serif;color:#0f0f16;-webkit-font-smoothing:antialiased;position:relative;overflow-x:hidden}
+  button{font-family:inherit;border:0;background:none;color:inherit}
+
+  /* =====================================================================
+     FUTURISTIC HERO BACKGROUND (one GPU shader, covers the whole hero)
+     Deep lilac sky with soft nebula and faint stars, a smooth thick
+     current wave flowing right -> left, glowing horizon and a 3D grid
+     floor. Text floats on top. Pauses off-screen.
+     ===================================================================== */
+  .fx{
+    position:absolute;inset:0 0 auto 0;height:560px;z-index:-1;pointer-events:none;overflow:hidden;
+    background:#150b3d;
+    -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 84%,transparent 100%);
+            mask-image:linear-gradient(180deg,#000 0%,#000 84%,transparent 100%);
+  }
+  .fx canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+  .top{position:relative}
+
+  /* ----- header ----- */
+  .header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:4px;padding:12px 14px 10px;color:#fff}
+  .hbtn{width:40px;height:40px;display:grid;place-items:center;position:relative}
+  .hbtn svg{width:23px;height:23px}
+  .logo{font-family:"Inter Display","Inter",sans-serif;font-weight:800;font-size:20px;letter-spacing:-.5px;margin:0 auto 0 4px;
+    background:linear-gradient(90deg,#d9d2ff,#b9c8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .badge{position:absolute;top:2px;left:20px;min-width:22px;height:17px;padding:0 5px;border-radius:9px;background:#ff3b30;color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;box-shadow:0 0 0 2px #150b3d}
+
+  /* ----- hero ----- */
+  .hero{position:relative;z-index:1;padding:26px 22px 192px}
+  h1{font-family:"Inter Display","Inter",sans-serif;font-size:clamp(34px,11.2vw,46px);line-height:1.02;letter-spacing:-.022em;font-weight:900;color:#fff}
+  h1 .v{background:linear-gradient(95deg,#c9b2ff,#9fbaff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{margin-top:16px;font-size:17px;line-height:1.55;letter-spacing:-.1px;color:rgba(232,226,255,.82);font-weight:500}
+  .lede b{color:#fff;font-weight:800}
+
+  /* ----- download card ----- */
+  .dl{position:relative;z-index:2;margin:-46px 16px 0;padding:12px;border-radius:30px;background:#fff;box-shadow:0 0 0 1px rgba(30,20,70,.06),0 28px 60px -20px rgba(20,8,70,.55)}
+  .field{display:flex;align-items:center;gap:11px;height:60px;padding:0 6px 0 16px;border-radius:21px;background:#f5f4f9}
+  .field svg{width:21px;height:21px;color:#6c3cf0}
+  .field span{flex:1;font-size:16px;color:#8f8f9f}
+  .paste{height:46px;padding:0 17px;border-radius:15px;background:#fff;font-size:15px;font-weight:700;color:#6c3cf0;box-shadow:0 1px 2px rgba(30,20,70,.06),0 4px 10px -4px rgba(30,20,70,.12)}
+  .go{margin-top:10px;width:100%;height:60px;border-radius:999px;background:linear-gradient(180deg,#22222d,#0c0c12);color:#fff;font-family:"Inter Display",sans-serif;font-size:18.5px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px}
+  .go svg{width:21px;height:21px}
+  .plats{padding:13px 8px 3px;font-size:14px;color:#6e6e7e}
+  .plats a{color:#4f5bf0;font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+
+<div class="fx" aria-hidden="true"><canvas id="wave"></canvas></div>
+
+
+<div class="top">
+  <header class="header">
+    <button class="hbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg></button>
+    <span class="logo">Frenzsave</span>
+    <button class="hbtn" style="color:#c9b6ff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"><path d="M3.5 10.2v3.6c0 .6.4 1.1 1 1.2l2.5.5L19 19.5c.6.2 1-.2 1-.8V5.3c0-.6-.4-1-1-.8L7 8.5l-2.5.5c-.6.1-1 .6-1 1.2z"/><path d="M7.5 15.6 8.6 20"/></svg></button>
+    <button class="hbtn" style="color:#aebfff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13.5" rx="3.5"/><path d="M15.5 11h5.5v4.5h-5.5a2.25 2.25 0 0 1 0-4.5z"/></svg></button>
+    <button class="hbtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.6 2.6 0 0 0 2.5-2h-5A2.6 2.6 0 0 0 12 22zm7.3-5.3-1.3-1.6V11a6 6 0 0 0-4.6-5.84V4.4a1.4 1.4 0 0 0-2.8 0v.76A6 6 0 0 0 6 11v4.1l-1.3 1.6A.8.8 0 0 0 5.3 18h13.4a.8.8 0 0 0 .6-1.3z"/></svg><span class="badge">9+</span></button>
+  </header>
+
+  <section class="hero">
+    <h1>Save. <span class="v">Discover.</span><br>Create and earn.</h1>
+    <p class="lede">Save from the platforms you already use, discover what people share, and create with AI — all in <b>one super app.</b></p>
+  </section>
+</div>
+
+<div class="dl">
+  <div class="field">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>
+    <span>Paste a video or image link</span><button class="paste">Paste</button>
+  </div>
+  <button class="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-5-5m5 5 5-5M5 20h14"/></svg>Download</button>
+  <div class="plats">TikTok, Instagram, X, Snapchat <a href="#">+7 more</a></div>
+</div>
+<div style="height:200px"></div>
+<script>
+/* ===== FUTURISTIC HERO BACKGROUND — raw WebGL, one draw call ===== */
+(function(){
+  var cv=document.getElementById('wave'), gl=cv.getContext('webgl',{antialias:false,alpha:false,powerPreference:'low-power'});
+  if(!gl) return;
+  var VS='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+  var FS=[
+  'precision highp float;uniform vec2 R;uniform float T;uniform float CY;uniform float HZ;uniform float S;',
+  'float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
+  /* each ribbon = its own top & bottom edge, so it can be wide at one end and taper to a thin tip */
+  'void edges(float x,float t,float id,out float tp,out float bt){',
+  ' float c,hw,sk;',
+  ' if(id<.5){',                                                                /* A: wide magenta sheet, left -> thin tip on the right */
+  '  c=CY+S*(.2*(.45-x)-.06+.09*sin(x*3.1+t*.33)+.035*sin(x*6.+t*.5));',
+  '  hw=S*(.46*pow(1.-smoothstep(0.,.86,x),1.35)+.004)*(.88+.12*sin(t*.37));',
+  '  sk=.28*sin(x*3.6-t*.42);',
+  ' }else if(id<1.5){',                                                         /* B: starts thin, opens up, heads the other way */
+  '  c=CY+S*(-.5+.82*x+.09*sin(x*2.6-t*.31+1.));',
+  '  hw=S*(.36*pow(smoothstep(.02,.72,x),1.6)*(1.-.55*smoothstep(.8,1.05,x))+.004)*(.9+.1*sin(t*.33+1.));',
+  '  sk=-.22*sin(x*2.9+t*.36);',
+  ' }else{',                                                                    /* C: slim blue-edged sheet curving up to the top-right */
+  '  float u=max(x-.3,0.);',
+  '  c=CY+S*(-.12+1.5*u*u+.05*sin(x*3.+t*.4));',
+  '  hw=S*(.1*smoothstep(.3,.75,x)+.003);',
+  '  sk=.0;',
+  ' }',
+  ' tp=c+hw*(1.+sk); bt=c-hw*(1.-sk);',
+  '}',
+  'vec3 ribbon(vec3 col,vec2 uv,float px,float t,float id){',
+  ' float tp,bt; edges(uv.x,t,id,tp,bt);',
+  ' float wd=max(tp-bt,.0001), mid=(tp+bt)*.5;',
+  ' vec3 cLo=id<.5?vec3(.52,.2,.92):(id<1.5?vec3(.36,.24,.9):vec3(.3,.45,1.));',
+  ' vec3 cHi=id<.5?vec3(.95,.5,1.):(id<1.5?vec3(.72,.45,1.):vec3(.6,.85,1.));',
+  ' float N=id<.5?44.:(id<1.5?30.:14.);',
+  /* thin bright tip where the sheet narrows to a line */
+  ' float thin=1.-smoothstep(1.5*px,10.*px,wd);',
+  ' col+=mix(cHi,vec3(1.),.4)*exp(-abs(uv.y-mid)/(1.4*px))*thin*.9;',
+  ' col+=cHi*exp(-abs(uv.y-mid)/(9.*px))*thin*.25;',
+  ' col+=mix(cLo,cHi,.5)*exp(-max(0.,max(uv.y-tp,bt-uv.y))/(26.*px))*.07*(1.-thin);', /* soft aura */
+  ' if(uv.y>bt-px&&uv.y<tp+px){',
+  '  float v=clamp((uv.y-bt)/wd,0.,1.);',
+  '  vec3 rc=mix(cLo,cHi,v);',
+  '  float sp=wd/(N-1.); float k=v*(N-1.);',
+  '  float dv=abs(fract(k+.5)-.5)*sp;',
+  '  float strand=1.-smoothstep(.3*px,1.05*px,dv);',
+  '  float dense=smoothstep(1.4*px,4.*px,sp);',
+  '  float flow=.5+.5*sin(uv.x*11.-t*2.+k*.22);',
+  '  float sheet=(id<1.5?.08:.05)+.2*pow(v,1.6)+.14*exp(-pow((v-.72)/.12,2.));',     /* silk sheen toward the upper edge */
+  '  col=mix(col,rc,sheet);',
+  '  col+=rc*strand*dense*(.18+.3*flow)*(.35+.65*v);',
+  '  col+=rc*(1.-dense)*.3;',
+  ' }',
+  /* glowing edge: pink-white on A, violet on B, electric blue on C */
+  ' vec3 ec=id<.5?vec3(1.,.75,1.):(id<1.5?vec3(.75,.6,1.):vec3(.55,.85,1.));',
+  ' float e=id<1.5?tp:bt;',
+  ' col+=ec*(exp(-abs(uv.y-e)/(1.2*px))*.75+exp(-abs(uv.y-e)/(7.*px))*.18)*(1.-thin)*smoothstep(0.,.25,uv.x);',
+  /* drifting sparkles near the ribbon */
+  ' vec2 g=vec2(uv.x*(R.x/R.y),uv.y)*64.+vec2(t*(.8+.4*id),0.); float hh=h2(floor(g)+id*17.);',
+  ' if(hh>.94&&uv.y<tp+S*.12&&uv.y>bt-S*.12){vec2 sf=fract(g)-.5; col+=vec3(1.,.9,1.)*smoothstep(.1,0.,length(sf))*(.3+.3*sin(t*3.+hh*60.));}',
+  ' return col;',
+  '}',
+  'void main(){',
+  ' vec2 uv=gl_FragCoord.xy/R; float px=1./R.y;',
+  /* sky */
+  ' vec3 col=mix(vec3(.25,.15,.6),vec3(.08,.04,.22),smoothstep(HZ,1.,uv.y));',
+  ' col+=vec3(.45,.3,.95)*.28*exp(-pow(length((uv-vec2(.9,.92))*vec2(1.,1.3)),2.)*5.);',   /* nebula top-right */
+  ' col+=vec3(.35,.45,1.)*.18*exp(-pow(length((uv-vec2(.05,.7))*vec2(1.,1.4)),2.)*6.);',    /* nebula left */
+  ' col+=vec3(.6,.45,1.)*exp(-abs(uv.y-HZ)*38.)*.6+vec3(.5,.35,1.)*exp(-abs(uv.y-HZ)*9.)*.22;', /* horizon glow */
+  ' vec2 g=uv*vec2(R.x/R.y,1.)*52.; float st=h2(floor(g)); vec2 sf=fract(g)-.5;',
+  ' if(uv.y>HZ+.03&&st>.972){col+=vec3(.85,.82,1.)*smoothstep(.12,0.,length(sf))*(.22+.22*sin(T*1.4+st*50.));}',
+  /* grid floor */
+  ' if(uv.y<HZ){',
+  '  float dy=HZ-uv.y; float z=.075/max(dy,.0008);',
+  '  float gx=(uv.x-.5)*z*4.2, gz=z*1.15+T*.3;',
+  '  float dx=.5-abs(fract(gx)-.5), dz=.5-abs(fract(gz)-.5);',
+  '  float wx=min(.5,.018*z+.022), wz=min(.5,.0025*z*z+.028);',
+  '  float lx=1.-smoothstep(0.,wx,dx), lz=1.-smoothstep(0.,wz,dz);',
+  '  float fade=smoothstep(0.,.08,dy)*(1.-smoothstep(4.,14.,z)*.85);',
+  '  col=mix(col,vec3(.12,.06,.32),smoothstep(0.,.07,dy)*.5);',
+  '  col+=vec3(.6,.5,1.)*max(lx*.85,lz)*fade*.6;',
+  ' }',
+  /* silk ribbon waves (made of many fine strands), drawn over the unchanged background */
+  ' col=ribbon(col,uv,px,T,1.);',
+  ' col=ribbon(col,uv,px,T,0.);',
+  ' col=ribbon(col,uv,px,T,2.);',
+  ' gl_FragColor=vec4(col,1.);',
+  '}'].join('\n');
+  function sh(t,src){var o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);return o;}
+  var pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);
+  var b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  var loc=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  var uR=gl.getUniformLocation(pr,'R'),uT=gl.getUniformLocation(pr,'T'),uCY=gl.getUniformLocation(pr,'CY'),uHZ=gl.getUniformLocation(pr,'HZ'),uS=gl.getUniformLocation(pr,'S');
+  var CY=.35,HZ=.22,SC=.27;
+  function place(){var f=cv.getBoundingClientRect(),l=document.querySelector('.lede').getBoundingClientRect();var H=f.height;CY=1.-(l.bottom+94-f.top)/H;HZ=1.-(l.bottom+108-f.top)/H;SC=150/H;}
+  function size(){var d=Math.min(window.devicePixelRatio||1,2);cv.width=Math.round(cv.clientWidth*d);cv.height=Math.round(cv.clientHeight*d);gl.viewport(0,0,cv.width,cv.height);}
+    function draw(t){gl.uniform2f(uR,cv.width,cv.height);gl.uniform1f(uT,t);gl.uniform1f(uCY,CY);gl.uniform1f(uHZ,HZ);gl.uniform1f(uS,SC);gl.drawArrays(gl.TRIANGLES,0,3);}
+  size();place();addEventListener('resize',function(){size();place();draw(last/1000)});
+  window.__waveFrame=draw;
+  var vis=true,run=false,t0=performance.now(),last=0;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){draw(2.0);return;}
+  function loop(now){if(!vis||document.hidden){run=false;return;}last=now-t0;draw(last/1000);requestAnimationFrame(loop);}
+  function start(){if(!run&&vis&&!window.__waveManual){run=true;requestAnimationFrame(loop);}}
+  new IntersectionObserver(function(e){vis=e[0].isIntersecting;start();}).observe(cv);
+  document.addEventListener('visibilitychange',start);start();
+})();
+</script>
+
+
+</body>
+</html>

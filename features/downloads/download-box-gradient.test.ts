@@ -60,13 +60,14 @@ describe("the download box is plain white", () => {
   it("the browser's status-bar strip carries the wash's first colour on both pages (owner: reach the safe area)", () => {
     for (const f of ["app/(marketing)/page.tsx", "app/(app)/downloads/page.tsx"]) {
       const src = read(f);
-      // the 3D brick hero's ground in each theme (2026-11-28, design/frenzsave-hero-bricks-3d.html)
-      expect(src, f).toContain('{ media: "(prefers-color-scheme: light)", color: "#ece9ff" },');
-      expect(src, f).toContain('{ media: "(prefers-color-scheme: dark)", color: "#1b1240" },');
+      // the wave hero's night sky in both themes (2026-11-29, design/frenzsave-hero-wave.html); the robot's turn repaints it
+      expect(src, f).toContain('{ media: "(prefers-color-scheme: light)", color: "#140a38" },');
+      expect(src, f).toContain('{ media: "(prefers-color-scheme: dark)", color: "#140a38" },');
       expect(src, f).toContain("export const viewport: Viewport = {");
     }
-    // the brick hero's ground IS that theme colour — the two cannot drift apart unnoticed
-    expect(read("app/globals.css")).toMatch(/\.dark \.fz-fx \{\s*background: linear-gradient\(135deg, #1b1240,/);
+    // the wave's ground IS that theme colour — the two cannot drift apart unnoticed
+    expect(read("app/globals.css")).toMatch(/\.fz-fx \{[^}]*background: linear-gradient\(180deg, #140a38 0%/);
+    expect(read("features/downloads/hero-rotation.ts")).toContain('return k === "wave" ? "#140a38"');
   });
 
   it("the Frenz AI and Wallpapers cards are just light (owner: reduce the colour)", () => {

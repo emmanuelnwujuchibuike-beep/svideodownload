@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { HERO_BOOT_JS } from "@/features/downloads/hero-rotation";
 import { Bricolage_Grotesque, Hanken_Grotesk, Inter, Outfit, Sora } from "next/font/google";
 import type { ReactNode } from "react";
 
@@ -457,6 +458,10 @@ export default function RootLayout({
             where the empty body flashes the default light background for
             dark users (see boot-splash.tsx's THEME_JS comment). */}
         <ThemeBootScript />
+        {/* Which 3D hero this visit opens with (owner, 2026-11-28: the brick wall and the robot take turns, and a visitor
+            who saw one opens with the other next time) — read before the first paint, so the words and the ground are
+            already the right ones and nothing moves when the scene arrives. features/downloads/hero-rotation.ts */}
+        <script dangerouslySetInnerHTML={{ __html: HERO_BOOT_JS }} />
         {/* Language + text DIRECTION, same reasoning as the theme above: the
             landing is statically prerendered so the server cannot know the
             locale, and Arabic rendered inside an LTR document is worse than

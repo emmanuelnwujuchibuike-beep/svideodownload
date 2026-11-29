@@ -64,8 +64,9 @@ export const dynamic = "force-static";
  */
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#1b1240" },
-    { media: "(prefers-color-scheme: light)", color: "#ece9ff" },
+    // the wave hero's night sky (2026-11-29) — the robot's turn repaints it (features/downloads/hero-rotation.ts)
+    { media: "(prefers-color-scheme: dark)", color: "#140a38" },
+    { media: "(prefers-color-scheme: light)", color: "#140a38" },
   ],
 };
 

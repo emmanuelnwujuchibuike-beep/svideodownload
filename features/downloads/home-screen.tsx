@@ -35,13 +35,26 @@ const UsageDashboard = dynamic(() => import("@/features/downloads/usage-dashboar
 export function HomeHero() {
   return (
     // fz-hero-*: over the brick hero these turn white / lilac (globals.css, owner 2026-11-28); elsewhere they are unchanged
-    <section className="px-1 pt-1">
-      <h1 className="fz-hero-h1 font-display text-[clamp(1.85rem,9vw,2.75rem)] font-extrabold leading-[1.02] tracking-[-0.035em] text-frenz-ink">
-        <span className="block">
-          Save. <span className="fz-hero-accent text-frenz-violet">Discover.</span>
-        </span>
-        <span className="block">Create and earn.</span>
-      </h1>
+    // fz-hero-words: the brick's words and the robot's share ONE box (globals.css), so the 10 s turns of the 3D hero
+    // (hero-fx.tsx, owner 2026-11-28) never move the lede or the paste box — only an opacity changes
+    <section className="relative px-1 pt-1">
+      <div className="fz-hero-words">
+        <h1 className="fz-hero-h1 fz-hero-b font-display text-[clamp(1.85rem,9vw,2.75rem)] font-extrabold leading-[1.02] tracking-[-0.035em] text-frenz-ink">
+          <span className="block">
+            Save. <span className="fz-hero-accent text-frenz-violet">Discover.</span>
+          </span>
+          <span className="block">Create and earn.</span>
+        </h1>
+        {/* the robot's turn: "Save. / Discover." stacked beside the robot, then "Create and earn." — no taller than the
+            brick's two lines (owner: "shouldn't exceed the hero length of the brick"); the same words, read once */}
+        <p aria-hidden="true" className="fz-hero-h1 fz-hero-r font-display font-extrabold text-frenz-ink">
+          <span className="block">Save.</span>
+          <span className="fz-hero-accent block text-frenz-violet">Discover.</span>
+          <span className="block">Create and earn.</span>
+        </p>
+      </div>
+      {/* the 3D robot's box, right of "Save. / Discover." (filled by hero-robot.ts after the page opens) */}
+      <div className="fz-robot" aria-hidden="true" />
       <p className="fz-hero-lede mt-3 max-w-md text-pretty text-[15px] leading-relaxed text-frenz-muted">
         Save from the platforms you already use, discover what people share, and create with AI — all in{" "}
         <span className="fz-hero-strong font-semibold text-frenz-ink">one super app.</span>

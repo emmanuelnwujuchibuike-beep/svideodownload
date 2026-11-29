@@ -104,8 +104,9 @@ describe("small fixes", () => {
     // the hero comes first, before the paste card
     expect(core.indexOf("<HomeHero />")).toBeGreaterThan(-1);
     expect(core.indexOf("<HomeHero />")).toBeLessThan(core.indexOf("<DownloadBox"));
-    // (2026-11-28: the h1 also carries fz-hero-h1, which turns it white over the brick hero)
-    expect(hero).toMatch(/<h1 className="(?:fz-hero-h1 )?font-display[^"]*">[\s\S]*?Save\. <span[^>]*>Discover\.<\/span>[\s\S]*?Create and earn\./);
+    // (2026-11-28: the h1 also carries fz-hero-h1 / fz-hero-b, the hero's colours; the robot's turn shows an
+    // aria-hidden copy of the same words beside it, features/downloads/hero-fx.tsx)
+    expect(hero).toMatch(/<h1 className="(?:fz-hero-h1 )?(?:fz-hero-b )?font-display[^"]*">[\s\S]*?Save\. <span[^>]*>Discover\.<\/span>[\s\S]*?Create and earn\./);
     expect(hero).toContain("one super app.");
   });
 });

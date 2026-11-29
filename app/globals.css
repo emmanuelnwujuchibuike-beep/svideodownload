@@ -4063,30 +4063,29 @@ html[data-cover-scrolled] .fz-cover-bar {
 .dark .frenz-wordmark-edge {
   -webkit-text-stroke: 0;
 }
-/* ── THE 3D BRICK HERO (owner, 2026-11-28, design/frenzsave-hero-bricks-3d.html: "I want everything exactly, on dark
-   mode it should be dark but same design and animation … never over heat on small device or cause load or slow the
-   page speed"). features/downloads/hero-fx.tsx + hero-3d.ts. Behind the header and hero of the landing and /downloads:
-   a wall of real 3D lilac → blue bricks with a water-drop ripple; deep purple in the dark theme.
+/* ── THE HERO: THE SOUND WAVE AND THE ROBOT, 10 s TURNS (owner, 2026-11-29, design/frenzsave-hero-wave.html — the
+   wave replaced the 2026-11-28 brick wall — and design/frenzsave-hero-robot.html). features/downloads/hero-fx.tsx,
+   hero-wave.ts, hero-robot.ts, hero-rotation.ts. Behind the header and hero of the landing and /downloads.
+   No <html data-hero> = the wave's turn (a deep lilac night, white words); data-hero="robot" = the robot's (below).
    🔴 LIGHT BY CONSTRUCTION — keep it that way:
-   · first paint is THIS: a still gradient ground and the haze, drawn once — no script, nothing animates in CSS;
-   · the 3D wall is a <canvas> the component adds after the page has opened (load + idle) and fades in (opacity only);
-     its motion runs on the GPU at 30 fps on phones and stops off screen (hero-3d.ts). No filter, blend or will-change.
+   · first paint is THIS: a still gradient ground in the wave's own sky colours — no script, nothing animates in CSS;
+   · the scene is a <canvas> the component adds after the page has opened (load + idle) and fades in (opacity only)
+     over a ground of its own colour, so it arrives "without much notice"; 30 fps and a capped resolution on phones,
+     drawn only on its turn and on screen (hero-wave.ts). No filter, blend or will-change.
    · `contain: strict`; it never takes a pointer. */
 .fz-fx {
   position: absolute;
   inset: 0 0 auto 0;
-  height: 420px;
+  height: 500px;
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
   contain: strict;
-  background: linear-gradient(135deg, #e7e1fb, #e1e8fb);
-  /* the wall until mid-card, then it dissolves into the white page (the design's mask) */
-  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 80%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0, #000 80%, transparent 100%);
-}
-.dark .fz-fx {
-  background: linear-gradient(135deg, #1b1240, #131a42);
+  /* the wave's sky before its shader is drawn: deep at the top, the horizon's violet glow above the paste box */
+  background: linear-gradient(180deg, #140a38 0%, #1d1150 38%, #2f1d80 58%, #3b2595 63%, #22134f 72%, #170c3d 100%);
+  /* the design's mask: the night until the paste box, then it dissolves into the page */
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 84%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0, #000 84%, transparent 100%);
 }
 .fz-fx > canvas {
   position: absolute;
@@ -4095,27 +4094,13 @@ html[data-cover-scrolled] .fz-cover-bar {
   height: 100%;
   display: block;
   opacity: 0;
-  transition: opacity 0.8s ease;
+  transition: opacity 1.2s ease;
 }
 .fz-fx.is-on > canvas {
   opacity: 1;
 }
-/* the soft haze behind the words, so the headline reads over the bricks (the design's .veil) */
-.fz-fx__veil {
-  position: absolute;
-  inset: 0;
-  display: block;
-  background:
-    radial-gradient(95% 34% at 34% 46%, rgb(248 246 255 / 0.82), rgb(248 246 255 / 0.5) 45%, rgb(248 246 255 / 0) 78%),
-    linear-gradient(180deg, rgb(248 246 255 / 0.75) 0, rgb(248 246 255 / 0.55) 11%, rgb(248 246 255 / 0) 20%);
-}
-.dark .fz-fx__veil {
-  background:
-    radial-gradient(95% 34% at 34% 46%, rgb(14 8 34 / 0.78), rgb(14 8 34 / 0.46) 45%, rgb(14 8 34 / 0) 78%),
-    linear-gradient(180deg, rgb(14 8 34 / 0.72) 0, rgb(14 8 34 / 0.5) 11%, rgb(14 8 34 / 0) 20%);
-}
-/* where the brick hero is drawn it IS the top of the page: the plain cover wash steps aside, and the bars are
-   see-through at the top so the header sits on the bricks */
+/* where the hero is drawn it IS the top of the page: the plain cover wash steps aside, and the bars are see-through
+   at the top so the header sits on the scene */
 .fz-cover-top:has(> .fz-fx),
 html:not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar {
   background-image: none;
@@ -4123,81 +4108,105 @@ html:not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar {
 html:not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar {
   background-color: transparent;
 }
-/* scrolled a little but still over the hero (owner, 2026-11-28: plain only "when they scrolled passed the hero
-   section"): the bar takes the hero's own top colour, solid, so the headline sliding under it never shows through the
-   icons; past the hero it is the plain bar again (data-cover-scrolled) */
+/* scrolled a little but still over the hero: the bar takes the hero's own top colour, solid, so the headline sliding
+   under it never shows through the icons; past the hero it is the plain bar again (data-cover-scrolled) */
 html[data-cover-moving]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {
+  background-color: #150b3d;
+}
+html[data-hero="robot"][data-cover-moving]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {
   background-color: #efebfd;
 }
-html.dark[data-cover-moving]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {
+html.dark[data-hero="robot"][data-cover-moving]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {
   background-color: #170f36;
 }
-/* the design's header over the hero: black icons (light), white (dark) */
+/* the header over the hero follows the hero on screen, easing across a turn: the wave's white icons and pale
+   wordmark (both themes), the robot's black icons and blue → violet wordmark (light) or white (dark) */
 html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]),
 html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) :is(.text-frenz-ink, .text-foreground) {
+  color: #fff;
+  transition: color 0.9s ease;
+}
+html[data-hero="robot"]:not(.dark):not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]),
+html[data-hero="robot"]:not(.dark):not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) :is(.text-frenz-ink, .text-foreground) {
   color: #0f0f16;
 }
-html.dark:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]),
-html.dark:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) :is(.text-frenz-ink, .text-foreground) {
-  color: #fff;
-}
-/* the Frenzsave wordmark: the design's blue → violet (light), its light lilac (dark) */
 html:not([data-cover-scrolled]) body:has(.fz-fx) .frenz-wordmark-edge {
   -webkit-text-stroke: 0;
+  background-image: linear-gradient(90deg, #d9d2ff, #b9c8ff);
+}
+html[data-hero="robot"]:not(.dark):not([data-cover-scrolled]) body:has(.fz-fx) .frenz-wordmark-edge {
   background-image: linear-gradient(90deg, #4f5bf0, #7c3aed);
 }
-html.dark:not([data-cover-scrolled]) body:has(.fz-fx) .frenz-wordmark-edge {
+html.dark[data-hero="robot"]:not([data-cover-scrolled]) body:has(.fz-fx) .frenz-wordmark-edge {
   background-image: linear-gradient(90deg, #c7d2ff, #d8b4fe);
 }
-/* the design's header tints over the hero: the megaphone violet, the wallet blue (lighter in the dark theme) */
+/* the header's tints: the megaphone violet, the wallet blue — the wave's pale ones, the robot's own */
 html:not([data-cover-scrolled]) body:has(.fz-fx) a[aria-label="My ads"] svg.text-frenz-ink {
-  color: #7c3aed;
+  color: #c9b6ff;
 }
 html:not([data-cover-scrolled]) body:has(.fz-fx) a[aria-label="Frenz Coin wallet"] svg.text-frenz-ink {
+  color: #aebfff;
+}
+html[data-hero="robot"]:not(.dark):not([data-cover-scrolled]) body:has(.fz-fx) a[aria-label="My ads"] svg.text-frenz-ink {
+  color: #7c3aed;
+}
+html[data-hero="robot"]:not(.dark):not([data-cover-scrolled]) body:has(.fz-fx) a[aria-label="Frenz Coin wallet"] svg.text-frenz-ink {
   color: #4f5bf0;
 }
-html.dark:not([data-cover-scrolled]) body:has(.fz-fx) a[aria-label="My ads"] svg.text-frenz-ink {
+html.dark[data-hero="robot"]:not([data-cover-scrolled]) body:has(.fz-fx) a[aria-label="My ads"] svg.text-frenz-ink {
   color: #c4b5fd;
 }
-html.dark:not([data-cover-scrolled]) body:has(.fz-fx) a[aria-label="Frenz Coin wallet"] svg.text-frenz-ink {
+html.dark[data-hero="robot"]:not([data-cover-scrolled]) body:has(.fz-fx) a[aria-label="Frenz Coin wallet"] svg.text-frenz-ink {
   color: #a5b4fc;
 }
 .fz-cover-page:has(> .fz-fx)::before {
   content: none;
 }
-/* the hero's words over the bricks — the design's: near-black headline, violet → blue accent, a firm dark lede */
+/* the wave's words (the design's): white headline, lilac → blue accent, a soft light lede */
 :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-h1 {
-  color: #0b0b12;
+  color: #fff;
   font-weight: 900;
 }
 :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-accent {
-  background-image: linear-gradient(95deg, #5a22e6, #3550f5);
+  background-image: linear-gradient(95deg, #c9b2ff, #9fbaff);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-lede {
-  color: #1d1d30;
+  color: rgb(232 226 255 / 0.82);
+  /* one weight for both heroes (the wave's design says 500, the robot's 600): a weight that changed on a turn would
+     re-wrap the lede and move the paste box */
   font-weight: 600;
+  /* the ribbons flow just under the lede here (the paste box stays put), so the words keep a soft dark edge */
+  text-shadow: 0 1px 10px rgb(20 8 60 / 0.7), 0 0 2px rgb(20 8 60 / 0.5);
+  transition: color 0.9s ease, text-shadow 0.9s ease;
 }
 :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-lede .fz-hero-strong {
-  color: #0b0b12;
+  color: #fff;
   font-weight: 800;
+  transition: color 0.9s ease;
 }
-/* the same design in the dark theme: white headline, lilac → blue accent, a soft light lede */
-.dark :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-h1 {
+/* the robot's words (its design): near-black headline, violet → blue accent, a firm dark lede; white in the dark theme */
+:is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-r {
+  color: #0b0b12;
+}
+:is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-r .fz-hero-accent {
+  background-image: linear-gradient(95deg, #5a22e6, #3550f5);
+}
+html[data-hero="robot"]:not(.dark) :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-lede {
+  color: #1d1d30;
+  text-shadow: none;
+}
+html[data-hero="robot"]:not(.dark) :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-lede .fz-hero-strong {
+  color: #0b0b12;
+}
+.dark :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-r {
   color: #fff;
   text-shadow: 0 2px 20px rgb(10 4 30 / 0.5);
 }
-.dark :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-accent {
+.dark :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-r .fz-hero-accent {
   background-image: linear-gradient(95deg, #c8a8ff, #8ab4ff);
-}
-.dark :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-lede {
-  color: rgb(235 230 255 / 0.8);
-  text-shadow: 0 1px 12px rgb(10 4 30 / 0.6);
-}
-.dark :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-lede .fz-hero-strong {
-  color: #fff;
 }
 /* the design's sizes on a phone (h1 clamp(34px, 11.2vw, 46px) / 1.02 / -0.022em, lede 17 px / 1.55) and its 34 px
    between the words and the floating paste box; larger screens keep their own scale */
@@ -4217,6 +4226,125 @@ html.dark:not([data-cover-scrolled]) body:has(.fz-fx) a[aria-label="Frenz Coin w
 }
 :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) #download {
   margin-top: 34px;
+}
+
+/* ── THE ROBOT'S TURN (owner, 2026-11-28, design/frenzsave-hero-robot.html: it takes 10 s turns with the wave —
+   features/downloads/hero-fx.tsx, hero-rotation.ts, hero-robot.ts). <html data-hero="robot"> (set in <head> before the
+   first paint on a robot visit, then at every turn) switches the words, the ground and the scene.
+   🔴 NOTHING MOVES ON A TURN: the wave's words and the robot's sit in ONE grid cell (the taller sets the height), and the
+   paste box stays put (owner, 2026-11-29: "keep box fixed"), so a turn is only opacity and colour — no layout shift.
+   🔴 The robot's words are no taller than the wave's two lines (owner: "the hero text length of the robot hero
+   shouldn't exceed the hero length of the brick"): 0.72 × the size on a 0.944 line, three lines = two. */
+.fz-hero-r,
+.fz-robot {
+  display: none;
+}
+:is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-words {
+  display: grid;
+  position: relative;
+  z-index: 1;
+}
+:is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-words > * {
+  grid-area: 1 / 1;
+  align-self: start;
+  transition: opacity 0.9s ease;
+}
+:is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-r,
+:is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-robot {
+  display: block;
+  font-size: calc(clamp(1.85rem, 9vw, 2.75rem) * 0.72);
+}
+:is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-r {
+  opacity: 0;
+  line-height: 0.944;
+  letter-spacing: -0.022em;
+}
+@media (max-width: 639px) {
+  :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-r,
+  :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-robot {
+    font-size: calc(clamp(34px, 11.2vw, 46px) * 0.72);
+  }
+}
+html[data-hero="robot"] :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-b {
+  opacity: 0;
+}
+html[data-hero="robot"] :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-r {
+  opacity: 1;
+}
+/* the robot's box: right of "Save. / Discover.", from just under the header to just above the lede (sized in the
+   robot words' em, so it keeps its place at every width) */
+:is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-robot {
+  position: absolute;
+  right: 0;
+  top: -0.85em;
+  width: min(46%, 6.4em);
+  height: 4.2em;
+  pointer-events: none;
+  z-index: 0;
+}
+.fz-robot > canvas {
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+html[data-hero="robot"] .fz-robot.is-on > canvas {
+  opacity: 1;
+}
+/* the wave rests under the robot's ground */
+html[data-hero="robot"] .fz-fx > canvas {
+  opacity: 0;
+}
+/* the robot's ground: the design's lilac sky fading into the page and its three soft lights (the aurora — radial
+   gradients, never a blur filter). 🔴 STILL, not drifting: measured 2026-11-28, the drift ran on the main thread
+   (~450 ms of every 4 s, 60 style recalculations a second — the masked, contained ground keeps it off the compositor),
+   which is exactly what warms a phone. The robot itself is the motion. */
+.fz-fx__robo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+  background: linear-gradient(180deg, #ece8ff 0%, #f2efff 45%, #faf9ff 75%, #fff 100%);
+}
+.dark .fz-fx__robo {
+  background: linear-gradient(180deg, #1d1446 0%, #1a1240 45%, #160f38 75%, #120c2e 100%);
+}
+html[data-hero="robot"] .fz-fx__robo {
+  opacity: 1;
+}
+.fz-fx__robo > b {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+}
+.fz-fx__robo > b:nth-child(1) {
+  width: 392px;
+  height: 332px;
+  left: -136px;
+  top: -106px;
+  background: radial-gradient(closest-side, rgb(210 196 255 / 0.9), rgb(210 196 255 / 0.45) 55%, rgb(210 196 255 / 0));
+}
+.fz-fx__robo > b:nth-child(2) {
+  width: 392px;
+  height: 342px;
+  right: -146px;
+  top: -36px;
+  background: radial-gradient(closest-side, rgb(195 201 255 / 0.85), rgb(195 201 255 / 0.42) 55%, rgb(195 201 255 / 0));
+}
+.fz-fx__robo > b:nth-child(3) {
+  width: 312px;
+  height: 272px;
+  left: calc(30% - 46px);
+  top: 104px;
+  background: radial-gradient(closest-side, rgb(217 204 255 / 0.55), rgb(217 204 255 / 0.27) 55%, rgb(217 204 255 / 0));
+}
+.dark .fz-fx__robo > b:nth-child(1) {
+  background: radial-gradient(closest-side, rgb(86 60 190 / 0.55), rgb(86 60 190 / 0));
+}
+.dark .fz-fx__robo > b:nth-child(2) {
+  background: radial-gradient(closest-side, rgb(60 70 190 / 0.5), rgb(60 70 190 / 0));
+}
+.dark .fz-fx__robo > b:nth-child(3) {
+  background: radial-gradient(closest-side, rgb(110 80 210 / 0.35), rgb(110 80 210 / 0));
 }
 /* on /downloads the page box starts below the shell's bar — the hero reaches up to the top of the document, exactly as
    the wash's ::before did; on a desktop it stays over the content column */

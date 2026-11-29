@@ -1,0 +1,57 @@
+/**
+ * The two heroes take turns — the sound wave and the robot. Owner, 2026-11-28 (then with the brick wall, which the wave
+ * replaced on 2026-11-29 — still 10 s turns, a cross-fade "smoothly without much notice"): "the brick should play for
+ * 10s and then the robot hero for 10s. users who entered before and saw the brick, next they enter it should be the
+ * robot … it should save to the device before they go out even if is the brick thats animating before they leave, the
+ * next entrance should already know it should show the robot".
+ *
+ *   · `frenz:hero-next` (localStorage) is the hero the NEXT entry opens with. It is written the moment a hero is shown —
+ *     on arrival and at every turn — so leaving at any moment, even mid-animation, already decided the next one.
+ *   · HERO_BOOT_JS runs in <head> before the first paint (app/layout.tsx) and marks <html data-hero="robot">, so the
+ *     first paint already has the robot's words and ground — nothing moves when the scene arrives. No attribute = the
+ *     wave (a value saved by the brick-wall version, "brick", opens with the wave too).
+ *
+ * Pure and tiny: the layout imports the boot string, hero-fx.tsx the rest.
+ */
+
+export type HeroKind = "wave" | "robot";
+export const HERO_KEY = "frenz:hero-next";
+/** Each hero's turn. */
+export const HERO_TURN_MS = 10_000;
+/** The next hero's scene is prepared this long before its turn, so the swap never waits on a download or a compile. */
+export const HERO_PREPARE_MS = 3_000;
+
+export const otherHero = (k: HeroKind): HeroKind => (k === "wave" ? "robot" : "wave");
+
+/** Read in <head>, before anything paints: the robot entry marks <html data-hero="robot">. Never throws. */
+export const HERO_BOOT_JS = `try{if(localStorage.getItem("${HERO_KEY}")==="robot")document.documentElement.setAttribute("data-hero","robot")}catch(e){}`;
+
+/** The hero this entry opened with (what the boot script decided). */
+export function heroOnScreen(root: { getAttribute(n: string): string | null }): HeroKind {
+  return root.getAttribute("data-hero") === "robot" ? "robot" : "wave";
+}
+
+/** Show `k` now: the attribute the words and grounds follow, and the next entry's hero saved at once. */
+export function showHero(root: { setAttribute(n: string, v: string): void; removeAttribute(n: string): void }, storage: Pick<Storage, "setItem"> | null, k: HeroKind) {
+  if (k === "robot") root.setAttribute("data-hero", "robot");
+  else root.removeAttribute("data-hero");
+  rememberNext(storage, otherHero(k));
+}
+
+/** The top colour of each hero — the browser's status-bar strip (theme-color) takes it, so the hero reaches the safe area. */
+export function heroTopColour(k: HeroKind, dark: boolean): string {
+  return k === "wave" ? "#140a38" : dark ? "#1d1446" : "#ece8ff";
+}
+
+/** Repaint the page's theme-color for the hero on screen (the landing and /downloads declare the wave's). */
+export function paintThemeColour(doc: Pick<Document, "querySelectorAll">, k: HeroKind, dark: boolean) {
+  for (const m of doc.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) m.content = heroTopColour(k, dark);
+}
+
+export function rememberNext(storage: Pick<Storage, "setItem"> | null, next: HeroKind) {
+  try {
+    storage?.setItem(HERO_KEY, next);
+  } catch {
+    /* private mode / storage full: this entry still rotates, the next simply starts with the wave */
+  }
+}

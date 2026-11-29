@@ -446,7 +446,9 @@ function HeroSlide({
           href={href}
           prefetch={false}
           data-ai-members=""
-          className="mt-1 inline-flex h-11 items-center gap-1.5 self-start rounded-full bg-white px-[18px] text-[15px] font-bold text-frenz-ink no-underline transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+          // a white pill in BOTH themes, so its words are fixed dark ink — the theme's ink turns white in dark mode and the
+          // label vanished (owner, 2026-11-29, a dark-mode screenshot)
+          className="mt-1 inline-flex h-11 items-center gap-1.5 self-start rounded-full bg-white px-[18px] text-[15px] font-bold text-[#12111A] no-underline transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
         >
           Try it <ArrowRight className="h-4 w-4" aria-hidden />
         </Link>

@@ -43,6 +43,9 @@ function ToolCard({ href, track, icon, title, description, wall = false }: { hre
       prefetch={false}
       warmOnIdle
       spinner={false}
+      // the loading stripe from the tap until Frenz AI / Wallpapers takes over (owner, 2026-11-29: "sometimes the Frenz
+      // AI button doesn't tap on pwa") — on a slow start the tap had no visible answer, so it read as ignored
+      stripe
       data-track={track}
       className={cn(
         "fz-soft flex min-w-0 flex-1 flex-col rounded-[28px] p-4 text-left no-underline transition-transform duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet min-[380px]:p-[18px]",

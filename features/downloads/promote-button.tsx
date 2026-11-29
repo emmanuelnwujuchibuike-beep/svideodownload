@@ -1,6 +1,8 @@
 import { Megaphone } from "lucide-react";
 
+import { DiscountBadge } from "@/features/downloads/discount-badge";
 import { TapOnceLink } from "@/features/ui/tap-once-link";
+import type { AdDiscount } from "@/lib/ads-platform/public-summary";
 import { cn } from "@/lib/utils";
 
 /**
@@ -15,7 +17,7 @@ import { cn } from "@/lib/utils";
  * "Advertise on Frenz" (owner: "on the ad button only write advertise on Frenz"); the longer line is its tooltip.
  *
  * The discount tag (owner: "put a 50% off discount on it … so they know there's a discount") shows ONLY a real, live
- * promotion's percentage (lib/ads-platform/public-summary.ts getAdDiscountPercent — Admin → Ads promotions); with none
+ * promotion's percentage (lib/ads-platform/public-summary.ts getAdDiscount — Admin → Ads → Self-serve rules → Promotions); with none
  * live there is no tag. A number nobody can buy at is never shown.
  *
  * History: 2026-10-09 fixed homes in the headers; 2026-10-15 "My ads" on a glass pill; 2026-10-25 the megaphone alone in
@@ -28,8 +30,8 @@ import { cn } from "@/lib/utils";
 /** The pill's tooltip only — its visible words are just "Advertise on Frenz" (owner, 2026-11-29). */
 export const ADVERTISE_LINE = "Show your business and brand to all Frenzsave audience during Downloads";
 
-export function PromoteButton({ className, discount = null }: { className?: string; discount?: number | null }) {
-  const pct = discount && discount > 0 ? Math.min(90, Math.round(discount)) : null;
+export function PromoteButton({ className, discount = null }: { className?: string; discount?: AdDiscount | null }) {
+  const pct = discount && discount.percent > 0 ? Math.min(90, Math.round(discount.percent)) : null;
   return (
     <TapOnceLink
       href="/advertise/campaigns"
@@ -49,7 +51,7 @@ export function PromoteButton({ className, discount = null }: { className?: stri
       Advertise on Frenz
       {/* the live discount: a bright badge on the pill's corner — the first thing seen, and the pill keeps its size so the row
           stays one line on a phone */}
-      {pct ? <span className="pointer-events-none absolute -right-1.5 -top-2.5 rounded-full bg-[#ffd84d] px-1.5 py-0.5 text-[10px] font-extrabold leading-none tracking-wide text-[#1c1300] shadow-[0_2px_6px_rgba(0,0,0,0.18)] ring-2 ring-white dark:ring-neutral-900">{pct}% OFF</span> : null}
+      {pct ? <DiscountBadge percent={pct} endsAt={discount?.endsAt ?? null} /> : null}
     </TapOnceLink>
   );
 }

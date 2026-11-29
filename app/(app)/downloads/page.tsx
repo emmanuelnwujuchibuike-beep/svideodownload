@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { getAdDiscountPercent } from "@/lib/ads-platform/public-summary";
+import { getAdDiscount } from "@/lib/ads-platform/public-summary";
 import { Suspense } from "react";
 
 import { AppContent } from "@/features/app-shell/app-content";
@@ -165,7 +165,7 @@ async function DownloadsData() {
     // "More from Frenz Studio" links (cached; empty ⇒ no button)
     getStudioLinks(),
     // the live ad promotion's percentage for the "Advertise on Frenz" tag (null ⇒ no tag)
-    getAdDiscountPercent(),
+    getAdDiscount(),
   ]);
 
   return (

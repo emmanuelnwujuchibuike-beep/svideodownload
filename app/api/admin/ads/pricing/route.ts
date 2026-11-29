@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 
 import { loadPricing, priceSchema, promotionSchema, savePrice, savePromotion } from "@/lib/ads-platform/admin-platform";
@@ -51,6 +52,9 @@ export async function POST(request: Request) {
   try {
     const id = await savePromotion(createAdminClient(), parsed.data);
     console.info("[admin/ads/pricing] promotion", { by: gate.user.id, id, enabled: parsed.data.enabled });
+    // the landing and /downloads are static: rebuild them so the "Advertise on Frenz" pill shows (or drops) the discount
+    // badge now, not at the next deploy (owner, 2026-11-29) — the same call the Studio links and landing settings make
+    revalidatePath("/", "layout");
     return NextResponse.json({ ok: true, id });
   } catch (e) {
     console.error("[admin/ads/pricing] promotion failed", { error: String(e).slice(0, 200) });

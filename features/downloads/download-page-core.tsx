@@ -1,6 +1,7 @@
 "use client";
 
 import { DownloadDisclaimer } from "@/components/legal/download-disclaimer";
+import type { AdDiscount } from "@/lib/ads-platform/public-summary";
 import { PromoteButton } from "@/features/downloads/promote-button";
 import { RightsNotice } from "@/components/legal/rights-notice";
 import { HilltopSlot } from "@/features/monetization/hilltop-slot";
@@ -89,7 +90,7 @@ export function DownloadPageCore({
   /** "More from Frenz Studio" — a server-rendered button + native popover (features/more-from-studio/studio-more.tsx), no client JS. */
   studio?: React.ReactNode;
   /** The live ad promotion's percentage for the "Advertise on Frenz" tag — null: no tag (lib/ads-platform/public-summary.ts). */
-  adDiscount?: number | null;
+  adDiscount?: AdDiscount | null;
   /** The service-status warning, drawn right above the paste box (features/downloads/service-notice.tsx). */
   notice?: React.ReactNode;
   /** the Cloud storage row — off on the landing, where a guest has none (owner, 2026-10-28) */

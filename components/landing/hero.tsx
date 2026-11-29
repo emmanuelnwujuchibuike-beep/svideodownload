@@ -1,5 +1,5 @@
 import { DownloadPageCore } from "@/features/downloads/download-page-core";
-import { getAdDiscountPercent } from "@/lib/ads-platform/public-summary";
+import { getAdDiscount } from "@/lib/ads-platform/public-summary";
 import { ServiceNotice } from "@/features/downloads/service-notice";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { getMultiLinkSettings, publicMultiLinkConfig } from "@/lib/downloads/multi-link";
@@ -55,7 +55,7 @@ export async function Hero() {
     // "More from Frenz Studio" links (cached; empty ⇒ no button)
     getStudioLinks(),
     // the live ad promotion's percentage for the "Advertise on Frenz" tag (null ⇒ no tag)
-    getAdDiscountPercent(),
+    getAdDiscount(),
   ]);
 
   return (

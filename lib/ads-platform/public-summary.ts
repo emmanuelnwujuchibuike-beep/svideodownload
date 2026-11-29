@@ -19,7 +19,7 @@ import { parseCatalog } from "./offer";
 export interface PublicAdSummary {
   enabled: boolean;
   placements: string[];
-  promotion: { name: string; extraDays: number; discountPercent: number } | null;
+  promotion: { name: string; extraDays: number; discountPercent: number; endsAt: string | null } | null;
 }
 
 const OFF: PublicAdSummary = { enabled: false, placements: [], promotion: null };
@@ -37,7 +37,7 @@ export function summarizeCatalog(raw: unknown, now: number = Date.now()): Public
   return {
     enabled: true,
     placements,
-    promotion: live ? { name: live.name, extraDays: live.extra_days, discountPercent: live.discount_percent } : null,
+    promotion: live ? { name: live.name, extraDays: live.extra_days, discountPercent: live.discount_percent, endsAt: live.ends_at ?? null } : null,
   };
 }
 
@@ -46,12 +46,18 @@ export function summarizeCatalog(raw: unknown, now: number = Date.now()): Public
  * know there's a discount" — decided: the LIVE promotion from Admin → Ads promotions, nothing when none is live). Only
  * a real, live percentage; read when the landing / /downloads page is (re)generated, never per visitor.
  */
-export function adDiscountOf(s: PublicAdSummary): number | null {
-  const pct = s.promotion?.discountPercent ?? 0;
-  return s.enabled && Number.isFinite(pct) && pct > 0 ? Math.min(90, Math.round(pct)) : null;
+export interface AdDiscount {
+  percent: number;
+  /** when the promotion ends — the badge hides itself after it (features/downloads/discount-badge.tsx) */
+  endsAt: string | null;
 }
 
-export async function getAdDiscountPercent(): Promise<number | null> {
+export function adDiscountOf(s: PublicAdSummary): AdDiscount | null {
+  const pct = s.promotion?.discountPercent ?? 0;
+  return s.enabled && s.promotion && Number.isFinite(pct) && pct > 0 ? { percent: Math.min(90, Math.round(pct)), endsAt: s.promotion.endsAt } : null;
+}
+
+export async function getAdDiscount(): Promise<AdDiscount | null> {
   return adDiscountOf(await getPublicAdSummary());
 }
 

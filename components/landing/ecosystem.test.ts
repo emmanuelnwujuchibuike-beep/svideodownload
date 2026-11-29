@@ -40,7 +40,7 @@ describe("public advertising summary (§13–§16, §36)", () => {
     const now = Date.parse("2026-10-08T12:00:00Z");
     const live = { id: "a", name: "Launch offer", description: null, placement_code: null, duration_id: null, extra_days: 5, discount_percent: 0, ends_at: "2026-10-31T00:00:00Z", created_at: "2026-10-01T00:00:00Z" };
     const gone = { ...live, id: "b", name: "Old", extra_days: 9, ends_at: "2026-10-01T00:00:00Z" };
-    expect(summarizeCatalog(catalog({ promotions: [gone, live] }), now).promotion).toEqual({ name: "Launch offer", extraDays: 5, discountPercent: 0 });
+    expect(summarizeCatalog(catalog({ promotions: [gone, live] }), now).promotion).toEqual({ name: "Launch offer", extraDays: 5, discountPercent: 0, endsAt: "2026-10-31T00:00:00Z" });
     expect(summarizeCatalog(catalog({ promotions: [gone] }), now).promotion).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { AppBand, CreatorBand } from "@/components/landing/creator-app-bands";
+import type { AdDiscount } from "@/lib/ads-platform/public-summary";
 import { PromoteButton } from "@/features/downloads/promote-button";
 import { DownloadDisclaimer } from "@/components/legal/download-disclaimer";
 import { DownloadBox } from "@/features/downloads/download-box";
@@ -41,7 +42,7 @@ export function DownloadsPage({
   /** "More from Frenz Studio" — a server-rendered button + native popover (features/more-from-studio/studio-more.tsx), no client JS. */
   studio?: React.ReactNode;
   /** The live ad promotion's percentage for the "Advertise on Frenz" tag — null: no tag (lib/ads-platform/public-summary.ts). */
-  adDiscount?: number | null;
+  adDiscount?: AdDiscount | null;
   /** The service-status warning, drawn right above the paste box (features/downloads/service-notice.tsx). */
   notice?: React.ReactNode;
   platformStatus?: PlatformStatusMap;

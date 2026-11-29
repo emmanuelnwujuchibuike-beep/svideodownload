@@ -39,13 +39,13 @@ export function PromoteButton({ className, discount = null }: { className?: stri
       data-track="advertise_clicked"
       title={ADVERTISE_LINE}
       className={cn(
-        "group relative inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[12.5px] font-semibold leading-none max-[370px]:px-2.5 max-[370px]:text-[12px] touch-manipulation bg-[#6c3cf0] text-white no-underline shadow-[0_10px_24px_-14px_rgba(108,60,240,0.8)] transition active:scale-[0.98] data-[pending]:scale-[0.98] motion-reduce:transition-none",
+        "group relative inline-flex min-h-[40px] w-full min-w-0 items-center justify-center gap-[5px] whitespace-nowrap rounded-full px-2 py-2 text-[12px] font-semibold leading-none max-[380px]:text-[11.5px] max-[365px]:px-1.5 max-[365px]:text-[11px] touch-manipulation bg-[#6c3cf0] text-white no-underline shadow-[0_10px_24px_-14px_rgba(108,60,240,0.8)] transition active:scale-[0.98] data-[pending]:scale-[0.98] motion-reduce:transition-none",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2",
         className,
       )}
     >
-      <Megaphone aria-hidden className="h-4 w-4 shrink-0 text-white group-data-[pending]:hidden" strokeWidth={2.3} />
-      <span aria-hidden className="hidden h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white border-t-transparent group-data-[pending]:inline-block motion-reduce:animate-none" />
+      <Megaphone aria-hidden className="h-3.5 w-3.5 shrink-0 text-white group-data-[pending]:hidden" strokeWidth={2.4} />
+      <span aria-hidden className="hidden h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-white border-t-transparent group-data-[pending]:inline-block motion-reduce:animate-none" />
       Advertise on Frenz
       {/* the live discount: a bright badge on the pill's corner — the first thing seen, and the pill keeps its size so the row
           stays one line on a phone */}

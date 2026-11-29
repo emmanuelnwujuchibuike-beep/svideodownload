@@ -128,10 +128,10 @@ export function DownloadPageCore({
         <DownloadBox surface="frenz" platformStatus={platformStatus} multiLink={multiLink} afterForm={installBanner ? <InstallHeroBanner /> : null} />
       </Card>
       {/* "More from Frenz Studio" left, "Advertise on Frenz" right — one row, the same height (owner, 2026-11-29: the ad
-          button moved here from the top bar; "on the ad button only write advertise on Frenz"). No Studio links: the ad button
-          alone, centred. */}
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-        {studio ? <div className="flex [&:empty]:hidden">{studio}</div> : null}
+          button moved here from the top bar; "on the ad button only write advertise on Frenz"). Both the same width — each
+          half of one row, capped on a wide screen (owner, 2026-11-29: "both buttons are not same size in width"). */}
+      <div className="mx-auto mt-3 grid max-w-md grid-cols-2 gap-2 has-[>div:empty]:grid-cols-1">
+        {studio ? <div className="flex min-w-0 [&:empty]:hidden">{studio}</div> : null}
         <PromoteButton discount={adDiscount} />
       </div>
       {/* Frenz AI + Wallpapers, between the paste card and Batch download (owner, 2026-11-01) — static glass, no server read */}

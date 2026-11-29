@@ -20,8 +20,9 @@ import { formatCountdown } from "@/lib/monetization/sale";
  * the old price … each time the card shows, a 12 hrs countdown on the bonus price saying ending soon … the countdown
  * resets every time it finishes."
  *
- *   · The page stays plain white (the standing rule for backgrounds); the luxury is the black-and-gold offer card, the
- *     type and the spacing.
+ *   · The page stays plain white (the standing rule for backgrounds); the luxury is the black offer card in the brand's
+ *     violet (owner, 2026-11-29: "there is nothing like gold in the brand color" — no gold anywhere), the type and the
+ *     spacing.
  *   · The price shown is what checkout charges (Admin → Pricing); the original is crossed out beside it only when it is
  *     really higher, and the "% off" is worked out from those two numbers — never typed in (lib/monetization/sale.ts).
  *   · The countdown lives on this device and starts again when it ends (useProOffer — shared with the earn-credits card).
@@ -66,10 +67,10 @@ export function UpgradeProSheet({ onClose }: { onClose: () => void }) {
 
           {/* the emblem and the headline */}
           <div className="shrink-0 pt-3 text-center [@media(max-height:700px)]:pt-2">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-[18px] bg-gradient-to-br from-amber-200 via-amber-400 to-amber-600 text-white shadow-[0_12px_30px_-10px_rgb(180_120_20/0.7)] [@media(max-height:700px)]:h-11 [@media(max-height:700px)]:w-11 [@media(max-height:700px)]:rounded-2xl">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-[18px] bg-gradient-to-br from-frenz-blue to-frenz-violet text-white shadow-[0_12px_30px_-10px_hsl(var(--frenz-violet)/0.75)] [@media(max-height:700px)]:h-11 [@media(max-height:700px)]:w-11 [@media(max-height:700px)]:rounded-2xl">
               <Crown className="h-6 w-6 [@media(max-height:700px)]:h-6 [@media(max-height:700px)]:w-6" strokeWidth={2.2} />
             </span>
-            <p className="mt-2 text-[11.5px] font-bold uppercase tracking-[0.22em] text-amber-700">Frenz Pro</p>
+            <p className="mt-2 text-[11.5px] font-bold uppercase tracking-[0.22em] text-frenz-violet">Frenz Pro</p>
             <h1 id="upgrade-pro-title" className="mt-1 text-[25px] font-extrabold leading-[1.12] tracking-[-0.03em] [@media(max-height:700px)]:text-[22px]">
               You&apos;ve reached today&apos;s free limit
             </h1>
@@ -78,17 +79,17 @@ export function UpgradeProSheet({ onClose }: { onClose: () => void }) {
             </p>
           </div>
 
-          {/* the offer: the black-and-gold card */}
-          <div className="mt-4 shrink-0 overflow-hidden rounded-[26px] bg-neutral-950 px-5 py-4 text-white shadow-[0_24px_50px_-24px_rgb(0_0_0/0.7)] ring-1 ring-amber-300/20 [@media(max-height:700px)]:mt-3 [@media(max-height:700px)]:py-3">
+          {/* the offer: the black card, the brand's violet */}
+          <div className="mt-4 shrink-0 overflow-hidden rounded-[26px] bg-neutral-950 px-5 py-4 text-white shadow-[0_24px_50px_-24px_rgb(0_0_0/0.7)] ring-1 ring-frenz-violet/40 [@media(max-height:700px)]:mt-3 [@media(max-height:700px)]:py-3">
             {offer?.showSale ? (
               /* one row: the sale and its clock side by side, so the card does not grow a line on a phone */
               /* nothing is ever cut: on a narrow phone the clock drops under the pill instead */
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-                <span className="shrink-0 whitespace-nowrap rounded-full bg-gradient-to-r from-amber-200 to-amber-500 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.06em] text-neutral-950">
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-frenz-gradient-x px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.06em] text-white">
                   {offer.sale.label} · {offer.off}% off
                 </span>
                 {offer.leftMs !== null ? (
-                  <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-amber-200" aria-live="off">
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-white/80" aria-live="off">
                     <Timer className="h-3.5 w-3.5" aria-hidden /> Ending soon <span className="font-mono tabular-nums text-white">{formatCountdown(offer.leftMs)}</span>
                   </span>
                 ) : null}
@@ -99,7 +100,7 @@ export function UpgradeProSheet({ onClose }: { onClose: () => void }) {
                 <p className="flex flex-wrap items-baseline gap-x-2">
                   <span className="text-[40px] font-extrabold leading-none tracking-[-0.04em] [@media(max-height:700px)]:text-[34px]">{offer.price}</span>
                   <span className="text-[15px] font-semibold text-white/60">{offer.period}</span>
-                  {offer.off !== null ? <s className="text-[18px] font-semibold text-white/45 decoration-amber-300/80 decoration-2">{offer.originalPrice}</s> : null}
+                  {offer.off !== null ? <s className="text-[18px] font-semibold text-white/45 decoration-frenz-violet decoration-2">{offer.originalPrice}</s> : null}
                 </p>
               ) : (
                 <span className="block h-11 w-40 animate-pulse rounded-xl bg-white/10" aria-hidden />
@@ -113,7 +114,7 @@ export function UpgradeProSheet({ onClose }: { onClose: () => void }) {
           <ul data-pro-features="" className="mt-2 min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain [@media(max-height:700px)]:space-y-1.5">
             {PRO_FEATURES.map((f) => (
               <li key={f} className="flex items-start gap-2.5 text-[13.5px] leading-snug [@media(max-height:700px)]:text-[13px]">
-                <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-frenz-violet/10 text-frenz-violet">
                   <Check className="h-3 w-3" strokeWidth={3} />
                 </span>
                 <span className="text-neutral-800">{f}</span>
@@ -127,7 +128,7 @@ export function UpgradeProSheet({ onClose }: { onClose: () => void }) {
               plan="pro"
               className="flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-neutral-950 text-[16.5px] font-bold text-white shadow-[0_16px_30px_-14px_rgb(0_0_0/0.8)] transition active:scale-[0.98] disabled:opacity-60"
             >
-              <Crown className="h-5 w-5 text-amber-300" /> Upgrade to Pro
+              <Crown className="h-5 w-5 text-frenz-violet drop-shadow-[0_0_6px_hsl(var(--frenz-violet)/0.85)]" /> Upgrade to Pro
             </UpgradeButton>
             <div className="mt-1 flex items-center justify-center gap-3 text-[12.5px]">
               <span className="flex items-center gap-1.5 text-neutral-400">

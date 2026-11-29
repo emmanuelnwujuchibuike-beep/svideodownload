@@ -12,7 +12,7 @@ import { requestUpgradeSheet } from "@/lib/monetization/upgrade-event";
 import { getMedia, mediaKey, saveMedia } from "@/features/downloads/local-media";
 import { toast } from "@/features/ui/toast";
 import { isIosDevice, saveBlob, saveFilesToDevice, saveToDevice } from "@/lib/client-download";
-import { DOWNLOAD_COMPLETED_EVENT, DOWNLOAD_PREPARING_EVENT, type DownloadPreparingDetail } from "@/lib/downloads/completion-event";
+import { DOWNLOAD_COMPLETED_EVENT, DOWNLOAD_LIMIT_EVENT, DOWNLOAD_PREPARING_EVENT, type DownloadPreparingDetail } from "@/lib/downloads/completion-event";
 import { DOWNLOAD_502_MESSAGE, DOWNLOAD_FAILED_MESSAGE, downloadFailureMessage } from "@/lib/downloads/failure-copy";
 import { clampTitle } from "@/lib/downloads/title";
 import { beginCriticalActivity } from "@/lib/pwa/activity-lock";
@@ -792,6 +792,8 @@ async function run(id: string) {
       requestGuestSignIn();
     } else if (/^Daily (download )?limit reached/.test(reason)) {
       const isFree = /Upgrade to Pro to continue|Sign up or upgrade/.test(reason);
+      // the limit card is the one thing on screen: the Earn credits modal closes / never opens (referral-banner-trigger)
+      window.dispatchEvent(new Event(DOWNLOAD_LIMIT_EVENT));
       /*
         🔴 A FREE member at the limit gets the full-screen Upgrade to Pro (owner, 2026-11-27: "a full screen
         professional premium luxurious high end upgrade to Pro with all Pro features and an Upgrade to Pro button that

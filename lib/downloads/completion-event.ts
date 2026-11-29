@@ -30,6 +30,12 @@ export const DOWNLOAD_COMPLETED_EVENT = "frenz:download:completed";
 export const DOWNLOAD_PREPARING_EVENT = "frenz:download:preparing";
 
 /**
+ * Fired when a download stops at the daily limit (2026-11-29). The "Earn credits" modal closes — or never opens — on it:
+ * owner, "they shouldn't show together with the earn credit", the limit card and its Go Pro are the one thing on screen.
+ */
+export const DOWNLOAD_LIMIT_EVENT = "frenz:download:limit";
+
+/**
  * What the preparing event carries (2026-11-27). The download-complete ad now plays HERE, before the file arrives
  * (owner: "make the download complete ad play before download starts, not when it completes, so users don't exit
  * before watching the ad … the download should still prepare and download while the ad is playing; if the ad is

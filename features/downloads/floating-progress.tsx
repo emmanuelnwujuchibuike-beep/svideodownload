@@ -87,6 +87,15 @@ function eta(t: DownloadTask): string | null {
  * completion to evaluate those rules — never mounts in time to see the one
  * that qualifies.
  */
+/*
+  The daily-limit card's Go Pro (owner, 2026-11-29) — the offer, its countdown and checkout load only when a limit
+  failure is on screen, never with the landing.
+*/
+const LimitGoPro = dynamic(() => import("@/features/downloads/limit-go-pro").then((m) => m.LimitGoPro), {
+  ssr: false,
+  loading: () => <span className="block h-[62px] w-full animate-pulse rounded-2xl bg-neutral-900/90" aria-hidden />,
+});
+
 const RatingPrompt = dynamic(() => import("@/features/feedback/rating-prompt").then((m) => m.RatingPrompt), {
   ssr: false,
 });
@@ -380,6 +389,12 @@ export function FloatingDownloadProgress({
   // A mixed outcome ("some saved, some didn't") gets its own line under the
   // headline rather than being silently absorbed into a single file's story.
   const mixedOutcome = !active && failedTasks.length > 0 && completedTasks.length > 0;
+  /*
+    🔴 THE DAILY LIMIT IS NOT A FAILURE (owner, 2026-11-29: "make this download limit failed modal show clear and bold
+    with an icon that matches it … remove the report button … put the go pro button with the price … and the
+    countdown"). Its own bold headline and an hourglass, no "Report this" (nothing is broken), and Go Pro.
+  */
+  const limitHit = task?.status === "failed" && /^Daily (download )?limit reached/.test(task.error ?? "");
   // Hold the card while the review player is open — closing the player must
   // return the visitor to the card and its Save to device / Download history
   // buttons, not to an empty screen because it timed out mid-review.
@@ -474,6 +489,8 @@ export function FloatingDownloadProgress({
           setMinimised(false);
         }}
         aria-label={`Download in progress${pct !== null ? `, ${pct} percent` : ""} — tap to expand`}
+        // the bubble counts as the card: the Earn credits modal waits until it has gone (referral-banner-trigger.tsx)
+        data-download-card=""
         className={cn(
           "fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 flex items-center gap-2 rounded-full border border-border/60 bg-card/95 py-2 pl-2 pr-3.5 shadow-elevated backdrop-blur-sm transition active:scale-95 lg:bottom-6 lg:right-6",
           layerClass,
@@ -510,6 +527,8 @@ export function FloatingDownloadProgress({
     */
     <div
       key={task.id + task.status}
+      // the Earn credits modal never opens while this is on screen (referral-banner-trigger.tsx downloadCardOnScreen)
+      data-download-card=""
       className={cn(
         "fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] mx-auto max-w-md animate-in fade-in slide-in-from-bottom-8 duration-300 [animation-timing-function:var(--ease-out)] motion-reduce:animate-none lg:inset-x-auto lg:bottom-6 lg:right-6 lg:w-96",
         layerClass,
@@ -535,14 +554,18 @@ export function FloatingDownloadProgress({
             <span
               className={cn(
                 "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ring-1 ring-inset transition",
-                task.status === "failed"
+                limitHit
+                  ? "bg-gradient-to-br from-frenz-blue to-frenz-violet text-white shadow-[0_8px_18px_-8px_hsl(var(--frenz-violet)/0.8)] ring-white/20"
+                  : task.status === "failed"
                   ? "bg-rose-500/12 text-rose-500 ring-rose-500/20"
                   : task.status === "completed"
                     ? "bg-emerald-500/12 text-emerald-500 ring-emerald-500/20"
                     : "bg-gradient-to-br from-[#2563FF] to-[#6D5CFF] text-white shadow-[0_6px_16px_-8px_rgba(37,99,255,0.7)] ring-white/20",
               )}
             >
-              {task.status === "completed" ? (
+              {limitHit ? (
+                <Hourglass className="h-5 w-5" strokeWidth={2.5} />
+              ) : task.status === "completed" ? (
                 <Check className="h-5 w-5" />
               ) : task.status === "failed" ? (
                 <X className="h-5 w-5" />
@@ -552,8 +575,10 @@ export function FloatingDownloadProgress({
             </span>
 
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold leading-snug">
-                {task.status === "completed"
+              <p className={cn("truncate leading-snug", limitHit ? "text-[17px] font-extrabold tracking-[-0.01em]" : "text-sm font-semibold")}>
+                {limitHit
+                  ? "Daily limit reached"
+                  : task.status === "completed"
                   ? task.awaitingSave
                     ? awaitingCount > 1
                       ? `${awaitingCount} files ready to save`
@@ -615,6 +640,8 @@ export function FloatingDownloadProgress({
                     {remaining ? <span>· {remaining}</span> : null}
                   </p>
                 </>
+              ) : limitHit ? (
+                <p className="mt-1 text-[13.5px] font-semibold leading-snug text-foreground/80">You&apos;ve used today&apos;s free downloads. Go Pro to keep downloading now.</p>
               ) : task.status === "failed" ? (
                 <>
                   <p className="mt-1 text-xs text-rose-400">{task.error || "Check your connection and retry."}</p>
@@ -705,7 +732,7 @@ export function FloatingDownloadProgress({
                     {task.kind === "audio" ? "Review audio" : task.kind === "image" ? "View image" : "Review video"}
                   </button>
                 ) : null}
-                {task.status === "failed" ? (
+                {limitHit ? null : task.status === "failed" ? (
                   <>
                     <button
                       type="button"
@@ -959,6 +986,23 @@ export function FloatingDownloadProgress({
               ) : null}
             </div>
           </div>
+          {/*
+            The daily limit's actions run the card's FULL width, under the icon and the text (owner, 2026-11-29: "the go
+            pro text and the amount is not arranged properly" — inside the text column the button was ~200 px wide and
+            the countdown ran into the price).
+          */}
+          {limitHit ? (
+            <div className="relative mt-3 flex flex-col items-stretch gap-2">
+              <LimitGoPro />
+              <button
+                type="button"
+                onClick={() => retryDownload(task.id)}
+                className="inline-flex items-center justify-center gap-1.5 self-start rounded-xl border border-border/70 px-3 py-2 text-xs font-semibold transition hover:bg-secondary active:scale-95"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Retry
+              </button>
+            </div>
+          ) : null}
       </div>
       <RewardConsentSheet {...videoPreview.sheetProps} />
       <RewardedAdGate

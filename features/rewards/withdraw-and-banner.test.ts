@@ -23,8 +23,9 @@ describe("the referral banner after a download", () => {
   const banner = code("features/rewards/referral-banner.tsx");
   it("one listener for every kind of download, once a day on the first of the day, guests included (a per-browser count)", () => {
     expect(trigger).toContain("window.addEventListener(DOWNLOAD_COMPLETED_EVENT, onCompleted);");
-    expect(trigger).toContain("const next = countDownload(readDaily(localStorage.getItem(DAILY_KEY)), new Date());");
-    expect(trigger).toContain("localStorage.setItem(DAILY_KEY, JSON.stringify(next.state));");
+    // 2026-11-29: once a week, on the 3rd completed download (referral-daily.ts)
+    expect(trigger).toContain("const next = countCompleted(readWeek(localStorage.getItem(WEEK_KEY)), new Date());");
+    expect(trigger).toContain("localStorage.setItem(WEEK_KEY, JSON.stringify(next.state));");
     expect(trigger).not.toContain("const AFTER = 3;");
     expect(code("features/app-shell/deferred-shell.tsx")).toContain("<ReferralBannerTrigger />");
   });
@@ -48,8 +49,12 @@ describe("the referral banner after a download", () => {
     expect(live).not.toContain("withdraw once you have been active on");
     // owner, 2026-10-16: "it should be skipable instantly" — no countdown, no locked Skip, Escape works at once
     expect(live).not.toMatch(/SKIP_AFTER_S|Skip in|setLeft|disabled=\{!canSkip\}/);
-    expect(live).toContain('onClick={onClose}');
-    expect(live).toContain('if (e.key === "Escape") onClose();');
+    // 2026-11-29 (owner: "earn credits show once a week when closed"): Skip and Escape close AND snooze a week
+    expect(live).toMatch(/onClick=\{understood\}\s*aria-label="Skip"/);
+    expect(live).toContain('if (e.key === "Escape") {\n        snoozeWeek();\n        onClose();');
+    expect(live).toContain("localStorage.setItem(SNOOZE_KEY, String(snoozeUntil(new Date())));");
+    // teeth: a Skip that only closes is caught
+    expect('onClick={onClose}\n          aria-label="Skip"').not.toMatch(/onClick=\{understood\}\s*aria-label="Skip"/);
     expect(banner).toContain("Sign in to get your link");
   });
 });

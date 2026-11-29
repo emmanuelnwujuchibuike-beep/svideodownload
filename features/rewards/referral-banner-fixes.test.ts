@@ -52,24 +52,28 @@ describe("the Skip / X actually closes it", () => {
   });
 });
 
-describe("owner, 2026-10-15: shown while PREPARING, never at completion, and not intrusive", () => {
+describe("owner, 2026-11-29: on the 3rd COMPLETED download, once a week, never with the download card", () => {
   const t = () => src("features/rewards/referral-banner-trigger.tsx");
-  it("opens on the preparing event; a download that finishes first drops it", () => {
-    // 2026-11-27: the event now carries the download (the download-complete ad plays here and can stop it)
-    expect(src("features/downloads/manager.ts")).toContain("window.dispatchEvent(new CustomEvent<DownloadPreparingDetail>(DOWNLOAD_PREPARING_EVENT, { detail }));");
-    expect(t()).toContain("window.addEventListener(DOWNLOAD_PREPARING_EVENT, onPreparing);");
-    // teeth: the completion event must only CANCEL a pending show, never open it
-    const completed = t().slice(t().indexOf("const onCompleted = () => {"), t().indexOf("window.addEventListener(DOWNLOAD_PREPARING_EVENT"));
-    expect(completed).toContain("clearTimeout(waitTimer)");
-    expect(completed).not.toContain("setShow(true)");
-    expect(t()).not.toContain("waitForDelivery");
+  it("counts completed downloads; waits until the download card (and its bubble) has left the screen", () => {
+    expect(t()).toContain("window.addEventListener(DOWNLOAD_COMPLETED_EVENT, onCompleted);");
+    expect(t()).toContain("const next = countCompleted(readWeek(localStorage.getItem(WEEK_KEY)), new Date());");
+    expect(t()).toContain("if (adOpen() || downloadCardOnScreen() || document.hidden) {");
+    // the card and the bubble both carry the mark the trigger looks for
+    expect(src("features/downloads/floating-progress.tsx").match(/data-download-card=""/g)?.length).toBe(2);
+    // a new download's card about to appear closes an open one; the preparing stage never OPENS it
+    const preparing = t().slice(t().indexOf("const onPreparing = "), t().indexOf("const onLimit = "));
+    expect(preparing).toContain("setShowState(false)");
+    expect(preparing).not.toContain("setShow(true)");
   });
-  it("the snooze is only written by 'I understood'; Skip just closes", () => {
+  it("the card check is real: a page with the card says so, a page without it does not (teeth)", async () => {
+    const { downloadCardOnScreen } = await import("./referral-banner-trigger");
+    expect(downloadCardOnScreen({ querySelector: () => ({}) as Element } as unknown as Document)).toBe(true);
+    expect(downloadCardOnScreen({ querySelector: () => null } as unknown as Document)).toBe(false);
+  });
+  it("closing it in any way snoozes a week (owner, 2026-11-29)", () => {
     const b = src("features/rewards/referral-banner.tsx");
     expect(b).toContain("I understood, don&apos;t show this again this week");
     expect(b).toContain("localStorage.setItem(SNOOZE_KEY, String(snoozeUntil(new Date())));");
-    const code = b.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-    expect(code.match(/SNOOZE_KEY/g)?.length).toBe(2); // the import and the one write
     expect(t()).toContain("isSnoozed(localStorage.getItem(SNOOZE_KEY), new Date())");
   });
   it("is a docked card with no dimming backdrop, and Skip works at once (owner 2026-10-16: no countdown)", () => {

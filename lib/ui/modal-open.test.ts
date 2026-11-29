@@ -28,7 +28,7 @@ describe("one full-screen dialog at a time (owner, 2026-10-10: two interstitials
     expect(src("features/ads-platform/serve/self-moments.tsx")).toContain("if (busy.current || anotherModalOpen()) return null;");
     const trigger = src("features/rewards/referral-banner-trigger.tsx");
     expect(trigger).toContain("const adOpen = () => anotherModalOpen();");
-    // blocked for a minute: skip, never fall through to setShow(true) on top of it
-    expect(trigger).toMatch(/if \(adOpen\(\)\) \{[\s\S]*?return;\s*\}/);
+    // blocked (an ad, a sheet, or the download card — 2026-11-29): wait, never fall through to setShow(true) on top of it
+    expect(trigger).toMatch(/if \(adOpen\(\) \|\| downloadCardOnScreen\(\) \|\| document\.hidden\) \{[\s\S]*?return;\s*\}/);
   });
 });

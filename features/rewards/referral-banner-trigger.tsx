@@ -3,8 +3,8 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 
-import { DOWNLOAD_COMPLETED_EVENT, DOWNLOAD_PREPARING_EVENT } from "@/lib/downloads/completion-event";
-import { countDownload, DAILY_KEY, isSnoozed, readDaily, SNOOZE_KEY } from "@/features/rewards/referral-daily";
+import { DOWNLOAD_COMPLETED_EVENT, DOWNLOAD_LIMIT_EVENT, DOWNLOAD_PREPARING_EVENT } from "@/lib/downloads/completion-event";
+import { countCompleted, isSnoozed, markShown, readWeek, SNOOZE_KEY, WEEK_KEY } from "@/features/rewards/referral-daily";
 import { sharedToday } from "@/features/rewards/referral-shared-today";
 import { anotherModalOpen } from "@/lib/ui/modal-open";
 
@@ -52,19 +52,24 @@ const ReferralBanner = dynamic(() => import("@/features/rewards/referral-banner"
  * stage … not really intrusive"): it now rides DOWNLOAD_PREPARING_EVENT — the moment a download
  * enters its preparing stage — and is dropped if that download completes before it opened. The
  * "I understood, don't show this again this week" button snoozes it a week (SNOOZE_KEY); the
- * ordinary Skip does not, so it comes back on the next day's first download.
+ * Skip and Escape do too since 2026-11-29 (owner: "earn credits show once a week when closed").
  */
-const BURST_MS = 20_000;
+/** A card still on screen after this long: give up for now — the next completed download tries again. */
+const WAIT_MAX_MS = 3 * 60_000;
+
+/** The download card or its minimised bubble is on screen (features/downloads/floating-progress.tsx data-download-card). */
+export function downloadCardOnScreen(doc: Pick<Document, "querySelector"> = document): boolean {
+  return !!doc.querySelector("[data-download-card]");
+}
 
 export function ReferralBannerTrigger() {
   const [show, setShowState] = useState(false);
   const close = useCallback(() => setShowState(false), []);
-  // the day's one showing is spent only when the modal really opens
+  // the week's one showing is spent only when the modal really opens
   const setShow = useCallback((v: boolean) => {
     if (v) {
       try {
-        const cur = readDaily(localStorage.getItem(DAILY_KEY));
-        if (cur) localStorage.setItem(DAILY_KEY, JSON.stringify({ ...cur, shown: true }));
+        localStorage.setItem(WEEK_KEY, JSON.stringify(markShown(new Date())));
       } catch {
         /* no storage — nothing to remember */
       }
@@ -72,47 +77,63 @@ export function ReferralBannerTrigger() {
     setShowState(v);
   }, []);
   useEffect(() => {
-    let lastShown = 0;
     let waitTimer: number | null = null;
+    const cancel = () => {
+      if (waitTimer !== null) window.clearTimeout(waitTimer);
+      waitTimer = null;
+    };
     // the network ad's dialog, or a paid campaign's (Ad Platform Part 5)
     // ANY full-screen dialog (an ad, a sheet) — never stack on it (lib/ui/modal-open.ts)
     const adOpen = () => anotherModalOpen();
-    const onPreparing = () => {
+    /*
+      🔴 ONCE A WEEK, ON THE 3RD COMPLETED DOWNLOAD, NEVER WITH THE DOWNLOAD CARD (owner, 2026-11-29: "the earn credit
+      shows once a week during the 3rd download completed and they shouldn't show at the time … they should never stack
+      on top"). A completed download counts (referral-daily.ts); when it is due, the modal waits until the download card
+      and its bubble have left the screen — and any ad or sheet has closed — then opens. Checked once a second while
+      waiting, only while the tab is visible, for at most WAIT_MAX_MS; past that it is not spent and the next completed
+      download tries again.
+    */
+    const onCompleted = () => {
       let due = false;
       try {
         if (isSnoozed(localStorage.getItem(SNOOZE_KEY), new Date())) return;
-        const next = countDownload(readDaily(localStorage.getItem(DAILY_KEY)), new Date());
-        localStorage.setItem(DAILY_KEY, JSON.stringify(next.state));
+        const next = countCompleted(readWeek(localStorage.getItem(WEEK_KEY)), new Date());
+        localStorage.setItem(WEEK_KEY, JSON.stringify(next.state));
         due = next.due;
       } catch {
         return; // no storage (private mode, sandboxed embed) — no counting, no banner
       }
-      if (!due || Date.now() - lastShown < BURST_MS || sharedToday()) return;
-      lastShown = Date.now();
+      if (!due || waitTimer !== null || sharedToday()) return;
       const started = Date.now();
-      // give an ad a moment to open first, then wait for it to close — but never past the
-      // preparing stage: a download that already finished (onCompleted) cancels this
       const tryShow = () => {
-        if (adOpen()) {
-          // still blocked after a minute: skip this time rather than open on top of it
-          if (Date.now() - started < 60_000) waitTimer = window.setTimeout(tryShow, 1000);
+        waitTimer = null;
+        if (adOpen() || downloadCardOnScreen() || document.hidden) {
+          if (Date.now() - started < WAIT_MAX_MS) waitTimer = window.setTimeout(tryShow, 1000);
           return;
         }
+        if (sharedToday()) return;
         setShow(true);
       };
-      waitTimer = window.setTimeout(tryShow, 800);
+      waitTimer = window.setTimeout(tryShow, 1000);
     };
-    // the file finished before the modal opened: it is a preparing-stage prompt only, so drop it
-    const onCompleted = () => {
-      if (waitTimer !== null) window.clearTimeout(waitTimer);
-      waitTimer = null;
+    // a new download's card is about to appear: never stack on it — a pending showing waits, an open one steps aside
+    const onPreparing = () => setShowState(false);
+    /*
+      🔴 Never together with the daily-limit card (owner, 2026-11-29: "they shouldn't show together with the earn credit"):
+      a download that stopped at the limit cancels a pending showing and closes an open one.
+    */
+    const onLimit = () => {
+      cancel();
+      setShowState(false);
     };
-    window.addEventListener(DOWNLOAD_PREPARING_EVENT, onPreparing);
     window.addEventListener(DOWNLOAD_COMPLETED_EVENT, onCompleted);
+    window.addEventListener(DOWNLOAD_PREPARING_EVENT, onPreparing);
+    window.addEventListener(DOWNLOAD_LIMIT_EVENT, onLimit);
     return () => {
-      window.removeEventListener(DOWNLOAD_COMPLETED_EVENT, onCompleted);
+      window.removeEventListener(DOWNLOAD_LIMIT_EVENT, onLimit);
       window.removeEventListener(DOWNLOAD_PREPARING_EVENT, onPreparing);
-      if (waitTimer !== null) window.clearTimeout(waitTimer);
+      window.removeEventListener(DOWNLOAD_COMPLETED_EVENT, onCompleted);
+      cancel();
     };
   }, [setShow]);
   return show ? <ReferralBanner onClose={close} /> : null;

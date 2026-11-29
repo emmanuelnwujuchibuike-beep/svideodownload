@@ -30,8 +30,8 @@ import { markSharedToday } from "./referral-shared-today";
  *  · The amount and the thresholds are the operator's LIVE rules
  *    (/api/rewards/public, once per session) — "2" is never written here.
  *  · "Skip" works from the first frame — no countdown (owner, 2026-10-16: "make this section not
- *    to show timer count down, it should be skipable instantly"); Escape too. It only closes —
- *    it never snoozes, so the card returns on the next day's first download.
+ *    to show timer count down, it should be skipable instantly"); Escape too. 2026-11-29 (owner: "earn
+ *    credits show once a week when closed"): closing it snoozes it for a week, like the button below.
  *  · "I understood, don't show this again this week" is there from the first frame and
  *    snoozes the modal for 7 days (SNOOZE_KEY).
  *  · NOT intrusive (owner, 2026-10-15): a compact card docked at the bottom with no dimming
@@ -83,9 +83,9 @@ function ProOfferStrip() {
     <div className="mt-3 rounded-2xl bg-white/70 p-3 ring-1 ring-inset ring-white/80 dark:bg-white/5 dark:ring-white/10">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-[13px] font-bold">
-          <Crown className="h-4 w-4 text-amber-500" aria-hidden /> Frenz Pro
+          <Crown className="h-4 w-4 text-frenz-violet drop-shadow-[0_0_6px_hsl(var(--frenz-violet)/0.85)]" aria-hidden /> Frenz Pro
           {offer.showSale ? (
-            <span className="rounded-full bg-neutral-950 px-2 py-0.5 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-amber-200">
+            <span className="rounded-full bg-neutral-950 px-2 py-0.5 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-white">
               {offer.sale.label} · {offer.off}% off
             </span>
           ) : null}
@@ -102,10 +102,19 @@ function ProOfferStrip() {
         {offer.off !== null ? <s className="fz-soft-muted text-[13px] font-semibold">{offer.originalPrice}</s> : null}
       </p>
       <UpgradeButton plan="pro" className="mt-2 flex min-h-[2.75rem] w-full items-center justify-center gap-1.5 rounded-full bg-neutral-950 text-[14px] font-bold text-white transition active:scale-[0.98] disabled:opacity-60">
-        <Crown className="h-4 w-4 text-amber-300" aria-hidden /> Upgrade to Pro
+        <Crown className="h-4 w-4 text-frenz-violet drop-shadow-[0_0_6px_hsl(var(--frenz-violet)/0.85)]" aria-hidden /> Upgrade to Pro
       </UpgradeButton>
     </div>
   );
+}
+
+/** Not again for a week (SNOOZE_DAYS) — however the modal was closed. */
+function snoozeWeek(): void {
+  try {
+    localStorage.setItem(SNOOZE_KEY, String(snoozeUntil(new Date())));
+  } catch {
+    /* no storage — it may show again; nothing breaks */
+  }
 }
 
 export function ReferralBanner({ onClose }: { onClose: () => void }) {
@@ -131,7 +140,10 @@ export function ReferralBanner({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (!rules) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        snoozeWeek();
+        onClose();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -156,11 +168,7 @@ export function ReferralBanner({ onClose }: { onClose: () => void }) {
   }
 
   function understood() {
-    try {
-      localStorage.setItem(SNOOZE_KEY, String(snoozeUntil(new Date())));
-    } catch {
-      /* no storage — it may show again; nothing breaks */
-    }
+    snoozeWeek();
     onClose();
   }
 
@@ -173,7 +181,8 @@ export function ReferralBanner({ onClose }: { onClose: () => void }) {
 
         <button
           type="button"
-          onClick={onClose}
+          // 🔴 closing it is "not this week" (owner, 2026-11-29: "earn credits show once a week when closed")
+          onClick={understood}
           aria-label="Skip"
           // z-10: the content block below is `relative` and later in the DOM, so without a layer it
           // painted over this button and swallowed the tap (owner, 2026-10-08).

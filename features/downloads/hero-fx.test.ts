@@ -79,7 +79,17 @@ describe("the wave never heats a phone and nothing runs when nobody is looking",
     expect(b).toMatch(/\.fz-fx \{[^}]*background: linear-gradient\(180deg, #140a38 0%/);
     expect(b).toMatch(/\.fz-fx \{[^}]*contain: strict;/);
     // it fades in, slowly, over a ground of its own colour
-    expect(b).toMatch(/\.fz-fx > canvas \{[^}]*opacity: 0;\s*transition: opacity 1\.2s ease;/);
+    expect(b).toMatch(/\.fz-fx > canvas \{[^}]*opacity: 0;\s*transition: opacity var\(--fz-turn\) ease-in-out;/);
+    // ONE clock for a whole turn (owner, 2026-11-29: "the header and safe area changes faster than the hero"): every
+    // transition in the hero and robot blocks is --fz-turn, the same as the JS turn timing
+    const hero = css.slice(css.indexOf("/* ONE turn, one clock"), css.indexOf("/* on /downloads the page box starts below"));
+    const transitions = [...hero.matchAll(/transition:\s*([^;]+);/g)].map((m) => m[1]!);
+    expect(transitions.length).toBeGreaterThanOrEqual(8);
+    for (const t of transitions) for (const part of t.split(",")) expect(part.trim(), t).toMatch(/var\(--fz-turn\) ease-in-out$/);
+    expect(css).toContain("--fz-turn: 1.2s;");
+    expect(readFileSync("features/downloads/hero-rotation.ts", "utf8")).toContain("export const HERO_FADE_MS = 1200;");
+    // the strip's theme-color changes at the turn's midpoint, not ahead of the hero
+    expect(fx).toContain("themeTimer = window.setTimeout(() => paintThemeColour(document, cur, dark()), HERO_FADE_MS / 2);");
   });
 
   it("teeth: a CSS animation or a blur in the hero is caught", () => {

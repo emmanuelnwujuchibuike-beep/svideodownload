@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-import { HERO_PREPARE_MS, HERO_TURN_MS, heroOnScreen, otherHero, paintThemeColour, rememberNext, showHero, type HeroKind } from "./hero-rotation";
+import { HERO_FADE_MS, HERO_PREPARE_MS, HERO_TURN_MS, heroOnScreen, otherHero, paintThemeColour, rememberNext, showHero, type HeroKind } from "./hero-rotation";
 
 /**
  * The hero of the landing and /downloads — two scenes that take turns, 10 s each:
@@ -68,6 +68,7 @@ export function HeroFx() {
     let prep = 0;
     let onScreen = true;
     let waiting = false;
+    let themeTimer = 0;
     // no turns for a still hero; set for good when a scene cannot run here
     let stopped = still;
 
@@ -149,7 +150,10 @@ export function HeroFx() {
         s.setActive(true);
         cur = next;
         showHero(root, store, next);
-        paintThemeColour(document, next, dark());
+        // the browser repaints its status-bar strip at once when theme-color changes — at the turn's midpoint, while the
+        // two heroes are half-faded, so the strip changes WITH the hero, not ahead of it (owner, 2026-11-29)
+        window.clearTimeout(themeTimer);
+        themeTimer = window.setTimeout(() => paintThemeColour(document, cur, dark()), HERO_FADE_MS / 2);
         schedule();
       });
     };
@@ -210,6 +214,7 @@ export function HeroFx() {
       window.clearTimeout(timer);
       window.clearTimeout(turn);
       window.clearTimeout(prep);
+      window.clearTimeout(themeTimer);
       io.disconnect();
       document.removeEventListener("visibilitychange", onVis);
       mo.disconnect();

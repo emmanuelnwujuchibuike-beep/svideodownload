@@ -4063,6 +4063,11 @@ html[data-cover-scrolled] .fz-cover-bar {
 .dark .frenz-wordmark-edge {
   -webkit-text-stroke: 0;
 }
+/* ONE turn, one clock (owner, 2026-11-29: "the header and safe area changes faster than the hero … I want uniform
+   changing"): the scenes, the words, the header's icons, the top bar and the status-bar strip all ease over this. */
+:root {
+  --fz-turn: 1.2s;
+}
 /* ── THE HERO: THE SOUND WAVE AND THE ROBOT, 10 s TURNS (owner, 2026-11-29, design/frenzsave-hero-wave.html — the
    wave replaced the 2026-11-28 brick wall — and design/frenzsave-hero-robot.html). features/downloads/hero-fx.tsx,
    hero-wave.ts, hero-robot.ts, hero-rotation.ts. Behind the header and hero of the landing and /downloads.
@@ -4094,7 +4099,7 @@ html[data-cover-scrolled] .fz-cover-bar {
   height: 100%;
   display: block;
   opacity: 0;
-  transition: opacity 1.2s ease;
+  transition: opacity var(--fz-turn) ease-in-out;
 }
 .fz-fx.is-on > canvas {
   opacity: 1;
@@ -4113,7 +4118,7 @@ html:not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar {
    so the solid bar shows no edge. */
 html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {
   background-color: #140a38;
-  transition: background-color 0.9s ease;
+  transition: background-color var(--fz-turn) ease-in-out;
 }
 html[data-hero="robot"]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {
   background-color: #ece8ff;
@@ -4137,7 +4142,7 @@ html.dark[data-hero="robot"][data-cover-moving]:not([data-cover-scrolled]) body:
 html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]),
 html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) :is(.text-frenz-ink, .text-foreground) {
   color: #fff;
-  transition: color 0.9s ease;
+  transition: color var(--fz-turn) ease-in-out;
 }
 html[data-hero="robot"]:not(.dark):not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]),
 html[data-hero="robot"]:not(.dark):not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) :is(.text-frenz-ink, .text-foreground) {
@@ -4151,7 +4156,7 @@ html:not([data-cover-scrolled]) body:has(.fz-fx) .frenz-wordmark-edge {
    soft light lilac (owner, 2026-11-29, a laptop screenshot), white on hover; the robot's turn keeps the default */
 html:not([data-hero="robot"]):not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar nav.text-muted-foreground {
   color: rgb(232 226 255 / 0.8);
-  transition: color 0.9s ease;
+  transition: color var(--fz-turn) ease-in-out;
 }
 html:not([data-hero="robot"]):not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar nav.text-muted-foreground a:hover {
   color: #fff;
@@ -4202,12 +4207,12 @@ html.dark[data-hero="robot"]:not([data-cover-scrolled]) body:has(.fz-fx) a[aria-
   font-weight: 600;
   /* the ribbons flow just under the lede here (the paste box stays put), so the words keep a soft dark edge */
   text-shadow: 0 1px 10px rgb(20 8 60 / 0.7), 0 0 2px rgb(20 8 60 / 0.5);
-  transition: color 0.9s ease, text-shadow 0.9s ease;
+  transition: color var(--fz-turn) ease-in-out, text-shadow var(--fz-turn) ease-in-out;
 }
 :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-lede .fz-hero-strong {
   color: #fff;
   font-weight: 800;
-  transition: color 0.9s ease;
+  transition: color var(--fz-turn) ease-in-out;
 }
 /* the robot's words (its design): near-black headline, violet → blue accent, a firm dark lede; white in the dark theme */
 :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-r {
@@ -4269,7 +4274,7 @@ html[data-hero="robot"]:not(.dark) :is(.fz-cover-top, .fz-cover-page):has(> .fz-
 :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-words > * {
   grid-area: 1 / 1;
   align-self: start;
-  transition: opacity 0.9s ease;
+  transition: opacity var(--fz-turn) ease-in-out;
 }
 :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-hero-r,
 :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-robot {
@@ -4306,7 +4311,7 @@ html[data-hero="robot"] :is(.fz-cover-top, .fz-cover-page):has(> .fz-fx) .fz-her
 }
 .fz-robot > canvas {
   opacity: 0;
-  transition: opacity 1.2s ease;
+  transition: opacity var(--fz-turn) ease-in-out;
 }
 html[data-hero="robot"] .fz-robot.is-on > canvas {
   opacity: 1;
@@ -4324,7 +4329,7 @@ html[data-hero="robot"] .fz-fx > canvas {
   inset: 0;
   display: block;
   opacity: 0;
-  transition: opacity 1.2s ease;
+  transition: opacity var(--fz-turn) ease-in-out;
   background: linear-gradient(180deg, #ece8ff 0%, #f2efff 45%, #faf9ff 75%, #fff 100%);
 }
 .dark .fz-fx__robo {

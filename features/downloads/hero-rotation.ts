@@ -18,6 +18,8 @@ export type HeroKind = "wave" | "robot";
 export const HERO_KEY = "frenz:hero-next";
 /** Each hero's turn. */
 export const HERO_TURN_MS = 10_000;
+/** How long a turn's cross-fade lasts — globals.css --fz-turn: the scenes, words, header, top bar and strip all use it. */
+export const HERO_FADE_MS = 1200;
 /** The next hero's scene is prepared this long before its turn, so the swap never waits on a download or a compile. */
 export const HERO_PREPARE_MS = 3_000;
 

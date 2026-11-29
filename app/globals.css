@@ -4134,6 +4134,15 @@ html:not([data-cover-scrolled]) body:has(.fz-fx) .frenz-wordmark-edge {
   -webkit-text-stroke: 0;
   background-image: linear-gradient(90deg, #d9d2ff, #b9c8ff);
 }
+/* the laptop bar's links (Features, Frenz AI, Download …) are muted grey by default — on the wave's night they turn a
+   soft light lilac (owner, 2026-11-29, a laptop screenshot), white on hover; the robot's turn keeps the default */
+html:not([data-hero="robot"]):not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar nav.text-muted-foreground {
+  color: rgb(232 226 255 / 0.8);
+  transition: color 0.9s ease;
+}
+html:not([data-hero="robot"]):not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar nav.text-muted-foreground a:hover {
+  color: #fff;
+}
 html[data-hero="robot"]:not(.dark):not([data-cover-scrolled]) body:has(.fz-fx) .frenz-wordmark-edge {
   background-image: linear-gradient(90deg, #4f5bf0, #7c3aed);
 }
@@ -4346,21 +4355,17 @@ html[data-hero="robot"] .fz-fx__robo {
 .dark .fz-fx__robo > b:nth-child(3) {
   background: radial-gradient(closest-side, rgb(110 80 210 / 0.35), rgb(110 80 210 / 0));
 }
-/* on /downloads the page box starts below the shell's bar — the hero reaches up to the top of the document, exactly as
-   the wash's ::before did; on a desktop it stays over the content column */
+/* on /downloads the page box starts below the shell's bar — the hero reaches up to the top of the document and across
+   the whole screen, on a laptop too (owner, 2026-11-29, a laptop screenshot: "it doesnt display well on laptop
+   screens" — held to the content column, the night sky was a box with white beside it and behind the top bar). There
+   the opaque sidebar (z-30) covers the part that runs under it, and <html>'s overflow-x: clip keeps the rest of the
+   width from ever scrolling sideways. */
 .fz-cover-page > .fz-fx {
   left: 50%;
   right: auto;
   width: 100vw;
   transform: translateX(-50%);
   top: calc(-1 * (5rem + var(--frenz-safe-top, 0px) + var(--frenz-announce-h, 0px) + var(--frenz-topbanner-h, 0px)));
-}
-@media (min-width: 1024px) {
-  .fz-cover-page > .fz-fx {
-    left: -1rem;
-    width: calc(100% + 2rem);
-    transform: none;
-  }
 }
 
 /*

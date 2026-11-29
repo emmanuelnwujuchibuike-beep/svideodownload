@@ -97,12 +97,20 @@ in vec2 a;
 void main(){gl_Position=vec4(a,0.,1.);}`;
 
 /**
- * Where the ribbons flow, in CSS px down from the top of the sky: the design measures from the lede (ribbons 94 px
- * below it, the horizon 108 px, 150 px of ribbon scale). Here the paste box stays where it is (owner, 2026-11-29), so
- * the ribbons ride the gap between the words and the box, the horizon just above the box's top edge.
+ * Where the ribbons flow, in CSS px below the lede's bottom edge (negative = above it). The design measures from the
+ * lede too (ribbons 94 px below it, the horizon 108 px, 150 px of ribbon scale), but here the paste box stays where it
+ * is (owner, 2026-11-29: "keep box fixed"), and the ribbons flow up under the headline, behind the lede ("take the wave
+ * animation up from the paste box … up more under the hero text"); the horizon and the grid fill the gap above the box.
  */
-export const RIBBON_BELOW_LEDE = 34;
-export const HORIZON_BELOW_LEDE = 40;
+export const RIBBON_BELOW_LEDE = -30;
+export const HORIZON_BELOW_LEDE = 8;
+/**
+ * A wide screen (640 px and up): the paste box is only the middle column, so the ribbons flow just above it and stay in
+ * view beside it — stretched across a laptop's width behind the small lede, they washed the words out.
+ */
+export const WIDE_FROM = 640;
+export const RIBBON_BELOW_LEDE_WIDE = 34;
+export const HORIZON_BELOW_LEDE_WIDE = 40;
 export const RIBBON_SCALE = 118;
 /** The design's reduced-motion frame. */
 export const STILL_T = 2.0;
@@ -185,8 +193,9 @@ export function mountWave(host: HTMLElement, opts: WaveOptions): WaveHandle | nu
     const l = opts.lede()?.getBoundingClientRect();
     const H = f.height || 1;
     const ledeBottom = l ? l.bottom - f.top : H * 0.55;
-    CY = 1 - (ledeBottom + RIBBON_BELOW_LEDE) / H;
-    HZ = 1 - (ledeBottom + HORIZON_BELOW_LEDE) / H;
+    const wide = host.clientWidth >= WIDE_FROM;
+    CY = 1 - (ledeBottom + (wide ? RIBBON_BELOW_LEDE_WIDE : RIBBON_BELOW_LEDE)) / H;
+    HZ = 1 - (ledeBottom + (wide ? HORIZON_BELOW_LEDE_WIDE : HORIZON_BELOW_LEDE)) / H;
     SC = RIBBON_SCALE / H;
   };
   const resize = () => {

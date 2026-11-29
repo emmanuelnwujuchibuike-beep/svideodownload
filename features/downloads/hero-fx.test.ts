@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { HORIZON_BELOW_LEDE, RIBBON_BELOW_LEDE, SOFTWARE_RENDERER, STILL_T, WAVE_FS } from "./hero-wave";
+import { HORIZON_BELOW_LEDE, HORIZON_BELOW_LEDE_WIDE, RIBBON_BELOW_LEDE, RIBBON_BELOW_LEDE_WIDE, SOFTWARE_RENDERER, STILL_T, WAVE_FS } from "./hero-wave";
 
 /*
   Owner, 2026-11-29 (design/frenzsave-hero-wave.html): "remove the brick hero animation and replace with the wave hero
@@ -48,9 +48,14 @@ describe("the wave hero is the design's scene, exactly", () => {
     expect(`${frame} gl.texImage2D(0)`).toMatch(/texImage2D/);
   });
 
-  it("the paste box stays put: the ribbons ride the gap under the lede, the horizon just above the box", () => {
-    expect(RIBBON_BELOW_LEDE).toBeGreaterThan(0);
-    expect(HORIZON_BELOW_LEDE).toBeGreaterThan(RIBBON_BELOW_LEDE);
+  it("the paste box stays put: the ribbons flow up under the headline, the horizon between the lede and the box", () => {
+    // owner, 2026-11-29: "take the wave animation up from the paste box … up more under the hero text"
+    expect(RIBBON_BELOW_LEDE).toBeLessThan(0);
+    expect(HORIZON_BELOW_LEDE).toBeGreaterThan(0);
+    expect(HORIZON_BELOW_LEDE).toBeLessThan(34); // above the paste box (34 px under the lede)
+    // a laptop: the box is only the middle column, so the ribbons ride just above it and show beside it
+    expect(RIBBON_BELOW_LEDE_WIDE).toBeGreaterThan(0);
+    expect(HORIZON_BELOW_LEDE_WIDE).toBeGreaterThan(RIBBON_BELOW_LEDE_WIDE);
     expect(css).toMatch(/:has\(> \.fz-fx\) #download \{\s*margin-top: 34px;/);
     expect(STILL_T).toBe(2.0);
   });

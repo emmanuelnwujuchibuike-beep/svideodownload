@@ -29,7 +29,7 @@ import { AdCampaignPaymentsLazy } from "@/features/admin/ad-campaign-payments-la
 import { AdCampaignsDeskLazy } from "@/features/admin/ad-campaigns-desk-lazy";
 import { AdManager } from "@/features/admin/ad-manager";
 import { AdDeliveryMonitorLazy } from "@/features/admin/ad-delivery-monitor-lazy";
-import { AdCaseStudiesLazy, AdHouseStatsLazy, AdReferralSettingsLazy, AdTrialSettingsLazy } from "@/features/admin/ad-growth-controls-lazy";
+import { AdCaseStudiesLazy, AdDiscountSwitchLazy, AdHouseStatsLazy, AdReferralSettingsLazy, AdTrialSettingsLazy } from "@/features/admin/ad-growth-controls-lazy";
 import { AdPlatformControlsLazy } from "@/features/admin/ad-platform-controls-lazy";
 import { AdSafetyCenterLazy } from "@/features/admin/ad-safety-center-lazy";
 import { AdminPanel, AdminShell } from "@/features/admin/admin-shell";
@@ -425,6 +425,8 @@ export default async function AdminPage() {
                 { id: "placements", label: "Ad placements", content: <AdManager ads={adRecords} /> },
                 /* Ad Platform Part 7: review, pause, remove and refund self-serve campaigns; advertisers. Loads when shown. */
                 { id: "campaigns", label: "Campaigns", content: <AdCampaignsDeskLazy /> },
+                /* owner, 2026-11-29: the all-slot discount in its own tab — one switch, the %, the end date */
+                { id: "discount", label: "Discount", content: <AdDiscountSwitchLazy /> },
                 /* Self-serve campaigns paid through Paystack (Part 3) - loads when shown. */
                 /* Part 3 (0242): guaranteed-views obligations, capacity, audited delivery actions. Loads when shown. */
                 { id: "delivery-monitor", label: "Delivery monitor", content: <AdDeliveryMonitorLazy /> },

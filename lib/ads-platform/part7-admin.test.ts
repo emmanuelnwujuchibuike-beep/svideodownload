@@ -140,14 +140,15 @@ describe("admin routes and panels", () => {
     expect(page).toContain('{ id: "campaigns", label: "Campaigns", content: <AdCampaignsDeskLazy /> },');
     expect(page).toContain('{ id: "self-serve-rules", label: "Self-serve rules", content: <AdPlatformControlsLazy /> },');
     // 0325 (owner, 2026-11-06: "stop adding different functions in one section"): each new job is its OWN tab with ONE panel
-    for (const [id, label, panel] of [["free-trial", "Free trial", "AdTrialSettingsLazy"], ["creator-referrals", "Creator referrals", "AdReferralSettingsLazy"], ["case-studies", "Case studies", "AdCaseStudiesLazy"], ["house-ads", "House ads", "AdHouseStatsLazy"]]) {
+    // 2026-11-29: the all-slot Discount is its own tab too
+    for (const [id, label, panel] of [["free-trial", "Free trial", "AdTrialSettingsLazy"], ["creator-referrals", "Creator referrals", "AdReferralSettingsLazy"], ["case-studies", "Case studies", "AdCaseStudiesLazy"], ["house-ads", "House ads", "AdHouseStatsLazy"], ["discount", "Discount", "AdDiscountSwitchLazy"]]) {
       expect(page).toContain(`{ id: "${id}", label: "${label}", content: <${panel} /> },`);
     }
     // teeth: no Ads tab stacks two panels in a fragment again
     const stacked = /label: "[^"]+", content: <>\s*<\w+Lazy \/>\s*<\w+Lazy \/>/;
     expect(page).not.toMatch(stacked);
     expect('{ id: "x", label: "X", content: <><AdPlatformControlsLazy /><AdTrialSettingsLazy /></> },').toMatch(stacked);
-    expect(code("features/admin/ad-growth-controls-lazy.tsx").match(/ssr: false/g)).toHaveLength(4);
+    expect(code("features/admin/ad-growth-controls-lazy.tsx").match(/ssr: false/g)).toHaveLength(5);
     expect(code("features/admin/ad-growth-controls.tsx")).not.toMatch(/setInterval|refetchInterval/);
     for (const f of ["features/admin/ad-campaigns-desk-lazy.tsx", "features/admin/ad-platform-controls-lazy.tsx"]) expect(code(f)).toContain("ssr: false");
     for (const f of ["features/admin/ad-campaigns-desk.tsx", "features/admin/ad-platform-controls.tsx"]) {

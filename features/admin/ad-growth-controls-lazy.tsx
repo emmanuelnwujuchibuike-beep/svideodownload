@@ -6,4 +6,6 @@ import dynamic from "next/dynamic";
 export const AdTrialSettingsLazy = dynamic(() => import("./ad-growth-controls").then((m) => m.AdTrialSettings), { ssr: false });
 export const AdReferralSettingsLazy = dynamic(() => import("./ad-growth-controls").then((m) => m.AdReferralSettings), { ssr: false });
 export const AdCaseStudiesLazy = dynamic(() => import("./ad-growth-controls").then((m) => m.AdCaseStudies), { ssr: false });
+/** Discount (owner, 2026-11-29): one switch, one percentage, one end date — every slot. */
+export const AdDiscountSwitchLazy = dynamic(() => import("./ad-discount-switch").then((m) => m.AdDiscountSwitch), { ssr: false });
 export const AdHouseStatsLazy = dynamic(() => import("./ad-growth-controls").then((m) => m.AdHouseStats), { ssr: false });

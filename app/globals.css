@@ -4123,9 +4123,9 @@ html:not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar {
   inherits: true;
   initial-value: #140a38;
 }
+/* not eased in CSS — at a turn hero-fx.tsx walks --fz-top frame by frame (Safari samples an eased value at its END) */
 html {
   --fz-top: #140a38;
-  transition: --fz-top var(--fz-turn) ease-in-out;
 }
 html[data-hero="robot"] {
   --fz-top: #ece8ff;

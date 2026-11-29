@@ -207,3 +207,22 @@ describe("the robot never heats a phone and nothing runs when nobody is looking"
     expect(`${bare} .fz-fx__robo > b { animation: drift 16s; }`).toMatch(/animation\s*:/);
   });
 });
+
+describe("the top colour walks with the hero on the scenes' own curve (owner's recording, 2026-11-29)", () => {
+  it("CSS ease-in-out, and colours mixed between the two heroes' tops", async () => {
+    const { easeInOut, mixHex, heroTopColour } = await import("./hero-rotation");
+    expect(easeInOut(0)).toBe(0);
+    expect(easeInOut(1)).toBe(1);
+    expect(easeInOut(0.5)).toBeCloseTo(0.5, 3);
+    // slow at the ends, like the scenes' opacity fade
+    expect(easeInOut(0.1)).toBeLessThan(0.05);
+    expect(easeInOut(0.9)).toBeGreaterThan(0.95);
+    expect(mixHex("#140a38", "#ece8ff", 0)).toBe("#140a38");
+    expect(mixHex("#140a38", "#ece8ff", 1)).toBe("#ece8ff");
+    expect(mixHex("#000000", "#ffffff", 0.5)).toBe("#808080");
+    expect(heroTopColour("wave", false)).toBe("#140a38");
+    expect(heroTopColour("robot", false)).toBe("#ece8ff");
+    // teeth: a straight line is not the scenes' curve
+    expect(Math.abs(easeInOut(0.2) - 0.2)).toBeGreaterThan(0.05);
+  });
+});

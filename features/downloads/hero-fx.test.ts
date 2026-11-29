@@ -94,8 +94,9 @@ describe("the wave never heats a phone and nothing runs when nobody is looking",
     for (const t of transitions) for (const part of t.split(",")) expect(part.trim(), t).toMatch(/var\(--fz-turn\) ease-in-out$/);
     expect(css).toContain("--fz-turn: 1.2s;");
     expect(readFileSync("features/downloads/hero-rotation.ts", "utf8")).toContain("export const HERO_FADE_MS = 1200;");
-    // the strip's theme-color changes at the turn's midpoint, not ahead of the hero
-    expect(fx).toContain("themeTimer = window.setTimeout(() => paintThemeColour(document, cur, dark()), HERO_FADE_MS / 2);");
+    // the top colour (bar, strip, theme-color) walks with the hero, frame by frame (owner's recording: it snapped first)
+    expect(fx).toContain("stopTween = tweenTopColour(root, document, heroTopColour(was, dark()), heroTopColour(next, dark()), HERO_FADE_MS);");
+    expect(css).not.toContain("transition: --fz-top");
   });
 
   it("teeth: a CSS animation or a blur in the hero is caught", () => {

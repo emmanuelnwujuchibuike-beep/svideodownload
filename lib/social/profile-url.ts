@@ -54,6 +54,13 @@ export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
 
 export const isReservedHandle = (h: string) => RESERVED_HANDLES.has(h.toLowerCase());
 
+/**
+ * Reserved names an ADMIN account may still take (owner, 2026-11-28: tried to rename to @frenzsave and was refused).
+ * They are reserved to keep the brand from being impersonated, not because the app uses the path, so the official
+ * account may hold one. They stay in RESERVED_HANDLES, so the profile lives at /u/<name> and every member is refused.
+ */
+export const ADMIN_ONLY_HANDLES: ReadonlySet<string> = new Set(["frenzsave"]);
+
 /** A handle that may live at `/<handle>`: the right shape and not reserved. */
 export const isTopLevelHandle = (h: string) => HANDLE_RE.test(h) && !RESERVED_HANDLES.has(h);
 

@@ -4,7 +4,9 @@ import { z } from "zod";
 
 import { LIVE_MODULE_KEYS } from "@/lib/profile/modules";
 import { SELECTABLE_PROFILE_TYPE_KEYS } from "@/lib/profile/profile-types";
+import { getAdminIdentity } from "@/lib/admin/require-admin";
 import { forgetPublicProfile, normalizeHandle } from "@/lib/social/profile";
+import { ADMIN_ONLY_HANDLES, HANDLE_RE } from "@/lib/social/profile-url";
 import { PROFILE_ACCENT_KEYS, PROFILE_MOODS } from "@/lib/social/profile-moods";
 import { createClient } from "@/lib/supabase/server";
 
@@ -69,12 +71,15 @@ export async function PATCH(request: Request) {
 
   const update: Record<string, unknown> = {};
   if (parsed.data.handle !== undefined) {
-    const norm = normalizeHandle(parsed.data.handle);
+    let norm = normalizeHandle(parsed.data.handle);
     if (!norm) {
-      return NextResponse.json(
-        { error: "Handle must be 3–20 letters/numbers/underscores and not reserved." },
-        { status: 400 },
-      );
+      const h = parsed.data.handle.trim().toLowerCase().replace(/^@/, "");
+      if (!HANDLE_RE.test(h)) {
+        return NextResponse.json({ error: "A username is 3–20 letters, numbers or underscores." }, { status: 400 });
+      }
+      // a brand name only the official (admin) account may hold — the role is read from the database, never the request
+      if (ADMIN_ONLY_HANDLES.has(h) && (await getAdminIdentity())?.id === user.id) norm = h;
+      else return NextResponse.json({ error: `@${h} is reserved by Frenz. Please choose another username.` }, { status: 400 });
     }
     update.handle = norm;
   }

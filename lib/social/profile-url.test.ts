@@ -7,7 +7,7 @@ import { REMOVED_SEO_PAGES } from "@/lib/seo/removed-seo-pages";
 import { SEO_SLUGS } from "@/lib/seo/seo-pages";
 import { CATEGORIES } from "@/lib/social/categories";
 
-import { HANDLE_RE, isProfilePath, profileHandleFromPath, profilePath, profileRoute, RESERVED_HANDLES } from "./profile-url";
+import { ADMIN_ONLY_HANDLES, HANDLE_RE, isProfilePath, profileHandleFromPath, profilePath, profileRoute, RESERVED_HANDLES } from "./profile-url";
 
 /**
  * Profiles at /:handle (owner, 2026-10-17): https://www.frenzsave.com/chris. The middleware's
@@ -86,6 +86,16 @@ describe("🔴 no handle can ever shadow an app page", () => {
   it("every top-level route and public folder that LOOKS like a handle is reserved", () => {
     const unreserved = [...routes, ...publicDirs].filter((n) => HANDLE_RE.test(n) && !RESERVED_HANDLES.has(n));
     expect(unreserved).toEqual([]);
+  });
+
+  it("an admin-only name stays reserved for members and is never a real route or public folder (owner, 2026-11-28)", () => {
+    for (const h of ADMIN_ONLY_HANDLES) {
+      expect(RESERVED_HANDLES.has(h), h).toBe(true);
+      expect(HANDLE_RE.test(h), h).toBe(true);
+      expect([...routes, ...publicDirs], h).not.toContain(h);
+    }
+    // teeth: a route name on the admin-only list would be caught
+    expect([...routes].filter((r) => new Set([...ADMIN_ONLY_HANDLES, "feed"]).has(r))).toEqual(["feed"]);
   });
 
   it("teeth: a new top-level route not on the list is caught", () => {

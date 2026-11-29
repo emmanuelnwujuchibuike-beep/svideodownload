@@ -13,7 +13,7 @@ export function alreadyNotified(cookieHeader: string | null): boolean {
 }
 
 /**
- * Alert every admin (push + email) that `user` just signed in, with their
+ * Alert every admin (push only) that `user` just signed in, with their
  * profile, plan, geo and device. Shared by the in-page sign-ins
  * (POST /api/auth/notify-signin) and the redirect sign-ins that finish on
  * /auth/callback (Google, email links) — those never run the page's code.

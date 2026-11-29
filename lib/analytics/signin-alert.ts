@@ -1,13 +1,11 @@
 import { sendSmartPush } from "@/lib/notifications/smart-delivery";
-import { alertEmailHtml, sendAdminEmail } from "@/lib/notify";
 import { SITE_URL } from "@/lib/site";
 import { resolveAdminUserIds } from "@/lib/support/chat";
 
 /**
- * Notify every admin — push AND email — that a user just signed in, with their
- * details (owner: "let admin receive push notification and email on every user
- * that signed in, and their details and everything"). Reuses the same admin-fanout
- * the Support inbox uses. Best-effort; never throws into the caller.
+ * Notify every admin by PUSH that a user just signed in, with their details.
+ * Push only — the owner turned the per-sign-in email off (11-28). Reuses the
+ * same admin-fanout the Support inbox uses. Best-effort; never throws.
  */
 export interface SignInDetails {
   name: string;
@@ -20,10 +18,6 @@ export interface SignInDetails {
   browser: string;
   os: string;
   when: string;
-}
-
-function esc(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 export async function notifyAdminsOfSignIn(d: SignInDetails): Promise<void> {
@@ -54,26 +48,6 @@ export async function notifyAdminsOfSignIn(d: SignInDetails): Promise<void> {
     /* push is best-effort */
   }
 
-  // Email the admin inbox.
-  try {
-    await sendAdminEmail(
-      `New sign-in: ${d.name}`,
-      alertEmailHtml({
-        heading: "A user signed in",
-        intro: `${esc(d.name)} just signed in to FrenzSave.`,
-        rows: [
-          { label: "Name", value: esc(d.name) },
-          { label: "Handle", value: d.handle ? `@${esc(d.handle)}` : "—" },
-          { label: "Email", value: d.email ? esc(d.email) : "—" },
-          { label: "Plan", value: esc(d.plan) },
-          { label: "Location", value: esc(where || "Unknown") },
-          { label: "Device", value: esc(`${d.device} · ${d.browser} · ${d.os}`) },
-          { label: "When", value: esc(d.when) },
-        ],
-        footnote: "FrenzSave · Sign-in alerts",
-      }),
-    );
-  } catch {
-    /* email is best-effort */
-  }
+  // No email: the owner (11-28) wants sign-ins as a push notification only —
+  // an email on every sign-in flooded the admin inbox.
 }

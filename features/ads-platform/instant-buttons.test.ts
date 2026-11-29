@@ -40,7 +40,7 @@ describe("every advertising button answers the first tap", () => {
     expect(promote).toContain("<TapOnceLink");
     // 2026-10-15 (owner): renamed "My ads" — it opens the advertiser's own campaigns
     expect(promote).toContain('href="/advertise/campaigns"');
-    expect(promote).toContain("data-[pending]:scale-95");
+    expect(promote).toContain("data-[pending]:scale-[0.98]");
   });
 
   it("AiButtonLink's tapOnce is the Earn button's TapOnceLink, with its pending look", () => {

@@ -48,46 +48,47 @@ describe("admin can switch a campaign period off", () => {
   });
 });
 
-describe("the My ads button (was Promote) has fixed homes — no dragging, no floating (owner, 2026-10-09; 2026-10-15)", () => {
+describe("the ad button has one fixed home — beside More from Frenz Studio, under the paste box (owner, 2026-11-29)", () => {
   /** Where it lives, as a function of the sources, so the teeth can run it on broken copies. */
-  function fixedHomes(core: string, header: string, button: string, topbar: string = TOPBAR): boolean {
+  const ROW = '<PromoteButton discount={adDiscount} />';
+  function fixedHome(core: string, page: string, header: string, topbar: string, button: string): boolean {
     return (
-      // 2026-10-15 (owner): "move it to the top header" — on /downloads it is in the top bar, no longer in the hero
-      !core.includes("<PromoteButton") &&
-      topbar.includes('{pathname === "/downloads" && !searchActive ? <PromoteButton /> : null}') &&
-      // 2026-10-28 (owner, "lean desktop header", 31573c6): the PHONE row keeps it beside Install; the desktop row lost it
-      // and reaches advertising through the menu drawer's Advertise entry
-      // 2026-10-30 (owner: "bring back … the ad button"): for EVERY visitor again — the 10-29 members-only rule is undone
-      (header.match(/\{landing \? <PromoteButton size="header" \/> : null\}/g) ?? []).length === 1 &&
-      header.includes('{ href: "/advertise", labelKey: "nav.advertise" }') &&
+      // 2026-11-29 (owner): "remove the self ad button from the top header to this section where more on Frenz studio is
+      // … opposite the Frenz studio button, they should be left and right" — on both pages, out of both top bars
+      core.includes(ROW) &&
+      page.includes(ROW) &&
+      !/<PromoteButton/.test(header) &&
+      !/<PromoteButton/.test(topbar) &&
+      // for EVERY visitor (owner, 2026-10-30) — no sign-in gate on it
+      !/user \? <PromoteButton|enabled && user/.test(core + page) &&
       !/drag|createPortal|pointermove|position: fixed|\bfixed\b/.test(button) &&
-      // 2026-10-25 (owner): "just the ad icon" — "My ads" is the accessible name, no longer visible text
-      button.includes('aria-label="My ads"')
+      // its words (owner): "Advertise on Frenz" + "Show your business and brand to all Frenzsave audience during Downloads"
+      /\n\s*Advertise on Frenz\n/.test(button) &&
+      button.includes('"Show your business and brand to all Frenzsave audience during Downloads"') &&
+      // only "Advertise on Frenz" is written (owner, 2026-11-29) — no caption line under the row
+      !core.includes("{ADVERTISE_LINE}") &&
+      !page.includes("{ADVERTISE_LINE}")
     );
   }
   const core = code("features/downloads/download-page-core.tsx");
+  const page = code("features/downloads/downloads-page.tsx");
   const TOPBAR = code("features/app-shell/app-topbar.tsx");
   const header = code("components/layout/site-header.tsx");
-  // comments stripped: the file documents the bubble it replaced
+  // comments stripped: the file documents the homes it had before
   const button = code("features/downloads/promote-button.tsx").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-  it("in the /downloads top bar and beside Install in the landing's phone row (the desktop has the drawer), labelled My ads", () => {
-    expect(fixedHomes(core, header, button)).toBe(true);
+  it("in the row with More from Frenz Studio on the landing and /downloads, no longer in either top bar", () => {
+    expect(fixedHome(core, page, header, TOPBAR, button)).toBe(true);
+    // Studio left, the ad button right, in one row
+    expect(core.indexOf("{studio ?")).toBeLessThan(core.indexOf(ROW));
   });
-  it("teeth: a draggable/fixed button, or losing a home, fails", () => {
-    expect(fixedHomes(core, header, button + "\nconst drag = 1;")).toBe(false);
-    expect(fixedHomes(core, header, button, TOPBAR.replace('{pathname === "/downloads" && !searchActive ? <PromoteButton /> : null}', ""))).toBe(false);
-    expect(fixedHomes(core, header.replace('{landing ? <PromoteButton size="header" /> : null}', ""), button)).toBe(false);
-    // hidden from guests again (members only) → fails (owner, 2026-10-30)
-    expect(fixedHomes(core, header.replace('{landing ? <PromoteButton size="header" /> : null}', '{landing && enabled && user ? <PromoteButton size="header" /> : null}'), button)).toBe(false);
+  it("teeth: a draggable/fixed button, a lost home, a top-bar copy or other words fail", () => {
+    expect(fixedHome(core, page, header, TOPBAR, button + "\nconst drag = 1;")).toBe(false);
+    expect(fixedHome(core.replace(ROW, ""), page, header, TOPBAR, button)).toBe(false);
+    expect(fixedHome(core, page, header, TOPBAR + "<PromoteButton />", button)).toBe(false);
+    expect(fixedHome(core, page, header, TOPBAR, button.replace("Advertise on Frenz", "My ads"))).toBe(false);
   });
-  it("just the ad icon, set into the header like its other icons (owner, 2026-10-25), and the floating bubble is gone", () => {
-    // the shared header icon tile and target — not a pill with words
-    expect(button).toContain("<IconTile>");
-    expect(button).toContain("inline-flex h-11 w-11");
-    expect(button).not.toMatch(/>\s*My ads\s*</);
-    // the megaphone stays, with no disc behind it (owner, 2026-10-15)
+  it("the floating bubble is still gone", () => {
     expect(button).toContain("<Megaphone");
-    expect(button).not.toContain("bg-gradient-to-br from-violet-100");
     expect(() => code("features/downloads/promote-bubble.tsx")).toThrow();
     expect(() => code("features/downloads/promote-bubble-lazy.tsx")).toThrow();
   });

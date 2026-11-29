@@ -88,10 +88,10 @@ describe("small fixes", () => {
     expect(b).toContain("group-data-[pending]:inline-block");
   });
 
-  it("My ads on /downloads is in the top bar, not the hero (owner 2026-10-15: move it to the top header)", () => {
-    expect(code("features/app-shell/app-topbar.tsx")).toContain("<PromoteButton />");
+  it("the ad button is beside More from Frenz Studio, not in the top bar (owner 2026-11-29; it was in the bar since 2026-10-15)", () => {
+    expect(code("features/app-shell/app-topbar.tsx")).not.toContain("<PromoteButton");
     const core = code("features/downloads/download-page-core.tsx");
-    expect(core).not.toContain("<PromoteButton");
+    expect(core).toContain('<PromoteButton discount={adDiscount} />');
     // no credits strip above the landing's hero either (2026-10-18: one layout, the redesign)
     expect(core).not.toContain("<AiCreditStrip");
     // the redesigned /downloads (2026-10-18) renders no credits strip at all

@@ -41,6 +41,20 @@ export function summarizeCatalog(raw: unknown, now: number = Date.now()): Public
   };
 }
 
+/**
+ * The discount the "Advertise on Frenz" button may claim (owner, 2026-11-29: "put a 50% off discount on it … so they
+ * know there's a discount" — decided: the LIVE promotion from Admin → Ads promotions, nothing when none is live). Only
+ * a real, live percentage; read when the landing / /downloads page is (re)generated, never per visitor.
+ */
+export function adDiscountOf(s: PublicAdSummary): number | null {
+  const pct = s.promotion?.discountPercent ?? 0;
+  return s.enabled && Number.isFinite(pct) && pct > 0 ? Math.min(90, Math.round(pct)) : null;
+}
+
+export async function getAdDiscountPercent(): Promise<number | null> {
+  return adDiscountOf(await getPublicAdSummary());
+}
+
 export async function getPublicAdSummary(): Promise<PublicAdSummary> {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return OFF;
   try {

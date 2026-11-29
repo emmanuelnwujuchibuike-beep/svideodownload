@@ -13,7 +13,6 @@ import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { useUser } from "@/features/auth/use-user";
 import { UserMenu } from "@/features/auth/user-menu";
 import { InstallCta, InstallHeaderCta } from "@/features/pwa/install-button";
-import { PromoteButton } from "@/features/downloads/promote-button";
 import { LanguageSelector } from "@/components/i18n/language-selector";
 import { useShowAds } from "@/features/monetization/use-show-ads";
 import { useCoverScrolled } from "@/features/app-shell/use-cover-scrolled";
@@ -512,11 +511,8 @@ export function SiteHeader({
               unchanged and there is no layout shift either way.
             */}
             {landing ? <InstallHeaderCta label="Install" glass /> : <SearchTriggerIcon />}
-            {/* Promote, fixed beside Install (owner, 2026-10-09: "make it be close to
-                the install button in the landing page"). */}
-            {/* For EVERY visitor again (owner, 2026-10-30: "bring back … the ad button"; the 2026-10-29 members-only
-                change is undone, and /advertise/campaigns opens for guests again — lib/auth/app-only-paths.ts). */}
-            {landing ? <PromoteButton size="header" /> : null}
+            {/* The ad button left the header for the row under the paste box, beside "More from Frenz Studio"
+                (owner, 2026-11-29) — features/downloads/promote-button.tsx. */}
             {/* Language selector — the top ~50 languages (owner, replaced the
                 downloads/history icon; History is in the bottom nav). On the
                 landing it lives in the menu drawer instead (owner, 2026-10-15). */}

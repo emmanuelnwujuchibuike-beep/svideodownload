@@ -63,6 +63,17 @@ describe("the wave and the robot take turns, and the next visit opens with the o
     expect(ran(null)).toBe("wave");
     // a value saved by the brick-wall version opens with the wave
     expect(ran("brick")).toBe("wave");
+    // the robot visit's status-bar colour is set before the first paint, from the same script
+    const metas = [{ c: "#140a38", setAttribute(_: string, v: string) { this.c = v; } }, { c: "#140a38", setAttribute(_: string, v: string) { this.c = v; } }];
+    const root = Object.assign(new Root(), { classList: { contains: () => false } });
+    new Function("localStorage", "document", HERO_BOOT_JS)({ getItem: () => "robot" }, { documentElement: root, querySelectorAll: () => metas });
+    expect(metas.map((m) => m.c)).toEqual(["#ece8ff", "#ece8ff"]);
+    const darkRoot = Object.assign(new Root(), { classList: { contains: (c: string) => c === "dark" } });
+    new Function("localStorage", "document", HERO_BOOT_JS)({ getItem: () => "robot" }, { documentElement: darkRoot, querySelectorAll: () => metas });
+    expect(metas[0]!.c).toBe("#1d1446");
+    // the same colours the robot's ground starts with, and the ones the turns paint (hero-rotation.ts heroTopColour)
+    expect(css).toMatch(/\.fz-fx__robo::after \{[^}]*background: linear-gradient\(180deg, #ece8ff 0,/);
+    expect(css).toMatch(/\.dark \.fz-fx__robo::after \{\s*background: linear-gradient\(180deg, #1d1446 0,/);
     // storage that throws (private mode) never breaks the page
     expect(() => new Function("localStorage", "document", HERO_BOOT_JS)({ getItem: () => { throw new Error("denied"); } }, { documentElement: new Root() })).not.toThrow();
     expect(() => rememberNext({ setItem: () => { throw new Error("full"); } }, "robot")).not.toThrow();

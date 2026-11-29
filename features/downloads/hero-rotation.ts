@@ -23,8 +23,13 @@ export const HERO_PREPARE_MS = 3_000;
 
 export const otherHero = (k: HeroKind): HeroKind => (k === "wave" ? "robot" : "wave");
 
-/** Read in <head>, before anything paints: the robot entry marks <html data-hero="robot">. Never throws. */
-export const HERO_BOOT_JS = `try{if(localStorage.getItem("${HERO_KEY}")==="robot")document.documentElement.setAttribute("data-hero","robot")}catch(e){}`;
+/**
+ * Read in <head>, before anything paints: the robot entry marks <html data-hero="robot"> AND repaints the page's
+ * theme-color (the browser's status-bar strip) in the robot's top colour right away — the theme-color tags come earlier
+ * in <head>, and the theme class is already set by the theme's boot script (owner, 2026-11-29: "both hero's safe area
+ * are different colours, even the robot hero also" — the strip was the wave's until the app's code ran). Never throws.
+ */
+export const HERO_BOOT_JS = `try{if(localStorage.getItem("${HERO_KEY}")==="robot"){var d=document.documentElement;d.setAttribute("data-hero","robot");var c=d.classList.contains("dark")?"#1d1446":"#ece8ff";var m=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<m.length;i++)m[i].setAttribute("content",c)}}catch(e){}`;
 
 /** The hero this entry opened with (what the boot script decided). */
 export function heroOnScreen(root: { getAttribute(n: string): string | null }): HeroKind {

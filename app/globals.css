@@ -4320,6 +4320,18 @@ html[data-hero="robot"] .fz-fx > canvas {
 html[data-hero="robot"] .fz-fx__robo {
   opacity: 1;
 }
+/* its top edge is exactly its top colour — the colour the browser paints the status-bar strip above the page — so the
+   strip runs into the hero with no seam; the soft lights start below it (owner, 2026-11-29) */
+.fz-fx__robo::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 56px;
+  background: linear-gradient(180deg, #ece8ff 0, rgb(236 232 255 / 0) 100%);
+}
+.dark .fz-fx__robo::after {
+  background: linear-gradient(180deg, #1d1446 0, rgb(29 20 70 / 0) 100%);
+}
 .fz-fx__robo > b {
   position: absolute;
   display: block;

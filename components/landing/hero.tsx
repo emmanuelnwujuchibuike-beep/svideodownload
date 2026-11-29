@@ -1,4 +1,5 @@
 import { DownloadPageCore } from "@/features/downloads/download-page-core";
+import { getAdDiscountPercent } from "@/lib/ads-platform/public-summary";
 import { ServiceNotice } from "@/features/downloads/service-notice";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { getMultiLinkSettings, publicMultiLinkConfig } from "@/lib/downloads/multi-link";
@@ -45,7 +46,7 @@ export async function Hero() {
     weight" — the Wallpapers card is static, and Frenz AI is a plain glass row between the paste card and Batch
     download, features/downloads/frenz-ai-row.tsx).
   */
-  const [platformStatus, multiLink, landing, studio] = await Promise.all([
+  const [platformStatus, multiLink, landing, studio, adDiscount] = await Promise.all([
     getPlatformStatus(),
     // a cached settings read, so it adds no measurable time to the hero
     getMultiLinkSettings(),
@@ -53,6 +54,8 @@ export async function Hero() {
     getLandingSettings(),
     // "More from Frenz Studio" links (cached; empty ⇒ no button)
     getStudioLinks(),
+    // the live ad promotion's percentage for the "Advertise on Frenz" tag (null ⇒ no tag)
+    getAdDiscountPercent(),
   ]);
 
   return (
@@ -60,6 +63,7 @@ export async function Hero() {
       <DownloadPageCore
         notice={landing.serviceNoticeEnabled ? <ServiceNotice /> : null}
         studio={<StudioMore links={visibleStudioLinks(studio)} />}
+        adDiscount={adDiscount}
         platformStatus={platformStatus}
         showDisclaimer
         multiLink={publicMultiLinkConfig(multiLink)}

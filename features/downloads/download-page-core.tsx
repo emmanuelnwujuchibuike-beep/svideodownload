@@ -1,6 +1,7 @@
 "use client";
 
 import { DownloadDisclaimer } from "@/components/legal/download-disclaimer";
+import { PromoteButton } from "@/features/downloads/promote-button";
 import { RightsNotice } from "@/components/legal/rights-notice";
 import { HilltopSlot } from "@/features/monetization/hilltop-slot";
 import { LazyAdSurface } from "@/features/monetization/lazy-ad-surface";
@@ -83,9 +84,12 @@ export function DownloadPageCore({
   showStorage = true,
   notice = null,
   studio = null,
+  adDiscount = null,
 }: {
   /** "More from Frenz Studio" — a server-rendered button + native popover (features/more-from-studio/studio-more.tsx), no client JS. */
   studio?: React.ReactNode;
+  /** The live ad promotion's percentage for the "Advertise on Frenz" tag — null: no tag (lib/ads-platform/public-summary.ts). */
+  adDiscount?: number | null;
   /** The service-status warning, drawn right above the paste box (features/downloads/service-notice.tsx). */
   notice?: React.ReactNode;
   /** the Cloud storage row — off on the landing, where a guest has none (owner, 2026-10-28) */
@@ -123,7 +127,13 @@ export function DownloadPageCore({
       <Card as="section" raised id="download" aria-label="Download a link" className="mt-5 scroll-mt-20 rounded-[30px] border-transparent p-3 shadow-[0_0_0_1px_rgba(30,20,70,0.06),0_24px_50px_-20px_rgba(60,40,140,0.35)] dark:border-frenz-line dark:shadow-[0_24px_50px_-20px_rgba(0,0,0,0.7)]">
         <DownloadBox surface="frenz" platformStatus={platformStatus} multiLink={multiLink} afterForm={installBanner ? <InstallHeroBanner /> : null} />
       </Card>
-      {studio ? <div className="mt-3">{studio}</div> : null}
+      {/* "More from Frenz Studio" left, "Advertise on Frenz" right — one row, the same height (owner, 2026-11-29: the ad
+          button moved here from the top bar; "on the ad button only write advertise on Frenz"). No Studio links: the ad button
+          alone, centred. */}
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+        {studio ? <div className="flex [&:empty]:hidden">{studio}</div> : null}
+        <PromoteButton discount={adDiscount} />
+      </div>
       {/* Frenz AI + Wallpapers, between the paste card and Batch download (owner, 2026-11-01) — static glass, no server read */}
       {showFrenzAi ? <ToolRows className="mt-4" /> : null}
       <MultiLinkButton config={multiLink} surface="frenz" className="mt-3" />

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { getAdDiscountPercent } from "@/lib/ads-platform/public-summary";
 import { Suspense } from "react";
 
 import { AppContent } from "@/features/app-shell/app-content";
@@ -154,7 +155,7 @@ async function DownloadsData() {
     Three cached global reads, nothing per-member (owner, 2026-11-01: "the plan is to reduce the landing and Download
     weight"), baked into the static document — the same three the landing hero reads (components/landing/hero.tsx).
   */
-  const [platformStatus, multiLink, landing, studio] = await Promise.all([
+  const [platformStatus, multiLink, landing, studio, adDiscount] = await Promise.all([
     // the supported-platforms strip lives inside a client component, so its status arrives as a prop from here
     getPlatformStatus(),
     // the batch downloader's admin visibility switch
@@ -163,6 +164,8 @@ async function DownloadsData() {
     getLandingSettings(),
     // "More from Frenz Studio" links (cached; empty ⇒ no button)
     getStudioLinks(),
+    // the live ad promotion's percentage for the "Advertise on Frenz" tag (null ⇒ no tag)
+    getAdDiscountPercent(),
   ]);
 
   return (
@@ -178,6 +181,7 @@ async function DownloadsData() {
       <DownloadsPage
         notice={landing.serviceNoticeEnabled ? <ServiceNotice /> : null}
         studio={<StudioMore links={visibleStudioLinks(studio)} />}
+        adDiscount={adDiscount}
         platformStatus={platformStatus}
         multiLink={publicMultiLinkConfig(multiLink)}
       />

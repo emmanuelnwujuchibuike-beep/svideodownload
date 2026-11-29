@@ -12,7 +12,6 @@ import { FEED_HEADER_CIRCLE } from "@/features/ui/floating-glass";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { NotificationBell } from "@/features/app-shell/notification-bell";
 import { InstallHeaderCta } from "@/features/pwa/install-button";
-import { PromoteButton } from "@/features/downloads/promote-button";
 import { setTopbarHidden } from "@/features/app-shell/topbar-visibility";
 import { isSlowConnection } from "@/lib/pwa/use-network-status";
 import { useTopbarCenter } from "@/features/app-shell/topbar-slot";
@@ -509,13 +508,7 @@ export function AppTopbar() {
         {/* one row at every phone width (owner, 2026-10-25: "arrange and organise both buttons"): Install, then three equal 44 px icons — My ads, Wallet, the bell */}
         {pathname === "/downloads" && !searchActive ? <InstallHeaderCta className="h-9 px-3 text-[13px] max-[374px]:hidden sm:px-3.5" label="Install" glass /> : null}
         {/* No Earn or Add friend in the top bar on /downloads (owner, 2026-10-16); Friends is in the bottom nav. */}
-        {/*
-          "My ads" — the megaphone and the words on a glass pill, set into this bar (owner 2026-10-15:
-          "move it to the top header … remove the circle background and leave just the icon and the
-          my ads text"). Measured on a replica with the production CSS: Install + My ads + the bell
-          fit from 375 px; on a narrower phone in a browser tab, Install steps out of this bar.
-        */}
-        {pathname === "/downloads" && !searchActive ? <PromoteButton /> : null}
+        {/* The ad button left this bar for the row under the paste box, beside "More from Frenz Studio" (owner, 2026-11-29). */}
 
         {/*
           Frenz Coin Part 5 ("Where the wallet lives", Entry 1, owner 2026-10-25): the balance pill beside the bell on

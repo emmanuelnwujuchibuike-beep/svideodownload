@@ -31,7 +31,7 @@ export const otherHero = (k: HeroKind): HeroKind => (k === "wave" ? "robot" : "w
  * in <head>, and the theme class is already set by the theme's boot script (owner, 2026-11-29: "both hero's safe area
  * are different colours, even the robot hero also" — the strip was the wave's until the app's code ran). Never throws.
  */
-export const HERO_BOOT_JS = `try{if(localStorage.getItem("${HERO_KEY}")==="robot"){var d=document.documentElement;d.setAttribute("data-hero","robot");var c=d.classList.contains("dark")?"#1d1446":"#ece8ff";var m=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<m.length;i++)m[i].setAttribute("content",c)}}catch(e){}`;
+export const HERO_BOOT_JS = `try{if(localStorage.getItem("${HERO_KEY}")==="robot"){var d=document.documentElement;d.setAttribute("data-hero","robot");d.setAttribute("data-hero-top","robot");var c=d.classList.contains("dark")?"#1d1446":"#ece8ff";var m=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<m.length;i++)m[i].setAttribute("content",c)}}catch(e){}`;
 
 /** The hero this entry opened with (what the boot script decided). */
 export function heroOnScreen(root: { getAttribute(n: string): string | null }): HeroKind {
@@ -51,8 +51,10 @@ export function heroTopColour(k: HeroKind, dark: boolean): string {
 }
 
 /** Repaint the page's theme-color for the hero on screen (the landing and /downloads declare the wave's). */
-export function paintThemeColour(doc: Pick<Document, "querySelectorAll">, k: HeroKind, dark: boolean) {
+export function paintThemeColour(doc: Pick<Document, "querySelectorAll"> & { documentElement?: { setAttribute(n: string, v: string): void } }, k: HeroKind, dark: boolean) {
   const colour = heroTopColour(k, dark);
+  // the colour the top bar carries for Safari's strip (globals.css, background-clip: text) flips with theme-color
+  doc.documentElement?.setAttribute("data-hero-top", k);
   // edited in place, never replaced: these tags belong to the page's metadata, which the router updates and removes on
   // every navigation — a node swapped out from under it is a risk to navigation itself (2026-11-29)
   for (const m of doc.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) if (m.content !== colour) m.content = colour;

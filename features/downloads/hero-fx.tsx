@@ -217,6 +217,7 @@ export function HeroFx() {
       window.clearTimeout(turn);
       window.clearTimeout(prep);
       window.clearTimeout(themeAt);
+      root.removeAttribute("data-hero-top");
       io.disconnect();
       document.removeEventListener("visibilitychange", onVis);
       mo.disconnect();

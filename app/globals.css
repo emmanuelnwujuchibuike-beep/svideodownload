@@ -4120,16 +4120,23 @@ html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-to
   background-color: transparent;
   background-image: none;
 }
-/* scrolled a little but still over the hero: the bar takes the hero's own top colour, solid, so the headline sliding
-   under it never shows through the icons; past the hero it is the plain bar again (data-cover-scrolled) */
-html[data-cover-moving]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {
+/* 🔴 SAFARI'S STRIP READS THE HEADER'S COLOUR, NOT ITS PIXELS (owner, 2026-11-29, a recording: "the safe area doesn't
+   change together with the hero body, only when I scroll — in the PWA it is perfect"). Safari 26 tints its status-bar
+   strip from the background colour of the bar fixed at the top, and with a see-through bar it only re-reads the page
+   when scrolled. So the bar CARRIES the hero's top colour — but clipped to its own text (background-clip: text), under
+   glyphs that already cover it, so nothing of it is seen: the bar still looks see-through and the hero shows. The colour
+   flips at the middle of a turn's cross-fade (data-hero-top, set with theme-color — hero-rotation.ts paintThemeColour),
+   never ahead of the hero. The PWA's strip stays see-through: there the hero itself is under it. */
+html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) {
   background-color: #140a38;
+  -webkit-background-clip: text;
+  background-clip: text;
 }
-html[data-hero="robot"][data-cover-moving]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {
+html[data-hero-top="robot"]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) {
   background-color: #ece8ff;
 }
-html.dark[data-hero="robot"][data-cover-moving]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {
-  background-color: #170f36;
+html.dark[data-hero-top="robot"]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) {
+  background-color: #1d1446;
 }
 /* the header over the hero follows the hero on screen, easing across a turn: the wave's white icons and pale
    wordmark (both themes), the robot's black icons and blue → violet wordmark (light) or white (dark) */

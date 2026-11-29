@@ -20,8 +20,15 @@ import { useEffect } from "react";
 /** The share of the hero's height that still carries colour — below it the hero has faded to white (globals.css mask). */
 const COLOURED = 0.8;
 
-export function coverSwitchPoint(fx: { top: number; height: number } | null, barBottom: number, scrollY: number): number {
+/*
+  🔴 NOTHING COVERS THE HERO WHILE IT SCROLLS (owner, 2026-11-29: "nothing should cover the header when scrolling until
+  they have scrolled past the hero section to a white area which is the paste box, then it can smoothly take the white
+  or theme header"). Over the hero the bar stays see-through; it turns plain when the paste box's top reaches the bar's
+  bottom edge — the white card is under it at that moment, so the change is seamless (globals.css eases it).
+*/
+export function coverSwitchPoint(fx: { top: number; height: number } | null, barBottom: number, scrollY: number, cardTop?: number): number {
   if (!fx || fx.height <= 0) return 4;
+  if (typeof cardTop === "number") return Math.max(4, Math.round(cardTop + scrollY - barBottom));
   return Math.max(4, Math.round(fx.top + scrollY + fx.height * COLOURED - barBottom));
 }
 
@@ -30,25 +37,19 @@ export function useCoverScrolled(active: boolean): void {
     if (!active) return;
     const root = document.documentElement;
     let scrolled = false;
-    let moving = false;
     let at: number | null = null;
     const measure = () => {
       const fx = document.querySelector<HTMLElement>(".fz-fx");
       const bar = document.querySelector<HTMLElement>("[data-app-topbar], .fz-cover-bar");
       const r = fx?.getBoundingClientRect();
-      at = coverSwitchPoint(r ? { top: r.top, height: r.height } : null, bar?.getBoundingClientRect().bottom ?? 64, window.scrollY);
+      // the paste box: where the white starts under the hero (owner, 2026-11-29)
+      const card = fx ? document.querySelector<HTMLElement>("#download")?.getBoundingClientRect().top : undefined;
+      at = coverSwitchPoint(r ? { top: r.top, height: r.height } : null, bar?.getBoundingClientRect().bottom ?? 64, window.scrollY, card);
     };
     const check = () => {
       if (at === null) measure();
       const y = window.scrollY;
       const now = y > (at ?? 4);
-      // between the very top and that point, the hero's text slides under the bar: it takes the hero's own colour
-      // (solid, so nothing shows through behind the icons) — globals.css html[data-cover-moving]
-      const mid = !now && y > 4;
-      if (mid !== moving) {
-        moving = mid;
-        root.toggleAttribute("data-cover-moving", mid);
-      }
       if (now === scrolled) return;
       scrolled = now;
       root.toggleAttribute("data-cover-scrolled", now);
@@ -64,7 +65,6 @@ export function useCoverScrolled(active: boolean): void {
       window.removeEventListener("scroll", check);
       window.removeEventListener("resize", remeasure);
       root.removeAttribute("data-cover-scrolled");
-      root.removeAttribute("data-cover-moving");
     };
   }, [active]);
 }

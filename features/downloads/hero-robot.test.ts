@@ -217,4 +217,19 @@ describe("theme-color is each hero's own top colour", () => {
     // teeth
     expect(heroTopColour("robot", false)).not.toBe(heroTopColour("wave", false));
   });
+
+  it("🔴 Safari's strip: the bar carries the hero's top colour, clipped to its text (invisible), flipped with theme-color", async () => {
+    const { paintThemeColour, HERO_BOOT_JS } = await import("./hero-rotation");
+    const css = readFileSync("app/globals.css", "utf8");
+    expect(css).toContain("html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) {\n  background-color: #140a38;\n  -webkit-background-clip: text;\n  background-clip: text;\n}");
+    expect(css).toContain('html[data-hero-top="robot"]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) {\n  background-color: #ece8ff;');
+    // the PWA's strip is never given the colour (the hero is under it there)
+    expect(css).not.toMatch(/data-hero-top[^{]*\[data-app-topbar-strip\]/);
+    // the attribute flips with theme-color — at the middle of the fade, never with data-hero (the start)
+    const attrs: Record<string, string> = {};
+    paintThemeColour({ querySelectorAll: () => [] as unknown as NodeListOf<HTMLMetaElement>, documentElement: { setAttribute: (n: string, v: string) => void (attrs[n] = v) } }, "robot", false);
+    expect(attrs["data-hero-top"]).toBe("robot");
+    expect(HERO_BOOT_JS).toContain('d.setAttribute("data-hero-top","robot")');
+    expect(fx).toContain('root.removeAttribute("data-hero-top");');
+  });
 });

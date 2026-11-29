@@ -14,18 +14,17 @@ describe("the bar turns plain only once the hero's colour has scrolled past it",
     expect(coverSwitchPoint({ top: 0, height: 440 }, 111, 0)).toBeGreaterThan(100);
   });
 
-  it("in between (moved, still over the hero) the bar is the hero's own colour, solid — text never shows through it", async () => {
+  it("🔴 the switch is where the PASTE BOX meets the bar — nothing covers the hero while it scrolls (owner, 2026-11-29)", async () => {
+    // card 420 px from the document top, bar bottom at 111 px: plain from 309 px of scroll, and not before
+    expect(coverSwitchPoint({ top: 0, height: 500 }, 111, 0, 420)).toBe(309);
+    // measured while already scrolled 100 px: the same document position
+    expect(coverSwitchPoint({ top: -100, height: 500 }, 111, 100, 320)).toBe(309);
     const { readFileSync } = await import("node:fs");
     const hook = readFileSync("features/app-shell/use-cover-scrolled.ts", "utf8");
-    expect(hook).toContain("const mid = !now && y > 4;");
-    expect(hook).toContain('root.removeAttribute("data-cover-moving");');
-    expect(readFileSync("app/globals.css", "utf8")).toMatch(
-      /html\[data-cover-moving\]:not\(\[data-cover-scrolled\]\) body:has\(\.fz-fx\) :is\(\.fz-cover-bar, \[data-app-topbar\], \[data-app-topbar-strip\]\) \{\s*background-color: #140a38;/,
-    );
-    // the robot's turn: its own lilac
-    expect(readFileSync("app/globals.css", "utf8")).toMatch(
-      /html\[data-hero="robot"\]\[data-cover-moving\]:not\(\[data-cover-scrolled\]\) body:has\(\.fz-fx\) :is\(\.fz-cover-bar, \[data-app-topbar\], \[data-app-topbar-strip\]\) \{\s*background-color: #ece8ff;/,
-    );
+    expect(hook).toContain('document.querySelector<HTMLElement>("#download")');
+    // no solid "moving" colour over the hero any more
+    expect(hook).not.toContain("data-cover-moving");
+    expect(readFileSync("app/globals.css", "utf8")).not.toContain("data-cover-moving");
   });
 
   it("without the hero (dark mode hides it, other pages have none): plain as soon as the page scrolls", () => {

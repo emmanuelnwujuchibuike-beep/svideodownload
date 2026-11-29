@@ -28,6 +28,9 @@
  * (text/x-component — the raw `1:"$Sreact.fragment"` page the owner saw), re-fetching the document instead, and never
  * writes or serves one from the page cache. Behaviour only added; no cache renamed.
  *
+ * rev 2026-11-29 (v31 kept, same reason): a member's /launch.html holds the assembly's opening frame and the app's
+ * cover plays the whole word (the word froze half-built through the hand-off). Launch document only — no cache renamed.
+ *
  * rev 2026-11-27 (v31 kept, same reason): /launch.html assembles its wordmark from tiles, F → e (the owner's screen
  * recording). Launch document only — no cache renamed.
  *

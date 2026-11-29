@@ -283,7 +283,7 @@ html,body{height:100%;background:#fff;color:#0f172a}
 */
 /*ASSEMBLE-CSS:START*/
 .fx__asm{position:absolute;inset:0}
-.fx__asm i{position:absolute;left:var(--x);top:var(--y);width:var(--w);height:var(--h);background:var(--fx-wm) 0 0/221px 54px no-repeat;background-position:calc(var(--x)*-1) calc(var(--y)*-1);opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.45);animation:frenz-asm 620ms cubic-bezier(.2,.85,.25,1) calc(var(--d) + var(--asm-shift,0ms)) both}
+.fx__asm i{position:absolute;left:var(--x);top:var(--y);width:var(--w);height:var(--h);background:var(--fx-wm) 0 0/221px 54px no-repeat;background-position:calc(var(--x)*-1) calc(var(--y)*-1);opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.45);animation:frenz-asm calc(620ms * var(--asm-k,1)) cubic-bezier(.2,.85,.25,1) calc(var(--d) * var(--asm-k,1) + var(--asm-shift,0ms)) both}
 @keyframes frenz-asm{55%{opacity:1}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.fx__asm{display:none}}
 /* the picture itself switches on the moment every tile has landed: the finished word, with no seam between tiles */
@@ -292,6 +292,11 @@ html,body{height:100%;background:#fff;color:#0f172a}
 /* the shine runs through the word only once it is whole */
 .fx__glint,.fx__glint::after{animation-delay:1557ms}
 @media (prefers-reduced-motion:reduce){.fx__wm{animation:none}}
+/* a member's launch hands off to the app within a frame or two, and the phone shows this page's last frame, frozen,
+   until the app paints (owner, 2026-11-29: the word 'stops half and waits until it opens'). So for a member this page
+   HOLDS the opening frame (nothing visible moves yet) and the app's own cover plays the whole assembly while the app
+   loads behind it (boot-splash.tsx). A guest's landing comes from the worker's cache at once, so it plays here. */
+.fx-hold .fx__asm i,.fx-hold .fx__wm,.fx-hold .fx__glint,.fx-hold .fx__glint::after{animation-play-state:paused}
 /*ASSEMBLE-CSS:END*/
 </style>
 <script>
@@ -347,6 +352,10 @@ try{if(navigator.standalone===true&&screen.height>0)document.documentElement.sty
     // went straight to the login form. A guest opens the landing (the downloader is on it); a member opens /downloads.
     // The Supabase session cookie is readable (not httpOnly) — the same test the landing and middleware use.
     if (!next) next = /(^|;\s*)sb-[^=]*-auth-token/.test(document.cookie) ? "/downloads" : "/";
+    // owner, 2026-11-29 ("the animated wordmark stops half and waits until it opens"): the app's cover plays the whole
+    // assembly while the app loads — this page, which the phone freezes mid-hand-off, holds the opening frame. Before
+    // the first paint (this script runs in the parse task). A guest's landing opens from the worker at once: it plays here.
+    if (next !== "/") document.documentElement.className += " fx-hold";
     // owner, 2026-10-28: "fix the white screen on the PWA". The app paints nothing — its loader included — until its
     // stylesheet has loaded; ask the worker to start that download NOW, in parallel with the navigation below
     // (public/sw/strategies.js warmAppShellCss). Members only: a guest goes to the landing, which needs none of it.

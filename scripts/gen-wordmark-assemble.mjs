@@ -50,7 +50,7 @@ const TOTAL_MS = Math.max(...delays) + FLY_MS;
 const css = (box, img) =>
   [
     `${box}{position:absolute;inset:0}`,
-    `${box} i{position:absolute;left:var(--x);top:var(--y);width:var(--w);height:var(--h);background:${img} 0 0/${W}px ${H}px no-repeat;background-position:calc(var(--x)*-1) calc(var(--y)*-1);opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.45);animation:frenz-asm ${FLY_MS}ms cubic-bezier(.2,.85,.25,1) calc(var(--d) + var(--asm-shift,0ms)) both}`,
+    `${box} i{position:absolute;left:var(--x);top:var(--y);width:var(--w);height:var(--h);background:${img} 0 0/${W}px ${H}px no-repeat;background-position:calc(var(--x)*-1) calc(var(--y)*-1);opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.45);animation:frenz-asm calc(${FLY_MS}ms * var(--asm-k,1)) cubic-bezier(.2,.85,.25,1) calc(var(--d) * var(--asm-k,1) + var(--asm-shift,0ms)) both}`,
     `@keyframes frenz-asm{55%{opacity:1}to{opacity:1;transform:none}}`,
     `@media (prefers-reduced-motion:reduce){${box}{display:none}}`,
   ].join("\n");
@@ -93,6 +93,11 @@ const cssBlock = [
   "/* the shine runs through the word only once it is whole */",
   `.fx__glint,.fx__glint::after{animation-delay:${TOTAL_MS}ms}`,
   "@media (prefers-reduced-motion:reduce){.fx__wm{animation:none}}",
+  "/* a member's launch hands off to the app within a frame or two, and the phone shows this page's last frame, frozen,",
+  "   until the app paints (owner, 2026-11-29: the word 'stops half and waits until it opens'). So for a member this page",
+  "   HOLDS the opening frame (nothing visible moves yet) and the app's own cover plays the whole assembly while the app",
+  "   loads behind it (boot-splash.tsx). A guest's landing comes from the worker's cache at once, so it plays here. */",
+  ".fx-hold .fx__asm i,.fx-hold .fx__wm,.fx-hold .fx__glint,.fx-hold .fx__glint::after{animation-play-state:paused}",
   CSS_END,
 ].join("\n");
 if (!launch.includes(START)) throw new Error("launch.html has no ASSEMBLE markers");

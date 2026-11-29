@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { WORDMARK_W } from "@/lib/brand/wordmark";
 import { ASSEMBLE_BUILD_JS, ASSEMBLE_CELLS, ASSEMBLE_MS } from "@/lib/brand/wordmark-assemble";
 
-import { BootHead, BootSplash } from "./boot-splash";
+import { ASSEMBLE_MIN_K, BootHead, BootSplash } from "./boot-splash";
 
 // The PWA loader assembles its wordmark F → e (owner, 2026-11-27, with a screen recording as the reference).
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
@@ -56,11 +56,20 @@ describe("the PWA loader assembles the word, F → e", () => {
     const js = script.props.dangerouslySetInnerHTML.__html;
     expect(() => new Function(js)).not.toThrow();
     expect(js).toContain(ASSEMBLE_BUILD_JS);
-    expect(js).toContain(`asmLeft=Math.max(0,${ASSEMBLE_MS}-(Date.now()-fxT0))`);
-    expect(js).toContain("d.style.setProperty('--asm-shift'");
+    // 2026-11-29 (owner: the word "stops half and waits until it opens"): the cover plays the WHOLE assembly from the
+    // first tile, faster when it showed up late (never under ASSEMBLE_MIN_K), instead of continuing launch.html's frozen one
+    expect(js).toContain(`asmK=Math.min(1,Math.max(${ASSEMBLE_MIN_K},(${ASSEMBLE_MS}-(Date.now()-fxT0))/${ASSEMBLE_MS}));asmLeft=Math.round(${ASSEMBLE_MS}*asmK)`);
+    expect(js).toContain("if(asmK<1)d.style.setProperty('--asm-k',String(asmK));");
+    expect(js).not.toContain("--asm-shift");
+    expect(ASSEMBLE_MS * ASSEMBLE_MIN_K).toBeGreaterThanOrEqual(880);
     // the cover stays up until the word is whole
     expect(js).toContain("asmLeft-(Date.now()-start)");
-    expect(css).toContain(`calc(${ASSEMBLE_MS}ms + var(--asm-shift,0ms))`);
+    expect(css).toContain(`calc(${ASSEMBLE_MS}ms * var(--asm-k,1))`);
+    expect(css).toContain("calc(var(--d) * var(--asm-k,1) + var(--asm-shift,0ms))");
+    // a member's launch.html holds the opening frame (before its first paint); a guest's plays it
+    const launch = read("public/launch.html");
+    expect(launch).toContain('if (next !== "/") document.documentElement.className += " fx-hold";');
+    expect(launch).toContain(".fx-hold .fx__asm i,.fx-hold .fx__wm,.fx-hold .fx__glint,.fx-hold .fx__glint::after{animation-play-state:paused}");
     expect(css).toContain("html.frenz-boot-on .frenz-boot__asm i{");
     // no tile in the server HTML: the tiles container is empty and React never hydrates it
     const markup = JSON.stringify(BootSplash());
@@ -70,5 +79,6 @@ describe("the PWA loader assembles the word, F → e", () => {
 
   it("the service worker's bytes changed with the launch document", () => {
     expect(read("public/sw.js")).toContain("rev 2026-11-27 (v31 kept, same reason): /launch.html assembles");
+    expect(read("public/sw.js")).toContain("rev 2026-11-29 (v31 kept, same reason): a member's /launch.html holds");
   });
 });

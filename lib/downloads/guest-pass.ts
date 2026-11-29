@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 /**
  * ═══════════════════════════════════════════════════════════════════════════
  *  ONE GUEST DOWNLOAD A DAY, THEN SIGN IN — ENFORCED ON THE SERVER (owner, 2026-11-29)
@@ -10,7 +12,7 @@
  * The sign-in prompt (lib/downloads/guest-gate.ts) lives in the browser: clearing site data, a private tab, or several
  * files started before the first one FINISHED all got past it. This is the lock. A caller without an account gets ONE
  * unit per UTC day — one link (every file in it) or one batch — with at most GUEST_MAX_FILES files, and the unit is
- * bound to BOTH their network address and their device id. Anything else that day answers SIGN_IN_REQUIRED, which the
+ * bound to their DEVICE — its id and its fingerprint, never a shared network (guestKeys). Anything else that day answers SIGN_IN_REQUIRED, which the
  * client turns into the same sign-in sheet.
  *
  * What still passes inside the unit: the other files of that link or batch, their retries, and opening those same
@@ -40,6 +42,8 @@ export interface GuestRequest {
   ip: string;
   /** The device's abuse-protection id (lib/security/device-signals.ts), when the client sent one. */
   device: string | null;
+  /** The device's fingerprint (same file) — traits that survive clearing site data. */
+  fingerprint?: string | null;
   /** The unit asked for: `b:<batch>`, `l:<link>` or `t:<download id>`. */
   unit: string;
   /** The normalised link, when known — a link already taken today may be fetched again. */
@@ -55,10 +59,25 @@ export function deviceParam(v: unknown): string | null {
   return typeof v === "string" ? v.replace(/[^a-zA-Z0-9-]/g, "").slice(0, 64) || null : null;
 }
 
+/**
+ * WHO the lock is on — the DEVICE, never a shared network (owner, 2026-11-29: "I don't want the shared IP one"). Many
+ * phones share one address on a mobile network; locking the address would make every other guest on it sign in.
+ *  · `dev:` the device's own id — stops a second download from this browser;
+ *  · `fp:`  the device's fingerprint ON this network — survives clearing site data or a private tab ("no reset"),
+ *           while a different phone on the same shared address has a different fingerprint and is not touched;
+ *  · `ip:`  ONLY when a request carries neither (our app always sends both) — a caller who strips them.
+ */
+export function guestKeys(req: Pick<GuestRequest, "ip" | "device" | "fingerprint">): string[] {
+  const keys: string[] = [];
+  if (req.device) keys.push(`dev:${req.device}`);
+  if (req.fingerprint) keys.push(`fp:${createHash("sha256").update(`${req.ip}|${req.fingerprint}`).digest("base64url").slice(0, 24)}`);
+  return keys.length ? keys : [`ip:${req.ip}`];
+}
+
 export async function guestPass(store: GuestStore | null, req: GuestRequest, day = new Date().toISOString().slice(0, 10)): Promise<GuestVerdict> {
   if (!store) return "ok";
   try {
-    const who = [`ip:${req.ip}`, ...(req.device ? [`dev:${req.device}`] : [])];
+    const who = guestKeys(req);
     const links = (w: string) => `svd:guest:${day}:${w}:links`;
     for (const w of who) {
       // the first unit of the day for this address / device is the only one

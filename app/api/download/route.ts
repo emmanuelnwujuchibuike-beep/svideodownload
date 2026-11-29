@@ -52,6 +52,8 @@ async function enforceDailyCap(
   knownUserId?: string | null,
   /** The device id the client sent (`d`) — the guest lock's second key. */
   device?: string | null,
+  /** The device's fingerprint (`f`). */
+  fingerprint?: string | null,
 ): Promise<{ denied: Response | null; maxBytes: number; rode?: boolean }> {
   /*
     The worker learns the caller's size cap from the trusted proxy (it carries
@@ -59,7 +61,7 @@ async function enforceDailyCap(
   */
   if (isInternalWorkerCall(request)) return { denied: null, maxBytes: capFromHeader(request.headers.get(MAX_BYTES_HEADER)) };
   const subject = data ? `${data.url}|${data.formatId}|${data.kind}` : null;
-  const quota = await checkDownloadQuota(request, clientIp, downloadId, batchId, subject, knownUserId, device);
+  const quota = await checkDownloadQuota(request, clientIp, downloadId, batchId, subject, knownUserId, device, fingerprint);
   // Owner, 2026-10-06: files of 200 MB and over are for Pro / Business only.
   // …and a Telegram source has its own ceiling on every path (lib/downloads/size-cap.ts).
   const maxBytes = data
@@ -212,7 +214,7 @@ async function browserDirectDownload(request: Request): Promise<Response> {
     data = parsed.data;
   }
 
-  const { denied, maxBytes, rode } = await enforceDailyCap(request, clientIp, idParam(body.t), idParam(body.b), data, userId, deviceParam(body.d));
+  const { denied, maxBytes, rode } = await enforceDailyCap(request, clientIp, idParam(body.t), idParam(body.b), data, userId, deviceParam(body.d), deviceParam(body.f));
   if (denied) {
     for (const [k, v] of Object.entries(cors)) denied.headers.set(k, v);
     return denied;
@@ -338,7 +340,7 @@ export async function GET(request: Request) {
   */
   const batchId = (sp.get("b") ?? "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) || null;
   const wantsDirect = sp.get("direct") === "1";
-  const { denied, maxBytes, rode } = await enforceDailyCap(request, clientIp, downloadId, batchId, data, undefined, deviceParam(sp.get("d")));
+  const { denied, maxBytes, rode } = await enforceDailyCap(request, clientIp, downloadId, batchId, data, undefined, deviceParam(sp.get("d")), deviceParam(sp.get("f")));
   if (denied) return denied;
 
   return processDownload(data, clientIp, sp.get("hevc") === "1", wantsDirect, maxBytes, {}, {

@@ -112,6 +112,8 @@ export async function checkDownloadQuota(
   knownUserId?: string | null,
   /** The device's abuse-protection id (lib/security/device-signals.ts) — with the IP, the guest lock's key. */
   device?: string | null,
+  /** The device's fingerprint — with the device id, the guest lock's key (never the network alone). */
+  fingerprint?: string | null,
 ): Promise<DownloadQuota> {
   // Resolve the caller's identity from the session cookie (null = anonymous).
   // Skip the Supabase round-trip entirely when there's no auth cookie — the
@@ -159,7 +161,7 @@ export async function checkDownloadQuota(
   */
   if (!userId) {
     const unit = batchId ? `b:${batchId}` : linkKey ? `l:${linkKey}` : downloadId ? `t:${downloadId}` : `s:${bound || "none"}`;
-    const verdict = await guestPass(guestStore, { ip: clientIp, device: device ?? null, unit, link: linkKey, file: bound || downloadId || unit });
+    const verdict = await guestPass(guestStore, { ip: clientIp, device: device ?? null, fingerprint: fingerprint ?? null, unit, link: linkKey, file: bound || downloadId || unit });
     if (verdict === "sign-in") return { allowed: false, used: 0, limit, plan, signIn: true };
   }
 

@@ -87,7 +87,7 @@ export async function postMetadata(url: string, signal?: AbortSignal): Promise<R
 export function directDownloadBody(target: string, token: string | null): Record<string, unknown> {
   const sp = new URL(target, "https://x.invalid").searchParams;
   const body: Record<string, unknown> = {};
-  for (const k of ["url", "formatId", "kind", "title", "t", "b", "d", "rewardToken", "itemIndex"]) {
+  for (const k of ["url", "formatId", "kind", "title", "t", "b", "d", "f", "rewardToken", "itemIndex"]) {
     const v = sp.get(k);
     if (v !== null) body[k] = v;
   }

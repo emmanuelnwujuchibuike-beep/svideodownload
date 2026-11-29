@@ -1,6 +1,6 @@
 import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { downloadUrl } from "@/lib/client-download";
-import { deviceId } from "@/lib/security/device-signals";
+import { deviceSignals } from "@/lib/security/device-signals";
 import type { MediaKind } from "@/types";
 
 import { accessToken, isOldWorkerRefusal, needsSiteForReward, postDirectDownload, workerDirectEnabled } from "./worker-direct";
@@ -67,15 +67,19 @@ function isOurAnswer(res: Response): boolean {
  * one-download-a-day lock (lib/downloads/guest-pass.ts, owner 2026-11-29). A member's never does — they are known by
  * their account.
  */
-export function withDevice(target: string): string {
+export async function withDevice(target: string): Promise<string> {
   if (hasAuthCookie() || /[?&]d=/.test(target)) return target;
-  const d = deviceId();
-  return d ? `${target}&d=${encodeURIComponent(d)}` : target;
+  // the id AND the fingerprint: the lock is on the device, never on a shared network (lib/downloads/guest-pass.ts guestKeys)
+  const sig = await deviceSignals().catch(() => null);
+  let out = target;
+  if (sig?.deviceId) out += `&d=${encodeURIComponent(sig.deviceId)}`;
+  if (sig?.fingerprint) out += `&f=${encodeURIComponent(sig.fingerprint)}`;
+  return out;
 }
 
 export async function fetchDownload(target: string, signal: AbortSignal): Promise<Response> {
   if (!target.startsWith("/api/download?")) return fetch(target, { signal });
-  target = withDevice(target);
+  target = await withDevice(target);
 
   /*
     2026-10-08 (owner: "fix the vercel issue … the speed is what needs

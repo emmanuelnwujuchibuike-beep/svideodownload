@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { deviceParam, GUEST_MAX_FILES, guestPass, memoryGuestStore, type GuestRequest } from "./guest-pass";
+import { deviceParam, GUEST_MAX_FILES, guestKeys, guestPass, memoryGuestStore, type GuestRequest } from "./guest-pass";
 
 // owner, 2026-11-29: "after first download of the day, that device and IP must sign in to download, no reset for
 // anonymous download" — and a guest had taken more than 20 Snapchat items.
@@ -28,12 +28,22 @@ describe("a guest gets one link or batch a day, then signs in (server)", () => {
     expect(GUEST_MAX_FILES).toBe(20);
   });
 
-  it("🔴 no reset: a cleared browser (new device id) on the same network is still refused — and the same device on a new network", async () => {
+  it("🔴 no reset: a cleared browser (new device id, same phone) is still refused — and the same device id on a new network", async () => {
     const s = memoryGuestStore();
-    expect(await guestPass(s, req())).toBe("ok");
-    expect(await guestPass(s, req({ device: "dev-fresh", unit: "l:two", link: "two", file: "t0" }))).toBe("sign-in");
-    expect(await guestPass(s, req({ device: null, unit: "l:two", link: "two", file: "t0" }))).toBe("sign-in");
-    expect(await guestPass(s, req({ ip: "9.9.9.9", unit: "l:two", link: "two", file: "t0" }))).toBe("sign-in");
+    const phone = { fingerprint: "fp-iphone-a" };
+    expect(await guestPass(s, req(phone))).toBe("ok");
+    expect(await guestPass(s, req({ ...phone, device: "dev-fresh", unit: "l:two", link: "two", file: "t0" }))).toBe("sign-in");
+    expect(await guestPass(s, req({ ...phone, device: null, unit: "l:two", link: "two", file: "t0" }))).toBe("sign-in");
+    expect(await guestPass(s, req({ ...phone, ip: "9.9.9.9", unit: "l:two", link: "two", file: "t0" }))).toBe("sign-in");
+  });
+
+  it("🔴 never the shared network (owner: \"I don't want the shared IP one\"): another phone on the same IP downloads", async () => {
+    const s = memoryGuestStore();
+    expect(await guestPass(s, req({ device: "dev-a", fingerprint: "fp-a" }))).toBe("ok");
+    expect(await guestPass(s, req({ device: "dev-b", fingerprint: "fp-b", unit: "l:two", link: "two", file: "t0" }))).toBe("ok");
+    // the IP is a key only when a request carries neither id
+    expect(guestKeys({ ip: "1.2.3.4", device: "d", fingerprint: "f" }).some((k) => k.startsWith("ip:"))).toBe(false);
+    expect(guestKeys({ ip: "1.2.3.4", device: null, fingerprint: null })).toEqual(["ip:1.2.3.4"]);
   });
 
   it("the link already taken today opens again (History re-fetching it), under another unit id", async () => {
@@ -68,10 +78,10 @@ describe("a guest gets one link or batch a day, then signs in (server)", () => {
     expect(quota.indexOf("await guestPass(guestStore,")).toBeLessThan(quota.indexOf("await alreadyCounted(receipt"));
     const route = readFileSync("app/api/download/route.ts", "utf8");
     expect(route).toContain('code: "SIGN_IN_REQUIRED" }, { status: 401');
-    expect(route).toContain("deviceParam(body.d)");
+    expect(route).toContain("deviceParam(body.d), deviceParam(body.f)");
     expect(route).toContain('deviceParam(sp.get("d"))');
     expect(readFileSync("features/downloads/manager.ts", "utf8")).toMatch(/if \(\/\^Sign in to keep downloading\/\.test\(reason\)\) \{\s*\/\/[^\n]*\n\s*requestGuestSignIn\(\);/);
-    expect(readFileSync("features/downloads/fetch-download.ts", "utf8")).toContain("target = withDevice(target);");
-    expect(readFileSync("features/downloads/worker-direct.ts", "utf8")).toContain('"t", "b", "d", "rewardToken"');
+    expect(readFileSync("features/downloads/fetch-download.ts", "utf8")).toContain("target = await withDevice(target);");
+    expect(readFileSync("features/downloads/worker-direct.ts", "utf8")).toContain('"t", "b", "d", "f", "rewardToken"');
   });
 });

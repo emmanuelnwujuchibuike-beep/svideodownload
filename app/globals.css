@@ -4111,20 +4111,34 @@ html:not([data-cover-scrolled]) body:has(.fz-fx) .fz-cover-bar {
   background-image: none;
 }
 /* 🔴 THE STRIP FOLLOWS THE HERO (owner, 2026-11-29: "the safe area theme doesn't rotate also with the hero so it blends
-   to keep everything uniform and professional"). Over the hero the top bar and the status-bar strip are SOLID in the
-   hero's own top colour — the wave's night, the robot's lilac — easing across a turn. Safari 26 takes the strip's
-   colour from the fixed top bar (it no longer reads theme-color); older browsers read theme-color, which the turns
-   repaint too (hero-rotation.ts). The hero is perfectly flat in that colour under the bar (hero-wave.ts, .fz-fx__robo),
-   so the solid bar shows no edge. */
-html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {
-  background-color: #140a38;
-  transition: background-color var(--fz-turn) ease-in-out;
+   to keep everything uniform and professional"; then "the top header dark purple is going too much down from the
+   header, it's supposed to stop at the header and fade and blend at the header"). --fz-top is the hero's own top colour —
+   the wave's night, the robot's lilac — and it eases across a turn on the same clock as the scenes (a registered
+   colour, so it really animates). The status-bar strip is solid in it; the top bar is solid at its top and fades out
+   through its own height, ending at its bottom edge; the hero under it is flat at the top and fades over the SAME span
+   (hero-wave.ts, .fz-fx__robo), so the two blend at the header and nothing dark runs below it. theme-color follows too
+   (hero-rotation.ts). */
+@property --fz-top {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #140a38;
 }
-html[data-hero="robot"]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {
-  background-color: #ece8ff;
+html {
+  --fz-top: #140a38;
+  transition: --fz-top var(--fz-turn) ease-in-out;
 }
-html.dark[data-hero="robot"]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {
-  background-color: #1d1446;
+html[data-hero="robot"] {
+  --fz-top: #ece8ff;
+}
+html.dark[data-hero="robot"] {
+  --fz-top: #1d1446;
+}
+html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) {
+  background-color: transparent;
+  background-image: linear-gradient(180deg, var(--fz-top) 0, var(--fz-top) 45%, transparent 100%);
+}
+html:not([data-cover-scrolled]) body:has(.fz-fx) [data-app-topbar-strip] {
+  background-color: var(--fz-top);
 }
 /* scrolled a little but still over the hero: the bar takes the hero's own top colour, solid, so the headline sliding
    under it never shows through the icons; past the hero it is the plain bar again (data-cover-scrolled) */
@@ -4344,12 +4358,13 @@ html[data-hero="robot"] .fz-fx__robo {
   content: "";
   position: absolute;
   inset: 0 0 auto 0;
-  /* flat to the top bar's bottom (4rem + the status-bar inset), then a 40 px fade — the solid bar above shows no edge */
-  height: calc(4rem + var(--frenz-safe-top, 0px) + 40px);
-  background: linear-gradient(180deg, #ece8ff 0, #ece8ff calc(100% - 40px), rgb(236 232 255 / 0) 100%);
+  /* the top bar's height (4rem + the status-bar inset): flat for its top 45%, faded out by its bottom edge — the same
+     span the bar's own fade covers, so they blend at the header and stop there */
+  height: calc(4rem + var(--frenz-safe-top, 0px));
+  background: linear-gradient(180deg, #ece8ff 0, #ece8ff 45%, rgb(236 232 255 / 0) 100%);
 }
 .dark .fz-fx__robo::after {
-  background: linear-gradient(180deg, #1d1446 0, #1d1446 calc(100% - 40px), rgb(29 20 70 / 0) 100%);
+  background: linear-gradient(180deg, #1d1446 0, #1d1446 45%, rgb(29 20 70 / 0) 100%);
 }
 .fz-fx__robo > b {
   position: absolute;

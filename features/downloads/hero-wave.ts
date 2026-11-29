@@ -128,6 +128,7 @@ export const TOP_SEAM = 56;
  * the sky is perfectly flat (E = the bar's measured height), then it fades into the design over FADE px, so the solid
  * bar shows no edge.
  */
+/** @deprecated the fade now spans the bar's own lower 55% (see place()) — kept for the comment above. */
 export const FADE = 40;
 
 /** The design's reduced-motion frame. */
@@ -220,8 +221,10 @@ export function mountWave(host: HTMLElement, opts: WaveOptions): WaveHandle | nu
     // the top bar's real bottom edge (status-bar inset included in the installed app), at least TOP_SEAM
     const bar = document.querySelector<HTMLElement>(".fz-cover-bar, [data-app-topbar]")?.getBoundingClientRect();
     const barPx = bar ? Math.min(220, Math.max(TOP_SEAM, bar.bottom - f.top)) : TOP_SEAM;
-    EDGE = barPx / H;
-    FADE_F = FADE / H;
+    // flat for the bar's top 45%, faded out by its bottom edge — the same span as the bar's own fade (globals.css),
+    // so the night stops at the header instead of running below it (owner, 2026-11-29)
+    EDGE = (barPx * 0.45) / H;
+    FADE_F = (barPx * 0.55) / H;
   };
   const resize = () => {
     const w = host.clientWidth;

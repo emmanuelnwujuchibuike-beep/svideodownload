@@ -39,8 +39,14 @@ describe("the wave hero is the design's scene, exactly", () => {
     expect(WAVE_FS).toContain("col=mix(col,vec3(.08,.04,.22),smoothstep(1.-E-F,1.-E,uv.y));");
     // flat under the measured top bar, which carries the same colour as a solid background (the strip follows the hero)
     const css = readFileSync("app/globals.css", "utf8");
-    expect(css).toContain("html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {\n  background-color: #140a38;");
-    expect(css).toContain('html[data-hero="robot"]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {\n  background-color: #ece8ff;');
+    // the bar fades out through its own height in the hero's top colour, and the strip is solid in it (owner, 2026-11-29)
+    expect(css).toContain("html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) {\n  background-color: transparent;\n  background-image: linear-gradient(180deg, var(--fz-top) 0, var(--fz-top) 45%, transparent 100%);");
+    expect(css).toContain("html:not([data-cover-scrolled]) body:has(.fz-fx) [data-app-topbar-strip] {\n  background-color: var(--fz-top);");
+    expect(css).toContain('html[data-hero="robot"] {\n  --fz-top: #ece8ff;');
+    expect(css).toContain('@property --fz-top {\n  syntax: "<color>";');
+    // the wave fades over the same span: flat for the bar's top 45%, gone by its bottom
+    expect(read("features/downloads/hero-wave.ts")).toContain("EDGE = (barPx * 0.45) / H;");
+    expect(read("features/downloads/hero-wave.ts")).toContain("FADE_F = (barPx * 0.55) / H;");
     expect(read("features/downloads/hero-wave.ts")).toContain('document.querySelector<HTMLElement>(".fz-cover-bar, [data-app-topbar]")');
     expect(read("features/downloads/hero-rotation.ts")).toContain('return k === "wave" ? "#140a38"');
     expect([0.08, 0.04, 0.22].map((c) => Math.round(c * 255).toString(16).padStart(2, "0")).join("")).toBe("140a38");

@@ -36,7 +36,10 @@ describe("the download box is plain white", () => {
   it("the shell's bar NEVER paints a gradient of its own — see-through at the top, plain white scrolled (owner: no band after navigating back)", () => {
     const css = read("app/globals.css");
     // no gradient rule names the app bar, its strip or a body/root ground any more
-    expect(css).not.toMatch(/\[data-app-topbar\][^{]*\{[^}]*background-image/);
+    // the ONE exception (owner, 2026-11-29: the header fades into the hero): only while the hero is on the page
+    // (body:has(.fz-fx)) — so it can never stay behind as a band after navigating away
+    const barGradients = [...css.matchAll(/([^{}]*\[data-app-topbar(?:-strip)?\][^{}]*)\{[^}]*background-image/g)].map((m) => m[1]!);
+    for (const sel of barGradients) expect(sel, sel).toContain("body:has(.fz-fx)");
     expect(css).not.toMatch(/\[data-app-topbar-strip\][^{]*\{[^}]*background-image/);
     expect(css).not.toMatch(/\[data-app-root\]/);
     // at the top it is see-through (no hairline) so the page's wash shows; anything else is the bar's own white

@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Loader2 } from "lucide-react";
+import { ExternalLink, Loader2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -73,6 +73,20 @@ export function IdentityHero({
             void save({ banner_url: url || null });
           }}
         />
+        {/* owner, 2026-11-28: a member can take their cover off — the profile goes back to the plain default cover */}
+        {banner ? (
+          <button
+            type="button"
+            onClick={() => {
+              setBanner("");
+              void save({ banner_url: null });
+            }}
+            disabled={saving}
+            className="absolute right-2 top-2 inline-flex h-9 items-center gap-1.5 rounded-full bg-black/55 px-3 text-xs font-semibold text-white transition hover:bg-black/70 active:scale-95 disabled:opacity-60"
+          >
+            <Trash2 className="h-3.5 w-3.5" /> Remove cover
+          </button>
+        ) : null}
         <div className="absolute -bottom-8 left-4">
           <ImageUpload
             kind="avatar"

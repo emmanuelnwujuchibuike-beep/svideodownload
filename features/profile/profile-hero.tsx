@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { CalendarIcon } from "@/features/frenz-ui/icons";
 import { VerifiedBadge } from "@/features/frenz-ui/primitives";
+import { CoverViewer } from "@/features/profile/cover-viewer";
 import { LivingGlow } from "@/features/profile/living-glow";
 import { cn, formatCompactNumber } from "@/lib/utils";
 
@@ -17,8 +18,11 @@ import { cn, formatCompactNumber } from "@/lib/utils";
 */
 
 
-/** The cover: the member's banner (or the Living Profile light), a soft scrim at its foot for the avatar. */
-export function ProfileCover({ bannerUrl, joinedAt, children }: { bannerUrl: string | null; joinedAt: string; children?: ReactNode }) {
+/**
+ * The cover: the member's banner (or the Living Profile light), a soft scrim at its foot for the avatar. A cover picture
+ * opens full-screen when tapped (CoverViewer, 2026-11-28); `owner` adds "Remove cover" there. `name` labels the view.
+ */
+export function ProfileCover({ bannerUrl, joinedAt, name, owner = false, children }: { bannerUrl: string | null; joinedAt: string; name: string; owner?: boolean; children?: ReactNode }) {
   return (
     // no cover picture: the plain app white (owner, 2026-10-31: "should show [no] purple or blue background, rather a plain
     // app white") — no theme wash, no glow, no dark scrim; the scrim only exists to seat the avatar on a photo
@@ -28,6 +32,8 @@ export function ProfileCover({ bannerUrl, joinedAt, children }: { bannerUrl: str
           <Image src={bannerUrl} alt="" fill priority sizes="(max-width: 1024px) 100vw, 900px" className="object-cover" />
           <LivingGlow joinedAt={joinedAt} />
           <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[90px] bg-gradient-to-t from-black/55 to-transparent" />
+          {/* under the cover's own controls (children, below), which stay on top and keep working */}
+          <CoverViewer src={bannerUrl} name={name} canRemove={owner} />
         </>
       ) : (
         // no cover picture (owner's design file, 2026-11-27): the purple wave is gone — a vertical light sky blue fading

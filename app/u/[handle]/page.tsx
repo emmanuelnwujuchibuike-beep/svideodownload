@@ -446,7 +446,7 @@ async function ProfileData({
                 changed from the camera button, which opens Identity.
               */}
               <div className="relative">
-                <ProfileCover bannerUrl={profile.bannerUrl} joinedAt={profile.createdAt}>
+                <ProfileCover bannerUrl={profile.bannerUrl} joinedAt={profile.createdAt} name={profile.displayName} owner>
                   <ProfileCoverControls
                     user={{
                       handle: profile.handle,
@@ -605,7 +605,7 @@ async function ProfileData({
           {/* The design's hero, the same one the owner sees (features/profile/profile-hero.tsx, 2026-10-18).
               Only what a visitor may DO differs: Follow / Message instead of Edit profile. */}
           <div className="relative">
-            <ProfileCover bannerUrl={profile.bannerUrl} joinedAt={profile.createdAt} />
+            <ProfileCover bannerUrl={profile.bannerUrl} joinedAt={profile.createdAt} name={profile.displayName} />
 
             <ProfileIdentity
               avatar={

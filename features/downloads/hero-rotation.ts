@@ -53,13 +53,9 @@ export function heroTopColour(k: HeroKind, dark: boolean): string {
 /** Repaint the page's theme-color for the hero on screen (the landing and /downloads declare the wave's). */
 export function paintThemeColour(doc: Pick<Document, "querySelectorAll">, k: HeroKind, dark: boolean) {
   const colour = heroTopColour(k, dark);
-  for (const m of doc.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
-    if (m.content === colour) continue;
-    // a NEW tag, not an edited one: some Safari versions repaint the strip only when the element itself changes
-    const fresh = m.cloneNode(false) as HTMLMetaElement;
-    fresh.content = colour;
-    m.replaceWith(fresh);
-  }
+  // edited in place, never replaced: these tags belong to the page's metadata, which the router updates and removes on
+  // every navigation — a node swapped out from under it is a risk to navigation itself (2026-11-29)
+  for (const m of doc.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) if (m.content !== colour) m.content = colour;
 }
 
 export function rememberNext(storage: Pick<Storage, "setItem"> | null, next: HeroKind) {

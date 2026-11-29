@@ -16,10 +16,16 @@ export const dynamic = "force-dynamic";
  * pages are rebuilt by Vercel with live data — the same call an admin save already makes. Authorised like every cron
  * (lib/cron/auth.ts); one request per deploy, nothing on a schedule.
  */
+/** The pages a deploy rebuilds on Vercel with live data — the landing and /downloads (their Studio links, notices). */
+const REFRESHED = ["/", "/downloads"] as const;
+
 async function run(request: Request) {
   if (!(await cronAuthorized(request))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  revalidatePath("/", "layout");
-  return NextResponse.json({ ok: true, revalidated: "/ (layout)" });
+  // ONLY the two pages this exists for (owner, 2026-11-29: "navigations are not fast anymore and loads forever"). It
+  // used to drop EVERY cached page under the root layout after each deploy, so the first visit to each page waited for a
+  // fresh build. On a day of many deploys that was most navigations.
+  for (const path of REFRESHED) revalidatePath(path);
+  return NextResponse.json({ ok: true, revalidated: REFRESHED });
 }
 
 export const POST = run;

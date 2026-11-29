@@ -36,7 +36,12 @@ describe("the wave hero is the design's scene, exactly", () => {
     // the output line, as GLSL ES 3.0
     expect(WAVE_FS).toContain("o=vec4(col,1.);");
     // the one addition: the top melts into the sky's darkest colour — the theme-color the browser paints above the page
-    expect(WAVE_FS).toContain("col=mix(col,vec3(.08,.04,.22),smoothstep(1.-E,1.,uv.y));");
+    expect(WAVE_FS).toContain("col=mix(col,vec3(.08,.04,.22),smoothstep(1.-E-F,1.-E,uv.y));");
+    // flat under the measured top bar, which carries the same colour as a solid background (the strip follows the hero)
+    const css = readFileSync("app/globals.css", "utf8");
+    expect(css).toContain("html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {\n  background-color: #140a38;");
+    expect(css).toContain('html[data-hero="robot"]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar], [data-app-topbar-strip]) {\n  background-color: #ece8ff;');
+    expect(read("features/downloads/hero-wave.ts")).toContain('document.querySelector<HTMLElement>(".fz-cover-bar, [data-app-topbar]")');
     expect(read("features/downloads/hero-rotation.ts")).toContain('return k === "wave" ? "#140a38"');
     expect([0.08, 0.04, 0.22].map((c) => Math.round(c * 255).toString(16).padStart(2, "0")).join("")).toBe("140a38");
     // teeth: a changed number is caught

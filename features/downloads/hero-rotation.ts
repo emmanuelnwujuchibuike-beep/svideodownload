@@ -50,7 +50,14 @@ export function heroTopColour(k: HeroKind, dark: boolean): string {
 
 /** Repaint the page's theme-color for the hero on screen (the landing and /downloads declare the wave's). */
 export function paintThemeColour(doc: Pick<Document, "querySelectorAll">, k: HeroKind, dark: boolean) {
-  for (const m of doc.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) m.content = heroTopColour(k, dark);
+  const colour = heroTopColour(k, dark);
+  for (const m of doc.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    if (m.content === colour) continue;
+    // a NEW tag, not an edited one: some Safari versions repaint the strip only when the element itself changes
+    const fresh = m.cloneNode(false) as HTMLMetaElement;
+    fresh.content = colour;
+    m.replaceWith(fresh);
+  }
 }
 
 export function rememberNext(storage: Pick<Storage, "setItem"> | null, next: HeroKind) {

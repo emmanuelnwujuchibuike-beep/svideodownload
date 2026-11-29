@@ -114,8 +114,21 @@ export interface FrenzCoinConfig {
    * so it bumps the version (and the save needs a fresh password, like every money setting).
    */
   crypto: CoinCryptoConfig;
+  /**
+   * Which card / bank deposit methods members are offered (owner, 2026-11-29: "turn off certain Frenz Coin deposit
+   * methods like Flutterwave or Paystack, and when turned off it doesn't show on the deposit list"). Off = gone from the
+   * deposit screen AND refused by the deposit route (lib/coin/deposits.ts coinDepositRails). Both on by default — the
+   * page offered both before this existed. It only hides a rail and prices nothing, so it does not bump the version.
+   * (Stablecoin networks have their own switches: Crypto tab.)
+   */
+  depositMethods: CoinDepositMethods;
   version: number;
   updatedAt: string | null;
+}
+
+export interface CoinDepositMethods {
+  flutterwave: boolean;
+  paystack: boolean;
 }
 
 export type CoinAdminAlerts = "both" | "push" | "email" | "off";
@@ -135,6 +148,7 @@ export const COIN_DEFAULTS: FrenzCoinConfig = {
   adminAlerts: "both",
   payoutProvider: "flutterwave",
   crypto: CRYPTO_DEFAULTS,
+  depositMethods: { flutterwave: true, paystack: true },
   version: 1,
   updatedAt: null,
 };
@@ -206,6 +220,10 @@ export function normalizeCoinConfig(raw: unknown): FrenzCoinConfig {
     adminAlerts: (COIN_ADMIN_ALERTS as readonly unknown[]).includes(r.adminAlerts) ? (r.adminAlerts as CoinAdminAlerts) : d.adminAlerts,
     payoutProvider: (COIN_PAYOUT_PROVIDERS as readonly unknown[]).includes(r.payoutProvider) ? (r.payoutProvider as CoinPayoutProvider) : d.payoutProvider,
     crypto: normalizeCryptoConfig(r.crypto),
+    depositMethods: {
+      flutterwave: bool(isRecord(r.depositMethods) ? r.depositMethods.flutterwave : undefined, d.depositMethods.flutterwave),
+      paystack: bool(isRecord(r.depositMethods) ? r.depositMethods.paystack : undefined, d.depositMethods.paystack),
+    },
     version: int(r.version, d.version, 1, Number.MAX_SAFE_INTEGER),
     updatedAt: typeof r.updatedAt === "string" ? r.updatedAt : null,
   };

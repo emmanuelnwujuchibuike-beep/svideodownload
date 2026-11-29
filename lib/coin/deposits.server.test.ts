@@ -24,9 +24,11 @@ vi.mock("@/lib/flutterwave/client", async (orig) => ({
 }));
 // 0299: the payment routing every checkout reads (Nigeria: Paystack first, elsewhere Flutterwave first; members may switch)
 let memberChoice = true;
+// 2026-11-29: the admin's per-method switches (Frenz Coin → Deposit methods)
+let methods = { flutterwave: true, paystack: true };
 vi.mock("@/lib/landing/settings", async () => {
   const { AI_WALLET_DEFAULTS } = await import("@/lib/ai/credits/wallet-config");
-  return { getLandingSettings: async () => ({ frenzAiCharacterReplace: { recharge: { checkoutCurrency: "NGN" } }, frenzAiPlans: { wallet: { ...AI_WALLET_DEFAULTS, memberChoice } } }) };
+  return { getLandingSettings: async () => ({ frenzAiCharacterReplace: { recharge: { checkoutCurrency: "NGN" } }, frenzAiPlans: { wallet: { ...AI_WALLET_DEFAULTS, memberChoice } }, frenzCoin: { depositMethods: methods } }) };
 });
 // Paystack scripted: off unless a test turns it on; ₦1,600 per dollar at the live rate
 let paystackOn = false;
@@ -261,9 +263,33 @@ const PS_REF = "frenz_coin_dep_2b1c8f8e-2222-4222-8222-222222222222";
 const psAttempt = (over: Record<string, unknown> = {}) => attempt({ id: PS_REF, reference: PS_REF, provider: "paystack", provider_amount: 8_000_000, provider_currency: "NGN", checkout_url: "https://checkout.paystack.com/c", ...over });
 const beginArgs = (i = 0) => (db.rpc.begin_coin_deposit as ReturnType<typeof vi.fn>).mock.calls[i]![0] as Record<string, unknown>;
 
+describe("deposit methods switched off by the admin (owner, 2026-11-29)", () => {
+  beforeEach(() => {
+    paystackOn = true;
+    methods = { flutterwave: true, paystack: true };
+  });
+  it("both on: Nigeria lists both", async () => {
+    expect(await dep.coinDepositOptions("NG", "NG")).toEqual(["paystack", "flutterwave"]);
+  });
+  it("🔴 Paystack off: not on the deposit list, and the deposit goes through Flutterwave even when asked for Paystack", async () => {
+    methods = { flutterwave: true, paystack: false };
+    expect(await dep.coinDepositOptions("NG", "NG")).toEqual(["flutterwave"]);
+    expect(await begin({ market: "NG", country: "NG", provider: "paystack" })).toMatchObject({ ok: true, url: "https://checkout.flutterwave.com/new" });
+    expect(psCheckouts).toHaveLength(0);
+  });
+  it("🔴 Flutterwave off: not on the list anywhere; outside Nigeria nothing is left, so the deposit is refused", async () => {
+    methods = { flutterwave: false, paystack: true };
+    expect(await dep.coinDepositOptions("NG", "NG")).toEqual(["paystack"]);
+    expect(await dep.coinDepositOptions("other", "GH")).toEqual([]);
+    expect(await begin({ market: "other", country: "GH" })).toMatchObject({ ok: false, reason: "rail_unavailable" });
+    expect(checkouts).toHaveLength(0);
+  });
+});
+
 describe("beginCoinDeposit — which provider (0299)", () => {
   beforeEach(() => {
     paystackOn = true;
+    methods = { flutterwave: true, paystack: true };
   });
   it("Nigeria: Paystack first — naira at the live rate ($50.00 at ₦1,600 = ₦80,000) pinned on the attempt BEFORE the checkout", async () => {
     const out = await begin({ market: "NG", country: "NG" });

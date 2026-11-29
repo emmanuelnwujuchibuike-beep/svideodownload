@@ -77,8 +77,11 @@ export const coinDepositReturnUrl = (reference: string) => `${SITE_URL}/wallet?d
 /** The rails a coin deposit may use for this member, in order (the router's; the checkout re-decides from scratch). */
 async function coinDepositRails(): Promise<{ usable: (p: TopupProviderId) => boolean; routing: Awaited<ReturnType<typeof getLandingSettings>>["frenzAiPlans"]["wallet"] }> {
   const [fw, ps, landing] = await Promise.all([getFlutterwaveConfig(), paystackEnabled(), getLandingSettings()]);
-  const fwOk = flutterwaveCollectionGate(FLUTTERWAVE_CHECKOUT_CURRENCY, fw).ok;
-  return { usable: (p) => (p === "flutterwave" ? fwOk : p === "paystack" && ps), routing: landing.frenzAiPlans.wallet };
+  // the admin's per-method switches (Frenz Coin → Deposit methods): a method switched off is neither listed nor opened
+  const on = landing.frenzCoin.depositMethods;
+  const fwOk = on.flutterwave && flutterwaveCollectionGate(FLUTTERWAVE_CHECKOUT_CURRENCY, fw).ok;
+  const psOk = on.paystack && ps;
+  return { usable: (p) => (p === "flutterwave" ? fwOk : p === "paystack" && psOk), routing: landing.frenzAiPlans.wallet };
 }
 
 /** Which providers the deposit sheet may offer (a choice is shown only when there are two). Display only. */

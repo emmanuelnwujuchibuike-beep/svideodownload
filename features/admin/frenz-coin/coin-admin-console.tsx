@@ -16,6 +16,8 @@ const CoinTransfers = dynamic(() => import("./coin-transfers").then((m) => m.Coi
 const CoinFund = dynamic(() => import("./coin-fund").then((m) => m.CoinFund), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
 // 0324: the same door the other way (unlocked dashboard + PIN per deduction)
 const CoinDeduct = dynamic(() => import("./coin-deduct").then((m) => m.CoinDeduct), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
+// 2026-11-29: switch Flutterwave / Paystack deposits on or off (its own tab — owner rule: every admin feature gets one)
+const CoinDepositMethodsPanel = dynamic(() => import("./coin-deposit-methods").then((m) => m.CoinDepositMethodsPanel), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
 // 0319: stablecoin networks, our addresses and the deposits to check
 const CoinCrypto = dynamic(() => import("./coin-crypto").then((m) => m.CoinCrypto), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
 const CoinReversals = dynamic(() => import("./coin-reversals").then((m) => m.CoinReversals), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
@@ -24,9 +26,10 @@ const GiftSettings = dynamic(() => import("../frenz-gift/gift-settings").then((m
 const GiftGifting = dynamic(() => import("../frenz-gift/gift-gifting").then((m) => m.GiftGifting), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
 const GiftStickers = dynamic(() => import("../frenz-gift/gift-stickers").then((m) => m.GiftStickers), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
 
-type Tab = "settings" | "crypto" | "withdrawals" | "transfers" | "reversals" | "fund" | "deduct" | "gift" | "stickers";
+type Tab = "settings" | "methods" | "crypto" | "withdrawals" | "transfers" | "reversals" | "fund" | "deduct" | "gift" | "stickers";
 const TABS: { id: Tab; label: string }[] = [
   { id: "settings", label: "Settings" },
+  { id: "methods", label: "Deposit methods" },
   { id: "crypto", label: "Crypto" },
   { id: "withdrawals", label: "Withdrawals" },
   { id: "transfers", label: "Transfers" },
@@ -78,6 +81,7 @@ export function CoinAdminConsole({ config, pinConfigured = true }: { config: Fre
       {TABS.filter((t) => seen.has(t.id)).map((t) => (
         <div key={t.id} role="tabpanel" id={`coin-panel-${t.id}`} aria-labelledby={`coin-tab-${t.id}`} hidden={tab !== t.id}>
           {t.id === "settings" ? <CoinSettings config={config} sensitiveFetch={sensitiveFetch} /> : null}
+          {t.id === "methods" ? <CoinDepositMethodsPanel config={config} sensitiveFetch={sensitiveFetch} /> : null}
           {t.id === "crypto" ? <CoinCrypto config={config} sensitiveFetch={sensitiveFetch} /> : null}
           {t.id === "withdrawals" ? <CoinWithdrawals sensitiveFetch={sensitiveFetch} payoutRateApproved={payoutRateApproved} /> : null}
           {t.id === "transfers" ? <CoinTransfers sensitiveFetch={sensitiveFetch} /> : null}

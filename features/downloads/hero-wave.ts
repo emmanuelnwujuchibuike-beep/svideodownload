@@ -17,7 +17,7 @@
 /* the design's shader (design/frenzsave-hero-wave.html), as GLSL ES 3.0 */
 export const WAVE_FS = `#version 300 es
 precision highp float;
-uniform vec2 R; uniform float T; uniform float CY; uniform float HZ; uniform float S;
+uniform vec2 R; uniform float T; uniform float CY; uniform float HZ; uniform float S; uniform float E;
 out vec4 o;
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void edges(float x,float t,float id,out float tp,out float bt){
@@ -89,6 +89,7 @@ void main(){
  col=ribbon(col,uv,px,T,1.);
  col=ribbon(col,uv,px,T,0.);
  col=ribbon(col,uv,px,T,2.);
+ col=mix(col,vec3(.08,.04,.22),smoothstep(1.-E,1.,uv.y));
  o=vec4(col,1.);
 }`;
 
@@ -112,6 +113,15 @@ export const WIDE_FROM = 640;
 export const RIBBON_BELOW_LEDE_WIDE = 34;
 export const HORIZON_BELOW_LEDE_WIDE = 40;
 export const RIBBON_SCALE = 118;
+/**
+ * The top of the sky melts into exactly its darkest colour (#140a38 = the shader's vec3(.08,.04,.22)) over this many CSS
+ * px (owner, 2026-11-29, an iPhone screenshot: "on Browser the safe area isn't the same with the hero"). In a browser tab
+ * the status-bar strip above the page is the browser's, painted in the page's theme-color — #140a38 — and the nebula and
+ * stars at the very top made the first row lighter than the strip, a visible seam. The design's picture is unchanged
+ * below it.
+ */
+export const TOP_SEAM = 56;
+
 /** The design's reduced-motion frame. */
 export const STILL_T = 2.0;
 
@@ -169,11 +179,12 @@ export function mountWave(host: HTMLElement, opts: WaveOptions): WaveHandle | nu
   let active = opts.active;
   let ready = false;
   let tired = false;
-  let u: Record<"R" | "T" | "CY" | "HZ" | "S", WebGLUniformLocation | null> | null = null;
+  let u: Record<"R" | "T" | "CY" | "HZ" | "S" | "E", WebGLUniformLocation | null> | null = null;
   // the design's place(): fractions of the canvas height, from the bottom
   let CY = 0.35;
   let HZ = 0.22;
   let SC = 0.27;
+  let EDGE = 0.1;
 
   const setup = () => {
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
@@ -184,7 +195,7 @@ export function mountWave(host: HTMLElement, opts: WaveOptions): WaveHandle | nu
     const loc = gl.getAttribLocation(prog, "a");
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    u = { R: gl.getUniformLocation(prog, "R"), T: gl.getUniformLocation(prog, "T"), CY: gl.getUniformLocation(prog, "CY"), HZ: gl.getUniformLocation(prog, "HZ"), S: gl.getUniformLocation(prog, "S") };
+    u = { R: gl.getUniformLocation(prog, "R"), T: gl.getUniformLocation(prog, "T"), CY: gl.getUniformLocation(prog, "CY"), HZ: gl.getUniformLocation(prog, "HZ"), S: gl.getUniformLocation(prog, "S"), E: gl.getUniformLocation(prog, "E") };
     return true;
   };
 
@@ -197,6 +208,7 @@ export function mountWave(host: HTMLElement, opts: WaveOptions): WaveHandle | nu
     CY = 1 - (ledeBottom + (wide ? RIBBON_BELOW_LEDE_WIDE : RIBBON_BELOW_LEDE)) / H;
     HZ = 1 - (ledeBottom + (wide ? HORIZON_BELOW_LEDE_WIDE : HORIZON_BELOW_LEDE)) / H;
     SC = RIBBON_SCALE / H;
+    EDGE = TOP_SEAM / H;
   };
   const resize = () => {
     const w = host.clientWidth;
@@ -216,6 +228,7 @@ export function mountWave(host: HTMLElement, opts: WaveOptions): WaveHandle | nu
     gl.uniform1f(u.CY, CY);
     gl.uniform1f(u.HZ, HZ);
     gl.uniform1f(u.S, SC);
+    gl.uniform1f(u.E, EDGE);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 

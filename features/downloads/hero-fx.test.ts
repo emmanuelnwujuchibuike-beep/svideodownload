@@ -15,6 +15,7 @@ const block = (src: string) => src.slice(src.indexOf("/* ── THE HERO: THE SO
 const fx = readFileSync("features/downloads/hero-fx.tsx", "utf8");
 const wave = readFileSync("features/downloads/hero-wave.ts", "utf8");
 const design = readFileSync("design/frenzsave-hero-wave.html", "utf8");
+const read = (f: string) => readFileSync(f, "utf8");
 
 /** What would make the hero heavy at first paint: any CSS animation, a filter / blend / will-change. */
 function heavy(src: string): string[] {
@@ -34,6 +35,10 @@ describe("the wave hero is the design's scene, exactly", () => {
     for (const l of lines.filter((x) => !skip.test(x))) expect(ours, l).toContain(l.replace(/\s+/g, ""));
     // the output line, as GLSL ES 3.0
     expect(WAVE_FS).toContain("o=vec4(col,1.);");
+    // the one addition: the top melts into the sky's darkest colour — the theme-color the browser paints above the page
+    expect(WAVE_FS).toContain("col=mix(col,vec3(.08,.04,.22),smoothstep(1.-E,1.,uv.y));");
+    expect(read("features/downloads/hero-rotation.ts")).toContain('return k === "wave" ? "#140a38"');
+    expect([0.08, 0.04, 0.22].map((c) => Math.round(c * 255).toString(16).padStart(2, "0")).join("")).toBe("140a38");
     // teeth: a changed number is caught
     expect(ours).not.toContain("hw=S*(.47*pow(1.-smoothstep(0.,.86,x),1.35)");
   });

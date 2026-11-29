@@ -301,7 +301,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     label: "Campaigns",
     category: "platform",
     icon: "Radio",
-    blurb: "Push and email campaigns to your members — welcome, tips, come-back reminders and your own. Write one, check who it will reach, send a test to yourself, then switch it on. Nothing is sent until a campaign is active.",
+    blurb: "Send an email now to all members, some members or one person, from any @frenzsave.com address. Below that are the push and email campaigns: welcome, tips, come-back reminders and your own. A campaign sends nothing until it is switched on.",
   },
 
   /* ── System ── */

@@ -128,6 +128,10 @@ export const DIRECT_EMAIL_KINDS = {
   admin_ai_failure: "transactional",
   // Phase 4: an admin's test of a campaign email, to their OWN verified address only (lib/email/member-email.ts sendAdminTestEmail)
   admin_campaign_test: "transactional",
+  // 2026-11-28 (owner): the admin's instant email (lib/email/admin-send.ts). To all / picked members it is OPTIONAL — the
+  // global switch skips a member and each email carries the one-click unsubscribe. To ONE chosen member or address it is
+  // a direct message like support_reply, sent as it is.
+  admin_instant_email: "optional",
 } as const satisfies Record<string, EmailCategory>;
 
 /** Silenced by the global optional-email switch and carries the unsubscribe link: optional AND marketing email. */

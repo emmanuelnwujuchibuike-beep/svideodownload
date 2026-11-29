@@ -182,6 +182,8 @@ export function renderProductEmail(
     settingsHref?: string;
     /** "support": sent from the support desk (Frenz Support <support@frenzsave.com>) — an admin's own email to a member. */
     sender?: "support";
+    /** An exact From line (the admin's instant email, lib/email/admin-send.ts — always an @frenzsave.com address). Wins over `sender`. */
+    from?: string;
   },
 ): RenderedEmail {
   const year = new Date().getFullYear();
@@ -256,7 +258,7 @@ export function renderProductEmail(
 
   const text = `${opts.heading}\n\n${opts.intro}${opts.body ? `\n\n${opts.body}` : ""}${opts.ctaHref ? `\n\n${opts.ctaLabel ?? "Open"}: ${opts.ctaHref}` : ""}\n\nNeed more help? ${SUPPORT_EMAIL}\n(c) ${year} Frenz.${manage ? `\nManage notification settings: ${manage}` : ""}${unsub ? `\n${unsubLine.link}: ${unsub}` : ""}`;
 
-  return { to, subject: opts.subject, html, text, headers: unsub ? { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined, from: opts.sender === "support" ? SUPPORT_FROM : FROM };
+  return { to, subject: opts.subject, html, text, headers: unsub ? { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined, from: opts.from ?? (opts.sender === "support" ? SUPPORT_FROM : FROM) };
 }
 
 /** The image hosts a product email may draw from: this site, and the media storage it already uses. */
@@ -277,6 +279,26 @@ function allowedImage(src: string): boolean {
  */
 export function sendProductEmail(to: string, opts: Parameters<typeof renderProductEmail>[1]): Promise<boolean> {
   return sendRendered(renderProductEmail(to, opts));
+}
+
+/**
+ * Up to 100 rendered emails in ONE Resend call (POST /emails/batch) — the admin's instant email to many members
+ * (lib/email/admin-send.ts). Resend accepts or refuses the whole batch, so the answer is all or nothing.
+ * `idempotencyKey`: the same key within 24 h is not sent again (a retried or double-tapped send), so it must be
+ * stable for the batch — never minted per call.
+ */
+export async function sendRenderedBatch(items: RenderedEmail[], idempotencyKey: string): Promise<{ ok: boolean; status: number }> {
+  if (!API_KEY || !items.length || items.length > 100) return { ok: false, status: 0 };
+  try {
+    const res = await fetch("https://api.resend.com/emails/batch", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey.slice(0, 256) },
+      body: JSON.stringify(items.map((r) => ({ from: r.from, to: [r.to], subject: r.subject, html: r.html, text: r.text, reply_to: SUPPORT_EMAIL, ...(r.headers ? { headers: r.headers } : {}) }))),
+    });
+    return { ok: res.ok, status: res.status };
+  } catch {
+    return { ok: false, status: 0 };
+  }
 }
 
 /** Send an email already rendered by renderProductEmail (Phase 4: the admin's own campaign test, lib/email/member-email.ts). */

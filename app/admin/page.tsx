@@ -108,6 +108,7 @@ import {
   getSupportedMedia,
 } from "@/lib/platform/media-platform";
 import { NotificationCatalog } from "@/features/admin/notification-catalog";
+import { InstantEmailLazy } from "@/features/admin/instant-email/instant-email-lazy";
 import { CampaignCentreLazy } from "@/features/admin/notification-campaigns/campaign-centre-lazy";
 import {
   getDeliveryCapabilities as getNotifDelivery,
@@ -736,6 +737,8 @@ export default async function AdminPage() {
 
           {/* push and email campaigns: their own section, not packed into Notifications (owner, 2026-11-05) */}
           <AdminPanel id="campaigns">
+            {/* owner, 2026-11-28: an email sent NOW — all, some or one member — without scheduling a campaign */}
+            <InstantEmailLazy />
             <CampaignCentreLazy />
           </AdminPanel>
 

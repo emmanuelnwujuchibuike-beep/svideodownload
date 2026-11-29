@@ -17,9 +17,25 @@ import { AuthPanel } from "@/features/auth/auth-panel";
  * `next` is the page they were on, so Google / X / the code all bring them back to it, where the download is one tap
  * away again — signed in this time. X shows only once Supabase can start it (/api/auth/providers, the same answer
  * /login renders); that is asked when the prompt opens, a real tap, never on page load.
+ *
+ * The same sheet asks a referred advertiser to sign in before "Start a campaign" (owner, 2026-11-29 —
+ * features/ads-platform/start-campaign-link.tsx), with its own words and `next`.
  */
-export function GuestSignInPrompt({ onClose }: { onClose: () => void }) {
-  const here = useMemo(() => (typeof window === "undefined" ? "/" : `${window.location.pathname}${window.location.search}`), []);
+export function GuestSignInPrompt({
+  onClose,
+  next,
+  title = "Sign up to keep downloading",
+  body = "Sign up so you don’t lose your downloads across devices, and use other features with faster repeated downloads.",
+  icon,
+}: {
+  onClose: () => void;
+  /** where Google / X / the email code bring them back to — by default the page they are on */
+  next?: string;
+  title?: string;
+  body?: string;
+  icon?: React.ReactNode;
+}) {
+  const here = useMemo(() => next ?? (typeof window === "undefined" ? "/" : `${window.location.pathname}${window.location.search}`), [next]);
   const [showX, setShowX] = useState(false);
 
   useEffect(() => {
@@ -69,15 +85,13 @@ export function GuestSignInPrompt({ onClose }: { onClose: () => void }) {
           </button>
 
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-violet-600 text-white shadow-lg shadow-violet-500/25">
-            <Download className="h-6 w-6" />
+            {icon ?? <Download className="h-6 w-6" />}
           </span>
 
           <h2 id="guest-sign-in-title" className="mt-4 text-xl font-bold tracking-[-0.02em]">
-            Sign up to keep downloading
+            {title}
           </h2>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            Sign up so you don&apos;t lose your downloads across devices, and use other features with faster repeated downloads.
-          </p>
+          <p className="mt-1.5 text-sm text-muted-foreground">{body}</p>
 
           <div className="mt-6">
             <AuthPanel next={here} showX={showX} />

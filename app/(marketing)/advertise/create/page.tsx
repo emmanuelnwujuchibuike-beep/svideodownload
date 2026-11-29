@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ReferralCapture } from "@/features/ads-platform/referral-capture";
 
 import { SiteHeader } from "@/components/layout/site-header";
 import { AdvertiseWizard } from "@/features/ads-platform/advertise-wizard";
@@ -22,6 +23,8 @@ export default function CreateAdPage() {
   return (
     <>
       <SiteHeader />
+      {/* a referred advertiser arrives here after signing in with ?ref= in the address — kept if the device lost it */}
+      <ReferralCapture />
       <main className="bg-background">
         <div className="mx-auto w-full max-w-xl px-4 pb-28 pt-[calc(var(--frenz-safe-top)+4.75rem)] sm:pt-[calc(var(--frenz-safe-top)+6rem)]">
           <h1 className="sr-only">Create an ad</h1>

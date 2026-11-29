@@ -1,4 +1,5 @@
 import { ArrowRight, BadgeCheck, BarChart3, CreditCard, Eye, Gift, ImageUp, Lock, ShieldCheck } from "lucide-react";
+import { StartCampaignLink } from "@/features/ads-platform/start-campaign-link";
 import type { Metadata } from "next";
 
 import { NEU_CHIP, NEU_RAISED, PRIMARY_ACTION, SECONDARY_ACTION } from "@/components/landing/landing-classes";
@@ -119,9 +120,10 @@ export default async function AdvertisePage() {
             </p>
           ) : null}
           <div className="mt-6 flex flex-wrap items-center gap-2.5">
-            <TapOnceLink href="/advertise/create" prefetch={false} className={PRIMARY_ACTION}>
+            {/* a referred visitor who is not signed in signs in first, in the guest-download sheet (owner, 2026-11-29) */}
+            <StartCampaignLink className={PRIMARY_ACTION}>
               Start a campaign <ArrowRight className="h-4 w-4" aria-hidden />
-            </TapOnceLink>
+            </StartCampaignLink>
             <TapOnceLink href="/advertise/rules" prefetch={false} className={SECONDARY_ACTION}>
               Advertising Rules
             </TapOnceLink>
@@ -244,9 +246,9 @@ export default async function AdvertisePage() {
             <p className="font-brand text-[1.3rem] font-bold tracking-[-0.03em]">Ready when you are</p>
             <p className="mt-1 text-[14px] text-white/85">{trial ? `${trial} ` : ""}Use the Frenzsave account you already have — or create one in a minute.</p>
             {/* on the dark band the ink button inverts to white, as on the landing's app band */}
-            <TapOnceLink href="/advertise/create" prefetch={false} className={cn(PRIMARY_ACTION, "mt-4 bg-white text-frenz-ink shadow-none dark:bg-white dark:text-[#12111A]")}>
+            <StartCampaignLink className={cn(PRIMARY_ACTION, "mt-4 bg-white text-frenz-ink shadow-none dark:bg-white dark:text-[#12111A]")}>
               Start a campaign <ArrowRight className="h-4 w-4" aria-hidden />
-            </TapOnceLink>
+            </StartCampaignLink>
           </div>
         </div>
       </main>

@@ -147,3 +147,47 @@ describe("where the admin sees it", () => {
     expect(v).not.toMatch(/setInterval|setTimeout/);
   });
 });
+
+/*
+  Owner, 2026-11-29 (a screenshot of a visit shown as "/downloads → /welcome → /home → /downloads"): "it should be listing
+  pages visited not with arrows. It should list and show time spent."
+*/
+describe("each visit lists its pages, with the time spent on each", () => {
+  it("the exit's visible time when it arrived, else the time to the next page, else to the last action", () => {
+    const [s] = sessionsOf([
+      ev("page_view", "00:00", "s1", "/downloads"),
+      ev("page_exit", "00:40", "s1", "/downloads", { dwellMs: 38_000 }),
+      ev("page_view", "00:41", "s1", "/welcome"),
+      ev("page_view", "01:30", "s1", "/home"),
+      ev("download_requested", "01:50", "s1", "/home"),
+      ev("download_requested", "02:10", "s1", "/home"),
+    ]);
+    expect(s!.pages.map((p) => [p.path, p.timeMs, p.source, p.actions])).toEqual([
+      ["/downloads", 38_000, "exit", 0],
+      ["/welcome", 49_000, "next", 0],
+      ["/home", 40_000, "lastEvent", 2],
+    ]);
+  });
+
+  it("an exit that lands just after the next page's view still belongs to the page it left", () => {
+    const [s] = sessionsOf([
+      ev("page_view", "00:00", "s1", "/a"),
+      ev("page_view", "00:20", "s1", "/b"),
+      ev("page_exit", "00:20", "s1", "/a", { dwellMs: 19_000 }),
+      ev("page_exit", "00:50", "s1", "/b", { dwellMs: 29_000 }),
+    ]);
+    expect(s!.pages.map((p) => [p.path, p.timeMs, p.source])).toEqual([
+      ["/a", 19_000, "exit"],
+      ["/b", 29_000, "exit"],
+    ]);
+  });
+
+  it("teeth: a visit with one page and nothing after it shows no made-up time", () => {
+    const [s] = sessionsOf([ev("page_view", "00:00", "s1", "/x")]);
+    expect(s!.pages).toEqual([{ path: "/x", at: "2026-11-27T10:00:00Z", timeMs: null, source: null, actions: 0 }]);
+    // and the screen lists them, no arrow chain
+    const sheet = src("features/admin/person-detail.tsx");
+    expect(sheet).not.toContain('join(" → ")');
+    expect(sheet).toContain("s.pages.map(");
+  });
+});

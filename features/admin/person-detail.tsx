@@ -285,19 +285,45 @@ function Visits({ p }: { p: PersonProfile }) {
   if (!p.sessions.length) return <Empty>No visits in this window.</Empty>;
   return (
     <>
-      <p className="mb-2 text-[11.5px] text-muted-foreground">Each visit lasts from its first recorded action to the moment the app was left (the last page&apos;s visible time). &ldquo;≥&rdquo; = the exit was never received, so it was at least that long.</p>
-      <ol className="space-y-2">
+      {/* each visit: when, how long in total, then every page it opened with the time spent on it (owner, 2026-11-29) */}
+      <ol className="space-y-3">
         {p.sessions.map((s) => (
-          <li key={s.sessionId} className="rounded-xl border border-border/50 bg-secondary/20 px-3 py-2">
-            <div className="flex items-baseline justify-between gap-2">
+          <li key={s.sessionId} className="overflow-hidden rounded-xl border border-border/50 bg-secondary/20">
+            <div className="flex items-baseline justify-between gap-2 px-3 pb-1.5 pt-2.5">
               <span className="text-[13px] font-semibold">{when(s.start)}</span>
-              <span className="shrink-0 text-[12.5px] font-semibold tabular-nums">{s.exact ? "" : "≥ "}{formatDuration(s.durationMs)}</span>
+              <span className="shrink-0 text-[12.5px] font-semibold tabular-nums">
+                {s.exact ? "" : "at least "}
+                {formatDuration(s.durationMs)}
+              </span>
             </div>
-            <p className="text-[11.5px] text-muted-foreground">{s.pageViews} page view{s.pageViews === 1 ? "" : "s"} · {s.events} events · left {ago(s.end)}</p>
-            {s.paths.length ? <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">{s.paths.slice(0, 12).join(" → ")}{s.paths.length > 12 ? " …" : ""}</p> : null}
+            <p className="px-3 pb-2 text-[11.5px] text-muted-foreground">
+              {s.pages.length} page{s.pages.length === 1 ? "" : "s"} · left {ago(s.end)}
+            </p>
+            {s.pages.length ? (
+              <ul className="divide-y divide-border/40 border-t border-border/40 bg-background/60">
+                {s.pages.map((pg, i) => (
+                  <li key={`${pg.at}-${i}`} className="flex items-center gap-3 px-3 py-2">
+                    <span className="w-5 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">{i + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-mono text-[12.5px] font-medium">{pg.path}</span>
+                      <span className="block text-[11px] text-muted-foreground">
+                        opened {new Date(pg.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                        {pg.actions ? ` · ${pg.actions} action${pg.actions === 1 ? "" : "s"}` : ""}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right text-[12.5px] font-semibold tabular-nums" title={pg.source === "exit" ? "Visible time, reported as the page was left" : pg.source === "next" ? "Time until the next page opened" : pg.source === "lastEvent" ? "Time to the last recorded action — at least this long" : "Not measured"}>
+                      {pg.timeMs === null ? "—" : `${pg.source === "next" ? "~" : pg.source === "lastEvent" ? "≥ " : ""}${formatDuration(pg.timeMs)}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </li>
         ))}
       </ol>
+      <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+        Time on a page is the time it was on screen, reported as it was left. &ldquo;~&rdquo; = no exit was received, so it is the time until the next page opened; &ldquo;≥&rdquo; = the last page, timed to its last action; &ldquo;—&rdquo; = not measured.
+      </p>
     </>
   );
 }

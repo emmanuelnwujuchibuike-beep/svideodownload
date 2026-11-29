@@ -33,6 +33,70 @@ export interface SessionSummary {
   events: number;
   /** Pages in the order they were opened. */
   paths: string[];
+  /** Each page of the visit, in order, with the time spent on it (owner, 2026-11-29: "list pages … and show time spent"). */
+  pages: VisitPage[];
+}
+
+/**
+ * One page within a visit. `timeMs` is honest about where it came from:
+ *   exit      the visible time the page reported as it was left (page_exit.dwellMs) — the real figure
+ *   next      no exit arrived: the time until the next page opened (includes any time the app sat in the background)
+ *   lastEvent the visit's last page with no exit: the time to its last recorded action — at least this long
+ *   null      nothing to measure (the visit ended on it with no further event)
+ */
+export interface VisitPage {
+  path: string;
+  at: string;
+  timeMs: number | null;
+  source: "exit" | "next" | "lastEvent" | null;
+  /** recorded actions on this page (downloads, taps, shares …) — not the view or exit markers */
+  actions: number;
+}
+
+/** The pages of ONE visit, from its events sorted oldest first. */
+export function visitPagesOf(sorted: readonly RollupEvent[]): VisitPage[] {
+  const out: VisitPage[] = [];
+  let cur: VisitPage | null = null;
+  let lastAt: string | null = null;
+  for (const e of sorted) {
+    if (e.event_type === "page_view" && e.path) {
+      if (cur && cur.timeMs === null) {
+        const gap = Date.parse(e.received_at) - Date.parse(cur.at);
+        if (gap > 0) {
+          cur.timeMs = gap;
+          cur.source = "next";
+        }
+      }
+      cur = { path: e.path, at: e.received_at, timeMs: null, source: null, actions: 0 };
+      out.push(cur);
+    } else if (e.event_type === "page_exit") {
+      const dwell = dwellOf(e);
+      // the exit beacon can land just AFTER the next page's view — it belongs to the latest open page of its path
+      let owner: VisitPage | null = null;
+      for (let i = out.length - 1; i >= 0; i--) {
+        const pg = out[i]!;
+        if (pg.source !== "exit" && (!e.path || pg.path === e.path)) {
+          owner = pg;
+          break;
+        }
+      }
+      if (owner && dwell > 0) {
+        owner.timeMs = dwell;
+        owner.source = "exit";
+      }
+    } else if (cur && !MARKERS.has(e.event_type)) {
+      cur.actions++;
+    }
+    lastAt = e.received_at;
+  }
+  if (cur && cur.timeMs === null && lastAt) {
+    const tail = Date.parse(lastAt) - Date.parse(cur.at);
+    if (tail > 0) {
+      cur.timeMs = tail;
+      cur.source = "lastEvent";
+    }
+  }
+  return out;
 }
 
 export interface PageSummary {
@@ -80,6 +144,7 @@ export function sessionsOf(events: readonly RollupEvent[]): SessionSummary[] {
       pageViews: list.filter((e) => e.event_type === "page_view").length,
       events: list.length,
       paths,
+      pages: visitPagesOf(list),
     });
   }
   return out.sort((a, b) => (a.start < b.start ? 1 : a.start > b.start ? -1 : 0));

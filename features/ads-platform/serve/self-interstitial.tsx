@@ -13,6 +13,8 @@ import { DEFAULT_VAST_INTERSTITIAL, normalizeVastInterstitial } from "@/lib/mone
 import { cn } from "@/lib/utils";
 
 import { trackAdEvent, type AdView } from "../ad-events-client";
+import { visitAd } from "./ad-detail-store";
+import { AdVisitCard, useAdOg } from "./ad-visit-card";
 
 /** How far a finger must travel for a swipe to move on (the History viewer's ad). */
 const SWIPE_PX = 50;
@@ -86,7 +88,16 @@ export function SelfInterstitial({
   const [ended, setEnded] = useState(false);
   // seconds until it may be skipped: the default at once, the admin's value when the (cached) config answers
   // a REWARD video is never gated (it accompanies a save that has already started) — no countdown for it
-  const [left, setLeft] = useState<number>(reward ? 0 : DEFAULT_VAST_INTERSTITIAL.skipAfterSeconds);
+  // 🔴 nor the History viewer's ad (owner, 2026-11-30: "the history shouldn't have a timer, it should be able to be
+  // swiped away … non should be a timer") — the timer belongs to the download moments only
+  const untimed = reward || swipeNext;
+  const [left, setLeft] = useState<number>(untimed ? 0 : DEFAULT_VAST_INTERSTITIAL.skipAfterSeconds);
+  /*
+    The History ad's second page (owner, 2026-11-30): the first right tap shows the advertiser's card — the og:image of
+    the page it links to, its title, description and Visit — full screen; the second right tap moves on.
+  */
+  const [card, setCard] = useState(false);
+  const og = useAdOg(ad, swipeNext);
   const canSkip = left <= 0;
   const canSkipRef = useRef(canSkip);
   canSkipRef.current = canSkip;
@@ -94,7 +105,7 @@ export function SelfInterstitial({
   const swipeFrom = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    if (reward) return;
+    if (untimed) return;
     let alive = true;
     const opened = Date.now();
     void loadAdsConfig()
@@ -110,7 +121,7 @@ export function SelfInterstitial({
     return () => {
       alive = false;
     };
-  }, [reward]);
+  }, [untimed]);
   /*
     🔴 A PAUSED AD STOPS ITS TIMER (owner, 2026-11-27: "if a video ad is paused the timer should stop counting, so users
     don't pause the ad all through the timer"). `held` is true while the ad's video is paused (the ad's own pause
@@ -215,17 +226,22 @@ export function SelfInterstitial({
 
   if (typeof document === "undefined") return null;
 
-  // History viewer: a swipe moves on, but only once the ad may be skipped
+  // History viewer: a swipe moves on at any moment — there is no countdown for it (2026-11-30)
   const onPointerDown = (e: ReactPointerEvent) => {
-    swipeFrom.current = swipeNext && canSkipRef.current ? { x: e.clientX, y: e.clientY } : null;
+    swipeFrom.current = swipeNext ? { x: e.clientX, y: e.clientY } : null;
   };
   const onPointerUp = (e: ReactPointerEvent) => {
     const from = swipeFrom.current;
     swipeFrom.current = null;
-    if (!from || !canSkipRef.current) return;
+    if (!from) return;
     const dx = e.clientX - from.x;
     const dy = e.clientY - from.y;
     if (Math.abs(dx) >= SWIPE_PX || dy <= -SWIPE_PX) onClose();
+  };
+  // the first right tap: the advertiser's card, the ad's video paused under it
+  const openCard = () => {
+    dialog.current?.querySelector("video")?.pause();
+    setCard(true);
   };
 
   // the one place a reward completes — only on the video's real end, never on close or skip
@@ -330,14 +346,15 @@ export function SelfInterstitial({
         onEnded={handleEnded}
         onFail={onClose}
       >
-        {/* History viewer: the two sides move on, as they do on the media — only after the countdown */}
-        {swipeNext && canSkip ? (
+        {/* History viewer, no countdown: a left tap moves on; the first right tap opens the advertiser's card */}
+        {swipeNext ? (
           <>
             <button type="button" aria-label="Next" onClick={onClose} data-ad-next="left" className="absolute inset-y-0 left-0 w-[30%]" />
-            <button type="button" aria-label="Next" onClick={onClose} data-ad-next="right" className="absolute inset-y-0 right-0 w-[30%]" />
+            <button type="button" aria-label="About this ad" onClick={openCard} data-ad-next="right" className="absolute inset-y-0 right-0 w-[30%]" />
           </>
         ) : null}
       </FullscreenAd>
+      {swipeNext && card ? <AdVisitCard ad={ad} og={og} onVisit={() => visitAd(ad, view.current)} onNext={onClose} /> : null}
     </div>,
     document.body,
   );

@@ -35,10 +35,6 @@ const WallpaperReels = dynamic(
   () => import("@/features/wallpapers/wallpaper-reels").then((m) => m.WallpaperReels),
   { ssr: false },
 );
-const WallpaperRewardAd = dynamic(
-  () => import("@/features/wallpapers/wallpaper-reward-ad").then((m) => m.WallpaperRewardAd),
-  { ssr: false },
-);
 const WallpaperLimitSheet = dynamic(
   () => import("@/features/wallpapers/wallpaper-reward-ad").then((m) => m.WallpaperLimitSheet),
   { ssr: false },
@@ -53,13 +49,11 @@ const PREVIEW_COUNT = 6;
 export function WallpaperGallery({ items, canEngage }: { items: Wallpaper[]; canEngage: boolean }) {
   const [viewer, setViewer] = useState<number | null>(null);
   /*
-    The SAME download policy as the standalone gallery — allowance, 30-second
-    ad, notifications — because it is the same product rule and these two
+    The SAME download policy as the standalone gallery — allowance, the ad at the
+    tap, notifications — because it is the same product rule and these two
     surfaces have drifted apart once already. One hook, one behaviour.
   */
-  const { allowance, download, adOpen, closeAd, limitHit, closeLimit, proRequired, closeProRequired, adSeconds } =
-    useWallpaperDownload();
-  const [adFor, setAdFor] = useState("");
+  const { allowance, download, limitHit, closeLimit, proRequired, closeProRequired } = useWallpaperDownload();
 
   if (items.length === 0) return null;
   const preview = items.slice(0, PREVIEW_COUNT);
@@ -115,21 +109,10 @@ export function WallpaperGallery({ items, canEngage }: { items: Wallpaper[]; can
           startIndex={viewer}
           canEngage={canEngage}
           onClose={() => setViewer(null)}
-          onDownload={(w) => {
-            setAdFor(w.name);
-            download(w);
-          }}
+          onDownload={download}
         />
       ) : null}
 
-      {adOpen ? (
-        <WallpaperRewardAd
-          seconds={adSeconds}
-          wallpaperName={adFor}
-          remaining={allowance?.remaining ?? null}
-          onClose={closeAd}
-        />
-      ) : null}
       {limitHit ? <WallpaperLimitSheet limit={allowance?.limit ?? 5} onClose={closeLimit} /> : null}
       {proRequired ? <WallpaperProSheet onClose={closeProRequired} /> : null}
     </section>

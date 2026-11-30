@@ -48,7 +48,7 @@ describe("4K wallpapers download on Pro and above only; below 4K is free (owner,
 
   it("a Free member in the reels viewer goes to the offer, never through a reward ad first", () => {
     const reels = code("features/wallpapers/wallpaper-reels.tsx");
-    expect(reels).toContain("planReady && !isPremium ? setUpgrade4k(true) : setPendingDownload(current)");
+    expect(reels).toContain("planReady && !isPremium ? setUpgrade4k(true) : onDownload(current)");
   });
 
   it("teeth: a gate that treats every plan alike, or reads only the width, fails", () => {

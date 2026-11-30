@@ -338,7 +338,9 @@ describe("REWARD_VIDEO never gates an AI save", () => {
     const s = code("features/ads-platform/serve/self-interstitial.tsx");
     expect(s).not.toMatch(/disabled=/);
     // 2026-10-10: interstitials wait out the admin's skip delay — a REWARD video starts at 0, so it closes at once
-    expect(s).toContain("useState<number>(reward ? 0 : DEFAULT_VAST_INTERSTITIAL.skipAfterSeconds)");
+    // 2026-11-30: the History viewer's ad (swipeNext) has no timer either
+    expect(s).toContain("const untimed = reward || swipeNext;");
+    expect(s).toContain("useState<number>(untimed ? 0 : DEFAULT_VAST_INTERSTITIAL.skipAfterSeconds)");
     expect(s).toContain('if (reward && view.current) trackAdEvent(view.current, "reward_video_complete");');
     expect(s.match(/reward_video_complete/g)).toHaveLength(1);
     expect(s).toContain('if (e.key === "Escape" && canSkipRef.current) onClose();');

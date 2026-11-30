@@ -308,9 +308,12 @@ export function ImageToVideoWorkspace({
           problem={gen.quoteProblem}
         />
         <AiGenerateButton onClick={gen.submit} busy={locked} disabled={!firstFrameUrl || !!gen.quoteProblem} className="ml-auto min-w-0 flex-1">
-          {/* the price takes the bar's left side; under 400 px the full label truncated (page 4 lesson) */}
+          {/* the price takes the bar's left side; under 400 px the full label truncated (page 4 lesson). 🔴 Each label is hidden
+              ONLY inside a media query, never by a bare `hidden` a wider screen must override (2026-11-30, owner: "the Ai
+              Generate button is showing blank"): the fast pages' inlined CSS carries `.hidden` without the 400 px rule and
+              stays in the page after navigating here, so on a 400 px+ phone both labels were hidden. */}
           <span className="min-[400px]:hidden">Generate</span>
-          <span className="hidden min-[400px]:inline">Generate video</span>
+          <span className="max-[399px]:hidden">Generate video</span>
         </AiGenerateButton>
       </AiActionBar>
     </AiPageShell>

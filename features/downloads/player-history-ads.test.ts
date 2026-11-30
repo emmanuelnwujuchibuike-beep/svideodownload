@@ -142,20 +142,89 @@ describe("the paid side (self-serve placement `history_story`)", () => {
   });
 });
 
-describe("2026-10-15: the History ad moves on by a side tap or a swipe — only after the countdown", () => {
+/*
+  Owner, 2026-11-30: "the history shouldn't have a timer, it should be able to be swiped away, first right tap on the
+  history ad should show a visit button and title and description with a cover of the website URL og image, all in
+  full screen like the ad does and then second right tap should swipe them all away to the next media, non should be
+  a timer." (Replaces the 2026-10-15 rule that the sides and the swipe waited for the countdown.)
+*/
+describe("2026-11-30: the History ad has no timer — swipe away any time; right tap = the card, then next", () => {
   const c = code("features/ads-platform/serve/self-interstitial.tsx");
 
-  it("the side zones exist only once the ad may be skipped", () => {
-    expect(c).toMatch(/\{swipeNext && canSkip \? \([\s\S]*?data-ad-next="left"[\s\S]*?data-ad-next="right"[\s\S]*?\) : null\}/);
+  it("no countdown for the History ad (swipeNext), as for a reward video", () => {
+    expect(c).toContain("const untimed = reward || swipeNext;");
+    expect(c).toContain("useState<number>(untimed ? 0 : DEFAULT_VAST_INTERSTITIAL.skipAfterSeconds)");
+    expect(c).toMatch(/if \(untimed\) return;/);
   });
 
-  it("a swipe left, right or up moves on, and a swipe during the countdown does nothing", () => {
-    expect(c).toMatch(/swipeFrom\.current = swipeNext && canSkipRef\.current \? \{ x: e\.clientX, y: e\.clientY \} : null;/);
-    expect(c).toMatch(/if \(!from \|\| !canSkipRef\.current\) return;/);
+  it("the side zones are there from the first frame: left moves on, right opens the card", () => {
+    expect(c).toMatch(/\{swipeNext \? \([\s\S]*?data-ad-next="left" [^>]*onClick=\{onClose\}|onClick=\{onClose\} data-ad-next="left"/);
+    expect(c).toMatch(/onClick=\{openCard\} data-ad-next="right"/);
+    expect(c).not.toMatch(/swipeNext && canSkip/);
+  });
+
+  it("the card moves on with its own side taps, and Visit opens the advertiser", () => {
+    expect(c).toContain("{swipeNext && card ? <AdVisitCard ad={ad} og={og} onVisit={() => visitAd(ad, view.current)} onNext={onClose} /> : null}");
+    const card = code("features/ads-platform/serve/ad-visit-card.tsx");
+    expect(card).toMatch(/onClick=\{onNext\} data-ad-next="right"/);
+    expect(card).toMatch(/onClick=\{onNext\} data-ad-next="left"/);
+    expect(card).toContain("og?.image");
+    expect(card).toContain("/api/ads/og?cr=");
+  });
+
+  it("a swipe left, right or up moves on at any moment", () => {
+    expect(c).toMatch(/swipeFrom\.current = swipeNext \? \{ x: e\.clientX, y: e\.clientY \} : null;/);
+    expect(c).not.toMatch(/!canSkipRef\.current\) return;/);
     expect(c).toMatch(/if \(Math\.abs\(dx\) >= SWIPE_PX \|\| dy <= -SWIPE_PX\) onClose\(\);/);
+  });
+
+  it("the network's story ad: no Skip countdown, a skip any time, first right tap the card", () => {
+    const o = code("features/monetization/vast-interstitial/overlay.ts");
+    expect(o).toContain("if (!story && (!maySkip || remaining > 0)) return;");
+    expect(o).toContain("if (maySkip && !story) chrome.appendChild(skipBtn);");
+    expect(o).toContain('zoneBtn.addEventListener("click", side === "right" ? openCard : doSkip);');
+    expect(o).toMatch(/const openCard = \(\) => \{\s*if \(card\) \{\s*doSkip\(\);/);
+  });
+
+  it("teeth: the old countdown-gated zones would fail the check above", () => {
+    const old = '{swipeNext && canSkip ? (<><button onClick={onClose} data-ad-next="left" /></>) : null}';
+    expect(old).toMatch(/swipeNext && canSkip/);
   });
 
   it("only the History viewer's ad gets it", () => {
     expect(code("features/ads-platform/serve/self-moments.tsx")).toContain("swipeNext={showing.placement === HISTORY_STORY}");
   });
+});
+
+describe("2026-11-30: a wallpaper's ad plays at the tap, as a platform download's does", () => {
+  const reels = code("features/wallpapers/wallpaper-reels.tsx");
+  const hook = code("features/wallpapers/use-wallpaper-download.ts");
+
+  it("Download starts the file at once — no reward gate holding it first", () => {
+    expect(reels).not.toContain("WallpaperRewardGate");
+    expect(reels).not.toContain("setPendingDownload");
+    expect(reels).toMatch(/onClick=\{\(\) => onDownload\(current\)\}/);
+  });
+
+  it("the one ad is the download's preparing-stage ad, warmed when the viewer opens", () => {
+    expect(reels).toContain('m.warmCreativeFor("download-complete")');
+    expect(hook).toContain("startDownload({");
+    expect(hook).not.toContain("setAdOpen");
+  });
+
+  it("teeth: a gate in front of the download would be caught", () => {
+    const gated = "<WallpaperRewardGate open={pendingDownload !== null} />";
+    expect(gated).toContain("WallpaperRewardGate");
+  });
+});
+
+describe("2026-11-30: the AI Generate label never depends on overriding a bare `hidden`", () => {
+  for (const f of ["features/ai/video/text-to-video-workspace.tsx", "features/ai/video/image-to-video-workspace.tsx"]) {
+    it(f, () => {
+      const s = code(f);
+      expect(s).toContain('<span className="min-[400px]:hidden">Generate</span>');
+      expect(s).toContain('<span className="max-[399px]:hidden">Generate video</span>');
+      expect(s).not.toContain('className="hidden min-[400px]:inline">Generate video');
+    });
+  }
 });

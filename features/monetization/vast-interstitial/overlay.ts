@@ -424,11 +424,13 @@ export function showInterstitial({
       if (e.key !== "Escape") return;
       // Escape only works once skipping is genuinely permitted — otherwise it
       // would be a hidden bypass of the rule the visible control obeys.
-      if (maySkip && remaining <= 0) doSkip();
+      if (story || (maySkip && remaining <= 0)) doSkip();
     };
     const onAbort = () => finish("error");
     const doSkip = () => {
-      if (!maySkip || remaining > 0) return;
+      // 🔴 a History story ad has no timer (owner, 2026-11-30: "the history shouldn't have a timer, it should be able
+      // to be swiped away … non should be a timer") — it moves on at any moment; the countdown is the download moments'
+      if (!story && (!maySkip || remaining > 0)) return;
       // A skip is NOT a completion: fire the VAST skip pixel if the response
       // carried one, and never `complete`.
       pixel(creative.tracking.skip);
@@ -550,7 +552,7 @@ export function showInterstitial({
         theirs and make the gap look like their under-reporting.
       */
       adBeacon("impression", zone, creative.adId);
-      if (maySkip) {
+      if (maySkip && !story) {
         startedAtMs = Date.now();
         paintSkip();
         /*
@@ -730,13 +732,64 @@ export function showInterstitial({
     }
 
     if (story) {
-      // the outer 30% on each side is "next", as in the story viewer; the centre stays the advertiser's
+      /*
+        The outer 30% on each side, as in the story viewer; the centre stays the advertiser's. No timer on either
+        (owner, 2026-11-30). Left moves on. The FIRST right tap opens the ad's card — full screen, the ad paused under
+        it, with Visit — and the SECOND moves on, the History viewer's rule for every ad. A network ad's link is the
+        network's click tracker, so it is never fetched for a preview (that would count a click nobody made): the
+        card shows the ad's own paused frame and the Visit button.
+      */
+      let card: HTMLDivElement | null = null;
+      const openCard = () => {
+        if (card) {
+          doSkip();
+          return;
+        }
+        try {
+          video.pause();
+        } catch {
+          /* already paused */
+        }
+        card = document.createElement("div");
+        card.setAttribute("data-ad-visit-card", "");
+        card.style.cssText =
+          "position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(to top,rgba(0,0,0,.95),rgba(0,0,0,.55) 55%,rgba(0,0,0,.35));color:#fff;padding:0 20px calc(env(safe-area-inset-bottom,0px) + 20px);font-family:system-ui,sans-serif";
+        const title = document.createElement("p");
+        title.textContent = "Sponsored";
+        title.style.cssText = "margin:0;font:700 22px/1.2 system-ui,sans-serif";
+        card.appendChild(title);
+        if (creative.clickThrough) {
+          const visit = document.createElement("button");
+          visit.type = "button";
+          visit.textContent = "Visit advertiser  ›";
+          visit.style.cssText =
+            "position:relative;z-index:2;margin-top:16px;min-height:52px;width:100%;border:0;border-radius:12px;background:linear-gradient(90deg,#6366f1,#7c3aed);color:#fff;font:600 15px/1 system-ui,sans-serif;cursor:pointer";
+          visit.addEventListener("click", (e) => {
+            e.stopPropagation();
+            pixel(creative.clickTracking);
+            adBeacon("click", zone, creative.adId);
+            track("vast_click", { zone });
+            allowWindowOpen();
+            window.open(creative.clickThrough!, "_blank", "noopener,noreferrer");
+          });
+          card.appendChild(visit);
+        }
+        for (const side of ["left", "right"] as const) {
+          const next = document.createElement("button");
+          next.type = "button";
+          next.setAttribute("aria-label", "Next");
+          next.style.cssText = `position:absolute;top:0;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);${side}:0;width:30%;background:transparent;border:0;cursor:pointer`;
+          next.addEventListener("click", doSkip);
+          card.appendChild(next);
+        }
+        root.appendChild(card);
+      };
       for (const side of ["left", "right"] as const) {
         const zoneBtn = document.createElement("button");
         zoneBtn.type = "button";
-        zoneBtn.setAttribute("aria-label", "Skip ad");
+        zoneBtn.setAttribute("aria-label", side === "right" ? "About this ad" : "Skip ad");
         zoneBtn.style.cssText = `position:absolute;top:calc(env(safe-area-inset-top,0px) + 72px);bottom:calc(env(safe-area-inset-bottom,0px) + 72px);${side}:0;width:30%;background:transparent;border:0;pointer-events:auto;cursor:pointer`;
-        zoneBtn.addEventListener("click", doSkip);
+        zoneBtn.addEventListener("click", side === "right" ? openCard : doSkip);
         root.appendChild(zoneBtn);
       }
       let from: { x: number; y: number } | null = null;
@@ -812,7 +865,8 @@ export function showInterstitial({
     }
 
     chrome.appendChild(badge);
-    if (maySkip) chrome.appendChild(skipBtn);
+    // a story ad carries no "Skip in N" — it has no timer (2026-11-30)
+    if (maySkip && !story) chrome.appendChild(skipBtn);
     root.appendChild(chrome);
     root.appendChild(mute);
 

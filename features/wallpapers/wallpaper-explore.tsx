@@ -100,10 +100,6 @@ const WallpaperReels = dynamic(
   () => import("@/features/wallpapers/wallpaper-reels").then((m) => m.WallpaperReels),
   { ssr: false },
 );
-const WallpaperRewardAd = dynamic(
-  () => import("@/features/wallpapers/wallpaper-reward-ad").then((m) => m.WallpaperRewardAd),
-  { ssr: false },
-);
 const WallpaperLimitSheet = dynamic(
   () => import("@/features/wallpapers/wallpaper-reward-ad").then((m) => m.WallpaperLimitSheet),
   { ssr: false },
@@ -165,10 +161,7 @@ export function WallpaperExplore({
 }) {
   const router = useRouter();
   const [viewer, setViewer] = useState<number | null>(openReels ? 0 : null);
-  const { allowance, download, adOpen, closeAd, limitHit, closeLimit, proRequired, closeProRequired, adSeconds } =
-    useWallpaperDownload();
-  // The name shown on the ad card — the wallpaper whose download is running.
-  const [adFor, setAdFor] = useState("");
+  const { allowance, download, limitHit, closeLimit, proRequired, closeProRequired } = useWallpaperDownload();
 
   const [category, setCategory] = useState<string>("all");
   const [type, setType] = useState<WallpaperType | "all">("all");
@@ -491,7 +484,6 @@ export function WallpaperExplore({
                 <button
                   type="button"
                   onClick={() => {
-                    setAdFor(featured.name);
                     download(featured);
                   }}
                   aria-label={`Download ${featured.name}`}
@@ -622,7 +614,6 @@ export function WallpaperExplore({
                       index={i}
                       onOpen={() => open(wp)}
                       onDownload={() => {
-                        setAdFor(wp.name);
                         download(wp);
                       }}
                     />
@@ -723,7 +714,6 @@ export function WallpaperExplore({
           canEngage={canEngage}
           onClose={closeViewer}
           onDownload={(w) => {
-            setAdFor(w.name);
             download(w);
           }}
         />
@@ -738,7 +728,6 @@ export function WallpaperExplore({
 
       {/* The 30-second ad a free member sees while their wallpaper saves, and the sheet shown once the
           day's five are gone. Both are per-download and neither blocks the transfer. */}
-      {adOpen ? <WallpaperRewardAd seconds={adSeconds} wallpaperName={adFor} remaining={allowance?.remaining ?? null} onClose={closeAd} /> : null}
       {limitHit ? <WallpaperLimitSheet limit={allowance?.limit ?? 5} onClose={closeLimit} /> : null}
       {proRequired ? <WallpaperProSheet onClose={closeProRequired} /> : null}
 

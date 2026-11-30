@@ -8,7 +8,7 @@ import { haptic } from "@/lib/motion/haptics";
 import { playSound } from "@/lib/notifications/sound-fx";
 import type { BillingPlan } from "@/lib/monetization/types";
 import { resolutionBadge, type Wallpaper } from "@/lib/wallpapers";
-import { planCanDownloadProWallpaper, WALLPAPER_REWARD_SECONDS } from "@/lib/wallpapers-limits";
+import { planCanDownloadProWallpaper } from "@/lib/wallpapers-limits";
 
 export interface WallpaperAllowance {
   /** 0 = uncapped (Pro / Business). */
@@ -54,7 +54,6 @@ export interface WallpaperAllowance {
  */
 export function useWallpaperDownload() {
   const [allowance, setAllowance] = useState<WallpaperAllowance | null>(null);
-  const [adOpen, setAdOpen] = useState(false);
   const [limitHit, setLimitHit] = useState(false);
   const [proRequired, setProRequired] = useState(false);
   // The allowance is read once per mount and adjusted locally after that, so a
@@ -130,9 +129,14 @@ export function useWallpaperDownload() {
       // which is mounted on every wallpaper surface.
       toast(`Downloading ${wallpaper.name}…`, "success");
 
+      /*
+        🔴 ONE AD, AT THE TAP (owner, 2026-11-30: "how the platform Download works is perfect I need same for the
+        Wallpaper Download"). `startDownload` above announces the preparing stage, and that is where the platform
+        download's ad plays — over the file while it saves. The separate 30-second card this hook used to open as
+        well was a second ad for the same tap, so it is gone.
+      */
       if (capped) {
         setAllowance((a) => (a ? { ...a, used: a.used + 1, remaining: Math.max(0, (a.remaining ?? 1) - 1) } : a));
-        if (allowance?.needsAd) setAdOpen(true);
       }
     },
     [allowance],
@@ -141,12 +145,9 @@ export function useWallpaperDownload() {
   return {
     allowance,
     download,
-    adOpen,
-    closeAd: useCallback(() => setAdOpen(false), []),
     limitHit,
     closeLimit: useCallback(() => setLimitHit(false), []),
     proRequired,
     closeProRequired: useCallback(() => setProRequired(false), []),
-    adSeconds: allowance?.adSeconds ?? WALLPAPER_REWARD_SECONDS,
   };
 }

@@ -69,7 +69,7 @@ export function FavouritesList({ initial }: { initial: Page | null }) {
                 <Link href={`${profilePath(c.handle)}?tab=sub`} prefetch={false} aria-label={`${c.displayName}'s Exclusive posts`} className="inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary/10 px-2.5 text-[12.5px] font-semibold text-primary transition hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <Lock className="h-3.5 w-3.5" aria-hidden />
                   {/* the word only where it fits: on a narrow phone the name keeps the room */}
-                  <span className="hidden min-[400px]:inline">Exclusive</span>
+                  <span className="max-[399px]:hidden">Exclusive</span>
                 </Link>
               ) : null}
               <button type="button" onClick={() => void remove(c)} aria-label={`Remove ${c.displayName} from favourites`} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gold transition hover:bg-black/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/[0.08]">

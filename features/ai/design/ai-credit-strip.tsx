@@ -182,7 +182,7 @@ export function AiCreditStrip({ base, className }: { base: string; className?: s
             <span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-indigo-500/80">Frenz AI</span>
             <span className="block truncate text-[13.5px] font-semibold leading-tight">
               <span className="min-[400px]:hidden">Sign in to create</span>
-              <span className="hidden min-[400px]:inline">Sign in to create with Frenz AI</span>
+              <span className="max-[399px]:hidden">Sign in to create with Frenz AI</span>
             </span>
           </span>
           <Link href={`/login?next=${encodeURIComponent(base)}`} className="ai-strip-cta">

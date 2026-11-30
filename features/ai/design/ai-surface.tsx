@@ -149,7 +149,7 @@ export function AiDisplayTitle({
                 {i > 0 ? (
                   <>
                     <br className="min-[380px]:hidden" />
-                    <span className="hidden min-[380px]:inline"> </span>
+                    <span className="max-[379px]:hidden"> </span>
                   </>
                 ) : null}
                 {word}

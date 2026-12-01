@@ -96,7 +96,8 @@ describe("the weekly cap (owner 2026-12-01: free users, per audience and per cou
     const q = readFileSync("lib/api/download-quota.ts", "utf8");
     const peek = q.indexOf("(await peekWeekly(key)) >= weekly");
     const day = q.indexOf("const r = await consumeDaily(key, limit, receipt);");
-    const count = q.indexOf("if (r.allowed && weekly !== null) await countWeekly(key);");
+    // owner 12-01: counted only once the day accepted it (inside "if (r.allowed)", with the phone's counts)
+    const count = q.indexOf("    if (weekly !== null) await countWeekly(key);", q.indexOf("if (r.allowed) {"));
     expect(peek).toBeGreaterThan(-1);
     expect(day).toBeGreaterThan(peek);
     expect(count).toBeGreaterThan(day);

@@ -2,6 +2,8 @@ import { after, NextResponse } from "next/server";
 
 import { checkDownloadQuota, isInternalWorkerCall } from "@/lib/api/download-quota";
 import { deviceParam } from "@/lib/downloads/guest-pass";
+import { recordLimitHit } from "@/lib/downloads/limit-alerts";
+import { limitRegion } from "@/lib/geo/limit-region";
 import { browserCorsHeaders, isBrowserDirectCall, readTextJson, trustedClientIp, userIdFromAccessToken } from "@/lib/downloads/browser-direct";
 import { capForDownload, capFromHeader, capToHeader, MAX_BYTES_HEADER, maxDownloadBytes, maxDownloadBytesFor } from "@/lib/downloads/size-cap";
 import { directDownloadsEnabled, directWorkerBase, mintDirectTicket } from "@/lib/downloads/direct-ticket";
@@ -68,6 +70,21 @@ async function enforceDailyCap(
     ? capForDownload(quota.plan, data.url)
     : maxDownloadBytesFor(quota.plan);
   if (quota.allowed) return { denied: null, maxBytes, rode: quota.rode };
+  /*
+    Owner 2026-12-01: every refusal is shown in Admin → Live activity, and pushed to the admins once per person per limit
+    per day — who, which limit, the link, the country. After the response: never slows or changes the refusal itself.
+  */
+  const hit = {
+    userId: quota.userId ?? null,
+    plan: quota.plan,
+    period: quota.signIn ? ("sign_in" as const) : (quota.period ?? "day"),
+    limit: quota.signIn ? null : quota.limit,
+    link: data?.url ?? null,
+    country: limitRegion(request.headers).country,
+    shared: !!quota.shared,
+    device: device ?? null,
+  };
+  after(() => recordLimitHit(hit));
   /*
     A guest's one download of the day is used (owner, 2026-11-29). 401 + SIGN_IN_REQUIRED: never retried
     (retry-policy.ts), and the download manager opens the guest sign-in sheet on it (manager.ts).

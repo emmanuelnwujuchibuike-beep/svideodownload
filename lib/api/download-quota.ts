@@ -6,7 +6,7 @@ import { getPlanLimits, getUserPlan } from "@/lib/monetization/plan";
 import { limitRegion } from "@/lib/geo/limit-region";
 import type { BillingPlan } from "@/lib/monetization/types";
 import { guestPass } from "@/lib/downloads/guest-pass";
-import { alreadyCounted, consumeDaily, countWeekly, guestStore, peekWeekly, withinRides } from "@/lib/rate-limit";
+import { alreadyCounted, consumeDaily, countWeekly, guestStore, peekDaily, peekWeekly, withinRides } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { WORKER_SECRET } from "@/lib/worker";
 
@@ -40,6 +40,10 @@ export interface DownloadQuota {
   signIn?: boolean;
   /** the WEEKLY cap refused it (owner 2026-12-01) — the message says week, not day */
   period?: "day" | "week";
+  /** the refusal came from the PHONE's count, shared with another free account on it (owner 2026-12-01) */
+  shared?: boolean;
+  /** the user the request was charged to (for the limit-hit alert) */
+  userId?: string | null;
 }
 
 /** One LINK is one download (owner, 2026-11-28): every file in it, every format and every retry rides on one unit. */
@@ -176,7 +180,7 @@ export async function checkDownloadQuota(
   if (!userId) {
     const unit = batchId ? `b:${batchId}` : linkKey ? `l:${linkKey}` : downloadId ? `t:${downloadId}` : `s:${bound || "none"}`;
     const verdict = await guestPass(guestStore, { ip: clientIp, device: device ?? null, fingerprint: fingerprint ?? null, unit, link: linkKey, file: bound || downloadId || unit, allowance: free?.downloads });
-    if (verdict === "sign-in") return { allowed: false, used: 0, limit, plan, signIn: true };
+    if (verdict === "sign-in") return { allowed: false, used: 0, limit, plan, signIn: true, userId: null };
   }
 
   // A retry — or a sibling of an already-paid batch — passes straight through.
@@ -206,8 +210,37 @@ export async function checkDownloadQuota(
     retry or another file of a link already paid rode through above and is never counted again.
   */
   const weekly = free?.weeklyDownloads ?? null;
-  if (weekly !== null && (await peekWeekly(key)) >= weekly) return { allowed: false, used: weekly, limit: weekly, plan, period: "week" };
+  /*
+    🔴 ONE COUNT PER PHONE FOR FREE ACCOUNTS (owner 2026-12-01: "free users who reached the limit on an account and create
+    another account with the same phone still share the same used limit"). A signed-in FREE member's downloads are also
+    counted against the PHONE — its device id and its hardware fingerprint (which survives clearing the browser) — and
+    a new download is refused when the account OR the phone has used today's (or this week's) allowance. A second
+    account on the same phone therefore starts where the first stopped. Pro and Business never come here: `free` is
+    null for them, so their counts stay their own, exactly as before.
+  */
+  const phoneKeys = free && userId ? phoneCounterKeys(device ?? null, fingerprint ?? null) : [];
+  if (weekly !== null) {
+    if ((await peekWeekly(key)) >= weekly) return { allowed: false, used: weekly, limit: weekly, plan, period: "week", userId };
+    for (const pk of phoneKeys) if ((await peekWeekly(pk)) >= weekly) return { allowed: false, used: weekly, limit: weekly, plan, period: "week", shared: true, userId };
+  }
+  // limit 0 = no daily cap (consumeDaily's own rule) — the phone is then not checked either
+  if (limit > 0) for (const pk of phoneKeys) if ((await peekDaily(pk)) >= limit) return { allowed: false, used: limit, limit, plan, period: "day", shared: true, userId };
   const r = await consumeDaily(key, limit, receipt);
-  if (r.allowed && weekly !== null) await countWeekly(key);
-  return { allowed: r.allowed, used: r.used, limit: r.limit, plan, period: "day" };
+  if (r.allowed) {
+    if (weekly !== null) await countWeekly(key);
+    // the phone's own count: incremented without a cap of its own (the checks above are what refuse)
+    for (const pk of phoneKeys) {
+      await consumeDaily(pk, Number.MAX_SAFE_INTEGER);
+      if (weekly !== null) await countWeekly(pk);
+    }
+  }
+  return { allowed: r.allowed, used: r.used, limit: r.limit, plan, period: "day", userId };
+}
+
+/** The phone's counter keys for a signed-in free member: its device id and its fingerprint (never the network). */
+export function phoneCounterKeys(device: string | null, fingerprint: string | null): string[] {
+  const keys: string[] = [];
+  if (device) keys.push(`dl:phone:dev:${device}`);
+  if (fingerprint) keys.push(`dl:phone:fp:${createHash("sha256").update(fingerprint).digest("base64url").slice(0, 24)}`);
+  return keys;
 }

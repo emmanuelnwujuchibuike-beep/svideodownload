@@ -1,5 +1,6 @@
 "use client";
 
+import { readEntitlements } from "@/features/auth/use-entitlements";
 import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { requestUpgradeSheet, type LimitPeriod } from "@/lib/monetization/upgrade-event";
 import { utcWeekOf } from "@/lib/monetization/week";
@@ -64,7 +65,27 @@ export function markLimitReached(period: LimitPeriod): void {
 /** Which limit is used up, if any (null = free to download). */
 export function limitReached(): LimitPeriod | null {
   if (typeof window === "undefined" || !hasAuthCookie()) return null;
+  /*
+    🔴 A PAID PLAN IS NEVER HELD BY A FREE LIMIT (owner 2026-12-01: "make sure the free limit doesn't affect Pro or Business
+    in any way"). A member who hit the free limit and then upgraded the same day had "limit reached" remembered on this
+    device until midnight; the moment the plan is known to be Pro or Business, that memory is dropped.
+  */
+  const plan = readEntitlements()?.plan;
+  if (plan && plan !== "free") {
+    forget();
+    return null;
+  }
   return read()?.period ?? null;
+}
+
+function forget(): void {
+  mark = null;
+  loaded = true;
+  try {
+    sessionStorage.removeItem(KEY);
+  } catch {
+    /* nothing kept */
+  }
 }
 
 /** At the limit? Then open the limit sheet NOW and say so — the caller stops before any fetch or ad. */

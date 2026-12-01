@@ -46,6 +46,8 @@ export const NOTABLE = new Set([
   "batch_authorized",
   "batch_started",
   "batch_refused",
+  // owner 2026-12-01: every download-limit refusal, with who, which limit and the link
+  "download_limit_hit",
   "subscribe",
   "subscribe_cancel",
   "api_key_created",
@@ -147,6 +149,18 @@ export function eventDetail(type: string, metadata: Record<string, unknown> | nu
       // WHICH limit bit. Without it the feed says a batch failed and leaves the
       // operator to guess between a spent allowance and a source ceiling.
       return m.reason ? String(m.reason).toLowerCase().replace(/_/g, " ") : null;
+    case "download_limit_hit": {
+      const period = m.period === "week" ? "weekly limit" : m.period === "sign_in" ? "guest — asked to sign in" : "daily limit";
+      const parts = [
+        period,
+        m.audience ? String(m.audience) : null,
+        m.limit !== undefined && m.limit !== null ? `${m.limit} allowed` : null,
+        m.shared ? "shared with another account on this phone" : null,
+        m.country ? String(m.country) : null,
+        m.link ? String(m.link).slice(0, 80) : null,
+      ].filter(Boolean);
+      return parts.join(" · ");
+    }
     case "batch_started":
       return m.allowed === false ? "allowance already spent" : "downloading";
     case "upgrade_prompt_view":

@@ -140,6 +140,8 @@ export const EVENTS = [
   */
   { id: "batch_authorized", label: "Batch authorized", description: "A multi-link batch passed the server-side plan and quota check.", domain: "download", metadata: ["sources", "items", "plan"] },
   { id: "batch_refused", label: "Batch refused", description: "A multi-link batch was refused by a server-side limit.", domain: "download", metadata: ["reason", "sources", "items"] },
+  /* owner 2026-12-01: "see in admin live activity when a user hit the download limit — who, when, the link and other details" */
+  { id: "download_limit_hit", label: "Download limit hit", description: "A free visitor was refused a download by a daily or weekly limit (or a guest was asked to sign in).", domain: "download", metadata: ["period", "plan", "audience", "link", "limit", "country", "shared"] },
   { id: "batch_started", label: "Batch started", description: "A multi-link batch spent its allowance and began downloading.", domain: "download", metadata: ["batchId", "allowed"] },
   { id: "subscribe", label: "Subscribe", description: "A paid subscription started.", domain: "monetization", metadata: ["plan"] },
   { id: "subscribe_cancel", label: "Subscription cancelled", description: "A paid subscription ended.", domain: "monetization", metadata: ["plan"] },

@@ -16,9 +16,12 @@
  * the same batch allowance as signed-in free members, and no country differs.
  */
 
+import { MAX_BATCH_SOURCES } from "./multi-link-config";
+
 export const ANON_DEFAULT_DOWNLOADS = 1;
 export const LIMIT_MAX = 100_000;
-export const SOURCES_MAX = 64;
+/** Links per batch: the ONE ceiling the batch API and every admin form share (multi-link-config.ts). */
+export const SOURCES_MAX = MAX_BATCH_SOURCES;
 export const REGIONS_MAX = 60;
 
 /** A per-country override. `null` = use the base value for that audience. */
@@ -34,6 +37,9 @@ export interface RegionLimits {
   /** Weekly download caps for this country (owner 2026-12-01). null = the audience's weekly cap. */
   anonymousWeeklyDownloads: number | null;
   signedInWeeklyDownloads: number | null;
+  /** New accounts in this country (owner 2026-12-01: "same for new users"). null = the default new-account number. */
+  newAccountDownloads: number | null;
+  newAccountWeeklyDownloads: number | null;
 }
 
 export interface AudienceLimits {
@@ -117,10 +123,11 @@ export function effectiveLimits(who: Who, base: SignedInBase, cfg: AudienceLimit
     // a NEW account's own numbers come first (an empty one keeps the signed-in number)
     const isNew = typeof who.accountAgeDays === "number" && who.accountAgeDays < cfg.newAccountDays;
     if (!isNew) return signedIn;
+    // this country's new-account number, else the default new-account number, else the signed-in number
     return {
       ...signedIn,
-      downloads: cfg.newAccountDownloads ?? signedIn.downloads,
-      weeklyDownloads: cfg.newAccountWeeklyDownloads ?? signedIn.weeklyDownloads,
+      downloads: r?.newAccountDownloads ?? cfg.newAccountDownloads ?? signedIn.downloads,
+      weeklyDownloads: r?.newAccountWeeklyDownloads ?? cfg.newAccountWeeklyDownloads ?? signedIn.weeklyDownloads,
     };
   }
   const batches = cfg.anonymousBatches ?? base.batches;
@@ -185,6 +192,8 @@ export function validateAudienceLimits(input: unknown): AudienceCheck {
         signedInSources: optional(r.signedInSources, SOURCES_MAX),
         anonymousWeeklyDownloads: optional(r.anonymousWeeklyDownloads, LIMIT_MAX),
         signedInWeeklyDownloads: optional(r.signedInWeeklyDownloads, LIMIT_MAX),
+        newAccountDownloads: optional(r.newAccountDownloads, LIMIT_MAX),
+        newAccountWeeklyDownloads: optional(r.newAccountWeeklyDownloads, LIMIT_MAX),
       };
       if (Object.values(f).some((v) => v === undefined)) {
         errors.push(`${country}: every value must be empty or a whole number (sources at most ${SOURCES_MAX}).`);

@@ -258,8 +258,8 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
   const [url, setUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [cachePct, setCachePct] = useState<number | null>(null);
-  /** true = the file could not be loaded · "limit" = the daily download limit refused it */
-  const [error, setError] = useState<boolean | "limit">(false);
+  /** true = the file could not be loaded · "limit" = the daily download limit refused it · "limit-week" = the weekly one */
+  const [error, setError] = useState<boolean | "limit" | "limit-week">(false);
   const [publishing, setPublishing] = useState(false);
   // a published post (Explore / Discover) already has its id — Share is offered, Publish is not
   const [postId, setPostId] = useState<string | null>(rec.post?.id ?? null);
@@ -492,6 +492,7 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
       // Not cached yet → stream it once for in-browser playback, then store it.
       setCachePct(0);
       let limitHit = false;
+      let limitWeek = false;
       try {
         // 2026-10-07: a record that names its own file (an AI result, a wallpaper) is fetched from it — the extractor knows nothing about those
         // the same door as a download — the worker, one daily-cap counter, no Vercel (fetch-download.ts, 2026-11-27)
@@ -499,6 +500,8 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
         // the daily limit is a limit, not a broken source — say so (owner, 2026-11-27: the limit must hold from History)
         if (res.status === 429) {
           limitHit = true;
+          // owner 2026-12-01: the weekly limit says week (the server's own words: "Weekly limit reached…")
+          limitWeek = /^Weekly/.test(String(((await res.clone().json().catch(() => null)) as { error?: unknown } | null)?.error ?? ""));
           throw new Error();
         }
         if (!res.ok || !res.body) throw new Error();
@@ -522,7 +525,7 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
         play(blob);
       } catch {
         if (alive && !controller.signal.aborted) {
-          setError(limitHit ? "limit" : true);
+          setError(limitHit ? (limitWeek ? "limit-week" : "limit") : true);
           setLoading(false);
           setCachePct(null);
         }
@@ -1350,12 +1353,12 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
         {error ? (
           <div className="max-w-sm px-6 text-center text-white">
             <span className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white/10"><AlertCircle className="h-7 w-7" /></span>
-            {error === "limit" ? (
+            {error === "limit" || error === "limit-week" ? (
               <>
-                <p className="text-lg font-semibold">Daily limit reached</p>
+                <p className="text-lg font-semibold">{error === "limit-week" ? "Weekly limit for free accounts reached" : "Daily limit reached"}</p>
                 <p className="mt-1 text-sm text-white/70">Upgrade to Pro to continue.</p>
                 {/* the full-screen offer, straight to checkout (2026-11-27) */}
-                <button type="button" onClick={() => requestUpgradeSheet()} className="mx-auto mt-4 inline-flex min-h-11 items-center rounded-full bg-white px-5 text-[14px] font-bold text-neutral-950">
+                <button type="button" onClick={() => requestUpgradeSheet(error === "limit-week" ? "week" : "day")} className="mx-auto mt-4 inline-flex min-h-11 items-center rounded-full bg-white px-5 text-[14px] font-bold text-neutral-950">
                   Upgrade to Pro
                 </button>
               </>

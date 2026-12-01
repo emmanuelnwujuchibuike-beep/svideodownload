@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getAdminUser } from "@/lib/admin/guard";
-import { setPlanLimits } from "@/lib/monetization/plan";
+import { getPlanLimits, setPlanLimits } from "@/lib/monetization/plan";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,7 +33,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    await setPlanLimits(parsed.data);
+    // free members' downloads per day is set ONLY in Admin → Download limits (owner 2026-12-01) — kept as stored here
+    const current = await getPlanLimits();
+    await setPlanLimits({ ...parsed.data, free: { ...parsed.data.free, dailyDownloads: current.free.dailyDownloads } });
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "Couldn't save limits." }, { status: 500 });

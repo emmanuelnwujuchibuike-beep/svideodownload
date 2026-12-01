@@ -67,7 +67,7 @@ export async function firstAccountOnDevice(userId: string, device: string | null
 export async function freeLimitsFor(who: Who & { userId?: string | null; device?: { id: string | null; fingerprint: string | null } }): Promise<EffectiveLimits> {
   const [cfg, plans, ml] = await Promise.all([getAudienceLimits(), getPlanLimits(), getMultiLinkSettings()]);
   // the account's age is read only when new-account limits are actually set — no lookup otherwise
-  const newRules = cfg.newAccountDownloads !== null || cfg.newAccountWeeklyDownloads !== null;
+  const newRules = cfg.newAccountDownloads !== null || cfg.newAccountWeeklyDownloads !== null || cfg.regions.some((r) => r.newAccountDownloads !== null || r.newAccountWeeklyDownloads !== null);
   let accountAge = who.signedIn && who.userId && newRules ? await accountAgeDays(who.userId) : null;
   // a young account counts as NEW only if it is the first account on this phone (checked when the request names the phone)
   if (accountAge !== null && accountAge < cfg.newAccountDays && who.device && !(await firstAccountOnDevice(who.userId!, who.device.id, who.device.fingerprint))) accountAge = null;

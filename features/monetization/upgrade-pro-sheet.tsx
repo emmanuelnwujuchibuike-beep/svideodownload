@@ -72,7 +72,7 @@ export function UpgradeProSheet({ onClose, period = "day" }: { onClose: () => vo
             </span>
             <p className="mt-2 text-[11.5px] font-bold uppercase tracking-[0.22em] text-frenz-violet">Frenz Pro</p>
             <h1 id="upgrade-pro-title" className="mt-1 text-[25px] font-extrabold leading-[1.12] tracking-[-0.03em] [@media(max-height:700px)]:text-[22px]">
-              {period === "week" ? <>You&apos;ve reached this week&apos;s free limit</> : <>You&apos;ve reached today&apos;s free limit</>}
+              {period === "week" ? <>Weekly limit for free accounts reached</> : <>You&apos;ve reached today&apos;s free limit</>}
             </h1>
             <p className="mx-auto mt-1.5 max-w-[21rem] text-[14px] leading-snug text-neutral-500">
               Go Pro and keep downloading — more every day, no ads in your way, and everything Pro unlocks.

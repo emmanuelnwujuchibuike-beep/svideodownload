@@ -16,8 +16,8 @@ const cfg: AudienceLimits = {
   newAccountDownloads: null,
   newAccountWeeklyDownloads: null,
   regions: [
-    { country: "NG", anonymousDownloads: 5, signedInDownloads: 300, anonymousBatches: null, signedInBatches: 4, anonymousSources: null, signedInSources: 6, anonymousWeeklyDownloads: 20, signedInWeeklyDownloads: null },
-    { country: "IN", anonymousDownloads: 0, signedInDownloads: null, anonymousBatches: 0, signedInBatches: null, anonymousSources: null, signedInSources: null, anonymousWeeklyDownloads: null, signedInWeeklyDownloads: 0 },
+    { country: "NG", anonymousDownloads: 5, signedInDownloads: 300, anonymousBatches: null, signedInBatches: 4, anonymousSources: null, signedInSources: 6, anonymousWeeklyDownloads: 20, signedInWeeklyDownloads: null, newAccountDownloads: 1, newAccountWeeklyDownloads: null },
+    { country: "IN", anonymousDownloads: 0, signedInDownloads: null, anonymousBatches: 0, signedInBatches: null, anonymousSources: null, signedInSources: null, anonymousWeeklyDownloads: null, signedInWeeklyDownloads: 0, newAccountDownloads: null, newAccountWeeklyDownloads: null },
   ],
 };
 
@@ -104,7 +104,9 @@ describe("the weekly cap (owner 2026-12-01: free users, per audience and per cou
     const route = readFileSync("app/api/download/route.ts", "utf8");
     expect(route).toContain("Weekly limit reached. Upgrade to Pro to continue.");
     const sheet = readFileSync("features/monetization/upgrade-pro-sheet.tsx", "utf8");
-    expect(sheet).toContain("You&apos;ve reached this week&apos;s free limit");
+    expect(sheet).toContain("Weekly limit for free accounts reached");
+    expect(readFileSync("features/downloads/floating-progress.tsx", "utf8")).toContain("Weekly limit for free accounts reached");
+    expect(readFileSync("features/downloads/download-player.tsx", "utf8")).toContain("Weekly limit for free accounts reached");
   });
 });
 
@@ -132,7 +134,8 @@ describe("new accounts (owner 2026-12-01: under 7 days, their own daily and week
   const withNew = { ...cfg, newAccountDays: 7, newAccountDownloads: 3, newAccountWeeklyDownloads: 10 };
   it("an account younger than the age gets the new-account numbers, in any country", () => {
     expect(effectiveLimits({ signedIn: true, country: "US", accountAgeDays: 2 }, base, withNew)).toMatchObject({ downloads: 3, weeklyDownloads: 10 });
-    expect(effectiveLimits({ signedIn: true, country: "NG", accountAgeDays: 6.9 }, base, withNew)).toMatchObject({ downloads: 3, weeklyDownloads: 10 });
+    // Nigeria has its own new-account number (1) in the fixture
+    expect(effectiveLimits({ signedIn: true, country: "NG", accountAgeDays: 6.9 }, base, withNew)).toMatchObject({ downloads: 1, weeklyDownloads: 10 });
   });
   it("from the age on, the normal signed-in numbers", () => {
     expect(effectiveLimits({ signedIn: true, country: "US", accountAgeDays: 7 }, base, withNew)).toMatchObject({ downloads: 150, weeklyDownloads: 500 });
@@ -155,5 +158,14 @@ describe("new accounts (owner 2026-12-01: under 7 days, their own daily and week
     const src = readFileSync("lib/downloads/audience-limits-server.ts", "utf8");
     expect(src).toContain("auth.admin.getUserById(userId)");
     expect(readFileSync("lib/api/download-quota.ts", "utf8")).toContain("freeLimitsFor({ signedIn: !!userId, country, userId, device: { id: device ?? null, fingerprint: fingerprint ?? null } })");
+  });
+});
+
+describe("new accounts per country (owner 2026-12-01: one default, a country's own numbers on top)", () => {
+  const withNew = { ...cfg, newAccountDays: 7, newAccountDownloads: 3, newAccountWeeklyDownloads: 10 };
+  it("a listed country's new-account number wins; an empty box uses the default new-account number", () => {
+    expect(effectiveLimits({ signedIn: true, country: "NG", accountAgeDays: 1 }, base, withNew)).toMatchObject({ downloads: 1, weeklyDownloads: 10 });
+    expect(effectiveLimits({ signedIn: true, country: "IN", accountAgeDays: 1 }, base, withNew)).toMatchObject({ downloads: 3, weeklyDownloads: 10 });
+    expect(effectiveLimits({ signedIn: true, country: "US", accountAgeDays: 1 }, base, withNew)).toMatchObject({ downloads: 3, weeklyDownloads: 10 });
   });
 });

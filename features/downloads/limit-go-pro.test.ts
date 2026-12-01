@@ -9,8 +9,10 @@ const pro = readFileSync("features/downloads/limit-go-pro.tsx", "utf8");
 
 describe("the daily-limit download card", () => {
   it("is recognised from the server's own sentence, with its own bold headline and an hourglass", () => {
-    expect(card).toContain('const limitHit = task?.status === "failed" && /^Daily (download )?limit reached/.test(task.error ?? "");');
-    expect(card).toContain('? "Daily limit reached"');
+    // owner 12-01: the daily AND the weekly sentence; the weekly one is headlined as the week
+    expect(card).toContain('const limitHit = task?.status === "failed" && /^(Daily|Weekly) (download )?limit reached/.test(task.error ?? "");');
+    expect(card).toContain('? "Weekly limit for free accounts reached"');
+    expect(card).toContain(': "Daily limit reached"');
     expect(card).toContain('<Hourglass className="h-5 w-5" strokeWidth={2.5} />');
   });
 

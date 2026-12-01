@@ -58,8 +58,7 @@ export function LimitsEditor({ limits }: { limits: Limits }) {
         <SlidersHorizontal className="h-5 w-5 text-primary" /> Plan limits
       </h2>
       <p className="mb-4 text-sm text-muted-foreground">
-        Daily caps per plan. Downloads beyond the cap return 429; API calls past
-        the cap return 429 too (counted per user across all their keys).
+        Pro and Business daily downloads, and every plan’s API requests per day. Free downloads are set in the table above.
       </p>
 
       <form onSubmit={save} className="grid gap-5 sm:grid-cols-3">
@@ -67,11 +66,14 @@ export function LimitsEditor({ limits }: { limits: Limits }) {
           <div key={plan} className="rounded-2xl border border-border/70 bg-secondary/20 p-4">
             <p className="mb-3 text-sm font-semibold">{PLAN_LABELS[plan]}</p>
             <div className="space-y-3">
-              <Field
-                label="Downloads / day"
-                value={state[plan].dailyDownloads}
-                onChange={(v) => update(plan, "dailyDownloads", v)}
-              />
+              {/* Free downloads per day: Admin → Download limits (the table above) — never here (owner 2026-12-01) */}
+              {plan === "free" ? null : (
+                <Field
+                  label="Downloads / day"
+                  value={state[plan].dailyDownloads}
+                  onChange={(v) => update(plan, "dailyDownloads", v)}
+                />
+              )}
               <Field
                 label="API requests / day"
                 value={state[plan].apiDailyLimit}

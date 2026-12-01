@@ -85,21 +85,8 @@ export function MultiLinkEditor({ settings }: { settings: MultiLinkSettings }) {
         </Row>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div>
-          <label className={label} htmlFor="ml-free-sources">
-            Free sources / batch
-          </label>
-          <input
-            id="ml-free-sources"
-            type="number"
-            min={1}
-            max={MAX_BATCH_SOURCES}
-            className={input}
-            value={state.freeSourceLimit}
-            onChange={(e) => set("freeSourceLimit", num(e.target.value, 1, MAX_BATCH_SOURCES))}
-          />
-        </div>
+      {/* free members’ links per batch and batches per day: Admin → Batch limits (the table above) — never here (owner 2026-12-01) */}
+      <div className="mt-4 grid grid-cols-2 gap-3">
         <div>
           <label className={label} htmlFor="ml-pro-sources">
             Pro sources / batch
@@ -112,20 +99,6 @@ export function MultiLinkEditor({ settings }: { settings: MultiLinkSettings }) {
             className={input}
             value={state.proSourceLimit}
             onChange={(e) => set("proSourceLimit", num(e.target.value, 1, MAX_BATCH_SOURCES))}
-          />
-        </div>
-        <div>
-          <label className={label} htmlFor="ml-free-batches">
-            Free batches / day
-          </label>
-          <input
-            id="ml-free-batches"
-            type="number"
-            min={0}
-            max={100}
-            className={input}
-            value={state.freeDailyBatches}
-            onChange={(e) => set("freeDailyBatches", num(e.target.value, 0, 100))}
           />
         </div>
         <div>

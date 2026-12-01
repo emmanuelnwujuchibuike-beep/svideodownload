@@ -394,7 +394,9 @@ export function FloatingDownloadProgress({
     with an icon that matches it … remove the report button … put the go pro button with the price … and the
     countdown"). Its own bold headline and an hourglass, no "Report this" (nothing is broken), and Go Pro.
   */
-  const limitHit = task?.status === "failed" && /^Daily (download )?limit reached/.test(task.error ?? "");
+  const limitHit = task?.status === "failed" && /^(Daily|Weekly) (download )?limit reached/.test(task.error ?? "");
+  // owner 2026-12-01: the WEEKLY limit is named as the week, never as the day
+  const limitWeek = limitHit && /^Weekly/.test(task?.error ?? "");
   // Hold the card while the review player is open — closing the player must
   // return the visitor to the card and its Save to device / Download history
   // buttons, not to an empty screen because it timed out mid-review.
@@ -577,7 +579,9 @@ export function FloatingDownloadProgress({
             <div className="min-w-0 flex-1">
               <p className={cn("truncate leading-snug", limitHit ? "text-[17px] font-extrabold tracking-[-0.01em]" : "text-sm font-semibold")}>
                 {limitHit
-                  ? "Daily limit reached"
+                  ? limitWeek
+                    ? "Weekly limit for free accounts reached"
+                    : "Daily limit reached"
                   : task.status === "completed"
                   ? task.awaitingSave
                     ? awaitingCount > 1
@@ -641,7 +645,9 @@ export function FloatingDownloadProgress({
                   </p>
                 </>
               ) : limitHit ? (
-                <p className="mt-1 text-[13.5px] font-semibold leading-snug text-foreground/80">You&apos;ve used today&apos;s free downloads. Go Pro to keep downloading now.</p>
+                <p className="mt-1 text-[13.5px] font-semibold leading-snug text-foreground/80">
+                  {limitWeek ? <>You&apos;ve used this week&apos;s free downloads. Go Pro to keep downloading now.</> : <>You&apos;ve used today&apos;s free downloads. Go Pro to keep downloading now.</>}
+                </p>
               ) : task.status === "failed" ? (
                 <>
                   <p className="mt-1 text-xs text-rose-400">{task.error || "Check your connection and retry."}</p>

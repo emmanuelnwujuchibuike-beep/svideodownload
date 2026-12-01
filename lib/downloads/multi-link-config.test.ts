@@ -66,9 +66,10 @@ describe("the item ceiling matches what the reward API accepts", () => {
     const editor = read("features/admin/multi-link-editor.tsx");
     const adminRoute = read("app/api/admin/multi-link/route.ts");
     expect(MAX_BATCH_SOURCES).toBe(64);
-    expect(adminRoute).toContain("freeSourceLimit: z.number().int().min(1).max(MAX_BATCH_SOURCES),");
+    // owner 12-01: free links per batch is set in Admin → Batch limits; the old form no longer sends it (kept as stored)
+    expect(adminRoute).toContain("freeSourceLimit: z.number().int().min(1).max(MAX_BATCH_SOURCES).optional(),");
+    expect(read("lib/downloads/audience-limits.ts")).toContain("export const SOURCES_MAX = MAX_BATCH_SOURCES;");
     expect(adminRoute).toContain("proSourceLimit: z.number().int().min(1).max(MAX_BATCH_SOURCES),");
-    expect(editor).toContain('set("freeSourceLimit", num(e.target.value, 1, MAX_BATCH_SOURCES))');
     expect(editor).toContain('set("proSourceLimit", num(e.target.value, 1, MAX_BATCH_SOURCES))');
     expect(read("app/api/downloads/batch/authorize/route.ts")).toContain("sources: z.array(sourceUrlSchema).min(1).max(MAX_BATCH_SOURCES),");
     // teeth: the old literal ceiling is gone from both admin files

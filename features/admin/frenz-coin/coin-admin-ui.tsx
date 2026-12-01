@@ -20,12 +20,13 @@ export function Badge({ tone, children }: { tone: keyof typeof TONES; children: 
   return <span className={cn("inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold", TONES[tone])}>{children}</span>;
 }
 
+/* Owner 2026-12-01: every admin section in the Limits design — the same card as features/admin/ui/settings-kit.tsx. */
 export function Card({ title, children, action, className }: { title?: ReactNode; children: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-3xl border border-border bg-card px-4 py-5 shadow-card sm:px-6", className)}>
+    <section className={cn("rounded-2xl border border-border bg-card p-4", className)}>
       {title || action ? (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          {title ? <h3 className="text-base font-semibold">{title}</h3> : <span />}
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+          {title ? <h3 className="text-[15px] font-semibold">{title}</h3> : <span />}
           {action}
         </div>
       ) : null}

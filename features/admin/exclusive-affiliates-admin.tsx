@@ -56,7 +56,7 @@ export function ExclusiveAffiliatesAdmin({ settings }: { settings: LandingSettin
       <Analytics summary={summary} />
       <section className="rounded-2xl border border-border bg-card p-4">
         <div className="flex flex-wrap items-end gap-2">
-          <h3 className="mr-auto text-base font-semibold">Applications &amp; affiliates</h3>
+          <h3 className="mr-auto text-[15px] font-semibold">Applications &amp; affiliates</h3>
           <label className="text-xs text-muted-foreground">
             Status
             <select value={status} onChange={(e) => { setStatus(e.target.value); void load(e.target.value, q); }} className={cn(input, "mt-1 block")}>
@@ -109,7 +109,7 @@ function Analytics({ summary: s }: { summary: AdminSummary | null }) {
   ];
   return (
     <section className="rounded-2xl border border-border bg-card p-4">
-      <h3 className="text-base font-semibold">Exclusive affiliate programme</h3>
+      <h3 className="text-[15px] font-semibold">Exclusive affiliate programme</h3>
       <p className="mt-1 text-xs text-muted-foreground">A platform marketing expense: creators keep their full price, subscribers pay the same price and fee, withdrawal fees are unchanged. Commissions are paid into the affiliate&apos;s Exclusive (SUB) balance after the hold.</p>
       <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {tiles.map(([k, v]) => (
@@ -311,7 +311,7 @@ function ProgrammeSettings({ settings, sensitiveFetch }: { settings: LandingSett
   };
   return (
     <section className="rounded-2xl border border-border bg-card p-4">
-      <h3 className="text-base font-semibold">Programme settings</h3>
+      <h3 className="text-[15px] font-semibold">Programme settings</h3>
       <p className="mt-1 text-xs text-muted-foreground">Preview on a $10.00 subscription (+ $1.00 buyer fee): {rateLabel(next)} → {money(next.basis === "fixed" ? next.fixedCents : Math.floor(((next.basis === "platform_fee" ? 100 : 1000) * next.rateBp) / 10000))}. At 10% of the price, the commission equals the whole 10% buyer fee.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} /> Programme on</label>

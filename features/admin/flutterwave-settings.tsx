@@ -7,6 +7,8 @@ import { FlutterwaveConnectionTest, FlutterwaveTransactions } from "@/features/a
 import { useSensitiveAction } from "@/features/admin/use-sensitive-action";
 import { cn } from "@/lib/utils";
 
+import { SaveBar, SettingsCard } from "./ui/settings-kit";
+
 /**
  * Admin: configure Flutterwave from the dashboard, like Paystack (owner, 2026-10-23) — the API secret key,
  * the webhook secret hash (and the webhook URL to paste into Flutterwave), and the capability switches that
@@ -150,23 +152,18 @@ export function FlutterwaveSettings() {
   const input = "h-10 w-full rounded-lg bg-background px-3 font-mono text-sm outline-none ring-1 ring-inset ring-border transition focus:ring-2 focus:ring-primary";
 
   return (
-    <section className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm sm:p-5">
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500/15 to-amber-500/15 text-orange-500 ring-1 ring-inset ring-orange-500/20">
-            <CreditCard className="h-5 w-5" />
-          </span>
-          <div>
-            <h3 className="text-sm font-bold">Flutterwave</h3>
-            <p className="text-xs text-muted-foreground">Primary rail, charging USD. Paystack stays the backup. Set here, no redeploy.</p>
-          </div>
-        </div>
-        <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold", openPurposes ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-300" : "bg-amber-500/12 text-amber-600 dark:text-amber-300")}>
+    // owner 2026-12-01: the admin settings kit
+    <SettingsCard
+      icon={<CreditCard />}
+      title="Flutterwave"
+      subtitle="Primary rail, charging USD. Paystack stays the backup. Set here, no redeploy."
+      action={
+        <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold", openPurposes ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" : "bg-amber-500/12 text-amber-700 dark:text-amber-300")}>
           {openPurposes ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
           {openPurposes ? `Live for ${openPurposes} · ${loaded?.mode ?? ""}` : "Off — Paystack takes every payment"}
         </span>
-      </div>
-
+      }
+    >
       {loaded && !loaded.storageReady ? (
         <p className="mb-3 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
           Run migration <b>0272_payment_provider_settings.sql</b> in Supabase first — until then these settings can&apos;t be saved (Vercel env still works).
@@ -237,16 +234,13 @@ export function FlutterwaveSettings() {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => save()} disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60">
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save Flutterwave
-        </button>
+        <SaveBar busy={busy} onSave={() => void save()} label="Save Flutterwave" note={msg} />
         {loaded?.secretSource === "dashboard" ? (
           <button type="button" disabled={busy} onClick={() => save({ clearSecretKey: true })} className="text-xs font-semibold text-red-500 hover:underline">Remove saved key</button>
         ) : null}
         {loaded?.hashSource === "dashboard" ? (
           <button type="button" disabled={busy} onClick={() => save({ clearSecretHash: true })} className="text-xs font-semibold text-red-500 hover:underline">Remove saved hash</button>
         ) : null}
-        {msg ? <span className={cn("text-sm font-medium", msg.ok ? "text-green-500" : "text-red-400")}>{msg.text}</span> : null}
         {reauthPrompt}
       </div>
       <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
@@ -258,7 +252,7 @@ export function FlutterwaveSettings() {
       </div>
       <BillingReviews />
       <FlutterwaveTransactions />
-    </section>
+    </SettingsCard>
   );
 }
 

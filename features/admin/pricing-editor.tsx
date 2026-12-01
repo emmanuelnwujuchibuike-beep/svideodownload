@@ -1,11 +1,12 @@
 "use client";
 
-import { Loader2, Tag } from "lucide-react";
+import { CalendarRange, Tag, Timer } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 
 import { useSensitiveAction } from "@/features/admin/use-sensitive-action";
-import { cn } from "@/lib/utils";
+
+import { NumberBox, SaveBar, SettingRow, SettingsCard, TextBox, Toggle } from "./ui/settings-kit";
 
 interface Tier {
   name: string;
@@ -44,8 +45,7 @@ export function PricingEditor({ pricing }: { pricing: Pricing }) {
   */
   const { sensitiveFetch, reauthPrompt } = useSensitiveAction();
 
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
+  const save = async () => {
     setBusy(true);
     setMsg(null);
     try {
@@ -68,135 +68,65 @@ export function PricingEditor({ pricing }: { pricing: Pricing }) {
     }
   };
 
+  // owner 2026-12-01: the admin settings kit — one card per thing, one row per setting, one Save
   return (
-    <section className="mt-6 rounded-3xl border border-border bg-card px-3 py-6 sm:px-6 shadow-card">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        <Tag className="h-5 w-5 text-primary" /> Pricing
-      </h2>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Edit the prices shown on <code className="font-mono">/pricing</code>. The
-        amount actually charged is set on your Paystack plan — keep them matched.
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        The prices shown on <code className="font-mono">/pricing</code> and the upgrade sheets. The amount actually charged is set on your Paystack
+        plan — keep them matched.
       </p>
-
-      <form onSubmit={save} className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-        <TierFields label="Pro" tier={pro} onChange={setPro} />
-        <TierFields label="Business" tier={business} onChange={setBusiness} />
-        <fieldset className="space-y-2 sm:col-span-2">
-          <legend className="text-sm font-semibold">Season sale — on the Upgrade to Pro sheet</legend>
-          <p className="text-xs text-muted-foreground">
-            Shown when a free member reaches the daily limit: the label, the % off (worked out from each plan&apos;s Original
-            price and Price above) and an &ldquo;Ending soon&rdquo; countdown that starts again each time it ends.
-            ⚠️ A countdown that never really ends can count as a misleading offer in some countries — switch the sale off
-            when it is over.
-          </p>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={sale.enabled} onChange={(e) => setSale((s) => ({ ...s, enabled: e.target.checked }))} className="h-4 w-4" />
-              Sale on
-            </label>
-            <label className="block text-sm">
-              <span className="mb-1 block text-xs font-medium text-muted-foreground">Label</span>
-              <input
-                value={sale.label}
-                maxLength={40}
-                onChange={(e) => setSale((s) => ({ ...s, label: e.target.value }))}
-                className="h-10 w-full rounded-xl bg-background px-3 text-sm outline-none ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary"
-              />
-            </label>
-            <label className="block text-sm">
-              <span className="mb-1 block text-xs font-medium text-muted-foreground">Countdown (hours)</span>
-              <input
-                type="number"
-                min={1}
-                max={72}
-                value={sale.hours}
-                onChange={(e) => setSale((s) => ({ ...s, hours: Math.min(72, Math.max(1, Math.round(Number(e.target.value) || 12))) }))}
-                className="h-10 w-full rounded-xl bg-background px-3 text-sm outline-none ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary"
-              />
-            </label>
+      <TierCard icon={<Tag />} label="Pro" tier={pro} onChange={setPro} />
+      <TierCard icon={<Tag />} label="Business" tier={business} onChange={setBusiness} />
+      <SettingsCard
+        icon={<Timer />}
+        title="Season sale"
+        subtitle="On the Upgrade to Pro sheet when a free member reaches the limit: the label, the % off (from each plan's Original price and Price) and an Ending soon countdown that restarts when it ends. Switch it off when the sale is over."
+      >
+        <SettingRow label="Sale on">
+          <Toggle checked={sale.enabled} onChange={(v) => setSale((x) => ({ ...x, enabled: v }))} label="Sale on" />
+        </SettingRow>
+        <SettingRow label="Label">
+          <TextBox value={sale.label} maxLength={40} onChange={(v) => setSale((x) => ({ ...x, label: v }))} label="Sale label" wide />
+        </SettingRow>
+        <SettingRow label="Countdown" hint="Hours, 1 to 72.">
+          <div className="w-28">
+            <NumberBox cell={{ value: sale.hours, set: (v) => setSale((x) => ({ ...x, hours: v ?? 12 })), fallback: "12", min: 1, max: 72, optional: false }} label="Countdown hours" />
           </div>
-        </fieldset>
-        <fieldset className="space-y-2 sm:col-span-2">
-          <legend className="text-sm font-semibold">Nigeria — 3-month bundles</legend>
-          <p className="text-xs text-muted-foreground">
-            Members in Nigeria can buy 3 months at once, paid in naira at today&apos;s rate (bank transfer, USSD or card). Nothing
-            renews. A dollar price like $4.99 — leave empty to not offer it.
-          </p>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {(["pro", "business"] as const).map((id) => (
-              <label key={id} className="block text-sm">
-                <span className="mb-1 block text-xs font-medium text-muted-foreground">{id === "pro" ? "Pro" : "Business"} — 3 months</span>
-                <input
-                  value={ngQuarterly[id]}
-                  onChange={(e) => setNgQuarterly((q) => ({ ...q, [id]: e.target.value }))}
-                  placeholder="Not offered"
-                  inputMode="decimal"
-                  className="h-10 w-full rounded-xl bg-background px-3 text-sm outline-none ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary"
-                />
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <div className="sm:col-span-2">
-          <button
-            type="submit"
-            disabled={busy}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save pricing
-          </button>
-          {msg ? (
-            <span className={cn("ml-3 text-sm", msg.ok ? "text-green-500" : "text-red-400")}>
-              {msg.text}
-            </span>
-          ) : null}
-        </div>
-      </form>
+        </SettingRow>
+      </SettingsCard>
+      <SettingsCard
+        icon={<CalendarRange />}
+        title="Nigeria — 3-month bundles"
+        subtitle="Members in Nigeria can buy 3 months at once, in naira at today's rate. Nothing renews. A dollar price like $4.99 — empty = not offered."
+      >
+        {(["pro", "business"] as const).map((id) => (
+          <SettingRow key={id} label={id === "pro" ? "Pro — 3 months" : "Business — 3 months"}>
+            <TextBox value={ngQuarterly[id]} onChange={(v) => setNgQuarterly((q) => ({ ...q, [id]: v }))} label={`${id} 3-month price`} placeholder="Not offered" inputMode="decimal" />
+          </SettingRow>
+        ))}
+      </SettingsCard>
+      <SaveBar busy={busy} onSave={() => void save()} label="Save pricing" note={msg} />
       {/* Renders nothing until the server asks for a password. */}
       {reauthPrompt}
-    </section>
+    </div>
   );
 }
 
-function TierFields({
-  label,
-  tier,
-  onChange,
-}: {
-  label: string;
-  tier: Tier;
-  onChange: (t: Tier) => void;
-}) {
-  const input =
-    "h-10 w-full rounded-xl bg-background px-3 text-sm outline-none ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary";
+function TierCard({ icon, label, tier, onChange }: { icon: React.ReactNode; label: string; tier: Tier; onChange: (t: Tier) => void }) {
   return (
-    <div className="rounded-2xl border border-border/70 bg-secondary/20 p-4">
-      <p className="mb-3 text-sm font-semibold">{label}</p>
-      <div className="space-y-2">
-        <label className="block text-xs text-muted-foreground">Display name</label>
-        <input className={input} value={tier.name} onChange={(e) => onChange({ ...tier, name: e.target.value })} />
-        <label className="block text-xs text-muted-foreground">Original price — shown crossed out (empty = none)</label>
-        <input
-          className={input}
-          value={tier.originalPrice ?? ""}
-          placeholder="$9.98"
-          onChange={(e) => onChange({ ...tier, originalPrice: e.target.value })}
-        />
-        <label className="block text-xs text-muted-foreground">Price (with symbol) — what members pay</label>
-        <input
-          className={input}
-          value={tier.price}
-          placeholder="₦2,500"
-          onChange={(e) => onChange({ ...tier, price: e.target.value })}
-        />
-        <label className="block text-xs text-muted-foreground">Period</label>
-        <input
-          className={input}
-          value={tier.period}
-          placeholder="/mo"
-          onChange={(e) => onChange({ ...tier, period: e.target.value })}
-        />
-      </div>
-    </div>
+    <SettingsCard icon={icon} title={label} subtitle="What members see on the pricing page and the upgrade sheets.">
+      <SettingRow label="Display name">
+        <TextBox value={tier.name} onChange={(v) => onChange({ ...tier, name: v })} label={`${label} display name`} wide />
+      </SettingRow>
+      <SettingRow label="Original price" hint="Shown crossed out. Empty = none.">
+        <TextBox value={tier.originalPrice ?? ""} placeholder="$9.98" onChange={(v) => onChange({ ...tier, originalPrice: v })} label={`${label} original price`} />
+      </SettingRow>
+      <SettingRow label="Price" hint="With its symbol — what members pay.">
+        <TextBox value={tier.price} placeholder="$4.99" onChange={(v) => onChange({ ...tier, price: v })} label={`${label} price`} />
+      </SettingRow>
+      <SettingRow label="Period">
+        <TextBox value={tier.period} placeholder="/mo" onChange={(v) => onChange({ ...tier, period: v })} label={`${label} period`} />
+      </SettingRow>
+    </SettingsCard>
   );
 }

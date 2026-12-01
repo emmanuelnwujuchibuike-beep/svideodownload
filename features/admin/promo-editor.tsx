@@ -7,6 +7,8 @@ import { useState } from "react";
 import type { PromoDuration, PromoSettings } from "@/lib/monetization/promo";
 import { cn } from "@/lib/utils";
 
+import { SettingRow, SettingsCard } from "./ui/settings-kit";
+
 const DURATION_LABELS: Record<PromoDuration, string> = {
   "1week": "1 week",
   "2weeks": "2 weeks",
@@ -89,65 +91,52 @@ export function PromoEditor({ initial }: { initial: PromoSettings }) {
     }
   };
 
+  // owner 2026-12-01: the admin settings kit — one card, one row per setting
   return (
-    <section className="mt-6 rounded-3xl border border-border bg-card px-3 py-6 sm:px-6 shadow-card">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        <Gift className="h-5 w-5 text-primary" /> Free Pro promo
-      </h2>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Give every free/signed-out visitor Pro entitlements (no ads, higher
-        download caps, batch downloads) for a limited run. Never affects
-        someone already on a real paid plan.
-      </p>
-
-      {isRunning ? (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-300">
+    <SettingsCard
+      icon={<Gift />}
+      title="Free Pro promo"
+      subtitle="Every free or signed-out visitor gets Pro for a limited run (no ads, higher download caps, batch downloads). Never affects someone on a paid plan."
+    >
+      <SettingRow label="Status" hint={isRunning ? (state.endsAt !== null ? fmtRemaining(state.endsAt) : "No end date set") : "Off"}>
+        {isRunning ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Live
           </span>
-          <span className="text-sm text-muted-foreground">
-            {state.endsAt !== null ? fmtRemaining(state.endsAt) : "no end date set"}
-          </span>
-          <button
-            type="button"
-            onClick={deactivate}
-            disabled={busy}
-            className="ml-auto inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3.5 py-2 text-sm font-semibold transition hover:bg-secondary disabled:opacity-60"
-          >
+        ) : (
+          <span className="text-sm font-semibold text-muted-foreground">Off</span>
+        )}
+      </SettingRow>
+      {isRunning ? (
+        <SettingRow label="Stop the promo">
+          <button type="button" onClick={deactivate} disabled={busy} className="inline-flex min-h-[2.5rem] items-center gap-2 rounded-xl bg-rose-600 px-4 text-sm font-semibold text-white disabled:opacity-60">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Turn off
           </button>
-        </div>
+        </SettingRow>
       ) : (
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <div className="inline-flex rounded-xl bg-secondary/60 p-1">
-            {(Object.keys(DURATION_LABELS) as PromoDuration[]).map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setDuration(d)}
-                className={cn(
-                  "rounded-lg px-3 py-1.5 text-sm font-semibold transition",
-                  duration === d ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {DURATION_LABELS[d]}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={activate}
-            disabled={busy}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Activate
-          </button>
-        </div>
+        <>
+          <SettingRow label="How long">
+            <div className="inline-flex rounded-xl bg-secondary/60 p-1">
+              {(Object.keys(DURATION_LABELS) as PromoDuration[]).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setDuration(d)}
+                  className={cn("rounded-lg px-3 py-1.5 text-sm font-semibold transition", duration === d ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                >
+                  {DURATION_LABELS[d]}
+                </button>
+              ))}
+            </div>
+          </SettingRow>
+          <SettingRow label="Start the promo">
+            <button type="button" onClick={activate} disabled={busy} className="inline-flex min-h-[2.5rem] items-center gap-2 rounded-xl bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-60">
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Activate
+            </button>
+          </SettingRow>
+        </>
       )}
-
-      {msg ? (
-        <p className={cn("text-sm", msg.ok ? "text-green-500" : "text-red-400")}>{msg.text}</p>
-      ) : null}
-    </section>
+      {msg ? <p role="status" className={cn("pt-2 text-sm", msg.ok ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300")}>{msg.text}</p> : null}
+    </SettingsCard>
   );
 }

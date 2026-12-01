@@ -120,6 +120,21 @@ export function NumberBox({ cell, label, step = 1 }: { cell: NumberCell; label: 
   );
 }
 
+/** A text box in the kit's look (prices, labels, short text). `wide` fills the row on a phone. */
+export function TextBox({ value, onChange, label, placeholder, maxLength, inputMode, wide }: { value: string; onChange: (v: string) => void; label: string; placeholder?: string; maxLength?: number; inputMode?: "text" | "decimal" | "numeric"; wide?: boolean }) {
+  return (
+    <input
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label={label}
+      placeholder={placeholder}
+      maxLength={maxLength}
+      inputMode={inputMode}
+      className={cn("h-10 rounded-xl bg-background px-3 text-right text-sm outline-none ring-1 ring-inset ring-border placeholder:text-muted-foreground/60 focus:ring-2 focus:ring-primary", wide ? "w-44 sm:w-56" : "w-32 sm:w-40")}
+    />
+  );
+}
+
 /** One labelled control on a line — the label (and its hint) left, the control right. */
 export function SettingRow({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (

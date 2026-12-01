@@ -404,6 +404,74 @@ export async function verifyPaystackSignature(payload: string, header: string | 
   }
 }
 
+/*
+  ── The NEW Paystack webhook signature (Phase 4C.1, owner 2026-12-01) ──────────────────────────────────────────────
+  Header `Paystack-Signature: t=<unix seconds>,v1=<key id>:<hex>[,v1=<key id>:<hex>…]`. Each v1 is a lowercase-hex
+  HMAC-SHA512 (128 chars) of `${t}.${rawBody}`, keyed with the FULL webhook signing secret INCLUDING its `whsec_`
+  prefix. More than one v1 appears while Paystack rotates the signing secret: any one that matches ours is enough.
+  Unknown fields are ignored; a missing / repeated / malformed `t`, a malformed v1, or a timestamp more than 300 s
+  from our clock rejects the whole header. The secret is server-only env (PAYSTACK_WEBHOOK_SIGNING_SECRET), never
+  the `settings` table (admin-readable through RLS) and never logged.
+*/
+export const PAYSTACK_SIGNATURE_TOLERANCE_S = 300;
+
+export interface PaystackSignatureHeader {
+  timestamp: number;
+  /** [keyId, lowercase hex signature] for every v1 entry, in header order. */
+  v1: [string, string][];
+}
+
+/** Parses the header strictly. null = malformed (never "partly valid"). */
+export function parsePaystackSignatureHeader(header: string): PaystackSignatureHeader | null {
+  let t: string | null = null;
+  let tSeen = 0;
+  const v1: [string, string][] = [];
+  for (const raw of header.split(",")) {
+    const part = raw.trim();
+    if (!part) continue;
+    const eq = part.indexOf("=");
+    if (eq <= 0) return null;
+    const name = part.slice(0, eq).trim();
+    const value = part.slice(eq + 1).trim();
+    if (name === "t") {
+      tSeen += 1;
+      t = value;
+    } else if (name === "v1") {
+      const colon = value.indexOf(":");
+      if (colon <= 0) return null;
+      const keyId = value.slice(0, colon);
+      const sig = value.slice(colon + 1);
+      if (!/^[A-Za-z0-9_.-]{1,128}$/.test(keyId) || !/^[0-9a-f]{128}$/.test(sig)) return null;
+      v1.push([keyId, sig]);
+    }
+    // any other field: ignored (Paystack's rule), never trusted
+  }
+  if (tSeen !== 1 || t === null || !/^[0-9]{1,12}$/.test(t) || v1.length === 0) return null;
+  return { timestamp: Number(t), v1 };
+}
+
+export type PaystackSignatureResult = { ok: true; keyId: string } | { ok: false; reason: "no_secret" | "malformed" | "stale" | "mismatch" };
+
+/** Pure: verifies a `Paystack-Signature` header against the exact raw body. */
+export function checkPaystackSignatureV2(rawBody: string, header: string, secret: string, nowMs = Date.now()): PaystackSignatureResult {
+  if (!secret.startsWith("whsec_") || secret.length <= "whsec_".length) return { ok: false, reason: "no_secret" };
+  const parsed = parsePaystackSignatureHeader(header);
+  if (!parsed) return { ok: false, reason: "malformed" };
+  if (Math.abs(Math.floor(nowMs / 1000) - parsed.timestamp) > PAYSTACK_SIGNATURE_TOLERANCE_S) return { ok: false, reason: "stale" };
+  const expected = Buffer.from(createHmac("sha512", secret).update(`${parsed.timestamp}.${rawBody}`).digest("hex"));
+  let match: string | null = null;
+  for (const [keyId, sig] of parsed.v1) {
+    // every entry is compared (constant time, equal lengths guaranteed by the parser) — no early exit on a hit
+    if (timingSafeEqual(expected, Buffer.from(sig)) && match === null) match = keyId;
+  }
+  return match === null ? { ok: false, reason: "mismatch" } : { ok: true, keyId: match };
+}
+
+/** The webhook signing secret: server-only env. Empty = the new header cannot be verified (fail closed). */
+export function paystackWebhookSigningSecret(env: Record<string, string | undefined> = process.env): string {
+  return env.PAYSTACK_WEBHOOK_SIGNING_SECRET?.trim() ?? "";
+}
+
 /** Shapes of the webhook payloads we care about. */
 export interface PaystackEventData {
   customer?: { email?: string; customer_code?: string };

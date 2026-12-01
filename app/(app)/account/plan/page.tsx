@@ -7,20 +7,42 @@ import { DiamondCrownBadge } from "@/components/badges/diamond-crown-badge";
 import { SettingsPage } from "@/features/account/settings-page";
 import { ManageBillingButton } from "@/features/monetization/manage-billing-button";
 import { PlanAutoRenewSwitch } from "@/features/plans/plan-auto-renew-switch";
+import { ProTrialCancelButton } from "@/features/monetization/pro-trial/trial-cancel";
+import { ProTrialReturnNotice, ProTrialVerifiedNotice, trialReturnReference, trialReturnResult, type TrialReturnOutcome } from "@/features/monetization/pro-trial/trial-return-notice";
+import { ProTrialStatusCard } from "@/features/monetization/pro-trial/trial-status-card";
 import { getPlanLimits } from "@/lib/monetization/plan";
 import type { BillingPlan } from "@/lib/monetization/types";
 import { createClient } from "@/lib/supabase/server";
+import { getProTrialStatus } from "@/lib/trial/pro-trial-source";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Plan", robots: { index: false, follow: false } };
 
-export default async function PlanSettingsPage() {
+/*
+  The trial card is a SERVER component: its markup costs no JS; only its cancel button and local-time dates are client code.
+  Phase 3 measured the alternative: next/dynamic around a client wrapper made this page HEAVIER (202.0 → 204.3 kB gzipped
+  first load) — the card itself became client code and the chunk stayed in the page's manifest. So: static, as here.
+*/
+
+export default async function PlanSettingsPage({ searchParams }: { searchParams: Promise<{ trial?: string | string[]; reference?: string | string[]; trxref?: string | string[] }> }) {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+
+  /*
+    Back from Paystack's card check (Phase 4C): the reference in the URL is only an identifier. The server asks Paystack
+    about it (the SAME verification as the webhook) and only that decides — the redirect itself grants nothing. It runs
+    BEFORE the status read, so the card below shows the outcome. A reload is safe (answered from our own row).
+  */
+  const params = await searchParams;
+  const trialRef = trialReturnReference(params);
+  const verified = trialRef ? await verifyTrialReturn(trialRef, user.id) : null;
+  const trial = await getProTrialStatus(user.id);
+  const trialReturn = verified ? null : trialReturnResult(params.trial);
+  const renderedAt = Date.now();
 
   const { data: sub } = await supabase
     .from("subscriptions")
@@ -59,6 +81,8 @@ export default async function PlanSettingsPage() {
   return (
     <SettingsPage title="Plan" description="Your subscription, billing and business tools.">
       <div className="p-6 sm:p-8">
+        {verified ? <ProTrialVerifiedNotice outcome={verified} /> : null}
+        {trialReturn ? <ProTrialReturnNotice result={trialReturn} confirmed={trial?.state === "active"} /> : null}
         <div
           className={cn(
             "flex flex-wrap items-center gap-4 rounded-2xl border p-4",
@@ -100,6 +124,12 @@ export default async function PlanSettingsPage() {
           {fromWallet ? <PlanAutoRenewSwitch target="site_plan" /> : null}
         </div>
 
+        {trial ? (
+          <div className="mt-4">
+            <ProTrialStatusCard trial={trial} now={renderedAt} cancelAction={<ProTrialCancelButton trial={trial} />} />
+          </div>
+        ) : null}
+
         {isBusiness ? (
           <div className="mt-6 rounded-2xl border border-amber-500/20 bg-gradient-to-br from-amber-500/[0.05] to-transparent p-4">
             <div className="mb-4 flex items-center gap-2">
@@ -135,4 +165,24 @@ function BizStat({ label, value, accent }: { label: string; value: string; accen
       <p className="mt-0.5 text-[11px] text-muted-foreground">{label}</p>
     </div>
   );
+}
+
+/** The shared verification (lib/trial/engine.ts), as the notice the member sees. Another account's reference shows nothing. */
+async function verifyTrialReturn(reference: string, userId: string): Promise<TrialReturnOutcome | null> {
+  const { verifyAndActivateTrial } = await import("@/lib/trial/engine");
+  const out = await verifyAndActivateTrial(reference, userId).catch(() => ({ outcome: "retry" as const }));
+  switch (out.outcome) {
+    case "active":
+    case "pending":
+    case "failed":
+    case "abandoned":
+    case "not_reusable":
+    case "refused":
+      return out.outcome;
+    case "retry":
+    case "unavailable":
+      return "unavailable";
+    default:
+      return null; // forbidden / unknown: not this member's card check
+  }
 }

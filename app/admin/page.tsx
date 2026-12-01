@@ -166,6 +166,7 @@ import { AnalyticsDashboard } from "@/features/admin/analytics-dashboard";
 import { DownloadHistoryPanel } from "@/features/admin/download-history-panel";
 import { AnnouncementSettings } from "@/features/admin/announcement-settings";
 import { FlutterwaveSettingsLazy } from "@/features/admin/flutterwave-settings-lazy";
+import { ProTrialSettingsLazy } from "@/features/admin/pro-trial-settings-lazy";
 import { PaystackSettings } from "@/features/admin/paystack-settings";
 import { StatAdjuster } from "@/features/admin/stat-adjuster";
 import { PricingEditor } from "@/features/admin/pricing-editor";
@@ -215,6 +216,7 @@ import { getPlatformStatus } from "@/lib/platform-status-store";
 import { aiCurrencySymbol, getLandingSettings } from "@/lib/landing/settings";
 import { getPlanLimits } from "@/lib/monetization/plan";
 import { getPricing } from "@/lib/monetization/pricing";
+import { trialPreviewPlan } from "@/lib/trial/pro-trial-source";
 import { getPromoSettings } from "@/lib/monetization/promo";
 import { PromoEditor } from "@/features/admin/promo-editor";
 import { getMonetizationSettings } from "@/lib/monetization/settings";
@@ -483,6 +485,8 @@ export default async function AdminPage() {
             <AdminSubsections
               groups={[
                 { id: "plans", label: "Plans & pricing", content: <PricingEditor pricing={pricing} /> },
+                /* The Pro free trial (Phase 2, UI only): its own tab, its own chunk — the configured Pro price drives its preview */
+                { id: "pro-trial", label: "Pro free trial", content: <ProTrialSettingsLazy plan={trialPreviewPlan(pricing.pro)} /> },
                 {
                   id: "limits",
                   label: "Limits",

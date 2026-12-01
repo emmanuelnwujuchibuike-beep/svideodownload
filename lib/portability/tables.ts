@@ -52,6 +52,7 @@ export const SECRET_TABLES: Record<string, string> = {
   webauthn_credentials: "Passkey material, which is bound to the device that holds it and is meaningless — and dangerous — anywhere else.",
   webauthn_challenges: "Short-lived sign-in challenges. They expire in minutes and mean nothing outside a live sign-in.",
   contact_private_settings: "The server secret that keys contact-matching hashes. With it, the stored hashes could be tested against a list of addresses.",
+  pro_trials: "Your Pro free trial record (0332) holds a reusable card authorization that can charge your card. Exporting it would put a working payment credential in a file. Your plan and its dates are in your subscription.",
 };
 
 /**

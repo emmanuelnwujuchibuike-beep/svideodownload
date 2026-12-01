@@ -21,6 +21,7 @@ import { sweepSubReminders } from "@/lib/sub/reminders";
 import { sweepCoinSubRenewals } from "@/lib/sub/wallet-pay";
 import { expireWalletPlans, sweepCoinPlanRenewals } from "@/lib/plans/wallet-plans";
 import { reconcilePendingSubPurchases } from "@/lib/sub/server";
+import { expireTrials } from "@/lib/trial/engine";
 import { sweepPrivacyExpiry } from "@/lib/privacy/center";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cronAuthorized } from "@/lib/cron/auth";
@@ -105,7 +106,14 @@ async function run(request: Request) {
   ]);
   // 0321: wallet plans past their end are closed and a site plan's role given back (each re-checked under its lock)
   const walletPlansExpired = await expireWalletPlans().catch(() => 0);
-  return NextResponse.json({ ...ai, adPayments, subPurchases, walletTopups, aiPlanPurchases, coinDeposits, exclusiveAffiliates, cryptoDepositsExpired, fundingAlerts, weeklyAwards, payouts, autoWithdrawals, privacyExpiry, subReminders, subFanout, followerMilestones, affiliateCommissions, sitePlanExpiry, flutterwaveRenewals, coinNotifications, giftNotifications, coinSubRenewals, coinPlanRenewals, walletPlansExpired });
+  /*
+    Phase 4C.1: Pro free trials whose time is up (cancelled at their end, active after the 6 h conversion grace) are
+    marked expired, and their paystack_trial plan row + "pro" role label given back — the approved 0332 function, one
+    bounded call (200 rows, FOR UPDATE SKIP LOCKED, so an overlapping run skips rows another holds). It touches ONLY
+    provider paystack_trial rows. It is cleanup, not the gate: Pro access already ends on the date (lib/monetization/plan.ts).
+  */
+  const proTrialsExpired = await expireTrials(200).then((n) => (n === null ? { error: "pro trial expiry failed" } : n)).catch(() => ({ error: "pro trial expiry failed" }));
+  return NextResponse.json({ ...ai, adPayments, subPurchases, walletTopups, aiPlanPurchases, coinDeposits, exclusiveAffiliates, cryptoDepositsExpired, fundingAlerts, weeklyAwards, payouts, autoWithdrawals, privacyExpiry, subReminders, subFanout, followerMilestones, affiliateCommissions, sitePlanExpiry, flutterwaveRenewals, coinNotifications, giftNotifications, coinSubRenewals, coinPlanRenewals, walletPlansExpired, proTrialsExpired });
 }
 
 export const GET = run;

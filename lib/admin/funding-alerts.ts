@@ -20,10 +20,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * no-op.
  */
 
-/** Where a payment came from, in the owner's words. */
-export function fundingSource(purpose: string): string {
+/** Where a payment came from, in the owner's words. `itemId` names the plan of a site subscription. */
+export function fundingSource(purpose: string, itemId?: string | null): string {
   if (purpose === "ad_campaign") return "Advertiser payment";
   if (purpose === "ai_subscription") return "AI subscription";
+  // Pro / Business (2026-11-30: these used to fall through to "AI credit funding")
+  if (purpose === "site_subscription") return /^business/i.test(itemId ?? "") ? "Business subscription" : "Pro subscription";
+  // the Pro free trial's card-validity and fraud-prevention fee (0332) — kept, never credited toward Pro
+  if (purpose === "pro_trial_fee") return "Pro trial card check";
   // Frenz Coin Part 4: a member's coin deposit — their money on hold in their wallet, not AI-credit funding
   if (purpose === "coin_deposit") return "Frenz Coin deposit";
   return "AI credit funding";
@@ -59,7 +63,7 @@ export async function flushFundingAlerts(limit = 20): Promise<{ sent: number }> 
     const { data: payer } = row.user_id ? await db.from("profiles").select("handle, display_name, email").eq("id", row.user_id).maybeSingle() : { data: null };
     const p = payer as { handle?: string | null; display_name?: string | null; email?: string | null } | null;
     const who = p?.display_name || (p?.handle ? `@${p.handle}` : "A member");
-    const source = fundingSource(row.purpose);
+    const source = fundingSource(row.purpose, row.item_id);
     const amount = formatMinor(row.amount_cents, row.currency);
     const detail = [source, row.provider ? `via ${row.provider}` : null].filter(Boolean).join(" ");
 
@@ -93,6 +97,31 @@ export async function flushFundingAlerts(limit = 20): Promise<{ sent: number }> 
     sent += 1;
   }
   return { sent };
+}
+
+/**
+ * ── A PAYMENT THAT NEVER TOUCHES ai_topup_attempts (owner, 2026-11-30: "admin no longer receive email or push when a
+ * user subscribe") ────────────────────────────────────────────────────────────────────────────────────────────────────
+ * The 0218 trigger only sees payments that settle an attempt row. A Pro / Business plan paid by Paystack card (its
+ * checkout writes no attempt row) and any plan paid from the Frenz Coin wallet never did — and since members moved to
+ * those two paths, not one subscription in 30 days was announced (checked 2026-11-30: 5 paid plans, 0 alerts). This
+ * queues the same row the trigger writes, keyed by the payment's own reference (a redelivered webhook, the return page
+ * and the webhook together still announce it once), then sends it at once. Never throws: an alert must never fail a payment.
+ */
+export async function queueFundingAlert(a: { reference: string; userId: string | null; purpose: string; amountMinor: number; currency: string; provider: string; itemId?: string | null }): Promise<void> {
+  if (!a.reference || !Number.isFinite(a.amountMinor) || a.amountMinor <= 0) return;
+  try {
+    const { error } = await createAdminClient()
+      .from("admin_funding_alerts")
+      .upsert({ reference: a.reference.slice(0, 200), user_id: a.userId, purpose: a.purpose, amount_cents: Math.round(a.amountMinor), currency: (a.currency || "NGN").toUpperCase(), provider: a.provider, item_id: a.itemId ?? null }, { onConflict: "reference", ignoreDuplicates: true });
+    if (error) {
+      console.error("[funding-alerts] queue failed", { code: error.code });
+      return;
+    }
+    flushFundingAlertsSoon();
+  } catch {
+    /* an alert is never worth a failed payment */
+  }
 }
 
 /**

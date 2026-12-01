@@ -25,7 +25,26 @@ export async function getUserPlan(userId: string | null | undefined): Promise<Bi
  * A Flutterwave site plan (2026-10-23) is PERIOD-based: it counts only inside its paid period plus the 3-day renewal
  * grace (lib/ai/credits/flutterwave-plans.ts). A Paystack row is driven by its own lifecycle events, as before.
  */
+/**
+ * Pro free trial (0332, Phase 4B): after the trial's end a not-cancelled trial keeps Pro for this long while its
+ * conversion charge runs (the clock is a sweep that can lag — owner D4). A cancelled trial, or one whose conversion
+ * failed, gets no grace at all.
+ */
+export const TRIAL_CONVERSION_GRACE_MS = 6 * 3_600_000;
+
+/** The providers this resolver knows. Any other value never grants Pro (Phase 1 audit: it used to grant it forever). */
+export const KNOWN_PLAN_PROVIDERS = ["paystack", "manual", "flutterwave", "wallet", "paystack_trial"] as const;
+
 export function flutterwaveSitePlanCurrent(row: { provider?: string | null; current_period_end?: string | null; cancel_at_period_end?: boolean | null }, now = Date.now()): boolean {
+  /*
+    A Pro free trial (provider paystack_trial) is DATE-BOUND, always: Pro to its end (+ the conversion grace while it is
+    not cancelled), never longer — a missed webhook or a stopped sweep can never leave an expired trial entitled.
+  */
+  if (row.provider === "paystack_trial") {
+    const end = row.current_period_end ? Date.parse(row.current_period_end) : NaN;
+    if (!Number.isFinite(end)) return false;
+    return now <= end + (row.cancel_at_period_end ? 0 : TRIAL_CONVERSION_GRACE_MS);
+  }
   /*
     Paystack is lifecycle-driven — EXCEPT a plan marked to end at its period (not renewing, or a subscription Paystack
     disabled after a transfer payment, 2026-11-28): it counts exactly to its paid-through date, then lapses.
@@ -47,13 +66,26 @@ export function flutterwaveSitePlanCurrent(row: { provider?: string | null; curr
     const until = Date.parse(row.current_period_end);
     return !Number.isFinite(until) || now <= until;
   }
-  if (row.provider !== "flutterwave" && row.provider !== "wallet") return true;
+  /*
+    🔴 An UNKNOWN provider no longer grants Pro (Phase 4B, owner-approved — the Phase 1 audit found this line returned true,
+    i.e. Pro forever, for any provider value nobody handles). Checked live 2026-11-30: every subscriptions row is paystack,
+    manual or wallet, so no paying member is affected. A new rail must be added to KNOWN_PLAN_PROVIDERS with its own rule.
+  */
+  if (row.provider !== "flutterwave" && row.provider !== "wallet") return false;
   const end = row.current_period_end ? Date.parse(row.current_period_end) : NaN;
   if (!Number.isFinite(end)) return false;
   // 0321: a Frenz Coin wallet plan is one paid period, exactly — the wallet sweep buys the next one, or it ends
   if (row.provider === "wallet") return now <= end;
   // Part 3.3: cancelled → paid access to the paid-through time exactly (no renewal is coming, so no renewal grace)
   return now <= end + (row.cancel_at_period_end ? 0 : 3 * 86_400_000);
+}
+
+/**
+ * Whether a subscriptions row entitles its member right now — status active or trialing AND its provider's own rule.
+ * The one rule: getUserPlan and the Pro trial's eligibility check (lib/trial/engine.ts) both use it.
+ */
+export function subscriptionRowCurrent(row: { status?: string | null; provider?: string | null; current_period_end?: string | null; cancel_at_period_end?: boolean | null }, now = Date.now()): boolean {
+  return (row.status === "active" || row.status === "trialing") && flutterwaveSitePlanCurrent(row, now);
 }
 
 /** The REAL plan from the `subscriptions` table, ignoring any promo. */
@@ -68,9 +100,7 @@ async function resolveSubscriptionPlan(userId: string | null | undefined): Promi
       .maybeSingle();
     if (!data) return "free";
     // a Flutterwave plan is period-based: it counts only inside the paid period plus the 3-day renewal grace
-    if ((data.status === "active" || data.status === "trialing") && flutterwaveSitePlanCurrent(data)) {
-      return (data.plan as BillingPlan) ?? "free";
-    }
+    if (subscriptionRowCurrent(data)) return (data.plan as BillingPlan) ?? "free";
     return "free";
   } catch {
     return "free";

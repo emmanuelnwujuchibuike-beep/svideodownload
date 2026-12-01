@@ -123,6 +123,17 @@ export async function syncPaystackEvent(
   await supabase.from("subscriptions").upsert(patch, { onConflict: "user_id" });
 
   /*
+    A PAID Pro / Business charge — the first month and every renewal — is announced to the admins (owner, 2026-11-30:
+    "admin no longer receive email or push when a user subscribe"). The 0218 alert trigger only sees attempt rows, and a
+    Paystack plan checkout writes none. Only when the charge's OWN plan code names the plan (never a charge that merely
+    found an existing Pro row); keyed by the charge reference, so the webhook and the return page announce it once.
+  */
+  if (eventType === "charge.success" && status === "active" && (plan === "pro" || plan === "business") && data.reference && Number(data.amount) > 0) {
+    const { queueFundingAlert } = await import("@/lib/admin/funding-alerts");
+    await queueFundingAlert({ reference: data.reference, userId, purpose: "site_subscription", amountMinor: Number(data.amount), currency: data.currency ?? "NGN", provider: "paystack", itemId: plan });
+  }
+
+  /*
     🔴 BILLING MUST NEVER DEMOTE AN ADMINISTRATOR.
 
     `profiles.role` is doing two jobs in this schema — plan tier ('user'/'pro')

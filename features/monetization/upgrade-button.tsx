@@ -1,11 +1,20 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState, type ComponentType, type ReactElement } from "react";
 
 import { useUser } from "@/features/auth/use-user";
 import { formatPlanPrice, oncePayLabel, usePaymentOptions } from "@/features/ai/wallet/payment-provider-picker";
 import { WalletPlanButton } from "@/features/plans/wallet-plan-button";
+import type { ProTrialOffer } from "@/lib/trial/pro-trial";
+
+/*
+  The Pro free trial (Phase 2, 2026-11-30): drawn only when the server's payment options carry a trial offer for THIS
+  member's route (PaymentOptionsView.proTrial — none until the Phase 4 engine). Fetched with a plain import() AFTER that
+  answer, never next/dynamic: a dynamic() component counts as first paint, and lib/perf/critical-css.ts would inline the
+  trial's CSS into the landing page (measured 2026-11-30: +940 bytes) for a button that can never draw at first paint.
+*/
+type TrialRow = ComponentType<{ offer: ProTrialOffer; children: ReactElement<{ className?: string }> }>;
 
 /**
  * Starts a subscription upgrade. Anyone can click it (signed in or not):
@@ -32,6 +41,24 @@ export function UpgradeButton({
   const options = usePaymentOptions(!!user);
   const ng = options?.ngBilling?.[plan];
   const ngButtons = ng && (ng.renew || ng.once || ng.quarter) ? ng : null;
+  /*
+    The trial (owner, 2026-11-30): a small "Start free trial" button BESIDE the main button, on every card this button
+    sits on (Pro card, daily-limit card and sheet, referral banner). Without an offer nothing changes: no row, same button.
+  */
+  const trialOffer = plan === "pro" && user ? (options?.proTrial ?? null) : null;
+  // the row and its layout live in the trial's own chunk (Phase 3: fewer bytes on every page this button is on); here, only the loader
+  const [TrialRow, setTrialRow] = useState<TrialRow | null>(null);
+  useEffect(() => {
+    if (!trialOffer || TrialRow) return;
+    let live = true;
+    void import("@/features/monetization/pro-trial/trial-offer").then((m) => {
+      if (live) setTrialRow(() => m.ProTrialRow);
+    });
+    return () => {
+      live = false;
+    };
+  }, [trialOffer, TrialRow]);
+  const beside = (main: ReactElement<{ className?: string }>) => (trialOffer && TrialRow ? <TrialRow offer={trialOffer}>{main}</TrialRow> : main);
 
   // the plan is on as soon as the wallet payment answers: the account page shows it
   const paidFromWallet = () => {
@@ -73,16 +100,26 @@ export function UpgradeButton({
   if (user && ngButtons) {
     return (
       <>
-        {ngButtons.renew ? (
-          <button type="button" onClick={() => go(undefined, "renew")} disabled={loading} className={className}>
-            {loading ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : <>Card — {formatPlanPrice(ngButtons.renew)}/month<span className="block text-[11px] font-medium opacity-80">Renews monthly · cancel anytime</span></>}
-          </button>
-        ) : null}
+        {ngButtons.renew
+          ? beside(
+              <button type="button" onClick={() => go(undefined, "renew")} disabled={loading} className={className}>
+                {loading ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : <>Card — {formatPlanPrice(ngButtons.renew)}/month<span className="block text-[11px] font-medium opacity-80">Renews monthly · cancel anytime</span></>}
+              </button>,
+            )
+          : null}
         {ngButtons.once ? (
-          <button type="button" onClick={() => go(undefined, "once")} disabled={loading} className={ngButtons.renew ? "mt-2 block w-full rounded-xl border border-border px-3 py-2.5 text-center text-sm font-semibold transition hover:bg-secondary disabled:opacity-60" : className}>
-            {oncePayLabel(ngButtons.once.currency)} — {formatPlanPrice(ngButtons.once)}
-            <span className="block text-[11px] font-medium text-muted-foreground">1 month · doesn&apos;t renew</span>
-          </button>
+          ngButtons.renew ? (
+            <button type="button" onClick={() => go(undefined, "once")} disabled={loading} className="mt-2 block w-full rounded-xl border border-border px-3 py-2.5 text-center text-sm font-semibold transition hover:bg-secondary disabled:opacity-60">
+              {oncePayLabel(ngButtons.once.currency)} — {formatPlanPrice(ngButtons.once)}
+              <span className="block text-[11px] font-medium text-muted-foreground">1 month · doesn&apos;t renew</span>
+            </button>
+          ) : (
+            // bank transfer / USSD, paid once — never beside the trial (owner, 2026-11-30: the free trial is for CARD payment only)
+            <button type="button" onClick={() => go(undefined, "once")} disabled={loading} className={className}>
+              {oncePayLabel(ngButtons.once.currency)} — {formatPlanPrice(ngButtons.once)}
+              <span className="block text-[11px] font-medium text-muted-foreground">1 month · doesn&apos;t renew</span>
+            </button>
+          )
         ) : null}
         {ngButtons.quarter ? (
           <button type="button" onClick={() => go(undefined, "quarter")} disabled={loading} className="mt-2 block w-full rounded-xl border border-primary/40 bg-primary/5 px-3 py-2.5 text-center text-sm font-semibold transition hover:bg-primary/10 disabled:opacity-60">
@@ -99,9 +136,11 @@ export function UpgradeButton({
 
   return (
     <>
-      <button type="button" onClick={() => go()} disabled={loading} className={className}>
-        {loading ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : children}
-      </button>
+      {beside(
+        <button type="button" onClick={() => go()} disabled={loading} className={className}>
+          {loading ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : children}
+        </button>,
+      )}
       {/* Paystack (naira): only where naira is the member's money — a "bank transfer or USSD (NGN)" link meant nothing in Ghana or London */}
       {user && options?.market === "NG" ? (
         <button type="button" onClick={() => go("paystack")} disabled={loading} className="mt-2 block w-full text-center text-xs text-muted-foreground underline">

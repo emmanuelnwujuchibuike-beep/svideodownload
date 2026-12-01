@@ -101,6 +101,16 @@ export async function buyPlanWithCoins(input: { userId: string; target: WalletPl
   if (!r.renewal && (input.source ?? "member") === "member") {
     after(() => (input.target === "ai_plan" ? welcomeAiPlan(input.userId, input.plan as AiPlanId, settings.frenzAiPlans) : welcomeSitePlan(input.userId, input.plan as SitePlanId)));
   }
+  /*
+    Every plan paid from the wallet — a first month or a renewal — is announced to the admins (owner, 2026-11-30: "admin
+    no longer receive email or push when a user subscribe"; the 0218 trigger never sees wallet payments). Keyed by the
+    purchase's own reference, so it is announced once. Never holds or fails the purchase.
+  */
+  const ref = (data as { reference?: string } | null)?.reference;
+  if (ref) {
+    const { queueFundingAlert } = await import("@/lib/admin/funding-alerts");
+    await queueFundingAlert({ reference: ref, userId: input.userId, purpose: input.target === "ai_plan" ? "ai_subscription" : "site_subscription", amountMinor: facts.cents, currency: "USD", provider: "wallet", itemId: r.renewal ? `${input.plan} · renewal` : input.plan });
+  }
   return { ok: true, periodEnd: r.period_end ?? null, balanceCents: Number(r.balance ?? 0), cents: facts.cents, renewal: r.renewal === true };
 }
 

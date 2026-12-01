@@ -59,6 +59,9 @@ export async function activateSitePlanFromReference(reference: string, userId: s
   const code = await planCodeForPlan(plan);
   await syncPaystackEvent("charge.success", {
     reference,
+    // the verified charge's own amount and currency — the admin alert announces what Paystack settled
+    amount: charge.amount,
+    currency: charge.currency,
     metadata: { user_id: owner },
     customer: charge.customer ? { email: charge.customer.email, customer_code: charge.customer.customer_code } : undefined,
     plan: code ? { plan_code: code } : undefined,

@@ -37,11 +37,21 @@ for (const [mod, fn] of [
 ] as const) vi.doMock(mod, () => ({ [fn]: vi.fn(async () => ({})) }));
 vi.mock("@/lib/rewards/v2-sweeps", () => ({ sweepFollowerMilestones: vi.fn(async () => ({})), sweepAffiliateCommissions: vi.fn(async () => ({})) }));
 
+// Phase 4C.1: the Pro trial expiry sweep (the approved 0332 function) — scripted: a number, or null when the RPC failed
+let trialExpiry: number | null | "throw" = 2;
+vi.mock("@/lib/trial/engine", () => ({
+  expireTrials: vi.fn(async (limit: number) => {
+    calls.trials = [limit];
+    if (trialExpiry === "throw") throw new Error("db down");
+    return trialExpiry;
+  }),
+}));
 const { POST, GET } = await import("./route");
 const call = (fn: typeof POST) => fn(new Request("https://frenzsave.com/api/cron/ai-reconcile", { method: "POST" }));
 
 beforeEach(() => {
   authorized = false;
+  trialExpiry = 2;
   for (const k of Object.keys(calls)) delete calls[k];
 });
 
@@ -76,5 +86,29 @@ describe("ai-reconcile cron — wallet top-ups and AI plan purchases", () => {
     expect(wf).toContain('-H "Authorization: Bearer $CRON_SECRET"');
     expect(wf).toContain("group: cron-ai-reconcile");
     expect(readFileSync(join(process.cwd(), "vercel.json"), "utf8")).not.toContain("ai-reconcile");
+  });
+
+  it("Phase 4C.1 · Pro trials past their end are swept every run — one bounded call (200), its count reported", async () => {
+    authorized = true;
+    const body = (await (await call(POST)).json()) as Record<string, unknown>;
+    expect(calls.trials).toEqual([200]);
+    expect(body.proTrialsExpired).toBe(2);
+  });
+
+  it("Phase 4C.1 · a failed trial sweep is VISIBLE in the response and never stops the rest", async () => {
+    authorized = true;
+    for (const mode of [null, "throw"] as const) {
+      trialExpiry = mode;
+      const res = await call(POST);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as Record<string, unknown>;
+      expect(body.proTrialsExpired).toEqual({ error: "pro trial expiry failed" });
+      expect(body.walletTopups).toBeDefined();
+    }
+  });
+
+  it("Phase 4C.1 · unauthorized runs never reach the trial sweep", async () => {
+    await call(POST);
+    expect(calls.trials).toBeUndefined();
   });
 });

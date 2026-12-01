@@ -29,5 +29,25 @@ export async function GET(request: Request) {
   const walletPlans = await walletPlanPrices().catch(() => null);
   // 0319: stablecoin deposits switched on — Subscribe offers "Crypto" (a deposit, then the wallet pays — 0320)
   const crypto = cryptoDepositOptions(settings.frenzCoin).length > 0;
-  return NextResponse.json({ ...options, ngBilling, market, walletPlans, crypto }, { headers: { "cache-control": "private, no-store" } });
+  // the Pro free trial (0332, Phase 4C): only while the trial or the owner-only pilot is on is the session even read —
+  // ordinary traffic pays nothing; an account outside the pilot allowlist gets null
+  const proTrial = await proTrialOffer(country);
+  return NextResponse.json({ ...options, ngBilling, market, walletPlans, crypto, proTrial }, { headers: { "cache-control": "private, no-store" } });
+}
+
+async function proTrialOffer(country: string) {
+  try {
+    const { getProTrialConfig } = await import("@/lib/trial/config");
+    const config = await getProTrialConfig();
+    if (!config.enabled && !config.pilot.enabled) return null;
+    const { createClient } = await import("@/lib/supabase/server");
+    const {
+      data: { user },
+    } = await (await createClient()).auth.getUser();
+    if (!user) return null;
+    const { getProTrialOffer } = await import("@/lib/trial/pro-trial-source");
+    return await getProTrialOffer(user.id, country);
+  } catch {
+    return null;
+  }
 }

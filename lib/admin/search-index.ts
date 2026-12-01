@@ -181,6 +181,13 @@ export const ADMIN_SETTING_ENTRIES: AdminSearchEntry[] = [
     hint: "Pricing & plans → limits",
     keywords: ["limit", "quota", "batch", "cap", "free plan", "20", "restriction"],
   },
+  {
+    id: "pro-trial",
+    label: "Pro free trial — duration, the ₦200 card check, trial counts",
+    section: "pricing",
+    hint: "Pricing & plans → Pro free trial",
+    keywords: ["trial", "free trial", "pro trial", "card check", "verification fee", "200", "trial duration"],
+  },
 
   {
     id: "frenz-coin",

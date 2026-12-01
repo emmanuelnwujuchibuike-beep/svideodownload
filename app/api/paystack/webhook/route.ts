@@ -4,7 +4,7 @@ import { announceCharacterReplaceRecharge, creditVerifiedCharacterReplaceRecharg
 import { resolveCredit } from "@/lib/ai/character-replace/topup-fx";
 import { WALLET_UNIT } from "@/lib/ai/credits/units";
 import { getLandingSettings } from "@/lib/landing/settings";
-import { AD_CAMPAIGN_PURPOSE, AI_TOPUP_PURPOSE, CHARACTER_REPLACE_TOPUP_PURPOSE, COIN_DEPOSIT_PURPOSE, planForPlanCode, SITE_PLAN_PURPOSE, SUB_PURPOSE, VERIFICATION_PURPOSE, verifyPaystackSignature, type PaystackEventData } from "@/lib/paystack/paystack";
+import { AD_CAMPAIGN_PURPOSE, AI_TOPUP_PURPOSE, CHARACTER_REPLACE_TOPUP_PURPOSE, checkPaystackSignatureV2, COIN_DEPOSIT_PURPOSE, paystackWebhookSigningSecret, planForPlanCode, SITE_PLAN_PURPOSE, SUB_PURPOSE, VERIFICATION_PURPOSE, verifyPaystackSignature, type PaystackEventData } from "@/lib/paystack/paystack";
 import { coinDepositProviderOf, notePaystackCoinDepositEvent, settleCoinDeposit } from "@/lib/coin/deposits";
 import { confirmVerificationPayment, reversePaidVerification } from "@/lib/social/paid-verification";
 import { confirmSubPayment, reverseSub, reverseSubForRefund } from "@/lib/sub/server";
@@ -13,7 +13,10 @@ import { handleAiPlanWebhook } from "@/lib/ai/credits/plan-webhook";
 import { activateSitePlanFromReference } from "@/lib/paystack/site-plan-verify";
 import { syncPaystackEvent } from "@/lib/paystack/sync";
 import { handlePaystackAdCharge, handlePaystackAdReversal } from "@/lib/ads-platform/payment-server";
-import { claimProviderEvent, markProviderEvent } from "@/lib/payments/events";
+import { claimProviderEvent, claimProviderEventStrict, markProviderEvent } from "@/lib/payments/events";
+import { verifyAndActivateTrial } from "@/lib/trial/engine";
+import { scheduleTrialAlert } from "@/lib/trial/notify";
+import { PRO_TRIAL_PURPOSE } from "@/lib/trial/paystack";
 import { handlePaystackTopupReversal } from "@/lib/ai/wallet/topup-reversals";
 import { settlePaystackTransfer } from "@/lib/rewards/paystack-payouts";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -44,8 +47,20 @@ const HANDLED = new Set([
 export async function POST(request: Request) {
   const payload = await request.text(); // raw body — required for signature
   const sig = request.headers.get("x-paystack-signature");
-
-  if (!(await verifyPaystackSignature(payload, sig))) {
+  /*
+    Phase 4C.1 — the ONE signature decision. The new `Paystack-Signature` header, when present (even empty), is the only
+    thing that decides: invalid, stale (> 300 s), malformed or unverifiable (PAYSTACK_WEBHOOK_SIGNING_SECRET unset) is
+    a 400 and the legacy header is NEVER a fallback for it. Absent → the legacy HMAC exactly as before. Neither → 400.
+    Only the reason code is logged — never a secret, a signature or the body.
+  */
+  const v2Header = request.headers.get("paystack-signature");
+  if (v2Header !== null) {
+    const v2 = checkPaystackSignatureV2(payload, v2Header, paystackWebhookSigningSecret());
+    if (!v2.ok) {
+      console.warn("[paystack webhook] Paystack-Signature rejected", { reason: v2.reason });
+      return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
+    }
+  } else if (!(await verifyPaystackSignature(payload, sig))) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
 
@@ -54,6 +69,35 @@ export async function POST(request: Request) {
     event = JSON.parse(payload);
   } catch {
     return NextResponse.json({ error: "Bad payload" }, { status: 400 });
+  }
+
+  /*
+    ── THE PRO FREE TRIAL'S CARD CHECK (0332, Phase 4C) — before EVERY other branch ──
+    Its own purpose (set at initialize, echoed back). Handled here and returned, so the card-check fee can never reach
+    the AI-plan, site-plan or generic subscription sync below (which would rewrite the member's plan row). The event
+    body proves nothing: verifyAndActivateTrial asks Paystack about OUR reference and grants Pro only through the atomic
+    activation. Deduplicated with the STRICT claim (a duplicate can never be treated as new); anything not final is a
+    500 so Paystack redelivers. A dispute or refund of a trial charge is an admin review alert only (D9) — no automatic
+    revocation, no ban.
+  */
+  if (event.event === "charge.success" && event.data?.metadata?.purpose === PRO_TRIAL_PURPOSE) {
+    const ref = event.data.reference ?? "";
+    const key = `charge.success:${ref}`;
+    const claim = await claimProviderEventStrict("paystack", key, event.event, ref);
+    if (claim === "unavailable") return NextResponse.json({ error: "Retry" }, { status: 500 });
+    if (claim === "done") return NextResponse.json({ received: true, duplicate: true });
+    const out = await verifyAndActivateTrial(ref, null).catch(() => ({ outcome: "retry" as const }));
+    if (out.outcome === "retry" || out.outcome === "unavailable") return NextResponse.json({ error: "Retry" }, { status: 500 });
+    await markProviderEvent("paystack", key, `pro_trial:${out.outcome}`);
+    return NextResponse.json({ received: true, proTrial: out.outcome });
+  }
+  if ((event.event === "refund.processed" || event.event === "charge.dispute.create") && /^frenz_trial_/.test(event.data?.transaction_reference ?? event.data?.transaction?.reference ?? event.data?.reference ?? "")) {
+    const ref = event.data?.transaction_reference ?? event.data?.transaction?.reference ?? event.data?.reference ?? "";
+    const key = `${event.event}:${ref}`;
+    if ((await claimProviderEvent("paystack", key, event.event, ref)) === "done") return NextResponse.json({ received: true, duplicate: true });
+    scheduleTrialAlert("chargeback", { trialId: ref, userId: null, reference: ref, reason: event.event, detail: "Review required. Nothing was revoked automatically." });
+    await markProviderEvent("paystack", key, "pro_trial:review_alert");
+    return NextResponse.json({ received: true });
   }
 
   /*

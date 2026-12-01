@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import type { TopupProviderId } from "@/lib/ai/credits/wallet-config";
 import { haptic } from "@/lib/motion/haptics";
+import type { ProTrialOffer } from "@/lib/trial/pro-trial";
 import { cn } from "@/lib/utils";
 
 /**
@@ -34,6 +35,11 @@ export interface PaymentOptionsView {
   market?: "NG" | "other";
   /** 0321: each plan's price from the Frenz Coin wallet, in US cents (null = not offered from the wallet) */
   walletPlans?: { enabled: boolean; ai: Record<"ai_pro" | "ai_max", number | null>; site: Record<"pro" | "business", number | null> } | null;
+  /**
+   * The Pro free trial THIS member's payment route can really run (Phase 2 UI; the Phase 4 engine fills it from
+   * lib/trial/pro-trial-source.ts getProTrialOffer). Absent / null = no trial: the checkout shows exactly as before.
+   */
+  proTrial?: ProTrialOffer | null;
 }
 export interface NgPlanButtons {
   renew: { currency: string; amountMinor: number } | null;

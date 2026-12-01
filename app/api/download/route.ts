@@ -80,11 +80,14 @@ async function enforceDailyCap(
       error:
         quota.plan === "free"
           ? // owner, 2026-10-31: straight — no "sign up or upgrade". The client adds the Upgrade to Pro button (manager.ts)
-            `Daily limit reached. Upgrade to Pro to continue.`
+            // owner 2026-12-01: the weekly cap names the week
+            quota.period === "week"
+            ? `Weekly limit reached. Upgrade to Pro to continue.`
+            : `Daily limit reached. Upgrade to Pro to continue.`
           : `Daily limit reached (${quota.limit}/day on the ${quota.plan} plan).`,
       code: "RATE_LIMITED",
     },
-    { status: 429, headers: { "Retry-After": "3600" } },
+    { status: 429, headers: { "Retry-After": quota.period === "week" ? "86400" : "3600" } },
   );
   return { denied, maxBytes };
 }

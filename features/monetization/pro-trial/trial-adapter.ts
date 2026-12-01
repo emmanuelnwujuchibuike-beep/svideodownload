@@ -13,6 +13,7 @@ export type StartTrialResult = { kind: "redirect"; url: string } | { kind: "fail
 export type CancelTrialResult = { kind: "cancelled"; endsAt: string } | { kind: "failed"; message: string } | { kind: "unavailable" };
 
 export async function startProTrial(): Promise<StartTrialResult> {
+  rememberDeviceZone();
   const res = await fetch("/api/trial/start", { method: "POST" }).catch(() => null);
   if (!res) return { kind: "failed", message: "Network error. Nothing was charged. Please try again." };
   const j = (await res.json().catch(() => null)) as { url?: string; error?: string; reason?: string; login?: boolean } | null;
@@ -31,4 +32,5 @@ export async function cancelProTrial(): Promise<CancelTrialResult> {
   const j = (await res.json().catch(() => null)) as { ok?: boolean; endsAt?: string; error?: string } | null;
   if (res.ok && j?.ok && typeof j.endsAt === "string") return { kind: "cancelled", endsAt: j.endsAt };
   return { kind: "failed", message: j?.error ?? "Couldn't cancel just now. Nothing changed." };
-}
+}import { rememberDeviceZone } from "@/lib/geo/remember-device-zone";
+

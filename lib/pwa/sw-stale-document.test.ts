@@ -133,7 +133,9 @@ function loadStrategies(script: (req: RequestLike, n: number) => ResponseLike | 
   for (const file of ["log.js", "config.js", "cache-utils.js", "strategies.js"]) {
     runInNewContext(readFileSync(path.join(SW_DIR, file), "utf8"), sandbox, { filename: file });
   }
-  const SWX = sandbox.SWX as { networkFirst: Harness["networkFirst"]; fetchRevalidated: Harness["fetchRevalidated"] };
+  const SWX = sandbox.SWX as { networkFirst: Harness["networkFirst"]; fetchRevalidated: Harness["fetchRevalidated"]; NAV_REJECT_BACKOFF_MS: number[] };
+  // the real waits are 0.4/1/2/3 s (pinned below); the tests run them in a millisecond each
+  SWX.NAV_REJECT_BACKOFF_MS = [1, 1, 1, 1];
   return { networkFirst: SWX.networkFirst, fetchRevalidated: SWX.fetchRevalidated, fetchCalls, store };
 }
 
@@ -184,6 +186,28 @@ describe("networkFirst — a document from the HTTP cache is not the network's a
     const res = await h.networkFirst(navigation(), { cacheName: "pages", offlineFallback: () => doc("offline", 0) });
     expect(res.body).toBe("second-try");
     expect(h.fetchCalls).toHaveLength(2);
+  });
+
+  it("owner 12-01: a navigation that fails AT ONCE (the radio waking on resume) is retried until it answers — never the offline page a moment after using the app", async () => {
+    const h = loadStrategies((_req, n) => {
+      if (n <= 3) throw new TypeError("Load failed");
+      return doc("live", 0);
+    });
+    const res = await h.networkFirst(navigation(), { cacheName: null, offlineFallback: () => doc("offline", 0) });
+    expect(res.body).toBe("live");
+    expect(h.fetchCalls).toHaveLength(4);
+  });
+
+  it("owner 12-01: the real retry waits are 0.4, 1, 2 and 3 s (about 6.5 s before giving up)", () => {
+    const src = readFileSync(path.join(SW_DIR, "strategies.js"), "utf8");
+    expect(src).toContain("SWX.NAV_REJECT_BACKOFF_MS = [400, 1000, 2000, 3000];");
+  });
+
+  it("owner 12-01: the offline page retries when the app comes back to the screen, has Try again, and never reloads on focus", () => {
+    const src = readFileSync(path.join(SW_DIR, "routes.js"), "utf8");
+    expect(src).toContain("visibilitychange");
+    expect(src).toContain("Try again");
+    expect(src).not.toContain('addEventListener("focus"');
   });
 
   it("still falls back to the cached page when the network genuinely fails twice", async () => {

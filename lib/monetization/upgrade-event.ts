@@ -6,9 +6,12 @@
  */
 export const UPGRADE_PRO_EVENT = "frenz:upgrade-pro";
 
-export function requestUpgradeSheet(): void {
+/** Which limit was reached — the sheet names it (owner 2026-12-01: a weekly limit for free users). */
+export type LimitPeriod = "day" | "week";
+
+export function requestUpgradeSheet(period: LimitPeriod = "day"): void {
   try {
-    window.dispatchEvent(new Event(UPGRADE_PRO_EVENT));
+    window.dispatchEvent(new CustomEvent<LimitPeriod>(UPGRADE_PRO_EVENT, { detail: period }));
   } catch {
     /* no window */
   }

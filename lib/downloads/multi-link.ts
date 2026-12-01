@@ -5,6 +5,9 @@ import { createHash } from "node:crypto";
 import { getUserPlan } from "@/lib/monetization/plan";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+import { effectiveLimits } from "./audience-limits";
+import { getAudienceLimits } from "./audience-limits-store";
+
 import {
   DEFAULT_MULTI_LINK,
   MAX_BATCH_ITEMS,
@@ -130,6 +133,16 @@ async function batchesUsedToday(userId: string | null, anonId: string | null): P
   }
 }
 
+/**
+ * Owner 2026-12-01: a FREE visitor's batch allowance and sources per batch by audience (anonymous / signed in) and
+ * country — admin → Batch limits (lib/downloads/audience-limits.ts). Pro / Business never come here.
+ */
+async function freeBatchLimits(signedIn: boolean, country: string, settings: MultiLinkSettings): Promise<{ batches: number; sources: number }> {
+  const cfg = await getAudienceLimits();
+  const e = effectiveLimits({ signedIn, country }, { downloads: 0, batches: settings.freeDailyBatches, sources: settings.freeSourceLimit }, cfg);
+  return { batches: e.batches, sources: e.sources };
+}
+
 /** sha256(ip) — never the raw address, same as reward_sessions. */
 function hashIdentityIp(ip: string): string {
   return createHash("sha256").update(ip).digest("hex");
@@ -144,18 +157,21 @@ export async function getBatchPolicy(input: {
   ip: string;
   /** The browser identity for a signed-out visitor — see batch-identity.ts. */
   anonId?: string | null;
+  /** Edge country ("" unknown) — regional batch limits. */
+  country?: string;
 }): Promise<BatchPolicy> {
   const [settings, plan] = await Promise.all([
     getMultiLinkSettings(),
     getUserPlan(input.userId),
   ]);
-  const dailyLimit = dailyBatchLimitFor(plan, settings);
+  const free = plan === "free" ? await freeBatchLimits(!!input.userId, input.country ?? "", settings) : null;
+  const dailyLimit = free ? free.batches : dailyBatchLimitFor(plan, settings);
   const used = dailyLimit === null ? 0 : await batchesUsedToday(input.userId, input.anonId ?? null);
 
   return {
     enabled: settings.enabled,
     plan,
-    sourceLimit: sourceLimitFor(plan, settings),
+    sourceLimit: free ? free.sources : sourceLimitFor(plan, settings),
     maxItems: MAX_BATCH_ITEMS,
     rewardRequired: rewardRequiredFor(plan, settings),
     dailyLimit,
@@ -196,10 +212,11 @@ export async function authorizeBatch(input: {
   userId: string | null;
   ip: string;
   anonId?: string | null;
+  country?: string;
   sourceCount: number;
   itemCount: number;
 }): Promise<BatchAuthorization | BatchRefused> {
-  const policy = await getBatchPolicy({ userId: input.userId, ip: input.ip, anonId: input.anonId });
+  const policy = await getBatchPolicy({ userId: input.userId, ip: input.ip, anonId: input.anonId, country: input.country });
 
   if (!policy.enabled) {
     return {
@@ -247,13 +264,14 @@ export async function commitBatch(input: {
   userId: string | null;
   ip: string;
   anonId?: string | null;
+  country?: string;
   batchId: string;
 }): Promise<{ allowed: boolean; used: number; remaining: number | null }> {
   const [settings, plan] = await Promise.all([
     getMultiLinkSettings(),
     getUserPlan(input.userId),
   ]);
-  const limit = dailyBatchLimitFor(plan, settings);
+  const limit = plan === "free" ? (await freeBatchLimits(!!input.userId, input.country ?? "", settings)).batches : dailyBatchLimitFor(plan, settings);
   if (limit === null) return { allowed: true, used: 0, remaining: null };
   if (!hasSupabase) return { allowed: true, used: 0, remaining: limit };
 

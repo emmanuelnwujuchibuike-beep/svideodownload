@@ -2,6 +2,12 @@
 
 import { ArrowRight, Check, Crown } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useState, type ComponentType, type ReactElement } from "react";
+
+import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
+import type { ProTrialOffer } from "@/lib/trial/pro-trial";
+
+import { useTrialOffer } from "./use-trial-offer";
 
 import { PRO_FUTURE_LINE, PRO_HIGHLIGHTS } from "@/lib/monetization/plan-features";
 import { cn } from "@/lib/utils";
@@ -42,13 +48,42 @@ import { useShowAds } from "./use-show-ads";
  *
  * Both are still good reasons to pay, and both survive a member checking.
  */
+type TrialRow = ComponentType<{ offer: ProTrialOffer; children: ReactElement<{ className?: string }> }>;
+
 export function TiredOfAds({ className }: { className?: string }) {
   const { showAds, ready } = useShowAds();
+  // signed in? the session cookie, read locally (never the auth client — the /home first-load budget)
+  const user = ready && hasAuthCookie();
+  /*
+    Owner 2026-12-01: the free trial belongs on this card too — "Start free trial" beside "Upgrade to Pro", exactly like
+    every other Pro card. Same source as the upgrade buttons: the member's own offer from /api/payments/options (read
+    only for a signed-in free member who sees this card), and the button from the trial's own chunk.
+  */
+  const offer = useTrialOffer(ready && showAds && !!user);
+  const [Row, setRow] = useState<TrialRow | null>(null);
+  useEffect(() => {
+    if (!offer || Row) return;
+    let live = true;
+    void import("@/features/monetization/pro-trial/trial-offer").then((m) => {
+      if (live) setRow(() => m.ProTrialRow);
+    });
+    return () => {
+      live = false;
+    };
+  }, [offer, Row]);
   if (!ready || !showAds) return null;
 
-  return (
+  const upgrade = (
     <Link
       href="/pricing"
+      className="relative mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-blue-600 to-violet-600 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-violet-500/25 transition hover:shadow-lg hover:shadow-violet-500/30"
+    >
+      Upgrade to Pro <ArrowRight className="h-4 w-4" />
+    </Link>
+  );
+
+  return (
+    <div
       className={cn(
         "group relative block overflow-hidden rounded-3xl border border-violet-500/20 bg-gradient-to-br from-blue-600/[0.07] via-violet-600/[0.08] to-fuchsia-600/[0.07] p-4 shadow-soft transition hover:border-violet-500/40 sm:p-5",
         className,
@@ -87,9 +122,7 @@ export function TiredOfAds({ className }: { className?: string }) {
           about a feature nobody has built. */}
       <p className="relative mt-2 text-[11.5px] italic text-muted-foreground">{PRO_FUTURE_LINE}</p>
 
-      <span className="relative mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-blue-600 to-violet-600 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-violet-500/25 transition group-hover:shadow-lg group-hover:shadow-violet-500/30">
-        Upgrade to Pro <ArrowRight className="h-4 w-4" />
-      </span>
-    </Link>
+      {offer && Row ? <Row offer={offer}>{upgrade}</Row> : upgrade}
+    </div>
   );
 }

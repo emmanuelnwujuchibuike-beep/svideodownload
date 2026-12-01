@@ -175,11 +175,18 @@ export const ADMIN_SETTING_ENTRIES: AdminSearchEntry[] = [
     keywords: ["price", "pricing", "plan", "pro", "business", "currency", "paystack", "flutterwave", "webhook", "subscription"],
   },
   {
-    id: "plan-limits",
-    label: "What each plan may do — batch size, quality, quotas",
-    section: "pricing",
-    hint: "Pricing & plans → limits",
-    keywords: ["limit", "quota", "batch", "cap", "free plan", "20", "restriction"],
+    id: "download-limits",
+    label: "Download limits — anonymous, signed-in, by country, per plan",
+    section: "download-limits",
+    hint: "Download limits",
+    keywords: ["limit", "download limit", "quota", "daily", "anonymous", "guest", "signed in", "country", "region", "free plan", "cap"],
+  },
+  {
+    id: "batch-limits",
+    label: "Batch limits — batches per day and links per batch, by country",
+    section: "batch-limits",
+    hint: "Batch limits",
+    keywords: ["batch", "multi-link", "multiple links", "batch limit", "sources", "anonymous", "signed in", "country", "region"],
   },
   {
     id: "pro-trial",

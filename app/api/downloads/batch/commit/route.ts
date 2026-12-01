@@ -4,6 +4,7 @@ import { z } from "zod";
 import { trackEvent } from "@/lib/analytics/events";
 import { resolveBatchIdentity, withBatchIdentity } from "@/lib/downloads/batch-identity";
 import { commitBatch } from "@/lib/downloads/multi-link";
+import { limitRegion } from "@/lib/geo/limit-region";
 import { clientId, rewardCompleteLimiter } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 
@@ -73,6 +74,7 @@ export async function POST(request: Request) {
     const result = await commitBatch({
       userId,
       ip: identity.ip,
+      country: limitRegion(request.headers).country,
       anonId: identity.anonId,
       batchId: parsed.data.batchId,
     });

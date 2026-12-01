@@ -6,6 +6,8 @@ import { subscriptionRowCurrent } from "@/lib/monetization/plan";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { getPaystackConfig } from "@/lib/paystack/config";
+import { normalizePaystackCountries } from "@/lib/ai/credits/wallet-config";
+import { getLandingSettings } from "@/lib/landing/settings";
 
 import { getProTrialConfig } from "./config";
 import { SUSPICIOUS_TRIAL_RULES, trialAccessFor, type ProTrialConfig } from "./config-rules";
@@ -58,11 +60,34 @@ export type TrialEligibility = { eligible: true; config: ProTrialConfig; fee: Tr
  * May this member start a trial checkout now? Read-only. The SQL functions re-check all of it under a lock — this is
  * the friendly early answer (owner D5: check before payment), not the guarantee.
  */
+/** "UK" (as an admin may type it) is the United Kingdom, whose ISO code is GB. */
+const isoCountry = (c: string) => {
+  const u = c.trim().toUpperCase();
+  return u === "UK" ? "GB" : u;
+};
+
+/**
+ * Where the trial is offered (owner 2026-12-01: "the free trial only shows for Nigeria, Ghana or any Paystack accepted
+ * country, and not everyone — only countries where a Paystack card works"): the admin's PAYSTACK COUNTRIES (Admin →
+ * Frenz AI → wallet, the same list that decides who is offered Paystack at all) plus the trial's own markets. A country
+ * outside both gets no offer, so no trial button is drawn. The country is the DEVICE's location first
+ * (lib/geo/limit-region.ts), so a VPN cannot move anyone in.
+ */
+export async function trialMarkets(config: Pick<ProTrialConfig, "markets">): Promise<string[]> {
+  let paystack: string[] = [];
+  try {
+    paystack = normalizePaystackCountries((await getLandingSettings()).frenzAiPlans.wallet.paystackCountries);
+  } catch {
+    paystack = [];
+  }
+  return [...new Set([...config.markets, ...paystack].map(isoCountry))];
+}
+
 export async function checkTrialEligibility(userId: string, market: string): Promise<TrialEligibility> {
   const config = await getProTrialConfig();
   // the global switch is locked off in Phase 4C — only an account on the owner-only pilot allowlist gets past here
   if (!trialAccessFor(userId, config)) return { eligible: false, reason: "disabled" };
-  if (!config.markets.includes(market)) return { eligible: false, reason: "market" };
+  if (!market || !(await trialMarkets(config)).includes(isoCountry(market))) return { eligible: false, reason: "market" };
   const fee = validateTrialFee(config);
   if (!fee.ok) return { eligible: false, reason: "fee_invalid" };
   const db = createAdminClient();

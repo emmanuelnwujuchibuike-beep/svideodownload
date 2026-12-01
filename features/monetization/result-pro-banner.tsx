@@ -1,10 +1,15 @@
 "use client";
 
-import { ChevronRight, Crown } from "lucide-react";
+import { ChevronRight, Crown, Gift } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+
+import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
+import type { ProTrialOffer } from "@/lib/trial/pro-trial";
 
 import { cn } from "@/lib/utils";
 
+import { useTrialOffer } from "./use-trial-offer";
 import { useProOffer } from "./use-pro-offer";
 import { useShowAds } from "./use-show-ads";
 
@@ -27,21 +32,43 @@ import { useShowAds } from "./use-show-ads";
  * season sale's % off while it is on. Never the Business price. Read only once a result appears (never at first paint —
  * the cold-entry budget); if the prices cannot be read, the banner shows no price rather than a made-up one.
  */
+type TrialTrigger = ComponentType<{ offer: ProTrialOffer; className?: string; children: ReactNode }>;
+
+/** The card's look, shared by Upgrade to Pro and Start free trial so neither stands out (owner 2026-12-01). */
+const CARD = "group flex w-full items-center gap-3 rounded-2xl border border-violet-500/25 bg-gradient-to-r from-blue-600/[0.08] via-violet-600/[0.09] to-fuchsia-600/[0.08] px-3.5 py-3 text-left transition hover:border-violet-500/45";
+const TILE = "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-violet-600 text-white shadow-md shadow-violet-500/25";
+
 export function ResultProBanner({ className }: { className?: string }) {
   const { showAds, ready } = useShowAds();
   const show = ready && showAds;
   const offer = useProOffer(show);
+  /*
+    Owner 2026-12-01: "the free trial button should be everywhere with pro button". The member's own trial offer (the
+    same read the upgrade buttons use, signed-in free members only) and a Start free trial card under the Upgrade card,
+    built exactly like it — same size, border, icon tile, title, line and arrow — from the trial's own chunk.
+  */
+  // signed in? the session cookie, read locally (never the auth client — the /home first-load budget)
+  const user = ready && hasAuthCookie();
+  const trial = useTrialOffer(show && !!user);
+  const [Trial, setTrial] = useState<TrialTrigger | null>(null);
+  useEffect(() => {
+    if (!trial || Trial) return;
+    let live = true;
+    void import("@/features/monetization/pro-trial/trial-offer").then((m) => {
+      if (live) setTrial(() => m.ProTrialTrigger);
+    });
+    return () => {
+      live = false;
+    };
+  }, [trial, Trial]);
 
   if (!show) return null;
-  return (
+  const banner = (
     <Link
       href="/pricing"
-      className={cn(
-        "group flex items-center gap-3 rounded-2xl border border-violet-500/25 bg-gradient-to-r from-blue-600/[0.08] via-violet-600/[0.09] to-fuchsia-600/[0.08] px-3.5 py-3 transition hover:border-violet-500/45",
-        className,
-      )}
+      className={cn(CARD, trial && Trial ? null : className)}
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-violet-600 text-white shadow-md shadow-violet-500/25">
+      <span className={TILE}>
         <Crown className="h-4 w-4" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
@@ -69,5 +96,23 @@ export function ResultProBanner({ className }: { className?: string }) {
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
     </Link>
+  );
+  if (!trial || !Trial) return banner;
+  return (
+    <div className={cn("grid gap-2", className)}>
+      {banner}
+      <Trial offer={trial} className={CARD}>
+        <span className={TILE}>
+          <Gift className="h-4 w-4" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold leading-tight">Start free trial</span>
+          <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
+            {trial.durationDays} {trial.durationDays === 1 ? "day" : "days"} of Pro free. Verify your card to claim it, cancel anytime before.
+          </span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
+      </Trial>
+    </div>
   );
 }

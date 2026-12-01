@@ -383,6 +383,22 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     blurb: "The Developer Experience Platform: every doc, generator, SDK and registry, plus the engineering standards and how each is enforced.",
   },
   {
+    // owner 2026-12-01: download limits get their own tab (they were under Pricing & plans → Limits)
+    id: "download-limits",
+    label: "Download limits",
+    category: "downloader",
+    icon: "SlidersHorizontal",
+    blurb: "Downloads per day for anonymous visitors and signed-in free members, per country, and each plan's own limits.",
+  },
+  {
+    // owner 2026-12-01: batch limits get their own tab (they were under Pricing & plans → Multi-Link)
+    id: "batch-limits",
+    label: "Batch limits",
+    category: "downloader",
+    icon: "Boxes",
+    blurb: "Batch downloads per day and links per batch for anonymous visitors and signed-in free members, per country, and the batch settings.",
+  },
+  {
     id: "traffic",
     label: "Traffic",
     category: "downloader",

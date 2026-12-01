@@ -4,6 +4,7 @@ import { getLandingSettings } from "@/lib/landing/settings";
 import { ngPlanBilling } from "@/lib/payments/ng-plan-billing";
 import { paymentOptions } from "@/lib/payments/options";
 import { localCurrencyFor } from "@/lib/payments/flutterwave-charge";
+import { limitRegion } from "@/lib/geo/limit-region";
 import { paymentCountry, paymentMarket } from "@/lib/payments/router";
 import { walletPlanPrices } from "@/lib/plans/wallet-plans";
 import { cryptoDepositOptions } from "@/lib/crypto/deposits";
@@ -31,7 +32,8 @@ export async function GET(request: Request) {
   const crypto = cryptoDepositOptions(settings.frenzCoin).length > 0;
   // the Pro free trial (0332, Phase 4C): only while the trial or the owner-only pilot is on is the session even read —
   // ordinary traffic pays nothing; an account outside the pilot allowlist gets null
-  const proTrial = await proTrialOffer(country);
+  // the trial's country is the DEVICE's location first, then the IP — a VPN cannot change it (owner 2026-12-01)
+  const proTrial = await proTrialOffer(limitRegion(request.headers).country);
   return NextResponse.json({ ...options, ngBilling, market, walletPlans, crypto, proTrial }, { headers: { "cache-control": "private, no-store" } });
 }
 

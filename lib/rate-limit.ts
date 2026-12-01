@@ -536,3 +536,36 @@ export const guestStore: GuestStore | null = dailyRedis
       },
     }
   : null;
+
+/* ── WEEKLY download caps (owner 2026-12-01: "make a weekly limit for free users", per audience and per country) ── */
+
+/** The UTC week a moment falls in, named by its Monday (e.g. "2026-11-30"). Exported for tests. */
+export function utcWeekOf(at = new Date()): string {
+  const d = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
+  const back = (d.getUTCDay() + 6) % 7; // days since Monday
+  d.setUTCDate(d.getUTCDate() - back);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Downloads already counted this UTC week for a key (0 when the counter is unavailable — fail open, like the day). */
+export async function peekWeekly(key: string): Promise<number> {
+  if (!dailyRedis) return 0;
+  try {
+    return Number((await dailyRedis.get(`svd:weekly:${utcWeekOf()}:${key}`)) ?? 0) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Count one download in this UTC week (called only after the day's counter accepted it). Expires after 8 days. */
+export async function countWeekly(key: string): Promise<number> {
+  if (!dailyRedis) return 0;
+  try {
+    const rk = `svd:weekly:${utcWeekOf()}:${key}`;
+    const used = await dailyRedis.incr(rk);
+    if (used === 1) await dailyRedis.expire(rk, 60 * 60 * 24 * 8);
+    return used;
+  } catch {
+    return 0;
+  }
+}

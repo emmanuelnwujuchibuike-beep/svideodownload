@@ -264,18 +264,35 @@ function within(promise, ms) {
   });
 }
 
+/** Waits between retries of a navigation whose request failed at once (the radio waking after the app resumes). */
+SWX.NAV_REJECT_BACKOFF_MS = [400, 1000, 2000, 3000];
+
 async function fetchDocument(request, preload, preloadWaitMs = PRELOAD_WAIT_MS) {
   let res = null;
   try {
     res = (preload && (await within(Promise.resolve(preload), preloadWaitMs))) || (await fetch(request));
   } catch (err) {
-    // The radio-wake rejection: one retry while the browser still says online.
-    if (request.mode === "navigate" && self.navigator?.onLine !== false) {
-      await new Promise((r) => setTimeout(r, 400));
-      res = await fetch(revalidatingRequest(request));
-    } else {
-      throw err;
+    /*
+      The radio-wake rejection. Owner, 2026-12-01: "sometimes when i enter frenzsave on pwa it shows frenz is offline,
+      even when i just visited". Coming back to the app, the phone's radio takes a second or two to wake, and every
+      request in that window fails AT ONCE. One retry 0.4 s later usually landed inside the same window, so the member
+      got the offline page a moment after using the app. Now: keep retrying with backoff (0.4, 1, 2, 3 s — about 6.5 s
+      in all) while the browser says online, and only then give up.
+    */
+    if (request.mode !== "navigate" || self.navigator?.onLine === false) throw err;
+    let lastErr = err;
+    res = null;
+    for (const wait of SWX.NAV_REJECT_BACKOFF_MS) {
+      await new Promise((r) => setTimeout(r, wait));
+      if (self.navigator?.onLine === false) break;
+      try {
+        res = await fetch(revalidatingRequest(request));
+        break;
+      } catch (e) {
+        lastErr = e;
+      }
     }
+    if (!res) throw lastErr;
   }
   if (request.mode === "navigate" && isFlightPayload(res)) {
     try {

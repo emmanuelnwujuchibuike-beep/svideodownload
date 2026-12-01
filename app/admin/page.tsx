@@ -156,6 +156,7 @@ import { AffiliateManager } from "@/features/admin/affiliate-manager";
 import { AnalyticsPanel } from "@/features/admin/analytics-panel";
 import { BroadcastComposer } from "@/features/admin/broadcast-composer";
 import { LimitsEditor } from "@/features/admin/limits-editor";
+import { AudienceLimitsLazy } from "@/features/admin/audience-limits-lazy";
 import { MultiLinkEditor } from "@/features/admin/multi-link-editor";
 import { MultiLinkMonitor } from "@/features/admin/multi-link-monitor";
 import { RewardNetworkEditor } from "@/features/admin/reward-network-editor";
@@ -487,29 +488,6 @@ export default async function AdminPage() {
                 { id: "plans", label: "Plans & pricing", content: <PricingEditor pricing={pricing} /> },
                 /* The Pro free trial (Phase 2, UI only): its own tab, its own chunk — the configured Pro price drives its preview */
                 { id: "pro-trial", label: "Pro free trial", content: <ProTrialSettingsLazy plan={trialPreviewPlan(pricing.pro)} /> },
-                {
-                  id: "limits",
-                  label: "Limits",
-                  content: (
-                    <LimitsEditor
-                      limits={{
-                        free: {
-                          dailyDownloads: planLimits.free.dailyDownloads,
-                          apiDailyLimit: planLimits.free.apiDailyLimit,
-                        },
-                        pro: {
-                          dailyDownloads: planLimits.pro.dailyDownloads,
-                          apiDailyLimit: planLimits.pro.apiDailyLimit,
-                        },
-                        business: {
-                          dailyDownloads: planLimits.business.dailyDownloads,
-                          apiDailyLimit: planLimits.business.apiDailyLimit,
-                        },
-                      }}
-                    />
-                  ),
-                },
-                { id: "multi-link", label: "Multi-Link", content: <MultiLinkEditor settings={multiLink} /> },
                 { id: "promos", label: "Promo codes", content: <PromoEditor initial={promo} /> },
                 /* Payment provider setup — the Paystack test/live keys. Last
                    because it is set once and then never touched, unlike the
@@ -677,6 +655,25 @@ export default async function AdminPage() {
             <Suspense fallback={<PanelSkeleton />}>
               <ContentSection />
             </Suspense>
+          </AdminPanel>
+
+          {/* owner 2026-12-01: each limit its own tab — anonymous / signed-in / by country first, then the plan limits */}
+          <AdminPanel id="download-limits">
+            <AudienceLimitsLazy kind="downloads" />
+            <LimitsEditor
+              limits={{
+                free: { dailyDownloads: planLimits.free.dailyDownloads, apiDailyLimit: planLimits.free.apiDailyLimit },
+                pro: { dailyDownloads: planLimits.pro.dailyDownloads, apiDailyLimit: planLimits.pro.apiDailyLimit },
+                business: { dailyDownloads: planLimits.business.dailyDownloads, apiDailyLimit: planLimits.business.apiDailyLimit },
+              }}
+            />
+          </AdminPanel>
+
+          <AdminPanel id="batch-limits">
+            <AudienceLimitsLazy kind="batches" />
+            <div className="mt-6">
+              <MultiLinkEditor settings={multiLink} />
+            </div>
           </AdminPanel>
 
           <AdminPanel id="platform-status">

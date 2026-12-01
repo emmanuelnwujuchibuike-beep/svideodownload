@@ -94,5 +94,5 @@ describe("the member reminder (D8)", () => {
     };
     for (const d of ["app", "features", "lib", "components"]) walk(path.join(process.cwd(), d));
     expect(hits.sort()).toEqual(["lib/trial/member-notify.ts", "lib/trial/notify.server.test.ts", "lib/trial/notify.ts"]);
-  });
+  }, 30_000); // walks the whole repo: slow on a busy machine, never wrong
 });

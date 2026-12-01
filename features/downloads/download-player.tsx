@@ -1355,7 +1355,7 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
                 <p className="text-lg font-semibold">Daily limit reached</p>
                 <p className="mt-1 text-sm text-white/70">Upgrade to Pro to continue.</p>
                 {/* the full-screen offer, straight to checkout (2026-11-27) */}
-                <button type="button" onClick={requestUpgradeSheet} className="mx-auto mt-4 inline-flex min-h-11 items-center rounded-full bg-white px-5 text-[14px] font-bold text-neutral-950">
+                <button type="button" onClick={() => requestUpgradeSheet()} className="mx-auto mt-4 inline-flex min-h-11 items-center rounded-full bg-white px-5 text-[14px] font-bold text-neutral-950">
                   Upgrade to Pro
                 </button>
               </>

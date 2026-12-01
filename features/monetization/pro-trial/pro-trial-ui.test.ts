@@ -51,10 +51,32 @@ describe("🔴 the card-check sheet shows the offer's own values before any paym
   });
 });
 
+describe("no emoji in any trial file (owner 2026-12-01: icons only)", () => {
+  it("the trial button, sheet, cancel, status and notice sources carry no emoji", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const dir = path.join(process.cwd(), "features/monetization/pro-trial");
+    for (const f of fs.readdirSync(dir).filter((n: string) => /\.tsx?$/.test(n) && !n.includes(".test."))) {
+      expect(fs.readFileSync(path.join(dir, f), "utf8"), f).not.toMatch(/\p{Extended_Pictographic}/u);
+    }
+  });
+  it("the Everything Pro gives you card offers the trial beside Upgrade to Pro (owner 2026-12-01)", async () => {
+    const fs = await import("node:fs");
+    const src = fs.readFileSync("features/monetization/tired-of-ads.tsx", "utf8");
+    expect(src).toContain('import("@/features/monetization/pro-trial/trial-offer")');
+    expect(src).toContain("{offer && Row ? <Row offer={offer}>{upgrade}</Row> : upgrade}");
+    // a button may not sit inside a link: the card is a div, only Upgrade to Pro is the link
+    expect(src).not.toMatch(/return \(\s*<Link/);
+  });
+});
+
 describe("the small Start free trial button (owner 2026-11-30: beside Go Pro on every Pro and daily-limit card)", () => {
-  it("says Start free trial with the gift present, and tells a screen reader the terms", () => {
+  it("says Start free trial with a gift ICON (never an emoji), and tells a screen reader the terms", () => {
     const raw = renderToStaticMarkup(createElement(ProTrialButton, { offer }));
-    expect(text(raw)).toContain("🎁 Start free trial");
+    expect(text(raw)).toContain("Start free trial");
+    expect(raw).toContain("lucide-gift");
+    // owner 2026-12-01, the project's first rule: no emoji anywhere in the trial UI
+    expect(raw).not.toMatch(/\p{Extended_Pictographic}/u);
     expect(raw).toContain("aria-label=\"Start 5-day free trial. Verify your card to claim it. Then ₦1,234/month after 5 days. Cancel anytime before.\"");
     expect(raw).toMatch(/shrink-0/);
   });
@@ -70,9 +92,18 @@ describe("the small Start free trial button (owner 2026-11-30: beside Go Pro on 
     // Phase 3: the row's layout lives in the trial chunk, not on every page the upgrade button is on
     expect(s).not.toMatch(/min-w-0|flex gap-2|cloneElement/);
   });
-  it("the row moves the caller's outer margin to itself and gives the main button the rest of the width", () => {
-    const raw = renderToStaticMarkup(ProTrialRow({ offer, children: createElement("button", { className: "mt-2 flex w-full rounded-full" }, "Upgrade to Pro") }));
-    expect(raw).toMatch(/^<div class="flex gap-2 mt-2"><button class="flex w-full rounded-full min-w-0 flex-1">Upgrade to Pro<\/button><button[^>]*>.*Start free trial<\/button><\/div>$/);
+  it("🔴 owner 12-01: the two buttons are IDENTICAL — the trial copies the Pro button's look, they share the row equally", () => {
+    const pro = "mt-2 flex w-full h-14 rounded-full bg-foreground text-background text-[17px] font-bold shadow-lg px-6";
+    const raw = renderToStaticMarkup(ProTrialRow({ offer, children: createElement("button", { className: pro }, "Upgrade to Pro") }));
+    const m = raw.match(/^<div class="flex gap-2 mt-2"><button class="([^"]+)">Upgrade to Pro<\/button><button[^>]*class="([^"]+)"[^>]*>.*Start free trial.*<\/button><\/div>$/);
+    expect(m).not.toBeNull();
+    const [, mainCls, trialCls] = m!;
+    const look = (c: string) => c.split(" ").filter((x) => !/^(inline-flex|items-center|justify-center|gap-2)$/.test(x)).sort().join(" ");
+    // same colour, height, radius, text size, weight, shadow and width share: nothing makes one more noticeable
+    expect(look(trialCls!)).toBe(look(mainCls!));
+    for (const k of ["h-14", "rounded-full", "bg-foreground", "text-[17px]", "font-bold", "shadow-lg", "flex-1", "basis-0"]) expect(trialCls).toContain(k);
+    expect(mainCls).not.toContain("w-full");
+    expect(raw).toContain("lucide-gift");
   });
 });
 

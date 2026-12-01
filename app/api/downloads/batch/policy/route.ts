@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { resolveBatchIdentity, withBatchIdentity } from "@/lib/downloads/batch-identity";
 import { getBatchPolicy } from "@/lib/downloads/multi-link";
+import { limitRegion } from "@/lib/geo/limit-region";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -43,7 +44,7 @@ export async function GET(request: Request) {
   });
 
   try {
-    const policy = await getBatchPolicy({ userId, ip: identity.ip, anonId: identity.anonId });
+    const policy = await getBatchPolicy({ userId, ip: identity.ip, anonId: identity.anonId, country: limitRegion(request.headers).country });
     return withBatchIdentity(NextResponse.json({ ...policy, anonId: identity.mirrorId }, {
       // Never cached: it carries a per-identity allowance count that changes
       // as batches are spent, and a shared cache would hand one visitor

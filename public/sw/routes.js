@@ -17,8 +17,11 @@ SWX.OFFLINE_HTML =
   "justify-content:center;text-align:center}" +
   "div{padding:2rem}h1{font-size:1.25rem;margin:.5rem 0}" +
   "p{color:#9ca3af;font-size:.9rem}" +
+  "button{margin-top:1.25rem;padding:.7rem 1.6rem;border:0;border-radius:999px;background:#fff;color:#050816;" +
+  "font:600 .95rem system-ui,-apple-system,sans-serif}" +
   "</style></head><body><div><h1>You’re offline</h1>" +
-  "<p>Check your connection — Frenz will be right back.</p></div>" +
+  "<p>Check your connection — Frenz will be right back.</p>" +
+  '<button type="button" onclick="location.reload()">Try again</button></div>' +
   // Auto-recover, two ways. (1) The `online` event — real for a genuine
   // disconnect. (2) A real bug found 2026-07-15: this page isn't only shown
   // for an actual dropped connection — `networkFirst`'s own 10s hard
@@ -31,8 +34,13 @@ SWX.OFFLINE_HTML =
   // retry re-enters the SW fetch handler for a fresh attempt regardless of
   // which case this was; a real outage just keeps failing fast and re-
   // showing this page until connectivity actually returns.
-  '<script>addEventListener("online",()=>location.reload());' +
-  "setInterval(()=>location.reload(),5000)</script>" +
+  // (3) Owner 2026-12-01: "I have to … go out of the app then come back". The timer is frozen while the app is in the
+  // background, so returning to the app did nothing until it next fired. Coming back to the app (visibilitychange, or
+  // pageshow from the back-forward cache) now retries at once. Never `focus`: it can fire on load = a reload loop.
+  '<script>var r=function(){location.reload()};addEventListener("online",r);' +
+  'document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")r()});' +
+  'addEventListener("pageshow",function(e){if(e.persisted)r()});' +
+  "setInterval(r,5000)</script>" +
   "</body></html>";
 
 function offlineFallback() {

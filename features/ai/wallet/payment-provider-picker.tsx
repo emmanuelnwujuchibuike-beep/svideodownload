@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import type { TopupProviderId } from "@/lib/ai/credits/wallet-config";
+import { rememberDeviceZone } from "@/lib/geo/remember-device-zone";
 import { haptic } from "@/lib/motion/haptics";
 import type { ProTrialOffer } from "@/lib/trial/pro-trial";
 import { cn } from "@/lib/utils";
@@ -88,6 +89,7 @@ export function usePaymentOptions(open: boolean): PaymentOptionsView | null {
   useEffect(() => {
     if (!open || options) return;
     let live = true;
+    rememberDeviceZone();
     fetch("/api/payments/options", { cache: "no-store" })
       .then((r) => (r.ok ? (r.json() as Promise<PaymentOptionsView>) : null))
       .then((o) => {

@@ -45,7 +45,8 @@ describe("the countdown", () => {
 describe("wired", () => {
   it("a FREE member at the daily limit gets the full-screen sheet; a paid plan the plain message", () => {
     const m = src("features/downloads/manager.ts");
-    expect(m).toContain("if (isFree) requestUpgradeSheet();");
+    // owner 12-01: the sheet is told which limit (day or week) was reached
+    expect(m).toContain("if (isFree) requestUpgradeSheet(/^Weekly/.test(reason) ? \"week\" : \"day\");");
     expect(src("features/app-shell/deferred-shell.tsx")).toContain("<UpgradeProTrigger />");
   });
   it("the sheet: every Pro feature, the real prices, the countdown, and straight to checkout", () => {

@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 
+import { freeLimitsFor } from "@/lib/downloads/audience-limits-server";
 import { getPlanLimits, getUserPlan } from "@/lib/monetization/plan";
+import { limitRegion } from "@/lib/geo/limit-region";
 import type { BillingPlan } from "@/lib/monetization/types";
 import { guestPass } from "@/lib/downloads/guest-pass";
-import { alreadyCounted, consumeDaily, guestStore, withinRides } from "@/lib/rate-limit";
+import { alreadyCounted, consumeDaily, countWeekly, guestStore, peekWeekly, withinRides } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { WORKER_SECRET } from "@/lib/worker";
 
@@ -35,6 +37,8 @@ export interface DownloadQuota {
   rode?: boolean;
   /** a guest past their one download of the day — the client opens the sign-in sheet (lib/downloads/guest-pass.ts) */
   signIn?: boolean;
+  /** the WEEKLY cap refused it (owner 2026-12-01) — the message says week, not day */
+  period?: "day" | "week";
 }
 
 /** One LINK is one download (owner, 2026-11-28): every file in it, every format and every retry rides on one unit. */
@@ -133,7 +137,16 @@ export async function checkDownloadQuota(
   }
 
   const plan = await getUserPlan(userId);
-  const limit = (await getPlanLimits())[plan].dailyDownloads;
+  /*
+    Owner 2026-12-01: free limits by AUDIENCE and COUNTRY (admin → Download limits). A signed-in free member's daily cap
+    and an anonymous visitor's units a day come from the audience rule (lib/downloads/audience-limits.ts), region first.
+    Pro / Business keep their plan limits. Unchanged until the admin saves (the defaults are today's numbers).
+  */
+  const country = limitRegion(request.headers).country;
+  const free = plan === "free" ? await freeLimitsFor({ signedIn: !!userId, country }) : null;
+  const planLimit = (await getPlanLimits())[plan].dailyDownloads;
+  // anonymous: the per-IP counter stays a shared-network ceiling (never below the visitor's own allowance)
+  const limit = free ? (userId ? free.downloads : Math.max(free.downloads, planLimit)) : planLimit;
   const key = userId ? `dl:u:${userId}` : `dl:ip:${clientIp}`;
 
   /*
@@ -161,7 +174,7 @@ export async function checkDownloadQuota(
   */
   if (!userId) {
     const unit = batchId ? `b:${batchId}` : linkKey ? `l:${linkKey}` : downloadId ? `t:${downloadId}` : `s:${bound || "none"}`;
-    const verdict = await guestPass(guestStore, { ip: clientIp, device: device ?? null, fingerprint: fingerprint ?? null, unit, link: linkKey, file: bound || downloadId || unit });
+    const verdict = await guestPass(guestStore, { ip: clientIp, device: device ?? null, fingerprint: fingerprint ?? null, unit, link: linkKey, file: bound || downloadId || unit, allowance: free?.downloads });
     if (verdict === "sign-in") return { allowed: false, used: 0, limit, plan, signIn: true };
   }
 
@@ -180,6 +193,14 @@ export async function checkDownloadQuota(
     if (sameFileOk) return { allowed: true, used: 0, limit, plan, rode: true };
   }
 
+  /*
+    The WEEKLY cap (owner 2026-12-01: free users, per audience and per country — admin → Download limits). Checked
+    BEFORE the day is charged, so a refusal never spends a daily unit; counted only once the day has accepted it. A
+    retry or another file of a link already paid rode through above and is never counted again.
+  */
+  const weekly = free?.weeklyDownloads ?? null;
+  if (weekly !== null && (await peekWeekly(key)) >= weekly) return { allowed: false, used: weekly, limit: weekly, plan, period: "week" };
   const r = await consumeDaily(key, limit, receipt);
-  return { allowed: r.allowed, used: r.used, limit: r.limit, plan };
+  if (r.allowed && weekly !== null) await countWeekly(key);
+  return { allowed: r.allowed, used: r.used, limit: r.limit, plan, period: "day" };
 }

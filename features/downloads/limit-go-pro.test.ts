@@ -53,7 +53,8 @@ describe("the daily-limit download card", () => {
 
   it("🔴 never together with the Earn credits modal: the limit closes it / stops it opening", () => {
     const manager = readFileSync("features/downloads/manager.ts", "utf8");
-    const limitBranch = manager.slice(manager.indexOf("} else if (/^Daily (download )?limit reached/.test(reason)) {"));
+    // owner 12-01: the same branch takes the weekly limit too
+    const limitBranch = manager.slice(manager.indexOf("} else if (/^(Daily|Weekly) (download )?limit reached/.test(reason)) {"));
     expect(limitBranch.slice(0, 600)).toContain("window.dispatchEvent(new Event(DOWNLOAD_LIMIT_EVENT));");
     const trigger = readFileSync("features/rewards/referral-banner-trigger.tsx", "utf8");
     expect(trigger).toContain("window.addEventListener(DOWNLOAD_LIMIT_EVENT, onLimit);");

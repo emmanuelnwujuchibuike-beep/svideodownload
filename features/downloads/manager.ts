@@ -15,6 +15,7 @@ import { isIosDevice, saveBlob, saveFilesToDevice, saveToDevice } from "@/lib/cl
 import { DOWNLOAD_COMPLETED_EVENT, DOWNLOAD_LIMIT_EVENT, DOWNLOAD_PREPARING_EVENT, type DownloadPreparingDetail } from "@/lib/downloads/completion-event";
 import { DOWNLOAD_502_MESSAGE, DOWNLOAD_FAILED_MESSAGE, downloadFailureMessage, failureCopyFor } from "@/lib/downloads/failure-copy";
 import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
+import { rememberDeviceZone } from "@/lib/geo/remember-device-zone";
 import { clampTitle } from "@/lib/downloads/title";
 import { beginCriticalActivity } from "@/lib/pwa/activity-lock";
 import type { MediaKind, PlatformId } from "@/types";
@@ -538,6 +539,8 @@ async function rawFailureMessage(res: Response): Promise<string> {
 }
 
 async function run(id: string) {
+  // regional limits follow the device's real location, not a VPN (lib/geo/limit-region.ts)
+  rememberDeviceZone();
   const task = tasks.find((t) => t.id === id);
   if (!task) return;
   const controller = new AbortController();
@@ -804,7 +807,7 @@ async function run(id: string) {
     if (/^Sign in to keep downloading/.test(reason)) {
       // the server's guest lock (lib/downloads/guest-pass.ts): the same sign-in sheet as the browser's own check
       requestGuestSignIn();
-    } else if (/^Daily (download )?limit reached/.test(reason)) {
+    } else if (/^(Daily|Weekly) (download )?limit reached/.test(reason)) {
       const isFree = /Upgrade to Pro to continue|Sign up or upgrade/.test(reason);
       // the limit card is the one thing on screen: the Earn credits modal closes / never opens (referral-banner-trigger)
       window.dispatchEvent(new Event(DOWNLOAD_LIMIT_EVENT));
@@ -813,7 +816,7 @@ async function run(id: string) {
         professional premium luxurious high end upgrade to Pro with all Pro features and an Upgrade to Pro button that
         opens direct checkout, not the pricing page"). A paid plan's (far higher) cap gets the honest message, no offer.
       */
-      if (isFree) requestUpgradeSheet();
+      if (isFree) requestUpgradeSheet(/^Weekly/.test(reason) ? "week" : "day");
       else toast(reason, "error", { duration: 8000 });
     } else {
       /*

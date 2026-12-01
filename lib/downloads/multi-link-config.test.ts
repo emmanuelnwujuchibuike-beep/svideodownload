@@ -113,7 +113,9 @@ describe("the backend is the final authority (§18, §19, §36)", () => {
   });
 
   it("re-derives the source ceiling from that plan", () => {
-    expect(policy).toMatch(/sourceLimit:\s*sourceLimitFor\(plan, settings\)/);
+    // owner 12-01: a free visitor's ceiling is the audience / country rule, still resolved on the server
+    expect(policy).toMatch(/sourceLimit:\s*free \? free\.sources : sourceLimitFor\(plan, settings\)/);
+    expect(policy).toMatch(/const free = plan === "free" \? await freeBatchLimits\(!!input\.userId, input\.country \?\? "", settings\) : null;/);
     expect(policy).toMatch(/input\.sourceCount > policy\.sourceLimit/);
   });
 

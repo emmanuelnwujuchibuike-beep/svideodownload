@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { paymentCountry } from "@/lib/payments/router";
+import { limitRegion } from "@/lib/geo/limit-region";
 import { SITE_URL } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 import { startTrialCheckout } from "@/lib/trial/engine";
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Please sign in first.", login: true }, { status: 401 });
-  const out = await startTrialCheckout({ id: user.id, email: user.email ?? null }, paymentCountry(request.headers), SITE_URL || new URL(request.url).origin);
+  const out = await startTrialCheckout({ id: user.id, email: user.email ?? null }, limitRegion(request.headers).country, SITE_URL || new URL(request.url).origin);
   if (out.ok) return NextResponse.json({ url: out.url });
   return NextResponse.json({ error: COPY[out.reason] ?? COPY.unavailable, reason: out.reason }, { status: out.status });
 }

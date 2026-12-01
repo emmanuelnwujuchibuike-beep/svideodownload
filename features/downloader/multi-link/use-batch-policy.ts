@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { DEFAULT_MULTI_LINK, MAX_BATCH_ITEMS, type BatchPolicy } from "@/lib/downloads/multi-link-config";
+import { rememberDeviceZone } from "@/lib/geo/remember-device-zone";
 
 /**
  * The caller's real, server-resolved batch policy (§19: never trust a
@@ -80,6 +81,7 @@ export function useBatchPolicy(enabled: boolean) {
     inFlight.current = true;
     try {
       const mirror = readAnonMirror();
+      rememberDeviceZone();
       const res = await fetch(
         `/api/downloads/batch/policy${mirror ? `?a=${encodeURIComponent(mirror)}` : ""}`,
         { cache: "no-store" },

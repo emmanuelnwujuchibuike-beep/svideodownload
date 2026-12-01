@@ -37,3 +37,12 @@ describe("activity — NOTABLE set", () => {
     expect(NOTABLE.has("experiment_exposure")).toBe(false);
   });
 });
+
+describe("a download-limit hit is titled by the person and the limit (owner 12-01) — never an upgrade prompt", async () => {
+  const { limitHitTitle } = await import("./activity-format");
+  it("member name, else email, else guest", () => {
+    expect(limitHitTitle({ member: "Emma (@emma)", period: "day" })).toBe("Emma (@emma) hit daily limit");
+    expect(limitHitTitle({ email: "e@x.com", period: "week" })).toBe("e@x.com hit weekly limit");
+    expect(limitHitTitle({ audience: "guest", period: "sign_in" })).toBe("A guest hit daily limit");
+  });
+});

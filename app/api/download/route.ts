@@ -3,7 +3,8 @@ import { after, NextResponse } from "next/server";
 import { checkDownloadQuota, isInternalWorkerCall } from "@/lib/api/download-quota";
 import { deviceParam } from "@/lib/downloads/guest-pass";
 import { recordLimitHit } from "@/lib/downloads/limit-alerts";
-import { limitRegion } from "@/lib/geo/limit-region";
+import { deviceTimeZone, limitRegion } from "@/lib/geo/limit-region";
+import { visitorLocation } from "@/lib/geo/visitor-location";
 import { browserCorsHeaders, isBrowserDirectCall, readTextJson, trustedClientIp, userIdFromAccessToken } from "@/lib/downloads/browser-direct";
 import { capForDownload, capFromHeader, capToHeader, MAX_BYTES_HEADER, maxDownloadBytes, maxDownloadBytesFor } from "@/lib/downloads/size-cap";
 import { directDownloadsEnabled, directWorkerBase, mintDirectTicket } from "@/lib/downloads/direct-ticket";
@@ -74,15 +75,26 @@ async function enforceDailyCap(
     Owner 2026-12-01: every refusal is shown in Admin → Live activity, and pushed to the admins once per person per limit
     per day — who, which limit, the link, the country. After the response: never slows or changes the refusal itself.
   */
+  const region = limitRegion(request.headers);
+  const place = visitorLocation(request.headers);
   const hit = {
     userId: quota.userId ?? null,
     plan: quota.plan,
     period: quota.signIn ? ("sign_in" as const) : (quota.period ?? "day"),
     limit: quota.signIn ? null : quota.limit,
     link: data?.url ?? null,
-    country: limitRegion(request.headers).country,
+    country: region.country,
     shared: !!quota.shared,
     device: device ?? null,
+    // owner 2026-12-01: the full who / where / device picture in Live activity
+    fingerprint: fingerprint ?? null,
+    ipCountry: region.ipCountry || null,
+    region: place.region,
+    city: place.city,
+    vpnSuspected: region.vpnSuspected,
+    timeZone: deviceTimeZone(request.headers),
+    ip: clientIp || null,
+    userAgent: request.headers.get("user-agent"),
   };
   after(() => recordLimitHit(hit));
   /*

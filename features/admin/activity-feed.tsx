@@ -92,6 +92,8 @@ const KIND: Record<string, KindMeta> = {
   affiliate_click: { label: "Affiliate", dot: "bg-fuchsia-500", chip: "bg-fuchsia-500/12 text-fuchsia-600 dark:text-fuchsia-300" },
   subscribe: { label: "Subscribe", dot: "bg-green-500", chip: "bg-green-500/12 text-green-600 dark:text-green-300" },
   subscribe_cancel: { label: "Cancel", dot: "bg-red-500", chip: "bg-red-500/12 text-red-600 dark:text-red-300" },
+  // owner 2026-12-01: a limit hit is its own row — never read as an upgrade prompt (the chip says which limit)
+  download_limit_hit: { label: "Daily limit", dot: "bg-rose-500", chip: "bg-rose-500/12 text-rose-600 dark:text-rose-300" },
   upgrade_prompt_view: { label: "Upgrade view", dot: "bg-violet-500", chip: "bg-violet-500/12 text-violet-600 dark:text-violet-300" },
   pwa_installed: { label: "Install", dot: "bg-cyan-500", chip: "bg-cyan-500/12 text-cyan-600 dark:text-cyan-300" },
   api_key_created: { label: "API key", dot: "bg-slate-400", chip: "bg-slate-400/15 text-slate-600 dark:text-slate-300" },
@@ -398,6 +400,8 @@ export function ActivityFeed({
         <ul className="-mx-1 divide-y divide-border/50">
           {visible.map((item) => {
             const meta = metaFor(item.kind);
+            // owner 2026-12-01: a limit hit reads "<name> hit daily / weekly limit" — its own title, never an upgrade row
+            const limitHit = item.kind === "download_limit_hit";
             return (
               <li key={item.id}>
                 {/*
@@ -415,10 +419,16 @@ export function ActivityFeed({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                     <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide", meta.chip)}>
-                      {meta.label}
+                      {limitHit && item.meta?.period === "week" ? "Weekly limit" : meta.label}
                     </span>
-                    <span className="font-medium">{item.actor ? item.actor.displayName : "Anonymous"}</span>
-                    {item.actor ? <span className="text-xs text-muted-foreground">@{item.actor.handle}</span> : null}
+                    {limitHit ? (
+                      <span className="font-medium">{item.label}</span>
+                    ) : (
+                      <>
+                        <span className="font-medium">{item.actor ? item.actor.displayName : "Anonymous"}</span>
+                        {item.actor ? <span className="text-xs text-muted-foreground">@{item.actor.handle}</span> : null}
+                      </>
+                    )}
                   </div>
                   {item.detail ? <p className="mt-0.5 break-words text-[13px] leading-snug text-muted-foreground">{item.detail}</p> : null}
                 </div>

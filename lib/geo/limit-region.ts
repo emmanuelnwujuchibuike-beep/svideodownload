@@ -52,3 +52,9 @@ export function limitRegion(headers: Headers): LimitRegion {
     vpnSuspected: !!deviceCountry && !!ipCountry && deviceCountry !== ipCountry,
   };
 }
+
+/** The device's own time zone (the `frenz_tz` cookie), for showing an admin the person's local time. */
+export function deviceTimeZone(headers: Headers): string | null {
+  const z = cookieValue(headers.get("cookie"), DEVICE_TZ_COOKIE);
+  return z && /^[A-Za-z_+\-/0-9]{1,64}$/.test(z) ? z : null;
+}

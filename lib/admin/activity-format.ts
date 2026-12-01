@@ -87,6 +87,26 @@ export function eventLabel(type: string): string {
   return EVENT_LABELS[type] ?? type;
 }
 
+/** "daily limit" / "weekly limit" — a guest's one download a day is their daily limit. */
+export function limitHitPeriod(period: unknown): "daily limit" | "weekly limit" {
+  return period === "week" ? "weekly limit" : "daily limit";
+}
+
+/**
+ * The title of a download-limit hit — in Live activity, the admin push and the admin email (owner 2026-12-01: "the label
+ * should not be upgrade prompt — the upgrade card on the result already says that — a title like <username> hit daily
+ * limit / weekly limit, with the user's name or email"). Pure.
+ */
+export function limitHitTitle(meta: Record<string, unknown> | null, fallbackName?: string | null): string {
+  const m = meta ?? {};
+  const name =
+    (typeof m.member === "string" && m.member) ||
+    (typeof m.email === "string" && m.email) ||
+    fallbackName ||
+    (m.audience === "guest" ? "A guest" : "A member");
+  return `${name} hit ${limitHitPeriod(m.period)}`;
+}
+
 /** A short human detail for an event, from its metadata. Pure. */
 export function eventDetail(type: string, metadata: Record<string, unknown> | null): string | null {
   const m = metadata ?? {};
@@ -155,8 +175,11 @@ export function eventDetail(type: string, metadata: Record<string, unknown> | nu
         period,
         m.audience ? String(m.audience) : null,
         m.limit !== undefined && m.limit !== null ? `${m.limit} allowed` : null,
+        typeof m.attempt_today === "number" && m.attempt_today > 1 ? `retry ${m.attempt_today - 1} today` : null,
         m.shared ? "shared with another account on this phone" : null,
-        m.country ? String(m.country) : null,
+        [m.city, m.country].filter(Boolean).map(String).join(", ") || null,
+        m.vpn_suspected ? "VPN suspected" : null,
+        m.device ? String(m.device).slice(0, 60) : null,
         m.link ? String(m.link).slice(0, 80) : null,
       ].filter(Boolean);
       return parts.join(" · ");

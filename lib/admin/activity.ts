@@ -6,7 +6,7 @@ import { paginatedSelect } from "@/lib/supabase/paginate";
 import { DOWNLOAD_KIND } from "./activity-categories";
 import { collapseDownloadPairs } from "./activity-dedupe";
 import { resolveDownloadStatus } from "./packed-format";
-import { eventDetail, eventLabel, NOTABLE } from "./activity-format";
+import { eventDetail, eventLabel, limitHitTitle, NOTABLE } from "./activity-format";
 
 /**
  * The admin live-activity reader — the thing behind "notify me on every event".
@@ -290,7 +290,7 @@ export async function fetchRecentActivity(
       .map((e) => ({
         id: `e:${e.id}`,
         kind: e.type,
-        label: eventLabel(e.type),
+        label: e.type === "download_limit_hit" ? limitHitTitle(e.metadata) : eventLabel(e.type),
         detail: eventDetail(e.type, e.metadata),
         actor: null,
         userId: e.user_id,

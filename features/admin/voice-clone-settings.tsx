@@ -110,8 +110,8 @@ export function VoiceCloneSettingsPanel({ settings, stats }: { settings: Landing
 
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-        <h2 className="mb-1 font-semibold">Voice Cloning</h2>
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h2 className="mb-1 font-semibold text-[15px]">Voice Cloning</h2>
         <p className="mb-5 text-sm text-muted-foreground">
           A standalone tool: a member&apos;s own recordings become a voice they can type with in Text to Audio and Lip Sync Pro. Made by the direct ElevenLabs API — no prediction, no webhook, no worker. Every voice occupies a
           voice slot on the provider account until somebody deletes it.
@@ -245,8 +245,8 @@ export function VoiceCloneSettingsPanel({ settings, stats }: { settings: Landing
       </section>
 
       {/* ── the figures ──────────────────────────────────────────────────── */}
-      <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-        <h2 className="mb-1 font-semibold">Voice Cloning · last {stats?.windowDays ?? 30} days</h2>
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h2 className="mb-1 font-semibold text-[15px]">Voice Cloning · last {stats?.windowDays ?? 30} days</h2>
         <p className="mb-4 text-xs text-muted-foreground">Live voices are counted across ALL time, because a slot made three months ago is still a slot.</p>
         {!stats ? (
           <p className="text-sm text-muted-foreground">No figures yet.</p>

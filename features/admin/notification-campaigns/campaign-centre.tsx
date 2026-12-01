@@ -202,9 +202,9 @@ export function CampaignCentre() {
   const current = (list ?? []).find((c) => c.key === selected) ?? null;
 
   return (
-    <section className="mt-6 rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        <BellRing className="h-5 w-5 text-primary" /> Campaign Control Centre
+    <section className="mt-6 rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 flex items-center gap-2 font-semibold text-[15px]">
+        <BellRing className="h-4 w-4 text-primary" /> Campaign Control Centre
       </h2>
       <p className="mb-4 text-xs text-muted-foreground">Engagement campaigns by push and email. A new campaign is always a draft; nothing sends until you activate it.</p>
 

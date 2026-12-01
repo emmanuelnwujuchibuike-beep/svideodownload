@@ -59,8 +59,8 @@ export function CharacterReplaceJobsTable({ jobs, symbol }: { jobs: CharacterRep
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.id, jobs.filter((j) => matches(j, f.id)).length])) as Record<Filter, number>, [jobs]);
   const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-      <h2 className="mb-1 font-semibold">Character Replace jobs</h2>
+    <section className="rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 font-semibold text-[15px]">Character Replace jobs</h2>
       <p className="mb-4 text-sm text-muted-foreground">
         The last {jobs.length} jobs. A charge shows as refunded when its ledger row came back — the ledger, not the status, is the truth. &ldquo;Waiting&rdquo; is a
         paid video in the member&apos;s own line (the multi-video queue). Recovery actions ask for a reason and are written to the job&apos;s audit log.

@@ -102,9 +102,9 @@ export function VerificationQueue({
   };
 
   return (
-    <section className="mt-6 rounded-3xl border border-border bg-card p-5 shadow-card sm:p-6">
-      <h2 className="mb-1 flex flex-wrap items-center gap-2 font-semibold">
-        <BadgeCheck className="h-5 w-5 text-primary" /> Verification
+    <section className="mt-6 rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 flex flex-wrap items-center gap-2 font-semibold text-[15px]">
+        <BadgeCheck className="h-4 w-4 text-primary" /> Verification
         {counts.pending > 0 ? (
           <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-500">
             {counts.pending} waiting

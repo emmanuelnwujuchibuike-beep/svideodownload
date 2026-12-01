@@ -143,8 +143,8 @@ export function TextToAudioSettingsPanel({ settings, stats, voices, languages }:
 
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-        <h2 className="mb-1 font-semibold">Text to Audio</h2>
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h2 className="mb-1 font-semibold text-[15px]">Text to Audio</h2>
         <p className="mb-5 text-sm text-muted-foreground">
           A standalone tool: text in, audio out, saved to the member&apos;s Audio Library and reusable in Lip Sync Pro at no second charge. It never touches a video pipeline. Provider: ElevenLabs, direct API — fixed, not switchable.
         </p>
@@ -333,8 +333,8 @@ export function TextToAudioSettingsPanel({ settings, stats, voices, languages }:
 
       {/* ── the numbers ──────────────────────────────────────────────────── */}
       {stats ? (
-        <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-          <h2 className="mb-1 font-semibold">Text to Audio · last {stats.windowDays} days</h2>
+        <section className="rounded-2xl border border-border bg-card p-4">
+          <h2 className="mb-1 font-semibold text-[15px]">Text to Audio · last {stats.windowDays} days</h2>
           <p className="mb-4 text-sm text-muted-foreground">Generations, characters, what the free allowance covered, and what it cost against what it earned. Margin is shown only when the AI currency is USD (the cost estimate is in US cents).</p>
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat label="Generations" value={String(stats.jobs)} />

@@ -138,7 +138,7 @@ export function ReauthPrompt({ onDone }: { onDone: (ok: boolean) => void }) {
               <ShieldAlert className="h-5 w-5" aria-hidden />
             </span>
             <div className="min-w-0">
-              <h2 className="text-base font-bold">
+              <h2 className="font-semibold text-[15px]">
                 {mode === "code"
                   ? "Set a new password"
                   : "Confirm your password"}

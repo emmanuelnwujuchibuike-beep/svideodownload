@@ -62,10 +62,10 @@ export function LandingEditor({ settings }: { settings: LandingSettings }) {
 
 
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 sm:px-6 shadow-card">
+    <section className="rounded-2xl border border-border bg-card p-4">
       <ServiceNoticeSwitch initial={settings.serviceNoticeEnabled} />
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        <Home className="h-5 w-5 text-primary" /> Landing page images
+      <h2 className="mb-1 flex items-center gap-2 font-semibold text-[15px]">
+        <Home className="h-4 w-4 text-primary" /> Landing page images
       </h2>
       <p className="mb-6 text-sm text-muted-foreground">
         The two image slots the landing redesign added. Everything else on{" "}

@@ -11,7 +11,8 @@
  * "/\" (both mean another host to a browser), carries no control characters or
  * backslashes, and is a sensible length. Anything else falls back.
  */
-export function safeNext(raw: string | null | undefined, fallback = "/home"): string {
+// owner 2026-12-01: a member lands on their own PROFILE (/me), not the feed, when nothing else was asked for
+export function safeNext(raw: string | null | undefined, fallback = "/me"): string {
   if (typeof raw !== "string") return fallback;
   const v = raw.trim();
   if (!v || v.length > 512) return fallback;

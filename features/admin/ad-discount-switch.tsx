@@ -103,7 +103,7 @@ export function AdDiscountSwitch() {
 
   const expired = !!ends && Date.parse(ends) <= Date.now();
   return (
-    <section className="rounded-3xl border border-border/70 bg-card p-5">
+    <section className="rounded-2xl border border-border bg-card p-4">
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#ffd84d] text-[#1c1300]">
           <Percent className="h-5 w-5" strokeWidth={2.6} />

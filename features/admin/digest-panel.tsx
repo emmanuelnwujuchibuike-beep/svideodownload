@@ -47,9 +47,9 @@ export function DigestPanel() {
   };
 
   return (
-    <section className="mt-6 rounded-3xl border border-border bg-card px-3 py-6 sm:px-6 shadow-card">
-      <h2 className="flex items-center gap-2 font-semibold">
-        <Mail className="h-5 w-5 text-primary" /> Admin digest
+    <section className="mt-6 rounded-2xl border border-border bg-card p-4">
+      <h2 className="flex items-center gap-2 font-semibold text-[15px]">
+        <Mail className="h-4 w-4 text-primary" /> Admin digest
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Downloads, visitors, page views, ad engagement, signed-in vs. anonymous activity and new signups, rolled up

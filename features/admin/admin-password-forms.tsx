@@ -22,7 +22,7 @@ function Shell({ title, subtitle, children }: { title: string; subtitle: string;
           <h1 className="mt-4 text-2xl font-bold tracking-[-0.02em] text-foreground">{title}</h1>
           <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
         </div>
-        <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-card sm:p-6">{children}</div>
+        <div className="rounded-2xl border border-border bg-card p-4">{children}</div>
       </div>
     </main>
   );

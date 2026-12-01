@@ -47,7 +47,7 @@ export function AiProvidersOverview({ overview }: { overview: AiProviderOverview
   return (
     <div className="space-y-6">
       <section>
-        <h2 className="mb-1 font-semibold">Production providers</h2>
+        <h2 className="mb-1 font-semibold text-[15px]">Production providers</h2>
         <p className="mb-3 text-xs text-muted-foreground">
           Fixed in code, not chosen here. Credentials live in the deployment&apos;s environment and are never shown — this only says whether one is present.
         </p>
@@ -66,7 +66,7 @@ export function AiProvidersOverview({ overview }: { overview: AiProviderOverview
       </section>
 
       <section>
-        <h2 className="mb-1 font-semibold">Feature pipelines</h2>
+        <h2 className="mb-1 font-semibold text-[15px]">Feature pipelines</h2>
         <p className="mb-3 text-xs text-muted-foreground">
           Every tool keeps its own pipeline. Health is from real jobs in the last {overview.windowDays} days; a tool with no jobs says so rather than claiming to be healthy.
         </p>
@@ -107,7 +107,7 @@ export function AiProvidersOverview({ overview }: { overview: AiProviderOverview
       </section>
 
       <section className="rounded-2xl border border-border/70 p-4">
-        <h2 className="mb-1 font-semibold">Retired providers</h2>
+        <h2 className="mb-1 font-semibold text-[15px]">Retired providers</h2>
         <p className="text-sm text-muted-foreground">
           Replicate and fal.ai have no production route. They are permanently paused, and nothing in the admin can change a provider, add a fallback or un-pause them — the server refuses those settings.
         </p>

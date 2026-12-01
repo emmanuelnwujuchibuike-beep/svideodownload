@@ -111,8 +111,8 @@ export function LipSyncSettingsPanel({ settings, stats, voices, languages }: { s
 
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-        <h2 className="mb-1 font-semibold">Lip Sync Pro</h2>
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h2 className="mb-1 font-semibold text-[15px]">Lip Sync Pro</h2>
         <p className="mb-5 text-sm text-muted-foreground">
           A video and ONE speech source — typed text, or the member&apos;s own audio. Text becomes ElevenLabs speech first; audio goes straight to Kling. Provider: Kling (direct lip-sync endpoint) — fixed, not switchable.
         </p>
@@ -272,8 +272,8 @@ export function LipSyncSettingsPanel({ settings, stats, voices, languages }: { s
       </section>
 
       {/* ── the numbers (§13) ──────────────────────────────────────────────── */}
-      <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-        <h2 className="mb-1 font-semibold">Lip Sync Pro · last {stats?.windowDays ?? 30} days</h2>
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h2 className="mb-1 font-semibold text-[15px]">Lip Sync Pro · last {stats?.windowDays ?? 30} days</h2>
         <p className="mb-4 text-sm text-muted-foreground">Provider costs are the operator&apos;s ESTIMATES from the figures above; an actual figure appears only when a vendor reports one. The margin is shown only when revenue and cost share a currency.</p>
         {!stats ? (
           <p className="text-sm text-muted-foreground">No numbers yet.</p>

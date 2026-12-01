@@ -548,9 +548,9 @@ export function CharacterReplacePricingPanel({ settings }: { settings: LandingSe
     "mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        <Coins className="h-5 w-5 text-primary" /> Character Replace pricing
+    <section className="rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 flex items-center gap-2 font-semibold text-[15px]">
+        <Coins className="h-4 w-4 text-primary" /> Character Replace pricing
       </h2>
       <p className="mb-2 text-sm text-muted-foreground">
         What Character Replace costs a member, in {settings.frenzAiCurrency} — Full Character (Wan 2.2), Face Only and Skin + Face, the voice and the lip sync. Every quote is calculated on the server from

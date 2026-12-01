@@ -126,7 +126,7 @@ export function AdminLoginForm({ next }: { next: string }) {
 
         <form
           onSubmit={submit}
-          className="rounded-3xl border border-border/70 bg-card p-5 shadow-card sm:p-6"
+          className="rounded-2xl border border-border bg-card p-4"
           noValidate
         >
           <label htmlFor="admin-email" className="block text-sm font-medium text-foreground">

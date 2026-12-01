@@ -64,10 +64,10 @@ export function TrendingEditor({ settings }: { settings: TrendingSettings }) {
   const label = "mb-1 block text-xs font-medium text-muted-foreground";
 
   return (
-    <section className="mt-6 rounded-3xl border border-border bg-card px-3 py-6 sm:px-6 shadow-card">
+    <section className="mt-6 rounded-2xl border border-border bg-card p-4">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 font-semibold">
-          <Flame className="h-5 w-5 text-primary" /> Trending
+        <h2 className="flex items-center gap-2 font-semibold text-[15px]">
+          <Flame className="h-4 w-4 text-primary" /> Trending
         </h2>
         <button
           type="button"

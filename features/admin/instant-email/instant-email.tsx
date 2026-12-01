@@ -151,7 +151,7 @@ export function InstantEmail() {
 
   if (result && result.notStarted === 0 && result.failed === 0) {
     return (
-      <section className="rounded-3xl border border-border/60 bg-card p-5">
+      <section className="rounded-2xl border border-border bg-card p-4">
         <div className="flex flex-col items-center gap-2 py-4 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600">
             <Check className="h-6 w-6" />
@@ -168,10 +168,10 @@ export function InstantEmail() {
   }
 
   return (
-    <section className="space-y-4 rounded-3xl border border-border/60 bg-card p-5">
+    <section className="space-y-4 rounded-2xl border border-border bg-card p-4">
       <div className="flex items-center gap-2">
         <Mail className="h-4 w-4 text-primary" />
-        <h2 className="text-sm font-bold">Send email now</h2>
+        <h2 className="font-semibold text-[15px]">Send email now</h2>
         <span className="text-xs text-muted-foreground">goes out the moment you tap Send — no campaign, no schedule</span>
       </div>
 

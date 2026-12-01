@@ -10,7 +10,7 @@ import { useSensitiveAction } from "@/features/admin/use-sensitive-action";
 
 export function AiBalanceAdjustPanel({ settings }: { settings: LandingSettings }) {
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
+    <section className="rounded-2xl border border-border bg-card p-4">
       <AdjustBalance centsPerCredit={settings.frenzAiPlans.credits.centsPerCredit} />
     </section>
   );

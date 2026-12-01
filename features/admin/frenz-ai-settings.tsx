@@ -138,9 +138,9 @@ export function FrenzAISettings({ settings }: { settings: LandingSettings }) {
   };
 
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        <BrainCircuit className="h-5 w-5 text-primary" /> Frenz AI access
+    <section className="rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 flex items-center gap-2 font-semibold text-[15px]">
+        <BrainCircuit className="h-4 w-4 text-primary" /> Frenz AI access
       </h2>
       <p className="mb-6 text-sm text-muted-foreground">
         Who may use Frenz AI, and what it costs them. Every job costs real provider

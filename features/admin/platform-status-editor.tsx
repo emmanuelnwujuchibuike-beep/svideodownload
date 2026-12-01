@@ -99,9 +99,9 @@ export function PlatformStatusEditor({ initial }: { initial: PlatformStatusMap }
   const degraded = EDITABLE.filter((id) => statusFor(id) !== "operational");
 
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 sm:px-6 shadow-card">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        <Activity className="h-5 w-5 text-primary" /> Platform status
+    <section className="rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 flex items-center gap-2 font-semibold text-[15px]">
+        <Activity className="h-4 w-4 text-primary" /> Platform status
       </h2>
       <p className="mb-5 text-sm text-muted-foreground">
         Sets the small green / amber / red light on every platform logo across the

@@ -39,10 +39,10 @@ export function MultiLinkMonitor({ stats }: { stats: MultiLinkStats }) {
   const nothingYet = stats.authorized === 0 && stats.started === 0 && totalRefused === 0;
 
   return (
-    <section className="mt-6 rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
+    <section className="mt-6 rounded-2xl border border-border bg-card p-4">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 font-semibold">
-          <Layers className="h-5 w-5 text-primary" /> Multi-Link activity
+        <h2 className="flex items-center gap-2 font-semibold text-[15px]">
+          <Layers className="h-4 w-4 text-primary" /> Multi-Link activity
         </h2>
         <p className="text-xs text-muted-foreground">
           Last {stats.rangeDays} days

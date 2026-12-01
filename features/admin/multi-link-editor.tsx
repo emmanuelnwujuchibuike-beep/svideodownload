@@ -57,9 +57,9 @@ export function MultiLinkEditor({ settings }: { settings: MultiLinkSettings }) {
     Math.max(min, Math.min(max, Math.floor(Number(v) || min)));
 
   return (
-    <section className="mt-6 rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        <Layers className="h-5 w-5 text-primary" /> Multi-Link Batch Downloader
+    <section className="mt-6 rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 flex items-center gap-2 font-semibold text-[15px]">
+        <Layers className="h-4 w-4 text-primary" /> Multi-Link Batch Downloader
       </h2>
       <p className="mb-4 text-sm text-muted-foreground">
         The &ldquo;＋ Multiple Links&rdquo; panel under the paste box. Every limit here is enforced

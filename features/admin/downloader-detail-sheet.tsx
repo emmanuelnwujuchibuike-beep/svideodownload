@@ -72,7 +72,7 @@ export function DownloaderDetailSheet({ userId, onClose }: { userId: string; onC
       >
         <div className="max-h-[88vh] w-full overflow-y-auto rounded-t-3xl border border-border bg-card shadow-2xl sm:max-w-lg sm:rounded-3xl">
           <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border/60 bg-card/95 px-5 py-4 backdrop-blur-sm">
-            <h2 className="text-base font-bold">Downloader details</h2>
+            <h2 className="font-semibold text-[15px]">Downloader details</h2>
             <button
               type="button"
               onClick={onClose}

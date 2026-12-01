@@ -36,7 +36,7 @@ export function TopDownloaders({ data }: { data: TopDownloadersResult }) {
   const [openUserId, setOpenUserId] = useState<string | null>(null);
 
   return (
-    <section className="rounded-3xl border border-border bg-card p-5 shadow-card">
+    <section className="rounded-2xl border border-border bg-card p-4">
       <div className="mb-1 flex items-center gap-2">
         <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500/15 to-violet-500/15 text-violet-600 dark:text-violet-300">
           <Trophy className="h-4.5 w-4.5 h-[18px] w-[18px]" />

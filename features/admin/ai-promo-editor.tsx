@@ -130,8 +130,8 @@ export function AiPromoEditor({ initial }: { initial: AiPromo | null }) {
   const setTiming = (key: keyof AiPromoTiming, value: string) => update({ timing: { ...promo.timing, [key]: Number(value) } });
 
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-      <h2 className="mb-1 font-semibold">Landing promotion</h2>
+    <section className="rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 font-semibold text-[15px]">Landing promotion</h2>
       <p className="mb-5 text-sm text-muted-foreground">
         The Frenz AI tile on the landing page, in the slot Explore used to hold. It starts on your media the moment the page appears: your before/after pair → the Frenz AI intro → your video → again. A part with nothing uploaded, or switched off, is skipped; with nothing at all the tile shows the intro alone. Visitors never ask the server for this — it is built into the page when you save.
       </p>

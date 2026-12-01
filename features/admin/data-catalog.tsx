@@ -21,7 +21,7 @@ const STATUS: Record<string, string> = {
 
 function Card({ title, blurb, children }: { title: string; blurb: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-3xl border border-border bg-card p-5 shadow-card">
+    <section className="rounded-2xl border border-border bg-card p-4">
       <h3 className="font-semibold">{title}</h3>
       <p className="mb-4 mt-0.5 text-sm text-muted-foreground">{blurb}</p>
       <div className="space-y-2.5">{children}</div>

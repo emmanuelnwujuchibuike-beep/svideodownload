@@ -40,8 +40,8 @@ import { cn } from "@/lib/utils";
 export function FrenzAIHealth({ stats }: { stats: AiAdminStats | null }) {
   if (!stats) {
     return (
-      <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-        <h2 className="mb-1 flex items-center gap-2 font-semibold">
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h2 className="mb-1 flex items-center gap-2 font-semibold text-[15px]">
           Frenz AI health
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -68,8 +68,8 @@ export function FrenzAIHealth({ stats }: { stats: AiAdminStats | null }) {
   const unnotifiedIsAlarming = stats.completedUnnotified > 0;
 
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
+    <section className="rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 flex items-center gap-2 font-semibold text-[15px]">
         Frenz AI health
       </h2>
       <p className="mb-5 text-sm text-muted-foreground">

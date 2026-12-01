@@ -18,8 +18,8 @@ export function TrustSignals() {
     setBusy(false);
   };
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-      <h2 className="font-semibold">Trust signals</h2>
+    <section className="rounded-2xl border border-border bg-card p-4">
+      <h2 className="font-semibold text-[15px]">Trust signals</h2>
       <p className="mt-1 text-xs text-muted-foreground">Mass friend requests or follows in 24 hours, repeat upheld reports in 30 days, and very new accounts among them. Signals for review; nothing happens automatically.</p>
       <button type="button" onClick={() => void load()} disabled={busy} className="btn-lux mt-3 bg-foreground text-background">
         {busy ? "Checking…" : rows ? "Check again" : "Check now"}

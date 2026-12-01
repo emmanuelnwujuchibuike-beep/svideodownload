@@ -63,9 +63,9 @@ export function TopupReversals() {
 
   const field = "mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-sm";
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
+    <section className="rounded-2xl border border-border bg-card p-4">
       {reauthPrompt}
-      <h2 className="font-semibold">Top-up refunds &amp; chargebacks</h2>
+      <h2 className="font-semibold text-[15px]">Top-up refunds &amp; chargebacks</h2>
       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
         A refunded or disputed top-up takes its credits back, never below zero. Paystack events apply on their own. For Flutterwave, record what its dashboard shows. A dispute holds the credits until you record the outcome.
       </p>

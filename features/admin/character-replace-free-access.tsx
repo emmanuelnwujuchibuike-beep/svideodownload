@@ -12,9 +12,9 @@ import { formatCents } from "@/lib/ai/economy";
 export function CharacterReplaceFreeAccessPanel({ stats, symbol }: { stats: CharacterReplaceFreeAccessStats | null; symbol: string }) {
   if (!stats) {
     return (
-      <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-        <h2 className="mb-1 flex items-center gap-2 font-semibold">
-          <Gift className="h-5 w-5 text-primary" /> Complimentary creations
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h2 className="mb-1 flex items-center gap-2 font-semibold text-[15px]">
+          <Gift className="h-4 w-4 text-primary" /> Complimentary creations
         </h2>
         <p className="text-sm text-muted-foreground">The figures could not be read — apply migration 0162 and refresh.</p>
       </section>
@@ -32,9 +32,9 @@ export function CharacterReplaceFreeAccessPanel({ stats, symbol }: { stats: Char
     ["Provider cost estimate", `$${(stats.providerCostUsdCents / 100).toFixed(2)}`, "your per-second figures × completed videos"],
   ];
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        <Gift className="h-5 w-5 text-primary" /> Complimentary creations
+    <section className="rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 flex items-center gap-2 font-semibold text-[15px]">
+        <Gift className="h-4 w-4 text-primary" /> Complimentary creations
       </h2>
       <p className="mb-4 text-sm text-muted-foreground">The offer and the device rule, in numbers. Bounds and switches are in Character Replace pricing → Free access &amp; anti-abuse.</p>
       <dl className="grid gap-3 sm:grid-cols-3">

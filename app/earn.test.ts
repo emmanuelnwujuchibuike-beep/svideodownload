@@ -81,6 +81,6 @@ describe("/earn/start sends people only to fixed paths", () => {
   });
 
   it("safeNext still refuses the open-redirect shapes the hop could be bent into (teeth)", () => {
-    for (const bad of ["//evil.com/earn/start", "https://evil.com", "/\\evil.com", "@evil.com"]) expect(safeNext(bad)).toBe("/home");
+    for (const bad of ["//evil.com/earn/start", "https://evil.com", "/\\evil.com", "@evil.com"]) expect(safeNext(bad)).toBe("/me"); // owner 12-01: the safe fallback is the member's own profile
   });
 });

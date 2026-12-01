@@ -406,10 +406,10 @@ export function RevenueCharts({
     totalRewardsStarted > 0 ? Math.round((totalRewardsGranted / totalRewardsStarted) * 100) : null;
 
   return (
-    <section className="rounded-3xl border border-border bg-card p-5 shadow-card sm:p-6">
+    <section className="rounded-2xl border border-border bg-card p-4">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-semibold">Revenue &amp; engagement</h2>
+          <h2 className="font-semibold text-[15px]">Revenue &amp; engagement</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
             Every series below is a counted total. Nothing is projected or estimated.
           </p>

@@ -90,7 +90,8 @@ export function WelcomeSetup({
       }
       // Hard navigation guarantees /home re-renders with the fresh handle (no
       // stale-profile bounce back to /welcome).
-      window.location.assign("/home");
+      // owner 2026-12-01: a new member lands on their own profile (/me), not the feed
+      window.location.assign("/me");
     } catch {
       setErr("Network error.");
     } finally {

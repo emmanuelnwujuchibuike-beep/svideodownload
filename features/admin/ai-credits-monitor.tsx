@@ -61,8 +61,8 @@ export function AiCreditsMonitor({ rows, stats, symbol }: { rows: AiCreditMonito
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.id, rows.filter((r) => matches(r, f.id)).length])) as Record<Filter, number>, [rows]);
   const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-      <h2 className="mb-1 font-semibold">AI usage</h2>
+    <section className="rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 font-semibold text-[15px]">AI usage</h2>
       <p className="mb-4 text-sm text-muted-foreground">Credits are an internal allowance: reserved when a generation starts, consumed when it delivers, released when it does not. Provider costs stay on the job monitor (the operator&apos;s estimate).</p>
       {stats ? (
         <>

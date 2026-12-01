@@ -58,9 +58,9 @@ export function PlanManager({ subscribers }: { subscribers: Subscriber[] }) {
   };
 
   return (
-    <section className="mt-6 rounded-3xl border border-border bg-card px-3 py-6 sm:px-6 shadow-card">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        <UserPlus className="h-5 w-5 text-primary" /> Members &amp; plans
+    <section className="mt-6 rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 flex items-center gap-2 font-semibold text-[15px]">
+        <UserPlus className="h-4 w-4 text-primary" /> Members &amp; plans
       </h2>
       <p className="mb-4 text-sm text-muted-foreground">
         Grant or remove Pro/Business by email. A grant lasts one month; if the member has a Paystack card subscription,

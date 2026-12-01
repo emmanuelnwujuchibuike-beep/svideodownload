@@ -15,9 +15,9 @@ export function MessagingMonitor({ stats }: { stats: MessagingStats }) {
     stats.failureRate7d >= 5 ? "text-red-500" : stats.failureRate7d >= 1 ? "text-amber-500" : "text-emerald-500";
 
   return (
-    <section className="mt-6 overflow-hidden rounded-3xl border border-border/70 bg-card p-6 shadow-card">
-      <h2 className="mb-5 flex items-center gap-2 font-semibold">
-        <MessagesSquare className="h-5 w-5 text-primary" /> Messaging health
+    <section className="mt-6 overflow-hidden rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-5 flex items-center gap-2 font-semibold text-[15px]">
+        <MessagesSquare className="h-4 w-4 text-primary" /> Messaging health
       </h2>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

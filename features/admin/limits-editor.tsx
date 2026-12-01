@@ -53,9 +53,9 @@ export function LimitsEditor({ limits }: { limits: Limits }) {
   };
 
   return (
-    <section className="mt-6 rounded-3xl border border-border bg-card px-3 py-6 sm:px-6 shadow-card">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        <SlidersHorizontal className="h-5 w-5 text-primary" /> Plan limits
+    <section className="mt-6 rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 flex items-center gap-2 font-semibold text-[15px]">
+        <SlidersHorizontal className="h-4 w-4 text-primary" /> Plan limits
       </h2>
       <p className="mb-4 text-sm text-muted-foreground">
         Pro and Business daily downloads, and every plan’s API requests per day. Free downloads are set in the table above.

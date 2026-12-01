@@ -164,8 +164,8 @@ export function KlingPricingSettingsPanel({ settings }: { settings: LandingSetti
   return (
     <div className="space-y-6">
       <KlingConnectionCard />
-      <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-        <h2 className="mb-1 font-semibold">Kling pricing</h2>
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h2 className="mb-1 font-semibold text-[15px]">Kling pricing</h2>
         <p className="mb-5 text-sm text-muted-foreground">
           Kling charges in <strong>units</strong>, reported on every finished task. What a member pays is a separate decision, in US cents. Both live on each row below and are never the same number — changing what Kling costs us
           does not re-price anybody.

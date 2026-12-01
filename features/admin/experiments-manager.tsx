@@ -84,7 +84,7 @@ function ExperimentRow({ experiment: e }: { experiment: AdminExperiment }) {
   };
 
   return (
-    <section className="rounded-3xl border border-border bg-card p-5 shadow-card">
+    <section className="rounded-2xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 font-semibold">

@@ -44,8 +44,8 @@ export function AffiliatesAdmin({ defaultRatePercent }: { defaultRatePercent: nu
   const rateOk = Number.isFinite(ratePercent) && ratePercent >= 0 && ratePercent <= 50;
 
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-      <h2 className="text-base font-bold">Affiliates</h2>
+    <section className="rounded-2xl border border-border bg-card p-4">
+      <h2 className="font-semibold text-[15px]">Affiliates</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Only approved affiliates can cash out AI credits. They earn their rate on what the members they invite spend on AI from deposits, and on AI plans — never on a deposit that is not spent. Everyone else uses their credits for Frenz AI.
       </p>

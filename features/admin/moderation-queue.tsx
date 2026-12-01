@@ -59,9 +59,9 @@ export function ModerationQueue({ targets }: { targets: ReportedTarget[] }) {
   };
 
   return (
-    <section className="mt-6 rounded-3xl border border-border bg-card px-3 py-6 sm:px-6 shadow-card">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        <ShieldAlert className="h-5 w-5 text-primary" /> Moderation
+    <section className="mt-6 rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 flex items-center gap-2 font-semibold text-[15px]">
+        <ShieldAlert className="h-4 w-4 text-primary" /> Moderation
         {targets.length > 0 ? (
           <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-semibold text-red-500">{targets.length}</span>
         ) : null}

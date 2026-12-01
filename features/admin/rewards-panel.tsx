@@ -94,8 +94,8 @@ export function RewardsPanel({ settings }: { settings: LandingSettings }) {
   return (
     <div className="space-y-6">
       {reauthPrompt}
-      <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-        <h2 className="font-semibold">Rewards &amp; referrals — the rules</h2>
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h2 className="font-semibold text-[15px]">Rewards &amp; referrals — the rules</h2>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
           Every reward is granted by the server, once per event (a referred member + an event type = ONE reward — unless &ldquo;Pay referrer every time&rdquo; is ticked, then the referrer is paid on every occurrence, e.g. every top-up). Rewards earned before a member qualifies are
           usable credits forever; after qualification, new rewards are withdrawable. Nothing is recalculated later.
@@ -294,10 +294,10 @@ function RewardsActivity({ minAge, minEngagements }: { minAge: number; minEngage
     ["Paid out", `${formatCredits(view.withdrawals.completedCredits, { short: true })} · ${formatCents(view.withdrawals.completedUsdCents, "$")}`],
   ];
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
+    <section className="rounded-2xl border border-border bg-card p-4">
       {reauthPrompt}
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-semibold">Referrals, rewards &amp; withdrawals · last {view.windowDays} days</h2>
+        <h2 className="font-semibold text-[15px]">Referrals, rewards &amp; withdrawals · last {view.windowDays} days</h2>
         <button type="button" onClick={() => void load()} className="text-xs font-semibold text-primary">Refresh</button>
       </div>
       {view.capped ? <p className="mt-1 text-xs text-muted-foreground">Capped at the most recent 20,000 rows.</p> : null}

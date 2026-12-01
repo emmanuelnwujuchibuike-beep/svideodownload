@@ -21,7 +21,8 @@ export default async function WelcomePage() {
 
   const profile = await getOwnProfile(user.id);
   // Already onboarded → straight to the app.
-  if (profile?.handle) redirect("/home");
+  // owner 2026-12-01: onboarded → their own profile, not the feed
+  if (profile?.handle) redirect("/me");
 
   return (
     <WelcomeSetup

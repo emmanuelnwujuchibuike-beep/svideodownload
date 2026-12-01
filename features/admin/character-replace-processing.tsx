@@ -121,8 +121,8 @@ export function CharacterReplaceProcessingPanel({ settings }: { settings: Landin
   const input = "mt-1 w-28 rounded-xl border border-border bg-background px-3 py-2 text-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-      <h2 className="mb-1 font-semibold">Processing</h2>
+    <section className="rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 font-semibold text-[15px]">Processing</h2>
       <p className="mb-5 text-sm text-muted-foreground">
         How many videos one member may have running at once, what happens to the rest, and the ceilings every video is measured against. A member over their cap
         waits in their own line (paid for, started automatically) while the queue is on.

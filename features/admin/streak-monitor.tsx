@@ -61,10 +61,10 @@ export function StreakMonitor({
   const retention7 = pct(metrics.streaks7Plus, metrics.activeStreaks);
 
   return (
-    <section className="mt-6 overflow-hidden rounded-3xl border border-border/70 bg-card p-6 shadow-card">
+    <section className="mt-6 overflow-hidden rounded-2xl border border-border bg-card p-4">
       <div className="mb-5 flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 font-semibold">
-          <Flame className="h-5 w-5 text-orange-500" /> Streaks
+        <h2 className="flex items-center gap-2 font-semibold text-[15px]">
+          <Flame className="h-4 w-4 text-orange-500" /> Streaks
         </h2>
         <div className="flex items-center gap-2">
           {failed ? (

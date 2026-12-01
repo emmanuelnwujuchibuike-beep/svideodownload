@@ -47,8 +47,8 @@ export function AiOperationsPanel({
 
   if (ops.unreadable) {
     return (
-      <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-        <h2 className="mb-1 font-semibold">AI operations</h2>
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h2 className="mb-1 font-semibold text-[15px]">AI operations</h2>
         <p className="text-sm text-muted-foreground">Couldn&apos;t read the jobs just now — nothing is affected, this panel only reads.</p>
       </section>
     );
@@ -57,8 +57,8 @@ export function AiOperationsPanel({
   return (
     <div className="space-y-6">
       {/* ── §7 / §62 the cards ── */}
-      <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-        <h2 className="mb-1 font-semibold">AI operations</h2>
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h2 className="mb-1 font-semibold text-[15px]">AI operations</h2>
         <p className="mb-4 text-sm text-muted-foreground">
           Every tool, the last {ops.windowDays} days{ops.truncated ? " (most recent 500 jobs)" : ""}. Read when you opened this section — nothing refreshes on its own.
         </p>
@@ -84,8 +84,8 @@ export function AiOperationsPanel({
       </section>
 
       {/* ── §38 / §39 failures, grouped ── */}
-      <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-        <h2 className="mb-1 font-semibold">Failures</h2>
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h2 className="mb-1 font-semibold text-[15px]">Failures</h2>
         <p className="mb-4 text-sm text-muted-foreground">Repeated failures are one row. Whose problem it is decides who fixes it.</p>
         <div className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
           {(Object.keys(OWNER_LABEL) as FailureOwner[]).map((k) => (
@@ -166,10 +166,10 @@ function JobsList({ jobs, name, currencySymbol }: { jobs: OpsJob[]; name: (f: st
   const active = [feature, status, provider, billing].filter((v) => v !== ALL).length + (failuresOnly ? 1 : 0) + (user.trim() ? 1 : 0);
 
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
+    <section className="rounded-2xl border border-border bg-card p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="font-semibold">Jobs</h2>
+          <h2 className="font-semibold text-[15px]">Jobs</h2>
           <p className="text-sm text-muted-foreground">
             {shown.length} of {jobs.length}
           </p>

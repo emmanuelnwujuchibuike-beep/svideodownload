@@ -42,10 +42,10 @@ export function KlingConnectionCard() {
 
   const verdict = status ? VERDICT[status.connection] : null;
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
+    <section className="rounded-2xl border border-border bg-card p-4">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="mb-1 font-semibold">Kling connection</h2>
+          <h2 className="mb-1 font-semibold text-[15px]">Kling connection</h2>
           <p className="text-sm text-muted-foreground">Tests the key and shows the units left. Free — it never starts a video.</p>
         </div>
         <button

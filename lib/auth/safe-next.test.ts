@@ -18,10 +18,10 @@ describe("safeNext — no open redirect after sign-in", () => {
       expect(out.startsWith("/") && !out.startsWith("//"), bad).toBe(true);
       expect(new URL(out, "https://frenzsave.com").host, bad).toBe("frenzsave.com");
     }
-    expect(safeNext("@evil.com")).toBe("/home");
-    expect(safeNext("//evil.com")).toBe("/home");
+    expect(safeNext("@evil.com")).toBe("/me");
+    expect(safeNext("//evil.com")).toBe("/me");
     expect(safeNext(undefined, "/account")).toBe("/account");
-    expect(safeNext("/" + "a".repeat(600))).toBe("/home");
+    expect(safeNext("/" + "a".repeat(600))).toBe("/me");
   });
 
   it("every consumer of ?next= goes through it", () => {

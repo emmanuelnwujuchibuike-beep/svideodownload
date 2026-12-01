@@ -116,10 +116,10 @@ export function SignedInUsers() {
   const liveNow = users.filter((u) => isLive(u.lastSeen)).length;
 
   return (
-    <section className="mt-6 overflow-hidden rounded-3xl border border-border/70 bg-card p-6 shadow-card">
+    <section className="mt-6 overflow-hidden rounded-2xl border border-border bg-card p-4">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 font-semibold">
-          <Users className="h-5 w-5 text-primary" /> Signed-in members
+        <h2 className="flex items-center gap-2 font-semibold text-[15px]">
+          <Users className="h-4 w-4 text-primary" /> Signed-in members
         </h2>
         <div className="flex items-center gap-2">
         {connected ? (

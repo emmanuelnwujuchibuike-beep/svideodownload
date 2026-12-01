@@ -77,9 +77,9 @@ export function DownloadAlertControls() {
   const dirty = validEvery && parsed !== value?.every;
 
   return (
-    <section className="mt-6 overflow-hidden rounded-3xl border border-border/70 bg-card p-6 shadow-card">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        <BellRing className="h-5 w-5 text-primary" /> Download milestone email
+    <section className="mt-6 overflow-hidden rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 flex items-center gap-2 font-semibold text-[15px]">
+        <BellRing className="h-4 w-4 text-primary" /> Download milestone email
       </h2>
       <p className="mb-5 text-sm text-muted-foreground">
         An email to the admin address every time total downloads cross a new multiple. Takes effect within a minute —

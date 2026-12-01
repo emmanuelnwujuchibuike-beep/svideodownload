@@ -288,9 +288,9 @@ export function AiPlansSettingsPanel({ settings }: { settings: LandingSettings }
   const small = "mt-1 w-28 rounded-xl border border-border bg-background px-3 py-2 text-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
+    <section className="rounded-2xl border border-border bg-card p-4">
       {reauthPrompt}
-      <h2 className="mb-1 font-semibold">AI Plans &amp; Credits</h2>
+      <h2 className="mb-1 font-semibold text-[15px]">AI Plans &amp; Credits</h2>
       <p className="mb-5 text-sm text-muted-foreground">
         AI Pro and AI Max are subscriptions apart from Pro/Business: a member may hold both. A plan includes a daily and a weekly allowance of credits; a generation costs credits by its
         priced total (the Pricing tab) converted at the rate below. Both allowances must cover it. Prices shown to members come from here; Paystack charges each plan&apos;s own amount, so

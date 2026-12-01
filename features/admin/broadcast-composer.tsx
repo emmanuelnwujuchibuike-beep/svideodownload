@@ -54,9 +54,9 @@ export function BroadcastComposer({ initialBroadcasts }: { initialBroadcasts: Br
   const label = "mb-1 block text-xs font-medium text-muted-foreground";
 
   return (
-    <section className="mt-6 rounded-3xl border border-border bg-card px-3 py-6 sm:px-6 shadow-card">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        <Megaphone className="h-5 w-5 text-primary" /> Broadcast alert
+    <section className="mt-6 rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 flex items-center gap-2 font-semibold text-[15px]">
+        <Megaphone className="h-4 w-4 text-primary" /> Broadcast alert
       </h2>
       <p className="mb-4 text-sm text-muted-foreground">
         Sends immediately to every matching, non-suspended user — one Notification Center entry + a real push, styled distinctly from a personal

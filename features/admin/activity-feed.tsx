@@ -313,7 +313,7 @@ export function ActivityFeed({
   }, [visible]);
 
   return (
-    <section className="rounded-3xl border border-border bg-card p-4 shadow-card sm:p-5">
+    <section className="rounded-2xl border border-border bg-card p-4">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h3 className="font-semibold">Live activity</h3>
         {/*

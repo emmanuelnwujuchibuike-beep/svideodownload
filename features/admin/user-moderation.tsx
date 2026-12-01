@@ -186,7 +186,7 @@ export function UserModeration() {
 
   return (
     <section className="rounded-2xl border border-border/60 bg-card p-5 shadow-soft">
-      <h2 className="flex items-center gap-2 text-base font-bold">
+      <h2 className="flex items-center gap-2 font-semibold text-[15px]">
         <ShieldCheck className="h-4 w-4 text-primary" />
         Accounts — hide or ban
       </h2>

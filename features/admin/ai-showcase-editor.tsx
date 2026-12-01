@@ -175,8 +175,8 @@ export function AiShowcaseEditor({ initial }: { initial: ShowcaseSlide[] | null 
 
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6">
-        <h2 className="mb-1 font-semibold">Welcome showcase</h2>
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h2 className="mb-1 font-semibold text-[15px]">Welcome showcase</h2>
         <p className="mb-5 text-sm text-muted-foreground">
           The carousel on the Frenz AI welcome page (/ai and /studio/ai). It moves every 3 seconds. Each preview below is the real card at the width it has on the smallest phone, so if the words fit there they fit everywhere. Up to {SHOWCASE_LIMITS.slides} slides; switched-off slides are kept but not shown.
           {initial === null ? " Nothing has been saved yet, so visitors see the four starter slides below." : null}

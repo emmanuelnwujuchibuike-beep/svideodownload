@@ -76,7 +76,8 @@ describe("wired", () => {
   });
   it("the admin sets the original prices and the sale; /pricing crosses the original out too", () => {
     expect(src("app/api/admin/pricing/route.ts")).toContain("originalPrice: z.string().trim().max(20).optional(),");
-    expect(src("features/admin/pricing-editor.tsx")).toContain("Original price — shown crossed out");
+    // owner 12-01: the settings-kit layout — the row "Original price", hint "Shown crossed out"
+    expect(src("features/admin/pricing-editor.tsx")).toContain('<SettingRow label="Original price" hint="Shown crossed out. Empty = none.">');
     expect(src("app/(marketing)/pricing/page.tsx")).toContain("percentOff(t) !== null ? t.originalPrice : undefined");
   });
 });

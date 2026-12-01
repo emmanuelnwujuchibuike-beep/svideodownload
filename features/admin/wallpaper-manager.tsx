@@ -112,9 +112,9 @@ export function WallpaperManager({ wallpapers }: { wallpapers: AdminWallpaper[] 
   };
 
   return (
-    <section className="mt-6 rounded-3xl border border-border bg-card p-5 shadow-card sm:p-6">
-      <h2 className="mb-1 flex items-center gap-2 font-semibold">
-        <ImageIcon className="h-5 w-5 text-primary" /> Wallpapers
+    <section className="mt-6 rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-1 flex items-center gap-2 font-semibold text-[15px]">
+        <ImageIcon className="h-4 w-4 text-primary" /> Wallpapers
         <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground">
           {wallpapers.length}
         </span>

@@ -30,8 +30,8 @@ export function AiMoneyPanel({ money, labels, survey = null }: { money: AiMoneyS
     { label: "Member transfers", value: formatCredits(money.transfers?.credits ?? 0, { short: true }), hint: `${money.transfers?.count ?? 0} transfer${money.transfers?.count === 1 ? "" : "s"} · ${formatCredits(money.transfers?.fees ?? 0)} in fees` },
   ];
   return (
-    <section className="rounded-3xl border border-border bg-card px-3 py-6 shadow-card sm:px-6" aria-label="Frenz AI money">
-      <h2 className="font-semibold">Credits &amp; money · last {money.windowDays} days</h2>
+    <section className="rounded-2xl border border-border bg-card p-4" aria-label="Frenz AI money">
+      <h2 className="font-semibold text-[15px]">Credits &amp; money · last {money.windowDays} days</h2>
       <p className="mt-1 text-xs text-muted-foreground">
         From the wallet ledger, in credits (1 credit = {usd(money.centsPerCredit)}). Revenue is what top-ups actually settled. Failed jobs are on the operations panel above.
         {money.capped ? " Capped at the most recent 10,000 lines." : ""}

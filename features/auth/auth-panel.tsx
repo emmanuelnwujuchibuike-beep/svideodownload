@@ -10,7 +10,7 @@ import { TurnstileError, useTurnstile } from "@/features/auth/turnstile";
 import { needsMfaStepUp } from "@/lib/auth/mfa";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { safeNext } from "@/lib/auth/safe-next";
+import { afterSignIn } from "@/lib/auth/safe-next";
 import { turnstileMessage } from "@/lib/security/turnstile-shared";
 
 type View = "choices" | "email" | "code";
@@ -56,7 +56,7 @@ function suggestEmail(email: string): string | null {
 type OAuthProvider = "google" | "x";
 
 export function AuthPanel({
-  next: nextRaw = "/home",
+  next: nextRaw = "/me",
   initialError = null,
   showX = false,
 }: {
@@ -65,7 +65,8 @@ export function AuthPanel({
   /** Only when Supabase can really start an X sign-in (lib/auth/oauth-providers.ts). */
   showX?: boolean;
 }) {
-  const next = safeNext(nextRaw);
+  // owner 2026-12-01: a sign-in lands on the member's profile (or back on the task that needed it) — never the feed
+  const next = afterSignIn(nextRaw);
   const [view, setView] = useState<View>("choices");
   const [email, setEmail] = useState("");
   const [suggestion, setSuggestion] = useState<string | null>(null);

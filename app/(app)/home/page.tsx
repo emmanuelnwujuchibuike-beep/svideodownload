@@ -79,7 +79,8 @@ async function HomeData() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login?next=/home");
+  // owner 2026-12-01: a sign-in lands on the profile, never back on the feed
+  if (!user) redirect("/login");
 
   // Only the identity check blocks the first paint (it decides the redirects and
   // the greeting name). Every content rail streams in behind its own Suspense

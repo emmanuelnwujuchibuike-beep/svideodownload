@@ -369,6 +369,11 @@ export interface PaystackVerifiedCharge {
   plan?: string | { plan_code?: string } | null;
   plan_object?: { plan_code?: string } | null;
   customer?: { customer_code?: string; email?: string } | null;
+  /**
+   * How it was paid (owner 2026-12-01: subscriptions take every method). `reusable` = Paystack can charge this same
+   * method again (a card, Google Pay) — then renewals are set up on it; Apple Pay, a bank transfer or USSD are not.
+   */
+  authorization?: { authorization_code?: string | null; reusable?: boolean | null; channel?: string | null } | null;
 }
 
 /** The plan code on a verified charge, whichever shape Paystack used. */
@@ -470,6 +475,42 @@ export function checkPaystackSignatureV2(rawBody: string, header: string, secret
 /** The webhook signing secret: server-only env. Empty = the new header cannot be verified (fail closed). */
 export function paystackWebhookSigningSecret(env: Record<string, string | undefined> = process.env): string {
   return env.PAYSTACK_WEBHOOK_SIGNING_SECRET?.trim() ?? "";
+}
+
+/*
+  ── SUBSCRIPTIONS WITH EVERY PAYMENT METHOD (owner 2026-12-01: "users globally able to sub with Apple Pay or any other
+  method by Paystack, not just card and bank transfer") ──────────────────────────────────────────────────────────────
+  A checkout that names a Paystack PLAN only offers methods that can renew (card, bank) — that is why top-ups showed every
+  method and Pro showed two. So a Pro / Business checkout now charges the plan's OWN price once, with no plan attached:
+  Paystack's checkout then offers every method switched on for the account (card, Apple Pay, Google Pay, bank transfer,
+  USSD…). After it is paid, renewals are set up on the same method when Paystack can charge it again
+  (lib/paystack/site-plan-verify.ts); otherwise the paid period simply ends on its date.
+*/
+export async function initializeSitePlanCharge(opts: { email: string; userId: string; amount: number; currency: string; callbackUrl: string; plan: "pro" | "business" }): Promise<string> {
+  const data = await paystack<{ data: { authorization_url: string } }>("/transaction/initialize", {
+    method: "POST",
+    body: {
+      email: opts.email,
+      amount: opts.amount,
+      ...(opts.currency ? { currency: opts.currency } : {}),
+      callback_url: opts.callbackUrl,
+      metadata: { user_id: opts.userId, purpose: SITE_PLAN_PURPOSE, site_plan: opts.plan },
+    },
+  });
+  return data.data.authorization_url;
+}
+
+/** Start a Paystack subscription on a method Paystack can charge again, first debit on `startDate`. Null = refused. */
+export async function createSubscriptionOnAuthorization(opts: { customer: string; planCode: string; authorizationCode: string; startDate: string }): Promise<{ subscriptionCode: string; emailToken: string | null } | null> {
+  try {
+    const data = await paystack<{ data?: { subscription_code?: string; email_token?: string } }>("/subscription", {
+      method: "POST",
+      body: { customer: opts.customer, plan: opts.planCode, authorization: opts.authorizationCode, start_date: opts.startDate },
+    });
+    return data.data?.subscription_code ? { subscriptionCode: data.data.subscription_code, emailToken: data.data.email_token ?? null } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Shapes of the webhook payloads we care about. */

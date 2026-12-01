@@ -12,15 +12,42 @@ let row: { plan: string; status: string } | null = null;
 const synced: Array<{ plan?: { plan_code?: string }; metadata?: { user_id?: string } }> = [];
 
 vi.mock("@/lib/paystack/config", () => ({ getPaystackConfig: async () => ({ secretKey: "sk", publicKey: "", planPro: "PLN_pro", planBusiness: "PLN_biz", mode: "live" }) }));
+const updates: Record<string, unknown>[] = [];
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row }) }) }) }) }),
+  createAdminClient: () => ({
+    from: () => ({
+      select: () => {
+        const q = { eq: () => q, maybeSingle: async () => ({ data: { ...row, current_period_end: "2027-01-01T00:00:00.000Z" } }) };
+        return q;
+      },
+      update: (patch: Record<string, unknown>) => {
+        updates.push(patch);
+        const q = { eq: () => q };
+        return q;
+      },
+    }),
+  }),
 }));
+// the once-only lock on the payment-event log (owner 12-01 renewals): the first caller wins
+const claims = new Set<string>();
+vi.mock("@/lib/payments/events", () => ({
+  claimProviderEventStrict: async (_p: string, key: string) => (claims.has(key) ? "done" : (claims.add(key), "new")),
+  markProviderEvent: async () => {},
+}));
+const subscriptions: Record<string, unknown>[] = [];
 vi.mock("./sync", () => ({ syncPaystackEvent: async (_e: string, d: (typeof synced)[number]) => void synced.push(d) }));
 
 beforeEach(() => {
   synced.length = 0;
+  updates.length = 0;
+  subscriptions.length = 0;
+  claims.clear();
   row = { plan: "free", status: "active" };
-  vi.stubGlobal("fetch", async (url: string) => {
+  vi.stubGlobal("fetch", async (url: string, init?: { body?: string }) => {
+    if (url.endsWith("/subscription")) {
+      subscriptions.push(JSON.parse(init?.body ?? "{}"));
+      return new Response(JSON.stringify({ status: true, data: { subscription_code: "SUB_new", email_token: "tok" } }), { status: 200 });
+    }
     const body = url.includes("/transaction/verify/") ? { status: true, data: charge } : url.includes("/plan/PLN_biz") ? { status: true, data: { amount: 450000, currency: "NGN" } } : { status: true, data: { amount: 150000, currency: "NGN" } };
     return new Response(JSON.stringify(body), { status: 200 });
   });
@@ -63,7 +90,9 @@ describe("a paid Pro / Business plan on Paystack always activates", () => {
 
   it("wired in: the checkout names the plan, the webhook and the /account return both confirm with Paystack", () => {
     const checkout = readFileSync("app/api/checkout/route.ts", "utf8");
-    expect(checkout).toContain("metadata: { purpose: SITE_PLAN_PURPOSE, site_plan: c.planId }");
+    // owner 12-01: no plan attached (every payment method) — the plan named in OUR metadata, at the plan's own price
+    expect(checkout).toContain("initializeSitePlanCharge({ email: c.email, userId: c.userId, amount: facts.amount, currency: facts.currency, callbackUrl: c.callbackUrl, plan: c.planId })");
+    expect(readFileSync("lib/paystack/paystack.ts", "utf8")).toContain("metadata: { user_id: opts.userId, purpose: SITE_PLAN_PURPOSE, site_plan: opts.plan },");
     const hook = readFileSync("app/api/paystack/webhook/route.ts", "utf8");
     const verifyAt = hook.indexOf("activateSitePlanFromReference(event.data.reference, null)");
     expect(verifyAt).toBeGreaterThan(0);
@@ -72,5 +101,33 @@ describe("a paid Pro / Business plan on Paystack always activates", () => {
     const back = account.indexOf("activateSitePlanFromReference(paidRef, user.id)");
     expect(back).toBeGreaterThan(0);
     expect(account.indexOf(`supabase.from("subscriptions").select("plan, status")`)).toBeGreaterThan(back);
+  });
+});
+
+describe("🔴 owner 12-01: a Pro / Business paid with ANY method — renewals on a reusable one, else the period ends", () => {
+  const oneOff = (auth: Record<string, unknown> | null) => ({ status: "success", amount: 150000, currency: "NGN", metadata: { user_id: "u1", purpose: "frenz_site_plan", site_plan: "pro" }, plan: {}, customer: { customer_code: "CUS_1", email: "m@x" }, authorization: auth });
+  it("a card / Google Pay (reusable) → a Paystack subscription on that method, first renewal at the end of the paid month", async () => {
+    charge = oneOff({ authorization_code: "AUTH_1", reusable: true, channel: "card" });
+    expect(await run("u1")).toMatchObject({ ok: true, plan: "pro" });
+    expect(subscriptions).toEqual([{ customer: "CUS_1", plan: "PLN_pro", authorization: "AUTH_1", start_date: "2027-01-01T00:00:00.000Z" }]);
+    expect(updates).toContainEqual(expect.objectContaining({ subscription_ref: "SUB_new", cancel_at_period_end: false }));
+  });
+  it("Apple Pay / bank transfer (not reusable) → no subscription; the paid month ENDS on its date (never Pro for free)", async () => {
+    charge = oneOff({ authorization_code: "AUTH_2", reusable: false, channel: "apple_pay" });
+    await run("u1");
+    expect(subscriptions).toHaveLength(0);
+    expect(updates).toContainEqual(expect.objectContaining({ cancel_at_period_end: true }));
+  });
+  it("the webhook and the return page both confirming → renewals set up ONCE", async () => {
+    charge = oneOff({ authorization_code: "AUTH_1", reusable: true, channel: "card" });
+    await run("u1");
+    row = { plan: "free", status: "active" }; // as if the second caller raced in before the row showed Pro
+    await run(null);
+    expect(subscriptions).toHaveLength(1);
+  });
+  it("a charge Paystack made FOR a plan (a renewal) never sets up a second subscription", async () => {
+    charge = { status: "success", amount: 150000, currency: "NGN", metadata: { user_id: "u1" }, plan: "PLN_pro", customer: { customer_code: "CUS_1" }, authorization: { authorization_code: "AUTH_1", reusable: true } };
+    await run("u1");
+    expect(subscriptions).toHaveLength(0);
   });
 });

@@ -45,6 +45,10 @@ vi.mock("@/lib/paystack/paystack", async (orig) => ({
   paystackEnabled: async () => true,
   planCodeForPlan: async (p: string) => (p === "pro" ? "PLN_pro" : "PLN_biz"),
   initializeTransaction: async (o: { planCode: string; reference?: string }) => (calls.push(`paystack:init:${o.planCode}:${o.reference ?? "paystack-ref"}`), "https://checkout.paystack.com/x"),
+  // owner 12-01: the Pro / Business checkout charges the plan's own price with NO plan attached (every payment method) —
+  // recorded under the same marker, so the routing expectations below are unchanged
+  planFacts: async () => ({ amount: 150000, currency: "NGN" }),
+  initializeSitePlanCharge: async (o: { plan: "pro" | "business" }) => (calls.push(`paystack:init:${o.plan === "pro" ? "PLN_pro" : "PLN_biz"}:paystack-ref`), "https://checkout.paystack.com/x"),
   subscriptionManageLink: async () => "https://paystack.com/manage/x",
 }));
 vi.mock("@/lib/flutterwave/client", async (orig) => ({

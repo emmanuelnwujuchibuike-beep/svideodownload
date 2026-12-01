@@ -27,3 +27,19 @@ export function safeNext(raw: string | null | undefined, fallback = "/me"): stri
     return fallback;
   }
 }
+
+/**
+ * WHERE A SIGN-IN LANDS (owner 2026-12-01: "sign in / login should land on the profile page — only entering the app or
+ * website already signed in, or as anonymous, lands on the download / landing page").
+ *
+ * Always the member's own profile (/me) — unless the sign-in was asked for to finish a TASK (the free trial, a checkout,
+ * a page that needed an account), which it then returns to. The feed and the landing are never a sign-in's destination:
+ * an old "?next=/home" (or "/", "/feed", "/downloads") from any link means "nothing particular", so it is the profile.
+ */
+const NOT_A_TASK = new Set(["/", "/home", "/feed", "/downloads", "/login", "/signup", "/welcome"]);
+
+export function afterSignIn(raw: string | null | undefined): string {
+  const dest = safeNext(raw, "/me");
+  const path = dest.split(/[?#]/)[0] || "/";
+  return NOT_A_TASK.has(path) ? "/me" : dest;
+}

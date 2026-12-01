@@ -1,6 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { planCodeForPlan, planFacts, planForPlanCode, SITE_PLAN_PURPOSE, verifiedPlanCode, verifyTransaction, type PaystackVerifiedCharge } from "./paystack";
+import { claimProviderEventStrict, markProviderEvent } from "@/lib/payments/events";
+
+import { createSubscriptionOnAuthorization, planCodeForPlan, planFacts, planForPlanCode, SITE_PLAN_PURPOSE, verifiedPlanCode, verifyTransaction, type PaystackVerifiedCharge } from "./paystack";
 import { syncPaystackEvent } from "./sync";
 
 /*
@@ -66,7 +68,44 @@ export async function activateSitePlanFromReference(reference: string, userId: s
     customer: charge.customer ? { email: charge.customer.email, customer_code: charge.customer.customer_code } : undefined,
     plan: code ? { plan_code: code } : undefined,
   });
+  // a charge with no plan attached (every payment method, owner 2026-12-01): set up renewals, or end the paid period
+  if (!verifiedPlanCode(charge) && code) await settleOneOffRenewal(reference, charge, owner, code);
   return { ok: true, plan, already: false };
+}
+
+/*
+  After a Pro / Business charge that had NO Paystack plan attached (so the checkout could offer every method):
+    · paid with a method Paystack can charge again (a card, Google Pay) → a Paystack subscription on that same method and
+      plan, its first renewal at the end of the paid period — every later month runs through the normal renewal sync;
+    · anything else (Apple Pay, a bank transfer, USSD) → the paid period ends on its date (cancel at period end), never
+      Pro for free; the member renews when they choose.
+  Once per charge (the webhook and the return page can both get here): a strict claim on the payment-event log.
+*/
+async function settleOneOffRenewal(reference: string, charge: PaystackVerifiedCharge, owner: string, planCode: string): Promise<void> {
+  const key = `site_plan_renewal:${reference}`;
+  const claim = await claimProviderEventStrict("paystack", key, "site_plan_renewal", reference);
+  if (claim !== "new" && claim !== "retry") return;
+  const db = createAdminClient();
+  const { data: row } = await db.from("subscriptions").select("current_period_end").eq("user_id", owner).eq("provider", "paystack").maybeSingle();
+  const periodEnd = (row as { current_period_end?: string | null } | null)?.current_period_end ?? null;
+  const auth = charge.authorization;
+  const customer = charge.customer?.customer_code ?? charge.customer?.email ?? null;
+  let outcome = "ends_at_period_end";
+  if (auth?.reusable && auth.authorization_code && customer && periodEnd) {
+    const sub = await createSubscriptionOnAuthorization({ customer, planCode, authorizationCode: auth.authorization_code, startDate: periodEnd });
+    if (sub) {
+      await db
+        .from("subscriptions")
+        .update({ subscription_ref: sub.subscriptionCode, ...(sub.emailToken ? { email_token: sub.emailToken } : {}), cancel_at_period_end: false, updated_at: new Date().toISOString() })
+        .eq("user_id", owner)
+        .eq("provider", "paystack");
+      outcome = "renews";
+    }
+  }
+  if (outcome !== "renews") {
+    await db.from("subscriptions").update({ cancel_at_period_end: true, updated_at: new Date().toISOString() }).eq("user_id", owner).eq("provider", "paystack");
+  }
+  await markProviderEvent("paystack", key, outcome);
 }
 
 /** The reference Paystack appends to the callback URL (`reference`, or the older `trxref`), when it looks like one. */

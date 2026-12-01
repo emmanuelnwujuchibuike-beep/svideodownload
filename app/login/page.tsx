@@ -10,7 +10,7 @@ import { LoginCollage } from "@/features/auth/login-collage";
 import { createClient } from "@/lib/supabase/server";
 import { callbackError } from "@/lib/auth/callback-error";
 import { oauthButtons } from "@/lib/auth/oauth-providers";
-import { safeNext } from "@/lib/auth/safe-next";
+import { afterSignIn } from "@/lib/auth/safe-next";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +29,7 @@ export default async function LoginPage({
 }) {
   const sp = await searchParams;
   // only a same-site path survives (lib/auth/safe-next.ts — this was an open redirect)
-  const next = safeNext(sp.next);
+  const next = afterSignIn(sp.next);
   const initialError = callbackError(sp.error, sp.reason);
 
   // Which "Continue with …" buttons can really work (cached 5 min) — read alongside the session, never after it.

@@ -12,7 +12,7 @@ import { normalizePaystackCountries, type PaymentMarket } from "@/lib/ai/credits
 import { displayPriceUsdCents, flutterwavePlanCompat } from "@/lib/payments/plan-compat";
 import { newFlutterwaveReference } from "@/lib/payments/references";
 import { firstRail, paymentCountry, paymentMarket, routePayment, type RailAttempt } from "@/lib/payments/router";
-import { initializeTransaction, paystackEnabled, paystackRefusedForSure, planCodeForPlan, SITE_PLAN_PURPOSE } from "@/lib/paystack/paystack";
+import { initializeSitePlanCharge, paystackEnabled, paystackRefusedForSure, planCodeForPlan, planFacts } from "@/lib/paystack/paystack";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { SITE_URL } from "@/lib/site";
@@ -181,7 +181,14 @@ async function openPaystackSitePlan(c: SiteCheckoutCtx): Promise<SiteRail> {
   if (!c.paystackPlanCode) return { ok: false, refusal: "definite", status: 503, error: "That plan isn't available yet." };
   try {
     // the plan named in OUR metadata too (2026-11-28): a charge whose event lost the plan code still activates — at its full price only (lib/paystack/site-plan-verify.ts)
-    const url = await initializeTransaction({ email: c.email, planCode: c.paystackPlanCode, userId: c.userId, callbackUrl: c.callbackUrl, metadata: { purpose: SITE_PLAN_PURPOSE, site_plan: c.planId } });
+    /*
+      Owner 2026-12-01: every payment method Paystack has switched on (card, Apple Pay, Google Pay, bank transfer…). A
+      checkout that names the plan only offers methods that can renew, so the plan's OWN price is charged once with no
+      plan attached; renewals are then set up on the same method when it can be charged again (site-plan-verify.ts).
+    */
+    const facts = await planFacts(c.paystackPlanCode);
+    if (!facts) return { ok: false, refusal: "definite", status: 503, error: "That plan isn't available yet." };
+    const url = await initializeSitePlanCharge({ email: c.email, userId: c.userId, amount: facts.amount, currency: facts.currency, callbackUrl: c.callbackUrl, plan: c.planId });
     return { ok: true, value: { url, provider: "paystack" } };
   } catch (e) {
     // no attempt row on this rail (Paystack picks the reference); a refusal is safe to report, an unknown outcome too —

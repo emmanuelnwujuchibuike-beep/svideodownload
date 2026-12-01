@@ -219,7 +219,7 @@ export async function downloadPost(item: {
       duration: result.error.includes("Pro") ? 6000 : 4000,
       action: result.error.includes("Pro") ? { label: "Go Pro", onClick: () => (window.location.href = "/pricing") } : undefined,
     });
-    if (result.error.toLowerCase().includes("sign in")) window.location.href = "/login?next=/home";
+    if (result.error.toLowerCase().includes("sign in")) window.location.href = "/login";
     return;
   }
 

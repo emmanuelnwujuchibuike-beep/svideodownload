@@ -36,8 +36,14 @@ export async function GET(request: Request) {
       userId,
       metadata: { kind: "affiliate", offerId: strategy.offer.id },
     });
-  } else if (strategy.type === "premium_prompt") {
-    trackEvent("upgrade_prompt_view", { userId, metadata: { kind: "premium" } });
+  }
+  /*
+    Owner 2026-12-01: the "Unlock everything Pro" card is gone from the result card; its view count moved to the Upgrade
+    to Pro card on the result (features/monetization/result-pro-banner.tsx), which every FREE visitor sees on every
+    result. This call is made once per result, so the view is recorded here — no extra request.
+  */
+  if (plan === "free") {
+    trackEvent("upgrade_prompt_view", { userId, metadata: { kind: "result_pro_banner" } });
   }
 
   return NextResponse.json({ strategy });

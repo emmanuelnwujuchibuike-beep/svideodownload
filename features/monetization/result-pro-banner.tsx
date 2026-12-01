@@ -4,7 +4,6 @@ import { ChevronRight, Crown, Gift } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 
-import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import type { ProTrialOffer } from "@/lib/trial/pro-trial";
 
 import { cn } from "@/lib/utils";
@@ -47,9 +46,8 @@ export function ResultProBanner({ className }: { className?: string }) {
     same read the upgrade buttons use, signed-in free members only) and a Start free trial card under the Upgrade card,
     built exactly like it — same size, border, icon tile, title, line and arrow — from the trial's own chunk.
   */
-  // signed in? the session cookie, read locally (never the auth client — the /home first-load budget)
-  const user = ready && hasAuthCookie();
-  const trial = useTrialOffer(show && !!user);
+  // everyone in a trial country, signed in or not (owner 2026-12-01)
+  const trial = useTrialOffer(show);
   const [Trial, setTrial] = useState<TrialTrigger | null>(null);
   useEffect(() => {
     if (!trial || Trial) return;

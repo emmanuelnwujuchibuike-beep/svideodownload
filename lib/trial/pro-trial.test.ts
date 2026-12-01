@@ -124,7 +124,7 @@ describe("🔴 the disclosure", () => {
   });
   it("puts the fee, its terms, the price and the first charge date in the consent", () => {
     const c = trialConsentText(offer, trialEndDate(START, 3));
-    expect(c).toContain("one-time ₦200 card validity and fraud prevention fee now");
+    expect(c).toContain("one-time ₦200 spam prevention fee now");
     expect(c).toContain("not refundable");
     expect(c).toContain("₦7,500/month from Dec 4, 2026");
   });

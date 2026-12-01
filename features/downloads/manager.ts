@@ -16,6 +16,7 @@ import { DOWNLOAD_COMPLETED_EVENT, DOWNLOAD_LIMIT_EVENT, DOWNLOAD_PREPARING_EVEN
 import { DOWNLOAD_502_MESSAGE, DOWNLOAD_FAILED_MESSAGE, downloadFailureMessage, failureCopyFor } from "@/lib/downloads/failure-copy";
 import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { rememberDeviceZone } from "@/lib/geo/remember-device-zone";
+import { limitSheetRequired, markLimitReached } from "@/features/downloads/limit-state";
 import { clampTitle } from "@/lib/downloads/title";
 import { beginCriticalActivity } from "@/lib/pwa/activity-lock";
 import type { MediaKind, PlatformId } from "@/types";
@@ -816,6 +817,8 @@ async function run(id: string) {
         professional premium luxurious high end upgrade to Pro with all Pro features and an Upgrade to Pro button that
         opens direct checkout, not the pricing page"). A paid plan's (far higher) cap gets the honest message, no offer.
       */
+      // remembered, so the NEXT tap opens the sheet at once — before any fetch or ad (limit-state.ts)
+      if (isFree) markLimitReached(/^Weekly/.test(reason) ? "week" : "day");
       if (isFree) requestUpgradeSheet(/^Weekly/.test(reason) ? "week" : "day");
       else toast(reason, "error", { duration: 8000 });
     } else {
@@ -969,7 +972,13 @@ export function warmDownloadPath(): Promise<void> {
  */
 export function guestSignInRequired(batchId?: string): boolean {
   const completedInHistory = getHistorySnapshot().filter((r) => (r.status ?? "completed") === "completed").length;
-  if (!guestMustSignIn({ batchId, completedInHistory })) return false;
+  if (!guestMustSignIn({ batchId, completedInHistory })) {
+    /*
+      Owner 2026-12-01: a signed-in free member already at their daily / weekly limit gets the limit sheet HERE, at the tap
+      — every screen calls this before its reward ad, so no ad plays for a download the server would refuse.
+    */
+    return limitSheetRequired();
+  }
   requestGuestSignIn();
   return true;
 }

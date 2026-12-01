@@ -302,5 +302,5 @@ export function trialOfferSummary(offer: ProTrialOffer): string {
 
 /** The consent the member ticks before the card step (the fee's amount is on the label under the button). */
 export function trialConsentText(offer: ProTrialOffer, firstChargeAt: Date): string {
-  return `I agree to a one-time ${formatTrialMoney(offer.fee)} card validity and fraud prevention fee now, which is not refundable, and ${subscriptionPriceLabel(offer)} from ${formatTrialDay(firstChargeAt)} until I cancel.`;
+  return `I agree to a one-time ${formatTrialMoney(offer.fee)} spam prevention fee now, which is not refundable, and ${subscriptionPriceLabel(offer)} from ${formatTrialDay(firstChargeAt)} until I cancel.`;
 }

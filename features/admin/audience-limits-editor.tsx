@@ -1,10 +1,10 @@
 "use client";
 
-import { Globe2, Loader2, Plus, Trash2, UserCheck, UserRound } from "lucide-react";
+import { Globe2, Loader2, Plus, Trash2, UserCheck, UserPlus, UserRound } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { COUNTRY_CODES, countryName } from "@/lib/geo/countries";
-import { LIMIT_MAX, SOURCES_MAX, type AudienceLimits, type RegionLimits } from "@/lib/downloads/audience-limits";
+import { LIMIT_MAX, NEW_ACCOUNT_DAYS_MAX, SOURCES_MAX, type AudienceLimits, type RegionLimits } from "@/lib/downloads/audience-limits";
 import { cn } from "@/lib/utils";
 
 /*
@@ -110,6 +110,18 @@ export function AudienceLimitsEditor({ kind }: { kind: Kind }) {
           )}
         </Audience>
       </div>
+
+      {isDl ? (
+        <Audience
+          icon={<UserPlus className="h-4 w-4" />}
+          title="New accounts"
+          hint="Signed-in free members whose account is younger than this. Taken from the account itself, so clearing the browser never resets it. Empty = the signed-in numbers."
+        >
+          <NumberRow label="Account younger than (days)" value={draft.newAccountDays} max={NEW_ACCOUNT_DAYS_MAX} min={1} onChange={(v) => set({ newAccountDays: v ?? 7 })} />
+          <NumberRow label="Downloads per day" value={draft.newAccountDownloads} max={LIMIT_MAX} optional placeholder={String(draft.signedInDownloads)} onChange={(v) => set({ newAccountDownloads: v })} />
+          <NumberRow label="Downloads per week" value={draft.newAccountWeeklyDownloads} max={LIMIT_MAX} optional placeholder={draft.signedInWeeklyDownloads === null ? "No limit" : String(draft.signedInWeeklyDownloads)} onChange={(v) => set({ newAccountWeeklyDownloads: v })} />
+        </Audience>
+      ) : null}
 
       <section className="rounded-2xl border border-border bg-card p-4">
         <h3 className="flex items-center gap-2 text-sm font-semibold">

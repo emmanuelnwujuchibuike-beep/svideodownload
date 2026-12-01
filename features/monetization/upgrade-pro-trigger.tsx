@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 
+import { checkLimitSoon } from "@/features/downloads/limit-state";
 import { UPGRADE_PRO_EVENT, type LimitPeriod } from "@/lib/monetization/upgrade-event";
 
 /**
@@ -20,7 +21,15 @@ export function UpgradeProTrigger() {
       setOpen(true);
     };
     window.addEventListener(UPGRADE_PRO_EVENT, onAsk);
-    return () => window.removeEventListener(UPGRADE_PRO_EVENT, onAsk);
+    /*
+      Owner 2026-12-01: a few seconds after landing, a signed-in member at their limit has it known — and the sheet's code
+      and price loaded — so the limit sheet opens INSTANTLY on the next paste or Download, before any fetch or ad.
+    */
+    const t = window.setTimeout(() => void checkLimitSoon(), 3000);
+    return () => {
+      window.removeEventListener(UPGRADE_PRO_EVENT, onAsk);
+      window.clearTimeout(t);
+    };
   }, []);
   return open ? <UpgradeProSheet period={period} onClose={() => setOpen(false)} /> : null;
 }

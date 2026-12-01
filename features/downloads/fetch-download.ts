@@ -1,4 +1,3 @@
-import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { downloadUrl } from "@/lib/client-download";
 import { deviceSignals } from "@/lib/security/device-signals";
 import type { MediaKind } from "@/types";
@@ -68,7 +67,11 @@ function isOurAnswer(res: Response): boolean {
  * their account.
  */
 export async function withDevice(target: string): Promise<string> {
-  if (hasAuthCookie() || /[?&]d=/.test(target)) return target;
+  /*
+    Owner 2026-12-01: a MEMBER's download carries them too — new-account limits belong to the FIRST account made on a phone
+    (lib/downloads/audience-limits-server.ts firstAccountOnDevice), so a second account on the same phone is known.
+  */
+  if (/[?&]d=/.test(target)) return target;
   // the id AND the fingerprint: the lock is on the device, never on a shared network (lib/downloads/guest-pass.ts guestKeys)
   const sig = await deviceSignals().catch(() => null);
   let out = target;

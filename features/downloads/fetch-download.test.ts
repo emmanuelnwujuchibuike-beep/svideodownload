@@ -4,6 +4,12 @@ vi.mock("@/lib/supabase/client-lazy", () => ({
   getClient: async () => ({ auth: { getSession: async () => ({ data: { session: sessionToken ? { access_token: sessionToken } : null } }) } }),
 }));
 let sessionToken: string | null = null;
+/*
+  The phone's signals, explicit (owner 2026-12-01: a MEMBER's download now carries them too — one "new account" per phone).
+  The URL tests below run on a phone that reported none; the test at the end proves a member's request carries them.
+*/
+let signals: { deviceId: string | null; fingerprint: string | null } = { deviceId: null, fingerprint: null };
+vi.mock("@/lib/security/device-signals", () => ({ deviceSignals: async () => ({ ...signals, details: {} }) }));
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -296,5 +302,18 @@ describe("a broken direct door gets one more ticket, never Vercel", () => {
     ));
     const res = await fetchDownload("/api/download?url=x", new AbortController().signal);
     expect(res.status).toBe(413);
+  });
+});
+
+describe("owner 2026-12-01: a member's download names the phone (one new account per phone)", () => {
+  afterEach(() => {
+    signals = { deviceId: null, fingerprint: null };
+  });
+  it("the device id and fingerprint ride on a signed-in member's download too", async () => {
+    signals = { deviceId: "DEV1", fingerprint: "FP1" };
+    const { withDevice } = await import("@/features/downloads/fetch-download");
+    expect(await withDevice("/api/download?url=x")).toBe("/api/download?url=x&d=DEV1&f=FP1");
+    // never twice
+    expect(await withDevice("/api/download?url=x&d=DEV1&f=FP1")).toBe("/api/download?url=x&d=DEV1&f=FP1");
   });
 });

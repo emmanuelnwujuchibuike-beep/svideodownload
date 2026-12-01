@@ -2,9 +2,10 @@
 
 import { Gift, Loader2 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { cloneElement, useState, type ReactElement, type ReactNode } from "react";
+import { cloneElement, useEffect, useState, type ReactElement, type ReactNode } from "react";
 
 import { Portal } from "@/components/ui/portal";
+import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { trialLengthLabel, trialOfferSummary, type ProTrialOffer } from "@/lib/trial/pro-trial";
 import { cn } from "@/lib/utils";
 
@@ -31,8 +32,24 @@ const ProTrialSheetLazy = dynamic(() => loadSheet().then((m) => m.ProTrialSheet)
  * trial button must be the same in design, visibility and structure, no one should be more noticeable than the other"),
  * so each place draws it exactly like the Pro control beside it.
  */
-export function ProTrialTrigger({ offer, className, children }: { offer: ProTrialOffer; className?: string; children: ReactNode }) {
+/** Where a guest goes: sign up, then back to Pricing with the trial sheet open (TRIAL_RETURN_PARAM). */
+export const TRIAL_RETURN_PARAM = "trial";
+const GUEST_TRIAL_URL = `/login?signup=1&next=${encodeURIComponent(`/pricing?${TRIAL_RETURN_PARAM}=1`)}`;
+
+export function ProTrialTrigger({ offer, className, children, autoOpen = false }: { offer: ProTrialOffer; className?: string; children: ReactNode; autoOpen?: boolean }) {
   const [open, setOpen] = useState(false);
+  /*
+    Back from sign-up on /pricing?trial=1: the member asked for the trial before signing in, so the trial sheet opens by
+    itself — once (the param is removed). Only for a signed-in member (the start route needs an account).
+  */
+  useEffect(() => {
+    if (!autoOpen || !hasAuthCookie()) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get(TRIAL_RETURN_PARAM) !== "1") return;
+    url.searchParams.delete(TRIAL_RETURN_PARAM);
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    setOpen(true);
+  }, [autoOpen]);
   return (
     <>
       <button
@@ -40,7 +57,11 @@ export function ProTrialTrigger({ offer, className, children }: { offer: ProTria
         onPointerDown={() => void loadSheet()}
         onPointerEnter={() => void loadSheet()}
         onFocus={() => void loadSheet()}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          // a guest signs up first — the trial needs an account (one per account, card checked against it)
+          if (!hasAuthCookie()) return void window.location.assign(GUEST_TRIAL_URL);
+          setOpen(true);
+        }}
         aria-label={`Start ${trialLengthLabel(offer.durationDays)}. ${trialOfferSummary(offer)}`}
         className={className}
       >
@@ -77,22 +98,25 @@ export function ProTrialButton({ offer, className }: { offer: ProTrialOffer; cla
 }
 
 /**
- * The Pro button and "Start free trial" side by side, IDENTICAL (owner 2026-12-01): the trial button takes the Pro
- * button's own classes — colour, height, radius, text size, shadow — and the two share the row equally. The caller's
- * outer margins move to the row so the two stay level.
+ * The Pro button and "Start free trial", IDENTICAL and STACKED (owner 2026-12-01): the trial button takes the Pro
+ * button's own classes — colour, height, radius, text size, shadow — and each is full width, one above the other. Side by
+ * side squeezed the Go Pro card's price and countdown off its edge on a phone; stacked, nothing is ever cut, on any
+ * screen. The trial's icon and words always sit on ONE centred line. The caller's outer margins move to the stack.
  */
 export function ProTrialRow({ offer, children }: { offer: ProTrialOffer; children: ReactElement<{ className?: string }> }) {
   const classes = (children.props.className ?? "").split(/\s+/).filter(Boolean);
   const outer = classes.filter((c) => /^-?m[tby]?-/.test(c));
-  // width comes from the row (each half), never from the button; side padding a little tighter so both labels fit
-  const shared = classes.filter((c) => !outer.includes(c) && !/^(w-|min-w-|max-w-|basis-|px-|pl-|pr-|grow|shrink|flex-(1|auto|none|initial)$)/.test(c));
-  const equal = "min-w-0 flex-1 basis-0 px-3 whitespace-nowrap";
-  const main = cloneElement(children, { className: cn(shared.join(" "), equal) });
+  const shared = classes.filter((c) => !outer.includes(c) && !/^(w-|min-w-|max-w-|basis-|grow|shrink|flex-(1|auto|none|initial)$)/.test(c));
+  const main = cloneElement(children, { className: cn(shared.join(" "), "w-full") });
   return (
-    <div className={cn("flex gap-2", outer.join(" "))}>
+    <div className={cn("grid gap-2", outer.join(" "))}>
       {main}
-      {/* defaults first, then the Pro button's own classes, so its look always wins and the two are the same */}
-      <ProTrialTrigger offer={offer} className={cn("inline-flex items-center justify-center gap-2", shared.join(" "), equal)}>
+      {/* the Pro button's look, then forced to one centred line (it may be a two-line card: price over countdown) */}
+      <ProTrialTrigger
+        offer={offer}
+        autoOpen
+        className={cn(shared.join(" "), "w-full", "flex flex-row flex-nowrap items-center justify-center gap-2 whitespace-nowrap text-center")}
+      >
         <ProTrialLabel />
       </ProTrialTrigger>
     </div>

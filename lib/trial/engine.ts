@@ -538,6 +538,23 @@ export async function getTrialOfferFor(userId: string, market: string): Promise<
   return { planName: "Pro", durationDays: e.config.durationDays, fee: e.fee, feeShown: e.feeShown, subscription: plan.subscription, interval: plan.interval };
 }
 
+/**
+ * The offer a GUEST sees (owner 2026-12-01: "anonymous should see the claim free trial everywhere"). The same terms a
+ * member would get — the trial is on and this is a trial country (the DEVICE's location, so a VPN cannot change it) —
+ * without the personal checks, which need an account: a guest who taps it signs up first, and the start route then
+ * checks everything (one trial per account, no current plan) before any payment.
+ */
+export async function getGuestTrialOffer(market: string): Promise<ProTrialOffer | null> {
+  const config = await getProTrialConfig();
+  if (!config.enabled) return null;
+  if (!market || !(await trialMarkets(config)).includes(isoCountry(market))) return null;
+  const fee = validateTrialFee(config);
+  if (!fee.ok) return null;
+  const plan = await trialProPlan();
+  if (!plan) return null;
+  return { planName: "Pro", durationDays: config.durationDays, fee: fee.fee, feeShown: fee.feeShown, subscription: plan.subscription, interval: plan.interval };
+}
+
 const STATE: Record<string, ProTrialState | undefined> = { active: "active", converting: "active", cancelled: "cancelled", expired: "expired", converted: "converted", conversion_failed: "payment_failed", action_required: "payment_failed" };
 
 /** The member's trial for Account → Plan. No query at all while neither the trial nor the pilot is switched on. */

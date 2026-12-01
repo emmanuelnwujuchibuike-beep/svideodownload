@@ -94,6 +94,11 @@ export function ResultOffer() {
   // premium_prompt. The decision engine only returns this for a NON-premium
   // visitor, so `upgradeCta` resolves to the Pro offer — routed through the
   // shared helper anyway so there is exactly one place this wording lives.
+  /*
+    Owner 2026-12-01: "remove this card from the result card" — the Upgrade to Pro card above it (result-pro-banner.tsx)
+    is the one Pro offer on the result, and it now carries this card's view count (app/api/monetization/strategy).
+  */
+  if (strategy.type === "premium_prompt") return null;
   const offer = upgradeCta("free");
   if (!offer) return null;
   return (

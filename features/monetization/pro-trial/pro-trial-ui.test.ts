@@ -35,7 +35,7 @@ describe("🔴 the card-check sheet shows the offer's own values before any paym
   it("🔴 D3: the naira charged is in the label under the button and in the consent; the button says verify to claim", () => {
     expect(html).toContain("Verify card to claim free trial");
     expect(html).toContain("Card validity and fraud prevention fee applied: ₦200 (about $0.10), charged now");
-    expect(html).toContain(`I agree to a one-time ${formatTrialMoney(PRO_TRIAL_FEE)} card validity and fraud prevention fee now`);
+    expect(html).toContain(`I agree to a one-time ${formatTrialMoney(PRO_TRIAL_FEE)} spam prevention fee now`);
     expect(html).toContain("which is not refundable");
     expect(html).not.toContain("Charged today");
   });
@@ -92,17 +92,22 @@ describe("the small Start free trial button (owner 2026-11-30: beside Go Pro on 
     // Phase 3: the row's layout lives in the trial chunk, not on every page the upgrade button is on
     expect(s).not.toMatch(/min-w-0|flex gap-2|cloneElement/);
   });
-  it("🔴 owner 12-01: the two buttons are IDENTICAL — the trial copies the Pro button's look, they share the row equally", () => {
-    const pro = "mt-2 flex w-full h-14 rounded-full bg-foreground text-background text-[17px] font-bold shadow-lg px-6";
+  it("🔴 owner 12-01: the two buttons are IDENTICAL and STACKED full width — the trial copies the Pro button's look", () => {
+    // a two-line Pro card (price over countdown) is the hard case: side by side it was squeezed off its edge
+    const pro = "mt-2 flex flex-col w-full h-14 rounded-full bg-foreground text-background text-[17px] font-bold shadow-lg px-6";
     const raw = renderToStaticMarkup(ProTrialRow({ offer, children: createElement("button", { className: pro }, "Upgrade to Pro") }));
-    const m = raw.match(/^<div class="flex gap-2 mt-2"><button class="([^"]+)">Upgrade to Pro<\/button><button[^>]*class="([^"]+)"[^>]*>.*Start free trial.*<\/button><\/div>$/);
+    const m = raw.match(/^<div class="grid gap-2 mt-2"><button class="([^"]+)">Upgrade to Pro<\/button><button[^>]*class="([^"]+)"[^>]*>.*Start free trial.*<\/button><\/div>$/);
     expect(m).not.toBeNull();
     const [, mainCls, trialCls] = m!;
-    const look = (c: string) => c.split(" ").filter((x) => !/^(inline-flex|items-center|justify-center|gap-2)$/.test(x)).sort().join(" ");
-    // same colour, height, radius, text size, weight, shadow and width share: nothing makes one more noticeable
-    expect(look(trialCls!)).toBe(look(mainCls!));
-    for (const k of ["h-14", "rounded-full", "bg-foreground", "text-[17px]", "font-bold", "shadow-lg", "flex-1", "basis-0"]) expect(trialCls).toContain(k);
-    expect(mainCls).not.toContain("w-full");
+    // same colour, height, radius, text size, weight, shadow, padding and full width: nothing makes one more noticeable
+    for (const k of ["h-14", "rounded-full", "bg-foreground", "text-background", "text-[17px]", "font-bold", "shadow-lg", "px-6", "w-full"]) {
+      expect(mainCls, k).toContain(k);
+      expect(trialCls, k).toContain(k);
+    }
+    // the trial label is always ONE centred line, never icon-over-text
+    expect(trialCls).toContain("flex-row");
+    expect(trialCls).not.toContain("flex-col");
+    expect(trialCls).toContain("whitespace-nowrap");
     expect(raw).toContain("lucide-gift");
   });
 });

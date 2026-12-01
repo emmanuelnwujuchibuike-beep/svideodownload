@@ -4,7 +4,6 @@ import { ArrowRight, Check, Crown } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ComponentType, type ReactElement } from "react";
 
-import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import type { ProTrialOffer } from "@/lib/trial/pro-trial";
 
 import { useTrialOffer } from "./use-trial-offer";
@@ -52,14 +51,13 @@ type TrialRow = ComponentType<{ offer: ProTrialOffer; children: ReactElement<{ c
 
 export function TiredOfAds({ className }: { className?: string }) {
   const { showAds, ready } = useShowAds();
-  // signed in? the session cookie, read locally (never the auth client — the /home first-load budget)
-  const user = ready && hasAuthCookie();
   /*
     Owner 2026-12-01: the free trial belongs on this card too — "Start free trial" beside "Upgrade to Pro", exactly like
     every other Pro card. Same source as the upgrade buttons: the member's own offer from /api/payments/options (read
     only for a signed-in free member who sees this card), and the button from the trial's own chunk.
   */
-  const offer = useTrialOffer(ready && showAds && !!user);
+  // everyone in a trial country, signed in or not (owner 2026-12-01)
+  const offer = useTrialOffer(ready && showAds);
   const [Row, setRow] = useState<TrialRow | null>(null);
   useEffect(() => {
     if (!offer || Row) return;

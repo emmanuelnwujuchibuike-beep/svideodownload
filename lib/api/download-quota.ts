@@ -143,7 +143,7 @@ export async function checkDownloadQuota(
     Pro / Business keep their plan limits. Unchanged until the admin saves (the defaults are today's numbers).
   */
   const country = limitRegion(request.headers).country;
-  const free = plan === "free" ? await freeLimitsFor({ signedIn: !!userId, country }) : null;
+  const free = plan === "free" ? await freeLimitsFor({ signedIn: !!userId, country, userId, device: { id: device ?? null, fingerprint: fingerprint ?? null } }) : null;
   const planLimit = (await getPlanLimits())[plan].dailyDownloads;
   // anonymous: the per-IP counter stays a shared-network ceiling (never below the visitor's own allowance)
   const limit = free ? (userId ? free.downloads : Math.max(free.downloads, planLimit)) : planLimit;

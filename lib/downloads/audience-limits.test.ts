@@ -12,6 +12,9 @@ const cfg: AudienceLimits = {
   anonymousSources: 2,
   anonymousWeeklyDownloads: 10,
   signedInWeeklyDownloads: 500,
+  newAccountDays: 7,
+  newAccountDownloads: null,
+  newAccountWeeklyDownloads: null,
   regions: [
     { country: "NG", anonymousDownloads: 5, signedInDownloads: 300, anonymousBatches: null, signedInBatches: 4, anonymousSources: null, signedInSources: 6, anonymousWeeklyDownloads: 20, signedInWeeklyDownloads: null },
     { country: "IN", anonymousDownloads: 0, signedInDownloads: null, anonymousBatches: 0, signedInBatches: null, anonymousSources: null, signedInSources: null, anonymousWeeklyDownloads: null, signedInWeeklyDownloads: 0 },
@@ -122,5 +125,35 @@ describe("🔴 clearing the browser never gives an anonymous visitor another fre
     const s = memoryGuestStore();
     expect(await guestPass(s, { ip: "9.9.9.9", device: "a", fingerprint: "phone-A", unit: "l:1", link: "l1", file: "l1|f" }, day)).toBe("ok");
     expect(await guestPass(s, { ip: "9.9.9.9", device: "b", fingerprint: "phone-B", unit: "l:2", link: "l2", file: "l2|f" }, day)).toBe("ok");
+  });
+});
+
+describe("new accounts (owner 2026-12-01: under 7 days, their own daily and weekly limits)", () => {
+  const withNew = { ...cfg, newAccountDays: 7, newAccountDownloads: 3, newAccountWeeklyDownloads: 10 };
+  it("an account younger than the age gets the new-account numbers, in any country", () => {
+    expect(effectiveLimits({ signedIn: true, country: "US", accountAgeDays: 2 }, base, withNew)).toMatchObject({ downloads: 3, weeklyDownloads: 10 });
+    expect(effectiveLimits({ signedIn: true, country: "NG", accountAgeDays: 6.9 }, base, withNew)).toMatchObject({ downloads: 3, weeklyDownloads: 10 });
+  });
+  it("from the age on, the normal signed-in numbers", () => {
+    expect(effectiveLimits({ signedIn: true, country: "US", accountAgeDays: 7 }, base, withNew)).toMatchObject({ downloads: 150, weeklyDownloads: 500 });
+  });
+  it("an empty box keeps the signed-in number; an unknown age is an established account", () => {
+    const dayOnly = { ...cfg, newAccountDownloads: 3, newAccountWeeklyDownloads: null };
+    expect(effectiveLimits({ signedIn: true, country: "US", accountAgeDays: 1 }, base, dayOnly)).toMatchObject({ downloads: 3, weeklyDownloads: 500 });
+    expect(effectiveLimits({ signedIn: true, country: "US", accountAgeDays: null }, base, withNew)).toMatchObject({ downloads: 150 });
+  });
+  it("guests are never 'new accounts'", () => {
+    expect(effectiveLimits({ signedIn: false, country: "US", accountAgeDays: 1 }, base, withNew).downloads).toBe(2);
+  });
+  it("validation: the age is 1 to 365 whole days", () => {
+    expect(validateAudienceLimits({ ...withNew, newAccountDays: 0 }).ok).toBe(false);
+    expect(validateAudienceLimits({ ...withNew, newAccountDays: 2.5 }).ok).toBe(false);
+    expect(validateAudienceLimits(withNew).ok).toBe(true);
+  });
+  it("🔴 the age comes from the ACCOUNT on the server (auth creation time) — nothing on the device can reset it", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("lib/downloads/audience-limits-server.ts", "utf8");
+    expect(src).toContain("auth.admin.getUserById(userId)");
+    expect(readFileSync("lib/api/download-quota.ts", "utf8")).toContain("freeLimitsFor({ signedIn: !!userId, country, userId, device: { id: device ?? null, fingerprint: fingerprint ?? null } })");
   });
 });

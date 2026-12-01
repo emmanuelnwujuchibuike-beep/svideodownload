@@ -8,6 +8,8 @@ import { formatPlanPrice, oncePayLabel, usePaymentOptions } from "@/features/ai/
 import { WalletPlanButton } from "@/features/plans/wallet-plan-button";
 import type { ProTrialOffer } from "@/lib/trial/pro-trial";
 
+import { useTrialOffer } from "./use-trial-offer";
+
 /*
   The Pro free trial (Phase 2, 2026-11-30): drawn only when the server's payment options carry a trial offer for THIS
   member's route (PaymentOptionsView.proTrial — none until the Phase 4 engine). Fetched with a plain import() AFTER that
@@ -45,7 +47,9 @@ export function UpgradeButton({
     The trial (owner, 2026-11-30): a small "Start free trial" button BESIDE the main button, on every card this button
     sits on (Pro card, daily-limit card and sheet, referral banner). Without an offer nothing changes: no row, same button.
   */
-  const trialOffer = plan === "pro" && user ? (options?.proTrial ?? null) : null;
+  // a GUEST sees it too (owner 2026-12-01: "anonymous should see the claim free trial everywhere") — the country's offer
+  const guestOffer = useTrialOffer(plan === "pro" && enabled && !user);
+  const trialOffer = plan !== "pro" ? null : user ? (options?.proTrial ?? null) : guestOffer;
   // the row and its layout live in the trial's own chunk (Phase 3: fewer bytes on every page this button is on); here, only the loader
   const [TrialRow, setTrialRow] = useState<TrialRow | null>(null);
   useEffect(() => {

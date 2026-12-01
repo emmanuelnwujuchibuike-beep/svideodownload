@@ -1,0 +1,98 @@
+"use client";
+
+import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
+import { requestUpgradeSheet, type LimitPeriod } from "@/lib/monetization/upgrade-event";
+import { utcWeekOf } from "@/lib/monetization/week";
+
+/*
+  ── A FREE MEMBER AT THEIR LIMIT SEES IT AT ONCE (owner 2026-12-01) ──────────────────────────────────────────────────
+  "During a limit the download button still pressed and showed an ad for 3 seconds before the modal. It should show
+  download limit reached immediately, after fetch or before fetch. The limit card is heavy and takes time to open — make
+  it light and load it a few seconds after landing on accounts and devices with a limit, so it shows instantly."
+
+  · A few seconds after landing, a SIGNED-IN member's device asks once (/api/downloads/limit — read-only, at most every
+    few minutes) whether today's or this week's free limit is used up. Guests are known on the device already
+    (lib/downloads/guest-gate.ts).
+  · At the limit: the sheet's code and its Pro price are fetched in the background right then, and the limit is
+    remembered for the day (or week).
+  · From then on a link pasted, a Download tapped or a batch started opens the limit sheet INSTANTLY — before the link is
+    fetched and before any ad. The download route still enforces on the server; this only answers sooner.
+  · A refusal from the server (429) also marks it, so the next tap is instant too.
+*/
+
+const KEY = "frenz:limit-reached";
+const CHECKED_KEY = "frenz:limit-checked-at";
+const CHECK_EVERY_MS = 5 * 60_000;
+
+interface Mark {
+  period: LimitPeriod;
+  /** the UTC day or week it belongs to — it lapses by itself when that is over */
+  span: string;
+}
+
+const spanFor = (period: LimitPeriod, at = new Date()) => (period === "week" ? utcWeekOf(at) : at.toISOString().slice(0, 10));
+
+let mark: Mark | null = null;
+let loaded = false;
+
+function read(): Mark | null {
+  if (!loaded) {
+    loaded = true;
+    try {
+      const v = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Mark | null;
+      if (v && (v.period === "day" || v.period === "week") && typeof v.span === "string") mark = v;
+    } catch {
+      mark = null;
+    }
+  }
+  if (mark && mark.span !== spanFor(mark.period)) mark = null; // a new day / week: free again
+  return mark;
+}
+
+/** The free limit is used up (the server said so) — remembered for this day or week, and the sheet warmed. */
+export function markLimitReached(period: LimitPeriod): void {
+  mark = { period, span: spanFor(period) };
+  loaded = true;
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify(mark));
+  } catch {
+    /* this view still knows */
+  }
+  warmLimitSheet();
+}
+
+/** Which limit is used up, if any (null = free to download). */
+export function limitReached(): LimitPeriod | null {
+  if (typeof window === "undefined" || !hasAuthCookie()) return null;
+  return read()?.period ?? null;
+}
+
+/** At the limit? Then open the limit sheet NOW and say so — the caller stops before any fetch or ad. */
+export function limitSheetRequired(): boolean {
+  const p = limitReached();
+  if (!p) return false;
+  requestUpgradeSheet(p);
+  return true;
+}
+
+/** The sheet's code and its Pro price, fetched in the background so it opens instantly. */
+export function warmLimitSheet(): void {
+  void import("@/features/monetization/upgrade-pro-sheet").catch(() => undefined);
+  void import("@/features/monetization/use-pro-offer").then((m) => m.warmProOffer()).catch(() => undefined);
+}
+
+/** Ask the server once (a few seconds after landing): is this signed-in member at their limit? */
+export async function checkLimitSoon(): Promise<void> {
+  if (typeof window === "undefined" || !hasAuthCookie()) return;
+  if (read()) return void warmLimitSheet();
+  try {
+    const last = Number(sessionStorage.getItem(CHECKED_KEY) ?? 0);
+    if (Date.now() - last < CHECK_EVERY_MS) return;
+    sessionStorage.setItem(CHECKED_KEY, String(Date.now()));
+  } catch {
+    /* ask anyway */
+  }
+  const res = await fetch("/api/downloads/limit", { cache: "no-store" }).catch(() => null);
+  const j = (await res?.json().catch(() => null)) as { limited?: boolean; period?: LimitPeriod } | null;
+  if (j?.limited && (j.period === "day" || j.period === "week")) markLimitReached(j.period);
+}

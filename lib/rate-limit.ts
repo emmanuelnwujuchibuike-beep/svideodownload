@@ -539,13 +539,8 @@ export const guestStore: GuestStore | null = dailyRedis
 
 /* ── WEEKLY download caps (owner 2026-12-01: "make a weekly limit for free users", per audience and per country) ── */
 
-/** The UTC week a moment falls in, named by its Monday (e.g. "2026-11-30"). Exported for tests. */
-export function utcWeekOf(at = new Date()): string {
-  const d = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
-  const back = (d.getUTCDay() + 6) % 7; // days since Monday
-  d.setUTCDate(d.getUTCDate() - back);
-  return d.toISOString().slice(0, 10);
-}
+export { utcWeekOf } from "@/lib/monetization/week";
+import { utcWeekOf } from "@/lib/monetization/week";
 
 /** Downloads already counted this UTC week for a key (0 when the counter is unavailable — fail open, like the day). */
 export async function peekWeekly(key: string): Promise<number> {

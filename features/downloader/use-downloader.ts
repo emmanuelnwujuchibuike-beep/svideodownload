@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 
 import type { ApiError, VideoMetadata } from "@/types";
+import { limitSheetRequired } from "@/features/downloads/limit-state";
 import { postMetadata } from "@/features/downloads/worker-direct";
 
 type Status = "idle" | "fetching" | "ready" | "error";
@@ -35,6 +36,8 @@ export function useDownloader() {
   */
   const fetchMetadata = useCallback(async (url: string) => {
     if (inflightUrl.current === url && abortRef.current && !abortRef.current.signal.aborted) return;
+    // at the free limit already (owner 2026-12-01): the limit sheet now — no fetch, no ad, no waiting
+    if (limitSheetRequired()) return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;

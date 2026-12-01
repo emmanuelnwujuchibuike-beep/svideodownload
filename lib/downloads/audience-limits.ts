@@ -49,6 +49,15 @@ export interface AudienceLimits {
    */
   anonymousWeeklyDownloads: number | null;
   signedInWeeklyDownloads: number | null;
+  /**
+   * NEW ACCOUNTS (owner 2026-12-01: "set daily and weekly limit for new users of account age of 7 days below; resetting
+   * browser history shouldn't clear it"). A signed-in free member whose ACCOUNT is younger than `newAccountDays` gets
+   * these instead of the signed-in numbers (and any country's). The age is the account's creation time on the server and
+   * the counters are kept against the account, so nothing on the device can reset either. null = same as signed-in.
+   */
+  newAccountDays: number;
+  newAccountDownloads: number | null;
+  newAccountWeeklyDownloads: number | null;
   regions: RegionLimits[];
 }
 
@@ -58,8 +67,13 @@ export const DEFAULT_AUDIENCE_LIMITS: AudienceLimits = {
   anonymousSources: null,
   anonymousWeeklyDownloads: null,
   signedInWeeklyDownloads: null,
+  newAccountDays: 7,
+  newAccountDownloads: null,
+  newAccountWeeklyDownloads: null,
   regions: [],
 };
+
+export const NEW_ACCOUNT_DAYS_MAX = 365;
 
 /** The base values that live in the older settings (see the header). */
 export interface SignedInBase {
@@ -70,6 +84,8 @@ export interface SignedInBase {
 
 export interface Who {
   signedIn: boolean;
+  /** Days since the account was created (server time); null = unknown or signed out. */
+  accountAgeDays?: number | null;
   /** Edge country, "" when unknown (an unknown country never matches a region). */
   country: string;
 }
@@ -92,11 +108,19 @@ function regionFor(cfg: AudienceLimits, country: string): RegionLimits | null {
 export function effectiveLimits(who: Who, base: SignedInBase, cfg: AudienceLimits = DEFAULT_AUDIENCE_LIMITS): EffectiveLimits {
   const r = regionFor(cfg, who.country);
   if (who.signedIn) {
-    return {
+    const signedIn = {
       downloads: r?.signedInDownloads ?? base.downloads,
       batches: r?.signedInBatches ?? base.batches,
       sources: r?.signedInSources ?? base.sources,
       weeklyDownloads: r?.signedInWeeklyDownloads ?? cfg.signedInWeeklyDownloads,
+    };
+    // a NEW account's own numbers come first (an empty one keeps the signed-in number)
+    const isNew = typeof who.accountAgeDays === "number" && who.accountAgeDays < cfg.newAccountDays;
+    if (!isNew) return signedIn;
+    return {
+      ...signedIn,
+      downloads: cfg.newAccountDownloads ?? signedIn.downloads,
+      weeklyDownloads: cfg.newAccountWeeklyDownloads ?? signedIn.weeklyDownloads,
     };
   }
   const batches = cfg.anonymousBatches ?? base.batches;
@@ -127,6 +151,12 @@ export function validateAudienceLimits(input: unknown): AudienceCheck {
   const anonymousWeeklyDownloads = optional(o.anonymousWeeklyDownloads, LIMIT_MAX);
   if (anonymousWeeklyDownloads === undefined) errors.push(`Anonymous downloads per week must be empty or a whole number from 0 to ${LIMIT_MAX}.`);
   const signedInWeeklyDownloads = optional(o.signedInWeeklyDownloads, LIMIT_MAX);
+  const newAccountDays = o.newAccountDays === undefined ? DEFAULT_AUDIENCE_LIMITS.newAccountDays : whole(o.newAccountDays, NEW_ACCOUNT_DAYS_MAX);
+  if (newAccountDays === null || newAccountDays < 1) errors.push(`New-account age must be a whole number of days from 1 to ${NEW_ACCOUNT_DAYS_MAX}.`);
+  const newAccountDownloads = optional(o.newAccountDownloads, LIMIT_MAX);
+  if (newAccountDownloads === undefined) errors.push(`New-account downloads per day must be empty or a whole number from 0 to ${LIMIT_MAX}.`);
+  const newAccountWeeklyDownloads = optional(o.newAccountWeeklyDownloads, LIMIT_MAX);
+  if (newAccountWeeklyDownloads === undefined) errors.push(`New-account downloads per week must be empty or a whole number from 0 to ${LIMIT_MAX}.`);
   if (signedInWeeklyDownloads === undefined) errors.push(`Signed-in downloads per week must be empty or a whole number from 0 to ${LIMIT_MAX}.`);
   const regions: RegionLimits[] = [];
   const list = Array.isArray(o.regions) ? o.regions : o.regions === undefined ? [] : null;
@@ -163,8 +193,22 @@ export function validateAudienceLimits(input: unknown): AudienceCheck {
       regions.push({ country, ...(f as Omit<RegionLimits, "country">) });
     }
   }
-  if (errors.length || anonymousDownloads === null || anonymousBatches === undefined || anonymousSources === undefined || anonymousWeeklyDownloads === undefined || signedInWeeklyDownloads === undefined) return { ok: false, errors };
-  return { ok: true, value: { anonymousDownloads, anonymousBatches, anonymousSources, anonymousWeeklyDownloads, signedInWeeklyDownloads, regions } };
+  if (
+    errors.length ||
+    anonymousDownloads === null ||
+    anonymousBatches === undefined ||
+    anonymousSources === undefined ||
+    anonymousWeeklyDownloads === undefined ||
+    signedInWeeklyDownloads === undefined ||
+    newAccountDays === null ||
+    newAccountDownloads === undefined ||
+    newAccountWeeklyDownloads === undefined
+  )
+    return { ok: false, errors };
+  return {
+    ok: true,
+    value: { anonymousDownloads, anonymousBatches, anonymousSources, anonymousWeeklyDownloads, signedInWeeklyDownloads, newAccountDays, newAccountDownloads, newAccountWeeklyDownloads, regions },
+  };
 }
 
 /** A stored value (possibly partial, possibly from an older shape) read safely: anything invalid falls back to the default. */

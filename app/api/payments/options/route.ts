@@ -46,7 +46,11 @@ async function proTrialOffer(country: string) {
     const {
       data: { user },
     } = await (await createClient()).auth.getUser();
-    if (!user) return null;
+    // a guest sees the trial too (owner 2026-12-01); signing up comes first when they tap it
+    if (!user) {
+      const { getGuestTrialOffer } = await import("@/lib/trial/engine");
+      return await getGuestTrialOffer(country);
+    }
     const { getProTrialOffer } = await import("@/lib/trial/pro-trial-source");
     return await getProTrialOffer(user.id, country);
   } catch {

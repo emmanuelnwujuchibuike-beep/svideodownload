@@ -42,24 +42,44 @@ function store(at: number): void {
   }
 }
 
+type BaseOffer = Omit<ProOffer, "leftMs">;
+/*
+  One read of /api/pricing per page, shared by every card and the limit sheet — and WARMABLE: a member at their limit
+  has it fetched seconds after landing (features/downloads/limit-state.ts), so the limit sheet opens with its price
+  already there instead of waiting on a request (owner 2026-12-01: "the download limit card is heavy and takes time").
+*/
+let offerCache: BaseOffer | null = null;
+let offerLoad: Promise<BaseOffer | null> | null = null;
+
+export function warmProOffer(): Promise<BaseOffer | null> {
+  offerLoad ??= fetch("/api/pricing")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j: { pro?: { price: string; period: string; originalPrice?: string }; sale?: unknown } | null) => {
+      if (!j?.pro) return null;
+      const sale = cleanSale(j.sale ?? DEFAULT_SALE);
+      const tier = { price: j.pro.price, originalPrice: j.pro.originalPrice ?? "" };
+      const off = percentOff(tier);
+      offerCache = { price: j.pro.price, period: j.pro.period, originalPrice: tier.originalPrice, off, sale, showSale: sale.enabled && off !== null };
+      return offerCache;
+    })
+    .catch(() => {
+      offerLoad = null;
+      return null;
+    });
+  return offerLoad;
+}
+
 export function useProOffer(enabled = true): ProOffer | null {
-  const [base, setBase] = useState<Omit<ProOffer, "leftMs"> | null>(null);
+  const [base, setBase] = useState<BaseOffer | null>(() => (enabled ? offerCache : null));
   const [endsAt, setEndsAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
-    fetch("/api/pricing")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j: { pro?: { price: string; period: string; originalPrice?: string }; sale?: unknown } | null) => {
-        if (!alive || !j?.pro) return;
-        const sale = cleanSale(j.sale ?? DEFAULT_SALE);
-        const tier = { price: j.pro.price, originalPrice: j.pro.originalPrice ?? "" };
-        const off = percentOff(tier);
-        setBase({ price: j.pro.price, period: j.pro.period, originalPrice: tier.originalPrice, off, sale, showSale: sale.enabled && off !== null });
-      })
-      .catch(() => undefined);
+    void warmProOffer().then((o) => {
+      if (alive && o) setBase(o);
+    });
     return () => {
       alive = false;
     };

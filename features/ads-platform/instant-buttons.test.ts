@@ -40,7 +40,9 @@ describe("every advertising button answers the first tap", () => {
     expect(promote).toContain("<TapOnceLink");
     // 2026-10-15 (owner): renamed "My ads" — it opens the advertiser's own campaigns
     expect(promote).toContain('href="/advertise/campaigns"');
-    expect(promote).toContain("data-[pending]:scale-[0.98]");
+    // 2026-12-01: a cube — the cell shrinks while the page comes (features/downloads/hero-tiles.tsx)
+    expect(promote).toContain("CUBE_CELL");
+    expect(src("features/downloads/hero-tiles.tsx")).toContain("data-[pending]:scale-[0.96]");
   });
 
   it("AiButtonLink's tapOnce is the Earn button's TapOnceLink, with its pending look", () => {

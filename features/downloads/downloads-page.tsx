@@ -5,6 +5,7 @@ import type { AdDiscount } from "@/lib/ads-platform/public-summary";
 import { PromoteButton } from "@/features/downloads/promote-button";
 import { DownloadDisclaimer } from "@/components/legal/download-disclaimer";
 import { DownloadBox } from "@/features/downloads/download-box";
+import { HeroTiles } from "@/features/downloads/hero-tiles";
 import { ToolRows } from "@/features/downloads/tool-rows";
 import { HeroFx } from "@/features/downloads/hero-fx";
 import { HomeHero, LiveDownloads, StorageRow } from "@/features/downloads/home-screen";
@@ -61,19 +62,15 @@ export function DownloadsPage({
 
       {/* the paste box is plain white (owner, 2026-11-27: "why is this placeholder background still gradient instead of
           plain white") — no gradient on it or on anything inside it */}
-      <Card as="section" raised id="download" aria-label="Download a link" className="mt-5 scroll-mt-20 rounded-[30px] border-transparent p-3 shadow-[0_0_0_1px_rgba(30,20,70,0.06),0_24px_50px_-20px_rgba(60,40,140,0.35)] dark:border-frenz-line dark:shadow-[0_24px_50px_-20px_rgba(0,0,0,0.7)]">
+      <Card as="section" raised id="download" aria-label="Download a link" className="mt-5 scroll-mt-20 rounded-[22px] border-[rgba(139,125,255,0.2)] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_14px_34px_-22px_rgba(60,40,140,0.4)] dark:border-frenz-line dark:shadow-[0_24px_50px_-20px_rgba(0,0,0,0.7)]">
         <DownloadBox surface="frenz" platformStatus={platformStatus} multiLink={multiLink} />
       </Card>
-      {/* "More from Frenz Studio" left, "Advertise on Frenz" right — one row, the same height (owner, 2026-11-29: the ad
-          button moved here from the top bar; "on the ad button only write advertise on Frenz"). Both the same width — each
-          half of one row, capped on a wide screen (owner, 2026-11-29: "both buttons are not same size in width"). */}
-      <div className="mx-auto mt-3 grid max-w-md grid-cols-2 gap-2 has-[>div:empty]:grid-cols-1">
-        {studio ? <div className="flex min-w-0 [&:empty]:hidden">{studio}</div> : null}
+      {/* the hero row: Studio, AI, Wallpapers, Advertise — cubes with one word each (owner, 2026-12-01, like the Aurum dashboard's quick actions) */}
+      <HeroTiles className="mt-4">
+        {studio}
+        <ToolRows />
         <PromoteButton discount={adDiscount} />
-      </div>
-
-      {/* Frenz AI + Wallpapers, between the paste card and Batch download (owner, 2026-11-01) — static glass, no server read */}
-      <ToolRows className="mt-3" />
+      </HeroTiles>
 
       <MultiLinkButton config={multiLink} surface="frenz" className="mt-3" />
 

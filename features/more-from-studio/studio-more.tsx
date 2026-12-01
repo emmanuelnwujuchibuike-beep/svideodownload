@@ -2,6 +2,7 @@ import { ArrowUpRight, LayoutGrid, X } from "lucide-react";
 
 import { minifyInline } from "@/lib/perf/inline-min";
 import { studioOrigins, type StudioLink } from "@/lib/more-from-studio/links-model";
+import { CUBE_CELL, CUBE_ICON, CubeFace } from "@/features/downloads/hero-tiles";
 import { cn } from "@/lib/utils";
 
 /**
@@ -82,21 +83,18 @@ export function StudioMore({ links, className }: { links: StudioLink[]; classNam
   if (links.length === 0) return null;
   return (
     <>
-      {/* left of "Advertise on Frenz", the same pill size it always had (owner, 2026-11-29: "it should be the size the Frenz
-          studio button was"). Solid black, not glass ("coloured or black or both … very visible and not cause visual
-          noise"); the ad pill beside it is the violet */}
-      <div className={cn("flex w-full", className)}>
-        <button
-          type="button"
-          popoverTarget={STUDIO_SHEET_ID}
-          data-studio-trigger=""
-          data-track="studio_more_opened"
-          className="inline-flex min-h-[40px] w-full min-w-0 items-center justify-center gap-[5px] whitespace-nowrap rounded-full px-2 py-2 text-[12px] font-semibold leading-none max-[380px]:text-[11.5px] max-[365px]:px-1.5 max-[365px]:text-[11px] bg-[#16161d] text-white shadow-[0_10px_24px_-14px_rgba(10,10,20,0.7)] transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2 dark:ring-1 dark:ring-inset dark:ring-white/15 [.no-popover_&]:hidden"
-        >
-          <LayoutGrid aria-hidden className="h-3.5 w-3.5 shrink-0 text-[#c9b2ff]" strokeWidth={2.4} />
-          More from Frenz Studio
-        </button>
-      </div>
+      {/* the first cube of the hero row (owner, 2026-12-01: "in cubes … all buttons' descriptions shortened to one word") —
+          the word under it is just "Studio"; the sheet it opens keeps its full title. Still the browser's own popover. */}
+      <button
+        type="button"
+        popoverTarget={STUDIO_SHEET_ID}
+        data-studio-trigger=""
+        data-track="studio_more_opened"
+        aria-label="More from Frenz Studio"
+        className={cn(CUBE_CELL, "[.no-popover_&]:hidden", className)}
+      >
+        <CubeFace label="Studio" icon={<LayoutGrid {...CUBE_ICON} aria-hidden />} />
+      </button>
 
       <div
         id={STUDIO_SHEET_ID}

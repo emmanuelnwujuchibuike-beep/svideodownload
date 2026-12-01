@@ -1126,6 +1126,89 @@
       0 10px 28px -10px rgb(0 0 0 / 0.7);
   }
 
+  /* ── THE CUBES (owner, 2026-12-01: "the cards and buttons … like this", the Aurum dashboard's quick actions) ────────
+     Aurum capital/src/styles/app.css: .raised-sm (a warm surface, a hairline of dark gold, one soft downward shadow and a
+     top highlight), the primary tile, icons 25 px at stroke 2.3,
+     the word under each at 600. Light glass, lightweight: a translucent white over the page, a lilac hairline, NO
+     backdrop blur, no animation. Frenzsave's own colours only (owner, 2026-12-01: "don't use the Aurum colour"): icons in
+     a deep violet-ink, and the ONE primary cube in the brand dark (the Download button's #22222d → #0c0c12) with white
+     ink. Dark theme: the same cube on a dark surface. */
+  .fz-cube {
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.92), rgb(255 255 255 / 0.6));
+    border: 1px solid rgb(139 125 255 / 0.2);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.95),
+      0 8px 20px -14px rgb(60 40 140 / 0.38);
+    color: #4b4380;
+  }
+  .fz-cube--brand {
+    background: linear-gradient(180deg, #22222d 0%, #0c0c12 100%);
+    border-color: rgb(255 255 255 / 0.08);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      0 14px 30px -14px rgb(12 12 18 / 0.55);
+    color: #ffffff;
+  }
+  .fz-cube-label {
+    font-size: 12.5px;
+    line-height: 1.2;
+    font-weight: 600;
+    letter-spacing: 0;
+    white-space: nowrap;
+    color: #34324f;
+  }
+  .dark .fz-cube {
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.03));
+    border-color: rgb(255 255 255 / 0.1);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.05),
+      0 10px 24px -16px rgb(0 0 0 / 0.9);
+    color: #b9b2ff;
+  }
+  .dark .fz-cube--brand {
+    background: linear-gradient(180deg, #2c2c3b 0%, #15151d 100%);
+    border-color: rgb(255 255 255 / 0.14);
+    color: #ffffff;
+  }
+  .dark .fz-cube-label {
+    color: #c6ccd5;
+  }
+  /* the same light glass for cards and wells on the profile pages (owner, 2026-12-01: "make same UI, interface, card and
+     buttons changes to the profile page too") — a translucent white, a lilac hairline, a lilac-tinted lift; NO backdrop
+     blur, no animation. The well is the pressed counterpart (Aurum's .inset): a flat pale lilac with a hairline. */
+  .fz-glass {
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.92), rgb(255 255 255 / 0.62));
+    border: 1px solid rgb(139 125 255 / 0.2);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.95),
+      0 10px 26px -18px rgb(60 40 140 / 0.38);
+  }
+  .fz-glass--raised {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.95),
+      0 14px 34px -22px rgb(60 40 140 / 0.4);
+  }
+  .dark .fz-glass--raised {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.05),
+      0 14px 34px -20px rgb(0 0 0 / 0.9);
+  }
+  .fz-glass-well {
+    background: rgb(244 241 255 / 0.7);
+    border: 1px solid rgb(139 125 255 / 0.14);
+  }
+  .dark .fz-glass {
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.03));
+    border-color: rgb(255 255 255 / 0.1);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.05),
+      0 10px 24px -16px rgb(0 0 0 / 0.9);
+  }
+  .dark .fz-glass-well {
+    background: rgb(255 255 255 / 0.04);
+    border-color: rgb(255 255 255 / 0.08);
+  }
+
   /* ── THE SOFT GRADIENT (owner, 2026-11-27, design/frenzsave-design.zip → frenzsave-soft-gradients.css) ──────────
      The Frenz AI + Wallpapers cards (features/downloads/tool-rows.tsx): a light blue → lilac wash at 145° with a white
      light in the top-left corner, a thin lilac edge, 28 px corners, NO shadow and NO glow. The same wash is used by the
@@ -4013,6 +4096,47 @@ body:has(.frenz-canvas-page) {
   background-image:
     radial-gradient(100% 120px at 100% 0, rgb(139 92 246 / 0.08), rgb(139 92 246 / 0) 100%),
     linear-gradient(180deg, #171a2c 0px, #141625 100px, rgb(20 22 37 / 0) 190px);
+}
+/* 🔴 THE GROUND (owner, 2026-12-01: "use the same gradient page background style … most part white, some part the lilac
+   gradient, not all through lilac … and lightweight"). A vertical wash in the page's own colours: plain white for the
+   first 230 px, ONE lilac patch (#f4f1ff → #ebe6fd, deepest about 540 px down), and back to plain white by 900 px, so
+   there is no edge and most of the page stays white. ONE static background-image on the page's own
+   box (the landing wrapper; /downloads' ::after) — no blur, no filter, no animation, no extra request, nothing that
+   repaints on scroll. The 190 px top wash above stays exactly as it was and paints over it. Dark keeps its plain ground.
+   🔴 ROBOT TURN ONLY (owner, same day: "the gradient should affect the robot hero but not the wave hero, because the wave
+   hero is different") — scoped to html[data-hero="robot"]; with no data-hero (the wave's turn) the page is exactly as before. */
+html[data-hero="robot"] .fz-cover-top {
+  background-image:
+    radial-gradient(100% 120px at 100% 0, rgb(222 216 250 / 0.5), rgb(222 216 250 / 0) 100%),
+    linear-gradient(180deg, #eef1fd 0px, #f1f1fd 60px, #f6f5fe 120px, #fbfbff 160px, rgb(255 255 255 / 0) 190px),
+    linear-gradient(180deg, #ffffff 0px, #ffffff 230px, #f4f1ff 400px, #ebe6fd 540px, #f6f3ff 700px, rgb(255 255 255 / 0) 900px);
+  background-size: 100% 190px, 100% 190px, 100% 900px;
+  background-repeat: no-repeat;
+}
+.dark .fz-cover-top {
+  background-size: 100% 190px;
+}
+html[data-hero="robot"] .fz-cover-page::after {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  pointer-events: none;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  top: calc(-1 * (5rem + var(--frenz-safe-top, 0px) + var(--frenz-announce-h, 0px) + var(--frenz-topbanner-h, 0px)));
+  height: 900px;
+  background: linear-gradient(180deg, #ffffff 0px, #ffffff 230px, #f4f1ff 400px, #ebe6fd 540px, #f6f3ff 700px, rgb(255 255 255 / 0) 900px);
+}
+.dark .fz-cover-page::after {
+  display: none;
+}
+@media (min-width: 1024px) {
+  html[data-hero="robot"] .fz-cover-page::after {
+    left: -1rem;
+    width: calc(100% + 2rem);
+    transform: none;
+  }
 }
 /* the Download page's own wash, from the top of the document: the page box starts below the bar (4 rem + the safe area),
    the announcement bar, the top ad slot and the content's 1 rem — ::before reaches up by exactly that */

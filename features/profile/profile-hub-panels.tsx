@@ -126,7 +126,7 @@ function ToolsPanel() {
           const cls = "flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-secondary/60";
           const inner = (
             <>
-              <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm", t.tile)}>
+              <span className="fz-cube flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
                 <t.icon className="h-[18px] w-[18px]" />
               </span>
               <span className="min-w-0">

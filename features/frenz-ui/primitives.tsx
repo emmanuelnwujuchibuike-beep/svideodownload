@@ -194,8 +194,9 @@ export function SectionHeader({
 }
 
 /**
- * A white card on the white page: the #ECE9F7 hairline separates it, and at most
- * a very soft shadow (owner, 2026-10-18). Never a gradient. `as` keeps the
+ * A card on the white page. 2026-12-01 (owner, "let it be in shared"): the light glass of the landing cubes (globals.css
+ * .fz-glass — a translucent white, a lilac hairline, a soft lilac lift; no blur, no animation), the same skin as the shared
+ * landing classes. Radii and padding are unchanged. `as` keeps the
  * semantics right (a section, an article, a list).
  */
 export function Card({
@@ -213,7 +214,7 @@ export function Card({
 } & Omit<ComponentPropsWithoutRef<"div">, "children" | "className">) {
   return (
     <Tag
-      className={cn("rounded-[22px] border border-frenz-line bg-frenz-card", raised ? "shadow-frenz-raised" : "shadow-frenz-card", className)}
+      className={cn("fz-glass rounded-[22px]", raised && "fz-glass--raised", className)}
       {...(rest as Record<string, unknown>)}
     >
       {children}

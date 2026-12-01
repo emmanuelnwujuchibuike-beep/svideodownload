@@ -111,7 +111,7 @@ export function ProfileMenuPanel({
         <Link
           href={user.handle ? `${profilePath(user.handle)}` : "/account/identity"}
           onClick={onNavigate}
-          className="mx-4 mt-3.5 flex items-center gap-3.5 rounded-[22px] border border-frenz-line bg-frenz-card p-3.5 transition active:scale-[0.99]"
+          className="fz-glass mx-4 mt-3.5 flex items-center gap-3.5 rounded-[22px] p-3.5 transition active:scale-[0.99]"
         >
           <Avatar src={user.avatarUrl} name={user.displayName} size={56} ring online />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -133,12 +133,7 @@ export function ProfileMenuPanel({
           {SHORTCUTS.map(({ label, href, icon: I, showcase }) => (
             <li key={href}>
               <Link href={href} onClick={onNavigate} className="flex flex-col items-center gap-1.5 text-center text-xs font-semibold transition active:scale-95">
-                <span
-                  className={cn(
-                    "flex h-[58px] w-[58px] items-center justify-center rounded-[18px]",
-                    showcase ? "bg-frenz-gradient text-white" : "bg-frenz-fill text-frenz-violet",
-                  )}
-                >
+                <span className={cn("fz-cube flex h-[58px] w-[58px] items-center justify-center rounded-[18px]", showcase && "fz-cube--brand")}>
                   <I className="h-6 w-6" size={24} />
                 </span>
                 <span className="w-full truncate">{label}</span>
@@ -148,7 +143,7 @@ export function ProfileMenuPanel({
         </ul>
 
         <h3 className="m-0 px-5 pb-2 pt-[22px] text-[13px] font-bold text-frenz-muted">More</h3>
-        <ul className="mx-4 overflow-hidden rounded-[20px] border border-frenz-line bg-frenz-card">
+        <ul className="fz-glass mx-4 overflow-hidden rounded-[20px]">
           {MORE.map(({ label, href, icon: I }, i) => (
             <li key={href} className={cn(i > 0 && "border-t border-frenz-line")}>
               <Link href={href} onClick={onNavigate} className="flex min-h-[54px] items-center gap-3 px-3.5 transition active:bg-frenz-fill">
@@ -176,7 +171,7 @@ export function ProfileMenuPanel({
 
         {/* Language stays one tap away, as before (Settings has it too) */}
         <div className="mx-4 mt-3">
-          <LanguageSettingRow className="rounded-[20px] border border-frenz-line bg-frenz-card" />
+          <LanguageSettingRow className="fz-glass rounded-[20px]" />
         </div>
       </div>
 

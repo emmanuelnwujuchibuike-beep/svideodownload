@@ -56,9 +56,14 @@ describe("the landing and /downloads read no wallpapers and no AI promotion", ()
   });
   it("the rows are static paint, warmed after load: no fetch, no timer, nothing that turns", () => {
     const row = code("features/downloads/tool-rows.tsx");
-    // 2026-11-27: the design file's soft gradient (globals.css .fz-soft) — static: no blur, no glow, no animation
-    expect(row).toContain('"fz-soft flex min-w-0 flex-1 flex-col rounded-[28px]');
+    // 2026-12-01: cubes like the Aurum dashboard (globals.css .fz-cube) — light glass, static: no blur, no glow, no animation
+    expect(row).toContain("CubeFace");
+    expect(row).toContain("CUBE_CELL");
     expect(row).not.toMatch(/backdrop-blur|animate-/);
+    const css = code("app/globals.css");
+    const cube = css.slice(css.indexOf("  .fz-cube {"), css.indexOf("  .dark .fz-cube-label"));
+    expect(cube.length).toBeGreaterThan(200);
+    expect(cube).not.toMatch(/backdrop-filter|animation|@keyframes/);
     expect(row).toContain("spinner={false}");
     // warmed once the page has LOADED (TapOnceLink's warmOnIdle → afterPageLoad), never by a viewport prefetch
     expect(row).toContain("warmOnIdle");

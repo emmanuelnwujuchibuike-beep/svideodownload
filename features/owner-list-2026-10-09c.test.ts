@@ -82,10 +82,11 @@ describe("small fixes", () => {
   });
 
   it("My ads (was Promote) responds on the first tap with a spinner and warms its route", () => {
+    // 2026-12-01: the pill became a cube (hero-tiles.tsx) — no spinner inside it; on the first tap the whole cell shrinks
     const b = code("features/downloads/promote-button.tsx");
     expect(b).toContain("warmOnIdle");
-    expect(b).toContain("group-data-[pending]:hidden");
-    expect(b).toContain("group-data-[pending]:inline-block");
+    expect(b).toContain("CUBE_CELL");
+    expect(code("features/downloads/hero-tiles.tsx")).toContain("data-[pending]:scale-[0.96]");
   });
 
   it("the ad button is beside More from Frenz Studio, not in the top bar (owner 2026-11-29; it was in the bar since 2026-10-15)", () => {

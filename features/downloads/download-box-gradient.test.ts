@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 // of plain white". The "placeholder" is the whole paste box: a plain white card, no gradient on it or inside it.
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const CARDS = ["features/downloads/downloads-page.tsx", "features/downloads/download-page-core.tsx", "app/(marketing)/[downloader]/page.tsx"];
-const plainCard = (src: string) => /<Card as="section" raised [^>]*aria-label="Download a link" className="(?![^"]*fz-soft)[^"]*rounded-\[(?:26|30)px\][^"]*">/.test(src);
+const plainCard = (src: string) => /<Card as="section" raised [^>]*aria-label="Download a link" className="(?![^"]*fz-soft)[^"]*rounded-\[(?:22|26|30)px\][^"]*">/.test(src);
 
 describe("the download box is plain white", () => {
   it("every paste-box card is plain white — no gradient class (teeth: the gradient card fails)", () => {
@@ -96,12 +96,12 @@ describe("the download box is plain white", () => {
     // .paste: white, 15 px corners, the design's soft lift
     expect(box).toContain('className="h-[46px] shrink-0 rounded-[15px] bg-white px-[17px] text-[15px] font-bold text-[#6c3cf0] shadow-[0_1px_2px_rgba(30,20,70,0.06),0_4px_10px_-4px_rgba(30,20,70,0.12)]');
     // .go: 60 px pill, the dark gradient
-    expect(box).toContain('className="flex h-[60px] items-center justify-center gap-2.5 rounded-full bg-[linear-gradient(180deg,#22222d,#0c0c12)] text-white');
+    expect(box).toContain('className="flex h-[60px] items-center justify-center gap-2.5 rounded-[18px] bg-[linear-gradient(180deg,#22222d,#0c0c12)] text-white');
     // .plats
     expect(box).toContain('<p className="px-2 pb-[3px] pt-[13px] text-[14px] text-[#6e6e7e] dark:text-frenz-muted">');
     // .dl: the floating card on the faded hero, on both hero pages
     for (const f of ["features/downloads/downloads-page.tsx", "features/downloads/download-page-core.tsx"]) {
-      expect(read(f), f).toContain("rounded-[30px] border-transparent p-3 shadow-[0_0_0_1px_rgba(30,20,70,0.06),0_24px_50px_-20px_rgba(60,40,140,0.35)]");
+      expect(read(f), f).toContain("rounded-[22px] border-[rgba(139,125,255,0.2)] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_14px_34px_-22px_rgba(60,40,140,0.4)]");
     }
   });
 });

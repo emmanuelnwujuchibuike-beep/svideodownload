@@ -62,8 +62,9 @@ describe("the ad button has one fixed home — beside More from Frenz Studio, un
       // for EVERY visitor (owner, 2026-10-30) — no sign-in gate on it
       !/user \? <PromoteButton|enabled && user/.test(core + page) &&
       !/drag|createPortal|pointermove|position: fixed|\bfixed\b/.test(button) &&
-      // its words (owner): "Advertise on Frenz" + "Show your business and brand to all Frenzsave audience during Downloads"
-      /\n\s*Advertise on Frenz\n/.test(button) &&
+      // its words (owner, 2026-12-01): ONE word under the cube — "Advertise" — with the full name as its accessible name and the longer line as its tooltip
+      button.includes('aria-label="Advertise on Frenz"') &&
+      button.includes('label="Advertise"') &&
       button.includes('"Show your business and brand to all Frenzsave audience during Downloads"') &&
       // only "Advertise on Frenz" is written (owner, 2026-11-29) — no caption line under the row
       !core.includes("{ADVERTISE_LINE}") &&
@@ -79,13 +80,13 @@ describe("the ad button has one fixed home — beside More from Frenz Studio, un
   it("in the row with More from Frenz Studio on the landing and /downloads, no longer in either top bar", () => {
     expect(fixedHome(core, page, header, TOPBAR, button)).toBe(true);
     // Studio left, the ad button right, in one row
-    expect(core.indexOf("{studio ?")).toBeLessThan(core.indexOf(ROW));
+    expect(core.indexOf("{studio}")).toBeLessThan(core.indexOf(ROW));
   });
   it("teeth: a draggable/fixed button, a lost home, a top-bar copy or other words fail", () => {
     expect(fixedHome(core, page, header, TOPBAR, button + "\nconst drag = 1;")).toBe(false);
     expect(fixedHome(core.replace(ROW, ""), page, header, TOPBAR, button)).toBe(false);
     expect(fixedHome(core, page, header, TOPBAR + "<PromoteButton />", button)).toBe(false);
-    expect(fixedHome(core, page, header, TOPBAR, button.replace("Advertise on Frenz", "My ads"))).toBe(false);
+    expect(fixedHome(core, page, header, TOPBAR, button.replace('aria-label="Advertise on Frenz"', 'aria-label="My ads"'))).toBe(false);
   });
   it("the floating bubble is still gone", () => {
     expect(button).toContain("<Megaphone");

@@ -387,7 +387,7 @@ export function DownloadBox({
             type="submit"
             disabled={isBusy}
             aria-busy={isBusy || undefined}
-            className="flex h-[60px] items-center justify-center gap-2.5 rounded-full bg-[linear-gradient(180deg,#22222d,#0c0c12)] text-white font-heading text-[18.5px] font-bold transition dark:bg-frenz-ink dark:bg-none dark:text-frenz-page active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2 disabled:opacity-60"
+            className="flex h-[60px] items-center justify-center gap-2.5 rounded-[18px] bg-[linear-gradient(180deg,#22222d,#0c0c12)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_14px_30px_-14px_rgba(12,12,18,0.55)] font-heading text-[18.5px] font-bold transition dark:bg-frenz-ink dark:bg-none dark:text-frenz-page active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2 disabled:opacity-60"
           >
             {isBusy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <DownloadIcon size={21} strokeWidth={2.4} />} Download
           </button>

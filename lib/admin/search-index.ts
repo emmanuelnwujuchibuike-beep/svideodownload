@@ -182,11 +182,18 @@ export const ADMIN_SETTING_ENTRIES: AdminSearchEntry[] = [
     keywords: ["limit", "download limit", "quota", "daily", "anonymous", "guest", "signed in", "country", "region", "free plan", "cap"],
   },
   {
+    id: "multi-link-limits",
+    label: "Multi-Link limits — Multi-Links per day and links per Multi-Link, by country",
+    section: "multi-link-limits",
+    hint: "Multi-Link limits",
+    keywords: ["multi-link", "multiple links", "sources", "links at once", "anonymous", "signed in", "country", "region"],
+  },
+  {
     id: "batch-limits",
-    label: "Batch limits — batches per day and links per batch, by country",
+    label: "Batch limits — items per download for Free, Pro and Business",
     section: "batch-limits",
     hint: "Batch limits",
-    keywords: ["batch", "multi-link", "multiple links", "batch limit", "sources", "anonymous", "signed in", "country", "region"],
+    keywords: ["batch", "batch limit", "items", "20 at once", "carousel", "story", "select all", "free", "pro", "business"],
   },
   {
     id: "pro-trial",

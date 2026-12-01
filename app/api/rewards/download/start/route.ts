@@ -3,6 +3,8 @@ import { z } from "zod";
 
 import { RewardError, startRewardSession } from "@/lib/monetization/reward-sessions";
 import { clientId, rewardStartLimiter } from "@/lib/rate-limit";
+import { batchItemCapFor, getBatchItemCaps } from "@/lib/downloads/batch-items-server";
+import { getUserPlan } from "@/lib/monetization/plan";
 import { createClient } from "@/lib/supabase/server";
 import type { ApiError } from "@/types";
 
@@ -67,6 +69,18 @@ export async function POST(request: Request) {
     }
   } catch {
     /* signed out — the reward flow is still open to anonymous visitors */
+  }
+
+  /*
+    Batch limits (owner 2026-12-01: Admin → Batch limits, items per download for Free, Pro and Business). A batch over
+    this plan's number is refused here, before any ad — the download card stops at the same number, so only a forged
+    request ever meets this.
+  */
+  if (parsed.data.type === "batch") {
+    const cap = batchItemCapFor(await getUserPlan(userId), await getBatchItemCaps());
+    if (cap !== null && parsed.data.items.length > cap) {
+      return NextResponse.json<ApiError>({ error: `Your plan downloads up to ${cap} items at once.`, code: "INVALID_URL" }, { status: 400 });
+    }
   }
 
   try {

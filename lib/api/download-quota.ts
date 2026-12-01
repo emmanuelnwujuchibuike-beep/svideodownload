@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { freeLimitsFor } from "@/lib/downloads/audience-limits-server";
+import { batchItemCapFor, getBatchItemCaps } from "@/lib/downloads/batch-items-server";
 import { getPlanLimits, getUserPlan } from "@/lib/monetization/plan";
 import { limitRegion } from "@/lib/geo/limit-region";
 import type { BillingPlan } from "@/lib/monetization/types";
@@ -184,7 +185,13 @@ export async function checkDownloadQuota(
     of rides — the retries one download really makes, or the files one batch
     really has. Past that the request is charged like any new download.
   */
-  if (receipt && (await alreadyCounted(receipt, batchId ? MAX_BATCH_RIDES : linkKey ? MAX_LINK_RIDES : MAX_RETRY_RIDES))) {
+  /*
+    Batch limits (owner 2026-12-01): one batch carries at most this plan's items per download (Admin → Batch limits),
+    plus room for their retries — past that, each further file is charged like a new download.
+  */
+  const itemCap = batchId ? batchItemCapFor(plan, await getBatchItemCaps()) : null;
+  const batchRides = itemCap === null ? MAX_BATCH_RIDES : Math.min(MAX_BATCH_RIDES, itemCap * 2);
+  if (receipt && (await alreadyCounted(receipt, batchId ? batchRides : linkKey ? MAX_LINK_RIDES : MAX_RETRY_RIDES))) {
     /*
       A link's OTHER files ride free; the SAME file only for its retries (MAX_RETRY_RIDES + the first) — one large
       Telegram post re-fetched dozens of times was the 2026-10-06 egress spike. Past that the file is charged again.

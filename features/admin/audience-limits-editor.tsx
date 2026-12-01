@@ -1,11 +1,12 @@
 "use client";
 
-import { Globe2, Loader2, Plus, Trash2 } from "lucide-react";
+import { Globe2, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { COUNTRY_CODES, countryName } from "@/lib/geo/countries";
 import { LIMIT_MAX, NEW_ACCOUNT_DAYS_MAX, SOURCES_MAX, type AudienceLimits, type RegionLimits } from "@/lib/downloads/audience-limits";
-import { cn } from "@/lib/utils";
+
+import { NumberBox, SaveBar, SettingsCard, SettingsTable, type NumberCell, type SettingsTableRow } from "./ui/settings-kit";
 
 /*
   Admin → Download limits and Admin → Batch limits (owner 2026-12-01).
@@ -24,24 +25,10 @@ interface View extends AudienceLimits {
 }
 type Kind = "downloads" | "batches";
 
-/** A cell: the value (null = empty), its default shown when empty, and its bounds. */
-interface Cell {
-  value: number | null;
-  set: (v: number | null) => void;
-  /** shown grey when empty; "No limit" for an empty weekly default */
-  fallback: string;
-  max: number;
-  min?: number;
-  /** false = the box may not be left empty (the defaults' required numbers) */
-  optional: boolean;
-}
-interface Row {
-  label: string;
-  hint?: string;
-  cells: [Cell, Cell];
-}
+type Cell = NumberCell;
+type Row = SettingsTableRow;
 
-const COLUMNS: Record<Kind, [string, string]> = { downloads: ["Per day", "Per week"], batches: ["Batches per day", "Links per batch"] };
+const COLUMNS: Record<Kind, [string, string]> = { downloads: ["Per day", "Per week"], batches: ["Multi-Links per day", "Links each"] };
 const show = (v: number | null, none = "No limit") => (v === null ? none : String(v));
 
 const blankRegion = (country: string): RegionLimits => ({
@@ -197,22 +184,23 @@ export function AudienceLimitsEditor({ kind, initial }: { kind: Kind; initial?: 
       <p className="text-sm text-muted-foreground">
         {isDl
           ? "Free downloads per day and per week. A link or a batch counts as one; a week starts Monday (UTC)."
-          : "Free batch downloads per day, and how many links each batch may hold."}{" "}
+          : "Free Multi-Link downloads per day, and how many links each Multi-Link may hold."}{" "}
         Set the default for all countries, then add a country only where it should differ.
       </p>
 
-      <Card title="All countries" subtitle="The default — every country you have not added below.">
-        <LimitTable columns={COLUMNS[kind]} rows={defaults} />
+      <SettingsCard icon={<Globe2 />} title="All countries" subtitle="The default — every country you have not added below.">
+        <SettingsTable columns={COLUMNS[kind]} rows={defaults} />
         {isDl ? (
           <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3 text-sm">
             <span className="text-muted-foreground">A new account is younger than (days)</span>
             <NumberBox cell={{ value: d.newAccountDays, set: (v) => set({ newAccountDays: v ?? 7 }), fallback: "7", max: NEW_ACCOUNT_DAYS_MAX, min: 1, optional: false }} label="New account age in days" />
           </div>
         ) : null}
-      </Card>
+      </SettingsCard>
 
       {d.regions.map((r) => (
-        <Card
+        <SettingsCard
+          icon={<Globe2 />}
           key={r.country}
           title={countryName(r.country)}
           subtitle="Empty boxes use the All countries default (shown in grey)."
@@ -227,8 +215,8 @@ export function AudienceLimitsEditor({ kind, initial }: { kind: Kind; initial?: 
             </button>
           }
         >
-          <LimitTable columns={COLUMNS[kind]} rows={countryRows(r)} />
-        </Card>
+          <SettingsTable columns={COLUMNS[kind]} rows={countryRows(r)} />
+        </SettingsCard>
       ))}
 
       <div className="flex gap-2">
@@ -259,93 +247,7 @@ export function AudienceLimitsEditor({ kind, initial }: { kind: Kind; initial?: 
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
-        <button type="button" disabled={busy} onClick={() => void save()} className="inline-flex min-h-[2.75rem] items-center gap-2 rounded-xl bg-foreground px-5 text-sm font-semibold text-background disabled:opacity-50">
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null} Save {isDl ? "download" : "batch"} limits
-        </button>
-        {note ? (
-          <span role="status" className={cn("text-sm", note.ok ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300")}>
-            {note.text}
-          </span>
-        ) : null}
-      </div>
+      <SaveBar busy={busy} onSave={() => void save()} label={`Save ${isDl ? "download" : "Multi-Link"} limits`} note={note} />
     </div>
-  );
-}
-
-function Card({ title, subtitle, action, children }: { title: string; subtitle: string; action?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <section className="rounded-2xl border border-border bg-card p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="flex items-center gap-2 text-[15px] font-semibold">
-            <Globe2 className="h-4 w-4 shrink-0 text-primary" aria-hidden /> {title}
-          </h3>
-          <p className="mt-0.5 text-[12.5px] text-muted-foreground">{subtitle}</p>
-        </div>
-        {action}
-      </div>
-      <div className="mt-3">{children}</div>
-    </section>
-  );
-}
-
-/** The table: a header row of the two limits, then one row per audience. Same grid in every card. */
-function LimitTable({ columns, rows }: { columns: [string, string]; rows: Row[] }) {
-  return (
-    <div role="table" className="text-sm">
-      <div role="row" className="grid grid-cols-[minmax(0,1fr)_6.5rem_6.5rem] gap-2 pb-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-muted-foreground sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
-        <span role="columnheader">Who</span>
-        <span role="columnheader" className="text-right">
-          {columns[0]}
-        </span>
-        <span role="columnheader" className="text-right">
-          {columns[1]}
-        </span>
-      </div>
-      {rows.map((row) => (
-        <div role="row" key={row.label} className="grid grid-cols-[minmax(0,1fr)_6.5rem_6.5rem] items-center gap-2 border-t border-border/70 py-2 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
-          <span role="rowheader" className="min-w-0">
-            <span className="block font-medium">{row.label}</span>
-            {row.hint ? <span className="block text-[11.5px] leading-snug text-muted-foreground">{row.hint}</span> : null}
-          </span>
-          <NumberBox cell={row.cells[0]} label={`${row.label}: ${columns[0]}`} />
-          <NumberBox cell={row.cells[1]} label={`${row.label}: ${columns[1]}`} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function NumberBox({ cell, label }: { cell: Cell; label: string }) {
-  const { value, set, fallback, max, min = 0, optional } = cell;
-  const [text, setText] = useState(value === null ? "" : String(value));
-  useEffect(() => {
-    setText(value === null ? "" : String(value));
-  }, [value]);
-  const parsed = text.trim() === "" ? null : Number(text);
-  const invalid = parsed === null ? !optional : !Number.isInteger(parsed) || parsed < min || parsed > max;
-  return (
-    <input
-      role="cell"
-      type="number"
-      inputMode="numeric"
-      min={min}
-      max={max}
-      step={1}
-      value={text}
-      placeholder={fallback}
-      aria-label={label}
-      aria-invalid={invalid}
-      onChange={(e) => {
-        setText(e.target.value);
-        const v = e.target.value.trim() === "" ? null : Number(e.target.value);
-        if (v === null ? optional : Number.isInteger(v) && v >= min && v <= max) set(v);
-      }}
-      className={cn(
-        "h-10 w-full rounded-xl bg-background px-3 text-right text-sm tabular-nums outline-none ring-1 ring-inset placeholder:text-muted-foreground/60 focus:ring-2 focus:ring-primary",
-        invalid ? "ring-rose-500" : "ring-border",
-      )}
-    />
   );
 }

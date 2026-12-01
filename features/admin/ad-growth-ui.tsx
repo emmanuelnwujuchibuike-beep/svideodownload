@@ -1,23 +1,21 @@
 import type { ReactNode } from "react";
 
-/** The small layout pieces of Admin → Ads → the small-business settings, in the admin's existing look. */
+import { SettingRow, SettingsCard } from "./ui/settings-kit";
+
+/*
+  The small layout pieces of Admin → Ads (small-business settings) and Admin → Pro free trial — now the shared admin
+  settings kit (owner 2026-12-01: every admin section in the Limits design), so these sections match the rest.
+*/
 export function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-border bg-card p-4">
-      <h3 className="text-sm font-semibold">{title}</h3>
-      <p className="mt-0.5 text-[11.5px] text-muted-foreground">{hint}</p>
-      <div className="mt-3">{children}</div>
-    </section>
+    <SettingsCard title={title} subtitle={hint}>
+      {children}
+    </SettingsCard>
   );
 }
 
 export function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-h-[3rem] items-center justify-between gap-3 border-t border-border/60 py-2 first:border-0">
-      <span className="text-sm font-medium">{label}</span>
-      {children}
-    </div>
-  );
+  return <SettingRow label={label}>{children}</SettingRow>;
 }
 
 export function Label({ text, wide, children }: { text: string; wide?: boolean; children: ReactNode }) {

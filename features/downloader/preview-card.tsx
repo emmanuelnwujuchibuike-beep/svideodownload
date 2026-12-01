@@ -36,6 +36,8 @@ import { useRewardFlow } from "@/features/monetization/use-reward-flow";
 import type { RewardSessionItem } from "@/features/monetization/use-reward-session";
 import { rewardAdsFor, type RewardAd } from "@/lib/monetization/reward-policy";
 import { useInterstitialConfig, useRewardNetwork } from "@/features/monetization/use-interstitial-skip";
+import type { BillingPlan } from "@/lib/monetization/types";
+import { useBatchItemCap } from "@/features/downloader/use-batch-item-cap";
 import { useShowAds } from "@/features/monetization/use-show-ads";
 import { useDirectLink } from "@/features/monetization/use-direct-link";
 import { BRAND_ICONS } from "@/lib/platform-icons";
@@ -60,8 +62,8 @@ interface PreviewCardProps {
 /**
  * Batch selection limits for free members (owner, 2026-08-23).
  *
- * `FREE_BATCH_SELECT_LIMIT` is the hard cap on how many items one batch may
- * carry. `FREE_SELECT_ALL_PROMPT_AT` is the point where "Select all" stops
+ * the plan's batch limit is the hard cap on how many items one batch may
+ * carry. the plan's batch limit is the point where "Select all" stops
  * quietly clamping and instead explains itself: selecting 20 out of 60 without
  * a word looks like a bug, so past this size the upgrade sheet does the talking.
  *
@@ -75,8 +77,8 @@ interface PreviewCardProps {
   above 20".
 
   So BOTH numbers are 20, and they mean two different things:
-   • `FREE_BATCH_SELECT_LIMIT` — the most a free batch may ever contain.
-   • `FREE_SELECT_ALL_PROMPT_AT` — the size above which "Select all" stops
+   • the plan's batch limit — the most a free batch may ever contain.
+   • the plan's batch limit — the size above which "Select all" stops
      silently clamping and shows the upgrade sheet instead.
 
   They are kept as separate constants even though they currently share a value,
@@ -88,8 +90,8 @@ interface PreviewCardProps {
   an error prompt, show error or anything like that"). Hitting a plan ceiling
   is a sales moment; an error toast frames a working product as broken.
 */
-const FREE_BATCH_SELECT_LIMIT = 20;
-const FREE_SELECT_ALL_PROMPT_AT = 20;
+/* Owner 2026-12-01: the cap is no longer a constant — each plan's number is set in Admin → Batch limits
+   (lib/downloads/batch-items.ts; Free 20, Pro / Business unlimited until set) and read by useBatchItemCap. */
 
 export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
   // 2026-11-06: a phone that can't play HEVC is not offered a "Best quality" that plays as sound only (lib/media/playable-formats.ts).
@@ -190,6 +192,8 @@ export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
     [metadata.formats],
   );
   const batchItems = separateItems.length > 1 ? separateItems : tab === "image" ? imageFormats : [];
+  // this plan's batch limit (Admin → Batch limits); null = unlimited, or the plan is not known yet
+  const { cap: itemCap, plan: batchPlan } = useBatchItemCap(batchItems.length > 1);
 
   /*
     🔴 CLOSE THE OPTIMISTIC WINDOW (owner, 2026-08-24: "Some users still select
@@ -212,8 +216,8 @@ export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
     touched, because the effect only acts when the resolved answer says free.
   */
   useEffect(() => {
-    if (!adsReady || !showAds) return; // still unknown, or genuinely premium
-    if (selected.size <= FREE_BATCH_SELECT_LIMIT) return;
+    if (itemCap === null) return; // still unknown, or unlimited on this plan
+    if (selected.size <= itemCap) return;
     /*
       Computed OUTSIDE the state updater on purpose. Raising the upgrade sheet
       from inside a `setSelected(prev => …)` callback would be a side effect in
@@ -228,14 +232,14 @@ export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
       .filter((f) => selected.has(f.formatId))
       // Keep the first N in the picker's own order, so the trim is predictable
       // rather than dropping whichever items a Set happens to iterate last.
-      .slice(0, FREE_BATCH_SELECT_LIMIT)
+      .slice(0, itemCap)
       .map((f) => f.formatId);
     setSelected(new Set(keep));
     setUpgradePrompt({ kind: "cap", total: batchItems.length });
     // Deliberately NOT depending on `selected`/`batchItems`: this reconciles a
     // late entitlement answer, so it must fire on that answer and nothing else.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [adsReady, showAds]);
+  }, [itemCap]);
   const isBatchable = batchItems.length > 1;
   const toggleSelect = (formatId: string) =>
     setSelected((prev) => {
@@ -245,7 +249,7 @@ export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
         return next;
       }
       // Deselecting is always free; only ADDING can cross the cap.
-      if (!isPremiumBatch && next.size >= FREE_BATCH_SELECT_LIMIT) {
+      if (itemCap !== null && next.size >= itemCap) {
         setUpgradePrompt({ kind: "cap", total: batchItems.length });
         return prev;
       }
@@ -257,7 +261,7 @@ export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
    * "Select all", which is where the limit actually bites.
    *
    * Three outcomes, in the order a free member meets them:
-   *  • more than `FREE_SELECT_ALL_PROMPT_AT` items → the upgrade sheet, because
+   *  • more than the plan's batch limit items → the upgrade sheet, because
    *    silently selecting 20 of 60 and saying nothing would read as broken.
    *  • at or under that, but over the cap → select the first 20 and say so.
    *  • Pro → everything, always.
@@ -267,19 +271,17 @@ export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
       setSelected(new Set());
       return;
     }
-    if (!isPremiumBatch && batchItems.length > FREE_SELECT_ALL_PROMPT_AT) {
+    if (itemCap !== null && batchItems.length > itemCap) {
       setUpgradePrompt({ kind: "selectAll", total: batchItems.length });
       return;
     }
-    const take = isPremiumBatch ? batchItems.length : Math.min(batchItems.length, FREE_BATCH_SELECT_LIMIT);
+    const take = itemCap === null ? batchItems.length : Math.min(batchItems.length, itemCap);
     setSelected(new Set(batchItems.slice(0, take).map((f) => f.formatId)));
   };
 
   /* Pro selects everything; a free member's "all" is their cap. Without this
      the tick never fills at 20/60 and the control looks stuck. */
-  const selectableCount = isPremiumBatch
-    ? batchItems.length
-    : Math.min(batchItems.length, FREE_BATCH_SELECT_LIMIT);
+  const selectableCount = itemCap === null ? batchItems.length : Math.min(batchItems.length, itemCap);
   const allSelected = isBatchable && selected.size >= selectableCount;
   const batchBytes = batchItems.reduce((n, f) => (selected.has(f.formatId) ? n + (f.filesize ?? 0) : n), 0);
   /*
@@ -1016,9 +1018,9 @@ export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
                   ({selected.size}/{batchItems.length})
                 </span>
                 {/* The cap is stated UP FRONT, not sprung at item 21. */}
-                {!isPremiumBatch && batchItems.length > FREE_BATCH_SELECT_LIMIT ? (
+                {itemCap !== null && batchItems.length > itemCap ? (
                   <span className="ml-1.5 rounded-md bg-secondary px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                    Free: {FREE_BATCH_SELECT_LIMIT} max
+                    {PLAN_NAMES[batchPlan]}: {itemCap} max
                   </span>
                 ) : null}
               </p>
@@ -1386,8 +1388,10 @@ export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
       <BatchLimitSheet
         kind={upgradePrompt.kind}
         total={upgradePrompt.total}
+        cap={itemCap ?? upgradePrompt.total}
+        plan={batchPlan}
         onSelectMax={() => {
-          setSelected(new Set(batchItems.slice(0, FREE_BATCH_SELECT_LIMIT).map((f) => f.formatId)));
+          setSelected(new Set(batchItems.slice(0, itemCap ?? batchItems.length).map((f) => f.formatId)));
           setUpgradePrompt(null);
         }}
         onClose={() => setUpgradePrompt(null)}
@@ -1406,17 +1410,30 @@ export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
  * sheet with only an upgrade button would strand someone who just wants their
  * files. The free path is the secondary button, not a hidden link.
  */
+/** Plan names as members read them. */
+const PLAN_NAMES: Record<BillingPlan, string> = { free: "Free", pro: "Pro", business: "Business" };
+
+/*
+  The batch limit sheet (owner 2026-12-01: each plan has its own number, Admin → Batch limits). Names the member's own
+  plan and number, and offers a bigger plan only when there is one: Free → Pro, Pro → Business, Business → none.
+*/
 function BatchLimitSheet({
   kind,
   total,
+  cap,
+  plan,
   onSelectMax,
   onClose,
 }: {
   kind: "cap" | "selectAll";
   total: number;
+  cap: number;
+  plan: BillingPlan;
   onSelectMax: () => void;
   onClose: () => void;
 }) {
+  const name = PLAN_NAMES[plan];
+  const upgrade = plan === "free" ? { label: "Go Pro — bigger batches" } : plan === "pro" ? { label: "See Business — bigger batches" } : null;
   // Escape closes, and the page behind cannot scroll while it is open.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1452,30 +1469,32 @@ function BatchLimitSheet({
             <p id="batch-limit-title" className="text-base font-bold leading-snug">
               {kind === "selectAll"
                 ? `Select all is ${total} items`
-                : `Free batches hold ${FREE_BATCH_SELECT_LIMIT} items`}
+                : `${name} batches hold ${cap} items`}
             </p>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
               {kind === "selectAll"
-                ? `Pro downloads all ${total} in one batch with no limit. On the free plan you can take ${FREE_BATCH_SELECT_LIMIT} at a time — grab these, then run another batch.`
-                : `You've selected ${FREE_BATCH_SELECT_LIMIT}, the most a free batch can carry. Go Pro for unlimited selection, or download these and start another batch.`}
+                ? `On the ${name} plan you can take ${cap} at a time — grab these, then run another batch.${upgrade ? " A bigger plan takes more at once." : ""}`
+                : `You've selected ${cap}, the most a ${name} batch can carry. Download these and start another batch${upgrade ? ", or move to a bigger plan." : "."}`}
             </p>
           </div>
         </div>
 
         <div className="mt-4 flex flex-col gap-2">
-          <Link href="/pricing" className="btn-lux btn-lux-primary w-full justify-center">
-            <Crown className="h-4 w-4" /> Go Pro — unlimited batches
-          </Link>
+          {upgrade ? (
+            <Link href="/pricing" className="btn-lux btn-lux-primary w-full justify-center">
+              <Crown className="h-4 w-4" /> {upgrade.label}
+            </Link>
+          ) : null}
           {kind === "selectAll" ? (
             <button type="button" onClick={onSelectMax} className="btn-lux btn-lux-secondary w-full justify-center">
               {/* min(), because a 25-item batch can only ever give 20 — but a
                   22-item one gives 20 too, and "Select 20" must not appear on a
                   batch that has fewer than that. */}
-              Select {Math.min(total, FREE_BATCH_SELECT_LIMIT)} for free
+              Select {Math.min(total, cap)}
             </button>
           ) : (
             <button type="button" onClick={onClose} className="btn-lux btn-lux-secondary w-full justify-center">
-              Continue with {FREE_BATCH_SELECT_LIMIT}
+              Continue with {cap}
             </button>
           )}
         </div>

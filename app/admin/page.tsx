@@ -157,6 +157,7 @@ import { AnalyticsPanel } from "@/features/admin/analytics-panel";
 import { BroadcastComposer } from "@/features/admin/broadcast-composer";
 import { LimitsEditor } from "@/features/admin/limits-editor";
 import { AudienceLimitsLazy } from "@/features/admin/audience-limits-lazy";
+import { BatchItemsLazy } from "@/features/admin/batch-items-lazy";
 import { MultiLinkEditor } from "@/features/admin/multi-link-editor";
 import { MultiLinkMonitor } from "@/features/admin/multi-link-monitor";
 import { RewardNetworkEditor } from "@/features/admin/reward-network-editor";
@@ -670,6 +671,10 @@ export default async function AdminPage() {
           </AdminPanel>
 
           <AdminPanel id="batch-limits">
+            <BatchItemsLazy />
+          </AdminPanel>
+
+          <AdminPanel id="multi-link-limits">
             <AudienceLimitsLazy kind="batches" />
             <div className="mt-6">
               <MultiLinkEditor settings={multiLink} />

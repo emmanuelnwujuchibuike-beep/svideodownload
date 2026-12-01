@@ -391,12 +391,20 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     blurb: "Downloads per day for anonymous visitors and signed-in free members, per country, and each plan's own limits.",
   },
   {
-    // owner 2026-12-01: batch limits get their own tab (they were under Pricing & plans → Multi-Link)
+    // owner 2026-12-01: Multi-Link (several LINKS at once) — its limits per audience and country, and its settings
+    id: "multi-link-limits",
+    label: "Multi-Link limits",
+    category: "downloader",
+    icon: "Boxes",
+    blurb: "Multi-Link downloads per day and links per Multi-Link for anonymous visitors and signed-in free members, per country, and the Multi-Link settings.",
+  },
+  {
+    // owner 2026-12-01: "the 20 at once in a single download" — items per download for Free, Pro and Business
     id: "batch-limits",
     label: "Batch limits",
     category: "downloader",
-    icon: "Boxes",
-    blurb: "Batch downloads per day and links per batch for anonymous visitors and signed-in free members, per country, and the batch settings.",
+    icon: "SlidersHorizontal",
+    blurb: "The most items one download can take at once (a Story, a carousel), for Free, Pro and Business.",
   },
   {
     id: "traffic",

@@ -72,10 +72,13 @@ describe("🔴 validation refuses — never rounds or clamps", () => {
     expect(bad({ feeUsdCents: 2, ngnPerUsd: 1500 }).ok).toBe(false);
     expect(bad({ ngnPerUsd: "2000" }).ok).toBe(false);
   });
-  it("markets: unsupported countries are refused (D2), duplicates too", () => {
-    expect(bad({ markets: ["US"] }).ok).toBe(false);
+  it("owner 12-01: the trial countries are the admin's own — any real two-letter code; junk, duplicates and an empty list refused", () => {
+    expect(bad({ markets: ["NG", "GH"] }).ok).toBe(true);
+    expect(bad({ markets: ["US"] }).ok).toBe(true);
+    expect(bad({ markets: ["Nigeria"] }).ok).toBe(false);
+    expect(bad({ markets: ["ng"] }).ok).toBe(false);
     expect(bad({ markets: ["NG", "NG"] }).ok).toBe(false);
-    expect(bad({ markets: [] }).ok).toBe(true);
+    expect(bad({ markets: [] }).ok).toBe(false);
   });
   it("owner 12-01: the admin CAN switch the trial on for everyone (no code lock)", () => {
     expect(bad({ enabled: true }).ok).toBe(true);

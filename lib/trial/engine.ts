@@ -6,8 +6,6 @@ import { subscriptionRowCurrent } from "@/lib/monetization/plan";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { getPaystackConfig } from "@/lib/paystack/config";
-import { normalizePaystackCountries } from "@/lib/ai/credits/wallet-config";
-import { getLandingSettings } from "@/lib/landing/settings";
 
 import { getProTrialConfig } from "./config";
 import { SUSPICIOUS_TRIAL_RULES, trialAccessFor, type ProTrialConfig } from "./config-rules";
@@ -74,13 +72,8 @@ const isoCountry = (c: string) => {
  * (lib/geo/limit-region.ts), so a VPN cannot move anyone in.
  */
 export async function trialMarkets(config: Pick<ProTrialConfig, "markets">): Promise<string[]> {
-  let paystack: string[] = [];
-  try {
-    paystack = normalizePaystackCountries((await getLandingSettings()).frenzAiPlans.wallet.paystackCountries);
-  } catch {
-    paystack = [];
-  }
-  return [...new Set([...config.markets, ...paystack].map(isoCountry))];
+  // owner 2026-12-01: the trial's OWN countries only (Nigeria by default, else what the admin set) — never the Paystack list
+  return [...new Set(config.markets.map(isoCountry))];
 }
 
 export async function checkTrialEligibility(userId: string, market: string): Promise<TrialEligibility> {

@@ -72,6 +72,8 @@ export function ProTrialSettings({ plan }: { plan: TrialPreviewPlan }) {
   const [draft, setDraft] = useState(String(PRO_TRIAL_DEFAULT_DAYS));
   const [feeDraft, setFeeDraft] = useState((PRO_TRIAL_FEE_DEFAULTS.feeUsdCents / 100).toFixed(2));
   const [rateDraft, setRateDraft] = useState(String(PRO_TRIAL_FEE_DEFAULTS.ngnPerUsd));
+  // owner 2026-12-01: the trial's own countries — Nigeria by default, else what the admin sets
+  const [marketsDraft, setMarketsDraft] = useState("NG");
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/pro-trial", { cache: "no-store" }).catch(() => null);
@@ -84,6 +86,7 @@ export function ProTrialSettings({ plan }: { plan: TrialPreviewPlan }) {
     setDraft(String(j.config.durationDays));
     setFeeDraft((j.config.feeUsdCents / 100).toFixed(2));
     setRateDraft(String(j.config.ngnPerUsd));
+    setMarketsDraft(j.config.markets.join(", "));
   }, []);
   useEffect(() => {
     void load();
@@ -148,8 +151,18 @@ export function ProTrialSettings({ plan }: { plan: TrialPreviewPlan }) {
           </span>
         </Row>
         <p className="pb-2 text-[11.5px] text-muted-foreground">
-          Paystack: {data.paystack.mode} mode · {data.paystack.ready ? "key ready" : `not ready (${data.paystack.problem})`}. The trial is offered only in {data.config.markets.join(", ")} (members on a Nigerian connection).
+          Paystack: {data.paystack.mode} mode · {data.paystack.ready ? "key ready" : `not ready (${data.paystack.problem})`}. The trial is offered only in {data.config.markets.join(", ")} — the device&apos;s own location, so a VPN cannot change it.
         </p>
+        <Row label="Countries">
+          <input
+            value={marketsDraft}
+            onChange={(e) => setMarketsDraft(e.target.value.toUpperCase())}
+            aria-label="Trial countries"
+            placeholder="NG"
+            className="h-10 w-40 rounded-xl bg-background px-3 text-right text-sm uppercase outline-none ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary sm:w-56"
+          />
+        </Row>
+        <p className="pb-2 text-[11.5px] text-muted-foreground">Two-letter country codes, separated by commas (NG = Nigeria, GH = Ghana). Only these countries see the trial. Card payments only.</p>
         <Row label="Trial duration (days)">
           <NumberField value={draft} onChange={setDraft} invalid={!valid} min={PRO_TRIAL_MIN_DAYS} max={PRO_TRIAL_MAX_DAYS} step={1} />
         </Row>
@@ -177,7 +190,7 @@ export function ProTrialSettings({ plan }: { plan: TrialPreviewPlan }) {
           <button
             type="button"
             disabled={!canSaveConfig}
-            onClick={() => feeCheck.ok && void save({ durationDays: n, feeUsdCents: feeCheck.feeShown.amountMinor, ngnPerUsd: rate }, "Saved")}
+            onClick={() => feeCheck.ok && void save({ durationDays: n, feeUsdCents: feeCheck.feeShown.amountMinor, ngnPerUsd: rate, markets: marketsDraft.split(/[s,]+/).map((c) => c.trim().toUpperCase()).filter(Boolean) }, "Saved")}
             className="min-h-[2.5rem] rounded-xl bg-foreground px-4 text-[13px] font-semibold text-background disabled:opacity-40"
           >
             {busy ? "Saving…" : "Save"}

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { AI_WALLET_DEFAULTS, normalizeAiWalletConfig, normalizePaystackCountries, PAYSTACK_COUNTRIES_MAX } from "@/lib/ai/credits/wallet-config";
-import { offeredProviders, paystackAllowedIn, routePayment } from "@/lib/payments/router";
+import { offeredProviders, paystackAllowedIn, routePayment, PAYSTACK_EVERYWHERE } from "@/lib/payments/router";
 
 /*
   Owner, 2026-11-03: "Paystack selection shouldn't show for Global — only supported selected country should Paystack show
@@ -20,19 +20,29 @@ describe("Paystack only in the admin's Paystack countries", () => {
     expect(normalizeAiWalletConfig(null).paystackCountries).toEqual(["NG"]);
   });
 
-  it("a member outside the list is never offered or routed to Paystack — for every purpose", () => {
-    for (const purpose of ["wallet_topup", "sub_purchase", "ai_subscription", "site_subscription", "verification", "ad_campaign"] as const) {
+  it("a member outside the list is never offered or routed to Paystack — for top-ups, verification and ads", () => {
+    for (const purpose of ["wallet_topup", "verification", "ad_campaign"] as const) {
       expect(routePayment({ purpose, market: "other", routing, usable: both, country: "GB", paystackCountries: ["NG"] }), purpose).toEqual(["flutterwave"]);
       expect(offeredProviders({ purpose, market: "other", routing, usable: both, memberChoice: true, country: "US", paystackCountries: ["NG"] }), purpose).toEqual(["flutterwave"]);
     }
+  });
+
+  it("🔴 owner 12-01: SUBSCRIPTIONS reach Paystack in every country (card, Apple Pay, Google Pay…), whatever the list says", () => {
+    for (const purpose of ["site_subscription", "ai_subscription", "sub_purchase"] as const) {
+      expect(routePayment({ purpose, market: "other", routing, usable: both, country: "GB", paystackCountries: ["NG"] }), purpose).toContain("paystack");
+      expect(routePayment({ purpose, market: "other", routing, usable: both, country: "", paystackCountries: ["NG"] }), purpose).toContain("paystack");
+    }
+    // the list still governs everything else (teeth: the exemption is exactly these three)
+    expect([...PAYSTACK_EVERYWHERE].sort()).toEqual(["ai_subscription", "site_subscription", "sub_purchase"]);
   });
 
   it("the member's own pick can't bring Paystack back", () => {
     expect(routePayment({ purpose: "wallet_topup", market: "other", routing, usable: both, country: "GH", paystackCountries: ["NG"], preferred: "paystack" })).toEqual(["flutterwave"]);
   });
 
-  it("with Flutterwave down, a member outside the list has no card rail at all (never a silent Paystack)", () => {
-    expect(routePayment({ purpose: "sub_purchase", market: "other", routing, usable: (p) => p === "paystack", country: "KE", paystackCountries: ["NG"] })).toEqual([]);
+  it("with Flutterwave down, a member outside the list has no card rail for a top-up (never a silent Paystack) — a subscription still has Paystack", () => {
+    expect(routePayment({ purpose: "wallet_topup", market: "other", routing, usable: (p) => p === "paystack", country: "KE", paystackCountries: ["NG"] })).toEqual([]);
+    expect(routePayment({ purpose: "sub_purchase", market: "other", routing, usable: (p) => p === "paystack", country: "KE", paystackCountries: ["NG"] })).toEqual(["paystack"]);
   });
 
   it("a member inside the list keeps the route table exactly as before", () => {

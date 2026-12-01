@@ -22,11 +22,12 @@ export const PRO_TRIAL_NOTIFY_KINDS = [
 export type ProTrialNotifyKind = (typeof PRO_TRIAL_NOTIFY_KINDS)[number];
 
 /**
- * Where the trial may be offered (owner D2: Nigeria first, on the verified NGN Paystack account). A market can only be
- * added here after the Paystack account supports it, test mode proves it and a live pilot passes — the admin cannot
- * switch on a market that is not in this list.
+ * Where the trial is offered (owner 2026-12-01: "free trial is only for Nigeria or set by admin"): Nigeria by default, or
+ * exactly the countries the admin sets in Admin → Pro free trial. Never the Paystack country list. Any real two-letter
+ * country code may be set; the card-check fee is charged in naira wherever the trial is offered.
  */
 export const SUPPORTED_TRIAL_MARKETS = ["NG"] as const;
+export const TRIAL_MARKETS_MAX = 60;
 
 /**
  * Alert-only suspicious-activity thresholds (owner D6). They never block, ban or reject anybody.
@@ -125,12 +126,13 @@ export function validateProTrialConfig(raw: unknown): ProTrialConfigCheck {
       feeShown = f.feeShown;
     } else errors.push(trialFeeRefusalText(f.reason));
   }
-  const supported = new Set<string>(SUPPORTED_TRIAL_MARKETS);
   if (!Array.isArray(markets) || markets.some((m) => typeof m !== "string")) errors.push("markets must be a list of country codes.");
   else {
-    const unsupported = markets.filter((m) => !supported.has(m));
-    if (unsupported.length) errors.push(`Not supported yet: ${unsupported.join(", ")}. Only ${SUPPORTED_TRIAL_MARKETS.join(", ")} can be switched on (owner decision D2).`);
-    if (new Set(markets).size !== markets.length) errors.push("A market is listed twice.");
+    const bad = markets.filter((m) => !/^[A-Z]{2}$/.test(m));
+    if (bad.length) errors.push(`Not a two-letter country code: ${bad.join(", ")}.`);
+    if (markets.length === 0) errors.push("Choose at least one country for the trial.");
+    if (markets.length > TRIAL_MARKETS_MAX) errors.push(`At most ${TRIAL_MARKETS_MAX} countries.`);
+    if (new Set(markets).size !== markets.length) errors.push("A country is listed twice.");
   }
   if (!isRecord(notify)) errors.push("notify must be an object of switches.");
   else {

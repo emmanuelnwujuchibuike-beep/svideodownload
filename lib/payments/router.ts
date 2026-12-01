@@ -52,6 +52,15 @@ export function paystackAllowedIn(country: string, paystackCountries: readonly s
   return country !== "" && paystackCountries.includes(country);
 }
 
+/**
+ * SUBSCRIPTIONS ARE PAID WITH PAYSTACK WORLDWIDE (owner 2026-12-01: "make users globally able to sub with Apple Pay or any
+ * other method by Paystack, not just card and bank transfer"). For these purposes the admin's Paystack country list does
+ * not hide Paystack: a member anywhere reaches Paystack's own checkout, which offers every method switched on for the
+ * account (card, Apple Pay, Google Pay, bank transfer…). Our code never narrows the methods — except the Pro free trial,
+ * which is card only (lib/trial/paystack.ts). Top-ups, coin deposits, ads and verification keep the country list.
+ */
+export const PAYSTACK_EVERYWHERE: ReadonlySet<PaymentPurpose> = new Set<PaymentPurpose>(["site_subscription", "ai_subscription", "sub_purchase"]);
+
 export function routePayment(input: {
   purpose: PaymentPurpose;
   market: PaymentMarket;
@@ -69,7 +78,9 @@ export function routePayment(input: {
 }): TopupProviderId[] {
   const route = input.routing[input.market][input.purpose];
   const order = [route.primary, ...(route.fallback ? [route.fallback] : [])];
-  const allowed = order.filter((p, i) => order.indexOf(p) === i && input.usable(p) && (p !== "paystack" || paystackAllowedIn(input.country, input.paystackCountries)));
+  // subscriptions (owner 2026-12-01): Paystack in EVERY country — card, Apple Pay, Google Pay, whatever the account has on
+  const everywhere = PAYSTACK_EVERYWHERE.has(input.purpose);
+  const allowed = order.filter((p, i) => order.indexOf(p) === i && input.usable(p) && (p !== "paystack" || everywhere || paystackAllowedIn(input.country, input.paystackCountries)));
   const pick = allowed.find((p) => p === input.preferred);
   return pick ? [pick, ...allowed.filter((p) => p !== pick)] : allowed;
 }

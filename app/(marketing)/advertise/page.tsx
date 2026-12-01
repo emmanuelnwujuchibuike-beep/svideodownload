@@ -6,7 +6,7 @@ import { NEU_CHIP, NEU_RAISED, PRIMARY_ACTION, SECONDARY_ACTION } from "@/compon
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { AdvertiseFormats } from "@/features/ads-platform/advertise-formats";
-import { AudienceStats, CaseStudies, CreatorReferralBand, PriceTable } from "@/features/ads-platform/advertise-landing-sections";
+import { CaseStudies, CreatorReferralBand, PriceTable } from "@/features/ads-platform/advertise-landing-sections";
 import { AdvertiseLivePreview } from "@/features/ads-platform/advertise-live-preview";
 import { AdvertisePlacementsPricing } from "@/features/ads-platform/advertise-placements-pricing";
 import { ReferralCapture } from "@/features/ads-platform/referral-capture";
@@ -141,8 +141,6 @@ export default async function AdvertisePage() {
           </TapOnceLink>
 
           <PriceTable sheet={data.sheet} />
-
-          <AudienceStats audience={data.audience} />
 
           <section className="mt-12" aria-labelledby="preview">
             <h2 id="preview" className="font-brand text-[1.35rem] font-bold tracking-[-0.03em]">

@@ -17,6 +17,7 @@ import { claimProviderEvent, claimProviderEventStrict, markProviderEvent } from 
 import { verifyAndActivateTrial } from "@/lib/trial/engine";
 import { scheduleTrialAlert } from "@/lib/trial/notify";
 import { PRO_TRIAL_PURPOSE } from "@/lib/trial/paystack";
+import { PRO_TRIAL_CONVERSION_PURPOSE, settleConversionFromWebhook } from "@/lib/trial/conversion";
 import { handlePaystackTopupReversal } from "@/lib/ai/wallet/topup-reversals";
 import { settlePaystackTransfer } from "@/lib/rewards/paystack-payouts";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -80,6 +81,24 @@ export async function POST(request: Request) {
     500 so Paystack redelivers. A dispute or refund of a trial charge is an admin review alert only (D9) — no automatic
     revocation, no ban.
   */
+  /*
+    The AUTOMATIC PRO CHARGE when a trial ends (owner 2026-12-01). Our server charged the saved card itself; this event only
+    tells us early. Settled from Paystack's own record of OUR reference (never the event body) through the same code the
+    sweep uses, so whichever arrives first records it and the other finds it done. Never the generic sync: that would
+    rewrite the trial's plan row before the conversion is recorded.
+  */
+  if (event.event === "charge.success" && event.data?.metadata?.purpose === PRO_TRIAL_CONVERSION_PURPOSE) {
+    const ref = event.data.reference ?? "";
+    const key = `charge.success:${ref}`;
+    const claim = await claimProviderEventStrict("paystack", key, event.event, ref);
+    if (claim === "unavailable") return NextResponse.json({ error: "Retry" }, { status: 500 });
+    if (claim === "done") return NextResponse.json({ received: true, duplicate: true });
+    const out = await settleConversionFromWebhook(ref).catch(() => "retry" as const);
+    if (out === "retry") return NextResponse.json({ error: "Retry" }, { status: 500 });
+    await markProviderEvent("paystack", key, `pro_trial_conversion:${out}`);
+    return NextResponse.json({ received: true, proTrialConversion: out });
+  }
+
   if (event.event === "charge.success" && event.data?.metadata?.purpose === PRO_TRIAL_PURPOSE) {
     const ref = event.data.reference ?? "";
     const key = `charge.success:${ref}`;

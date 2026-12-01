@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, CalendarClock, Crown, Loader2, Lock, ShieldCheck, X } from "lucide-react";
+import { AlertCircle, CalendarClock, Crown, Loader2, Lock, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
 import { Portal } from "@/components/ui/portal";
@@ -12,10 +12,7 @@ import {
   trialConsentText,
   trialEndDate,
   trialFeeAppliedLabel,
-  trialFeeDescription,
-  trialFeeTerms,
   trialLengthLabel,
-  TRIAL_FEE_TITLE,
   type ProTrialOffer,
 } from "@/lib/trial/pro-trial";
 import { cn } from "@/lib/utils";
@@ -102,22 +99,8 @@ export function ProTrialSheetBody({
           </p>
         </section>
 
-        {/* the fee — its own card, never folded into the price; no amount here (owner 2026-11-30: it is on the label under the button) */}
-        <section aria-labelledby="pro-trial-fee" className="mt-3 rounded-[22px] bg-neutral-950 p-4 text-white">
-          <h3 id="pro-trial-fee" className="flex items-center gap-2 text-[14px] font-bold">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-frenz-violet" aria-hidden /> {TRIAL_FEE_TITLE}
-          </h3>
-          <p className="mt-2 text-[13px] leading-snug text-white/75">{trialFeeDescription()}</p>
-          <p className="mt-1.5 text-[13px] font-semibold leading-snug text-white">{trialFeeTerms()}</p>
-        </section>
-
-        {/* the secure payment step — Paystack's own page (Phase 4) */}
-        <section className="mt-3 flex items-start gap-3 rounded-[22px] border border-dashed border-neutral-300 p-4">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-neutral-500" aria-hidden />
-          <p className="text-[12.5px] leading-snug text-neutral-600">
-            <span className="font-semibold text-neutral-900">Card payments only.</span> The free trial needs a debit or credit card: bank transfer, USSD and wallet payments can&apos;t start it. You enter your card on Paystack&apos;s secure page; Frenzsave never sees or stores your card number. Your bank may ask you to confirm the payment.
-          </p>
-        </section>
+        {/* owner 2026-12-01: the fee card and the "card payments only" note are removed; the consent line and the label
+            under the button still state the ₦ fee, that it is charged now and not refundable */}
 
         {/* consent */}
         <div className="mt-4 flex items-start gap-3">

@@ -80,9 +80,9 @@ describe("eligibility (read-only, re-checked by the database under a lock)", () 
     expect(await engine.checkTrialEligibility("u1", "NG")).toEqual({ eligible: false, reason: "disabled" });
     config.pilot = { enabled: true, userIds: ["someone-else"] };
     expect(await engine.checkTrialEligibility("u1", "NG")).toEqual({ eligible: false, reason: "disabled" });
-    // 🔴 the global switch cannot open it while it is locked (Phase 4C)
+    // owner 12-01: the admin switch opens it to every member
     config.enabled = true;
-    expect(await engine.checkTrialEligibility("u1", "NG")).toEqual({ eligible: false, reason: "disabled" });
+    expect((await engine.checkTrialEligibility("u1", "NG")).eligible).toBe(true);
     config.enabled = false;
     config.pilot = { enabled: true, userIds: ["u1"] };
     expect(await engine.checkTrialEligibility("u1", "US")).toEqual({ eligible: false, reason: "market" });

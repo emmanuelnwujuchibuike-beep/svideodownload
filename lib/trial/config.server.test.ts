@@ -77,10 +77,9 @@ describe("🔴 validation refuses — never rounds or clamps", () => {
     expect(bad({ markets: ["NG", "NG"] }).ok).toBe(false);
     expect(bad({ markets: [] }).ok).toBe(true);
   });
-  it("🔴 Phase 4C: the trial for EVERYONE cannot be switched on by any save", () => {
-    const r = bad({ enabled: true });
-    expect(r.ok).toBe(false);
-    expect(!r.ok && r.errors.join(" ")).toMatch(/owner-only pilot/);
+  it("owner 12-01: the admin CAN switch the trial on for everyone (no code lock)", () => {
+    expect(bad({ enabled: true }).ok).toBe(true);
+    expect(bad({ enabled: false }).ok).toBe(true);
   });
   it("🔴 the pilot: account ids only, at most 3, never switched on empty", () => {
     const id = "6f1f8a8e-2c3b-4c5d-8e9f-0a1b2c3d4e5f";

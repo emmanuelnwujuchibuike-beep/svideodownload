@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { checkSourceUrl } from "@/lib/source-url";
 import type { MediaKind, PlatformId } from "@/types";
 import { PASTE_LINK_PLACEHOLDER } from "@/lib/downloads/paste-placeholder";
+import { failureCopyFor } from "@/lib/downloads/failure-copy";
 
 /*
   🔴 CODE-SPLIT, ALL OF IT (owner, 2026-08-16: "make the download page…
@@ -521,7 +522,7 @@ export function DownloadBox({
       {multiLinkBlock}
 
       {validationError || error ? (
-        <p role="alert" className={cn("mt-2 text-sm font-medium", onCard ? "text-rose-500" : "text-rose-300")}>{validationError ?? error}</p>
+        <p role="alert" className={cn("mt-2 text-sm font-medium", onCard ? "text-rose-500" : "text-rose-300")}>{validationError ?? (error ? failureCopyFor(error, planReady && plan === "free") : null)}</p>
       ) : null}
       {justQueued ? (
         <p className={cn("mt-2 text-sm font-medium", onCard ? "text-emerald-600 dark:text-emerald-400" : "text-emerald-300")}>Added to your downloads ↓</p>

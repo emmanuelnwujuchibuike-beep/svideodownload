@@ -19,6 +19,7 @@ import { useGatewayMemory } from "@/features/download-hub/use-gateway-memory";
 import { MultiLinkButton } from "@/features/downloader/multi-link/multi-link-button";
 import type { MultiLinkPublicConfig } from "@/lib/downloads/multi-link-config";
 import { PASTE_LINK_PLACEHOLDER } from "@/lib/downloads/paste-placeholder";
+import { failureCopyFor } from "@/lib/downloads/failure-copy";
 import {
   getServerSnapshot as getServerDownloads,
   getSnapshot as getDownloads,
@@ -622,7 +623,7 @@ export function Downloader({
 
       {(validationError || error) && status !== "fetching" ? (
         <ErrorCard
-          message={validationError ?? error ?? "Something went wrong."}
+          message={validationError ?? (error ? failureCopyFor(error, planReady && plan === "free") : null) ?? "Something went wrong."}
           isValidation={!!validationError}
           sourceUrl={url}
           onRetry={validationError ? undefined : startFetch}

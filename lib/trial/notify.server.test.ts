@@ -69,7 +69,7 @@ describe("trial admin alerts reuse the existing once-only email + admin push", (
   });
 });
 
-describe("the member reminder (D8) — prepared, not sent", () => {
+describe("the member reminder (D8)", () => {
   it("states the actual amount, currency, interval and date, and never promises the charge will go through", () => {
     const r = buildTrialReminder({ planName: "Pro", chargeAt: "2026-12-04T12:00:00Z", subscription: { amountMinor: 150_000, currency: "NGN" }, interval: "monthly", timeZone: "UTC" });
     const text = r.lines.join(" ");
@@ -81,7 +81,7 @@ describe("the member reminder (D8) — prepared, not sent", () => {
     expect(text).toContain("may not go through on its own");
     expect(text).not.toMatch(/will be charged automatically|guarantee/i);
   });
-  it("is not wired to anything yet (no sender imports it in this phase)", async () => {
+  it("owner 12-01: it is SENT — only through the member notices (lib/trial/member-notify.ts), nowhere else", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
     const hits: string[] = [];
@@ -93,6 +93,6 @@ describe("the member reminder (D8) — prepared, not sent", () => {
       }
     };
     for (const d of ["app", "features", "lib", "components"]) walk(path.join(process.cwd(), d));
-    expect(hits.sort()).toEqual(["lib/trial/notify.server.test.ts", "lib/trial/notify.ts"]);
+    expect(hits.sort()).toEqual(["lib/trial/member-notify.ts", "lib/trial/notify.server.test.ts", "lib/trial/notify.ts"]);
   });
 });

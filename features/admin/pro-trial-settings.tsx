@@ -1,6 +1,5 @@
 "use client";
 
-import { Info } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useSensitiveAction } from "@/features/admin/use-sensitive-action";
@@ -119,8 +118,6 @@ export function ProTrialSettings({ plan }: { plan: TrialPreviewPlan }) {
 
   if (loadFailed) return <p className="text-sm text-muted-foreground">Couldn&apos;t load the Pro free trial settings. Try again in a moment.</p>;
   if (!data) return <p className="text-sm text-muted-foreground">Loading…</p>;
-  const pilot = data.config.pilot;
-  const meListed = pilot.userIds.includes(data.me);
   const canSaveConfig = valid && feeCheck.ok && !busy;
   const s = data.stats;
   const count = (...keys: string[]) => (s ? keys.reduce((t, k) => t + (s.byStatus[k] ?? 0), 0) : null);
@@ -132,53 +129,27 @@ export function ProTrialSettings({ plan }: { plan: TrialPreviewPlan }) {
         A card-verified free trial of {plan.planName}. The member pays a one-time card check ({formatTrialMoney(fees.fee)}, about {formatTrialMoney(fees.feeShown)}), gets {plan.planName} for the trial, and the existing {plan.planName} plan charges when it ends unless they cancel.
       </p>
 
-      <p role="status" className="flex items-start gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/[0.06] px-3.5 py-3 text-[13px] text-amber-900 dark:text-amber-200">
-        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        <span>
-          <strong>Owner-only pilot phase.</strong> The trial is closed to members. Only accounts on the pilot list below can start it, and only while the pilot is on. The first Pro charge after a trial is not built yet — nobody is charged when a trial ends.
-        </span>
-      </p>
       {note ? <p role="status" className={note.ok ? "text-sm text-emerald-700 dark:text-emerald-300" : "text-sm text-rose-700 dark:text-rose-300"}>{note.text}</p> : null}
-
-      <Section title="Owner-only pilot" hint="Live Paystack, your own card, one account at a time. Each payment is started by you, on the trial page.">
-        <Row label="Pilot is on">
-          <span className="flex items-center gap-2">
-            <span className={cn("text-sm font-semibold", pilot.enabled ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground")}>{pilot.enabled ? "On" : "Off"}</span>
-            {pilot.enabled ? (
-              <button type="button" disabled={busy} onClick={() => void save({ pilot: { ...pilot, enabled: false } }, "Pilot stopped — no new attempts")} className="min-h-[2.5rem] rounded-xl bg-rose-600 px-3 text-[13px] font-semibold text-white disabled:opacity-40">
-                Stop pilot now
-              </button>
-            ) : (
-              <button type="button" disabled={busy || pilot.userIds.length === 0} onClick={() => void save({ pilot: { ...pilot, enabled: true } }, "Pilot on")} className="min-h-[2.5rem] rounded-xl bg-foreground px-3 text-[13px] font-semibold text-background disabled:opacity-40">
-                Turn pilot on
-              </button>
-            )}
-          </span>
-        </Row>
-        <Row label="Pilot accounts">
-          <span className="text-right text-[12px] tabular-nums text-muted-foreground">{pilot.userIds.length ? pilot.userIds.map((id) => (id === data.me ? `${id} (you)` : id)).join(", ") : "None"}</span>
-        </Row>
-        <div className="mt-2 flex flex-wrap justify-end gap-2">
-          {meListed ? (
-            <button type="button" disabled={busy} onClick={() => void save({ pilot: { enabled: pilot.userIds.length > 1 ? pilot.enabled : false, userIds: pilot.userIds.filter((id) => id !== data.me) } }, "Your account was removed from the pilot")} className="min-h-[2.5rem] rounded-xl border border-border px-3 text-[13px] font-semibold">
-              Remove my account
-            </button>
-          ) : (
-            <button type="button" disabled={busy} onClick={() => void save({ pilot: { ...pilot, userIds: [...pilot.userIds, data.me] } }, "Your account was added to the pilot")} className="min-h-[2.5rem] rounded-xl border border-border px-3 text-[13px] font-semibold">
-              Add my account ({data.me.slice(0, 8)}…)
-            </button>
-          )}
-        </div>
-        <p className="mt-2 text-[11.5px] text-muted-foreground">
-          Paystack: {data.paystack.mode} mode · {data.paystack.ready ? "key ready" : `not ready (${data.paystack.problem})`}. The trial is offered only in {data.config.markets.join(", ")} — your connection must come from there.
-        </p>
-      </Section>
 
       <Section title="Trial configuration" hint="Validated and audited on the server. Saving asks for your password.">
         <Row label="Offer the trial to everyone">
-          <input type="checkbox" className="h-5 w-5" checked={false} disabled aria-describedby="pro-trial-locked" onChange={() => undefined} />
+          <span className="flex items-center gap-2">
+            <span className={cn("text-sm font-semibold", data.config.enabled ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground")}>{data.config.enabled ? "On" : "Off"}</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={data.config.enabled}
+              disabled={busy}
+              onClick={() => void save({ enabled: !data.config.enabled }, data.config.enabled ? "Trial turned off for members" : "Trial is on for members")}
+              className={cn("min-h-[2.5rem] rounded-xl px-3 text-[13px] font-semibold disabled:opacity-40", data.config.enabled ? "bg-rose-600 text-white" : "bg-foreground text-background")}
+            >
+              {data.config.enabled ? "Turn off" : "Turn on"}
+            </button>
+          </span>
         </Row>
-        <p id="pro-trial-locked" className="pb-2 text-[11.5px] text-muted-foreground">Locked off until the pilot is reviewed and a later phase is approved.</p>
+        <p className="pb-2 text-[11.5px] text-muted-foreground">
+          Paystack: {data.paystack.mode} mode · {data.paystack.ready ? "key ready" : `not ready (${data.paystack.problem})`}. The trial is offered only in {data.config.markets.join(", ")} (members on a Nigerian connection).
+        </p>
         <Row label="Trial duration (days)">
           <NumberField value={draft} onChange={setDraft} invalid={!valid} min={PRO_TRIAL_MIN_DAYS} max={PRO_TRIAL_MAX_DAYS} step={1} />
         </Row>

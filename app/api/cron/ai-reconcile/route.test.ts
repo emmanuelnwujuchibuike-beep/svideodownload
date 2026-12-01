@@ -46,12 +46,22 @@ vi.mock("@/lib/trial/engine", () => ({
     return trialExpiry;
   }),
 }));
+let conversionAnswer: unknown = { due: 1, converted: 1, failed: 0, actionRequired: 0, pending: 0 };
+vi.mock("@/lib/trial/conversion", () => ({
+  convertDueTrials: vi.fn(async (o: unknown) => {
+    calls.conversions = [o];
+    if (conversionAnswer === "throw") throw new Error("paystack down");
+    return conversionAnswer;
+  }),
+  sendTrialReminders: vi.fn(async (o: unknown) => ((calls.reminders = [o]), { due: 1, sent: 1 })),
+}));
 const { POST, GET } = await import("./route");
 const call = (fn: typeof POST) => fn(new Request("https://frenzsave.com/api/cron/ai-reconcile", { method: "POST" }));
 
 beforeEach(() => {
   authorized = false;
   trialExpiry = 2;
+  conversionAnswer = { due: 1, converted: 1, failed: 0, actionRequired: 0, pending: 0 };
   for (const k of Object.keys(calls)) delete calls[k];
 });
 
@@ -110,5 +120,23 @@ describe("ai-reconcile cron — wallet top-ups and AI plan purchases", () => {
   it("Phase 4C.1 · unauthorized runs never reach the trial sweep", async () => {
     await call(POST);
     expect(calls.trials).toBeUndefined();
+    expect(calls.conversions).toBeUndefined();
+  });
+
+  it("owner 12-01 · trials that ended are CHARGED every run (bounded: 10, 30 s), the result reported", async () => {
+    authorized = true;
+    const body = (await (await call(POST)).json()) as Record<string, unknown>;
+    expect(calls.conversions).toEqual([{ limit: 10, budgetMs: 30_000 }]);
+    expect(body.proTrialConversions).toEqual({ due: 1, converted: 1, failed: 0, actionRequired: 0, pending: 0 });
+    expect(calls.reminders).toEqual([{ limit: 50 }]);
+    expect(body.proTrialReminders).toEqual({ due: 1, sent: 1 });
+  });
+
+  it("owner 12-01 · a failing charge sweep is visible and never stops the expiry or the rest", async () => {
+    authorized = true;
+    conversionAnswer = "throw";
+    const body = (await (await call(POST)).json()) as Record<string, unknown>;
+    expect(body.proTrialConversions).toEqual({ error: "pro trial conversion failed" });
+    expect(body.proTrialsExpired).toBe(2);
   });
 });

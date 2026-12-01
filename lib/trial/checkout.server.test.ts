@@ -110,10 +110,12 @@ describe("🔴 starting the card check — owner-only pilot", () => {
     expect((await engine.startTrialCheckout({ id: "owner-1", email: "o@example.com" }, "NG", "https://x")).ok).toBe(false);
     expect(ps.inits).toHaveLength(0);
   });
-  it("the global switch cannot open it while locked", async () => {
+  it("owner 12-01: the admin switch \"Offer the trial to everyone\" opens it to ANY member (no pilot needed)", async () => {
     config.enabled = true;
     config.pilot = { enabled: false, userIds: [] };
-    expect((await engine.startTrialCheckout({ id: "member-9", email: "m@example.com" }, "NG", "https://x")).ok).toBe(false);
+    expect((await engine.startTrialCheckout({ id: "member-9", email: "m@example.com" }, "NG", "https://x")).ok).toBe(true);
+    config.enabled = false;
+    expect((await engine.startTrialCheckout({ id: "member-10", email: "n@example.com" }, "NG", "https://x")).ok).toBe(false);
   });
   it("outside Nigeria → refused (D2), nothing initialized", async () => {
     expect((await engine.startTrialCheckout({ id: "owner-1", email: "o@example.com" }, "US", "https://x")).ok).toBe(false);

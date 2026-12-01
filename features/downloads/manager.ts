@@ -13,7 +13,8 @@ import { getMedia, mediaKey, saveMedia } from "@/features/downloads/local-media"
 import { toast } from "@/features/ui/toast";
 import { isIosDevice, saveBlob, saveFilesToDevice, saveToDevice } from "@/lib/client-download";
 import { DOWNLOAD_COMPLETED_EVENT, DOWNLOAD_LIMIT_EVENT, DOWNLOAD_PREPARING_EVENT, type DownloadPreparingDetail } from "@/lib/downloads/completion-event";
-import { DOWNLOAD_502_MESSAGE, DOWNLOAD_FAILED_MESSAGE, downloadFailureMessage } from "@/lib/downloads/failure-copy";
+import { DOWNLOAD_502_MESSAGE, DOWNLOAD_FAILED_MESSAGE, downloadFailureMessage, failureCopyFor } from "@/lib/downloads/failure-copy";
+import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { clampTitle } from "@/lib/downloads/title";
 import { beginCriticalActivity } from "@/lib/pwa/activity-lock";
 import type { MediaKind, PlatformId } from "@/types";
@@ -497,7 +498,20 @@ function extFor(type: string): string {
  * Falls back to the status only when there is genuinely nothing better: a
  * response with no JSON body, or one whose body does not name a reason.
  */
+/**
+ * Owner 2026-12-01: the "Upgrade to Pro" line is only for a visitor KNOWN to be free (signed out, or /api/me said
+ * free). A Pro or Business member, or one whose plan has not loaded yet, is never told to upgrade.
+ */
+function pitchUpgrade(): boolean {
+  const e = readEntitlements();
+  return e ? e.plan === "free" : !hasAuthCookie();
+}
+
 async function failureMessage(res: Response): Promise<string> {
+  return failureCopyFor(await rawFailureMessage(res), pitchUpgrade());
+}
+
+async function rawFailureMessage(res: Response): Promise<string> {
   // Owner, 2026-09-13: "failed error 502 download shows this error message
   // instead". Named BEFORE the body is read — the server's 502 body says
   // "Download failed. Please try again.", and the owner wants this sentence,
@@ -807,9 +821,10 @@ async function run(id: string) {
         not the reason; this names both, and points at the one thing that
         actually changes the outcome for a platform-refused link.
       */
-      toast(DOWNLOAD_FAILED_MESSAGE, "error", {
+      const pitch = pitchUpgrade();
+      toast(failureCopyFor(DOWNLOAD_FAILED_MESSAGE, pitch), "error", {
         duration: 8000,
-        action: { label: "Go Pro", onClick: () => window.location.assign("/pricing") },
+        ...(pitch ? { action: { label: "Go Pro", onClick: () => window.location.assign("/pricing") } } : {}),
       });
     }
   } finally {

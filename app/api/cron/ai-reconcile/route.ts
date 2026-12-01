@@ -22,6 +22,7 @@ import { sweepCoinSubRenewals } from "@/lib/sub/wallet-pay";
 import { expireWalletPlans, sweepCoinPlanRenewals } from "@/lib/plans/wallet-plans";
 import { reconcilePendingSubPurchases } from "@/lib/sub/server";
 import { expireTrials } from "@/lib/trial/engine";
+import { convertDueTrials, sendTrialReminders } from "@/lib/trial/conversion";
 import { sweepPrivacyExpiry } from "@/lib/privacy/center";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cronAuthorized } from "@/lib/cron/auth";
@@ -112,8 +113,12 @@ async function run(request: Request) {
     bounded call (200 rows, FOR UPDATE SKIP LOCKED, so an overlapping run skips rows another holds). It touches ONLY
     provider paystack_trial rows. It is cleanup, not the gate: Pro access already ends on the date (lib/monetization/plan.ts).
   */
+  // Owner 2026-12-01: trials that reached their end are CHARGED for Pro first (lib/trial/conversion.ts), before the expiry below
+  const proTrialConversions = await convertDueTrials({ limit: 10, budgetMs: 30_000 }).catch(() => ({ error: "pro trial conversion failed" }));
+  // ...and every member whose trial is charged within 24 hours is told the amount and date, once (D8)
+  const proTrialReminders = await sendTrialReminders({ limit: 50 }).catch(() => ({ error: "pro trial reminders failed" }));
   const proTrialsExpired = await expireTrials(200).then((n) => (n === null ? { error: "pro trial expiry failed" } : n)).catch(() => ({ error: "pro trial expiry failed" }));
-  return NextResponse.json({ ...ai, adPayments, subPurchases, walletTopups, aiPlanPurchases, coinDeposits, exclusiveAffiliates, cryptoDepositsExpired, fundingAlerts, weeklyAwards, payouts, autoWithdrawals, privacyExpiry, subReminders, subFanout, followerMilestones, affiliateCommissions, sitePlanExpiry, flutterwaveRenewals, coinNotifications, giftNotifications, coinSubRenewals, coinPlanRenewals, walletPlansExpired, proTrialsExpired });
+  return NextResponse.json({ ...ai, adPayments, subPurchases, walletTopups, aiPlanPurchases, coinDeposits, exclusiveAffiliates, cryptoDepositsExpired, fundingAlerts, weeklyAwards, payouts, autoWithdrawals, privacyExpiry, subReminders, subFanout, followerMilestones, affiliateCommissions, sitePlanExpiry, flutterwaveRenewals, coinNotifications, giftNotifications, coinSubRenewals, coinPlanRenewals, walletPlansExpired, proTrialConversions, proTrialReminders, proTrialsExpired });
 }
 
 export const GET = run;

@@ -15,6 +15,9 @@ const calls = { verify: [] as (string | null)[][], sync: [] as string[], claims:
 let claimAnswer: "new" | "retry" | "done" | "unavailable" = "new";
 let verifyAnswer: { outcome: string } = { outcome: "active" };
 vi.mock("@/lib/trial/engine", () => ({ verifyAndActivateTrial: async (ref: string, u: string | null) => (calls.verify.push([ref, u]), verifyAnswer) }));
+let conversionOut = "converted";
+const conversionCalls: string[] = [];
+vi.mock("@/lib/trial/conversion", () => ({ PRO_TRIAL_CONVERSION_PURPOSE: "frenz_pro_trial_conversion", settleConversionFromWebhook: async (ref: string) => (conversionCalls.push(ref), conversionOut) }));
 vi.mock("@/lib/trial/notify", () => ({ scheduleTrialAlert: (kind: string) => void calls.alerts.push(kind) }));
 vi.mock("@/lib/paystack/sync", () => ({ syncPaystackEvent: async (e: string) => void calls.sync.push(e) }));
 vi.mock("@/lib/paystack/site-plan-verify", () => ({ activateSitePlanFromReference: async () => ({ ok: false, reason: "test" }) }));
@@ -47,6 +50,8 @@ beforeEach(() => {
   for (const k of Object.keys(calls) as (keyof typeof calls)[]) calls[k] = [];
   claimAnswer = "new";
   verifyAnswer = { outcome: "active" };
+  conversionOut = "converted";
+  conversionCalls.length = 0;
 });
 
 describe("🔴 the legacy signature (kept exactly as it was)", () => {
@@ -113,6 +118,33 @@ describe("🔴 trial-purpose routing", () => {
     expect(calls.alerts).toEqual(["chargeback"]);
     expect(calls.sync).toHaveLength(0);
     expect(calls.verify).toHaveLength(0);
+  });
+});
+
+describe("🔴 the automatic Pro charge after a trial (owner 12-01)", () => {
+  const CONV = "frenz_trialconv_" + "e".repeat(32);
+  const conv = () => ({ event: "charge.success", data: { reference: CONV, amount: 150000, currency: "NGN", metadata: { purpose: "frenz_pro_trial_conversion", user_id: "m1", trial_id: "t1", site_plan: "pro" } } });
+  it("is settled by the conversion code (from the Paystack record), NEVER the generic sync or the site-plan branch", async () => {
+    const res = await deliver(conv());
+    expect(res.status).toBe(200);
+    expect(conversionCalls).toEqual([CONV]);
+    expect(calls.sync).toHaveLength(0);
+    expect(calls.verify).toHaveLength(0);
+    expect(calls.claims).toEqual([`strict:charge.success:${CONV}`]);
+    expect(calls.marks).toEqual([`charge.success:${CONV}=pro_trial_conversion:converted`]);
+  });
+  it("duplicate → acknowledged, nothing settled twice; cannot settle yet → 500 so Paystack redelivers, not marked", async () => {
+    claimAnswer = "done";
+    expect(await (await deliver(conv())).json()).toMatchObject({ duplicate: true });
+    expect(conversionCalls).toHaveLength(0);
+    claimAnswer = "new";
+    conversionOut = "retry";
+    expect((await deliver(conv())).status).toBe(500);
+    expect(calls.marks).toHaveLength(0);
+  });
+  it("an unsigned conversion event does nothing", async () => {
+    expect((await deliver(conv(), null)).status).toBe(400);
+    expect(conversionCalls).toHaveLength(0);
   });
 });
 

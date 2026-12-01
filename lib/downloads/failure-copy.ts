@@ -55,6 +55,33 @@ export const DOWNLOAD_FAILED_MESSAGE =
   "Download failed. Upgrade to Pro to download all restricted videos.";
 
 /**
+ * The same failure, for someone who must NOT be told to upgrade (owner, 2026-12-01: "This error shouldn't show …
+ * upgrade to pro on a user that is already in pro or business plan").
+ *
+ * `pitch` is true only when the visitor is KNOWN to be on the free plan (signed out, or /api/me answered "free").
+ * A paying member — or a member whose plan has not loaded yet — gets the sentence without the Pro line, so a paid
+ * account is never asked to buy what it already has. The three sentences above map to fixed paid wordings; any
+ * other text carrying the line (e.g. the worker's copy of the extraction sentence) has it removed.
+ */
+const PAID_WORDING: Record<string, string> = {
+  [LINK_NOT_SERVABLE_MESSAGE]: "Oops — looks like your link can't be served at the moment. Please try again later.",
+  [DOWNLOAD_502_MESSAGE]: "Error 502: download failed. Please try again.",
+  [DOWNLOAD_FAILED_MESSAGE]: "Download failed. Please try again.",
+};
+
+export function failureCopyFor(message: string, pitch: boolean): string {
+  if (pitch) return message;
+  const fixed = PAID_WORDING[message];
+  if (fixed) return fixed;
+  const stripped = message
+    .replace(/,?\s*or upgrade to Pro to download all restricted videos\.?/i, ".")
+    .replace(/\s*Upgrade to Pro to download all restricted videos\.?/i, "")
+    .replace(/\.\.$/, ".")
+    .trim();
+  return stripped || message;
+}
+
+/**
  * The sentence for a failed download response, given its status.
  *
  * One function so the client cannot grow a fourth phrasing — the drift this

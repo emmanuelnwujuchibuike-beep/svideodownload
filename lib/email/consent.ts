@@ -109,6 +109,9 @@ export const MEMBER_EMAIL_KINDS = {
   coin_transaction: "transactional",
   // 0317/0318: the Exclusive affiliate programme — your application was approved / not approved / paused / active again
   exclusive_affiliate_status: "transactional",
+  // owner 2026-12-01: the Pro free trial's billing notices — "your card is charged tomorrow", "Pro started, you were
+  // charged", "your card could not be charged" (lib/trial/member-notify.ts). About money the member agreed to: never optional.
+  pro_trial_billing: "transactional",
 } as const satisfies Record<string, EmailCategory>;
 export type MemberEmailKind = keyof typeof MEMBER_EMAIL_KINDS;
 

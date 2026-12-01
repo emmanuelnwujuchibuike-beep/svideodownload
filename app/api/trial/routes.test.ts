@@ -18,7 +18,7 @@ vi.mock("@/lib/admin/reauth", () => ({ requireSensitiveAdmin: async () => sensit
 const saves: unknown[][] = [];
 vi.mock("@/lib/trial/config", () => ({
   getProTrialConfig: async () => ({ enabled: false, durationDays: 3, feeUsdCents: 10, ngnPerUsd: 2000, markets: ["NG"], notify: {}, pilot: { enabled: false, userIds: [] } }),
-  saveProTrialConfig: async (patch: unknown, actor: string) => (saves.push([patch, actor]), (patch as { enabled?: boolean }).enabled ? { ok: false, status: 400, errors: ["locked"] } : { ok: true, config: {}, movedTrials: 0 }),
+  saveProTrialConfig: async (patch: unknown, actor: string) => (saves.push([patch, actor]), ({ ok: true, config: {}, movedTrials: 0 })),
 }));
 vi.mock("@/lib/trial/paystack", () => ({ trialPaystackKey: async () => ({ ok: true, mode: "live", key: "sk_live_SUPER_SECRET" }) }));
 
@@ -68,7 +68,7 @@ describe("/api/admin/pro-trial", () => {
     const res = await adminRoute.GET();
     const text = await res.text();
     expect(res.status).toBe(200);
-    expect(JSON.parse(text)).toMatchObject({ me: "admin-1", paystack: { mode: "live", ready: true }, globalLocked: true, stats: { attempts: 2 } });
+    expect(JSON.parse(text)).toMatchObject({ me: "admin-1", paystack: { mode: "live", ready: true }, globalLocked: false, stats: { attempts: 2 } });
     expect(text).not.toContain("sk_live_SUPER_SECRET");
   });
   it("POST: without a fresh password the sensitive gate answers and nothing is saved", async () => {
@@ -84,9 +84,10 @@ describe("/api/admin/pro-trial", () => {
     expect(ok.status).toBe(200);
     expect(saves).toEqual([[{ durationDays: 5 }, "admin-1"]]);
   });
-  it("🔴 POST: switching the trial on for everyone is refused (Phase 4C lock)", async () => {
+  it("owner 12-01: an admin (with a fresh password) switches the trial on for everyone", async () => {
     sensitive = { ok: true, user: { id: "admin-1" } };
     const res = await adminRoute.POST(new Request("https://x", { method: "POST", body: JSON.stringify({ patch: { enabled: true } }) }));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(200);
+    expect(saves).toEqual([[{ enabled: true }, "admin-1"]]);
   });
 });

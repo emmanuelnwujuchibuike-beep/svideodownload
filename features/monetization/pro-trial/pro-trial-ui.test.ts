@@ -24,27 +24,25 @@ const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;|&#3
 
 describe("🔴 the card-check sheet shows the offer's own values before any payment", () => {
   const html = text(renderToStaticMarkup(createElement(ProTrialSheetBody, { offer, now: NOW, state: "review", consent: false, onConsent: () => undefined, onConfirm: () => undefined })));
-  it("the trial length, the fee and its terms, the price, the interval and the first charge date", () => {
+  it("the trial length, the price, the interval and the first charge date", () => {
     expect(html).toContain("Start your 5-day free trial");
-    expect(html).toContain("Card Validity & Fraud Prevention Fee");
-    expect(html).toContain("It is not refundable and will not be credited toward your Pro subscription.");
     expect(html).toContain("₦1,234");
     expect(html).toContain("₦1,234/month");
     expect(html).toContain("Monthly");
     // the first charge date is the open time + the configured duration
     expect(html).toContain(new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(trialEndDate(NOW, 5)));
   });
-  it("🔴 D3: the naira charged is in the label under the button and in the consent; the fee CARD still names no amount; the button says verify to claim", () => {
+  it("🔴 D3: the naira charged is in the label under the button and in the consent; the button says verify to claim", () => {
     expect(html).toContain("Verify card to claim free trial");
     expect(html).toContain("Card validity and fraud prevention fee applied: ₦200 (about $0.10), charged now");
     expect(html).toContain(`I agree to a one-time ${formatTrialMoney(PRO_TRIAL_FEE)} card validity and fraud prevention fee now`);
-    const card = html.slice(html.indexOf("Card Validity & Fraud Prevention Fee"), html.indexOf("Card payments only."));
-    expect(card.length).toBeGreaterThan(50);
-    expect(card).not.toMatch(/₦\d|\$\d/);
+    expect(html).toContain("which is not refundable");
     expect(html).not.toContain("Charged today");
   });
-  it("🔴 says the trial is for CARD payments only (owner, 2026-11-30)", () => {
-    expect(html).toContain("Card payments only. The free trial needs a debit or credit card: bank transfer, USSD and wallet payments can't start it.");
+  it("owner 2026-12-01: the fee card and the card-payments-only note are removed from the sheet", () => {
+    expect(html).not.toContain("Card Validity &amp; Fraud Prevention Fee");
+    expect(html).not.toContain("Card Validity & Fraud Prevention Fee");
+    expect(html).not.toContain("Card payments only.");
   });
   it("collects no card details and keeps the confirm button off until consent", () => {
     const raw = renderToStaticMarkup(createElement(ProTrialSheetBody, { offer, now: NOW, state: "review", consent: false, onConsent: () => undefined, onConfirm: () => undefined }));

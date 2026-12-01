@@ -54,8 +54,8 @@ export interface ProTrialPilot {
 export const PRO_TRIAL_PILOT_MAX_USERS = 3;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** Phase 4C lock: the global switch cannot be turned on by any save until a later, separately approved phase. */
-export const PRO_TRIAL_GLOBAL_ENABLE_LOCKED = true;
+/** Owner 2026-12-01: the trial is for MEMBERS — the admin switch "Offer the trial to everyone" turns it on. No code lock. */
+export const PRO_TRIAL_GLOBAL_ENABLE_LOCKED = false;
 
 export interface ProTrialConfig {
   enabled: boolean;

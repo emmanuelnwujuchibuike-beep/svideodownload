@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { aiToolCards, type AiToolCard, type AiToolId } from "@/features/ai/frenz-ai-tools-grid";
-import { AiCreditsChip } from "@/features/ai/design/ai-welcome-parts";
+import { AiPlanUsageChip } from "@/features/ai/design/ai-welcome-parts";
 import { TapOnceLink } from "@/features/ui/tap-once-link";
 import { formatCredits } from "@/lib/ai/credits/units";
 import { LinkPendingStripe } from "@/features/navigation/link-pending-stripe";
@@ -232,7 +232,7 @@ export function FrenzAIExplore({
         </Link>
         <div className="flex items-center justify-between gap-3">
           <h1 className="m-0 font-heading text-[34px] font-extrabold leading-tight tracking-[-1px]">AI Studio</h1>
-          <AiCreditsChip />
+          <AiPlanUsageChip base={aiHref} />
         </div>
         <p className="m-0 mt-1.5 text-[14px] leading-snug text-frenz-muted">
           Your photos and videos stay on your device until you press Create. Nothing is charged before that.

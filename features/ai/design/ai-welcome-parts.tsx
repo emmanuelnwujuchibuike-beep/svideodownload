@@ -34,28 +34,6 @@ export function AiCreditsPill({ className }: { className?: string }) {
 }
 
 /**
- * "Plan and usage" on the hero, where the credit balance pill was (owner, 2026-12-01: "put plan and usage button here where this
- * credit balance is"). The balance itself is one tap away on the credits card below. Glass, like the Frenz AI pill beside it, the
- * same height; it opens the usage page (`${base}/usage`). Nothing for a guest, as the pill was.
- */
-export function AiPlanUsagePill({ base, className }: { base: string; className?: string }) {
-  const { who } = useAiCreditBalance();
-  if (who !== "member") return null;
-  return (
-    <Link
-      href={`${base}/usage`}
-      className={cn(
-        "flex h-11 items-center gap-1.5 rounded-full ai-glass ai-glass--media px-3.5 text-[14px] font-bold text-white no-underline transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:active:scale-100",
-        className,
-      )}
-    >
-      <Gauge className="h-4 w-4" aria-hidden />
-      Plan and usage
-    </Link>
-  );
-}
-
-/**
  * The credits card: the real balance, Earn (the quests) and View (usage & history) — the flows the
  * strip already opens. A guest sees the sign-in door instead of a figure nobody has.
  */
@@ -108,6 +86,31 @@ export function AiCreditsCard({ base, className }: { base: string; className?: s
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * 🔴 "PLAN AND USAGE" ON THE AI STUDIO PAGE, where the credit balance chip was (owner, 2026-12-02: "this plan and usage I told
+ * you should be a button in the AI page, not the welcome page, and the button should tap instantly and open the plan and usage
+ * page"). A real link to `${base}/usage`: prefetched while idle so it opens at once, and it answers the tap the moment it lands
+ * (pressed + pending state) — never a decoration. Nothing for a guest, as the chip was.
+ */
+export function AiPlanUsageChip({ base, className }: { base: string; className?: string }) {
+  const { who } = useAiCreditBalance();
+  if (who !== "member") return null;
+  return (
+    <TapOnceLink
+      href={`${base}/usage`}
+      warmOnIdle
+      spinner={false}
+      className={cn(
+        "flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-frenz-line bg-frenz-card px-3.5 text-[14px] font-bold text-frenz-ink no-underline shadow-frenz-card transition active:scale-[0.96] data-[pending]:opacity-70 motion-reduce:active:scale-100",
+        className,
+      )}
+    >
+      <Gauge className="h-4 w-4 text-frenz-violet" aria-hidden />
+      Plan and usage
+    </TapOnceLink>
   );
 }
 

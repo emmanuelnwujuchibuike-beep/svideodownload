@@ -72,7 +72,10 @@ describe("the wave and the robot take turns, and the next visit opens with the o
     new Function("localStorage", "document", HERO_BOOT_JS)({ getItem: () => "robot" }, { documentElement: darkRoot, querySelectorAll: () => metas });
     expect(metas[0]!.c).toBe("#1d1446");
     // the same colours the robot's ground starts with (hero-rotation.ts heroTopColour)
-    expect(css).toMatch(/\.fz-fx__robo \{[^}]*background: linear-gradient\(180deg, #ffffff 0%, #ffffff 9%, #dde8ff/);
+    // the robot's hero is plain white with no lights (owner, 2026-12-02) — the gradient is on the page below it
+    expect(css).toMatch(/\.fz-fx__robo \{[^}]*background: #ffffff;/);
+    expect(css).toMatch(/\.fz-fx__robo > b \{\s*display: none;/);
+    expect(css).toMatch(/\.fz-cover-page::after \{[^}]*#ffffff 420px, #eef3ff 480px[^}]*#ece8ff 660px/);
     expect(css).toMatch(/\.dark \.fz-fx__robo \{\s*background: linear-gradient\(180deg, #1d1446 0%/);
     // storage that throws (private mode) never breaks the page
     expect(() => new Function("localStorage", "document", HERO_BOOT_JS)({ getItem: () => { throw new Error("denied"); } }, { documentElement: new Root() })).not.toThrow();

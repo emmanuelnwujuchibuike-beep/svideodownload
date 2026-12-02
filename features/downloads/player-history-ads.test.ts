@@ -153,8 +153,8 @@ describe("2026-11-30: the History ad has no timer — swipe away any time; right
 
   it("no countdown for the History ad (swipeNext), as for a reward video", () => {
     expect(c).toContain("const untimed = reward || swipeNext;");
-    expect(c).toContain("useState<number>(untimed ? 0 : DEFAULT_VAST_INTERSTITIAL.skipAfterSeconds)");
-    expect(c).toMatch(/if \(untimed\) return;/);
+    expect(c).toContain("useState<number>(untimed ? 0 : sequenceSeconds || DEFAULT_VAST_INTERSTITIAL.skipAfterSeconds)");
+    expect(c).toMatch(/if \(untimed \|\| sequenceSeconds\) return;/);
   });
 
   it("the side zones are there from the first frame: left moves on, right opens the card", () => {

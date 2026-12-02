@@ -12,7 +12,7 @@ const page = src("features/ai/frenz-ai-explore.tsx");
 
 function rules(s: string) {
   return {
-    header: s.includes(">AI Studio</h1>") && s.includes("<AiCreditsChip />") && s.includes("Your photos and videos stay on your device until you press Create."),
+    header: s.includes(">AI Studio</h1>") && s.includes("<AiPlanUsageChip base={aiHref} />") && s.includes("Your photos and videos stay on your device until you press Create."),
     chips: ["All", "Video", "Audio", "Yours", "Models"].every((l) => s.includes(`label: "${l}" }`)) && s.includes("scrollIntoView"),
     // the real third audio tool, not the design's placeholder
     realAudio: s.includes('const audio = [tool("text_to_audio"), tool("voice_clone"), tool("audio_library")];') && !s.includes("[Third audio tool]"),

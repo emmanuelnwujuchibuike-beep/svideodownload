@@ -1,7 +1,7 @@
 import { SelfAdSlot } from "@/features/ads-platform/serve/self-ad-slot";
 import { AiMembersGate } from "@/features/ai/design/ai-members-gate";
 import { AiShowcase } from "@/features/ai/design/ai-showcase";
-import { AiCreditsCard, AiPlanUsagePill } from "@/features/ai/design/ai-welcome-parts";
+import { AiCreditsCard, AiCreditsPill } from "@/features/ai/design/ai-welcome-parts";
 import { FrenzLogo } from "@/components/brand/frenz-logo";
 import { BadgeCheck, ShieldCheck, Zap } from "lucide-react";
 import { FrenzAIWelcomeLive } from "@/features/ai/frenz-ai-welcome-live";
@@ -78,7 +78,7 @@ export function FrenzAIWelcome({
                   </span>
                   <span className="font-heading text-[16px] font-bold text-white">Frenz AI</span>
                 </span>
-                <AiPlanUsagePill base={base} />
+                <AiCreditsPill />
               </>
             }
           />

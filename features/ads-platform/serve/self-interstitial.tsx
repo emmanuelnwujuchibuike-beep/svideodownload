@@ -105,7 +105,14 @@ export function SelfInterstitial({
   // 🔴 nor the History viewer's ad (owner, 2026-11-30: "the history shouldn't have a timer, it should be able to be
   // swiped away … non should be a timer") — the timer belongs to the download moments only
   const untimed = reward || swipeNext;
-  const [left, setLeft] = useState<number>(untimed ? 0 : DEFAULT_VAST_INTERSTITIAL.skipAfterSeconds);
+  /*
+    🔴 THE DOWNLOAD-COMPLETE PAIR COUNTS DOWN 30 s (owner, 2026-12-02: "the count down should be 30 seconds … first one plays in
+    the first 15 seconds and the second one starts the next 15 seconds"). One countdown across the whole sequence — every
+    segment's length added up — so Skip appears only after the second ad, never after the first. Fixed at open: the admin's
+    single-ad delay does not shorten it.
+  */
+  const [sequenceSeconds] = useState(() => (segment ? segment.seconds * segment.total : 0));
+  const [left, setLeft] = useState<number>(untimed ? 0 : sequenceSeconds || DEFAULT_VAST_INTERSTITIAL.skipAfterSeconds);
   /*
     The History ad's second page (owner, 2026-11-30): the first right tap shows the advertiser's card — the og:image of
     the page it links to, its title, description and Visit — full screen; the second right tap moves on.
@@ -119,7 +126,7 @@ export function SelfInterstitial({
   const swipeFrom = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    if (untimed) return;
+    if (untimed || sequenceSeconds) return;
     let alive = true;
     const opened = Date.now();
     void loadAdsConfig()
@@ -135,7 +142,7 @@ export function SelfInterstitial({
     return () => {
       alive = false;
     };
-  }, [untimed]);
+  }, [untimed, sequenceSeconds]);
   /*
     🔴 A PAUSED AD STOPS ITS TIMER (owner, 2026-11-27: "if a video ad is paused the timer should stop counting, so users
     don't pause the ad all through the timer"). `held` is true while the ad's video is paused (the ad's own pause

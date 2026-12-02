@@ -42,6 +42,18 @@ describe("Download complete plays a PAIR of 15 s video ads", () => {
     expect(pairOk(moments, interstitial.split("endSegment();").join(""))).toBe(false);
   });
 
+  // owner, 2026-12-02: "the count down should be 30 seconds … not 15" — one countdown across both ads, Skip only after the second
+  const countdownOk = (i: string) =>
+    i.includes("useState(() => (segment ? segment.seconds * segment.total : 0))") &&
+    i.includes("useState<number>(untimed ? 0 : sequenceSeconds || DEFAULT_VAST_INTERSTITIAL.skipAfterSeconds)") &&
+    // the admin's single-ad delay never shortens the pair's countdown
+    i.includes("if (untimed || sequenceSeconds) return;");
+  it("the pair counts down 30 s (15 s × 2) — Skip never appears after the first ad", () => {
+    expect(countdownOk(interstitial)).toBe(true);
+    expect(countdownOk(interstitial.replace("segment.seconds * segment.total", "segment.seconds"))).toBe(false);
+    expect(countdownOk(interstitial.replace("if (untimed || sequenceSeconds) return;", "if (untimed) return;"))).toBe(false);
+  });
+
   it("the second ad is never the first, and none is chosen when only one video exists", () => {
     const pool = [{ cr: "a" }, { cr: "b" }, { cr: "c" }];
     for (let i = 0; i < 40; i += 1) expect(pickNextNoRepeat(pool.filter((x) => x.cr !== "a"), "a")?.cr).not.toBe("a");

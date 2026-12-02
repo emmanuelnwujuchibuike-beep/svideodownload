@@ -4125,8 +4125,11 @@ body:has(.frenz-canvas-page) {
   position: absolute;
   z-index: -2;
   pointer-events: none;
-  height: 900px;
-  background: linear-gradient(180deg, #ffffff 0px, #ffffff 330px, #f2f6ff 500px, #eeeafd 630px, #f8f6ff 760px, rgb(255 255 255 / 0) 900px);
+  height: 960px;
+  /* 🔴 2026-12-02 (owner: "the robot blue didn't mix with the purple … the hero should be white, other area should take the
+     gradient"): white through the hero (it is 500px, dissolving from 420px), then a light blue that melts through in-between
+     tints into lilac, and back to white */
+  background: linear-gradient(180deg, #ffffff 0px, #ffffff 420px, #eef3ff 480px, #ecf0ff 540px, #ebecff 600px, #ece8ff 660px, #f1edff 740px, #f8f6ff 830px, rgb(255 255 255 / 0) 960px);
   opacity: 0;
   transition: opacity 1200ms ease;
 }
@@ -4507,9 +4510,15 @@ html[data-hero="robot"] .fz-fx > canvas {
   display: block;
   opacity: 0;
   transition: opacity var(--fz-turn) ease-in-out;
-  /* 2026-12-01 (owner: "some part white, some part lilac gradient, but still more white"): lilac only across the top quarter
-     (under the header), white from the middle down — it was lilac through 45% of the hero */
-  background: linear-gradient(180deg, #ffffff 0%, #ffffff 9%, #dde8ff 17%, #ebebff 27%, #f7f6ff 39%, #ffffff 52%, #ffffff 100%);
+  /* 🔴 2026-12-02 (owner: "the hero on the robot should be white, other area — that's what should take the gradient"): the
+     robot's hero is plain white with no lights; the blue-into-lilac lives only on the page below it (.fz-cover-top::after) */
+  background: #ffffff;
+}
+.fz-fx__robo > b {
+  display: none;
+}
+.dark .fz-fx__robo > b {
+  display: block;
 }
 .dark .fz-fx__robo {
   background: linear-gradient(180deg, #1d1446 0%, #1a1240 45%, #160f38 75%, #120c2e 100%);

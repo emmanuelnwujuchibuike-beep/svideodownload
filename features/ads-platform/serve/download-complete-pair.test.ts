@@ -22,8 +22,11 @@ describe("Download complete plays a PAIR of 15 s video ads", () => {
     m.includes('a.mediaType === "video" && a.cr !== picked.ad.cr') &&
     m.includes("pickNextNoRepeat(") &&
     // the first hands over to the second at once; after the second the ad closes
-    m.includes("setShowing({ ...cur, ad: next, sequence: { next: null } });") &&
-    m.includes("segment={showing.sequence ? { seconds: SEGMENT_SECONDS, onEnd: advance } : undefined}") &&
+    m.includes("setShowing({ ...cur, ad: next, sequence: { next: null, index: cur.sequence.index + 1, total: cur.sequence.total } });") &&
+    // 1/2 then 2/2, and the pair stays ONE dialog (the skip countdown carries on)
+    m.includes("sequence = { next: second, index: 0, total: 2 };") &&
+    m.includes("key={showing.sequence ? `${showing.placement}:pair` : showing.ad.cr}") &&
+    m.includes("segment={showing.sequence ? { seconds: SEGMENT_SECONDS, onEnd: advance, index: showing.sequence.index, total: showing.sequence.total } : undefined}") &&
     // a segment is cut at its own length and does not loop
     i.includes("e.target.currentTime >= s.seconds") &&
     i.includes("loop={!reward && !segment}") &&
@@ -43,6 +46,37 @@ describe("Download complete plays a PAIR of 15 s video ads", () => {
     const pool = [{ cr: "a" }, { cr: "b" }, { cr: "c" }];
     for (let i = 0; i < 40; i += 1) expect(pickNextNoRepeat(pool.filter((x) => x.cr !== "a"), "a")?.cr).not.toBe("a");
     expect(pickNextNoRepeat([{ cr: "a" }].filter((x) => x.cr !== "a"), "a")).toBeNull();
+  });
+});
+
+describe("the pair is shown as two ads: a split progress line, 1/2 then 2/2, and the Pro button in its own corner", () => {
+  const ad = read("features/ads-platform/serve/fullscreen-video-ad.tsx");
+  const interstitial = read("features/ads-platform/serve/self-interstitial.tsx");
+  const ok = (a: string, i: string) =>
+    // one line part per ad: finished parts full, this one filling, the rest waiting
+    a.includes("steps.total > 1") &&
+    a.includes("i < steps.index ? 1 : i === steps.index ? progress : 0") &&
+    // the label
+    a.includes("` ${steps.index + 1}/${steps.total}`") &&
+    // the line fills over the capped 15 s, not the whole video
+    a.includes("Math.min(v.duration, capSeconds)") &&
+    // the Pro button is NOT over the picture or the sponsor: its own row, opposite the skip control
+    a.includes("{topLeft}") &&
+    i.includes("topLeft={proButton}") &&
+    i.includes("topRight={skipControl(true)}") &&
+    i.includes("steps={segment ? { index: segment.index, total: segment.total } : undefined}");
+  it("is wired", () => {
+    expect(ok(ad, interstitial)).toBe(true);
+  });
+  it("teeth: one undivided line, no label, or the Pro button back under the skip control fails", () => {
+    expect(ok(ad.split("steps.total > 1").join("false"), interstitial)).toBe(false);
+    expect(ok(ad.split("steps.index + 1").join("1"), interstitial)).toBe(false);
+    expect(ok(ad, interstitial.replace("topLeft={proButton}", ""))).toBe(false);
+  });
+  it("the Reward video format takes 30 s by default, raised for the owner — never lowered", () => {
+    const sql = read("supabase/migrations/0333_reward_video_30s.sql");
+    expect(sql).toContain("set max_duration_seconds = 30 where code = 'REWARD_VIDEO' and (max_duration_seconds is null or max_duration_seconds < 30)");
+    expect(sql.split("\n").filter((l) => !l.startsWith("--")).join("\n")).not.toMatch(/'[^']*;[^']*'/);
   });
 });
 

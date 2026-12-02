@@ -110,8 +110,12 @@ describe("the wave never heats a phone and nothing runs when nobody is looking",
   });
 
   it("30 fps and a capped pixel density on touch (1.25×); low-power; no antialias, depth or alpha", () => {
-    expect(wave).toContain("const frameMs = coarse ? 1000 / 30 - 2 : 1000 / 60 - 2;");
-    expect(wave).toContain("const dprCap = coarse ? 1.25 : 1.5;");
+    // 2026-12-01: the Frenz AI welcome hero asks for a CALM version (20 fps, half speed, 1x) — the landing's default is untouched
+    expect(wave).toContain("const frameMs = calm ? 1000 / 20 - 2 : coarse ? 1000 / 30 - 2 : 1000 / 60 - 2;");
+    expect(wave).toContain("const dprCap = calm ? 1 : coarse ? 1.25 : 1.5;");
+    expect(wave).toContain("const speed = calm ? 0.45 : 1;");
+    expect(fx).not.toContain("calm"); // the landing / Download wave never takes the calm path
+    expect(readFileSync("features/ai/design/ai-wave-bg.tsx", "utf8")).toContain("calm: true,");
     expect(wave).toContain('powerPreference: "low-power"');
     expect(wave).toMatch(/antialias: false,\s*alpha: false,\s*depth: false,/);
   });
@@ -130,8 +134,12 @@ describe("the wave never heats a phone and nothing runs when nobody is looking",
   });
 
   it("Reduce Motion, Data Saver and low-memory devices get one still frame and no turns", () => {
-    expect(fx).toContain('window.matchMedia("(prefers-reduced-motion: reduce)").matches ||');
-    expect(fx).toContain("!!nav.connection?.saveData ||");
+    // the check lives in its own tiny module (2026-12-01) so the AI hero does not pull in the whole landing hero
+    const still = readFileSync("features/downloads/hero-still.ts", "utf8");
+    expect(still).toContain('window.matchMedia("(prefers-reduced-motion: reduce)").matches ||');
+    expect(still).toContain("!!nav.connection?.saveData ||");
+    expect(fx).toContain('import { wantsStill } from "./hero-still";');
+    expect(readFileSync("features/ai/design/ai-wave-bg.tsx", "utf8")).not.toContain("hero-fx");
     expect(fx).toContain("let stopped = still;");
   });
 

@@ -15,7 +15,7 @@ const parts = src("features/ai/design/ai-welcome-parts.tsx");
 function rules(w: string, l: string, p: string) {
   return {
     // the admin's showcase (videos autoplay muted) as the full-bleed hero, with the two glass pills over it
-    hero: /<AiShowcase\s+slides=\{slides\}\s+base=\{base\}\s+variant="hero"/.test(w) && w.includes("<AiCreditsPill />") && w.includes("Frenz AI</span>"),
+    hero: /<AiShowcase\s+slides=\{slides\}\s+base=\{base\}\s+variant="hero"/.test(w) && w.includes("<AiPlanUsagePill base={base} />") && w.includes("Frenz AI</span>"),
     // the credits card: real balance (the strip's own live snapshot), Earn and View
     creditsCard: w.includes("<AiCreditsCard base={base} />") && p.includes("useAiCreditBalance()") && p.includes('href="/quests"') && p.includes("`${base}/usage`"),
     // the intro and the three chips — no gradient text

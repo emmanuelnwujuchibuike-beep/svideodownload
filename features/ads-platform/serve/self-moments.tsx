@@ -71,7 +71,7 @@ interface Showing {
   /** 2026-11-27: the download-complete ad played while a download prepares — cut short, it stops that download */
   prep?: { stop: DownloadPreparingDetail["stop"]; watched: boolean };
   /** 2026-12-01: this ad is one 15 s segment of the Download-complete pair; `next` is the second video, absent on the second itself */
-  sequence?: { next: EligibleAd | null };
+  sequence?: { next: EligibleAd | null; index: number; total: number };
 }
 
 const REWARD_PLACEMENTS = new Set(["ai_video_save_reward", "hd_download_reward", "batch_download_reward"]);
@@ -239,7 +239,7 @@ export function SelfMoments() {
       if (picked.ad.mediaType === "video") {
         const pool = eligible("download_completed_interstitial", onWallpapers ? { page: "download" } : {});
         const second = pool ? pickNextNoRepeat(pool.pool.ads.filter((a) => a.mediaType === "video" && a.cr !== picked.ad.cr), picked.ad.cr) : null;
-        if (second) sequence = { next: second };
+        if (second) sequence = { next: second, index: 0, total: 2 };
       }
       const withSequence: Showing = sequence ? { ...picked, sequence } : picked;
       const s: Showing = detail ? { ...withSequence, prep: { stop: detail.stop, watched: false } } : withSequence;
@@ -332,7 +332,7 @@ export function SelfMoments() {
     const next = cur.sequence.next;
     if (next) {
       recordShown(cur.placement, next.cr);
-      setShowing({ ...cur, ad: next, sequence: { next: null } });
+      setShowing({ ...cur, ad: next, sequence: { next: null, index: cur.sequence.index + 1, total: cur.sequence.total } });
       return;
     }
     if (cur.prep) cur.prep.watched = true;
@@ -344,8 +344,9 @@ export function SelfMoments() {
   if (!showing) return null;
   return (
     <SelfInterstitial
-      key={showing.ad.cr}
-      segment={showing.sequence ? { seconds: SEGMENT_SECONDS, onEnd: advance } : undefined}
+      // a pair stays ONE dialog from the first ad to the second (the skip countdown carries on); a single ad is keyed by itself
+      key={showing.sequence ? `${showing.placement}:pair` : showing.ad.cr}
+      segment={showing.sequence ? { seconds: SEGMENT_SECONDS, onEnd: advance, index: showing.sequence.index, total: showing.sequence.total } : undefined}
       ad={showing.ad}
       placement={showing.placement}
       page={showing.page}

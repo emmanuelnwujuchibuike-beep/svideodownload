@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 
-import { formatMoney, formatSpecs, fromPrice, offeredFormats, recommendedSize, type AdCatalog } from "@/lib/ads-platform/offer";
+import { formatSpecs, fromOffer, offeredFormats, recommendedSize, type AdCatalog } from "@/lib/ads-platform/offer";
+
+import { FromPrice } from "./from-price";
 
 import { Chip, formatIcon, IconChip } from "./advertise-ui";
 import { loadAdCatalog } from "./catalog-client";
@@ -35,14 +37,14 @@ export function AdvertiseFormats() {
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
       {formats.map((f) => {
-        const from = fromPrice(cat, f.code);
+        const offer = fromOffer(cat, f.code);
         return (
           <li key={f.code} className="flex gap-3.5 rounded-[1.4rem] bg-card p-4 ring-1 ring-inset ring-black/[0.07] dark:ring-white/10">
             <IconChip icon={formatIcon(f.code)} />
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-2">
                 <p className="text-[15px] font-semibold">{f.name}</p>
-                {from !== null ? <span className="whitespace-nowrap text-[12px] font-semibold text-muted-foreground">from {formatMoney(from, cat.settings.display_currency)}</span> : null}
+                <FromPrice offer={offer} currency={cat.settings.display_currency} />
               </div>
               {f.description ? <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{f.description}</p> : null}
               {/* creative requirements (§43): the admin's own advice and the smallest size we accept */}

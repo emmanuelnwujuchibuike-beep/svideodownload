@@ -235,6 +235,46 @@ export function fromPrice(cat: AdCatalog, formatCode: string): number | null {
   return prices.length ? Math.min(...prices.map((p) => p.price_minor)) : null;
 }
 
+/**
+ * The lowest price on offer AFTER the live promotion, with the list price it came from — for "from $X" lines that must show the
+ * slash (owner, 2026-12-01: "you didn't put the price slash on the ad slot selection — the most important page"). The discount is
+ * computed exactly as `estimate` does (floor of list × percent), so the number on the first page is the number the quote ends on.
+ * `percent` is 0 when no promotion applies (nothing is crossed out then).
+ */
+export interface FromOffer {
+  list: number;
+  price: number;
+  percent: number;
+}
+
+function cheapestOffer(cat: AdCatalog, pairs: readonly (readonly [string, string])[], now: number): FromOffer | null {
+  let best: FromOffer | null = null;
+  for (const [code, durationId] of pairs) {
+    const list = priceFor(cat, code, durationId);
+    if (list === null) continue;
+    const percent = bestPromotion(cat, code, durationId, now)?.discount_percent ?? 0;
+    const price = Math.max(0, list - Math.floor((list * percent) / 100));
+    if (!best || price < best.price) best = { list, price, percent };
+  }
+  return best;
+}
+
+/** A format's cheapest placement and duration, after the live promotion. */
+export function fromOffer(cat: AdCatalog, formatCode: string, now: number = Date.now()): FromOffer | null {
+  const codes = offeredPlacements(cat, formatCode).map((p) => p.code);
+  return cheapestOffer(cat, codes.flatMap((c) => cat.durations.map((d) => [c, d.id] as const)), now);
+}
+
+/** One placement's cheapest duration, after the live promotion. */
+export function placementOffer(cat: AdCatalog, placementCode: string, now: number = Date.now()): FromOffer | null {
+  return cheapestOffer(cat, cat.durations.map((d) => [placementCode, d.id] as const), now);
+}
+
+/** One duration's cheapest placement among `placementCodes`, after the live promotion. */
+export function durationOffer(cat: AdCatalog, placementCodes: readonly string[], durationId: string, now: number = Date.now()): FromOffer | null {
+  return cheapestOffer(cat, placementCodes.map((c) => [c, durationId] as const), now);
+}
+
 /** `price_minor` in the advertiser's terms: USD cents → $12.50, NGN kobo → ₦1,250, credits → 120 credits. */
 export function formatMoney(minor: number, currency: Currency): string {
   if (currency === "CREDIT") return `${minor.toLocaleString("en-US")} ${minor === 1 ? "credit" : "credits"}`;

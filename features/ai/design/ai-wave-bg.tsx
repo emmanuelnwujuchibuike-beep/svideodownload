@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-import { wantsStill } from "@/features/downloads/hero-fx";
+import { wantsStill } from "@/features/downloads/hero-still";
 
 /**
  * The landing's sound-wave hero, behind the Frenz AI welcome carousel (owner, 2026-12-01: "make the landing/Download hero wave
@@ -37,6 +37,8 @@ export function AiWaveBg({ active }: { active: boolean }) {
           if (gone) return;
           wave.current = mountWave(el, {
             still: wantsStill(),
+            // soft and light (owner, 2026-12-01: "doesn't compete with the first landing"): 20 fps, half speed, a lower pixel ratio
+            calm: true,
             active: activeNow.current,
             // the landing places the ribbons under its lede; here the words sit low, so a stand-in line 40% down the hero lifts the
             // ribbons above them and the headline rests on the darker grid floor
@@ -47,10 +49,11 @@ export function AiWaveBg({ active }: { active: boolean }) {
         .catch(() => undefined);
     };
     // once the page has opened, then an idle moment — never in the way of the first paint
+    // not in the way of the page opening (owner, 2026-12-01: "the AI page is taking time to open"): after load, then a short beat, then idle
     const idle = () => {
       const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-      if (ric) ric(start, { timeout: 2500 });
-      else timer = window.setTimeout(start, 400);
+      if (ric) timer = window.setTimeout(() => ric(start, { timeout: 2500 }), 1200);
+      else timer = window.setTimeout(start, 1600);
     };
     if (document.readyState === "complete") idle();
     else window.addEventListener("load", idle, { once: true });

@@ -29,7 +29,7 @@ import {
   estimate,
   formatMoney,
   formatSpecs,
-  fromPrice,
+  fromOffer,
   maxPlacements,
   offeredDurations,
   offeredFormats,
@@ -56,6 +56,7 @@ import { storedRefCode } from "./referral-capture";
 import { TrialNotice, trialOff, useTrial } from "./trial-notice";
 import { freeAlternatives, isFull, loadSlotAvailability, nextFreeLabel, type SlotAvailability } from "./slot-availability-client";
 import { guaranteeText, ViewsPicker, viewsEstimate } from "./views-picker";
+import { FromPrice } from "./from-price";
 
 /**
  * The advertiser application — eight steps on one page.
@@ -633,7 +634,7 @@ export function AdvertiseWizard() {
           <StepTitle title="Choose your ad format" sub="How your ad appears on Frenzsave. You can preview it before you pay." />
           <div className="mt-4 space-y-2.5" role="radiogroup" aria-label="Ad format">
             {offeredFormats(cat).map((f) => {
-              const from = fromPrice(cat, f.code);
+              const offer = fromOffer(cat, f.code);
               const card = (
                 <OptionCard
                   key={f.code}
@@ -647,7 +648,7 @@ export function AdvertiseWizard() {
                         : { formatCode: f.code, placementCodes: [], durationId: null, name: form.name || `${f.name} campaign` },
                     )
                   }
-                  trailing={from !== null ? <span className="whitespace-nowrap text-[12px] font-semibold text-muted-foreground">from {formatMoney(from, cat.settings.display_currency)}</span> : null}
+                  trailing={<FromPrice offer={offer} currency={cat.settings.display_currency} />}
                 >
                   {f.description}
                   <span className="mt-2 flex flex-wrap gap-1.5">

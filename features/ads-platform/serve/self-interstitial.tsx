@@ -76,7 +76,7 @@ export function SelfInterstitial({
    * `seconds`, whichever comes first (it never loops), then `onEnd` is called exactly once — the caller swaps in the next
    * ad, or closes after the last.
    */
-  segment?: { seconds: number; onEnd: () => void };
+  segment?: { seconds: number; onEnd: () => void; index: number; total: number };
   /**
    * The History viewer's ad (owner, 2026-10-15: "users should be able to next it by swiping
    * or tapping at the left or right but during the count down nothing swipe or next should
@@ -149,6 +149,11 @@ export function SelfInterstitial({
   const segmentRef = useRef(segment);
   segmentRef.current = segment;
   const segmentFired = useRef(false);
+  // the next ad of a sequence arrives in the SAME dialog (the skip countdown carries on): its end may fire again, its play starts anew
+  useEffect(() => {
+    segmentFired.current = false;
+    setEnded(false);
+  }, [ad.cr]);
   const endSegment = () => {
     const s = segmentRef.current;
     if (!s || segmentFired.current) return;
@@ -329,14 +334,14 @@ export function SelfInterstitial({
             <span aria-hidden> · </span>
             {offer.off !== null && offer.originalPrice ? (
               <>
-                <s className="font-medium text-white/70" aria-label={`was ${offer.originalPrice}`}>
+                <s className="font-medium text-white/70 max-[400px]:hidden" aria-label={`was ${offer.originalPrice}`}>
                   {offer.originalPrice}
                 </s>{" "}
               </>
             ) : null}
             {offer.price}
             {offer.period}
-            {offer.showSale && offer.off !== null ? <span className="ml-1 rounded-full bg-white/25 px-1.5 py-0.5 text-[10px] font-bold">-{offer.off}%</span> : null}
+            {offer.showSale && offer.off !== null ? <span className="ml-1 rounded-full bg-white/25 px-1.5 py-0.5 text-[10px] font-bold max-[400px]:hidden">-{offer.off}%</span> : null}
           </>
         ) : null}
       </span>
@@ -401,16 +406,16 @@ export function SelfInterstitial({
       style={swipeNext ? { touchAction: "none" } : undefined}
     >
       <FullscreenAd
+        key={ad.cr}
         ad={ad}
         placement={placement}
         page={page}
         loop={!reward && !segment}
-        topRight={
-          <div className="flex flex-col items-end gap-2">
-            {skipControl(true)}
-            {proButton}
-          </div>
-        }
+        // the skip control at the right, "Skip forever with Pro" opposite it at the left (owner, 2026-12-01: it was blocking the ad)
+        topRight={skipControl(true)}
+        topLeft={proButton}
+        steps={segment ? { index: segment.index, total: segment.total } : undefined}
+        capSeconds={segment?.seconds}
         note={
           reward
             ? rewardText

@@ -72,7 +72,7 @@ describe("the wave and the robot take turns, and the next visit opens with the o
     new Function("localStorage", "document", HERO_BOOT_JS)({ getItem: () => "robot" }, { documentElement: darkRoot, querySelectorAll: () => metas });
     expect(metas[0]!.c).toBe("#1d1446");
     // the same colours the robot's ground starts with (hero-rotation.ts heroTopColour)
-    expect(css).toMatch(/\.fz-fx__robo \{[^}]*background: linear-gradient\(180deg, #ece8ff 0%/);
+    expect(css).toMatch(/\.fz-fx__robo \{[^}]*background: linear-gradient\(180deg, #e9e5ff 0%/);
     expect(css).toMatch(/\.dark \.fz-fx__robo \{\s*background: linear-gradient\(180deg, #1d1446 0%/);
     // storage that throws (private mode) never breaks the page
     expect(() => new Function("localStorage", "document", HERO_BOOT_JS)({ getItem: () => { throw new Error("denied"); } }, { documentElement: new Root() })).not.toThrow();

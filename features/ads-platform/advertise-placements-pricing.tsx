@@ -3,10 +3,11 @@
 import { Gift, LayoutGrid } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { formatMoney, priceFor, type AdCatalog } from "@/lib/ads-platform/offer";
+import { durationOffer, placementOffer, type AdCatalog } from "@/lib/ads-platform/offer";
 
 import { Chip } from "./advertise-ui";
 import { loadAdCatalog } from "./catalog-client";
+import { FromPrice } from "./from-price";
 import { loadReach, reachLabel, type Reach } from "./reach-client";
 
 /**
@@ -47,16 +48,10 @@ export function AdvertisePlacementsPricing({ showDurations = true }: { showDurat
   const now = Date.now();
   const livePromos = cat.promotions.filter((p) => !p.ends_at || Date.parse(p.ends_at) > now);
 
-  /** Cheapest price of a placement across durations, or null when it is not priced yet. */
-  const placementFrom = (code: string) => {
-    const ps = cat.durations.map((d) => priceFor(cat, code, d.id)).filter((x): x is number => x !== null);
-    return ps.length ? Math.min(...ps) : null;
-  };
-  /** Cheapest price for a duration across placements. */
-  const durationFrom = (id: string) => {
-    const ps = placements.map((p) => priceFor(cat, p.code, id)).filter((x): x is number => x !== null);
-    return ps.length ? Math.min(...ps) : null;
-  };
+  /** Cheapest price of a placement across durations (after the live promotion, with its list price), or null when it is not priced yet. */
+  const placementFrom = (code: string) => placementOffer(cat, code, now);
+  /** Cheapest price for a duration across placements, the same way. */
+  const durationFrom = (id: string) => durationOffer(cat, placements.map((p) => p.code), id, now);
   const durationPromo = (id: string) =>
     livePromos
       .filter((p) => p.duration_id === null || p.duration_id === id)
@@ -94,7 +89,7 @@ export function AdvertisePlacementsPricing({ showDurations = true }: { showDurat
                 ) : null}
                 <div className="flex items-baseline justify-between gap-2">
                   <p className="text-[15px] font-semibold">{p.name}</p>
-                  {from !== null ? <span className="whitespace-nowrap text-[12px] font-semibold text-muted-foreground">from {formatMoney(from, currency)}</span> : null}
+                  <FromPrice offer={from} currency={currency} />
                 </div>
                 {p.description ? <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{p.description}</p> : null}
                 {all ? (
@@ -129,7 +124,7 @@ export function AdvertisePlacementsPricing({ showDurations = true }: { showDurat
               return (
                 <li key={d.id} className="rounded-[1.3rem] bg-card p-3.5 ring-1 ring-inset ring-black/[0.07] dark:ring-white/10">
                   <p className="text-[17px] font-bold tracking-[-0.02em]">{d.name}</p>
-                  <p className="mt-1 text-[13px] font-semibold tabular-nums text-muted-foreground">from {formatMoney(durationFrom(d.id)!, currency)}</p>
+                  <p className="mt-1 tabular-nums"><FromPrice offer={durationFrom(d.id)} currency={currency} className="text-[13px]" /></p>
                   {promo && (promo.extra_days > 0 || promo.discount_percent > 0) ? (
                     <p className="mt-1.5 inline-flex items-center gap-1 text-[11.5px] font-bold text-emerald-700 dark:text-emerald-300">
                       <Gift className="h-3 w-3" aria-hidden />

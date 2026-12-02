@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Coins } from "lucide-react";
+import { ArrowRight, Coins, Gauge } from "lucide-react";
 import Link from "next/link";
 
 import { useAiCreditBalance } from "@/features/ai/design/ai-credit-strip";
@@ -30,6 +30,28 @@ export function AiCreditsPill({ className }: { className?: string }) {
       <span aria-hidden>{balance ? formatCompactCredits(balance.balanceCents) : "—"}</span>
       <span className="sr-only">{balance ? `${formatCredits(balance.balanceCents)} — your AI balance` : "AI balance loading"}</span>
     </span>
+  );
+}
+
+/**
+ * "Plan and usage" on the hero, where the credit balance pill was (owner, 2026-12-01: "put plan and usage button here where this
+ * credit balance is"). The balance itself is one tap away on the credits card below. Glass, like the Frenz AI pill beside it, the
+ * same height; it opens the usage page (`${base}/usage`). Nothing for a guest, as the pill was.
+ */
+export function AiPlanUsagePill({ base, className }: { base: string; className?: string }) {
+  const { who } = useAiCreditBalance();
+  if (who !== "member") return null;
+  return (
+    <Link
+      href={`${base}/usage`}
+      className={cn(
+        "flex h-11 items-center gap-1.5 rounded-full ai-glass ai-glass--media px-3.5 text-[14px] font-bold text-white no-underline transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:active:scale-100",
+        className,
+      )}
+    >
+      <Gauge className="h-4 w-4" aria-hidden />
+      Plan and usage
+    </Link>
   );
 }
 

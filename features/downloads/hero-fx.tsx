@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { wantsStill } from "./hero-still";
 import { HERO_PREPARE_MS, HERO_TURN_MS, heroOnScreen, otherHero, paintThemeColour, rememberNext, showHero, THEME_AT_MS, type HeroKind } from "./hero-rotation";
 
 /**
@@ -24,16 +25,7 @@ import { HERO_PREPARE_MS, HERO_TURN_MS, heroOnScreen, otherHero, paintThemeColou
  * the CSS ground and the wave's words stay, and the next visit starts with the wave.
  */
 
-/** Reduce Motion, Data Saver, or a low-memory device: one still frame, nothing moves. */
-export function wantsStill(): boolean {
-  const nav = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
-  return (
-    !!nav.connection?.saveData ||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-    (typeof nav.deviceMemory === "number" && nav.deviceMemory < 2) ||
-    (nav.hardwareConcurrency || 4) <= 2
-  );
-}
+export { wantsStill };
 
 type Scene = { setDark(d: boolean): void; setActive(on: boolean): void; destroy(): void };
 

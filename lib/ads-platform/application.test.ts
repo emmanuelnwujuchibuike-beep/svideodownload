@@ -11,8 +11,11 @@ import {
   estimate,
   formatMoney,
   formatSpecs,
+  fromOffer,
   fromPrice,
   isStripFormat,
+  placementOffer,
+  durationOffer,
   recommendedSize,
   STRIP_GUIDANCE,
   maxPlacements,
@@ -166,6 +169,33 @@ describe("price estimate — follows ad_campaign_quote rule for rule", () => {
     const c = catalog({ promotions: [{ id: "x", name: "Flash", description: null, placement_code: null, duration_id: null, extra_days: 1, discount_percent: 50, ends_at: new Date(NOW + 60_000).toISOString(), created_at: "2026-10-01T00:00:00Z" }] });
     expect(estimate(c, ["global_top_banner"], D7, NOW)!.total).toBe(1_250);
     expect(estimate(c, ["global_top_banner"], D7, NOW + 61_000)!.total).toBe(2_500);
+  });
+  it("owner 2026-12-01: the from-price shows the LIST price crossed out and the price after the live promotion, as the quote ends", () => {
+    const promo = { id: "p", name: "Half off", description: null, placement_code: null, duration_id: null, extra_days: 0, discount_percent: 50, ends_at: null, created_at: "2026-10-01T00:00:00Z" };
+    // no promotion: nothing is crossed out, the plain lowest price
+    expect(placementOffer(catalog(), "global_top_banner", NOW)).toEqual({ list: 500, price: 500, percent: 0 });
+    const c = catalog({ promotions: [promo] });
+    // 500 -> 250 (the cheapest duration), the same number the estimate ends on
+    expect(placementOffer(c, "global_top_banner", NOW)).toEqual({ list: 500, price: 250, percent: 50 });
+    expect(estimate(c, ["global_top_banner"], D1, NOW)!.total).toBe(250);
+    // a format: its cheapest placement and duration after the discount
+    expect(fromOffer(c, "TOP_BANNER", NOW)).toEqual({ list: 500, price: 250, percent: 50 });
+    // a duration across placements; floor like the SQL: 1999 x 50% = 999.5 -> 999 off -> 1000
+    // the cheapest AFTER the discount: the feed banner (1999 -> 1000) beats the top banner (2500 -> 1250)
+    expect(durationOffer(c, ["global_top_banner", "feed_banner"], D7, NOW)).toEqual({ list: 1_999, price: 1_000, percent: 50 });
+    expect(durationOffer(c, ["feed_banner"], D7, NOW)).toEqual({ list: 1_999, price: 1_000, percent: 50 });
+    // a promotion that has ended is never shown
+    const ended = catalog({ promotions: [{ ...promo, ends_at: new Date(NOW - 1_000).toISOString() }] });
+    expect(placementOffer(ended, "global_top_banner", NOW)!.percent).toBe(0);
+    // not for sale (priced in the other currency only): nothing
+    expect(placementOffer(c, "interstitial", NOW)).toBeNull();
+  });
+  it("teeth: the wizard's format step and both public lists use the slashed price, not the bare list price", () => {
+    const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+    expect(read("features/ads-platform/advertise-wizard.tsx")).toContain("trailing={<FromPrice offer={offer} currency={cat.settings.display_currency} />}");
+    expect(read("features/ads-platform/advertise-formats.tsx")).toContain("<FromPrice offer={offer} currency={cat.settings.display_currency} />");
+    expect(read("features/ads-platform/advertise-placements-pricing.tsx")).toContain("<FromPrice offer={from} currency={currency} />");
+    expect(read("features/ads-platform/from-price.tsx")).toContain("<s className=");
   });
   it("the TS order is the SQL order (teeth: the quote's ORDER BY and floor are pinned)", () => {
     const sql = readFileSync(join(process.cwd(), "supabase/migrations/0195_ad_platform_foundation.sql"), "utf8");

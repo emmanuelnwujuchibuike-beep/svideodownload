@@ -54,6 +54,9 @@ export function FullscreenVideoAd({
   onView,
   onEnded,
   onFail,
+  topLeft,
+  steps,
+  capSeconds,
   header = true,
   imageMs = IMAGE_MS,
   imageEnds = false,
@@ -91,6 +94,13 @@ export function FullscreenVideoAd({
   onView?: (view: AdView) => void;
   onEnded?: () => void;
   onFail?: () => void;
+  /** the corner opposite the skip control (the Pro button) — a row of its own at the top, never over the picture or the sponsor */
+  topLeft?: ReactNode;
+  /** a sequence of ads (Download complete's pair, owner 2026-12-01): the top progress line is split into `total` parts and this ad
+   *  is the (`index`+1)th — the finished parts are full, this one fills, the rest wait — with an "Ad 1/2" label */
+  steps?: { index: number; total: number };
+  /** the part of the video that counts as this ad: the line fills over min(duration, capSeconds) */
+  capSeconds?: number;
   className?: string;
 }) {
   const [view, setView] = useState<AdView | null>(null);
@@ -209,7 +219,12 @@ export function FullscreenVideoAd({
             setView(v);
             onView?.(v);
           }}
-          onProgress={setProgress}
+          onProgress={(f) => {
+            // a capped video fills its line over the capped part, not its whole length
+            const v = video.current;
+            if (capSeconds && v && Number.isFinite(v.duration) && v.duration > 0) setProgress(Math.min(1, (f * v.duration) / Math.min(v.duration, capSeconds)));
+            else setProgress(f);
+          }}
           onEnded={onEnded}
           onFail={onFail}
         />
@@ -227,19 +242,42 @@ export function FullscreenVideoAd({
       {/* Snapchat's top: progress, brand, Ad, skip — on a soft shade so it reads over any frame */}
       {header ? (
         <div className="pointer-events-none absolute inset-x-0 top-0 z-30 bg-gradient-to-b from-black/60 via-black/25 to-transparent pb-10 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
-          <div className="mx-2 h-[2.5px] overflow-hidden rounded-full bg-white/30" aria-hidden>
-            <div className="h-full origin-left rounded-full bg-white transition-transform duration-200 ease-linear motion-reduce:transition-none" style={{ transform: `scaleX(${progress})`, ...(isVideo ? {} : { transitionDuration: `${imageMs}ms` }) }} />
-          </div>
+          {/* the top line: ONE for a single ad; split into one part per ad for a sequence — finished parts full, this one filling */}
+          {steps && steps.total > 1 ? (
+            <div className="mx-2 flex gap-1" aria-hidden>
+              {Array.from({ length: steps.total }, (_, i) => (
+                <div key={i} className="h-[2.5px] flex-1 overflow-hidden rounded-full bg-white/30">
+                  <div
+                    className="h-full origin-left rounded-full bg-white transition-transform duration-200 ease-linear motion-reduce:transition-none"
+                    style={{ transform: `scaleX(${i < steps.index ? 1 : i === steps.index ? progress : 0})` }}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="mx-2 h-[2.5px] overflow-hidden rounded-full bg-white/30" aria-hidden>
+              <div className="h-full origin-left rounded-full bg-white transition-transform duration-200 ease-linear motion-reduce:transition-none" style={{ transform: `scaleX(${progress})`, ...(isVideo ? {} : { transitionDuration: `${imageMs}ms` }) }} />
+            </div>
+          )}
+          {/* the Pro button's own row: opposite the skip control, above the sponsor — nothing sits over the picture */}
+          {topLeft ? (
+            <div className="mt-2 flex items-center justify-between gap-2 px-3">
+              <div className="pointer-events-auto min-w-0">{topLeft}</div>
+              {topRight ? <div className="pointer-events-auto shrink-0">{topRight}</div> : null}
+            </div>
+          ) : null}
           <div className="mt-2.5 flex items-center gap-2.5 px-3">
             {brandBadge("sm")}
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-[14px] font-bold [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]">{ad.sponsor}</p>
               <p className="mt-0.5 flex items-center gap-1.5 text-[11.5px] font-medium text-white/80 [text-shadow:0_1px_2px_rgba(0,0,0,0.5)]">
-                <span className="rounded-[4px] bg-white px-1 py-px text-[9.5px] font-extrabold uppercase tracking-[0.06em] text-black">Ad</span>
+                <span className="rounded-[4px] bg-white px-1 py-px text-[9.5px] font-extrabold uppercase tracking-[0.06em] text-black">
+                  Ad{steps && steps.total > 1 ? ` ${steps.index + 1}/${steps.total}` : ""}
+                </span>
                 {host || "Sponsored"}
               </p>
             </div>
-            {topRight ? <div className="pointer-events-auto shrink-0">{topRight}</div> : null}
+            {topRight && !topLeft ? <div className="pointer-events-auto shrink-0">{topRight}</div> : null}
           </div>
         </div>
       ) : null}

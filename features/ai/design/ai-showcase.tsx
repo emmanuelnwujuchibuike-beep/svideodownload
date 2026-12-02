@@ -194,7 +194,9 @@ export function AiShowcase({
         ref={rootRef}
         aria-roledescription="carousel"
         aria-label="What Frenz AI makes"
-        className={cn("ai-showcase-art relative h-[500px] overflow-hidden", className)}
+        // `isolate`: the wave (z-0) and the track (z-[1]) stay INSIDE the hero — without it the track painted over the white sheet that rises
+        // over the hero's foot and its shade covered the credits card (owner, 2026-12-01)
+        className={cn("ai-showcase-art relative isolate h-[500px] overflow-hidden", className)}
         onFocus={() => setFocused(true)}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {

@@ -135,6 +135,8 @@ export interface WaveOptions {
   /** the hero's words: the ribbons are placed under the lede */
   lede: () => HTMLElement | null;
   onReady: () => void;
+  /** a soft, light version (the Frenz AI welcome hero): 20 fps, half speed, a low pixel ratio — never competes with the landing's wave */
+  calm?: boolean;
 }
 
 export function mountWave(host: HTMLElement, opts: WaveOptions): WaveHandle | null {
@@ -156,8 +158,10 @@ export function mountWave(host: HTMLElement, opts: WaveOptions): WaveHandle | nu
     return null;
   }
   const coarse = window.matchMedia("(pointer: coarse)").matches;
-  const frameMs = coarse ? 1000 / 30 - 2 : 1000 / 60 - 2;
-  const dprCap = coarse ? 1.25 : 1.5;
+  const calm = !!opts.calm;
+  const frameMs = calm ? 1000 / 20 - 2 : coarse ? 1000 / 30 - 2 : 1000 / 60 - 2;
+  const dprCap = calm ? 1 : coarse ? 1.25 : 1.5;
+  const speed = calm ? 0.45 : 1;
   const parallel = gl.getExtension("KHR_parallel_shader_compile") as { COMPLETION_STATUS_KHR: number } | null;
 
   const prog = gl.createProgram()!;
@@ -242,7 +246,7 @@ export function mountWave(host: HTMLElement, opts: WaveOptions): WaveHandle | nu
         }
       }
       last = now;
-      frame((now - t0) / 1000);
+      frame(((now - t0) / 1000) * speed);
       if (tired) return;
     }
     raf = requestAnimationFrame(loop);

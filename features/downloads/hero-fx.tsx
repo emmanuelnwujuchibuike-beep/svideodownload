@@ -74,6 +74,8 @@ export function HeroFx() {
                 ? null
                 : mountWave(el, {
                     still,
+                    // the AI hero's calm wave (owner, 2026-12-02): slower ribbons, 20 fps, less noise behind the words — and less heat
+                    calm: true,
                     active: cur === "wave",
                     lede: () => document.querySelector<HTMLElement>(".fz-hero-lede"),
                     onReady: () => el.classList.add("is-on"),

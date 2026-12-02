@@ -114,7 +114,10 @@ describe("the wave never heats a phone and nothing runs when nobody is looking",
     expect(wave).toContain("const frameMs = calm ? 1000 / 20 - 2 : coarse ? 1000 / 30 - 2 : 1000 / 60 - 2;");
     expect(wave).toContain("const dprCap = calm ? 1 : coarse ? 1.25 : 1.5;");
     expect(wave).toContain("const speed = calm ? 0.45 : 1;");
-    expect(fx).not.toContain("calm"); // the landing / Download wave never takes the calm path
+    // 2026-12-02 (owner: "make this wave hero a bit dark … less noisy, more professional, just like the AI hero"): the landing /
+    // Download wave takes the same calm path and the same half strength
+    expect(fx).toContain("calm: true,");
+    expect(readFileSync("app/globals.css", "utf8")).toMatch(/\.fz-fx\.is-on > canvas \{[^}]*opacity: 0\.5;/);
     expect(readFileSync("features/ai/design/ai-wave-bg.tsx", "utf8")).toContain("calm: true,");
     expect(wave).toContain('powerPreference: "low-power"');
     expect(wave).toMatch(/antialias: false,\s*alpha: false,\s*depth: false,/);

@@ -4256,7 +4256,9 @@ html[data-cover-scrolled] .fz-cover-bar {
   transition: opacity var(--fz-turn) ease-in-out;
 }
 .fz-fx.is-on > canvas {
-  opacity: 1;
+  /* 🔴 darker and calmer, like the Frenz AI hero (owner, 2026-12-02: "make this wave hero a bit dark so the hero text can stand
+     out and the background less noisy, more professional, just like the AI hero"): the ribbons at half strength over the night sky */
+  opacity: 0.5;
 }
 /* The Frenz AI welcome hero's wave (owner, 2026-12-01) — the landing's sky and canvas without the landing's page rules
    (.fz-fx also recolours the header; this must not). Fills the carousel and sits behind its slides. */
@@ -4514,12 +4516,6 @@ html[data-hero="robot"] .fz-fx > canvas {
      robot's hero is plain white with no lights; the blue-into-lilac lives only on the page below it (.fz-cover-top::after) */
   background: #ffffff;
 }
-.fz-fx__robo > b {
-  display: none;
-}
-.dark .fz-fx__robo > b {
-  display: block;
-}
 .dark .fz-fx__robo {
   background: linear-gradient(180deg, #1d1446 0%, #1a1240 45%, #160f38 75%, #120c2e 100%);
 }
@@ -4528,8 +4524,13 @@ html[data-hero="robot"] .fz-fx__robo {
 }
 .fz-fx__robo > b {
   position: absolute;
-  display: block;
+  /* 🔴 none in light (owner, 2026-12-02: "the robot hero still has lilac on it") — these three lilac lights were the lilac: an
+     earlier display:none sat ABOVE this rule and lost to it. The robot hero is plain white; the lights stay for the dark theme only. */
+  display: none;
   border-radius: 50%;
+}
+.dark .fz-fx__robo > b {
+  display: block;
 }
 .fz-fx__robo > b:nth-child(1) {
   width: 392px;

@@ -1,6 +1,6 @@
 "use client";
 
-import { adMaySound, obeySilentSwitchWhileAudible } from "@/lib/media/ad-sound-play";
+import { adMaySound, adSoundForced, obeySilentSwitchWhileAudible } from "@/lib/media/ad-sound-play";
 import { Volume2, VolumeX } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 
@@ -145,12 +145,14 @@ export function SelfAdCreative({
     speaker (owner, 2026-11-01).
   */
   const autoSound = adMaySound(placement);
+  // the feed: sound on whatever was chosen elsewhere, and no mute (owner, 2026-12-02)
+  const forced = adSoundForced(placement);
   const noSpeaker = placement === "history_grid";
   if (autoSound) adSoundForZone(placement);
   const [tapped, setTapped] = useState(false);
   const tappedRef = useRef(false);
   tappedRef.current = tapped;
-  const audible = autoSound ? soundOn && !soundBlocked : tapped && !soundBlocked;
+  const audible = forced ? !soundBlocked : autoSound ? soundOn && !soundBlocked : tapped && !soundBlocked;
   // the viewer muted a reward ad that needs its sound: it waits, asking for the sound back (soundGate)
   const [gated, setGated] = useState(false);
   const gatedRef = useRef(false);
@@ -163,11 +165,14 @@ export function SelfAdCreative({
     // the ad itself is a link — the speaker must never open it
     e.preventDefault();
     e.stopPropagation();
-    setSound(!audible);
+    // the feed's speaker only turns the sound ON (it shows only while the browser holds the sound back)
+    setSound(forced ? true : !audible);
   };
   const setSound = (next: boolean) => {
     const v = soundEl();
-    if (autoSound) setAdSound(next);
+    if (forced) {
+      /* the feed's sound is not a choice: nothing to remember */
+    } else if (autoSound) setAdSound(next);
     else setTapped(next);
     setSoundBlocked(false);
     // muting a reward ad that needs its sound stops it and asks for the sound back; turning it on lets it go on
@@ -198,7 +203,7 @@ export function SelfAdCreative({
     let ratio = 0;
     const visibleEnough = () => (alwaysPlay ? ratio > 0 : ratio >= 0.5);
     const soundAfterFirstFrame = () => {
-      const want = autoSound ? adSoundOn() : tappedRef.current;
+      const want = forced || (autoSound ? adSoundOn() : tappedRef.current);
       if (!want) return;
       const on = () => {
         if (unmounting.current || v.paused || gatedRef.current) return;
@@ -435,10 +440,12 @@ export function SelfAdCreative({
           </div>
         </div>
       ) : null}
-      {(ad.mediaType === "video" || (isSlides && ad.audio)) && !noSpeaker ? (
+      {(ad.mediaType === "video" || (isSlides && ad.audio)) && !noSpeaker && (!forced || soundBlocked) ? (
         <button
           type="button"
           onClick={toggleSound}
+          // the guest feed's lock lets this one tap through: it only turns the sound on (features/feed/guest-feed-lock.tsx)
+          data-guest-ok=""
           aria-label={audible ? "Mute ad" : "Turn ad sound on"}
           aria-pressed={!audible}
           className={cn(

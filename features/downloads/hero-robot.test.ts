@@ -74,7 +74,12 @@ describe("the wave and the robot take turns, and the next visit opens with the o
     // the same colours the robot's ground starts with (hero-rotation.ts heroTopColour)
     // the robot's hero is plain white with no lights (owner, 2026-12-02) — the gradient is on the page below it
     expect(css).toMatch(/\.fz-fx__robo \{[^}]*background: #ffffff;/);
-    expect(css).toMatch(/\.fz-fx__robo > b \{\s*display: none;/);
+    // the LAST rule for the lights is the one that wins — it must hide them (2026-12-02: an earlier display:none lost to a later
+    // display:block and the lilac stayed). Teeth: every light-mode `.fz-fx__robo > b` rule after the last display:none is checked.
+    const lightRules = [...css.matchAll(/(?:^|\n)\.fz-fx__robo > b \{([^}]*)\}/g)].map((m) => m[1]!);
+    expect(lightRules.length).toBeGreaterThan(0);
+    expect(lightRules.at(-1)).toMatch(/display: none;/);
+    expect(lightRules.some((r) => /display: block;/.test(r))).toBe(false);
     expect(css).toMatch(/\.fz-cover-page::after \{[^}]*#ffffff 420px, #eef3ff 480px[^}]*#ece8ff 660px/);
     expect(css).toMatch(/\.dark \.fz-fx__robo \{\s*background: linear-gradient\(180deg, #1d1446 0%/);
     // storage that throws (private mode) never breaks the page

@@ -18,8 +18,24 @@
   muted an earlier ad (features/ads-platform/serve/ad-sound.ts adSoundForZone). The browser can still refuse sound
   without a tap: the ad then plays muted and its speaker offers the sound — a refusal no page can override.
 */
-export const SOUND_ZONES: ReadonlySet<string> = new Set(["download_completed_interstitial", "download_complete", "batch_download_complete"]);
+/*
+  🔴 THE FEED'S ADS PLAY WITH SOUND, WITH NO MUTE (owner, 2026-12-02: "make ads on the feed page play sound automatically without
+  being able to mute — also for the anonymous feed ad"). feed_banner is the feed's paid placement (lib/ads-platform/slot-registry.ts
+  feed_inline), the same for members and guests. Where the browser refuses sound until a tap, the ad plays muted with one
+  "Tap for sound" button — a way to turn it ON, never a mute.
+*/
+export const FORCED_SOUND_ZONES: ReadonlySet<string> = new Set(["feed_banner"]);
+/*
+  🔴 THE LANDING AND DOWNLOAD PAGE ADS START WITH SOUND (owner, 2026-12-02: "the landing and download page video ad should play
+  sound always on default, but users should be able to mute it — it should always play sound first"). The landing is the
+  Download page to the ads (lib/ads-platform/pages.ts): its box under the download box, its top banner and the result card. Each
+  ad starts with sound even after an earlier one was muted (adSoundForZone); the speaker mutes it.
+*/
+export const PAGE_SOUND_ZONES: ReadonlySet<string> = new Set(["download_page_banner", "global_top_banner", "download_result_banner"]);
+export const SOUND_ZONES: ReadonlySet<string> = new Set(["download_completed_interstitial", "download_complete", "batch_download_complete", ...FORCED_SOUND_ZONES, ...PAGE_SOUND_ZONES]);
 export const adMaySound = (zone: string): boolean => SOUND_ZONES.has(zone);
+/** sound on, and no way to mute it (the feed) */
+export const adSoundForced = (zone: string): boolean => FORCED_SOUND_ZONES.has(zone);
 
 type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
 

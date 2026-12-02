@@ -25,14 +25,19 @@ export function GuestFeedLock({ children }: { children: ReactNode }) {
     e.preventDefault();
     e.stopPropagation();
   };
+  // an ad's "Tap for sound" goes through (owner, 2026-12-02: the feed ad plays with sound for guests too) — nothing else does
+  const allowed = (e: SyntheticEvent) => e.target instanceof Element && !!e.target.closest("[data-guest-ok]");
   return (
     <>
       <div
         onClickCapture={(e) => {
+          if (allowed(e)) return;
           stop(e);
           setAsk(true);
         }}
-        onPointerDownCapture={stop}
+        onPointerDownCapture={(e) => {
+          if (!allowed(e)) stop(e);
+        }}
         onKeyDownCapture={(e) => {
           if (e.key === "Tab") return;
           stop(e);

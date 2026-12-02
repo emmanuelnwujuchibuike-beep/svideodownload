@@ -30,16 +30,17 @@ describe("ad sound", () => {
     const ok = (src: string) =>
       /const autoSound = adMaySound\(placement\);/.test(src) &&
       // elsewhere: muted unless the visitor tapped THIS ad's speaker
-      /const want = autoSound \? adSoundOn\(\) : tappedRef\.current;/.test(src) &&
+      /const want = forced \|\| \(autoSound \? adSoundOn\(\) : tappedRef\.current\);/.test(src) &&
       // the speaker everywhere except the History grid (owner, 2026-12-01)
       /const noSpeaker = placement === "history_grid";/.test(src) &&
       // a video's speaker, and a slideshow's when it has a track (0334)
-      /\(ad\.mediaType === "video" \|\| \(isSlides && ad\.audio\)\) && !noSpeaker \? \(/.test(src) &&
+      // (the feed's speaker only while the browser holds its sound back — 2026-12-02)
+      /\(ad\.mediaType === "video" \|\| \(isSlides && ad\.audio\)\) && !noSpeaker && \(!forced \|\| soundBlocked\) \? \(/.test(src) &&
       // a tap elsewhere never turns on the session's sound
-      /if \(autoSound\) setAdSound\(next\);\s*else setTapped\(next\);/.test(src);
+      /\} else if \(autoSound\) setAdSound\(next\);\s*else setTapped\(next\);/.test(src);
     expect(ok(c)).toBe(true);
     expect(ok(c.replace("const autoSound = adMaySound(placement);", "const autoSound = true;"))).toBe(false);
-    expect(ok(c.replace('{(ad.mediaType === "video" || (isSlides && ad.audio)) && !noSpeaker ? (', '{(ad.mediaType === "video" || (isSlides && ad.audio)) && autoSound ? ('))).toBe(false);
+    expect(ok(c.replace('&& !noSpeaker && (!forced || soundBlocked) ? (', "&& autoSound ? ("))).toBe(false);
   });
 
   /*
@@ -69,10 +70,38 @@ describe("ad sound", () => {
     expect(ok(c, i.replace("soundGate={adMaySound(placement) && !swipeNext ? { pro: proButton } : undefined}", ""))).toBe(false);
   });
 
+  it("the feed ad has no mute — its speaker shows only while the browser holds the sound back, and only turns it on (teeth)", () => {
+    const c = readFileSync(join(process.cwd(), "features/ads-platform/serve/self-ad-creative.tsx"), "utf8");
+    const lock = readFileSync(join(process.cwd(), "features/feed/guest-feed-lock.tsx"), "utf8");
+    const ok = (src: string, l: string) =>
+      src.includes("const audible = forced ? !soundBlocked :") &&
+      src.includes("setSound(forced ? true : !audible);") &&
+      src.includes("&& !noSpeaker && (!forced || soundBlocked) ? (") &&
+      src.includes("const want = forced || (autoSound ? adSoundOn() : tappedRef.current);") &&
+      // a guest's "Tap for sound" goes through the feed lock
+      src.includes('data-guest-ok=""') &&
+      l.includes('if (allowed(e)) return;');
+    expect(ok(c, lock)).toBe(true);
+    expect(ok(c.replace("setSound(forced ? true : !audible);", "setSound(!audible);"), lock)).toBe(false);
+    expect(ok(c.replace("&& !noSpeaker && (!forced || soundBlocked) ? (", "&& !noSpeaker ? ("), lock)).toBe(false);
+    expect(ok(c, lock.replace("if (allowed(e)) return;", ""))).toBe(false);
+  });
+
   it("owner 2026-12-01: sound at Download complete ONLY, and there it is un-muted before it plays even if an earlier ad was muted", async () => {
-    const { adMaySound, SOUND_ZONES } = await import("@/lib/media/ad-sound-play");
-    expect([...SOUND_ZONES].sort()).toEqual(["batch_download_complete", "download_complete", "download_completed_interstitial"]);
-    for (const z of ["history_grid", "download_result_banner", "reels_banner", "idle_interstitial", "batch_download_gate", "reward_video", "hd_download_reward"]) expect(adMaySound(z), z).toBe(false);
+    const { adMaySound, adSoundForced, SOUND_ZONES } = await import("@/lib/media/ad-sound-play");
+    // 2026-12-02: + the feed (sound, no mute) and the landing / Download page ads (sound first, may be muted)
+    expect([...SOUND_ZONES].sort()).toEqual([
+      "batch_download_complete",
+      "download_complete",
+      "download_completed_interstitial",
+      "download_page_banner",
+      "download_result_banner",
+      "feed_banner",
+      "global_top_banner",
+    ]);
+    expect(adSoundForced("feed_banner")).toBe(true);
+    for (const z of ["download_page_banner", "download_result_banner", "global_top_banner", "download_completed_interstitial"]) expect(adSoundForced(z), z).toBe(false);
+    for (const z of ["history_grid", "reels_banner", "idle_interstitial", "batch_download_gate", "reward_video", "hd_download_reward"]) expect(adMaySound(z), z).toBe(false);
     const { adSoundForZone, adSoundOn, setAdSound } = await import("./ad-sound");
     setAdSound(false); // the visitor muted an earlier ad
     expect(adSoundForZone("history_grid")).toBe(false);

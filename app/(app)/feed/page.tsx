@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { AppContent } from "@/features/app-shell/app-content";
 import { FeedSkeleton } from "@/features/feed/feed-skeleton";
 import { SmartFeed } from "@/features/feed/smart-feed";
+import { GuestFeedLock } from "@/features/feed/guest-feed-lock";
 import { LoadingStripe } from "@/features/ui/page-loader";
 import { friendsCount } from "@/lib/social/friends";
 import { getHomeFeed } from "@/lib/social/home-feed";
@@ -74,6 +75,16 @@ async function FeedData() {
     viewerId ? friendsCount(viewerId) : Promise.resolve(0),
   ]);
 
+  const feed = (
+    <SmartFeed
+      initialItems={page.items}
+      initialNextOffset={page.nextOffset}
+      initialSeed={seed}
+      friendCount={friends}
+      initialAdInterval={page.adInterval}
+    />
+  );
+
   return (
     <AppContent>
       {/* `initialAdInterval` is the server's own decision about ad cadence —
@@ -81,13 +92,14 @@ async function FeedData() {
           for logged-out visitors too; the slots are composed identically, and
           FeedAdSlot's own premium check is what suppresses them for
           subscribers. Posts never depend on an ad resolving. */}
-      <SmartFeed
-        initialItems={page.items}
-        initialNextOffset={page.nextOffset}
-        initialSeed={seed}
-        friendCount={friends}
-        initialAdInterval={page.adInterval}
-      />
+      {/* 2026-12-01 (owner): open to a visitor who is not signed in — they watch and scroll, but ANY tap, key or focus
+          is caught before it reaches a control and opens the sign-in modal at once (the same lock as the Friends page).
+          A signed-in visitor gets the feed unchanged. */}
+      {viewerId ? (
+        feed
+      ) : (
+        <GuestFeedLock>{feed}</GuestFeedLock>
+      )}
     </AppContent>
   );
 }

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { SHOWCASE_VIDEO, slideHref, type ShowcaseSlide, type ShowcaseTarget } from "@/lib/ai/showcase/slides";
+
+import { AiWaveBg } from "./ai-wave-bg";
 import { cn } from "@/lib/utils";
 
 /**
@@ -201,9 +203,12 @@ export function AiShowcase({
           }
         }}
       >
+        {/* the landing's wave, behind EVERY slide (owner, 2026-12-01) — it replaces each slide's picture and clip; it rests with the
+            carousel (off screen, a hidden tab, paused) */}
+        <AiWaveBg active={motionOk} />
         <div
           ref={trackRef}
-          className="flex h-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="relative z-[1] flex h-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           aria-live={autoplay ? "off" : "polite"}
           onPointerDown={hold}
           onWheel={hold}
@@ -217,9 +222,6 @@ export function AiShowcase({
               index={i}
               count={count}
               href={slideHref(base, s.target)}
-              first={i === 0}
-              playing={motionOk && i === active}
-              onDuration={i === active ? (sec) => setDwell(Math.min(SHOWCASE_VIDEO.maxDwellMs, Math.max(ADVANCE_MS, Math.round(sec * 1000)))) : undefined}
             />
           ))}
         </div>
@@ -375,61 +377,24 @@ export function AiShowcase({
   );
 }
 
-/** One full-bleed hero slide: the picture (and its clip while active), the scrims, and the words with "Try it". */
+/** One full-bleed hero slide: the words with "Try it", over the carousel's wave (owner, 2026-12-01 — it had the slide's picture and clip). */
 function HeroSlide({
   slide,
   index,
   count,
   href,
-  first,
-  playing,
-  onDuration,
 }: {
   slide: ShowcaseSlide;
   index: number;
   count: number;
   href: string;
-  first: boolean;
-  playing: boolean;
-  onDuration?: (seconds: number) => void;
 }) {
   const Icon = TARGET_ICON[slide.target];
   return (
     <div role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${count}`} data-index={index} className="relative h-full w-full shrink-0 snap-center overflow-hidden">
-      {slide.image ? (
-        // eslint-disable-next-line @next/next/no-img-element -- already-sized webp on the CDN (see SlideCard)
-        <img
-          src={slide.image.sm}
-          srcSet={`${slide.image.sm} 720w, ${slide.image.lg} 1280w`}
-          sizes="100vw"
-          width={slide.image.width}
-          height={slide.image.height}
-          alt={slide.alt}
-          loading={first ? "eager" : "lazy"}
-          fetchPriority={first ? "high" : "low"}
-          decoding="async"
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-      ) : (
-        <Icon className="absolute -right-6 top-1/3 h-52 w-52 -translate-y-1/2 text-white/[0.08]" strokeWidth={1} aria-hidden />
-      )}
-      {slide.video && playing ? (
-        <video
-          src={slide.video.url}
-          poster={slide.image?.sm}
-          muted
-          playsInline
-          autoPlay
-          loop
-          preload="auto"
-          aria-hidden
-          onLoadedMetadata={(e) => onDuration?.(e.currentTarget.duration)}
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-      ) : null}
-      {/* the design's scrims, so the pills and the words read on any picture */}
-      <span aria-hidden className="absolute inset-x-0 top-0 h-[140px] bg-gradient-to-b from-black/45 to-transparent" />
-      <span aria-hidden className="absolute inset-x-0 bottom-0 h-[300px] bg-gradient-to-t from-black/85 to-transparent" />
+      {/* no picture, no clip, no watermark: the carousel's wave is the slide's ground (owner, 2026-12-01). A soft foot keeps the
+          words readable over the grid floor. */}
+      <span aria-hidden className="absolute inset-x-0 bottom-0 h-[260px] bg-gradient-to-t from-black/55 to-transparent" />
       <div className="absolute inset-x-5 bottom-[78px] flex flex-col gap-2.5">
         {slide.chip ? (
           <span className="flex items-center gap-1.5 self-start rounded-full ai-glass ai-glass--media py-1.5 pl-2 pr-3 text-[13px] font-semibold text-white">

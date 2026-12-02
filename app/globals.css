@@ -1239,11 +1239,19 @@
   }
   /* the bottom nav: the same wash, lighter and thinner — mostly white, a breath of blue and lilac (owner: "similar but
      more lighter and more scanty") */
+  /* 2026-12-01 (owner: "make the bottom NAV pure white, the same interface and skin of the new landing buttons, same
+     corner"): pure white, the cube's lilac hairline and soft lift, the cube's 22 px corner. No gradient, no blur. */
   .fz-soft-nav {
-    border: 1px solid rgb(139 125 255 / 0.14);
-    background:
-      radial-gradient(120% 90% at 0% 0%, rgb(255 255 255 / 0.9) 0%, rgb(255 255 255 / 0) 60%),
-      linear-gradient(145deg, #f5f9ff 0%, #f7f5ff 55%, #fbf7ff 100%);
+    border: 1px solid rgb(139 125 255 / 0.2);
+    background: #ffffff;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.95),
+      0 8px 20px -14px rgb(60 40 140 / 0.38);
+  }
+  /* the capsule classes round to 9999px — the nav's bar and its profile button take the cube's corner instead */
+  .frenz-nav-solid.liquid-glass-bar,
+  .frenz-nav-solid.liquid-glass-circle {
+    border-radius: 22px;
   }
   /* the default profile cover — light sky blue at the top fading into white, under the status bar too (TikTok-like) */
   .fz-cover {
@@ -1283,7 +1291,8 @@
     left: 6px;
     z-index: 0;
     width: calc((100% - 18px) / 4);
-    border-radius: 9999px;
+    /* the bar's 22 px corner less its 6 px padding */
+    border-radius: 16px;
     /* 2026-11-03 (owner, the "Liquid Glass Nav" reference): at rest a softly pressed-in well — "the active tab should not
        be as white as it is on the reference", so a pale lavender-grey at about a third of the reference's white */
     background: linear-gradient(150deg, rgb(226 223 242 / 0.34), rgb(244 243 251 / 0.22) 55%, rgb(255 255 255 / 0.28));
@@ -4105,34 +4114,51 @@ body:has(.frenz-canvas-page) {
    repaints on scroll. The 190 px top wash above stays exactly as it was and paints over it. Dark keeps its plain ground.
    🔴 ROBOT TURN ONLY (owner, same day: "the gradient should affect the robot hero but not the wave hero, because the wave
    hero is different") — scoped to html[data-hero="robot"]; with no data-hero (the wave's turn) the page is exactly as before. */
-html[data-hero="robot"] .fz-cover-top {
-  background-image:
-    radial-gradient(100% 120px at 100% 0, rgb(222 216 250 / 0.5), rgb(222 216 250 / 0) 100%),
-    linear-gradient(180deg, #eef1fd 0px, #f1f1fd 60px, #f6f5fe 120px, #fbfbff 160px, rgb(255 255 255 / 0) 190px),
-    linear-gradient(180deg, #ffffff 0px, #ffffff 230px, #f4f1ff 400px, #ebe6fd 540px, #f6f3ff 700px, rgb(255 255 255 / 0) 900px);
-  background-size: 100% 190px, 100% 190px, 100% 900px;
-  background-repeat: no-repeat;
-}
-.dark .fz-cover-top {
-  background-size: 100% 190px;
-}
-html[data-hero="robot"] .fz-cover-page::after {
+/* The ground is its OWN layer so it can fade: a background-image cannot transition, an opacity can. It is always there at
+   opacity 0 and fades to 1 over the hero's own cross-fade (HERO_FADE_MS, 1200 ms — features/downloads/hero-rotation.ts) when
+   the robot's turn begins, and back to 0 when the wave returns — so the page changes colour with the hero, smoothly, and
+   nobody sees a switch (owner, 2026-12-01: "the robot gradient body and the wave body should always change smoothly
+   without being noticed"). Opacity only: compositor-run, nothing repaints. */
+.fz-cover-top::after,
+.fz-cover-page::after {
   content: "";
   position: absolute;
   z-index: -2;
   pointer-events: none;
+  height: 900px;
+  background: linear-gradient(180deg, #ffffff 0px, #ffffff 230px, #f4f1ff 400px, #ebe6fd 540px, #f6f3ff 700px, rgb(255 255 255 / 0) 900px);
+  opacity: 0;
+  transition: opacity 1200ms ease;
+}
+.fz-cover-top::after {
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: -1;
+}
+html[data-hero="robot"] .fz-cover-top::after,
+html[data-hero="robot"] .fz-cover-page::after {
+  opacity: 1;
+}
+.dark .fz-cover-top::after,
+.dark .fz-cover-page::after {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fz-cover-top::after,
+  .fz-cover-page::after {
+    transition: none;
+  }
+}
+/* /downloads: from the top of the document, the same offset the top wash uses */
+.fz-cover-page::after {
   left: 50%;
   width: 100vw;
   transform: translateX(-50%);
   top: calc(-1 * (5rem + var(--frenz-safe-top, 0px) + var(--frenz-announce-h, 0px) + var(--frenz-topbanner-h, 0px)));
-  height: 900px;
-  background: linear-gradient(180deg, #ffffff 0px, #ffffff 230px, #f4f1ff 400px, #ebe6fd 540px, #f6f3ff 700px, rgb(255 255 255 / 0) 900px);
-}
-.dark .fz-cover-page::after {
-  display: none;
 }
 @media (min-width: 1024px) {
-  html[data-hero="robot"] .fz-cover-page::after {
+  .fz-cover-page::after {
     left: -1rem;
     width: calc(100% + 2rem);
     transform: none;
@@ -4226,6 +4252,30 @@ html[data-cover-scrolled] .fz-cover-bar {
   transition: opacity var(--fz-turn) ease-in-out;
 }
 .fz-fx.is-on > canvas {
+  opacity: 1;
+}
+/* The Frenz AI welcome hero's wave (owner, 2026-12-01) — the landing's sky and canvas without the landing's page rules
+   (.fz-fx also recolours the header; this must not). Fills the carousel and sits behind its slides. */
+.ai-wave {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+  --fz-turn: 1200ms;
+  background: linear-gradient(180deg, #140a38 0%, #1d1150 38%, #2f1d80 58%, #3b2595 63%, #22134f 72%, #170c3d 100%);
+}
+.ai-wave > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity var(--fz-turn) ease-in-out;
+}
+.ai-wave.is-on > canvas {
   opacity: 1;
 }
 /* where the hero is drawn it IS the top of the page: the plain cover wash steps aside, and the bars are see-through

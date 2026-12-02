@@ -25,14 +25,34 @@ describe("ad sound", () => {
     expect((await import("./ad-sound")).adSoundOn()).toBe(true); // a new page: sound again
   });
 
-  it("History grid ads never play sound and show no speaker (teeth: without the rule they would)", () => {
+  it("only the Download complete moments play sound; every other placement is silent and shows no speaker (teeth: without the rule they would)", () => {
     const c = readFileSync(join(process.cwd(), "features/ads-platform/serve/self-ad-creative.tsx"), "utf8");
     const ok = (src: string) =>
-      /const SILENT_PLACEMENTS = new Set\(\["history_grid"\]\);/.test(src) &&
+      /const silent = !adMaySound\(placement\);/.test(src) &&
       /v\.muted = silent \|\| !adSoundOn\(\);/.test(src) &&
       /ad\.mediaType === "video" && !silent \? \(/.test(src);
     expect(ok(c)).toBe(true);
-    expect(ok(c.replace('new Set(["history_grid"])', "new Set([])"))).toBe(false);
+    expect(ok(c.replace("const silent = !adMaySound(placement);", "const silent = false;"))).toBe(false);
+  });
+
+  it("owner 2026-12-01: sound at Download complete ONLY, and there it is un-muted before it plays even if an earlier ad was muted", async () => {
+    const { adMaySound, SOUND_ZONES } = await import("@/lib/media/ad-sound-play");
+    expect([...SOUND_ZONES].sort()).toEqual(["batch_download_complete", "download_complete", "download_completed_interstitial"]);
+    for (const z of ["history_grid", "download_result_banner", "reels_banner", "idle_interstitial", "batch_download_gate", "reward_video", "hd_download_reward"]) expect(adMaySound(z), z).toBe(false);
+    const { adSoundForZone, adSoundOn, setAdSound } = await import("./ad-sound");
+    setAdSound(false); // the visitor muted an earlier ad
+    expect(adSoundForZone("history_grid")).toBe(false);
+    expect(adSoundOn()).toBe(false); // a silent placement does not touch the session choice
+    expect(adSoundForZone("download_completed_interstitial")).toBe(true);
+    expect(adSoundOn()).toBe(true); // ...but Download complete un-mutes it
+    // the other players are silent too: no sound call left in the result ad, the reward video or the VAST overlay outside the rule
+    const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+    expect(read("features/monetization/result-ad.tsx")).toContain("void playAd(v, false);");
+    expect(read("features/monetization/rewarded-ad.tsx")).toContain("void playAd(v, false);");
+    const vast = read("features/monetization/vast-interstitial/overlay.ts");
+    expect(vast).toContain("video.muted = !adSoundForZone(zone);");
+    expect(vast).toContain("void playAd(video, adSoundForZone(zone))");
+    expect(vast).toContain("if (adMaySound(zone)) root.appendChild(mute);");
   });
 
   it("a refused sound falls back to muted playback; the silent switch is obeyed only while an ad is audible", async () => {

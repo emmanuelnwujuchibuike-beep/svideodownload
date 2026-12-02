@@ -1,6 +1,6 @@
 "use client";
 
-import { obeySilentSwitchWhileAudible } from "@/lib/media/ad-sound-play";
+import { adMaySound, obeySilentSwitchWhileAudible } from "@/lib/media/ad-sound-play";
 import { Volume2, VolumeX } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
@@ -12,7 +12,7 @@ import { dialogCovers } from "@/lib/ui/modal-open";
 import { cn } from "@/lib/utils";
 
 import { newAdView, observeImpression, trackAdEvent, type AdView } from "../ad-events-client";
-import { adSoundOn, setAdSound, useAdSound } from "./ad-sound";
+import { adSoundForZone, adSoundOn, setAdSound, useAdSound } from "./ad-sound";
 
 /**
  * ONE paid creative on screen — the only place a self-serve ad's media is
@@ -30,8 +30,8 @@ import { adSoundOn, setAdSound, useAdSound } from "./ad-sound";
  *
  * Each mount is a NEW view (a rotation to the next ad is a new view).
  */
-/** Placements whose video ads never play sound (owner, 2026-11-01: "history grid ads videos shouldn't play sounds"). */
-const SILENT_PLACEMENTS = new Set(["history_grid"]);
+/* Sound is for the Download complete moments ONLY (owner, 2026-12-01) — lib/media/ad-sound-play.ts SOUND_ZONES; every other
+   placement is silent (it was History grid alone before). */
 
 export function SelfAdCreative({
   ad,
@@ -118,7 +118,9 @@ export function SelfAdCreative({
   const soundOn = useAdSound();
   const [soundBlocked, setSoundBlocked] = useState(false);
   // the History grid's tiles never play sound and show no speaker (owner, 2026-11-01)
-  const silent = SILENT_PLACEMENTS.has(placement);
+  const silent = !adMaySound(placement);
+  // a download-complete ad is un-muted before it plays, even if an earlier ad was muted (owner, 2026-12-01)
+  if (!silent) adSoundForZone(placement);
   useEffect(() => {
     const v = video.current;
     if (v) v.muted = silent || !soundOn || soundBlocked;

@@ -10,6 +10,17 @@
     person chose to watch keeps playing aloud as before. Elsewhere it does not exist and the ad simply plays with sound.
 */
 
+/*
+  🔴 SOUND ONLY AT DOWNLOAD COMPLETE (owner, 2026-12-01: "video ad must play sound during Download complete only … have to be
+  unmuted before it plays, and if muted it should be unmuted"). This reverses 2026-11-01's "every video ad starts with
+  sound": now a video ad is SILENT in every placement except these moments — the download-complete interstitial, the
+  download_complete zone and the batch-complete zone. In them it is un-muted before it plays, even when the visitor
+  muted an earlier ad (features/ads-platform/serve/ad-sound.ts adSoundForZone). The browser can still refuse sound
+  without a tap: the ad then plays muted and its speaker offers the sound — a refusal no page can override.
+*/
+export const SOUND_ZONES: ReadonlySet<string> = new Set(["download_completed_interstitial", "download_complete", "batch_download_complete"]);
+export const adMaySound = (zone: string): boolean => SOUND_ZONES.has(zone);
+
 type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
 
 let audibleAds = 0;

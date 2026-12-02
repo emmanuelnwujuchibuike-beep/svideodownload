@@ -19,11 +19,13 @@ import type { AdMediaType } from "./catalog";
 import { withinUploadCaps } from "./media-spec";
 
 /**
- * Owner, 2026-10-16: "the maximum video length for upload should be 15sec". One cap for every
- * format, on top of each format's own admin limit (the shorter wins; no limit = 15 s). It
- * applies to NEW uploads only: a live ad with a longer video keeps serving until it ends.
+ * Owner, 2026-10-16: "the maximum video length for upload should be 15sec" — raised to 30 s on 2026-12-01 (owner: "I set ad
+ * video length to 30 seconds in the self ad rule but it is still showing up to 15 … I extended the reward video length to 30
+ * seconds"; the constant, not the admin's setting, was holding it at 15). One cap for every format, on top of each format's
+ * own admin limit (the shorter wins; no limit = 30 s). It applies to NEW uploads only: a live ad with a longer video keeps
+ * serving until it ends.
  */
-export const AD_VIDEO_MAX_SECONDS = 15;
+export const AD_VIDEO_MAX_SECONDS = 30;
 
 export function effectiveMaxVideoSeconds(formatMax: number | null | undefined): number {
   return formatMax && formatMax > 0 ? Math.min(formatMax, AD_VIDEO_MAX_SECONDS) : AD_VIDEO_MAX_SECONDS;

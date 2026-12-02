@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
+import { adMaySound } from "@/lib/media/ad-sound-play";
+
 /**
  * Ad sound, one choice for the session (owner, 2026-10-10: "let video ads play
  * their audio, but users should be able to mute the audio").
@@ -35,6 +37,17 @@ export function adSoundOn(): boolean {
 export function setAdSound(on: boolean): void {
   soundOn = on;
   for (const l of listeners) l();
+}
+
+/**
+ * Whether a video ad in this zone / placement plays with sound — and the un-mute that comes with it. Only the Download
+ * complete moments may (lib/media/ad-sound-play.ts SOUND_ZONES); there a mute from an earlier ad is undone, so the ad is
+ * un-muted BEFORE it plays (owner, 2026-12-01). Every other placement: false, silent.
+ */
+export function adSoundForZone(zone: string): boolean {
+  if (!adMaySound(zone)) return false;
+  if (!soundOn) setAdSound(true);
+  return true;
 }
 
 export function useAdSound(): boolean {

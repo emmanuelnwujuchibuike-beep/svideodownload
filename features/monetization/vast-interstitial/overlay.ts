@@ -1,6 +1,7 @@
 "use client";
 
-import { adSoundOn, setAdSound } from "@/features/ads-platform/serve/ad-sound";
+import { adSoundForZone, setAdSound } from "@/features/ads-platform/serve/ad-sound";
+import { adMaySound } from "@/lib/media/ad-sound-play";
 import { obeySilentSwitchWhileAudible, playAd } from "@/lib/media/ad-sound-play";
 import { track } from "@/lib/analytics/client";
 import { allowWindowOpen } from "@/lib/monetization/popunder-guard";
@@ -258,7 +259,8 @@ export function showInterstitial({
     video.src = creative.mediaUrl;
     // with sound first (owner, 2026-11-01: video ads "play sound on default"); playAd below falls back to muted when the
     // browser refuses sound without a tap. Not `autoplay`: that would start it before the sound is decided.
-    video.muted = !adSoundOn();
+    // sound only at Download complete, and un-muted before it plays (owner, 2026-12-01)
+    video.muted = !adSoundForZone(zone);
     const releaseSession = obeySilentSwitchWhileAudible(video);
     video.playsInline = true;
     video.setAttribute("playsinline", "");
@@ -868,7 +870,8 @@ export function showInterstitial({
     // a story ad carries no "Skip in N" — it has no timer (2026-11-30)
     if (maySkip && !story) chrome.appendChild(skipBtn);
     root.appendChild(chrome);
-    root.appendChild(mute);
+    // no speaker where sound is not allowed (owner, 2026-12-01: sound at Download complete only)
+    if (adMaySound(zone)) root.appendChild(mute);
 
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const prevOverflow = document.documentElement.style.overflow;
@@ -912,7 +915,7 @@ export function showInterstitial({
       for — the startup budget in `request.ts` is already running, and when it
       expires `onAbort` tears this down and the download proceeds.
     */
-    void playAd(video, adSoundOn()).then((r) => {
+    void playAd(video, adSoundForZone(zone)).then((r) => {
       if (r === "blocked") track("vast_error", { reason: "autoplay-blocked" });
     });
   });

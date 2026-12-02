@@ -1,12 +1,15 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Crown, X } from "lucide-react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type { EligibleAd } from "@/lib/ads-platform/eligibility";
+import { useUser } from "@/features/auth/use-user";
 import { useCloseViaDirectLink } from "@/features/monetization/use-direct-link";
+import { useProOffer } from "@/features/monetization/use-pro-offer";
 import { adCloseSpot } from "@/lib/monetization/direct-link";
 import { loadAdsConfig } from "@/lib/monetization/ads-config-client";
 import { DEFAULT_VAST_INTERSTITIAL, normalizeVastInterstitial } from "@/lib/monetization/vast-interstitial";
@@ -20,6 +23,9 @@ import { AdVisitCard, useAdOg } from "./ad-visit-card";
 const SWIPE_PX = 50;
 /** buffering this long while meant to be playing = the network took the ad away (as the network player's STALL_ABORT_SECONDS) */
 const STALL_ABORT_MS = 12_000;
+
+// the sign-up sheet a guest gets from the Pro button — loaded only when one taps it
+const GuestSignInPrompt = dynamic(() => import("@/features/downloads/guest-sign-in-prompt").then((m) => m.GuestSignInPrompt), { ssr: false });
 
 // loaded only when a full-screen ad opens — a page that never shows one never fetches it
 const FullscreenAd = dynamic(() => import("./fullscreen-video-ad").then((m) => m.FullscreenAd), { ssr: false });
@@ -57,12 +63,20 @@ export function SelfInterstitial({
   swipeNext = false,
   onWatched,
   onInterrupted,
+  segment,
   onClose,
 }: {
   /** 2026-11-27: the ad reached its skip point (or its end) — it has been watched */
   onWatched?: () => void;
   /** 2026-11-27: its media failed or stalled mid-play — the network took it away */
   onInterrupted?: () => void;
+  /**
+   * 2026-12-01 (owner: "make the reward ad at Download complete show two different videos 15 s each — the first plays and
+   * ends, the second 15 s ad starts at once"): this ad is one SEGMENT of a sequence. It plays to its own end or to
+   * `seconds`, whichever comes first (it never loops), then `onEnd` is called exactly once — the caller swaps in the next
+   * ad, or closes after the last.
+   */
+  segment?: { seconds: number; onEnd: () => void };
   /**
    * The History viewer's ad (owner, 2026-10-15: "users should be able to next it by swiping
    * or tapping at the left or right but during the count down nothing swipe or next should
@@ -131,6 +145,16 @@ export function SelfInterstitial({
   const [held, setHeld] = useState(false);
   const onInterruptedRef = useRef(onInterrupted);
   onInterruptedRef.current = onInterrupted;
+  // the segment: its end fires once, from the video's real end or from its `seconds` — whichever is first
+  const segmentRef = useRef(segment);
+  segmentRef.current = segment;
+  const segmentFired = useRef(false);
+  const endSegment = () => {
+    const s = segmentRef.current;
+    if (!s || segmentFired.current) return;
+    segmentFired.current = true;
+    s.onEnd();
+  };
   useEffect(() => {
     const root = dialog.current;
     if (!root) return;
@@ -167,12 +191,19 @@ export function SelfInterstitial({
       if (document.visibilityState === "hidden") clearStall();
       setHeld(document.visibilityState === "hidden" || !!root.querySelector("video")?.paused);
     };
+    // a segment is cut at its own length (media events do not bubble — caught on the way down, like the rest)
+    const onTime = (e: Event) => {
+      const s = segmentRef.current;
+      if (s && isVideo(e.target) && e.target.currentTime >= s.seconds) endSegment();
+    };
+    root.addEventListener("timeupdate", onTime, true);
     root.addEventListener("pause", onPause, true);
     root.addEventListener("playing", onPlaying, true);
     root.addEventListener("waiting", onWaiting, true);
     root.addEventListener("error", onError, true);
     document.addEventListener("visibilitychange", onVis);
     return () => {
+      root.removeEventListener("timeupdate", onTime, true);
       root.removeEventListener("pause", onPause, true);
       root.removeEventListener("playing", onPlaying, true);
       root.removeEventListener("waiting", onWaiting, true);
@@ -223,6 +254,13 @@ export function SelfInterstitial({
     panel alone. Same "Ad close button" spot and the same admin switch; no link set up → it just closes.
   */
   const closeViaLink = useCloseViaDirectLink(adCloseSpot(reward), onClose);
+  // the Pro price, the same read every upgrade card uses (GET /api/pricing, once per page) — never the Business price; with no
+  // price readable the button shows no price rather than a made-up one
+  const offer = useProOffer(!swipeNext);
+  // who is looking: a GUEST taps Pro and gets the sign-up sheet at once; a member goes straight to checkout
+  const { user, enabled: authEnabled } = useUser();
+  const router = useRouter();
+  const [signUp, setSignUp] = useState(false);
 
   if (typeof document === "undefined") return null;
 
@@ -254,7 +292,56 @@ export function SelfInterstitial({
       onWatched?.();
     }
     setEnded(true);
+    // a segment hands over at its end (the next ad starts at once, or the sequence closes)
+    endSegment();
   };
+
+  /*
+    🔴 "SKIP FOREVER WITH PRO", BELOW THE SKIP BUTTON (owner, 2026-12-01: "put an upgrade to Pro button below the skip button that
+    says skip for forever with Pro and the price"). Shown on every full-screen ad except the History viewer's swipe ad. A tap
+    counts as WATCHED (a preparing download is safe — upgrading is not leaving the ad early) and closes the ad, then goes to
+    /pricing. The price is the member's Pro price with the admin's original crossed out and the season sale's % off, as the
+    result-card banner shows it.
+  */
+  const proButton = swipeNext ? null : (
+    <button
+      type="button"
+      data-track="ad_skip_forever_pro"
+      onClick={() => {
+        // a guest signs up first (the sheet opens at once, above the ad — and the ad waits); a member goes straight to checkout.
+        // Either way upgrading is not leaving the ad early: a preparing download is safe.
+        if (authEnabled && !user) {
+          dialog.current?.querySelector("video")?.pause();
+          setSignUp(true);
+          return;
+        }
+        onWatched?.();
+        onClose();
+        router.push("/account/upgrade");
+      }}
+      className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-600 to-violet-600 px-3.5 py-1.5 text-[12.5px] font-bold leading-tight text-white shadow-lg shadow-black/30 ring-1 ring-inset ring-white/20 transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:active:scale-100"
+    >
+      <Crown className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      <span>
+        Skip forever with Pro
+        {offer ? (
+          <>
+            <span aria-hidden> · </span>
+            {offer.off !== null && offer.originalPrice ? (
+              <>
+                <s className="font-medium text-white/70" aria-label={`was ${offer.originalPrice}`}>
+                  {offer.originalPrice}
+                </s>{" "}
+              </>
+            ) : null}
+            {offer.price}
+            {offer.period}
+            {offer.showSale && offer.off !== null ? <span className="ml-1 rounded-full bg-white/25 px-1.5 py-0.5 text-[10px] font-bold">-{offer.off}%</span> : null}
+          </>
+        ) : null}
+      </span>
+    </button>
+  );
 
   // the skip countdown, then the close button — the same control in both layouts
   const skipControl = (dark: boolean) =>
@@ -317,8 +404,13 @@ export function SelfInterstitial({
         ad={ad}
         placement={placement}
         page={page}
-        loop={!reward}
-        topRight={skipControl(true)}
+        loop={!reward && !segment}
+        topRight={
+          <div className="flex flex-col items-end gap-2">
+            {skipControl(true)}
+            {proButton}
+          </div>
+        }
         note={
           reward
             ? rewardText
@@ -355,6 +447,21 @@ export function SelfInterstitial({
         ) : null}
       </FullscreenAd>
       {swipeNext && card ? <AdVisitCard ad={ad} og={og} onVisit={() => visitAd(ad, view.current)} onNext={onClose} /> : null}
+      {/* the guest's sign-up sheet — above the ad (z-[135]); signing up (Google, X or the emailed code) returns to /account/upgrade,
+          which opens checkout by itself. Closed without signing up, the ad plays on. */}
+      {signUp ? (
+        <GuestSignInPrompt
+          zClass="z-[140]"
+          next="/account/upgrade"
+          title="Sign up to go Pro"
+          body="Create a free account, then pay for Pro and skip ads forever."
+          icon={<Crown className="h-6 w-6" />}
+          onClose={() => {
+            setSignUp(false);
+            void dialog.current?.querySelector("video")?.play().catch(() => {});
+          }}
+        />
+      ) : null}
     </div>,
     document.body,
   );

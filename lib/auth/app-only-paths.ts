@@ -30,7 +30,8 @@ export const APP_ONLY_PREFIXES = [
   "/account",
   "/exclusive",
   "/explore",
-  "/feed", // the guest copy of the /home feed — not on the owner's list, gated because it renders the feed to guests
+  // /feed is OPEN again (owner, 2026-12-01): a guest watches it from the bottom nav's Feed tab, view only — every tap asks to
+  // sign in (features/social/guest-chat.tsx GuestLock). It was gated 2026-10-29 for the AdSense review; its page stays noindex.
   "/home",
   "/notifications",
   "/quests",

@@ -20,7 +20,8 @@ function oneTabSet(src: string): boolean {
     !/fullBleed|useAppMode|FrenzReelsOutline|FrenzFriendsOutline/.test(src) &&
     // the design's feed glyph since 2026-10-18 (design/*.dc.html)
     /label="Feed"\s+href="\/home"\s+icon=\{FeedIcon\}/.test(src) &&
-    src.includes('label="Friends" href="/friends" icon={Users} activeIcon={Users}') &&
+    // 2026-12-01 (owner): the guest's second tab is Feed (/feed), in Friends' place
+    /label="Feed"\s+href="\/feed"\s+icon=\{FeedIcon\}/.test(src) &&
     src.includes("<NavLabel active={active}>{label}</NavLabel>") &&
     // Profile is the round button beside the pill, labelled for screen readers
     src.includes('aria-label="Profile"')
@@ -28,12 +29,12 @@ function oneTabSet(src: string): boolean {
 }
 
 describe("one experience", () => {
-  it("one tab set: member Feed opens /home, guest gets Friends (2026-10-16, was Earn), every tab labelled", () => {
+  it("one tab set: member Feed opens /home, guest gets Feed (/feed, 2026-12-01 — was Friends, before that Earn), every tab labelled", () => {
     expect(oneTabSet(nav)).toBe(true);
   });
   it("teeth: the old Full Bleed branch, or Feed back on the guest bar, fails", () => {
     expect(oneTabSet(nav.replace('{memberSet !== "guest" ? (\n          /* The complete feed', "{fullBleedActive ? (\n          /* The complete feed"))).toBe(false);
-    expect(oneTabSet(nav.replace('label="Friends" href="/friends"', 'label="Feed" href="/feed"'))).toBe(false);
+    expect(oneTabSet(nav.replace('label="Feed" href="/feed"', 'label="Friends" href="/friends"'))).toBe(false);
   });
   it("no mode anywhere: the switch, the prompt, the cookie routing and the launch page", () => {
     for (const f of ["features/app-shell/use-app-mode.ts", "features/app-shell/app-mode-switcher.tsx", "features/app-shell/switch-mode-prompt.tsx", "lib/app-mode.ts"]) expect(existsSync(join(process.cwd(), f)), f).toBe(false);

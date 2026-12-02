@@ -9,6 +9,7 @@ import type { AdPageContext } from "@/lib/ads-platform/catalog";
 import { HISTORY_STORY_AD_EVENT, type HistoryStoryAdRequest } from "@/lib/ads-platform/history-story-event";
 import { AI_VIDEO_SAVE_EVENT } from "@/lib/ads-platform/moment-events";
 import { PAID_REWARD_EVENT, type PaidRewardRequest } from "@/lib/ads-platform/paid-reward-event";
+import { pickNextNoRepeat } from "@/lib/ads-platform/rotation";
 import { claimMoment, lastShownCr, mayShowAgain, nextFromPool, pageForPath, poolFor, recordShown } from "@/lib/ads-platform/serving-state";
 import { MOMENT_SLOTS } from "@/lib/ads-platform/slot-moments";
 import { providerOrder, resolveSlotProvider } from "@/lib/ads-platform/slot-registry";
@@ -45,6 +46,14 @@ import { SelfInterstitial } from "./self-interstitial";
  * the network unit for the same moment stands down — one ad per moment.
  * A batch of twelve files is ONE moment.
  */
+/*
+  🔴 DOWNLOAD COMPLETE = TWO VIDEO ADS, 15 s EACH (owner, 2026-12-01): "show two different videos 15 s each — the first plays and
+  ends, the second 15 s ad starts at once". The second is chosen with the first (a different creative, video only); each plays
+  to its own end or to 15 s, whichever is first; the second starts the moment the first is over; after the second the ad closes.
+  With no second video available the moment is the single ad it always was. The download's "watched" flag is set when the
+  sequence ends, so closing early still stops a preparing download as before.
+*/
+const SEGMENT_SECONDS = 15;
 const AWAY_MS = 5_000;
 /** a batch's completions arrive within seconds of each other */
 const SAME_MOMENT_MS = 15_000;
@@ -61,6 +70,8 @@ interface Showing {
   gate?: { text: string; onComplete: () => void; onDismiss: () => void; done: boolean };
   /** 2026-11-27: the download-complete ad played while a download prepares — cut short, it stops that download */
   prep?: { stop: DownloadPreparingDetail["stop"]; watched: boolean };
+  /** 2026-12-01: this ad is one 15 s segment of the Download-complete pair; `next` is the second video, absent on the second itself */
+  sequence?: { next: EligibleAd | null };
 }
 
 const REWARD_PLACEMENTS = new Set(["ai_video_save_reward", "hd_download_reward", "batch_download_reward"]);
@@ -223,7 +234,15 @@ export function SelfMoments() {
       const onWallpapers = /^\/wallpapers(\/|$)/.test(where.current.pathname);
       const picked = pick("download_completed_interstitial", "download-complete", onWallpapers ? { page: "download" } : {});
       if (!picked) return;
-      const s: Showing = detail ? { ...picked, prep: { stop: detail.stop, watched: false } } : picked;
+      // the pair: a second, DIFFERENT video ad from the same pool, when the first is a video and one exists
+      let sequence: Showing["sequence"];
+      if (picked.ad.mediaType === "video") {
+        const pool = eligible("download_completed_interstitial", onWallpapers ? { page: "download" } : {});
+        const second = pool ? pickNextNoRepeat(pool.pool.ads.filter((a) => a.mediaType === "video" && a.cr !== picked.ad.cr), picked.ad.cr) : null;
+        if (second) sequence = { next: second };
+      }
+      const withSequence: Showing = sequence ? { ...picked, sequence } : picked;
+      const s: Showing = detail ? { ...withSequence, prep: { stop: detail.stop, watched: false } } : withSequence;
       lastMomentAt.current = now;
       if (!isPlayerOpen()) {
         open(s);
@@ -306,10 +325,27 @@ export function SelfMoments() {
     setShowing(null);
   }, []);
 
+  /** a segment is over: the second video starts at once, or — after the last — the ad closes (the download is safe then) */
+  const advance = useCallback(() => {
+    const cur = showingRef.current;
+    if (!cur?.sequence) return;
+    const next = cur.sequence.next;
+    if (next) {
+      recordShown(cur.placement, next.cr);
+      setShowing({ ...cur, ad: next, sequence: { next: null } });
+      return;
+    }
+    if (cur.prep) cur.prep.watched = true;
+    busy.current = false;
+    cur.after?.();
+    setShowing(null);
+  }, []);
+
   if (!showing) return null;
   return (
     <SelfInterstitial
       key={showing.ad.cr}
+      segment={showing.sequence ? { seconds: SEGMENT_SECONDS, onEnd: advance } : undefined}
       ad={showing.ad}
       placement={showing.placement}
       page={showing.page}

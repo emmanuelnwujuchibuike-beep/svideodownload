@@ -27,6 +27,7 @@ export function GuestSignInPrompt({
   title = "Sign up to keep downloading",
   body = "Sign up so you don’t lose your downloads across devices, and use other features with faster repeated downloads.",
   icon,
+  zClass = "z-[95]",
 }: {
   onClose: () => void;
   /** where Google / X / the email code bring them back to — by default the page they are on */
@@ -34,6 +35,8 @@ export function GuestSignInPrompt({
   title?: string;
   body?: string;
   icon?: React.ReactNode;
+  /** the stacking class — a full-screen ad (z-[135]) needs the sheet above it (owner, 2026-12-01: the ad's Pro button) */
+  zClass?: string;
 }) {
   const here = useMemo(() => next ?? (typeof window === "undefined" ? "/" : `${window.location.pathname}${window.location.search}`), [next]);
   const [showX, setShowX] = useState(false);
@@ -63,7 +66,7 @@ export function GuestSignInPrompt({
   /* Portalled: a `fixed` overlay is clipped by any blurred/transformed ancestor (components/ui/portal.tsx). */
   return (
     <Portal>
-      <motion.div className="fixed inset-0 z-[95] flex items-end justify-center p-3 sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      <motion.div className={`fixed inset-0 ${zClass} flex items-end justify-center p-3 sm:items-center`} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
         <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-background/70" />
         <motion.div
           role="dialog"

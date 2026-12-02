@@ -1488,6 +1488,7 @@ export function MonetizationSettings({
                     <option value={5}>5 seconds</option>
                     <option value={10}>10 seconds</option>
                     <option value={15}>15 seconds</option>
+                    <option value={30}>30 seconds</option>
                   </select>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-background/60 p-3">
@@ -1512,6 +1513,7 @@ export function MonetizationSettings({
                     <option value={5}>5 seconds</option>
                     <option value={10}>10 seconds</option>
                     <option value={15}>15 seconds</option>
+                    <option value={30}>30 seconds</option>
                   </select>
                 </div>
               </div>

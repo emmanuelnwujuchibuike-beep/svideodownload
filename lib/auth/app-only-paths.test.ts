@@ -48,6 +48,8 @@ describe("app-only routes", () => {
     expect(isAppOnlyPath("/u/chris")).toBe(true);
     expect(isAppOnlyPath("/account/security")).toBe(true);
     expect(isAppOnlyPath("/soundtrack")).toBe(false);
+    // the guest Feed (owner, 2026-12-01)
+    expect(isAppOnlyPath("/feed")).toBe(false);
     expect(isAppOnlyPath("/unsubscribe")).toBe(false);
     expect(isAppOnlyPath("/advertise")).toBe(false);
     expect(isAppOnlyPath("/about")).toBe(false);
@@ -55,7 +57,7 @@ describe("app-only routes", () => {
 
   it("sends a guest to /login with ?next= for every app-only route — no render", async () => {
     const paths = ["/home", "/reels", "/explore", "/sounds", "/saved",
-      "/notifications", "/search", "/quests", "/exclusive", "/feed", "/account/security", "/sound/abc"];
+      "/notifications", "/search", "/quests", "/exclusive", "/account/security", "/sound/abc"];
     for (const path of paths) {
       const res = await guest(path);
       expect(res.status, path).toBe(307);

@@ -1,6 +1,5 @@
 "use client";
 
-import { Users } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -112,7 +111,7 @@ const GLYPH_INACTIVE = "nav-ink text-frenz-ink/80";
   ring inside the pill's curve.
 */
 const TAB_CLASS =
-  "relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-full px-0.5 min-[380px]:px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary";
+  "relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-2xl px-0.5 min-[380px]:px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary";
 
 /**
  * `marketing` is still accepted from the marketing layout but no longer changes the
@@ -415,11 +414,12 @@ export function MobileNav({
     the finger. While a tab's page is on its way (`pendingHref`), that tab is already the active one — the lens springs
     to it and its colour turns on the tap. The pending state clears on arrival (or its timeout), so it can never stick.
   */
-  const tabHrefs = [handle ? "/downloads" : "/", handle ? "/home" : "/friends", "/history", "/messages"];
+  const tabHrefs = [handle ? "/downloads" : "/", handle ? "/home" : "/feed", "/history", "/messages"];
   const pendingTab = pendingHref ? tabHrefs.indexOf(pendingHref.split("?")[0] ?? "") : -1;
   const routeActive = [
     pathname === "/downloads" || (!handle && pathname === "/"),
-    handle ? pathname === "/home" || pathname.startsWith("/feed") || pathname.startsWith("/reels") : pathname.startsWith("/friends"),
+    // the Feed tab for a member (/home) and for a guest (/feed) — owner, 2026-12-01
+    pathname === "/home" || pathname.startsWith("/feed") || pathname.startsWith("/reels"),
     pathname.startsWith("/history"),
     pathname.startsWith("/messages"),
   ];
@@ -502,8 +502,9 @@ export function MobileNav({
         */
         className={cn(
           // solid white, not glass (owner, 2026-11-27) — `liquid-glass-bar` keeps only the capsule shape and the press
-          // 2026-11-27: the design file's soft gradient, lighter and thinner (globals.css .fz-soft-nav) — still opaque, so the ink never changes
-          "frenz-nav-solid fz-soft-nav liquid-glass-bar frenz-ui pointer-events-auto relative flex h-[var(--frenz-nav-height)] min-w-0 flex-1 items-center gap-0.5 rounded-full bg-white p-1.5 shadow-[0_8px_24px_-12px_rgb(14_14_20/0.28)] dark:bg-card",
+          // 2026-12-01 (owner): PURE WHITE with the landing cubes' skin and corners (globals.css .fz-soft-nav = .fz-cube's hairline + lift,
+          // radius 22 px) — still opaque, so the ink never changes
+          "frenz-nav-solid fz-soft-nav liquid-glass-bar frenz-ui pointer-events-auto relative flex h-[var(--frenz-nav-height)] min-w-0 flex-1 items-center gap-0.5 rounded-[22px] bg-white p-1.5 dark:bg-card",
           immersive && "liquid-glass--dark frenz-nav-glass--immersive [&_.nav-ink]:!text-white/85",
         )}
         style={{ touchAction: "pan-y", ["--i" as string]: Math.max(lensAt, 0) }}
@@ -515,7 +516,7 @@ export function MobileNav({
           full bleed bottom NAV should not be used anywhere"). One tab set, chosen only
           by whether someone is signed in:
             member  Home (/downloads) · Feed (/home, the complete feed) · History · Chats · Profile
-            guest   Home (/) · Friends (/friends) · History · Chats · Profile
+            guest   Home (/) · Feed (/feed, view only — any tap asks to sign in) · History · Chats · Profile
           Every tab carries its label (owner: "add description to the landing bottom NAVs").
         */}
         {memberSet !== "guest" ? (
@@ -552,8 +553,9 @@ export function MobileNav({
           />
         ) : null}
         {memberSet !== "member" ? (
-          /* Friends in Earn's place on the landing (owner, 2026-10-16) — a guest sees the page locked behind sign-in. */
-          <NavTab only={memberSet === "both" ? "guest" : undefined} label="Friends" href="/friends" icon={Users} activeIcon={Users} active={secondActive} prefetch={false} onWarm={router.prefetch} onGo={tap} />
+          /* Feed in Friends' place on the landing (owner, 2026-12-01: "replace the friends button on the landing page bottom NAV with the
+             feed button … open to an anonymous user but can't interact") — a guest watches /feed; any tap opens the sign-in modal. */
+          <NavTab only={memberSet === "both" ? "guest" : undefined} label="Feed" href="/feed" icon={FeedIcon} activeIcon={FeedIcon} active={secondActive} prefetch={false} onWarm={router.prefetch} onGo={tap} />
         ) : null}
         <NavTab label="History" href="/history" icon={HistoryIcon} activeIcon={HistoryIcon} active={historyActive} prefetch={false} onWarm={router.prefetch} onGo={tap} />
         {/* Chats for everyone (owner, 2026-10-16: Support → Chats on the landing too). A guest sees an empty
@@ -575,8 +577,8 @@ export function MobileNav({
         aria-label="Profile"
         aria-current={profileActive ? "page" : undefined}
         className={cn(
-          // the same solid white as the bar (owner, 2026-11-27)
-          "frenz-nav-solid fz-soft-nav liquid-glass-circle pointer-events-auto relative flex h-[58px] w-[58px] shrink-0 self-center rounded-full bg-white shadow-[0_8px_24px_-12px_rgb(14_14_20/0.28)] dark:bg-card min-[380px]:h-[66px] min-[380px]:w-[66px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2",
+          // the same pure white, skin and 22 px corner as the bar (owner, 2026-12-01)
+          "frenz-nav-solid fz-soft-nav liquid-glass-circle pointer-events-auto relative flex h-[58px] w-[58px] shrink-0 self-center rounded-[22px] bg-white dark:bg-card min-[380px]:h-[66px] min-[380px]:w-[66px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2",
           // the bar's Reels rule on this button too (owner, 2026-11-01: it "was exempt from the bottom NAV blur ban") —
           // the same dark glass with no live blur over the playing reel
           immersive && "liquid-glass--dark frenz-nav-glass--immersive",
@@ -585,7 +587,7 @@ export function MobileNav({
       >
         <PressIcon active={profileActive} className="flex flex-1">
           {/* the glass is the button itself — the face inside is clear (owner, 2026-10-31) */}
-          <span className="flex flex-1 items-center justify-center overflow-hidden rounded-full">
+          <span className="flex flex-1 items-center justify-center overflow-hidden rounded-[16px]">
             {/*
               🔴 NO PROFILE PICTURE HERE (owner, 2026-10-31: "remove users profile picture from the profile button … so
               it makes the pages lighter" — on every page with the bar). The photo was a network image on every page

@@ -1,6 +1,5 @@
 "use client";
 
-import { adSoundOn } from "@/features/ads-platform/serve/ad-sound";
 import { obeySilentSwitchWhileAudible, playAd } from "@/lib/media/ad-sound-play";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, Download, Lock, Pause, X } from "lucide-react";
@@ -236,14 +235,15 @@ export function RewardedAdGate({
                   poster={ad.imageUrl ?? undefined}
                   playsInline
                   controls
-                  // with sound first, muted when the browser refuses it (owner, 2026-11-01); its controls mute it
+                  // silent (owner, 2026-12-01: sound at Download complete only)
                   onLoadedMetadata={(e) => {
                     const v = e.currentTarget;
                     if (!v.dataset.adStarted) {
                       v.dataset.adStarted = "1";
                       const release = obeySilentSwitchWhileAudible(v);
                       v.addEventListener("emptied", release, { once: true });
-                      void playAd(v, adSoundOn());
+                      // silent: sound is for the Download complete moments only (owner, 2026-12-01)
+                      void playAd(v, false);
                     }
                     onLoadedMeta();
                   }}

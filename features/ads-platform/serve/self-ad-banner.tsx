@@ -8,7 +8,16 @@ import { CARD_WIDE_MAX, cardMediaBox, RESULT_VIDEO_BOX, topStripStyle } from "@/
 import { dwellSeconds, VIDEO_MIN_DWELL_SECONDS, VIDEO_STALL_SECONDS } from "@/lib/ads-platform/rotation";
 
 /** How far outside the viewport a tile/card keeps its media mounted — about a screen, so scrolling meets a ready ad. */
-const MEDIA_MOUNT_MARGIN_PX = 600;
+/*
+  🔴 WARM AHEAD, AND STAY WARM (owner, 2026-12-02: "the feed video ads should preload before it even reaches the next 2 so it opens
+  instant … I never want to see a hang while scrolling"). The media mounts about two screens before it arrives and is let go only
+  far past it (hysteresis) — scrolling away and back never rebuilds it, which was the hang: a fresh element, no bytes, on screen.
+  The History grid's tiles keep shorter distances: many of them at once is what crashed that page on iPhone (2026-10-10).
+*/
+const MEDIA_MOUNT_MARGIN_PX = 1500;
+const MEDIA_UNMOUNT_MARGIN_PX = 4000;
+const TILE_MOUNT_MARGIN_PX = 600;
+const TILE_UNMOUNT_MARGIN_PX = 1500;
 import { creativeFailed, nextFromPool, recordShown } from "@/lib/ads-platform/serving-state";
 import { cn } from "@/lib/utils";
 
@@ -98,7 +107,38 @@ export function SelfAdBanner({
       setInView(true);
       return;
     }
-    const io = new IntersectionObserver(([e]) => setInView(!!e?.isIntersecting), { rootMargin: `${MEDIA_MOUNT_MARGIN_PX}px 0px` });
+    const tile = variant === "tile";
+    // mount when near …
+    const near = new IntersectionObserver(
+      ([e]) => {
+        if (e?.isIntersecting) setInView(true);
+      },
+      { rootMargin: `${tile ? TILE_MOUNT_MARGIN_PX : MEDIA_MOUNT_MARGIN_PX}px 0px` },
+    );
+    // … and let go only when FAR — a scroll back never finds it rebuilt
+    const far = new IntersectionObserver(
+      ([e]) => {
+        if (e && !e.isIntersecting) setInView(false);
+      },
+      { rootMargin: `${tile ? TILE_UNMOUNT_MARGIN_PX : MEDIA_UNMOUNT_MARGIN_PX}px 0px` },
+    );
+    near.observe(el);
+    far.observe(el);
+    return () => {
+      near.disconnect();
+      far.disconnect();
+    };
+  }, [variant]);
+  // rotation runs only while the ad is really on screen — never swapping in a cold creative while it is away
+  const [onScreen, setOnScreen] = useState(variant === "strip");
+  useEffect(() => {
+    if (variant === "strip") return;
+    const el = hostRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setOnScreen(true);
+      return;
+    }
+    const io = new IntersectionObserver(([e]) => setOnScreen(!!e?.isIntersecting));
     io.observe(el);
     return () => io.disconnect();
   }, [variant]);
@@ -119,8 +159,8 @@ export function SelfAdBanner({
   }, [current, placement]);
 
   useEffect(() => {
-    // an off-screen tile does not rotate (its media is not even mounted)
-    if (count <= 1 || !dwell || !inView) return;
+    // an off-screen ad does not rotate
+    if (count <= 1 || !dwell || !inView || !onScreen) return;
     // a video that has not started yet gets VIDEO_MIN_DWELL_SECONDS to start. Once it plays it runs to its END
     // (onEnded below moves on — owner 2026-10-16); this timer is then only the stall safety net.
     const isVideo = current?.mediaType === "video";
@@ -149,18 +189,31 @@ export function SelfAdBanner({
       document.removeEventListener("visibilitychange", onVis);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- current changes exactly when index/count do
-  }, [index, count, dwell, waitingForPlay, inView]);
+  }, [index, count, dwell, waitingForPlay, inView, onScreen]);
 
-  // Warm ONLY the next creative, and only an image.
+  // Warm the NEXT creative while this one shows: an image's file, or a video's opening bytes (2026-12-02: a rotation never lands
+  // on a cold video). Only while near the screen; let go when this one changes.
   useEffect(() => {
-    if (count <= 1) return;
+    if (count <= 1 || !inView) return;
     const next = live[(index + 1) % count];
-    if (next?.mediaType !== "image") return;
-    const img = new Image();
-    img.decoding = "async";
-    img.src = next.media;
+    if (!next) return;
+    if (next.mediaType === "image" || next.mediaType === "slides") {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = next.media;
+      return;
+    }
+    if (next.mediaType !== "video" || typeof document === "undefined") return;
+    const v = document.createElement("video");
+    v.muted = true;
+    v.preload = "auto";
+    v.src = next.media;
+    return () => {
+      v.removeAttribute("src");
+      v.load();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, count]);
+  }, [index, count, inView]);
 
   if (!current) return null;
 

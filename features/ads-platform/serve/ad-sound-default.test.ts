@@ -57,7 +57,8 @@ describe("ad sound", () => {
       src.includes("rv.requestVideoFrameCallback(on)") &&
       // the result card plays while any part of it is on screen, and again on return
       src.includes('const alwaysPlay = placement === "download_result_banner";') &&
-      src.includes("const visibleEnough = () => (alwaysPlay ? ratio > 0 : ratio >= 0.5);") &&
+      // 2026-12-02: starts at 15 % shown, keeps playing while any part is on screen (the result card: any part, always)
+      src.includes("const visibleEnough = () => (inFeed ? feedTurn && ratio > 0 : ratio > 0 && (alwaysPlay || !v.paused || ratio >= START_RATIO));") &&
       // muting the reward ad stops it and asks for the sound back
       src.includes("const gate = !!soundGate && !next;") &&
       src.includes("if (gate) video.current?.pause();") &&
@@ -65,7 +66,7 @@ describe("ad sound", () => {
       inter.includes("soundGate={adMaySound(placement) && !swipeNext ? { pro: proButton } : undefined}");
     expect(ok(c, i)).toBe(true);
     expect(ok(c.replace("// picture first: muted until its first frame shows\n      v.muted = true;", "v.muted = false;"), i)).toBe(false);
-    expect(ok(c.replace("const visibleEnough = () => (alwaysPlay ? ratio > 0 : ratio >= 0.5);", "const visibleEnough = () => ratio >= 0.5;"), i)).toBe(false);
+    expect(ok(c.replace("const visibleEnough = () => (inFeed ? feedTurn && ratio > 0 : ratio > 0 && (alwaysPlay || !v.paused || ratio >= START_RATIO));", "const visibleEnough = () => ratio >= 0.5;"), i)).toBe(false);
     expect(ok(c.replace("if (gate) video.current?.pause();", ""), i)).toBe(false);
     expect(ok(c, i.replace("soundGate={adMaySound(placement) && !swipeNext ? { pro: proButton } : undefined}", ""))).toBe(false);
   });

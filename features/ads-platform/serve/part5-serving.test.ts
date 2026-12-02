@@ -117,10 +117,34 @@ describe("TOP_BANNER — 10 ads, 5-second LOCAL rotation", () => {
     expect(b).toContain("if (timer) clearTimeout(timer);"); // and on unmount
   });
 
-  it("only the NEXT creative is warmed, and only an image", () => {
+  // 2026-12-02 (owner: "video ads must warm up and play ahead"): the NEXT creative is warmed — an image's file or a video's bytes —
+  // only while near the screen, and let go when the ad changes
+  it("only the NEXT creative is warmed — image or video — and let go after", () => {
     const b = code("features/ads-platform/serve/self-ad-banner.tsx");
-    expect(b).toContain('if (next?.mediaType !== "image") return;');
+    expect(b).toContain("const next = live[(index + 1) % count];");
     expect(b.match(/new Image\(\)/g)).toHaveLength(1);
+    expect(b).toContain('if (next.mediaType !== "video" || typeof document === "undefined") return;');
+    expect(b).toMatch(/v\.preload = "auto";\s*v\.src = next\.media;\s*return \(\) => \{\s*v\.removeAttribute\("src"\);/);
+    expect(b).toContain("if (count <= 1 || !inView) return;");
+  });
+
+  it("warm ahead and stay warm: mounted two screens early, let go only far past — the History grid's tiles closer (teeth)", () => {
+    const b = code("features/ads-platform/serve/self-ad-banner.tsx");
+    const ok = (s: string) =>
+      s.includes("const MEDIA_MOUNT_MARGIN_PX = 1500;") &&
+      s.includes("const MEDIA_UNMOUNT_MARGIN_PX = 4000;") &&
+      s.includes("if (e && !e.isIntersecting) setInView(false);") &&
+      // rotation only on screen
+      s.includes("if (count <= 1 || !dwell || !inView || !onScreen) return;");
+    expect(ok(b)).toBe(true);
+    expect(ok(b.replace("const MEDIA_UNMOUNT_MARGIN_PX = 4000;", "const MEDIA_UNMOUNT_MARGIN_PX = 0;"))).toBe(false);
+    expect(ok(b.replace("if (count <= 1 || !dwell || !inView || !onScreen) return;", "if (count <= 1 || !dwell || !inView) return;"))).toBe(false);
+    const c = code("features/ads-platform/serve/self-ad-creative.tsx");
+    // the video buffers ahead, plays at full volume, and in the feed joins the one autoplay election
+    expect(c).toContain('v.preload = "auto";\n    v.volume = 1;');
+    expect(c).toContain('preload="auto"');
+    expect(c).toContain("reportVisibility(v, e?.isIntersecting ? Math.min(1, visibleScore(e, window.innerHeight) * 2) : 0);");
+    expect(c).toMatch(/registerAutoplay\(\{\s*el: v,/);
   });
 
   it("the paid top banner lives INSIDE the existing top-banner containers — no strip of its own", () => {

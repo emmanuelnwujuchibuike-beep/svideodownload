@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, 
 import type { EligibleAd } from "@/lib/ads-platform/eligibility";
 import { FIT_RULE } from "@/lib/ads-platform/media-spec";
 import { markCreativeFailed } from "@/lib/ads-platform/serving-state";
+import { registerAutoplay, reportVisibility, visibleScore } from "@/lib/media/feed-autoplay";
 import { claimPlayback, isSuspended, releasePlayback } from "@/lib/media/video-coordinator";
 import { dialogCovers } from "@/lib/ui/modal-open";
 import { cn } from "@/lib/utils";
@@ -215,12 +216,27 @@ export function SelfAdCreative({
     the video), it goes on muted and the speaker says "Tap for sound".
   */
   const alwaysPlay = placement === "download_result_banner";
+  /*
+    🔴 NEVER A STOP, A LOAD OR A HANG WHILE SCROLLING (owner, 2026-12-02: "if I scroll on a video ad on the Download, landing and
+    feed pages it stops; some need a full reload to play; some hang … video ads in all pages must warm up and play ahead").
+      · the video BUFFERS AHEAD (preload auto): the banner mounts it about two screens before it arrives (self-ad-banner.tsx)
+      · it STARTS once a small part (15 %) is on screen and KEEPS PLAYING while any part is — it stops only when fully off it
+      · it is re-checked on every 10 % of scroll, so a pause by anything else (another player, a dialog that closed) never sticks
+      · in the FEED it joins the feed's one autoplay election (lib/media/feed-autoplay.ts) instead of fighting the posts' videos
+        for the player — which paused it for good — with its visible share counted double, so it wins at about a quarter shown
+      · full volume, every time
+  */
+  const inFeed = placement === "feed_banner";
   useEffect(() => {
     const v = video.current;
     unmounting.current = false; // a new creative in the same frame: its real failures count again
     if (!v || typeof IntersectionObserver === "undefined") return;
+    v.preload = "auto";
+    v.volume = 1;
     let ratio = 0;
-    const visibleEnough = () => (alwaysPlay ? ratio > 0 : ratio >= 0.5);
+    let feedTurn = false;
+    const START_RATIO = 0.15;
+    const visibleEnough = () => (inFeed ? feedTurn && ratio > 0 : ratio > 0 && (alwaysPlay || !v.paused || ratio >= START_RATIO));
     const soundAfterFirstFrame = () => {
       const want = forced || (autoSound ? adSoundOn() : tappedRef.current);
       if (!want) return;
@@ -284,16 +300,36 @@ export function SelfAdCreative({
           /* autoplay refused outright (Low Power Mode): the first frame stays, nothing is broken */
         });
     };
+    const unregister = inFeed
+      ? registerAutoplay({
+          el: v,
+          play: () => {
+            feedTurn = true;
+            start();
+          },
+          pause: () => {
+            feedTurn = false;
+            v.pause();
+          },
+        })
+      : () => {};
     const io = new IntersectionObserver(
       ([e]) => {
         ratio = e?.isIntersecting ? e.intersectionRatio : 0;
+        if (inFeed) {
+          // the feed's election decides; the ad's share counts double so a small scroll gives it the turn
+          reportVisibility(v, e?.isIntersecting ? Math.min(1, visibleScore(e, window.innerHeight) * 2) : 0);
+          if (ratio === 0) v.pause();
+          return;
+        }
         start();
       },
-      { threshold: [0, 0.01, 0.5] },
+      { threshold: [0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] },
     );
     io.observe(v);
+    // back in the app: on screen, it plays again at once
     const onVisible = () => {
-      if (document.visibilityState === "visible" && alwaysPlay) start();
+      if (document.visibilityState === "visible") start();
     };
     document.addEventListener("visibilitychange", onVisible);
     // audible, it obeys the phone's silent switch where Safari allows it (lib/media/ad-sound-play.ts)
@@ -310,6 +346,7 @@ export function SelfAdCreative({
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       unmounting.current = true;
+      unregister();
       io.disconnect();
       releaseSession();
       document.removeEventListener("visibilitychange", onHidden);
@@ -319,7 +356,7 @@ export function SelfAdCreative({
       v.removeAttribute("src");
       v.load();
     };
-  }, [view, ownsSurface, autoSound, alwaysPlay]);
+  }, [view, ownsSurface, autoSound, alwaysPlay, inFeed]);
 
   /*
     0334: a SLIDESHOW runs on the same terms as a video — only while at least half on screen, never under a dialog, never in a
@@ -332,14 +369,14 @@ export function SelfAdCreative({
     let ratio = 0;
     const handle = { pause: () => setSlidesActive(false), get paused() { return false; } };
     const decide = () => {
-      const ok = ratio >= 0.5 && document.visibilityState === "visible" && (ownsSurface || !isSuspended()) && !dialogCovers(el);
+      const ok = ratio >= 0.15 && document.visibilityState === "visible" && (ownsSurface || !isSuspended()) && !dialogCovers(el);
       setSlidesActive(ok);
       if (ok) claimPlayback(handle);
     };
     const io = new IntersectionObserver(([e]) => {
       ratio = e?.isIntersecting ? e.intersectionRatio : 0;
       decide();
-    }, { threshold: [0, 0.5] });
+    }, { threshold: [0, 0.15, 0.5] });
     io.observe(el);
     document.addEventListener("visibilitychange", decide);
     const a = track.current;
@@ -427,7 +464,8 @@ export function SelfAdCreative({
           muted
           playsInline
           loop={loop}
-          preload="metadata"
+          // buffered ahead — mounted about two screens early (self-ad-banner.tsx), so it starts the moment it is seen
+          preload="auto"
           aria-label={alt}
           className={media}
           onLoadedMetadata={(e) => onSize?.(e.currentTarget.videoWidth, e.currentTarget.videoHeight)}

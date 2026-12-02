@@ -53,6 +53,8 @@ export interface Wallpaper {
    * `/api/wallpaper?dl=1`; this flag only lets the UI say so before a tap.
    */
   proOnly?: boolean;
+  /** 0336: the admin's choice for who may download it — "auto" = the 4K rule (lib/wallpapers-limits.ts) */
+  access?: "auto" | "free" | "pro";
   viewerLiked?: boolean;
   viewerSaved?: boolean;
   /**

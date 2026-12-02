@@ -18,7 +18,7 @@ export interface DirectUploadResult {
 export async function uploadWallpapersDirect(
   endpoint: "/api/wallpapers/upload" | "/api/admin/wallpapers/upload",
   files: File[],
-  opts: { name?: string; category?: string; onProgress?: (done: number, total: number) => void } = {},
+  opts: { name?: string; category?: string; access?: "auto" | "free" | "pro"; onProgress?: (done: number, total: number) => void } = {},
 ): Promise<DirectUploadResult> {
   const post = async (body: unknown) => {
     const res = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -39,7 +39,7 @@ export async function uploadWallpapersDirect(
     try {
       const { error } = await storage.uploadToSignedUrl(key, token, file, { contentType: file.type, cacheControl: "31536000" });
       if (error) throw new Error(error.message);
-      const committed = await post({ step: "commit", key, name: opts.name ?? "", category: opts.category ?? "", index: i + 1, batchSize: files.length, filename: file.name });
+      const committed = await post({ step: "commit", key, name: opts.name ?? "", category: opts.category ?? "", access: opts.access ?? "auto", index: i + 1, batchSize: files.length, filename: file.name });
       if (!committed.ok) throw new Error((committed.json.error as string) ?? "failed");
       result.created += 1;
       if (typeof committed.json.lowRes === "string") result.lowRes.push(committed.json.lowRes);

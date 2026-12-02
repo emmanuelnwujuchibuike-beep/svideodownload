@@ -2,6 +2,7 @@ import { after, NextResponse } from "next/server";
 
 import { getAdminUser } from "@/lib/admin/guard";
 import { wallpaperTitle } from "@/lib/wallpaper-title";
+import { isWallpaperAccess } from "@/lib/wallpapers-limits";
 import { commitWallpaperUpload, signWallpaperUploads } from "@/lib/wallpapers-upload";
 import { warmWallpaperImage } from "@/lib/wallpapers-warm";
 
@@ -35,7 +36,9 @@ export async function POST(request: Request) {
     const batchSize = Math.max(1, Number(body.batchSize) || 1);
     const filename = (typeof body.filename === "string" ? body.filename : "").slice(0, 200);
     const title = wallpaperTitle({ batchName, batchSize, index, filename, category });
-    const out = await commitWallpaperUpload(owner, body.key, { title, category });
+    // 0336: Free for everyone, Pro and above, or the 4K rule — chosen before the upload on the Wallpapers page
+    const access = isWallpaperAccess(body.access) ? body.access : "auto";
+    const out = await commitWallpaperUpload(owner, body.key, { title, category, access });
     if (!out.ok) return NextResponse.json({ ok: false, error: out.error }, { status: 400 });
     const url = out.url;
     // 2026-10-09 landing speed test: the newest wallpaper is the landing LCP — warm its optimized variants now

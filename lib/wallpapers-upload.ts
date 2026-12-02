@@ -1,3 +1,4 @@
+import type { WallpaperAccess } from "./wallpapers-limits";
 import "server-only";
 
 import { imageSize } from "@/lib/media/image-size";
@@ -63,7 +64,7 @@ export type CommitResult = { ok: true; id: string | null; title: string; url: st
  * The uploaded object becomes a wallpaper row — only a key in the owner's own folder, only a real image of an allowed
  * type under the size limit (read from the stored bytes, never the browser's word). A refused object is deleted.
  */
-export async function commitWallpaperUpload(owner: WallpaperOwner, key: unknown, row: { title: string; category: string }): Promise<CommitResult> {
+export async function commitWallpaperUpload(owner: WallpaperOwner, key: unknown, row: { title: string; category: string; access?: WallpaperAccess }): Promise<CommitResult> {
   const folder = `${folderOf(owner)}/`;
   if (typeof key !== "string" || !key.startsWith(folder) || key.includes("..") || !/^[A-Za-z0-9/_.-]{1,200}$/.test(key) || key.slice(folder.length).includes("/")) {
     return { ok: false, error: "That upload isn't yours." };
@@ -94,22 +95,23 @@ export async function commitWallpaperUpload(owner: WallpaperOwner, key: unknown,
     if (!thumbErr) thumbUrl = bucket.getPublicUrl(thumbKey).data.publicUrl;
   }
 
-  const { data: inserted, error: rowErr } = await db
-    .from("wallpapers")
-    .insert({
-      title: row.title,
-      category: row.category,
-      image_url: imageUrl,
-      thumb_url: thumbUrl,
-      bytes: blob.size,
-      width: size.width,
-      height: size.height,
-      status: "published",
-      source: owner.kind === "member" ? "member" : "admin",
-      uploaded_by: owner.kind === "member" ? owner.userId : owner.adminId,
-    })
-    .select("id")
-    .maybeSingle();
+  const base = {
+    title: row.title,
+    category: row.category,
+    image_url: imageUrl,
+    thumb_url: thumbUrl,
+    bytes: blob.size,
+    width: size.width,
+    height: size.height,
+    status: "published",
+    source: owner.kind === "member" ? "member" : "admin",
+    uploaded_by: owner.kind === "member" ? owner.userId : owner.adminId,
+  };
+  // 0336: an ADMIN may choose who downloads it (Free / Pro); a member's share keeps the 4K rule. A database without the
+  // column takes the row without it — the wallpaper is never lost over the choice.
+  const access = owner.kind === "admin" && row.access && row.access !== "auto" ? row.access : null;
+  let { data: inserted, error: rowErr } = await db.from("wallpapers").insert((access ? { ...base, access } : base) as Record<string, unknown>).select("id").maybeSingle();
+  if (rowErr && access) ({ data: inserted, error: rowErr } = await db.from("wallpapers").insert(base).select("id").maybeSingle());
   if (rowErr) return refuse("Couldn't save the wallpaper. Try again.");
   return { ok: true, id: (inserted as { id: string } | null)?.id ?? null, title: row.title, url: imageUrl, width: size.width, height: size.height };
 }

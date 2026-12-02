@@ -6,6 +6,11 @@ import { makeThumbnail } from "@/lib/media/thumbnail";
 import { warmWallpaperImage } from "@/lib/wallpapers-warm";
 import { wallpaperTitle } from "@/lib/wallpaper-title";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isWallpaperAccess } from "@/lib/wallpapers-limits";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** the most wallpapers one "mark selected" may change (the library is read 1000 at a time) */
+const MAX_BULK = 1000;
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -162,6 +167,9 @@ export async function PATCH(request: Request) {
 
   let body: {
     id?: string;
+    /** 0336: several at once — with `access` only (the Wallpapers page's "select and mark") */
+    ids?: string[];
+    access?: string;
     title?: string;
     category?: string;
     status?: string;
@@ -175,6 +183,18 @@ export async function PATCH(request: Request) {
   } catch {
     return bad("Malformed request.");
   }
+  /*
+    🔴 WHO MAY DOWNLOAD IT, FOR MANY AT ONCE (0336 — owner, 2026-12-02: "admin can mark and select multiple to be only downloaded
+    by pro users above"). { ids, access } sets Free / Pro / the 4K rule on every selected wallpaper, existing ones included.
+  */
+  if (Array.isArray(body.ids)) {
+    if (!isWallpaperAccess(body.access)) return bad("Choose Free, Pro or Auto.");
+    const ids = [...new Set(body.ids.filter((x): x is string => typeof x === "string" && UUID.test(x)))].slice(0, MAX_BULK);
+    if (!ids.length) return bad("Select at least one wallpaper.");
+    const { data, error } = await createAdminClient().from("wallpapers").update({ access: body.access }).in("id", ids).select("id");
+    if (error) return bad(/access/.test(error.message) ? "Free / Pro choices need the latest database update (0336)." : error.message, error.message.includes("access") ? 503 : 500);
+    return NextResponse.json({ ok: true, updated: (data ?? []).length });
+  }
   if (!body.id) return bad("Missing wallpaper.");
 
 
@@ -183,6 +203,7 @@ export async function PATCH(request: Request) {
   if (typeof body.category === "string") patch.category = body.category.trim().slice(0, 40) || "Abstract";
   if (body.status === "published" || body.status === "hidden") patch.status = body.status;
   if (typeof body.sortOrder === "number") patch.sort_order = Math.trunc(body.sortOrder);
+  if (isWallpaperAccess(body.access)) patch.access = body.access;
 
   // Engagement adjustments (0108). These are SIGNED and land in their own
   // columns — the trigger-maintained real counters are never written here, so

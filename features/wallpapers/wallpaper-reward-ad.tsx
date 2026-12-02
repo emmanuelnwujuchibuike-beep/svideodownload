@@ -3,7 +3,7 @@
 import { Crown } from "lucide-react";
 import Link from "next/link";
 
-import { WALLPAPER_PRO_ONLY_MESSAGE, wallpaperLimitMessage } from "@/lib/wallpapers-limits";
+import { WALLPAPER_PRO_ONLY_MESSAGE, WALLPAPER_PRO_ONLY_TITLE, wallpaperLimitMessage } from "@/lib/wallpapers-limits";
 
 /** Shown instead of an ad when the day's allowance is already spent. */
 export function WallpaperLimitSheet({ limit, onClose }: { limit: number; onClose: () => void }) {
@@ -12,7 +12,7 @@ export function WallpaperLimitSheet({ limit, onClose }: { limit: number; onClose
 
 /** Shown when a Free visitor taps Download on an admin-uploaded (Pro-only) wallpaper. */
 export function WallpaperProSheet({ onClose }: { onClose: () => void }) {
-  return <WallpaperUpgradeSheet title="4K wallpapers are Pro" body={WALLPAPER_PRO_ONLY_MESSAGE} onClose={onClose} />;
+  return <WallpaperUpgradeSheet title={WALLPAPER_PRO_ONLY_TITLE} body={WALLPAPER_PRO_ONLY_MESSAGE} onClose={onClose} />;
 }
 
 function WallpaperUpgradeSheet({ title, body, onClose }: { title: string; body: string; onClose: () => void }) {

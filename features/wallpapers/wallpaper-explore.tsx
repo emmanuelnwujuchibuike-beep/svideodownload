@@ -1,11 +1,14 @@
 "use client";
 
 import {
+  Check,
   ChevronDown,
   ChevronLeft,
   CloudUpload,
   Crown,
   Download,
+  ListChecks,
+  Unlock,
   Image as ImageIcon,
   LayoutGrid,
   Loader2,
@@ -144,10 +147,18 @@ export function WallpaperExplore({
   items,
   canEngage,
   openReels = false,
+  admin = false,
   children,
 }: {
   items: Wallpaper[];
   canEngage: boolean;
+  /**
+   * 🔴 THE ADMIN'S TOOLS, ON THE WALLPAPERS PAGE (0336 — owner, 2026-12-02: "make admin upload of wallpaper from the Wallpaper
+   * page, not from the admin dashboard, and choose which should be downloaded for free or Pro users upwards, including existing
+   * wallpapers; admin can mark and select multiple to be only downloaded by Pro users and above"). The page's own upload
+   * button asks who may download the batch first; "Select" marks any number of wallpapers Pro only / Free / Auto.
+   */
+  admin?: boolean;
   /** Entered from a "browse full screen" link — skip the grid entirely. */
   openReels?: boolean;
   /**
@@ -193,6 +204,12 @@ export function WallpaperExplore({
     one" part: picking five photos is one upload, not five round trips.
   */
   const uploadInput = useRef<HTMLInputElement>(null);
+  // the admin's choice for the batch about to be picked (0336)
+  const uploadAccess = useRef<"auto" | "free" | "pro">("auto");
+  const [accessPick, setAccessPick] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [marking, setMarking] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadMsg, setUploadMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [uploadSignIn, setUploadSignIn] = useState(false);
@@ -209,8 +226,50 @@ export function WallpaperExplore({
       setUploadSignIn(true);
       return;
     }
+    // the admin says who may download the batch first; the file picker opens from that tap
+    if (admin) {
+      setAccessPick(true);
+      return;
+    }
     uploadInput.current?.click();
-  }, [canEngage]);
+  }, [canEngage, admin]);
+  const pickAccessAndUpload = (access: "auto" | "free" | "pro") => {
+    uploadAccess.current = access;
+    setAccessPick(false);
+    uploadInput.current?.click();
+  };
+
+  // select and mark — Pro only, Free, or back to the 4K rule — for every selected wallpaper, existing ones included
+  const toggleSelected = (id: string) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const markSelected = async (access: "auto" | "free" | "pro") => {
+    if (!selected.size || marking) return;
+    setMarking(true);
+    try {
+      const res = await fetch("/api/admin/wallpapers", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...selected], access }) });
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; updated?: number; error?: string };
+      if (!res.ok || !json.ok) {
+        setUploadMsg({ ok: false, text: json.error ?? "Couldn't save that." });
+        return;
+      }
+      haptic("medium");
+      const n = json.updated ?? 0;
+      const what = access === "pro" ? "Pro and above only" : access === "free" ? "free for everyone" : "on the 4K rule (4K is Pro)";
+      setUploadMsg({ ok: true, text: `${n} ${n === 1 ? "wallpaper is" : "wallpapers are"} now ${what}.` });
+      setSelected(new Set());
+      setSelecting(false);
+      router.refresh();
+    } catch {
+      setUploadMsg({ ok: false, text: "Network error — try again." });
+    } finally {
+      setMarking(false);
+    }
+  };
 
   const uploadFiles = useCallback(
     async (files: File[]) => {
@@ -219,7 +278,10 @@ export function WallpaperExplore({
       try {
         // straight to storage, one file at a time (2026-10-26): a batch through a Vercel function hit its ~4.5 MB body limit
         const { uploadWallpapersDirect } = await import("./direct-upload");
-        const out = await uploadWallpapersDirect("/api/wallpapers/upload", files);
+        // an admin's batch is curated, with who may download it (0336); a member's is a share, as before
+        const out = admin
+          ? await uploadWallpapersDirect("/api/admin/wallpapers/upload", files, { access: uploadAccess.current })
+          : await uploadWallpapersDirect("/api/wallpapers/upload", files);
         if (out.created > 0) {
           const n = out.created;
           haptic("medium");
@@ -240,7 +302,7 @@ export function WallpaperExplore({
         if (uploadInput.current) uploadInput.current.value = "";
       }
     },
-    [router],
+    [router, admin],
   );
 
   /* The category pills are the REAL categories in the library, most-used first,
@@ -465,9 +527,24 @@ export function WallpaperExplore({
               <button type="button" onClick={openSearch} aria-label="Search wallpapers" className="flex h-11 w-11 items-center justify-center rounded-full transition active:scale-95">
                 <Search className="h-[18px] w-[18px]" aria-hidden />
               </button>
-              <button type="button" onClick={startUpload} disabled={uploading} aria-label="Upload your own wallpapers" className="flex h-11 w-11 items-center justify-center rounded-full transition active:scale-95 disabled:opacity-60">
+              <button type="button" onClick={startUpload} disabled={uploading} aria-label={admin ? "Upload wallpapers (choose Free or Pro)" : "Upload your own wallpapers"} className="flex h-11 w-11 items-center justify-center rounded-full transition active:scale-95 disabled:opacity-60">
                 {uploading ? <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden /> : <Upload className="h-[18px] w-[18px]" aria-hidden />}
               </button>
+              {admin ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic("light");
+                    setSelecting((v) => !v);
+                    setSelected(new Set());
+                  }}
+                  aria-pressed={selecting}
+                  aria-label={selecting ? "Stop selecting" : "Select wallpapers to mark Free or Pro"}
+                  className={cn("flex h-11 w-11 items-center justify-center rounded-full transition active:scale-95", selecting && "bg-white/25")}
+                >
+                  <ListChecks className="h-[18px] w-[18px]" aria-hidden />
+                </button>
+              ) : null}
             </div>
           </div>
 
@@ -616,6 +693,8 @@ export function WallpaperExplore({
                       onDownload={() => {
                         download(wp);
                       }}
+                      select={selecting && !wp.builtIn ? { on: selected.has(wp.id), toggle: () => toggleSelected(wp.id) } : undefined}
+                      showAccess={admin}
                     />
                   ))}
                 </div>
@@ -761,6 +840,77 @@ export function WallpaperExplore({
       ) : null}
 
       {uploadSignIn ? <UploadSignInPrompt onClose={() => setUploadSignIn(false)} /> : null}
+
+      {/* 0336: who may download the batch the admin is about to upload */}
+      {accessPick ? (
+        <Portal>
+          <div className="frenz-ui fixed inset-0 z-[90] flex items-end justify-center bg-black/45 sm:items-center" onClick={() => setAccessPick(false)}>
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Who can download these wallpapers"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-t-[28px] border border-frenz-line bg-frenz-card px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 text-frenz-ink shadow-frenz-float sm:rounded-[28px] sm:pb-5"
+            >
+              <div aria-hidden className="mx-auto mb-3 h-[5px] w-9 rounded-full bg-[#E2DFEC] dark:bg-white/20" />
+              <h2 className="m-0 font-heading text-lg font-bold">Who can download these?</h2>
+              <p className="mt-1 text-sm text-frenz-muted">Pick, then choose the images. You can change it later with Select.</p>
+              <div className="mt-4 flex flex-col gap-2.5">
+                {([
+                  ["free", "Everyone — free", "Free, Pro and Business can download them.", Unlock],
+                  ["pro", "Pro and above only", "Only Pro and Business can download them.", Crown],
+                  ["auto", "Auto — 4K is Pro", "4K images are Pro and above; smaller ones are free.", ImageIcon],
+                ] as const).map(([value, label, hint, Icon]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => pickAccessAndUpload(value)}
+                    className="flex min-h-14 items-center gap-3 rounded-2xl border border-frenz-line bg-frenz-card px-4 py-3 text-left transition active:scale-[0.99]"
+                  >
+                    <Icon className={cn("h-5 w-5 shrink-0", value === "pro" ? "text-amber-500" : "text-frenz-violet")} aria-hidden />
+                    <span className="min-w-0">
+                      <span className="block text-[15px] font-bold">{label}</span>
+                      <span className="block text-xs text-frenz-muted">{hint}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </Portal>
+      ) : null}
+
+      {/* 0336: select and mark — the bar stays at the bottom while the admin taps wallpapers */}
+      {selecting ? (
+        <Portal>
+          <div className="frenz-ui fixed inset-x-0 bottom-0 z-[80] border-t border-frenz-line bg-frenz-card/95 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 text-frenz-ink shadow-frenz-float backdrop-blur">
+            <div className="mx-auto flex max-w-xl flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold">{selected.size ? `${selected.size} selected` : "Tap wallpapers to select"}</span>
+                <span className="flex items-center gap-1">
+                  <button type="button" onClick={() => setSelected(new Set(shown.filter((w) => !w.builtIn).map((w) => w.id)))} className="min-h-10 rounded-full px-3 text-xs font-bold text-frenz-blue">
+                    Select all shown
+                  </button>
+                  <button type="button" onClick={() => { setSelecting(false); setSelected(new Set()); }} className="min-h-10 rounded-full px-3 text-xs font-bold text-frenz-muted">
+                    Done
+                  </button>
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <button type="button" disabled={!selected.size || marking} onClick={() => void markSelected("pro")} className="flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 text-[13px] font-bold text-black disabled:opacity-45">
+                  {marking ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Crown className="h-4 w-4" aria-hidden />} Pro only
+                </button>
+                <button type="button" disabled={!selected.size || marking} onClick={() => void markSelected("free")} className="flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-frenz-line bg-frenz-card text-[13px] font-bold disabled:opacity-45">
+                  <Unlock className="h-4 w-4" aria-hidden /> Free
+                </button>
+                <button type="button" disabled={!selected.size || marking} onClick={() => void markSelected("auto")} className="flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-frenz-line bg-frenz-card text-[13px] font-bold disabled:opacity-45">
+                  <ImageIcon className="h-4 w-4" aria-hidden /> Auto (4K)
+                </button>
+              </div>
+            </div>
+          </div>
+        </Portal>
+      ) : null}
     </>
   );
 }
@@ -888,11 +1038,17 @@ function ExploreTile({
   index,
   onOpen,
   onDownload,
+  select,
+  showAccess = false,
 }: {
   wp: Wallpaper;
   index: number;
   onOpen: () => void;
   onDownload: () => void;
+  /** 0336: the admin's select mode — a tap selects instead of opening */
+  select?: { on: boolean; toggle: () => void };
+  /** 0336: the admin sees who may download each one */
+  showAccess?: boolean;
 }) {
   const badge = resolutionBadge(wp.width, wp.height);
   return (
@@ -915,7 +1071,31 @@ function ExploreTile({
       />
 
       {/* the full wallpaper loads only on open, but is warmed from the first touch, so the viewer has a head start */}
-      <button type="button" onClick={onOpen} onPointerDown={() => warmWallpaper(wp.url)} onFocus={() => warmWallpaper(wp.url)} aria-label={`Open ${wp.name} full screen`} className="absolute inset-0 z-10" />
+      {select ? (
+        <button
+          type="button"
+          onClick={() => {
+            haptic("selection");
+            select.toggle();
+          }}
+          aria-pressed={select.on}
+          aria-label={`${select.on ? "Unselect" : "Select"} ${wp.name}`}
+          className={cn("absolute inset-0 z-40 rounded-[22px] transition", select.on ? "bg-black/25 ring-4 ring-inset ring-frenz-violet" : "bg-transparent")}
+        >
+          <span className={cn("absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-full border-2", select.on ? "border-white bg-frenz-violet text-white" : "border-white/90 bg-black/25")}>
+            {select.on ? <Check className="h-4 w-4" aria-hidden /> : null}
+          </span>
+        </button>
+      ) : (
+        <button type="button" onClick={onOpen} onPointerDown={() => warmWallpaper(wp.url)} onFocus={() => warmWallpaper(wp.url)} aria-label={`Open ${wp.name} full screen`} className="absolute inset-0 z-10" />
+      )}
+      {/* 0336: for the admin — who may download it */}
+      {showAccess && !wp.builtIn ? (
+        <span className={cn("pointer-events-none absolute left-2 z-30 rounded-full px-2 py-0.5 text-[10px] font-extrabold", select ? "top-10" : "top-2", wp.proOnly ? "bg-amber-400 text-black" : "bg-white/85 text-black")}>
+          {wp.proOnly ? "PRO" : "FREE"}
+          {wp.access === "auto" ? " · AUTO" : ""}
+        </span>
+      ) : null}
 
       {/* the frosted name plate (glass over the image): name, resolution, and the credit */}
       <span className="pointer-events-none absolute inset-x-1.5 bottom-1.5 z-20 flex flex-col gap-px rounded-[15px] border border-white/20 bg-[rgba(15,12,30,0.38)] px-2 py-[7px]">

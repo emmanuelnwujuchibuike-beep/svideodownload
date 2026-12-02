@@ -15,7 +15,7 @@ import { resolutionBadge, wallpaperCredit, type Wallpaper, type WallpaperComment
 import { haptic } from "@/lib/motion/haptics";
 import { playSound } from "@/lib/notifications/sound-fx";
 import { upgradeCta } from "@/lib/monetization/upgrade-cta";
-import { WALLPAPER_PRO_ONLY_MESSAGE } from "@/lib/wallpapers-limits";
+import { WALLPAPER_PRO_ONLY_MESSAGE, WALLPAPER_PRO_ONLY_TITLE } from "@/lib/wallpapers-limits";
 import { cn, formatCompactNumber } from "@/lib/utils";
 
 /**
@@ -911,7 +911,7 @@ function UpgradeSheet({ onClose, fourK = false }: { onClose: () => void; fourK?:
             <Crown className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <p className="font-bold">{fourK ? "4K wallpapers are Pro" : "Upgrade to Pro"}</p>
+            <p className="font-bold">{fourK ? WALLPAPER_PRO_ONLY_TITLE : "Upgrade to Pro"}</p>
             {/* 🔴 Was "unlimited downloads and exclusive premium wallpapers"
                 (2026-10-04). Pro is 1,000 downloads a day, not unlimited, and
                 nothing in the library is gated to Pro — both halves were false.

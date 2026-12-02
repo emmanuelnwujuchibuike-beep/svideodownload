@@ -12,6 +12,7 @@ import {
   wallpapersJsonLd,
 } from "@/lib/seo/wallpapers";
 import { SITE_URL as siteUrl } from "@/lib/site";
+import { getAdminUser } from "@/lib/admin/require-admin";
 import { listWallpapers } from "@/lib/wallpapers-server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -109,7 +110,12 @@ async function WallpapersData({
     /* signed out — the library is still public */
   }
 
-  const [items, { reels }] = await Promise.all([listWallpapers(viewerId), searchParams]);
+  // 0336: an admin gets the Free / Pro tools on this page (the check is the same one every admin route uses)
+  const [items, { reels }, admin] = await Promise.all([
+    listWallpapers(viewerId),
+    searchParams,
+    viewerId ? getAdminUser().then((u) => !!u).catch(() => false) : Promise.resolve(false),
+  ]);
 
   return (
     <>
@@ -124,7 +130,7 @@ async function WallpapersData({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLd(wallpapersJsonLd(items, siteUrl)) }}
       />
-      <WallpaperExplore items={items} canEngage={!!viewerId} openReels={reels === "1"}>
+      <WallpaperExplore items={items} canEngage={!!viewerId} openReels={reels === "1"} admin={admin}>
         <WallpaperSeoContent items={items} />
       </WallpaperExplore>
       {/*

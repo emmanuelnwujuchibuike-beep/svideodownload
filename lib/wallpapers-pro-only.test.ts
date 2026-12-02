@@ -17,8 +17,9 @@ describe("4K wallpapers download on Pro and above only; below 4K is free (owner,
   });
 
   it("the offer says 4K is not free and to upgrade to Pro for it", () => {
-    expect(WALLPAPER_PRO_ONLY_MESSAGE).toMatch(/4K wallpapers are not free/);
-    expect(WALLPAPER_PRO_ONLY_MESSAGE).toMatch(/Upgrade to Pro for 4K wallpapers/);
+    // 2026-12-02 (0336): a wallpaper is Pro by size OR by the admin's choice — the words say both
+    expect(WALLPAPER_PRO_ONLY_MESSAGE).toMatch(/This wallpaper is not free/);
+    expect(WALLPAPER_PRO_ONLY_MESSAGE).toMatch(/Upgrade to Pro for Pro wallpapers, every 4K one included/);
     expect(code("features/wallpapers/wallpaper-reels.tsx")).toContain("{fourK ? WALLPAPER_PRO_ONLY_MESSAGE");
   });
 
@@ -42,8 +43,28 @@ describe("4K wallpapers download on Pro and above only; below 4K is free (owner,
 
   it("the row mapping and the image lookup both carry the flag", () => {
     const server = code("lib/wallpapers-server.ts");
-    expect(server).toContain("proOnly: wallpaperIsProOnly(row.width, row.height)");
-    expect(server).toContain('.select("title, image_url, width, height")');
+    // 0336: the admin's choice rides with the size, in the list and in the download gate's lookup
+    expect(server).toContain("proOnly: wallpaperIsProOnly(row.width, row.height, row.access),");
+    expect(server).toContain('let res = await read("title, image_url, width, height, access");');
+    expect(server).toContain("proOnly: wallpaperIsProOnly(data.width, data.height, data.access),");
+  });
+
+  it("0336: the admin's Free / Pro choice beats the 4K rule; auto (and every row before 0336) keeps it (teeth)", () => {
+    expect(wallpaperIsProOnly(1080, 1920, "pro")).toBe(true);
+    expect(wallpaperIsProOnly(2160, 3840, "free")).toBe(false);
+    expect(wallpaperIsProOnly(2160, 3840, "auto")).toBe(true);
+    expect(wallpaperIsProOnly(1080, 1920, "auto")).toBe(false);
+    expect(wallpaperIsProOnly(2160, 3840, null)).toBe(true);
+    expect(wallpaperIsProOnly(null, null, "pro")).toBe(true);
+    // the bulk route and the page's tools
+    const route = code("app/api/admin/wallpapers/route.ts");
+    expect(route).toContain('.update({ access: body.access }).in("id", ids)');
+    expect(code("app/api/admin/wallpapers/upload/route.ts")).toContain("commitWallpaperUpload(owner, body.key, { title, category, access })");
+    const page = code("features/wallpapers/wallpaper-explore.tsx");
+    expect(page).toContain('body: JSON.stringify({ ids: [...selected], access })');
+    expect(page).toContain('uploadWallpapersDirect("/api/admin/wallpapers/upload", files, { access: uploadAccess.current })');
+    // a member's share never takes an access choice
+    expect(code("lib/wallpapers-upload.ts")).toContain('const access = owner.kind === "admin" && row.access && row.access !== "auto" ? row.access : null;');
   });
 
   it("a Free member in the reels viewer goes to the offer, never through a reward ad first", () => {

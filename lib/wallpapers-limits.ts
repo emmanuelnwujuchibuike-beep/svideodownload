@@ -47,7 +47,20 @@ export const WALLPAPER_4K_LONG_EDGE = 3840;
  * free, a 4K one from anyone is Pro. Measured dimensions only: an unmeasured wallpaper (null) is never called 4K, the
  * same truth rule the chip follows, so it is free rather than wrongly locked.
  */
-export function wallpaperIsProOnly(width: number | null | undefined, height: number | null | undefined): boolean {
+/**
+ * 🔴 THE ADMIN CHOOSES (0336 — owner, 2026-12-02: "admin can select which should be downloaded for free or pro users upwards,
+ * including existing wallpapers … mark and select multiple to be only downloaded by pro users and above"). `access`:
+ *   "pro"  → Pro and Business only, whatever its size
+ *   "free" → everyone, 4K or not
+ *   "auto" (or none — every wallpaper before 0336) → the resolution rule above
+ */
+export type WallpaperAccess = "auto" | "free" | "pro";
+export const WALLPAPER_ACCESS: readonly WallpaperAccess[] = ["auto", "free", "pro"];
+export const isWallpaperAccess = (v: unknown): v is WallpaperAccess => v === "auto" || v === "free" || v === "pro";
+
+export function wallpaperIsProOnly(width: number | null | undefined, height: number | null | undefined, access?: string | null): boolean {
+  if (access === "pro") return true;
+  if (access === "free") return false;
   return Math.max(width ?? 0, height ?? 0) >= WALLPAPER_4K_LONG_EDGE;
 }
 
@@ -56,8 +69,10 @@ export function planCanDownloadProWallpaper(plan: BillingPlan): boolean {
   return plan !== "free";
 }
 
+// 0336: a wallpaper is Pro because it is 4K OR because the admin marked it Pro — the words cover both
+export const WALLPAPER_PRO_ONLY_TITLE = "This wallpaper is Pro";
 export const WALLPAPER_PRO_ONLY_MESSAGE =
-  "4K wallpapers are not free. Upgrade to Pro for 4K wallpapers — full quality, no ads and no daily limit. Wallpapers below 4K stay free.";
+  "This wallpaper is not free. Upgrade to Pro for Pro wallpapers, every 4K one included — full quality, no ads and no daily limit.";
 
 /** Does this plan watch an ad to download a wallpaper? */
 export function wallpaperNeedsReward(plan: BillingPlan): boolean {

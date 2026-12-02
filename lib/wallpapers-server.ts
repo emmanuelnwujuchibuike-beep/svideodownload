@@ -3,7 +3,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { getBuiltInWallpaper, sizedWallpaperUrl, WALLPAPER_THUMB_WIDTH, type Wallpaper, type WallpaperComment } from "./wallpapers";
-import { wallpaperIsProOnly } from "./wallpapers-limits";
+import { isWallpaperAccess, wallpaperIsProOnly } from "./wallpapers-limits";
 
 /**
  * Server reads/writes for the wallpaper library (migration 0105).
@@ -14,6 +14,8 @@ import { wallpaperIsProOnly } from "./wallpapers-limits";
  */
 
 interface Row {
+  /** 0336: who may download it — absent before the migration */
+  access?: string | null;
   id: string;
   title: string;
   category: string;
@@ -48,6 +50,8 @@ const BASE_COLUMNS =
   "id, title, category, image_url, thumb_url, status, likes_count, saves_count, comments_count, downloads_count, width, height, created_at, source, uploaded_by";
 /** Migration 0108: real views + the signed operator adjustments. */
 const METRIC_COLUMNS = "views_count, views_boost, likes_boost, saves_boost";
+/** Migration 0336: who may download it (lib/wallpapers-limits.ts WallpaperAccess). */
+const ACCESS_COLUMN = "access";
 
 /**
  * What a visitor sees for a metric: the REAL count plus the operator's signed
@@ -90,7 +94,9 @@ function toWallpaper(row: Row): Wallpaper {
     */
     createdAt: row.created_at ?? null,
     builtIn: false,
-    proOnly: wallpaperIsProOnly(row.width, row.height),
+    // 0336: the admin's choice (Free / Pro); "auto" keeps the 4K rule
+    proOnly: wallpaperIsProOnly(row.width, row.height, row.access),
+    access: isWallpaperAccess(row.access) ? row.access : "auto",
   };
 }
 
@@ -149,6 +155,13 @@ async function attachUploaders(rows: Row[], wallpapers: Wallpaper[]): Promise<vo
 async function selectWallpapers(
   build: (columns: string) => PromiseLike<{ data: unknown; error: unknown }>,
 ): Promise<Row[]> {
+  // 0336's access first; a database without it falls through to exactly what was read before
+  try {
+    const { data, error } = await build(`${BASE_COLUMNS}, ${METRIC_COLUMNS}, ${ACCESS_COLUMN}`);
+    if (!error) return (data ?? []) as Row[];
+  } catch {
+    /* 0336 not applied — fall back */
+  }
   try {
     const { data, error } = await build(`${BASE_COLUMNS}, ${METRIC_COLUMNS}`);
     if (!error) return (data ?? []) as Row[];
@@ -243,17 +256,16 @@ export async function wallpaperImageUrl(
     return { url: sourceFor(id, "full"), name: builtIn.name, proOnly: false };
   }
   try {
-    const { data } = await createAdminClient()
-      .from("wallpapers")
-      .select("title, image_url, width, height")
-      .eq("id", id)
-      .eq("status", "published")
-      .maybeSingle();
+    const read = (cols: string) => createAdminClient().from("wallpapers").select(cols).eq("id", id).eq("status", "published").maybeSingle();
+    // 0336's access decides the download gate; before it, the 4K rule alone
+    let res = await read("title, image_url, width, height, access");
+    if (res.error) res = await read("title, image_url, width, height");
+    const data = res.data as { title: string; image_url: string; width: number | null; height: number | null; access?: string | null } | null;
     if (!data) return null;
     return {
-      url: data.image_url as string,
-      name: data.title as string,
-      proOnly: wallpaperIsProOnly(data.width as number | null, data.height as number | null),
+      url: data.image_url,
+      name: data.title,
+      proOnly: wallpaperIsProOnly(data.width, data.height, data.access),
     };
   } catch {
     return null;

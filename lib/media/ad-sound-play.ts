@@ -31,7 +31,14 @@ export const FORCED_SOUND_ZONES: ReadonlySet<string> = new Set(["feed_banner"]);
   Download page to the ads (lib/ads-platform/pages.ts): its box under the download box, its top banner and the result card. Each
   ad starts with sound even after an earlier one was muted (adSoundForZone); the speaker mutes it.
 */
-export const PAGE_SOUND_ZONES: ReadonlySet<string> = new Set(["download_page_banner", "global_top_banner", "download_result_banner"]);
+export const PAGE_SOUND_ZONES: ReadonlySet<string> = new Set([
+  "download_page_banner",
+  "global_top_banner",
+  "download_result_banner",
+  // 🔴 the History VIEWER's ad, between the slides (owner, 2026-12-02: "history between slides should always start with sound on, not
+  // the history grid — just the history slide"). The grid (history_grid) stays silent with no speaker.
+  "history_story",
+]);
 export const SOUND_ZONES: ReadonlySet<string> = new Set(["download_completed_interstitial", "download_complete", "batch_download_complete", ...FORCED_SOUND_ZONES, ...PAGE_SOUND_ZONES]);
 export const adMaySound = (zone: string): boolean => SOUND_ZONES.has(zone);
 /** sound on, and no way to mute it (the feed) */

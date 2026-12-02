@@ -98,6 +98,7 @@ describe("ad sound", () => {
       "download_result_banner",
       "feed_banner",
       "global_top_banner",
+      "history_story",
     ]);
     expect(adSoundForced("feed_banner")).toBe(true);
     for (const z of ["download_page_banner", "download_result_banner", "global_top_banner", "download_completed_interstitial"]) expect(adSoundForced(z), z).toBe(false);

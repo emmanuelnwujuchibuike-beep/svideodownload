@@ -20,13 +20,20 @@ describe("admin broadcast: everyone, a plan, or chosen people — sent now", () 
     r.includes("userIds: z.array(z.string().uuid()).max(MAX_CHOSEN)") &&
     // the push goes out right after the response — never a schedule
     r.includes("runAfterResponse(() => fanOutBroadcastPush(res.targetIds, res.push));") &&
-    l.includes('query = query.in("id", ids);') &&
+    l.includes('if (ids) q = q.in("id", ids);') &&
+    // 2026-12-02: a plan is the member's CURRENT subscription (profiles has no plan column — every plan send failed), read in pages
+    l.includes("if (subscriptionRowCurrent(s) && (s.plan === \"pro\" || s.plan === \"business\")) paid.set(s.user_id, s.plan);") &&
+    l.includes('if (targetPlan === "free") return everyone.filter((id) => !paid.has(id));') &&
+    !l.includes('.eq("plan", targetPlan)') &&
+    l.includes("paginatedSelect") &&
     l.includes('await Promise.all(chunk.map((userId) => sendSmartPush(userId, push, "high", "system", "already-recorded")));');
   it("is wired", () => expect(ok(route, lib)).toBe(true));
   it("teeth: no chosen-people target, or a push not sent at once, fails", () => {
     expect(ok(route.replace(', "people"])', "])"), lib)).toBe(false);
     expect(ok(route.replace("runAfterResponse(() => fanOutBroadcastPush(res.targetIds, res.push));", ""), lib)).toBe(false);
-    expect(ok(route, lib.replace('query = query.in("id", ids);', ""))).toBe(false);
+    expect(ok(route, lib.replace('if (ids) q = q.in("id", ids);', ""))).toBe(false);
+    // the old filter on a column that does not exist
+    expect(ok(route, lib + '\nquery.eq("plan", targetPlan)')).toBe(false);
   });
   it("migration 0335 lets the table record a chosen-people send", () => {
     expect(read("supabase/migrations/0335_broadcast_chosen_people.sql")).toContain("check (target_plan in ('all', 'free', 'pro', 'business', 'people'))");

@@ -47,8 +47,18 @@ function session(): { type: string } | null {
   return (navigator as AudioSessionNavigator).audioSession ?? null;
 }
 
-/** While this ad is audible, the page's sound obeys the silent switch (where the platform allows it). */
+/*
+  🔴 OFF (owner, 2026-12-02: "video ads on the landing, Download, the result card and Download complete don't have a loud sound —
+  the audio is low"). The "ambient" audio session that made an ad obey the iPhone's silent switch plays as background sound,
+  mixed under everything else — every ad player used it, and every ad was quiet while the videos people open themselves were not.
+  Ads now play at the full media volume, like any video. The trade-off: an iPhone on silent still hears an ad — the speaker mutes
+  it (the feed's, which has no mute, by the owner's choice). Set true to bring the silent-switch behaviour back.
+*/
+export const AD_AUDIO_OBEYS_SILENT_SWITCH = false;
+
+/** While this ad is audible, the page's sound obeys the silent switch (where the platform allows it) — off, see above. */
 export function obeySilentSwitchWhileAudible(v: HTMLMediaElement): () => void {
+  if (!AD_AUDIO_OBEYS_SILENT_SWITCH) return () => {};
   let counted = false;
   const sync = () => {
     const audible = !v.paused && !v.muted;

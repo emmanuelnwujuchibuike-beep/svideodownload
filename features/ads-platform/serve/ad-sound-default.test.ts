@@ -137,11 +137,15 @@ describe("ad sound", () => {
     const session = { type: "auto" };
     vi.stubGlobal("navigator", { audioSession: session });
     const audible = { muted: false, paused: false, addEventListener: (t: string, f: () => void) => listeners.set(t, f), removeEventListener: () => {} };
+    // 2026-12-02 (owner: "the audio is low"): the "ambient" session played ads as quiet background sound — OFF, so an ad plays
+    // at the full media volume. Teeth: switching it back on would turn this red.
+    const { AD_AUDIO_OBEYS_SILENT_SWITCH } = await import("@/lib/media/ad-sound-play");
+    expect(AD_AUDIO_OBEYS_SILENT_SWITCH).toBe(false);
     const release = obeySilentSwitchWhileAudible(audible as unknown as HTMLVideoElement);
-    expect(session.type).toBe("ambient");
+    expect(session.type).toBe("auto"); // never touched
     audible.paused = true;
-    listeners.get("pause")!();
-    expect(session.type).toBe("auto"); // given back the moment it stops
+    listeners.get("pause")?.();
+    expect(session.type).toBe("auto");
     release();
   });
 

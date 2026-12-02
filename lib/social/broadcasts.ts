@@ -1,6 +1,8 @@
 import { sendSmartPush } from "@/lib/notifications/smart-delivery";
 import type { PushPayload } from "@/lib/push/web-push";
+import { subscriptionRowCurrent } from "@/lib/monetization/plan";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { paginatedSelect } from "@/lib/supabase/paginate";
 import { isMissingColumn } from "@/lib/supabase/missing-column";
 
 /**
@@ -48,6 +50,41 @@ export async function listBroadcasts(limit = 20): Promise<Broadcast[]> {
   }
 }
 
+/**
+ * 🔴 WHO A BROADCAST REACHES (2026-12-02 — owner, screenshot: a "Free plan" send answered "Couldn't send — no matching users").
+ * The plan filter read `profiles.plan`, a column that does not exist — so every Free / Pro / Business send failed, and only
+ * "Everyone" ever went out. A member's plan is their CURRENT subscription, by the one rule the site uses everywhere
+ * (lib/monetization/plan.ts subscriptionRowCurrent): Pro / Business while it entitles them, Free otherwise. The real plan — a
+ * site-wide promo is not a plan. Read in pages: a single read stops silently at 1000 rows.
+ */
+async function recipients(db: ReturnType<typeof createAdminClient>, targetPlan: BroadcastTargetPlan, chosen: string[]): Promise<string[]> {
+  const members = async (ids?: string[]) =>
+    (
+      await paginatedSelect<{ id: string }>((from, to) => {
+        let q = db.from("profiles").select("id").not("handle", "is", null).eq("is_suspended", false).order("id", { ascending: true });
+        if (ids) q = q.in("id", ids);
+        return q.range(from, to);
+      }, MAX_TARGETS)
+    ).rows.map((r) => r.id);
+
+  if (targetPlan === "people") {
+    const ids = [...new Set(chosen)].slice(0, MAX_CHOSEN);
+    return ids.length ? members(ids) : [];
+  }
+  const everyone = await members();
+  if (targetPlan === "all") return everyone;
+
+  // the members whose subscription entitles them right now, by plan
+  const subs = await paginatedSelect<{ user_id: string; plan: string | null; status: string | null; provider: string | null; current_period_end: string | null; cancel_at_period_end: boolean | null }>(
+    (from, to) => db.from("subscriptions").select("user_id, plan, status, provider, current_period_end, cancel_at_period_end").in("status", ["active", "trialing"]).order("user_id", { ascending: true }).range(from, to),
+    MAX_TARGETS * 2,
+  );
+  const paid = new Map<string, string>();
+  for (const s of subs.rows) if (subscriptionRowCurrent(s) && (s.plan === "pro" || s.plan === "business")) paid.set(s.user_id, s.plan);
+  if (targetPlan === "free") return everyone.filter((id) => !paid.has(id));
+  return everyone.filter((id) => paid.get(id) === targetPlan);
+}
+
 export interface PreparedBroadcast {
   ok: boolean;
   /** Recipients whose in-app notification rows were written (the "sent" count). */
@@ -89,14 +126,7 @@ export async function prepareBroadcast(
     // normal member who happens to be invisible to strangers, and it should keep
     // receiving admin broadcasts. Hiding controls who can see THEM, not what
     // they receive.
-    let query = db.from("profiles").select("id").not("handle", "is", null).eq("is_suspended", false).limit(MAX_TARGETS);
-    if (targetPlan === "people") {
-      const ids = [...new Set(chosen)].slice(0, MAX_CHOSEN);
-      if (!ids.length) return empty;
-      query = query.in("id", ids);
-    } else if (targetPlan !== "all") query = query.eq("plan", targetPlan);
-    const { data: targets } = await query;
-    const targetIds = ((targets ?? []) as { id: string }[]).map((t) => t.id);
+    const targetIds = await recipients(db, targetPlan, chosen);
     if (targetIds.length === 0) return empty;
 
     const { data: broadcast, error: insertErr } = await db

@@ -121,6 +121,22 @@ describe("ad sound", () => {
     expect(vast).toContain("root.appendChild(mute);");
   });
 
+  it("heard once, always heard: scrolling away and back never mutes an ad that played with sound (owner, 2026-12-02)", () => {
+    const c = readFileSync(join(process.cwd(), "features/ads-platform/serve/self-ad-creative.tsx"), "utf8");
+    const ok = (s: string) =>
+      // a scroll that only crosses a visibility line leaves a playing ad alone
+      s.includes("if (!v.paused) return;\n      claimPlayback(v);") &&
+      // heard before → resume unmuted at once, not through the muted "picture first" start
+      /if \(heardRef\.current && wants\) \{\s*v\.muted = false;\s*void v\.play\(\)/.test(s) &&
+      // every way it becomes heard is remembered: allowed by the browser, the first tap, the speaker
+      s.includes("} else if (!v.paused && !v.muted) heardRef.current = true;") &&
+      s.includes("if (next) heardRef.current = true;") &&
+      /soundOnFirstTap\(el, \(\) => \{\s*heardRef\.current = true;/.test(s);
+    expect(ok(c)).toBe(true);
+    expect(ok(c.replace("if (!v.paused) return;\n      claimPlayback(v);", "claimPlayback(v);"))).toBe(false);
+    expect(ok(c.replace("if (heardRef.current && wants) {", "if (false) {"))).toBe(false);
+  });
+
   it("a sound the browser held back comes on at the visitor's first tap anywhere — once (owner, 2026-12-02)", async () => {
     const { soundOnFirstTap } = await import("@/lib/media/ad-sound-play");
     const docListeners = new Map<string, () => void>();
@@ -145,7 +161,7 @@ describe("ad sound", () => {
     expect(gone.muted).toBe(true);
     vi.unstubAllGlobals();
     const c = readFileSync(join(process.cwd(), "features/ads-platform/serve/self-ad-creative.tsx"), "utf8");
-    expect(c).toContain("return soundOnFirstTap(el, () => setSoundBlocked(false));");
+    expect(c).toMatch(/return soundOnFirstTap\(el, \(\) => \{\s*heardRef\.current = true;\s*setSoundBlocked\(false\);/);
   });
 
   it("a refused sound falls back to muted playback; the silent switch is obeyed only while an ad is audible", async () => {

@@ -161,13 +161,22 @@ export function SelfAdCreative({
     const v = video.current ?? track.current;
     if (v) v.muted = !audible;
   }, [audible]);
+  /*
+    🔴 HEARD ONCE, ALWAYS HEARD (owner, 2026-12-02: "even when I tap it [the sound comes on], then if I scroll, it mutes"). Once this
+    ad has played WITH sound — the browser allowed it, the first tap turned it on, or the speaker did — scrolling away and back
+    resumes it with its sound at once: never muted again first, which an iPhone answers by pausing it (and the fallback muted it).
+  */
+  const heardRef = useRef(false);
   // the browser held back a sound this ad should have: the visitor's first tap anywhere turns it on (owner, 2026-12-02)
   useEffect(() => {
     if (!soundBlocked || gated) return;
     const wants = forced || (autoSound ? adSoundOn() : tappedRef.current);
     const el = video.current ?? track.current;
     if (!wants || !el) return;
-    return soundOnFirstTap(el, () => setSoundBlocked(false));
+    return soundOnFirstTap(el, () => {
+      heardRef.current = true;
+      setSoundBlocked(false);
+    });
   }, [soundBlocked, gated, forced, autoSound]);
   const toggleSound = (e: MouseEvent<HTMLButtonElement>) => {
     // the ad itself is a link — the speaker must never open it
@@ -187,6 +196,8 @@ export function SelfAdCreative({
     const gate = !!soundGate && !next;
     setGated(gate);
     gatedRef.current = gate;
+    // turned on by the viewer's own tap: from now on it resumes with sound
+    if (next) heardRef.current = true;
     if (v) {
       v.muted = !next;
       if (gate) video.current?.pause();
@@ -222,7 +233,7 @@ export function SelfAdCreative({
             v.muted = true;
             setSoundBlocked(true);
             void v.play().catch(() => {});
-          }
+          } else if (!v.paused && !v.muted) heardRef.current = true;
         }, 250);
       };
       const rv = v as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number };
@@ -237,7 +248,21 @@ export function SelfAdCreative({
         v.pause();
         return;
       }
+      // already playing (a scroll only crossed a line): leave its sound exactly as it is
+      if (!v.paused) return;
       claimPlayback(v);
+      const wants = forced || (autoSound ? adSoundOn() : tappedRef.current);
+      // heard before: resume with its sound, straight away
+      if (heardRef.current && wants) {
+        v.muted = false;
+        void v.play().catch(() => {
+          // the browser asks for a new tap after all: muted, and the next tap brings the sound back
+          v.muted = true;
+          setSoundBlocked(true);
+          void v.play().catch(() => {});
+        });
+        return;
+      }
       // picture first: muted until its first frame shows
       v.muted = true;
       void v

@@ -204,6 +204,28 @@ export async function transition(
   return { ok: true, value: toView(moved, def, now) };
 }
 
+/**
+ * 🔴 STOP EVERY CAMPAIGN NOW (owner, 2026-12-02: "there are push and email campaigns that have been running on schedule since, and
+ * I want to stop them — I thought they were instant and one time. Make a way admin can stop an email and push campaign").
+ *
+ * Every ACTIVE campaign — built-in and admin-made, the chat reminder included — is paused in one go, audited one by one. Both
+ * senders (runner.ts and chat-reminders.ts) read only active rows, so nothing more goes out from the next hourly run on: no new
+ * sends, no retries. Each can be resumed on its own later. Compare-and-set on the status, so a campaign another admin changed in
+ * the meantime is left as they left it.
+ */
+export async function stopAllCampaigns(actorId: string, db: Db = createAdminClient(), now = new Date()): Promise<StoreResult<{ stopped: string[] }>> {
+  const { data, error } = await db.from("notification_campaigns").select("key, status, updated_at").eq("status", "active");
+  if (error) return { ok: false, status: 503, error: "The campaigns could not be read." };
+  const stopped: string[] = [];
+  for (const row of (data ?? []) as { key: string; status: string; updated_at: string }[]) {
+    const patch = { status: TARGET.pause, updated_by: actorId, updated_at: stamp(now) };
+    if (!(await audit(actorId, row.key, "campaign.stop_all", { status: row.status, updated_at: row.updated_at }, patch))) continue;
+    const { data: moved } = await db.from("notification_campaigns").update(patch).eq("key", row.key).eq("status", "active").select("key");
+    if ((moved ?? []).length) stopped.push(row.key);
+  }
+  return { ok: true, value: { stopped } };
+}
+
 /** The engine definition for a stored or built-in campaign — for the estimate and the preview. */
 export async function defFor(db: Db, key: string): Promise<{ def: CampaignDef | null; row: CampaignRow | null; error: boolean }> {
   const builtin = campaignByKey(key) ?? null;

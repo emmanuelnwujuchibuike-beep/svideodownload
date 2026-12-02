@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Loader2, Mail, Send } from "lucide-react";
+import { BellRing, CircleStop, Loader2, Mail, Send } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -199,6 +199,32 @@ export function CampaignCentre() {
   }, [load]);
 
   const shown = useMemo(() => (list ?? []).filter((c) => view === "all" || c.status === view), [list, view]);
+  /*
+    🔴 STOP ALL (owner, 2026-12-02: "push and email campaigns have been running on schedule since and I want to stop them — I
+    thought they were instant and one time. Make a way admin can stop an email and push campaign"). The running ones (switched on,
+    including those waiting for their start date) are named here with one button that stops every one of them; a second tap
+    confirms. For a message sent ONCE, right now, use Broadcast message.
+  */
+  const running = useMemo(() => (list ?? []).filter((c) => c.stored === "active"), [list]);
+  const [stopArmed, setStopArmed] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  useEffect(() => {
+    if (!stopArmed) return;
+    const t = window.setTimeout(() => setStopArmed(false), 5000);
+    return () => window.clearTimeout(t);
+  }, [stopArmed]);
+  const stopAll = async () => {
+    if (!stopArmed) {
+      setStopArmed(true);
+      return;
+    }
+    setStopArmed(false);
+    setStopping(true);
+    const r = await api<{ stopped: string[] }>("/api/admin/notification-campaigns/stop-all", { method: "POST", body: "{}" });
+    setStopping(false);
+    setMsg(r.ok ? { ok: true, text: r.data.stopped.length ? `Stopped ${r.data.stopped.length} ${r.data.stopped.length === 1 ? "campaign" : "campaigns"}. Nothing more will be sent. You can resume any of them on its own.` : "Nothing was running." } : { ok: false, text: r.error });
+    await load();
+  };
   const current = (list ?? []).find((c) => c.key === selected) ?? null;
 
   return (
@@ -209,6 +235,28 @@ export function CampaignCentre() {
       <p className="mb-4 text-xs text-muted-foreground">Engagement campaigns by push and email. A new campaign is always a draft; nothing sends until you activate it.</p>
 
       {/* (2026-11-05, owner: opt-in by default is decided — the "legal review" banner is gone) */}
+
+      {running.length ? (
+        <div className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/[0.06] p-3">
+          <p className="text-sm font-semibold">
+            {running.length} {running.length === 1 ? "campaign is" : "campaigns are"} sending on a schedule
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            They keep sending push and email every day until stopped: {running.map((c) => c.name).join(", ")}. For a one-time message sent right now, use Broadcast message.
+          </p>
+          <button
+            type="button"
+            onClick={() => void stopAll()}
+            disabled={stopping}
+            className="mt-2.5 inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-60"
+          >
+            {stopping ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CircleStop className="h-4 w-4" aria-hidden />}
+            {stopArmed ? "Tap again to stop them all" : `Stop all ${running.length} ${running.length === 1 ? "campaign" : "campaigns"}`}
+          </button>
+        </div>
+      ) : list ? (
+        <p className="mb-4 text-xs font-medium text-emerald-600">No campaign is sending. Nothing goes out on a schedule.</p>
+      ) : null}
 
       {msg && <p className={cn("mb-3 text-sm", msg.ok ? "text-emerald-600" : "text-rose-500")}>{msg.text}</p>}
 
@@ -542,7 +590,7 @@ function Detail({ c, rules, onEdit, onChanged }: { c: View; rules: Record<string
         )}
         {stored === "active" && (
           <button type="button" className={btn} disabled={!!busy} onClick={() => act("pause")}>
-            Pause
+            Stop sending
           </button>
         )}
         {stored === "paused" && (

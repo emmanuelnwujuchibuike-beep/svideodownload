@@ -122,6 +122,18 @@ describe("ad sound", () => {
     expect(vast).toContain("root.appendChild(mute);");
   });
 
+  it("a video ad never freezes on its poster: no un-mute before the first tap, and any pause it causes resumes muted (teeth)", () => {
+    const c = readFileSync(join(process.cwd(), "features/ads-platform/serve/self-ad-creative.tsx"), "utf8");
+    const ok = (s: string) =>
+      // before the visitor has touched the page, the sound waits for the first tap — the video is never paused by trying
+      /if \(ua && !ua\.hasBeenActive\) \{\s*setSoundBlocked\(true\);\s*return;\s*\}/.test(s) &&
+      // a refused un-mute (the browser paused it) resumes muted whatever it did to `muted` — only while still on screen
+      s.includes('if (v.paused && visibleEnough() && document.visibilityState === "visible") {');
+    expect(ok(c)).toBe(true);
+    expect(ok(c.replace("if (ua && !ua.hasBeenActive) {", "if (false) {"))).toBe(false);
+    expect(ok(c.replace('if (v.paused && visibleEnough() && document.visibilityState === "visible") {', "if (v.paused && !v.muted) {"))).toBe(false);
+  });
+
   it("heard once, always heard: scrolling away and back never mutes an ad that played with sound (owner, 2026-12-02)", () => {
     const c = readFileSync(join(process.cwd(), "features/ads-platform/serve/self-ad-creative.tsx"), "utf8");
     const ok = (s: string) =>
@@ -130,7 +142,7 @@ describe("ad sound", () => {
       // heard before → resume unmuted at once, not through the muted "picture first" start
       /if \(heardRef\.current && wants\) \{\s*v\.muted = false;\s*void v\.play\(\)/.test(s) &&
       // every way it becomes heard is remembered: allowed by the browser, the first tap, the speaker
-      s.includes("} else if (!v.paused && !v.muted) heardRef.current = true;") &&
+      s.includes("} else if (!v.muted) heardRef.current = true;") &&
       s.includes("if (next) heardRef.current = true;") &&
       /soundOnFirstTap\(el, \(\) => \{\s*heardRef\.current = true;/.test(s);
     expect(ok(c)).toBe(true);

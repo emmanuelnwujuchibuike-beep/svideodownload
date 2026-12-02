@@ -226,14 +226,26 @@ export function SelfAdCreative({
       if (!want) return;
       const on = () => {
         if (unmounting.current || v.paused || gatedRef.current) return;
+        /*
+          🔴 NEVER UN-MUTE BEFORE THE VISITOR HAS TOUCHED THE PAGE (owner, 2026-12-02: "video ads now show as an image in the feed").
+          Un-muting a playing video before any tap makes Safari and Chrome PAUSE it — the ad froze on its poster. Before the first
+          tap it keeps playing muted and the first tap brings the sound (soundOnFirstTap); after one, the browser allows it.
+        */
+        const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+        if (ua && !ua.hasBeenActive) {
+          setSoundBlocked(true);
+          return;
+        }
         v.muted = false;
-        // a browser that will not un-mute without a tap pauses the video instead: go on muted, offer the speaker
+        // a browser that still refuses pauses the video: whatever it did to `muted`, it plays on muted and the next tap brings the sound
         window.setTimeout(() => {
-          if (!unmounting.current && v.paused && !v.ended && !gatedRef.current && !v.muted) {
+          if (unmounting.current || gatedRef.current || v.ended) return;
+          // (paused because it scrolled away meanwhile is not a refusal — it is left alone)
+          if (v.paused && visibleEnough() && document.visibilityState === "visible") {
             v.muted = true;
             setSoundBlocked(true);
             void v.play().catch(() => {});
-          } else if (!v.paused && !v.muted) heardRef.current = true;
+          } else if (!v.muted) heardRef.current = true;
         }, 250);
       };
       const rv = v as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number };

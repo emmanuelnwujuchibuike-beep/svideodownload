@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getAdminUser } from "@/lib/admin/guard";
-import { fetchMemberActivity, fetchMemberCountryWeeks, fetchSignedInUsers } from "@/lib/admin/people";
+import { fetchMemberActivity, fetchMemberCountryWeeks, fetchSignedInUsers, searchMembers } from "@/lib/admin/people";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
  *   ?hours=24            the roster over that window (default 24, max 720)
  *   ?user=<uuid>&hours=  that member's detailed activity, newest first
  *   ?countries=8         members by country for each of the last N 7-day periods (2026-11-28, migration 0330)
+ *   ?search=ada          any account by name, @handle or email — active or not (2026-12-02)
  *
  * Owner, 2026-09-27: "Make a place in admin dashboard where I can see all
  * signed in users and detailed activities."
@@ -44,6 +45,17 @@ export async function GET(request: Request) {
   const hoursRaw = Number(params.get("hours"));
   const hours = Number.isFinite(hoursRaw) && hoursRaw > 0 ? hoursRaw : undefined;
   const user = params.get("user");
+
+  // find any member by name, @handle or email — typed by the admin, never polled
+  const search = params.get("search");
+  if (search !== null) {
+    try {
+      const users = await searchMembers(search);
+      return NextResponse.json({ users }, { headers: { "Cache-Control": "no-store" } });
+    } catch {
+      return NextResponse.json({ error: "Search failed." }, { status: 500 });
+    }
+  }
 
   // where members came from, week by week — read once when the panel opens, never on the roster's poll
   const countries = params.get("countries");

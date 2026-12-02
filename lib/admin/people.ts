@@ -350,3 +350,53 @@ export async function fetchMemberCountryWeeks(weeksRaw?: number): Promise<Countr
     return null;
   }
 }
+
+/* ─────────────────────────────── search every account ─────────────────────────────── */
+
+/** One account found by the admin's search — anyone, active in the window or not. */
+export interface MemberHit {
+  userId: string;
+  handle: string | null;
+  displayName: string | null;
+  email: string | null;
+  avatarUrl: string | null;
+  isAdmin: boolean;
+  isSuspended: boolean;
+  isHidden: boolean;
+  /** ISO — when the account was made */
+  joinedAt: string | null;
+}
+
+/** The search text as a safe PostgREST pattern: the characters that would break an `or()` filter are dropped. */
+export function memberSearchPattern(q: string): string | null {
+  const clean = q.replace(/[,()*%\:"']/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  return clean.length >= 2 ? `%${clean}%` : null;
+}
+
+/**
+ * 🔴 FIND ANY MEMBER (owner, 2026-12-02: "make admin able to search users by name or email in the signed-in users section, so I
+ * can find a user among many"). Name, @handle or email, anywhere in it, case-insensitive, across EVERY account — not only those
+ * active in the window. Newest accounts first; at most `limit`.
+ */
+export async function searchMembers(q: string, limit = 30): Promise<MemberHit[]> {
+  const pattern = memberSearchPattern(q.replace(/^@/, ""));
+  if (!pattern) return [];
+  const { data, error } = await createAdminClient()
+    .from("profiles")
+    .select("id,handle,display_name,email,avatar_url,is_admin,role,is_suspended,is_hidden,created_at")
+    .or(`handle.ilike.${pattern},display_name.ilike.${pattern},email.ilike.${pattern}`)
+    .order("created_at", { ascending: false })
+    .limit(Math.min(100, Math.max(1, limit)));
+  if (error) throw new Error(`member search: ${error.message}`);
+  return ((data ?? []) as (ProfileRow & { created_at?: string | null })[]).map((p) => ({
+    userId: p.id,
+    handle: p.handle ?? null,
+    displayName: p.display_name ?? null,
+    email: p.email ?? null,
+    avatarUrl: p.avatar_url ?? null,
+    isAdmin: !!p.is_admin || p.role === "admin",
+    isSuspended: !!p.is_suspended,
+    isHidden: !!p.is_hidden,
+    joinedAt: p.created_at ?? null,
+  }));
+}

@@ -56,7 +56,7 @@ describe("members by country", () => {
     const ui = readFileSync("features/admin/member-countries.tsx", "utf8");
     expect(ui).toContain("adminJson<{ weeks: CountryWeek[] | null }>(`/api/admin/people?countries=${WEEKS}`)");
     expect(ui).not.toContain("useAdminLive");
-    expect(readFileSync("features/admin/signed-in-users.tsx", "utf8")).toContain("<MemberCountries users={users}");
+    expect(readFileSync("features/admin/signed-in-users.tsx", "utf8")).toContain("<MemberCountries users={allUsers}");
     const route = readFileSync("app/api/admin/people/route.ts", "utf8");
     expect(route.indexOf("const countries = params.get(\"countries\");")).toBeLessThan(route.indexOf("if (user) {"));
     expect(readFileSync("lib/admin/people.ts", "utf8")).toContain('.rpc("admin_member_countries", { p_weeks: weeks })');

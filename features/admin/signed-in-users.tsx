@@ -1,10 +1,10 @@
 "use client";
 
-import { ChevronRight, Loader2, Users } from "lucide-react";
+import { ChevronRight, Loader2, Search, Users } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 
-import type { SignedInRoster, SignedInUser } from "@/lib/admin/people";
+import type { MemberHit, SignedInRoster, SignedInUser } from "@/lib/admin/people";
 import { adminJson, useAdminLive } from "./live/use-admin-live";
 import { MemberCountries } from "./member-countries";
 import { useFeatureStream } from "./live/use-feature-stream";
@@ -77,7 +77,35 @@ const FEATURE_TONE: Record<string, string> = {
 
 export function SignedInUsers() {
   const [hours, setHours] = useState<number>(24);
-  const [open, setOpen] = useState<SignedInUser | null>(null);
+  // the one person whose detail is open — from the roster or from a search
+  const [open, setOpen] = useState<{ userId: string; displayName: string | null; handle: string | null; avatarUrl: string | null } | null>(null);
+  /*
+    🔴 FIND ANY MEMBER (owner, 2026-12-02: "make admin able to search users by name or email in the signed-in users section, so I
+    can find a user among many"). Typing filters the roster at once (name, @handle, email); after a pause it also searches EVERY
+    account — someone not active in this window is found too. One request per pause, never per keystroke, never polled.
+  */
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<MemberHit[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      setHits(null);
+      return;
+    }
+    let alive = true;
+    const t = window.setTimeout(() => {
+      setSearching(true);
+      void adminJson<{ users: MemberHit[] }>(`/api/admin/people?search=${encodeURIComponent(q)}`)
+        .then((d) => alive && setHits(d.users))
+        .catch(() => alive && setHits([]))
+        .finally(() => alive && setSearching(false));
+    }, 350);
+    return () => {
+      alive = false;
+      window.clearTimeout(t);
+    };
+  }, [query]);
 
   const { data, error } = useAdminLive<SignedInRoster>({
     key: `admin:people:${hours}`,
@@ -112,8 +140,14 @@ export function SignedInUsers() {
   }, [data]);
   const sinceRefresh = liveEvents.filter((e) => new Date(e.at).getTime() > seenAt).length;
 
-  const users = data?.users ?? [];
-  const liveNow = users.filter((u) => isLive(u.lastSeen)).length;
+  const allUsers = data?.users ?? [];
+  const liveNow = allUsers.filter((u) => isLive(u.lastSeen)).length;
+  const needle = query.trim().replace(/^@/, "").toLowerCase();
+  const matches = (u: { displayName: string | null; handle: string | null; email: string | null }) =>
+    !needle || [u.displayName, u.handle, u.email].some((x) => x?.toLowerCase().includes(needle));
+  const users = needle ? allUsers.filter(matches) : allUsers;
+  // accounts the search found that are not already in the list above
+  const others = (hits ?? []).filter((h) => !users.some((u) => u.userId === h.userId));
 
   return (
     <section className="mt-6 overflow-hidden rounded-2xl border border-border bg-card p-4">
@@ -157,6 +191,51 @@ export function SignedInUsers() {
         never appears at all.
       </p>
 
+      <div className="relative mb-4">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value.slice(0, 80))}
+          placeholder="Search members by name, @handle or email"
+          aria-label="Search members by name, handle or email"
+          className="h-11 w-full rounded-xl bg-background pl-9 pr-10 text-sm outline-none ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary"
+        />
+        {searching ? <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" aria-hidden /> : null}
+      </div>
+
+      {needle.length >= 2 ? (
+        <div className="mb-4">
+          <p className="mb-2 text-xs font-semibold text-muted-foreground">
+            {hits === null ? "Searching every account…" : others.length ? `Other accounts matching "${query.trim()}"` : users.length ? "Everyone matching is in the list below." : `No account matches "${query.trim()}".`}
+          </p>
+          {others.length ? (
+            <ul className="-mx-6 divide-y divide-border/60 border-y border-border/60">
+              {others.map((h) => (
+                <li key={h.userId}>
+                  <button type="button" onClick={() => setOpen(h)} className="flex w-full items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-secondary/40">
+                    <Avatar user={h} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-[14px] font-semibold">{h.displayName || (h.handle ? `@${h.handle}` : "Member")}</span>
+                        {h.isAdmin ? <Tag tone="bg-primary/12 text-primary">Admin</Tag> : null}
+                        {h.isSuspended ? <Tag tone="bg-red-500/12 text-red-600">Suspended</Tag> : null}
+                        {h.isHidden ? <Tag tone="bg-amber-500/12 text-amber-600">Hidden</Tag> : null}
+                      </div>
+                      {h.email ? <p className="truncate text-[12px] font-medium text-foreground/80">{h.email}</p> : null}
+                      <p className="truncate text-[12px] text-muted-foreground">
+                        {h.handle ? `@${h.handle} · ` : ""}not active in this window{h.joinedAt ? ` · joined ${new Date(h.joinedAt).toLocaleDateString()}` : ""}
+                      </p>
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+
       {data?.partial ? (
         <p className="mb-4 rounded-2xl bg-amber-500/10 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
           This window held more activity than one read returns, so the list below is partial. Narrow the window for a
@@ -179,17 +258,17 @@ export function SignedInUsers() {
       {data ? (
         <>
           <div className="mb-4 grid grid-cols-3 gap-3">
-            <Mini label="Active in window" value={formatCompactNumber(users.length)} />
+            <Mini label="Active in window" value={formatCompactNumber(allUsers.length)} />
             <Mini label="Active in last 5 min" value={formatCompactNumber(liveNow)} />
             <Mini label="Member accounts" value={formatCompactNumber(data.totalMembers)} />
           </div>
 
           {/* where they are from — this window, and which country led each week (owner, 2026-11-28) */}
-          <MemberCountries users={users} windowLabel={`Last ${WINDOWS.find((w) => w.hours === hours)?.label ?? `${hours}h`}`} />
+          <MemberCountries users={allUsers} windowLabel={`Last ${WINDOWS.find((w) => w.hours === hours)?.label ?? `${hours}h`}`} />
 
           {users.length === 0 ? (
             <p className="rounded-2xl bg-secondary/40 px-4 py-6 text-center text-sm text-muted-foreground">
-              No signed-in activity in this window.
+              {needle ? "Nobody active in this window matches the search." : "No signed-in activity in this window."}
             </p>
           ) : (
             // full width to the card's edges (owner, 2026-11-29: "the section below that is without a drop down button
@@ -261,7 +340,7 @@ export function SignedInUsers() {
   );
 }
 
-function Avatar({ user }: { user: SignedInUser }) {
+function Avatar({ user }: { user: Pick<SignedInUser, "displayName" | "handle" | "avatarUrl"> }) {
   const initial = (user.displayName || user.handle || "?").trim().charAt(0).toUpperCase();
   return user.avatarUrl ? (
     // eslint-disable-next-line @next/next/no-img-element

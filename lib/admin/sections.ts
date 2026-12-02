@@ -249,7 +249,15 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     label: "Trending",
     category: "downloader",
     icon: "Flame",
-    blurb: "What the feed promotes, and the broadcast composer.",
+    blurb: "What the feed promotes.",
+  },
+  {
+    id: "broadcast",
+    label: "Broadcast message",
+    category: "platform",
+    icon: "Radio",
+    blurb:
+      "Send a message now to everyone, one plan (Free, Pro, Business) or people you pick. Members online see it on screen at once; an installed app gets a push; everyone else sees it on screen the moment they open Frenz. No scheduling.",
   },
   {
     id: "wallpapers",

@@ -433,7 +433,8 @@ describe("ONE physical slot → ONE provider (slots addendum)", () => {
     // and every paid surface shows it whole, over a soft backdrop of itself
     const creative = src("features/ads-platform/serve/self-ad-creative.tsx");
     expect(creative).toContain("fit = FIT_RULE,");
-    expect(creative).toContain('const backdrop = fit === "contain" && withBackdrop ? (ad.mediaType === "video" ? ad.thumb : ad.media) : null;');
+    // 0334: a slideshow draws its own slides whole — no blurred backdrop behind it
+    expect(creative).toContain('const backdrop = fit === "contain" && withBackdrop && !isSlides ? (ad.mediaType === "video" ? ad.thumb : ad.media) : null;');
     // 2026-10-10: only the CARD drops the backdrop, because its box IS the creative's ratio (cardMediaBox)
     const banner = src("features/ads-platform/serve/self-ad-banner.tsx");
     // 2026-10-12: …except a VIDEO in the download-result card, which takes that slot's 320 × 200 and gets the backdrop back

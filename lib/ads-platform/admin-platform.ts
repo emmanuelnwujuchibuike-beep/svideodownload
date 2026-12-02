@@ -88,7 +88,8 @@ export const formatPatchSchema = z
     delivery_long_edge: z.number().int().min(240).max(3840),
     image_quality: z.number().int().min(40).max(100),
     max_duration_seconds: z.number().int().min(1).max(600).nullable(),
-    media_types: z.array(z.enum(["image", "video"])).min(1).max(2),
+    // 0334: "slides" (a slideshow) is offered on the full-screen formats
+    media_types: z.array(z.enum(["image", "video", "slides"])).min(1).max(3),
   })
   .partial()
   .required({ code: true })

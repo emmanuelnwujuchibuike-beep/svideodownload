@@ -11,6 +11,7 @@ import { sanitizeText, TEXT_LIMITS } from "./application";
 import { moderateCreative, type ModerationStatus } from "./creative-moderation";
 import { IMAGE_MIME_TYPES, validateCreative, VIDEO_MIME_TYPES } from "./creative-validation";
 import { probeMedia, sniff, type MediaFacts } from "./media-probe";
+import { AUDIO_EXT, AUDIO_MAX_BYTES, normalizeAudioMime, slideshowProblems, sniffAudio, SLIDES_MAX, SLIDES_MIN, type AudioMime } from "./slides";
 import { startVideoProcessing } from "./media-processing";
 import { canServeOriginalVideo, specOf, videoNeedsProcessing } from "./media-spec";
 import { deleteStreamVideo } from "@/lib/media/stream";
@@ -278,6 +279,47 @@ export interface TicketInput {
   mediaType: string;
   mimeType: string;
   sizeBytes: number;
+  /** 0334: a slideshow — slides 2..5 (the first is the creative itself, mimeType/sizeBytes above) and the optional track */
+  slides?: { mimeType: string; sizeBytes: number }[];
+  audio?: { mimeType: string; sizeBytes: number; seconds: number | null } | null;
+}
+
+/** 0334: the slideshow part of an upload request body, read defensively (shared by the draft and the replacement routes). */
+export function slideshowInput(body: Record<string, unknown>): Pick<TicketInput, "slides" | "audio"> {
+  const slides = Array.isArray(body.slides)
+    ? body.slides.slice(0, SLIDES_MAX).map((s) => {
+        const o = (s ?? {}) as Record<string, unknown>;
+        return { mimeType: typeof o.mimeType === "string" ? o.mimeType.slice(0, 64) : "", sizeBytes: typeof o.sizeBytes === "number" ? o.sizeBytes : -1 };
+      })
+    : undefined;
+  const a = body.audio && typeof body.audio === "object" ? (body.audio as Record<string, unknown>) : null;
+  const audio = a
+    ? {
+        mimeType: typeof a.mimeType === "string" ? a.mimeType.slice(0, 64) : "",
+        sizeBytes: typeof a.sizeBytes === "number" ? a.sizeBytes : -1,
+        seconds: typeof a.seconds === "number" && Number.isFinite(a.seconds) ? a.seconds : null,
+      }
+    : null;
+  return { slides, audio };
+}
+
+/** 0334: where a slideshow's extra slides and track are stored, beside the creative's own file */
+const slidePath = (path: string, index: number, mime: string) => path.replace(/\.[a-z0-9]+$/, `-s${index}.${EXT[mime] ?? "img"}`);
+const audioPath = (path: string, mime: AudioMime) => path.replace(/\.[a-z0-9]+$/, `-audio.${AUDIO_EXT[mime]}`);
+
+interface StagedSlide {
+  path: string;
+  mime: string;
+  url?: string;
+  w?: number | null;
+  h?: number | null;
+}
+
+/** A slideshow row's staged files (pre-0334 databases have no such columns: then there are none). */
+async function slideshowOf(db: Db, creativeId: string): Promise<{ isSlides: boolean; slides: StagedSlide[]; audioPath: string | null }> {
+  const { data, error } = await db.from("ad_creatives").select("media_type, slides, audio_path").eq("id", creativeId).maybeSingle();
+  if (error || !data || data.media_type !== "slides") return { isSlides: false, slides: [], audioPath: null };
+  return { isSlides: true, slides: Array.isArray(data.slides) ? (data.slides as StagedSlide[]) : [], audioPath: (data.audio_path as string | null) ?? null };
 }
 
 const EXT: Record<string, string> = { "image/webp": "webp", "image/jpeg": "jpg", "image/png": "png", "image/avif": "avif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
@@ -306,10 +348,11 @@ export async function stageCreative(
   userId: string,
   campaignId: string,
   f: FormatRow & { code: string },
-  input: Pick<TicketInput, "mediaType" | "mimeType" | "sizeBytes">,
+  input: Pick<TicketInput, "mediaType" | "mimeType" | "sizeBytes" | "slides" | "audio">,
   row: { status: "active" | "staged"; destination_url?: string; headline?: string | null; description?: string | null },
 ) {
-  if (input.mediaType !== "image" && input.mediaType !== "video") refuse("mime_not_allowed");
+  const isSlides = input.mediaType === "slides";
+  if (input.mediaType !== "image" && input.mediaType !== "video" && !isSlides) refuse("mime_not_allowed");
   if (!f.media_types.includes(input.mediaType)) refuse("media_type_not_allowed", 400, { mediaType: input.mediaType });
   const allowed: readonly string[] = input.mediaType === "video" ? VIDEO_MIME_TYPES : IMAGE_MIME_TYPES;
   // 0209: a MOV is accepted only when it can be transcoded (it is never served as is)
@@ -318,7 +361,18 @@ export async function stageCreative(
   const spec = specOf(f);
   const cap = input.mediaType === "video" && formatLimits(f).videoProcessing ? spec.maxUploadBytes : spec.maxServedBytes;
   if (!(input.sizeBytes > 0) || input.sizeBytes > cap) {
-    refuse("file_too_large", 400, { mediaType: input.mediaType, fileSizeBytes: input.sizeBytes, maxFileBytes: cap });
+    refuse("file_too_large", 400, { mediaType: isSlides ? "image" : input.mediaType, fileSizeBytes: input.sizeBytes, maxFileBytes: cap });
+  }
+  // 0334: a slideshow — 2 to 5 images, each an image this format serves, and an optional track
+  const extraSlides = isSlides ? (input.slides ?? []) : [];
+  const audioMime = isSlides && input.audio ? normalizeAudioMime(input.audio.mimeType) : null;
+  if (isSlides) {
+    const problems = slideshowProblems({ slides: 1 + extraSlides.length, audio: input.audio ? { bytes: input.audio.sizeBytes, seconds: input.audio.seconds, mime: audioMime } : null });
+    if (problems.length) refuse(problems[0]!);
+    for (const s of extraSlides) {
+      if (!(IMAGE_MIME_TYPES as readonly string[]).includes(s.mimeType)) refuse("mime_not_allowed");
+      if (!(s.sizeBytes > 0) || s.sizeBytes > spec.maxServedBytes) refuse("file_too_large", 400, { mediaType: "image", fileSizeBytes: s.sizeBytes, maxFileBytes: spec.maxServedBytes });
+    }
   }
 
   // Abandoned earlier attempts on this application are cleared here, on the
@@ -326,13 +380,24 @@ export async function stageCreative(
   const { data: stale } = await db.from("ad_creatives").select("id, storage_path, stream_uid").eq("campaign_id", campaignId).eq("validation_status", "pending").eq("status", row.status);
   if (stale?.length) {
     for (const s of stale) if (s.stream_uid) await deleteStreamVideo(s.stream_uid as string);
-    await db.storage.from(STAGING_BUCKET).remove(stale.flatMap((s) => (s.storage_path ? [s.storage_path, posterPath(s.storage_path)] : [])));
+    // a slideshow's extra slides and track too (0334; a database without those columns has none)
+    const { data: extras } = await db.from("ad_creatives").select("slides, audio_path").in("id", stale.map((s) => s.id));
+    const extraPaths = (extras ?? []).flatMap((x) => [
+      ...(Array.isArray(x.slides) ? (x.slides as StagedSlide[]).slice(1).map((s) => s.path) : []),
+      ...(x.audio_path ? [x.audio_path as string] : []),
+    ]);
+    await db.storage.from(STAGING_BUCKET).remove([...stale.flatMap((s) => (s.storage_path ? [s.storage_path, posterPath(s.storage_path)] : [])), ...extraPaths]);
     await db.from("ad_creatives").update({ status: "removed" }).in("id", stale.map((s) => s.id));
   }
 
   const creativeId = randomUUID();
   const path = `${userId}/${campaignId}/${creativeId}.${EXT[input.mimeType]}`;
+  const slidesStaged: StagedSlide[] | null = isSlides
+    ? [{ path, mime: input.mimeType }, ...extraSlides.map((s, i) => ({ path: slidePath(path, i + 1, s.mimeType), mime: s.mimeType }))]
+    : null;
+  const trackPath = audioMime ? audioPath(path, audioMime) : null;
   const { error: insErr } = await db.from("ad_creatives").insert({
+    ...(slidesStaged ? { slides: slidesStaged, audio_path: trackPath, audio_seconds: input.audio?.seconds ?? null } : {}),
     id: creativeId,
     campaign_id: campaignId,
     format_code: f.code,
@@ -356,6 +421,9 @@ export async function stageCreative(
     creativeId,
     uploadUrl: await sign(path),
     posterUploadUrl: input.mediaType === "video" ? await sign(posterPath(path)) : null,
+    // 0334: one signed target per extra slide (in order), and one for the track
+    slideUploadUrls: slidesStaged ? await Promise.all(slidesStaged.slice(1).map((s) => sign(s.path))) : [],
+    audioUploadUrl: trackPath ? await sign(trackPath) : null,
   };
 }
 
@@ -482,13 +550,22 @@ export async function probeAndPublish(db: Db, cr: { id: string; storage_path: st
   const poster = posterPath(cr.storage_path);
   const locked = `${cr.storage_path}.checked`;
   const lockedPoster = `${poster}.checked`;
-  const cleanup = () => staging.remove([cr.storage_path, poster, locked, lockedPoster]);
+  // 0334: a slideshow's extra slides and track are locked, checked and published with the creative's own file
+  const show = await slideshowOf(db, cr.id);
+  const extraSlides = show.isSlides ? show.slides.slice(1) : [];
+  const extraPaths = [...extraSlides.map((s) => s.path), ...(show.audioPath ? [show.audioPath] : [])];
+  const cleanup = () => staging.remove([cr.storage_path, poster, locked, lockedPoster, ...extraPaths, ...extraPaths.map((p) => `${p}.checked`)]);
 
   // 2026-10-09 ("it should check and load in less than 3 seconds"): independent steps run together
-  await staging.remove([locked, lockedPoster]);
-  const [{ error: lockErr }, posterCopy] = await Promise.all([staging.copy(cr.storage_path, locked), staging.copy(poster, lockedPoster)]);
+  await staging.remove([locked, lockedPoster, ...extraPaths.map((p) => `${p}.checked`)]);
+  const [{ error: lockErr }, posterCopy, ...extraCopies] = await Promise.all([
+    staging.copy(cr.storage_path, locked),
+    staging.copy(poster, lockedPoster),
+    ...extraPaths.map((p) => staging.copy(p, `${p}.checked`)),
+  ]);
   if (lockErr) return refuse("upload_missing", 409);
   const hasPoster = !posterCopy.error;
+  const extrasMissing = extraCopies.some((c) => c.error);
 
   const [src, declaredRow] = await Promise.all([
     stagingReader(db, locked),
@@ -505,11 +582,45 @@ export async function probeAndPublish(db: Db, cr: { id: string; storage_path: st
   else if (!facts) errors.push("not_recognised");
   else {
     if (declared?.mime_type && declared.mime_type !== facts.mime) errors.push("type_mismatch");
+    // 0334: a slideshow's first slide is an image, checked as one of a format that takes slides
+    if (show.isSlides && facts.mediaType !== "image") errors.push("media_type_not_allowed");
     const verdict = validateCreative(
-      { formatCode: f.code, mediaType: facts.mediaType, mimeType: facts.mime, durationSeconds: facts.durationSeconds, fileSizeBytes: size, width: facts.width, height: facts.height, destinationUrl: null },
+      { formatCode: f.code, mediaType: show.isSlides ? "slides" : facts.mediaType, mimeType: facts.mime, durationSeconds: facts.durationSeconds, fileSizeBytes: size, width: facts.width, height: facts.height, destinationUrl: null },
       limits,
     );
     errors.push(...verdict.errors);
+  }
+  // 0334: every other slide must be a real image within the same limits, and the track a real MP3/M4A/AAC/WAV within 10 MB
+  const checkedSlides: { path: string; w: number; h: number }[] = [];
+  let trackOk = false;
+  if (show.isSlides && !errors.length) {
+    if (extrasMissing) errors.push("slides_missing");
+    if (1 + extraSlides.length < SLIDES_MIN) errors.push("slides_too_few");
+    for (const s of extrasMissing ? [] : extraSlides) {
+      const r = await stagingReader(db, `${s.path}.checked`);
+      const sz = r?.size() ?? 0;
+      const sf = r && sz > 0 && sz <= limits.maxFileBytes ? await probeMedia(r.read, sz) : null;
+      if (!r) errors.push("slides_missing");
+      else if (sz > limits.maxFileBytes) errors.push("file_too_large");
+      else if (!sf || sf.mediaType !== "image") errors.push("not_recognised");
+      else {
+        if (s.mime !== sf.mime) errors.push("type_mismatch");
+        const v = validateCreative({ formatCode: f.code, mediaType: "slides", mimeType: sf.mime, durationSeconds: null, fileSizeBytes: sz, width: sf.width, height: sf.height, destinationUrl: null }, limits);
+        errors.push(...v.errors);
+        checkedSlides.push({ path: s.path, w: sf.width ?? 0, h: sf.height ?? 0 });
+      }
+      if (errors.length) break;
+    }
+    if (show.audioPath && !errors.length && !extrasMissing) {
+      const r = await stagingReader(db, `${show.audioPath}.checked`);
+      const sz = r?.size() ?? 0;
+      const declaredTrack = normalizeAudioMime("", show.audioPath);
+      const sniffed = r ? sniffAudio(await r.read(0, 64)) : null;
+      if (!r) errors.push("slides_missing");
+      else if (!(sz > 0) || sz > AUDIO_MAX_BYTES) errors.push("audio_too_large");
+      else if (!sniffed || sniffed !== declaredTrack) errors.push("audio_not_allowed");
+      else trackOk = true;
+    }
   }
   const now = new Date().toISOString();
   const factsOut = { ...(facts ?? {}), fileSizeBytes: size };
@@ -549,12 +660,19 @@ export async function probeAndPublish(db: Db, cr: { id: string; storage_path: st
         return null;
       }
     })();
-    const moderation = await moderateCreative({
+    let moderation = await moderateCreative({
       imageUrl: signed,
       videoWithoutPoster: facts!.mediaType === "video" && !posterOk,
       texts: [declared?.headline as string | null, declared?.description as string | null],
       destinationHost: destHost,
     });
+    // 0334: EVERY slide of a slideshow is looked at, not only the cover — the strictest outcome stands
+    for (const s of checkedSlides) {
+      if (moderation.status === "rejected") break;
+      const url = (await staging.createSignedUrl(`${s.path}.checked`, 600)).data?.signedUrl ?? null;
+      const m = await moderateCreative({ imageUrl: url, videoWithoutPoster: false, texts: [], destinationHost: destHost });
+      if (m.status === "rejected" || (m.status === "review" && moderation.status !== "review")) moderation = { ...m, labels: [...new Set([...moderation.labels, ...m.labels])] };
+    }
     if (moderation.status === "rejected") {
       await cleanup();
       await writeCreative(db, cr.id, { validation_status: "blocked", validation_errors: ["content_rejected", ...moderation.labels], validated_at: now, ...factCols }, { moderation_status: "rejected", moderation_labels: moderation.labels, moderated_at: now });
@@ -615,13 +733,35 @@ export async function probeAndPublish(db: Db, cr: { id: string; storage_path: st
     }
     const { error: copyErr } = await staging.copy(locked, cr.storage_path, { destinationBucket: PUBLIC_BUCKET });
     if (copyErr) throw new Error(`publish creative: ${copyErr.message}`);
+    const pub = (p: string) => db.storage.from(PUBLIC_BUCKET).getPublicUrl(p).data.publicUrl;
+    // 0334: the slideshow's other slides and its track, published from their locked copies like the cover
+    let showCols: Record<string, unknown> = {};
+    if (show.isSlides) {
+      for (const s of checkedSlides) {
+        const { error } = await staging.copy(`${s.path}.checked`, s.path, { destinationBucket: PUBLIC_BUCKET });
+        if (error) throw new Error(`publish slide: ${error.message}`);
+      }
+      let trackUrl: string | null = null;
+      if (show.audioPath && trackOk) {
+        const { error } = await staging.copy(`${show.audioPath}.checked`, show.audioPath, { destinationBucket: PUBLIC_BUCKET });
+        if (error) throw new Error(`publish track: ${error.message}`);
+        trackUrl = pub(show.audioPath);
+      }
+      showCols = {
+        slides: [
+          { url: pub(cr.storage_path), path: cr.storage_path, w: facts!.width ?? null, h: facts!.height ?? null },
+          ...checkedSlides.map((s) => ({ url: pub(s.path), path: s.path, w: s.w, h: s.h })),
+        ],
+        audio_url: trackUrl,
+      };
+    }
     await cleanup();
-    const mediaUrl = db.storage.from(PUBLIC_BUCKET).getPublicUrl(cr.storage_path).data.publicUrl;
+    const mediaUrl = pub(cr.storage_path);
 
     await writeCreative(
         db,
         cr.id,
-        { media_url: mediaUrl, thumbnail_url: thumbnailUrl, ...factCols, mime_type: facts!.mime, validation_status: "valid", validation_errors: [], validated_at: now },
+        { media_url: mediaUrl, thumbnail_url: thumbnailUrl, ...factCols, mime_type: facts!.mime, ...showCols, validation_status: "valid", validation_errors: [], validated_at: now },
         { moderation_status: moderation.status, moderation_labels: moderation.labels, moderated_at: now },
       );
     return { ok: true, errors: [], facts: factsOut, limits: outLimits, mediaUrl, thumbnailUrl, moderation: moderation.status };

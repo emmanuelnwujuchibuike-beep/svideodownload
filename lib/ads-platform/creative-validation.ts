@@ -89,7 +89,8 @@ export function aspectFits(width: number, height: number, ratio: number | null |
 export function validateCreative(facts: CreativeFacts, limits: CreativeLimits): CreativeVerdict {
   const errors: string[] = [];
   if (facts.formatCode !== limits.code) errors.push("format_mismatch");
-  if (facts.mediaType !== "image" && facts.mediaType !== "video") errors.push("media_type_unknown");
+  // 0334: a slideshow's slides are images — each is checked as one, against a format that takes slides
+  if (facts.mediaType !== "image" && facts.mediaType !== "video" && facts.mediaType !== "slides") errors.push("media_type_unknown");
   else if (!limits.mediaTypes.includes(facts.mediaType)) errors.push("media_type_not_allowed");
   if (facts.mimeType) {
     const allowed = facts.mediaType === "video" ? VIDEO_MIME : IMAGE_MIME;

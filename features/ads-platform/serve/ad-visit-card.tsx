@@ -50,7 +50,7 @@ export function useAdOg(ad: EligibleAd, enabled: boolean): AdOg | null {
  */
 export function AdVisitCard({ ad, og, onVisit, onNext }: { ad: EligibleAd; og: AdOg | null; onVisit: () => void; onNext: () => void }) {
   const host = destinationHost(ad.url);
-  const cover = og?.image || ad.thumb || (ad.mediaType === "image" ? ad.media : "");
+  const cover = og?.image || ad.thumb || (ad.mediaType === "image" || ad.mediaType === "slides" ? ad.media : "");
   const title = og?.title || ad.headline || ad.sponsor;
   const description = og?.description || ad.body || "";
   const initial = ad.sponsor.trim().charAt(0).toUpperCase() || "A";

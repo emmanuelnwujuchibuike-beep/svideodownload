@@ -32,7 +32,7 @@ function session(): { type: string } | null {
 }
 
 /** While this ad is audible, the page's sound obeys the silent switch (where the platform allows it). */
-export function obeySilentSwitchWhileAudible(v: HTMLVideoElement): () => void {
+export function obeySilentSwitchWhileAudible(v: HTMLMediaElement): () => void {
   let counted = false;
   const sync = () => {
     const audible = !v.paused && !v.muted;

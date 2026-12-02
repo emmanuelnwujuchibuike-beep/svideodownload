@@ -19,7 +19,9 @@ describe("Download complete plays a PAIR of 15 s video ads", () => {
   const pairOk = (m: string, i: string) =>
     m.includes("const SEGMENT_SECONDS = 15;") &&
     // the second ad is a DIFFERENT video from the same pool
-    m.includes('a.mediaType === "video" && a.cr !== picked.ad.cr') &&
+    // 0334: a slideshow is 15 s too — it pairs as a video does
+    m.includes('const moving = (a: { mediaType: string }) => a.mediaType === "video" || a.mediaType === "slides";') &&
+    m.includes("moving(a) && a.cr !== picked.ad.cr") &&
     m.includes("pickNextNoRepeat(") &&
     // the first hands over to the second at once; after the second the ad closes
     m.includes("setShowing({ ...cur, ad: next, sequence: { next: null, index: cur.sequence.index + 1, total: cur.sequence.total } });") &&
@@ -37,7 +39,7 @@ describe("Download complete plays a PAIR of 15 s video ads", () => {
   });
   it("teeth: a 30 s single ad, a repeat of the same ad, or a looping segment fails", () => {
     expect(pairOk(moments.replace("SEGMENT_SECONDS = 15", "SEGMENT_SECONDS = 30"), interstitial)).toBe(false);
-    expect(pairOk(moments.replace('a.cr !== picked.ad.cr', "true"), interstitial)).toBe(false);
+    expect(pairOk(moments.replace("moving(a) && a.cr !== picked.ad.cr", "moving(a)"), interstitial)).toBe(false);
     expect(pairOk(moments, interstitial.replace("loop={!reward && !segment}", "loop={!reward}"))).toBe(false);
     expect(pairOk(moments, interstitial.split("endSegment();").join(""))).toBe(false);
   });

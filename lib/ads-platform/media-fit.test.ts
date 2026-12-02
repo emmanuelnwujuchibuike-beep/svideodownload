@@ -208,7 +208,9 @@ describe("the upload answers fast and never hangs (owner: 'check and load in les
     expect(adv).toContain("  return publishAll();\n}");
   });
   it("independent storage steps run together, and a stalled range read times out", () => {
-    expect(adv).toContain("await Promise.all([staging.copy(cr.storage_path, locked), staging.copy(poster, lockedPoster)]);");
+    // 0334: a slideshow's other slides and track are locked in the same parallel step
+    const flat = adv.replace(/\s+/g, " ");
+    expect(flat).toContain("await Promise.all([ staging.copy(cr.storage_path, locked), staging.copy(poster, lockedPoster), ...extraPaths.map((p) => staging.copy(p, `${p}.checked`)), ]);");
     expect(adv).toContain("signal: AbortSignal.timeout(8000)");
   });
   it("moderation columns are written apart from the verdict (a database without 0206 cannot strand a creative)", () => {

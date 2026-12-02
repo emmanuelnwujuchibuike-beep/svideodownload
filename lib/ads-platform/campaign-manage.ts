@@ -3,7 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { notifyAdvertiser } from "./ad-notify";
-import { AdApplicationError, formatOfCampaign, probeAndPublish, stageCreative, type FinalizeResult } from "./advertiser-server";
+import { AdApplicationError, formatOfCampaign, probeAndPublish, stageCreative, type FinalizeResult, type TicketInput } from "./advertiser-server";
 import { normalizeDestination, sanitizeText, TEXT_LIMITS } from "./application";
 import { moderateCreative } from "./creative-moderation";
 import { checkDestination, transitionCampaign } from "./server";
@@ -103,7 +103,7 @@ const rpcRefusal = (reason: string | undefined): never => {
 /* ─────────────────────────────── creative replacement ─────────────────────────────── */
 
 /** A signed upload target for a REPLACEMENT creative. The live one keeps serving. */
-export async function replacementTicket(db: Db, userId: string, input: { campaignId: string; mediaType: string; mimeType: string; sizeBytes: number }) {
+export async function replacementTicket(db: Db, userId: string, input: { campaignId: string; mediaType: string; mimeType: string; sizeBytes: number } & Pick<TicketInput, "slides" | "audio">) {
   const controls = await loadControls(db);
   if (!controls.replaceCreative) refuse("edit_not_allowed", 403);
   const c = await ownCampaign(db, userId, input.campaignId);

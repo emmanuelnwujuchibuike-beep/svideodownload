@@ -27,7 +27,9 @@ describe("a Reels ad slide autoplays", () => {
     expect(creative).toContain("(ownsSurface || !isSuspended())");
     expect(creative).toContain("ownsSurface = false,");
     // still only while half visible, the tab shown, and no dialog over it
-    expect(creative).toMatch(/e\.isIntersecting && e\.intersectionRatio >= 0\.5 && document\.visibilityState === "visible" && \(ownsSurface \|\| !isSuspended\(\)\) && !dialogCovers\(v\)/);
+    // 2026-12-02: half visible (any part for the result card), tab shown, the Reels deck's own surface plays despite the suspension
+    expect(creative).toContain("const visibleEnough = () => (alwaysPlay ? ratio > 0 : ratio >= 0.5);");
+    expect(creative).toContain('if (!visibleEnough() || document.visibilityState !== "visible" || (!ownsSurface && isSuspended()) || dialogCovers(v) || gatedRef.current) {');
   });
 
   it("the Reels slide is the ONLY caller that opts out of the suspension", () => {

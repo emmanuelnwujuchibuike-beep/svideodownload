@@ -65,7 +65,8 @@ export const AD_PAGES = ["all_pages", "download", "download_result", "feed", "re
 export type AdPage = (typeof AD_PAGES)[number];
 export type AdPageContext = Exclude<AdPage, "all_pages">;
 
-export const AD_MEDIA_TYPES = ["image", "video"] as const;
+/** 0334: "slides" — 2 to 5 images shown as a 15 s show, with an optional audio track (lib/ads-platform/slides.ts) */
+export const AD_MEDIA_TYPES = ["image", "video", "slides"] as const;
 export type AdMediaType = (typeof AD_MEDIA_TYPES)[number];
 
 /**

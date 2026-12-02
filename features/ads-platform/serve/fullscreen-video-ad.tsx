@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import type { EligibleAd } from "@/lib/ads-platform/eligibility";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import type { AdView } from "../ad-events-client";
 import { visitAd } from "./ad-detail-store";
 import { destinationHost, SelfAdCreative } from "./self-ad-creative";
+import type { SlideControl } from "./slideshow-media";
 
 /** How long an IMAGE ad's progress line takes to fill, as a Snapchat image Snap does. */
 const IMAGE_MS = 5_000;
@@ -57,6 +58,7 @@ export function FullscreenVideoAd({
   topLeft,
   steps,
   capSeconds,
+  soundGate,
   header = true,
   imageMs = IMAGE_MS,
   imageEnds = false,
@@ -101,6 +103,8 @@ export function FullscreenVideoAd({
   steps?: { index: number; total: number };
   /** the part of the video that counts as this ad: the line fills over min(duration, capSeconds) */
   capSeconds?: number;
+  /** the Download complete reward ad: muting it stops it and asks for the sound back, beside Skip forever with Pro (SelfAdCreative) */
+  soundGate?: { pro: ReactNode };
   className?: string;
 }) {
   const [view, setView] = useState<AdView | null>(null);
@@ -150,7 +154,12 @@ export function FullscreenVideoAd({
   }, [ad.cr]);
 
   // an IMAGE has no clock of its own: the progress line runs over `imageMs` (one CSS transition, no loop)
-  const isVideo = ad.mediaType === "video";
+  // 0334: a SLIDESHOW has its own clock (slideshow-media.tsx) — it reports progress like a video, and it may be stopped
+  const isSlides = ad.mediaType === "slides" && (ad.slides?.length ?? 0) >= 2;
+  const isVideo = ad.mediaType === "video" || isSlides;
+  const slideCtl = useRef<SlideControl | null>(null);
+  const [slide, setSlide] = useState(0);
+  const swipeFrom = useRef<{ x: number; y: number } | null>(null);
   const endedRef = useRef(onEnded);
   endedRef.current = onEnded;
   useEffect(() => {
@@ -170,6 +179,11 @@ export function FullscreenVideoAd({
   };
 
   const togglePause = () => {
+    if (isSlides) {
+      haptic("light");
+      setPaused(slideCtl.current?.toggle() ?? false);
+      return;
+    }
     const v = video.current;
     if (!v) return;
     haptic("light");
@@ -227,9 +241,50 @@ export function FullscreenVideoAd({
           }}
           onEnded={onEnded}
           onFail={onFail}
+          slideControl={slideCtl}
+          onSlideIndex={setSlide}
+          soundGate={soundGate}
         />
         {/* tap to pause / play, as on TikTok — under the caller's tap zones, the rail and the text */}
-        {isVideo ? <button type="button" aria-label={paused ? "Play the ad" : "Pause the ad"} onClick={togglePause} className="absolute inset-0 z-[5] cursor-default" /> : null}
+        {isVideo && !isSlides ? <button type="button" aria-label={paused ? "Play the ad" : "Pause the ad"} onClick={togglePause} className="absolute inset-0 z-[5] cursor-default" /> : null}
+        {/*
+          0334: a slideshow — a tap stops or resumes it, a sideways swipe slides it by hand (owner, 2026-12-02: "the slides can
+          also be manually slid or stopped by the user"); the side arrows do the same for anyone who does not swipe.
+        */}
+        {isSlides ? (
+          <>
+            <div
+              role="button"
+              tabIndex={-1}
+              aria-label={paused ? "Play the slides" : "Stop the slides"}
+              className="absolute inset-0 z-[5] cursor-default touch-pan-y"
+              onPointerDown={(e) => {
+                swipeFrom.current = { x: e.clientX, y: e.clientY };
+              }}
+              onPointerUp={(e) => {
+                const from = swipeFrom.current;
+                swipeFrom.current = null;
+                if (!from) return;
+                const dx = e.clientX - from.x;
+                const dy = e.clientY - from.y;
+                if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+                  haptic("selection");
+                  if (dx < 0) slideCtl.current?.next();
+                  else slideCtl.current?.prev();
+                } else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) togglePause();
+              }}
+              onPointerCancel={() => {
+                swipeFrom.current = null;
+              }}
+            />
+            <button type="button" aria-label="Previous slide" onClick={() => slideCtl.current?.prev()} className="absolute left-1.5 top-1/2 z-[6] flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/30 text-white ring-1 ring-inset ring-white/15 active:scale-90 motion-reduce:active:scale-100">
+              <ChevronLeft className="h-5 w-5" aria-hidden />
+            </button>
+            <button type="button" aria-label="Next slide" onClick={() => slideCtl.current?.next()} className="absolute right-1.5 top-1/2 z-[6] flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/30 text-white ring-1 ring-inset ring-white/15 active:scale-90 motion-reduce:active:scale-100">
+              <ChevronRight className="h-5 w-5" aria-hidden />
+            </button>
+          </>
+        ) : null}
         {paused ? (
           <span className="pointer-events-none absolute left-1/2 top-1/2 z-[6] flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 animate-in zoom-in-75 fade-in duration-150 motion-reduce:animate-none" aria-hidden>
             <Play className="ml-1 h-8 w-8 fill-white text-white" />
@@ -305,6 +360,14 @@ export function FullscreenVideoAd({
               {/* "more" only when the two lines really cut the text off — measured, not guessed */}
               {!expanded && clipped ? <span className="font-semibold text-white/70">more</span> : null}
             </button>
+          ) : null}
+          {/* 0334: which slide is showing */}
+          {isSlides ? (
+            <div className="mb-2 flex gap-1.5" aria-label={`Slide ${slide + 1} of ${ad.slides!.length}`} role="img">
+              {ad.slides!.map((s, i) => (
+                <span key={s + i} className={cn("h-1.5 rounded-full transition-all duration-300 motion-reduce:transition-none", i === slide ? "w-4 bg-white" : "w-1.5 bg-white/45")} />
+              ))}
+            </div>
           ) : null}
           <span className="mt-2 inline-flex items-center gap-1 rounded-[4px] bg-white/20 px-1.5 py-0.5 text-[11px] font-semibold text-white/90">
             {header ? null : <span className="font-extrabold uppercase tracking-[0.06em]">Ad ·</span>}

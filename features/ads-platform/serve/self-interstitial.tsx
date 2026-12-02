@@ -13,6 +13,7 @@ import { useProOffer } from "@/features/monetization/use-pro-offer";
 import { adCloseSpot } from "@/lib/monetization/direct-link";
 import { loadAdsConfig } from "@/lib/monetization/ads-config-client";
 import { DEFAULT_VAST_INTERSTITIAL, normalizeVastInterstitial } from "@/lib/monetization/vast-interstitial";
+import { adMaySound } from "@/lib/media/ad-sound-play";
 import { cn } from "@/lib/utils";
 
 import { trackAdEvent, type AdView } from "../ad-events-client";
@@ -178,14 +179,16 @@ export function SelfInterstitial({
       stall = undefined;
     };
     const isVideo = (t: EventTarget | null): t is HTMLVideoElement => t instanceof HTMLVideoElement;
+    // 0334: a slideshow announces its stop and resume on its root (slideshow-media.tsx) — it holds the countdown like a video
+    const isClock = (t: EventTarget | null): boolean => isVideo(t) || (t instanceof HTMLElement && t.hasAttribute("data-ad-clock"));
     const onPause = (e: Event) => {
-      if (isVideo(e.target) && !e.target.ended) {
+      if (isClock(e.target) && !(isVideo(e.target) && e.target.ended)) {
         clearStall();
         setHeld(true);
       }
     };
     const onPlaying = (e: Event) => {
-      if (!isVideo(e.target)) return;
+      if (!isClock(e.target)) return;
       clearStall();
       setHeld(document.visibilityState === "hidden");
     };
@@ -201,7 +204,7 @@ export function SelfInterstitial({
     const onVis = () => {
       // the background is not the network failing: the stall watch waits, the timer holds
       if (document.visibilityState === "hidden") clearStall();
-      setHeld(document.visibilityState === "hidden" || !!root.querySelector("video")?.paused);
+      setHeld(document.visibilityState === "hidden" || !!root.querySelector("video")?.paused || !!root.querySelector("[data-ad-clock][data-paused]"));
     };
     // a segment is cut at its own length (media events do not bubble — caught on the way down, like the rest)
     const onTime = (e: Event) => {
@@ -421,6 +424,8 @@ export function SelfInterstitial({
         // the skip control at the right, "Skip forever with Pro" opposite it at the left (owner, 2026-12-01: it was blocking the ad)
         topRight={skipControl(true)}
         topLeft={proButton}
+        // the download reward ad needs its sound: muted, it waits and asks for it back — or Pro (owner, 2026-12-02)
+        soundGate={adMaySound(placement) && !swipeNext ? { pro: proButton } : undefined}
         steps={segment ? { index: segment.index, total: segment.total } : undefined}
         capSeconds={segment?.seconds}
         note={

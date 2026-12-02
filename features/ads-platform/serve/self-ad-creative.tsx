@@ -2,7 +2,7 @@
 
 import { adMaySound, obeySilentSwitchWhileAudible } from "@/lib/media/ad-sound-play";
 import { Volume2, VolumeX } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 
 import type { EligibleAd } from "@/lib/ads-platform/eligibility";
 import { FIT_RULE } from "@/lib/ads-platform/media-spec";
@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 import { newAdView, observeImpression, trackAdEvent, type AdView } from "../ad-events-client";
 import { adSoundForZone, adSoundOn, setAdSound, useAdSound } from "./ad-sound";
+import { SlideshowMedia, type SlideControl } from "./slideshow-media";
 
 /**
  * ONE paid creative on screen — the only place a self-serve ad's media is
@@ -52,7 +53,21 @@ export function SelfAdCreative({
   soundAt = "bottom",
   onVideo,
   ownsSurface = false,
+  slideControl,
+  onSlideIndex,
+  onSlidePaused,
+  soundGate,
 }: {
+  /**
+   * 🔴 THE DOWNLOAD REWARD AD NEEDS ITS SOUND (owner, 2026-12-02: "users who mute the download reward ad will be asked to unmute to
+   * get the download reward, or upgrade to Pro to stop reward ads"). Where set (the Download complete moments), a viewer who MUTES
+   * the ad stops it — its countdown holds with it — and is asked to turn the sound back on, beside `pro` (Skip forever with Pro).
+   */
+  soundGate?: { pro: ReactNode };
+  /** 0334: a slideshow's hand controls (the full-screen layout's tap and swipe), its showing slide, and its stopped state */
+  slideControl?: Ref<SlideControl>;
+  onSlideIndex?: (index: number) => void;
+  onSlidePaused?: (paused: boolean) => void;
   /**
    * The ad IS the full-screen surface (a Reels slide), not a card under one. The Reels deck holds
    * suspendPlayback() for its whole life so feed videos behind it stay paused — which also kept its
@@ -88,6 +103,11 @@ export function SelfAdCreative({
 }) {
   const host = useRef<HTMLDivElement | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
+  // 0334: a slideshow (2+ slides) — its track is the sound element; with fewer slides it is shown as its cover image
+  const isSlides = ad.mediaType === "slides" && (ad.slides?.length ?? 0) >= 2;
+  const track = useRef<HTMLAudioElement | null>(null);
+  const soundEl = (): HTMLMediaElement | null => video.current ?? track.current;
+  const [slidesActive, setSlidesActive] = useState(false);
   /*
     🔴 THE VIDEO AD WAS BANNED BY ITS OWN CLEANUP (owner 2026-10-12: two ads in the download-result
     slot, the video showing ~1 time in 12). Unmounting a video ad empties its src to free the
@@ -131,49 +151,101 @@ export function SelfAdCreative({
   const tappedRef = useRef(false);
   tappedRef.current = tapped;
   const audible = autoSound ? soundOn && !soundBlocked : tapped && !soundBlocked;
+  // the viewer muted a reward ad that needs its sound: it waits, asking for the sound back (soundGate)
+  const [gated, setGated] = useState(false);
+  const gatedRef = useRef(false);
+  gatedRef.current = gated;
   useEffect(() => {
-    const v = video.current;
+    const v = video.current ?? track.current;
     if (v) v.muted = !audible;
   }, [audible]);
   const toggleSound = (e: MouseEvent<HTMLButtonElement>) => {
     // the ad itself is a link — the speaker must never open it
     e.preventDefault();
     e.stopPropagation();
-    const v = video.current;
-    const next = !audible;
+    setSound(!audible);
+  };
+  const setSound = (next: boolean) => {
+    const v = soundEl();
     if (autoSound) setAdSound(next);
     else setTapped(next);
     setSoundBlocked(false);
+    // muting a reward ad that needs its sound stops it and asks for the sound back; turning it on lets it go on
+    const gate = !!soundGate && !next;
+    setGated(gate);
+    gatedRef.current = gate;
     if (v) {
       v.muted = !next;
-      // inside the tap, so the browser now allows sound
-      if (next && v.paused) void v.play().catch(() => {});
+      if (gate) video.current?.pause();
+      // inside the tap, so the browser now allows sound (a stopped slideshow's track waits for its resume)
+      else if (next && v.paused && (v instanceof HTMLVideoElement || slidesActive)) void v.play().catch(() => {});
     }
   };
 
-  // A video plays only while it is at least half visible — never in the background.
+  /*
+    A video plays only while it is at least half visible — never in the background.
+    🔴 THE RESULT CARD'S VIDEO ALWAYS PLAYS (owner, 2026-12-02: "make videos on the result card always play"): there it plays while
+    ANY part of it is on screen, and starts again when the member comes back to the tab.
+    🔴 NEVER SOUND BEFORE PICTURE (same day: "the sound shouldn't start playing before the video shows and plays"): an ad always
+    starts MUTED; its sound comes on only once its first frame is on screen. Where the browser then refuses the sound (it pauses
+    the video), it goes on muted and the speaker says "Tap for sound".
+  */
+  const alwaysPlay = placement === "download_result_banner";
   useEffect(() => {
     const v = video.current;
     unmounting.current = false; // a new creative in the same frame: its real failures count again
     if (!v || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(
-      ([e]) => {
-        // never starts under a dialog that covers it (owner 2026-10-16: no sound in the background)
-        if (e && e.isIntersecting && e.intersectionRatio >= 0.5 && document.visibilityState === "visible" && (ownsSurface || !isSuspended()) && !dialogCovers(v)) {
-          claimPlayback(v);
-          v.muted = autoSound ? !adSoundOn() : !tappedRef.current;
-          void v.play().catch(() => {
-            if (v.muted) return; // autoplay refused outright: the first frame stays, nothing is broken
-            // sound refused without a tap: play muted and offer "Tap for sound"
+    let ratio = 0;
+    const visibleEnough = () => (alwaysPlay ? ratio > 0 : ratio >= 0.5);
+    const soundAfterFirstFrame = () => {
+      const want = autoSound ? adSoundOn() : tappedRef.current;
+      if (!want) return;
+      const on = () => {
+        if (unmounting.current || v.paused || gatedRef.current) return;
+        v.muted = false;
+        // a browser that will not un-mute without a tap pauses the video instead: go on muted, offer the speaker
+        window.setTimeout(() => {
+          if (!unmounting.current && v.paused && !v.ended && !gatedRef.current && !v.muted) {
             v.muted = true;
             setSoundBlocked(true);
             void v.play().catch(() => {});
-          });
-        } else v.pause();
+          }
+        }, 250);
+      };
+      const rv = v as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number };
+      if (typeof rv.requestVideoFrameCallback === "function") rv.requestVideoFrameCallback(on);
+      else if (v.readyState >= 3) on();
+      else v.addEventListener("playing", on, { once: true });
+    };
+    const start = () => {
+      // never starts under a dialog that covers it (owner 2026-10-16: no sound in the background), nor while the viewer muted a
+      // reward ad that needs its sound (soundGate)
+      if (!visibleEnough() || document.visibilityState !== "visible" || (!ownsSurface && isSuspended()) || dialogCovers(v) || gatedRef.current) {
+        v.pause();
+        return;
+      }
+      claimPlayback(v);
+      // picture first: muted until its first frame shows
+      v.muted = true;
+      void v
+        .play()
+        .then(soundAfterFirstFrame)
+        .catch(() => {
+          /* autoplay refused outright (Low Power Mode): the first frame stays, nothing is broken */
+        });
+    };
+    const io = new IntersectionObserver(
+      ([e]) => {
+        ratio = e?.isIntersecting ? e.intersectionRatio : 0;
+        start();
       },
-      { threshold: [0, 0.5] },
+      { threshold: [0, 0.01, 0.5] },
     );
     io.observe(v);
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && alwaysPlay) start();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     // audible, it obeys the phone's silent switch where Safari allows it (lib/media/ad-sound-play.ts)
     const releaseSession = obeySilentSwitchWhileAudible(v);
     /*
@@ -186,6 +258,7 @@ export function SelfAdCreative({
     };
     document.addEventListener("visibilitychange", onHidden);
     return () => {
+      document.removeEventListener("visibilitychange", onVisible);
       unmounting.current = true;
       io.disconnect();
       releaseSession();
@@ -196,7 +269,39 @@ export function SelfAdCreative({
       v.removeAttribute("src");
       v.load();
     };
-  }, [view, ownsSurface, autoSound]);
+  }, [view, ownsSurface, autoSound, alwaysPlay]);
+
+  /*
+    0334: a SLIDESHOW runs on the same terms as a video — only while at least half on screen, never under a dialog, never in a
+    hidden tab, never while a full-screen surface holds playback (unless it IS that surface). Its track takes part in the one-
+    player rule and obeys the silent switch like a video's sound.
+  */
+  useEffect(() => {
+    const el = host.current;
+    if (!isSlides || !el || typeof IntersectionObserver === "undefined") return;
+    let ratio = 0;
+    const handle = { pause: () => setSlidesActive(false), get paused() { return false; } };
+    const decide = () => {
+      const ok = ratio >= 0.5 && document.visibilityState === "visible" && (ownsSurface || !isSuspended()) && !dialogCovers(el);
+      setSlidesActive(ok);
+      if (ok) claimPlayback(handle);
+    };
+    const io = new IntersectionObserver(([e]) => {
+      ratio = e?.isIntersecting ? e.intersectionRatio : 0;
+      decide();
+    }, { threshold: [0, 0.5] });
+    io.observe(el);
+    document.addEventListener("visibilitychange", decide);
+    const a = track.current;
+    const releaseSession = a ? obeySilentSwitchWhileAudible(a) : () => {};
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", decide);
+      releaseSession();
+      releasePlayback(handle);
+      setSlidesActive(false);
+    };
+  }, [view, isSlides, ownsSurface]);
 
   const fail = (e?: { currentTarget: HTMLVideoElement | HTMLImageElement }) => {
     const el = e?.currentTarget;
@@ -217,7 +322,7 @@ export function SelfAdCreative({
     (its poster, for a video — never a second video decode), so the box reads as
     one picture instead of hard black bars.
   */
-  const backdrop = fit === "contain" && withBackdrop ? (ad.mediaType === "video" ? ad.thumb : ad.media) : null;
+  const backdrop = fit === "contain" && withBackdrop && !isSlides ? (ad.mediaType === "video" ? ad.thumb : ad.media) : null;
 
   return (
     <div ref={host} className={cn("relative overflow-hidden", fit === "contain" && withBackdrop && (ad.mediaType === "video" ? "bg-black" : "bg-muted"), className)}>
@@ -225,7 +330,43 @@ export function SelfAdCreative({
         // eslint-disable-next-line @next/next/no-img-element -- the same CDN file, already fetched for the creative
         <img src={backdrop} alt="" aria-hidden loading={eager ? "eager" : "lazy"} decoding="async" className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" />
       ) : null}
-      {ad.mediaType === "video" ? (
+      {isSlides ? (
+        <SlideshowMedia
+          slides={ad.slides!}
+          audio={ad.audio ?? null}
+          alt={alt}
+          fit={fit}
+          eager={eager}
+          active={slidesActive && !gated}
+          audible={audible}
+          control={slideControl}
+          onAudioEl={(el) => {
+            track.current = el;
+          }}
+          onSoundBlocked={() => setSoundBlocked(true)}
+          onIndex={onSlideIndex}
+          onPausedChange={onSlidePaused}
+          onProgress={onProgress}
+          onLoaded={(w, h) => {
+            onSize?.(w, h);
+            trackAdEvent(view, "loaded");
+          }}
+          onStart={() => {
+            trackAdEvent(view, "video_start");
+            onPlaying?.();
+          }}
+          onCycle={() => {
+            trackAdEvent(view, "video_complete");
+            onEnded?.();
+          }}
+          onFail={() => {
+            if (unmounting.current) return;
+            trackAdEvent(view, "load_failed");
+            markCreativeFailed(ad.cr);
+            onFail?.();
+          }}
+        />
+      ) : ad.mediaType === "video" ? (
         <video
           ref={(el) => {
             video.current = el;
@@ -271,7 +412,30 @@ export function SelfAdCreative({
           onError={fail}
         />
       )}
-      {ad.mediaType === "video" && !noSpeaker ? (
+      {gated && soundGate ? (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/55 p-5 animate-in fade-in duration-200 motion-reduce:animate-none" role="alertdialog" aria-modal="false" aria-labelledby={`gate-${ad.cr}`}>
+          <div className="w-full max-w-[320px] rounded-3xl bg-white/10 p-5 text-center text-white ring-1 ring-inset ring-white/20 backdrop-blur-md">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white/15">
+              <VolumeX className="h-6 w-6" aria-hidden />
+            </span>
+            <p id={`gate-${ad.cr}`} className="mt-3 text-[16px] font-bold leading-snug">Turn the sound on to get your download</p>
+            <p className="mt-1 text-[13px] leading-snug text-white/75">This ad plays with sound. Or go Pro and never see ads again.</p>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setSound(true);
+              }}
+              className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-white text-[15px] font-bold text-black active:scale-[0.98] motion-reduce:active:scale-100"
+            >
+              <Volume2 className="h-4 w-4" aria-hidden /> Turn sound on
+            </button>
+            {soundGate.pro ? <div className="mt-2.5 flex justify-center">{soundGate.pro}</div> : null}
+          </div>
+        </div>
+      ) : null}
+      {(ad.mediaType === "video" || (isSlides && ad.audio)) && !noSpeaker ? (
         <button
           type="button"
           onClick={toggleSound}

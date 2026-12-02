@@ -236,9 +236,11 @@ export function SelfMoments() {
       if (!picked) return;
       // the pair: a second, DIFFERENT video ad from the same pool, when the first is a video and one exists
       let sequence: Showing["sequence"];
-      if (picked.ad.mediaType === "video") {
+      // 0334: a slideshow plays as a video does — 15 s — so it pairs like one
+      const moving = (a: { mediaType: string }) => a.mediaType === "video" || a.mediaType === "slides";
+      if (moving(picked.ad)) {
         const pool = eligible("download_completed_interstitial", onWallpapers ? { page: "download" } : {});
-        const second = pool ? pickNextNoRepeat(pool.pool.ads.filter((a) => a.mediaType === "video" && a.cr !== picked.ad.cr), picked.ad.cr) : null;
+        const second = pool ? pickNextNoRepeat(pool.pool.ads.filter((a) => moving(a) && a.cr !== picked.ad.cr), picked.ad.cr) : null;
         if (second) sequence = { next: second, index: 0, total: 2 };
       }
       const withSequence: Showing = sequence ? { ...picked, sequence } : picked;

@@ -257,7 +257,8 @@ function CreativeFormats({ formats, busy, send, reload }: { formats: FormatRow[]
                 {f.name} <span className="font-mono text-[11px] text-muted-foreground">{f.code}</span>
               </p>
               <div className="mt-2 flex flex-wrap gap-3 text-xs">
-                {(["image", "video"] as const).map((m) => (
+                {/* 0334: slides only where an ad is full screen (no fixed card or strip size) */}
+                {(f.width || f.height ? (["image", "video"] as const) : (["image", "video", "slides"] as const)).map((m) => (
                   <label key={m} className="inline-flex items-center gap-1.5">
                     <input
                       type="checkbox"
@@ -265,7 +266,7 @@ function CreativeFormats({ formats, busy, send, reload }: { formats: FormatRow[]
                       disabled={busy || (f.media_types.length === 1 && f.media_types.includes(m))}
                       onChange={(e) => void save(f.code, { media_types: e.target.checked ? [...f.media_types, m] : f.media_types.filter((x) => x !== m) }, `${f.name} media`)}
                     />
-                    {m === "image" ? "Images" : "Videos"}
+                    {m === "image" ? "Images" : m === "video" ? "Videos" : "Slides (2–5 images + audio)"}
                   </label>
                 ))}
               </div>

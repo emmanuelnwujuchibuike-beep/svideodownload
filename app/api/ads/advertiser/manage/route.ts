@@ -1,5 +1,5 @@
 import { advertiserRoute, str } from "@/lib/ads-platform/advertiser-route";
-import { AdApplicationError } from "@/lib/ads-platform/advertiser-server";
+import { AdApplicationError, slideshowInput } from "@/lib/ads-platform/advertiser-server";
 import { copyCampaign } from "@/lib/ads-platform/campaign-copy";
 import { adMessage } from "@/lib/ads-platform/messages";
 import { editDetails, extensionQuote, finalizeReplacement, removeFromList, replacementTicket, setPaused } from "@/lib/ads-platform/campaign-manage";
@@ -29,7 +29,7 @@ export function POST(request: Request) {
       case "resume":
         return setPaused(db, userId, { campaignId, pause: false, expectedVersion: version(body.version) });
       case "replace-ticket":
-        return replacementTicket(db, userId, { campaignId, mediaType: str(body.mediaType, 16), mimeType: str(body.mimeType, 64), sizeBytes: Number(body.sizeBytes) || 0 });
+        return replacementTicket(db, userId, { campaignId, mediaType: str(body.mediaType, 16), mimeType: str(body.mimeType, 64), sizeBytes: Number(body.sizeBytes) || 0, ...slideshowInput(body) });
       case "replace-finalize": {
         const r = await finalizeReplacement(db, userId, { creativeId: str(body.creativeId, 64), expectedVersion: version(body.version) });
         const facts = { ...r.facts, ...r.limits };

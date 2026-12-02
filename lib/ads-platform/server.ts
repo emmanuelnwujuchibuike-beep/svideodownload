@@ -7,7 +7,8 @@ import { cdnBucket } from "@/lib/net/cdn-bucket";
 import { hasWorker } from "@/lib/worker";
 
 import type { CampaignStatus } from "./catalog";
-import { checkDestinationUrl, effectiveMaxVideoSeconds, validateCreative, type CreativeLimits } from "./creative-validation";
+import { checkDestinationUrl, effectiveMaxVideoSeconds, validateCreative, type CreativeLimits, type CreativeVerdict } from "./creative-validation";
+import { SLIDES_MIN } from "./slides";
 import type { ServingSnapshot } from "./eligibility";
 import { uploadBytesOf } from "./media-spec";
 import { buildServingPayload, type ServingPayload } from "./serving-payload";
@@ -140,7 +141,7 @@ export async function validateCampaignCreatives(db: Db, campaignId: string): Pro
       continue;
     }
     const f = byCode.get(cr.format_code);
-    const verdict = f
+    let verdict: CreativeVerdict = f
       ? validateCreative(
           {
             formatCode: cr.format_code,
@@ -157,6 +158,12 @@ export async function validateCampaignCreatives(db: Db, campaignId: string): Pro
           formatLimits(f),
         )
       : ({ status: "invalid", errors: ["format_unknown"] } as const);
+    // 0334: a slideshow needs at least 2 PUBLISHED slides to go live (its own read: the columns exist only from 0334)
+    if (cr.media_type === "slides" && verdict.status === "valid") {
+      const { data: show } = await db.from("ad_creatives").select("slides").eq("id", cr.id).maybeSingle();
+      const published = Array.isArray(show?.slides) ? (show.slides as { url?: string }[]).filter((s) => typeof s.url === "string").length : 0;
+      if (published < SLIDES_MIN) verdict = { status: "invalid", errors: ["slides_too_few"] };
+    }
     // syntax, Part 8 safety and the admin blocklist, deep (reputation + redirects) - an empty link is never valid
     let url: DestinationCheck = cr.destination_url ? await checkDestination(db, cr.destination_url, { deep: true }) : { status: "blocked", code: "url_invalid", reason: "missing" };
     // a person already approved THIS exact link (0206): a review-level doubt does not hold it again

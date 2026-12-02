@@ -1,6 +1,7 @@
 "use client";
 
-import { CircleAlert, CircleCheck, CloudUpload, ImageUp, LoaderCircle, RefreshCw, X } from "lucide-react";
+import { CircleAlert, CircleCheck, CloudUpload, Film, GalleryHorizontal, ImageUp, LoaderCircle, RefreshCw, X } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { AiButton } from "@/features/ai/design/ai-button";
@@ -26,9 +27,14 @@ import { mediaTypeOf, posterFromVideo, putWithProgress, readLocalMedia } from ".
  * to preview it.
  */
 
+const SlidesStep = dynamic(() => import("./slides-step").then((m) => m.SlidesStep), { ssr: false });
+
 export interface UploadedCreative {
   id: string;
-  mediaType: "image" | "video";
+  mediaType: "image" | "video" | "slides";
+  /** 0334: a slideshow's slides as the preview shows them (local copies right after upload), and whether it has a track */
+  slides?: string[] | null;
+  audio?: boolean;
   mediaUrl: string;
   thumbnailUrl: string | null;
   width: number | null;
@@ -70,9 +76,15 @@ export function CreativeStep({
   format: CatalogFormat;
   current: UploadedCreative | null;
   ensureDraft: () => Promise<string | null>;
-  onUploaded: (c: UploadedCreative, local: { src: string; mediaType: "image" | "video" } | null) => void;
+  onUploaded: (c: UploadedCreative, local: { src: string; mediaType: "image" | "video"; slides?: string[] } | null) => void;
   recommended: string | null;
 }) {
+  /*
+    0334: a format that takes SLIDES (the reward formats) offers "Video" or "Slides" — a slideshow is uploaded by its own panel
+    (slides-step.tsx, loaded only when chosen). Owner, 2026-12-02: "this only works for reward video so users can use slides as video".
+  */
+  const takesSlides = format.media_types.includes("slides");
+  const [mode, setMode] = useState<"file" | "slides">(current?.mediaType === "slides" ? "slides" : "file");
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -211,12 +223,49 @@ export function CreativeStep({
   };
 
   const working = phase.kind === "checking" || phase.kind === "optimizing" || phase.kind === "uploading" || phase.kind === "verifying" || phase.kind === "processing";
-  const mediaWord = format.media_types.length === 2 ? "image or video" : format.media_types[0] === "video" ? "video" : "image";
+  // image and video only — slides have their own panel
+  const fileTypes = format.media_types.filter((m) => m === "image" || m === "video");
+  const mediaWord = fileTypes.length === 2 ? "image or video" : fileTypes[0] === "video" ? "video" : "image";
+
+  const modeSwitch = takesSlides ? (
+    <div className="mt-4 grid grid-cols-2 gap-1 rounded-full bg-slate-100 p-1 dark:bg-white/[0.06]" role="tablist" aria-label="Creative type">
+      {([
+        ["file", fileTypes.length === 2 ? "Image or video" : fileTypes[0] === "image" ? "Image" : "Video", Film],
+        ["slides", "Slides", GalleryHorizontal],
+      ] as const).map(([m, label, Icon]) => (
+        <button
+          key={m}
+          type="button"
+          role="tab"
+          aria-selected={mode === m}
+          disabled={working}
+          onClick={() => setMode(m)}
+          className={cn(
+            "inline-flex min-h-[2.5rem] items-center justify-center gap-1.5 rounded-full text-[14px] font-semibold transition",
+            mode === m ? "bg-white text-indigo-700 shadow-sm dark:bg-white/15 dark:text-white" : "text-muted-foreground",
+          )}
+        >
+          <Icon className="h-4 w-4" aria-hidden />
+          {label}
+        </button>
+      ))}
+    </div>
+  ) : null;
+
+  if (takesSlides && mode === "slides") {
+    return (
+      <div className="mt-4">
+        {modeSwitch}
+        <SlidesStep format={format} current={current} ensureDraft={ensureDraft} onUploaded={onUploaded} />
+      </div>
+    );
+  }
 
   return (
     <div className="mt-4">
-      <div className="flex flex-wrap gap-1.5">
-        <Chip tone="indigo">{format.media_types.length === 2 ? "Image or video" : format.media_types[0] === "video" ? "Video only" : "Image only"}</Chip>
+      {modeSwitch}
+      <div className={cn("flex flex-wrap gap-1.5", takesSlides && "mt-4")}>
+        <Chip tone="indigo">{fileTypes.length === 2 ? "Image or video" : fileTypes[0] === "video" ? "Video only" : "Image only"}</Chip>
         {recommended ? <Chip>{recommended} px</Chip> : null}
         <Chip>Up to {formatBytes(format.max_file_bytes)}</Chip>
         {format.media_types.includes("video") ? <Chip tone="amber">Video up to {effectiveMaxVideoSeconds(format.max_duration_seconds)} seconds</Chip> : null}
@@ -236,7 +285,7 @@ export function CreativeStep({
         }}
       />
 
-      {current && phase.kind === "idle" ? (
+      {current && current.mediaType !== "slides" && phase.kind === "idle" ? (
         <div className="mt-4 flex items-center gap-3 rounded-[1.4rem] bg-emerald-50/70 p-3.5 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-500/10 dark:ring-emerald-400/25">
           <span className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-card">
             {current.thumbnailUrl || current.mediaType === "image" || localSrc ? (

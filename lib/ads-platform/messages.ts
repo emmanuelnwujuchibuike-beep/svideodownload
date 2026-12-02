@@ -65,7 +65,21 @@ export function adMessage(code: string, f: MessageFacts = {}): string {
     case "processing_cancelled":
       return "That video was replaced before it finished optimizing.";
     case "media_type_not_allowed":
+      if (f.mediaType === "slides") return "Slides are only for reward video ads.";
       return f.mediaType === "image" ? "This format takes a video, not an image." : "This format takes an image, not a video.";
+    // 0334: a slideshow (lib/ads-platform/slides.ts)
+    case "slides_too_few":
+      return "Add at least 2 images for a slideshow.";
+    case "slides_too_many":
+      return "A slideshow takes up to 5 images.";
+    case "slides_missing":
+      return "One of your slides didn't arrive. Please upload the slideshow again.";
+    case "audio_not_allowed":
+      return "That audio type isn't supported. Use MP3, M4A, AAC or WAV.";
+    case "audio_too_large":
+      return "Your audio file is larger than 10 MB. Export a shorter or smaller track.";
+    case "audio_too_long":
+      return "Your audio is longer than 30 seconds. Trim it to 30 seconds or less.";
     case "mime_not_allowed":
     case "not_recognised":
       return "That file type isn't supported. Use JPG, PNG, WebP or AVIF for images, and MP4 or WebM for video.";

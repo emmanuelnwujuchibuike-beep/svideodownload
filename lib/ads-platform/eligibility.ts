@@ -27,6 +27,7 @@ import { ALL_SLOTS_PLACEMENT, type AdMediaType, type AdPageContext } from "./cat
 import type { TargetLocation } from "./targeting";
 import { checkDestinationUrl } from "./creative-validation";
 import { sizedAdImageUrl, slotImageEdge } from "./media-url";
+import { SLIDES_MAX, SLIDES_MIN } from "./slides";
 
 /* ─────────────────────────── the snapshot (from SQL) ─────────────────────────── */
 
@@ -70,6 +71,9 @@ export interface SnapshotCreative {
   status: string;
   validation_status: string;
   url_validation_status: string;
+  /** 0334: a slideshow's published slides, in order (public addresses), and its track — absent before 0334 */
+  slides?: string[] | null;
+  audio_url?: string | null;
 }
 
 export interface SnapshotCampaign {
@@ -120,6 +124,9 @@ export interface EligibleAd {
   pages: string[];
   /** 0325: where it may show. Absent = everywhere. Applied in the browser, on the shared payload (serving-state `poolFor`). */
   locs?: TargetLocation[];
+  /** 0334: a slideshow (mediaType "slides"): its 2-5 slides, sized for the slot, and its optional track */
+  slides?: string[];
+  audio?: string | null;
 }
 
 export interface FormatRules {
@@ -163,6 +170,8 @@ export function creativeServingProblem(cr: SnapshotCreative, format: SnapshotFor
   if (checkDestinationUrl(cr.destination_url).status !== "valid") return "destination_not_valid";
   if (!cr.media_url) return "no_media";
   if (!format.media_types.includes(cr.media_type)) return "media_type_not_allowed";
+  // 0334: a slideshow serves only with at least 2 published slides
+  if (cr.media_type === "slides" && (!Array.isArray(cr.slides) || cr.slides.filter((u) => typeof u === "string" && u).length < SLIDES_MIN)) return "slides_too_few";
   if (cr.media_type === "video") {
     const d = num(cr.duration_seconds);
     if (d === null || d <= 0) return "duration_unknown";
@@ -214,7 +223,7 @@ export function eligibleForPlacement(snapshot: ServingSnapshot, placementCode: s
       slot: c.slot_number,
       mediaType: cr.media_type as AdMediaType,
       // images (and a video's poster) resized for the slot — never the upload itself (media-url.ts)
-      media: cr.media_type === "image" ? sizedAdImageUrl(cr.media_url, edge)! : cr.media_url!,
+      media: cr.media_type === "image" || cr.media_type === "slides" ? sizedAdImageUrl(cr.media_url, edge)! : cr.media_url!,
       thumb: sizedAdImageUrl(cr.thumbnail_url, edge),
       url: cr.destination_url,
       headline: cr.headline,
@@ -227,6 +236,9 @@ export function eligibleForPlacement(snapshot: ServingSnapshot, placementCode: s
       end: c.end_at!,
       pages: c.target_pages,
       ...(Array.isArray(c.target_locations) && c.target_locations.length ? { locs: c.target_locations } : {}),
+      ...(cr.media_type === "slides" && Array.isArray(cr.slides)
+        ? { slides: cr.slides.filter((u): u is string => typeof u === "string" && !!u).slice(0, SLIDES_MAX).map((u) => sizedAdImageUrl(u, edge)!), audio: cr.audio_url ?? null }
+        : {}),
     });
   }
   out.sort((a, b) => (a.slot ?? 1e9) - (b.slot ?? 1e9) || time(a.start) - time(b.start));

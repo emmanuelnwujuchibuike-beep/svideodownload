@@ -20,6 +20,8 @@ const ScrollPerfMonitor = dynamic(() => import("@/features/perf/scroll-perf-moni
 const FloatingMessages = dynamic(() => import("@/features/app-shell/floating-messages").then((m) => m.FloatingMessages), { ssr: false });
 const CreatorNotifyNudgeHost = dynamic(() => import("@/features/social/creator-notify-nudge").then((m) => m.CreatorNotifyNudgeHost), { ssr: false });
 const ReactionFloatLayer = dynamic(() => import("@/features/ui/reaction-float").then((m) => m.ReactionFloatLayer), { ssr: false });
+// 0335: the admin's broadcast on screen — at once when online, the moment the member opens Frenz otherwise
+const BroadcastInPage = dynamic(() => import("@/features/notifications/broadcast-in-page").then((m) => m.BroadcastInPage), { ssr: false });
 const NotificationLiveToast = dynamic(() => import("@/features/notifications/live-toast").then((m) => m.NotificationLiveToast), { ssr: false });
 const AiJobAlertMount = dynamic(() => import("@/features/ai/ai-job-alert-mount").then((m) => m.AiJobAlertMount), { ssr: false });
 const PresenceTracker = dynamic(() => import("@/features/friends/use-presence").then((m) => m.PresenceTracker), { ssr: false });
@@ -47,6 +49,7 @@ export function AppShellDeferred() {
       <CreatorNotifyNudgeHost />
       <ReactionFloatLayer />
       <NotificationLiveToast />
+      <BroadcastInPage />
       <AiJobAlertMount />
       <PresenceTracker />
       <AutoAwayTracker />

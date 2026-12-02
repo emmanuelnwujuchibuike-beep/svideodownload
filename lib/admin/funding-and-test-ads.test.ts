@@ -87,7 +87,8 @@ describe("video ad sound", () => {
   it("plays with sound when allowed, falls back to muted, and the speaker never opens the ad", () => {
     const c = src("features/ads-platform/serve/self-ad-creative.tsx");
     // 2026-12-01: sound plays on its own only at Download complete; elsewhere an ad starts muted and its speaker turns on THAT ad's sound
-    expect(c).toContain("v.muted = autoSound ? !adSoundOn() : !tappedRef.current;");
+    // 2026-12-02: muted until the first frame, then the sound the zone or the tap wants
+    expect(c).toContain("const want = autoSound ? adSoundOn() : tappedRef.current;");
     expect(c).toContain("setSoundBlocked(true);");
     expect(c).toMatch(/const toggleSound = [\s\S]*?e\.preventDefault\(\);\s*e\.stopPropagation\(\);/);
     expect(c).toContain('aria-label={audible ? "Mute ad" : "Turn ad sound on"}');

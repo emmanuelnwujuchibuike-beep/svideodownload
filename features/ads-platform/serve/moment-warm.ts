@@ -38,7 +38,8 @@ export function mayWarm(conn: NetInfo | undefined = (globalThis.navigator as (Na
 
 /** The one URL worth fetching ahead for an ad: its image, or a video's poster — never a video. */
 export function warmUrlOf(ad: Pick<EligibleAd, "mediaType" | "media" | "thumb">): string | null {
-  if (ad.mediaType === "image") return ad.media || null;
+  // 0334: a slideshow warms its first slide (its cover)
+  if (ad.mediaType === "image" || ad.mediaType === "slides") return ad.media || null;
   return ad.thumb || null;
 }
 

@@ -1,9 +1,10 @@
 "use client";
 
 import { ArrowRight, Gift, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { cardMediaBox } from "@/lib/ads-platform/media-spec";
+import { slideSeconds } from "@/lib/ads-platform/slides";
 import type { CatalogFormat } from "@/lib/ads-platform/offer";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +25,8 @@ export type PreviewKind = "strip" | "card" | "fullscreen" | "reward";
 export function previewKind(f: Pick<CatalogFormat, "width" | "height" | "media_types">): PreviewKind {
   if (f.width && f.height) return "card";
   if (f.height) return "strip";
-  return f.media_types.length === 1 && f.media_types[0] === "video" ? "reward" : "fullscreen";
+  // 0334: a reward format may also take slides (a slideshow plays as a video does) — still the reward-video player
+  return f.media_types.includes("video") && f.media_types.every((m) => m === "video" || m === "slides") ? "reward" : "fullscreen";
 }
 
 /**
@@ -51,6 +53,8 @@ export function exampleCreative(kind: PreviewKind): PreviewCreative {
 export interface PreviewCreative {
   src: string;
   mediaType: "image" | "video";
+  /** 0334: a slideshow's slides in order — the preview turns them as the ad will (15 s shared, then repeat) */
+  slides?: string[];
   poster?: string | null;
   durationSeconds?: number | null;
 }
@@ -61,7 +65,25 @@ export interface PreviewCreative {
  * slot is a different shape — the same rule SelfAdCreative applies, so what the
  * advertiser approves before paying is what viewers see.
  */
-function Media({ c, className }: { c: PreviewCreative; className?: string }) {
+/** 0334: a slideshow in the preview — the slide showing now, turned on the show's own timing */
+function useSlide(c: PreviewCreative): string {
+  const list = c.slides && c.slides.length >= 2 ? c.slides : null;
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    setI(0);
+  }, [list]);
+  // one timeout per slide (the ad platform never polls with setInterval)
+  useEffect(() => {
+    if (!list) return;
+    const t = window.setTimeout(() => setI((x) => (x + 1) % list.length), slideSeconds(list.length) * 1000);
+    return () => window.clearTimeout(t);
+  }, [list, i]);
+  return list ? (list[i % list.length] ?? c.src) : c.src;
+}
+
+function Media({ c: given, className }: { c: PreviewCreative; className?: string }) {
+  const src = useSlide(given);
+  const c = given.slides ? { ...given, src } : given;
   const backdrop = c.mediaType === "video" ? c.poster : c.src;
   return (
     <span className={cn("absolute inset-0 overflow-hidden", c.mediaType === "video" ? "bg-black" : "bg-slate-100", className)}>

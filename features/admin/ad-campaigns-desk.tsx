@@ -19,6 +19,9 @@ interface Creative {
   id: string;
   mediaType: string;
   mediaUrl: string | null;
+  // 0334: a slideshow's slides and track
+  slides?: string[];
+  audioUrl?: string | null;
   thumbnailUrl: string | null;
   headline: string | null;
   description: string | null;
@@ -373,6 +376,20 @@ function CampaignCard({ c, busy, onModerate, onRefund, onBoost }: { c: Campaign;
               </div>
               <div className="min-w-0 flex-1 text-[11.5px]">
                 <p className="truncate font-semibold">{cr.headline ?? "No headline"}</p>
+                {/* 0334: a slideshow — every slide and the track, so the whole ad is reviewed */}
+                {cr.slides && cr.slides.length ? (
+                  <div className="my-1">
+                    <div className="flex gap-1">
+                      {cr.slides.map((s, i) => (
+                        <a key={s + i} href={s} target="_blank" rel="noopener noreferrer nofollow" className="block h-12 w-9 overflow-hidden rounded bg-muted" aria-label={`Open slide ${i + 1}`}>
+                          {/* eslint-disable-next-line @next/next/no-img-element -- remote creative preview, admin-only */}
+                          <img src={s} alt="" loading="lazy" className="h-full w-full object-cover" />
+                        </a>
+                      ))}
+                    </div>
+                    {cr.audioUrl ? <audio src={cr.audioUrl} controls preload="none" className="mt-1 h-8 w-full max-w-[16rem]" /> : null}
+                  </div>
+                ) : null}
                 {cr.description ? <p className="line-clamp-2 break-words text-muted-foreground">{cr.description}</p> : null}
                 {cr.destinationUrl ? (
                   <a href={cr.destinationUrl} target="_blank" rel="noopener noreferrer nofollow" className="block truncate text-primary underline">

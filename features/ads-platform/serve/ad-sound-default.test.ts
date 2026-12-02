@@ -30,15 +30,43 @@ describe("ad sound", () => {
     const ok = (src: string) =>
       /const autoSound = adMaySound\(placement\);/.test(src) &&
       // elsewhere: muted unless the visitor tapped THIS ad's speaker
-      /v\.muted = autoSound \? !adSoundOn\(\) : !tappedRef\.current;/.test(src) &&
+      /const want = autoSound \? adSoundOn\(\) : tappedRef\.current;/.test(src) &&
       // the speaker everywhere except the History grid (owner, 2026-12-01)
       /const noSpeaker = placement === "history_grid";/.test(src) &&
-      /ad\.mediaType === "video" && !noSpeaker \? \(/.test(src) &&
+      // a video's speaker, and a slideshow's when it has a track (0334)
+      /\(ad\.mediaType === "video" \|\| \(isSlides && ad\.audio\)\) && !noSpeaker \? \(/.test(src) &&
       // a tap elsewhere never turns on the session's sound
       /if \(autoSound\) setAdSound\(next\);\s*else setTapped\(next\);/.test(src);
     expect(ok(c)).toBe(true);
     expect(ok(c.replace("const autoSound = adMaySound(placement);", "const autoSound = true;"))).toBe(false);
-    expect(ok(c.replace('{ad.mediaType === "video" && !noSpeaker ? (', '{ad.mediaType === "video" && autoSound ? ('))).toBe(false);
+    expect(ok(c.replace('{(ad.mediaType === "video" || (isSlides && ad.audio)) && !noSpeaker ? (', '{(ad.mediaType === "video" || (isSlides && ad.audio)) && autoSound ? ('))).toBe(false);
+  });
+
+  /*
+    Owner, 2026-12-02: "make videos on the result card always play, but the sound shouldn't start playing before the video shows and
+    plays", and "users who mute the download reward ad will be asked to unmute to get the download reward or upgrade to Pro".
+  */
+  it("picture before sound, the result card always plays, and a muted reward ad asks for its sound back (teeth)", () => {
+    const c = readFileSync(join(process.cwd(), "features/ads-platform/serve/self-ad-creative.tsx"), "utf8");
+    const i = readFileSync(join(process.cwd(), "features/ads-platform/serve/self-interstitial.tsx"), "utf8");
+    const ok = (src: string, inter: string) =>
+      // every ad starts muted; sound only after its first frame is on screen
+      src.includes("// picture first: muted until its first frame shows\n      v.muted = true;") &&
+      src.includes(".then(soundAfterFirstFrame)") &&
+      src.includes("rv.requestVideoFrameCallback(on)") &&
+      // the result card plays while any part of it is on screen, and again on return
+      src.includes('const alwaysPlay = placement === "download_result_banner";') &&
+      src.includes("const visibleEnough = () => (alwaysPlay ? ratio > 0 : ratio >= 0.5);") &&
+      // muting the reward ad stops it and asks for the sound back
+      src.includes("const gate = !!soundGate && !next;") &&
+      src.includes("if (gate) video.current?.pause();") &&
+      src.includes("Turn the sound on to get your download") &&
+      inter.includes("soundGate={adMaySound(placement) && !swipeNext ? { pro: proButton } : undefined}");
+    expect(ok(c, i)).toBe(true);
+    expect(ok(c.replace("// picture first: muted until its first frame shows\n      v.muted = true;", "v.muted = false;"), i)).toBe(false);
+    expect(ok(c.replace("const visibleEnough = () => (alwaysPlay ? ratio > 0 : ratio >= 0.5);", "const visibleEnough = () => ratio >= 0.5;"), i)).toBe(false);
+    expect(ok(c.replace("if (gate) video.current?.pause();", ""), i)).toBe(false);
+    expect(ok(c, i.replace("soundGate={adMaySound(placement) && !swipeNext ? { pro: proButton } : undefined}", ""))).toBe(false);
   });
 
   it("owner 2026-12-01: sound at Download complete ONLY, and there it is un-muted before it plays even if an earlier ad was muted", async () => {
@@ -120,7 +148,8 @@ describe("ad sound", () => {
   it("an ad never starts under a cover, and the History player holds the occlusion gate", () => {
     const c = readFileSync(join(process.cwd(), "features/ads-platform/serve/self-ad-creative.tsx"), "utf8");
     // 2026-10-17: an ad that IS the surface (the Reels slide) ignores the suspension it sits inside; every other ad obeys it
-    expect(c).toContain('document.visibilityState === "visible" && (ownsSurface || !isSuspended()) && !dialogCovers(v)) {');
+    // 2026-12-02: the same conditions, written as "do not start unless" (and the reward ad waits while its sound is wanted back)
+    expect(c).toContain('if (!visibleEnough() || document.visibilityState !== "visible" || (!ownsSurface && isSuspended()) || dialogCovers(v) || gatedRef.current) {');
     expect(c).toContain("claimPlayback(v);"); // so suspendPlayback() can pause it
     expect(c).toMatch(/<video[\s\S]{0,400}\n\s+muted\n/); // the element starts muted: no first frame of sound
     const player = readFileSync(join(process.cwd(), "features/downloads/download-player.tsx"), "utf8");

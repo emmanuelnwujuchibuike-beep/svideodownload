@@ -658,6 +658,12 @@ export default async function AdminPage() {
             </Suspense>
           </AdminPanel>
 
+          <AdminPanel id="broadcast">
+            <Suspense fallback={<PanelSkeleton />}>
+              <BroadcastSection />
+            </Suspense>
+          </AdminPanel>
+
           {/* owner 2026-12-01: each limit its own tab — anonymous / signed-in / by country first, then the plan limits */}
           <AdminPanel id="download-limits">
             <AudienceLimitsLazy kind="downloads" />
@@ -1232,18 +1238,18 @@ async function VerificationSection() {
 }
 
 async function ContentSection() {
-  const [trendingSettings, momentumSettings, broadcasts] = await Promise.all([
-    getTrendingSettings(),
-    getMomentumSettings(),
-    listBroadcasts(),
-  ]);
+  const [trendingSettings, momentumSettings] = await Promise.all([getTrendingSettings(), getMomentumSettings()]);
   return (
     <>
       <TrendingEditor settings={trendingSettings} />
       <MomentumEditor settings={momentumSettings} />
-      <BroadcastComposer initialBroadcasts={broadcasts} />
     </>
   );
+}
+
+/** 0335: the broadcast composer, its own tab (owner, 2026-12-02) */
+async function BroadcastSection() {
+  return <BroadcastComposer initialBroadcasts={await listBroadcasts()} />;
 }
 
 async function ActivitySection() {

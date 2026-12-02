@@ -282,6 +282,13 @@ export const ADMIN_SETTING_ENTRIES: AdminSearchEntry[] = [
     keywords: ["trending", "momentum", "ranking", "hot score", "feed order", "recompute"],
   },
   {
+    id: "broadcast",
+    label: "Send a message to members",
+    section: "broadcast",
+    hint: "Broadcast message",
+    keywords: ["broadcast", "announcement", "message", "push", "notify", "send to all", "free", "pro", "business", "in page"],
+  },
+  {
     id: "flags",
     label: "Feature flags",
     section: "flags",

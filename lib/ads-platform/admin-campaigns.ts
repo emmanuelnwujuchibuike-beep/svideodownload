@@ -32,6 +32,9 @@ export interface AdminCreative {
   id: string;
   mediaType: string;
   mediaUrl: string | null;
+  /** 0334: a slideshow's published slides and its track — every slide is reviewed, not only the cover */
+  slides?: string[];
+  audioUrl?: string | null;
   thumbnailUrl: string | null;
   headline: string | null;
   description: string | null;
@@ -119,6 +122,15 @@ export async function listAdminCampaigns(db: Db, f: AdminCampaignFilters): Promi
     viewCounts(db),
   ]);
 
+  // 0334: the slideshows' slides and tracks — their own read, so a database before 0334 still lists every campaign
+  const showIds = ((creatives.data ?? []) as Record<string, unknown>[]).filter((c) => c.media_type === "slides").map((c) => c.id as string);
+  const shows = new Map<string, { slides: string[]; audioUrl: string | null }>();
+  if (showIds.length) {
+    const { data: rows } = await db.from("ad_creatives").select("id, slides, audio_url").in("id", showIds);
+    for (const r of (rows ?? []) as { id: string; slides: { url?: string }[] | null; audio_url: string | null }[]) {
+      shows.set(r.id, { slides: (r.slides ?? []).flatMap((s) => (typeof s.url === "string" ? [s.url] : [])), audioUrl: r.audio_url });
+    }
+  }
   const byCampaign = new Map<string, AdminCreative[]>();
   for (const c of (creatives.data ?? []) as Record<string, unknown>[]) {
     const list = byCampaign.get(c.campaign_id as string) ?? [];
@@ -137,6 +149,7 @@ export async function listAdminCampaigns(db: Db, f: AdminCampaignFilters): Promi
       durationSeconds: n(c.duration_seconds),
       width: n(c.width),
       height: n(c.height),
+      ...(shows.has(c.id as string) ? { slides: shows.get(c.id as string)!.slides, audioUrl: shows.get(c.id as string)!.audioUrl } : {}),
     });
     byCampaign.set(c.campaign_id as string, list);
   }

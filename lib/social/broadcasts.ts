@@ -18,7 +18,10 @@ import { isMissingColumn } from "@/lib/supabase/missing-column";
 const MAX_TARGETS = 5000;
 const CHUNK_SIZE = 500;
 
-export type BroadcastTargetPlan = "all" | "free" | "pro" | "business";
+/** 0335: "people" — members the admin picked by name (owner, 2026-12-02: "send to all or some or free or pro or business users alone") */
+export type BroadcastTargetPlan = "all" | "free" | "pro" | "business" | "people";
+/** the most members one "chosen people" send may name */
+export const MAX_CHOSEN = 200;
 
 export interface Broadcast {
   id: string;
@@ -71,6 +74,8 @@ export async function prepareBroadcast(
   body: string,
   targetPlan: BroadcastTargetPlan,
   sponsored = false,
+  /** 0335: with targetPlan "people" — exactly these members */
+  chosen: string[] = [],
 ): Promise<PreparedBroadcast> {
   const empty: PreparedBroadcast = { ok: false, sent: 0, targetIds: [], push: { title: "", body: "" } };
   const cleanTitle = title.trim().slice(0, 120);
@@ -85,7 +90,11 @@ export async function prepareBroadcast(
     // receiving admin broadcasts. Hiding controls who can see THEM, not what
     // they receive.
     let query = db.from("profiles").select("id").not("handle", "is", null).eq("is_suspended", false).limit(MAX_TARGETS);
-    if (targetPlan !== "all") query = query.eq("plan", targetPlan);
+    if (targetPlan === "people") {
+      const ids = [...new Set(chosen)].slice(0, MAX_CHOSEN);
+      if (!ids.length) return empty;
+      query = query.in("id", ids);
+    } else if (targetPlan !== "all") query = query.eq("plan", targetPlan);
     const { data: targets } = await query;
     const targetIds = ((targets ?? []) as { id: string }[]).map((t) => t.id);
     if (targetIds.length === 0) return empty;

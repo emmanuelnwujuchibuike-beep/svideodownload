@@ -1,5 +1,5 @@
 import { advertiserRoute, str } from "@/lib/ads-platform/advertiser-route";
-import { uploadTicket } from "@/lib/ads-platform/advertiser-server";
+import { slideshowInput, uploadTicket } from "@/lib/ads-platform/advertiser-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +17,8 @@ export function POST(request: Request) {
       mediaType: str(body.mediaType, 16),
       mimeType: str(body.mimeType, 64),
       sizeBytes: typeof body.sizeBytes === "number" ? body.sizeBytes : -1,
+      // 0334: a slideshow's other slides and its track
+      ...slideshowInput(body),
     }),
   );
 }

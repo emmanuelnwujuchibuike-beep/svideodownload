@@ -66,7 +66,8 @@ describe("full-screen ads (image and video)", () => {
     expect(code("features/ads-platform/serve/paid-reels-slide.tsx")).toContain("const fullVideo = !!pick && !videoFailed;");
     // an image's progress fills over its time; only a video can be paused
     expect(layout).toContain("transitionDuration: `${imageMs}ms`");
-    expect(layout).toMatch(/\{isVideo \? <button type="button" aria-label=\{paused \? "Play the ad"/);
+    // 0334: a slideshow has its own tap-and-swipe surface; a video keeps tap to pause
+    expect(layout).toMatch(/\{isVideo && !isSlides \? <button type="button" aria-label=\{paused \? "Play the ad"/);
   });
 
   it("the download-result card and the feed card are untouched", () => {

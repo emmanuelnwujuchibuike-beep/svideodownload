@@ -244,7 +244,8 @@ export function AdvertiseWizard() {
   const [locked, setLocked] = useState<{ total: number; currency: string; quoteId: string; expiresAt: string; trialCreditMinor?: number } | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [mine, setMine] = useState<MyApplication[] | null>(null);
-  const [localPreview, setLocalPreview] = useState<{ src: string; mediaType: "image" | "video" } | null>(null);
+  // 0334: a slideshow's preview is its local slides, in order
+  const [localPreview, setLocalPreview] = useState<{ src: string; mediaType: "image" | "video"; slides?: string[] } | null>(null);
   /** §59: the held price ran out before payment opened — say so, never re-quote silently. */
   const [sessionExpired, setSessionExpired] = useState(false);
   /** The server's price differed from the estimate on screen — shown, then the next tap pays it. */
@@ -600,9 +601,16 @@ export function AdvertiseWizard() {
   };
 
   const previewCreative = localPreview
-    ? { src: localPreview.src, mediaType: localPreview.mediaType, durationSeconds: form.creative?.durationSeconds }
+    ? { src: localPreview.src, mediaType: localPreview.mediaType, slides: localPreview.slides, durationSeconds: form.creative?.durationSeconds }
     : form.creative
-      ? { src: form.creative.mediaUrl, mediaType: form.creative.mediaType, poster: form.creative.thumbnailUrl, durationSeconds: form.creative.durationSeconds }
+      ? {
+          src: form.creative.mediaUrl,
+          // a slideshow previews as its slides (or its cover, when only the cover is known)
+          mediaType: form.creative.mediaType === "video" ? ("video" as const) : ("image" as const),
+          slides: form.creative.slides ?? undefined,
+          poster: form.creative.thumbnailUrl,
+          durationSeconds: form.creative.durationSeconds,
+        }
       : null;
 
   return (
@@ -854,7 +862,7 @@ export function AdvertiseWizard() {
               onUploaded={(c, local) => {
                 update({ creative: c });
                 setLocalPreview((old) => {
-                  if (old) URL.revokeObjectURL(old.src);
+                  if (old) for (const u of new Set([old.src, ...(old.slides ?? [])])) URL.revokeObjectURL(u);
                   return local;
                 });
               }}
@@ -996,7 +1004,7 @@ export function AdvertiseWizard() {
                           <Row key={l.placementCode} muted label={cat.placements.find((p) => p.code === l.placementCode)?.name ?? l.placementCode} value={formatMoney(l.list, est.currency)} />
                         ))
                       : null}
-                    <Row muted label="Creative" value={form.creative ? `${form.creative.mediaType === "video" ? "Video" : "Image"}${form.creative.width ? ` · ${form.creative.width} × ${form.creative.height}` : ""}${form.creative.durationSeconds ? ` · ${Math.round(form.creative.durationSeconds)} s` : ""}` : "—"} />
+                    <Row muted label="Creative" value={form.creative ? `${form.creative.mediaType === "video" ? "Video" : form.creative.mediaType === "slides" ? `Slideshow · ${form.creative.slides?.length ?? "2–5"} images` : "Image"}${form.creative.width ? ` · ${form.creative.width} × ${form.creative.height}` : ""}${form.creative.durationSeconds ? ` · ${Math.round(form.creative.durationSeconds)} s` : ""}` : "—"} />
                     <Row muted label="Destination" value={host ?? "—"} />
                     <Row muted label="Locations" value={form.targets.length ? form.targets.map(targetLabel).join(" · ") : "All locations"} />
                         {locked?.trialCreditMinor ? (

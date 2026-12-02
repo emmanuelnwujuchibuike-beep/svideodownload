@@ -91,6 +91,8 @@ export function NotificationLiveToast() {
       if (document.visibilityState !== "visible") return;
       // a new message has its own banner below (the message text, not "sent you a message")
       if (row.type === "message" || row.type === "message_reaction") return;
+      // the admin's message has its own on-screen card (broadcast-in-page.tsx) — never a second banner for it
+      if (row.type === "admin_broadcast") return;
       const rowId = row.id;
       if (rowId && seen.current.includes(rowId)) return;
       // the newest five only — enough to find the row that just arrived, never the history

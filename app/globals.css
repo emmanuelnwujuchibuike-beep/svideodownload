@@ -4126,7 +4126,7 @@ body:has(.frenz-canvas-page) {
   z-index: -2;
   pointer-events: none;
   height: 900px;
-  background: linear-gradient(180deg, #ffffff 0px, #ffffff 330px, #f7f4ff 520px, #eeeafd 640px, #f8f6ff 760px, rgb(255 255 255 / 0) 900px);
+  background: linear-gradient(180deg, #ffffff 0px, #ffffff 330px, #f2f6ff 500px, #eeeafd 630px, #f8f6ff 760px, rgb(255 255 255 / 0) 900px);
   opacity: 0;
   transition: opacity 1200ms ease;
 }
@@ -4134,7 +4134,8 @@ body:has(.frenz-canvas-page) {
   left: 0;
   right: 0;
   top: 0;
-  z-index: -1;
+  /* UNDER the hero (.fz-fx is z -1): at -1 too it painted over the robot's sky and hid its colour (2026-12-01) */
+  z-index: -2;
 }
 html[data-hero="robot"] .fz-cover-top::after,
 html[data-hero="robot"] .fz-cover-page::after {
@@ -4308,7 +4309,7 @@ html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-to
   background-clip: text;
 }
 html[data-hero-top="robot"]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) {
-  background-color: #ece8ff;
+  background-color: #ffffff;
 }
 html.dark[data-hero-top="robot"]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) {
   background-color: #1d1446;
@@ -4508,7 +4509,7 @@ html[data-hero="robot"] .fz-fx > canvas {
   transition: opacity var(--fz-turn) ease-in-out;
   /* 2026-12-01 (owner: "some part white, some part lilac gradient, but still more white"): lilac only across the top quarter
      (under the header), white from the middle down — it was lilac through 45% of the hero */
-  background: linear-gradient(180deg, #e9e5ff 0%, #f3f0ff 20%, #fbfaff 36%, #ffffff 50%, #ffffff 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #ffffff 9%, #dde8ff 17%, #ebebff 27%, #f7f6ff 39%, #ffffff 52%, #ffffff 100%);
 }
 .dark .fz-fx__robo {
   background: linear-gradient(180deg, #1d1446 0%, #1a1240 45%, #160f38 75%, #120c2e 100%);
@@ -4525,14 +4526,15 @@ html[data-hero="robot"] .fz-fx__robo {
   width: 392px;
   height: 332px;
   left: -136px;
-  top: -106px;
+  /* lower than the design so the safe area stays pure white (owner, 2026-12-01) — it was -106px */
+  top: 34px;
   background: radial-gradient(closest-side, rgb(210 196 255 / 0.5), rgb(210 196 255 / 0.25) 55%, rgb(210 196 255 / 0));
 }
 .fz-fx__robo > b:nth-child(2) {
   width: 392px;
   height: 342px;
   right: -146px;
-  top: -36px;
+  top: 44px;
   background: radial-gradient(closest-side, rgb(195 201 255 / 0.45), rgb(195 201 255 / 0.22) 55%, rgb(195 201 255 / 0));
 }
 .fz-fx__robo > b:nth-child(3) {

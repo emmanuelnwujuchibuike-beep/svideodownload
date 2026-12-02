@@ -67,12 +67,12 @@ describe("the wave and the robot take turns, and the next visit opens with the o
     const metas = [{ c: "#140a38", setAttribute(_: string, v: string) { this.c = v; } }, { c: "#140a38", setAttribute(_: string, v: string) { this.c = v; } }];
     const root = Object.assign(new Root(), { classList: { contains: () => false } });
     new Function("localStorage", "document", HERO_BOOT_JS)({ getItem: () => "robot" }, { documentElement: root, querySelectorAll: () => metas });
-    expect(metas.map((m) => m.c)).toEqual(["#ece8ff", "#ece8ff"]);
+    expect(metas.map((m) => m.c)).toEqual(["#ffffff", "#ffffff"]);
     const darkRoot = Object.assign(new Root(), { classList: { contains: (c: string) => c === "dark" } });
     new Function("localStorage", "document", HERO_BOOT_JS)({ getItem: () => "robot" }, { documentElement: darkRoot, querySelectorAll: () => metas });
     expect(metas[0]!.c).toBe("#1d1446");
     // the same colours the robot's ground starts with (hero-rotation.ts heroTopColour)
-    expect(css).toMatch(/\.fz-fx__robo \{[^}]*background: linear-gradient\(180deg, #e9e5ff 0%/);
+    expect(css).toMatch(/\.fz-fx__robo \{[^}]*background: linear-gradient\(180deg, #ffffff 0%, #ffffff 9%, #dde8ff/);
     expect(css).toMatch(/\.dark \.fz-fx__robo \{\s*background: linear-gradient\(180deg, #1d1446 0%/);
     // storage that throws (private mode) never breaks the page
     expect(() => new Function("localStorage", "document", HERO_BOOT_JS)({ getItem: () => { throw new Error("denied"); } }, { documentElement: new Root() })).not.toThrow();
@@ -212,7 +212,7 @@ describe("theme-color is each hero's own top colour", () => {
   it("the wave's night, the robot's lilac (dark: its deep violet)", async () => {
     const { heroTopColour } = await import("./hero-rotation");
     expect(heroTopColour("wave", false)).toBe("#140a38");
-    expect(heroTopColour("robot", false)).toBe("#ece8ff");
+    expect(heroTopColour("robot", false)).toBe("#ffffff");
     expect(heroTopColour("robot", true)).toBe("#1d1446");
     // teeth
     expect(heroTopColour("robot", false)).not.toBe(heroTopColour("wave", false));
@@ -222,7 +222,7 @@ describe("theme-color is each hero's own top colour", () => {
     const { paintThemeColour, HERO_BOOT_JS } = await import("./hero-rotation");
     const css = readFileSync("app/globals.css", "utf8");
     expect(css).toContain("html:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) {\n  background-color: #140a38;\n  -webkit-background-clip: text;\n  background-clip: text;\n}");
-    expect(css).toContain('html[data-hero-top="robot"]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) {\n  background-color: #ece8ff;');
+    expect(css).toContain('html[data-hero-top="robot"]:not([data-cover-scrolled]) body:has(.fz-fx) :is(.fz-cover-bar, [data-app-topbar]) {\n  background-color: #ffffff;');
     // the PWA's strip is never given the colour (the hero is under it there)
     expect(css).not.toMatch(/data-hero-top[^{]*\[data-app-topbar-strip\]/);
     // the attribute flips with theme-color — at the middle of the fade, never with data-hero (the start)

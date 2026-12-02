@@ -30,8 +30,8 @@ import { adSoundForZone, adSoundOn, setAdSound, useAdSound } from "./ad-sound";
  *
  * Each mount is a NEW view (a rotation to the next ad is a new view).
  */
-/* Sound is for the Download complete moments ONLY (owner, 2026-12-01) — lib/media/ad-sound-play.ts SOUND_ZONES; every other
-   placement is silent (it was History grid alone before). */
+/* Sound plays on its own only at Download complete (owner, 2026-12-01) — lib/media/ad-sound-play.ts SOUND_ZONES; elsewhere an ad
+   starts muted with its speaker, and the History grid has none. */
 
 export function SelfAdCreative({
   ad,
@@ -117,21 +117,32 @@ export function SelfAdCreative({
   */
   const soundOn = useAdSound();
   const [soundBlocked, setSoundBlocked] = useState(false);
-  // the History grid's tiles never play sound and show no speaker (owner, 2026-11-01)
-  const silent = !adMaySound(placement);
-  // a download-complete ad is un-muted before it plays, even if an earlier ad was muted (owner, 2026-12-01)
-  if (!silent) adSoundForZone(placement);
+  /*
+    🔴 SOUND (owner, 2026-12-01): a video ad plays WITH sound on its own only at Download complete (lib/media/ad-sound-play.ts
+    SOUND_ZONES) — un-muted before it plays, even if an earlier ad was muted. Everywhere else it starts MUTED and keeps its
+    speaker ("video ads on the landing / Download page don't play sound or even have a play sound button"): a tap turns on THIS
+    ad's sound — never the session's, so no other ad ever starts aloud. The History grid's tiles never play sound and show no
+    speaker (owner, 2026-11-01).
+  */
+  const autoSound = adMaySound(placement);
+  const noSpeaker = placement === "history_grid";
+  if (autoSound) adSoundForZone(placement);
+  const [tapped, setTapped] = useState(false);
+  const tappedRef = useRef(false);
+  tappedRef.current = tapped;
+  const audible = autoSound ? soundOn && !soundBlocked : tapped && !soundBlocked;
   useEffect(() => {
     const v = video.current;
-    if (v) v.muted = silent || !soundOn || soundBlocked;
-  }, [silent, soundOn, soundBlocked]);
+    if (v) v.muted = !audible;
+  }, [audible]);
   const toggleSound = (e: MouseEvent<HTMLButtonElement>) => {
     // the ad itself is a link — the speaker must never open it
     e.preventDefault();
     e.stopPropagation();
     const v = video.current;
-    const next = soundBlocked || !soundOn;
-    setAdSound(next);
+    const next = !audible;
+    if (autoSound) setAdSound(next);
+    else setTapped(next);
     setSoundBlocked(false);
     if (v) {
       v.muted = !next;
@@ -150,7 +161,7 @@ export function SelfAdCreative({
         // never starts under a dialog that covers it (owner 2026-10-16: no sound in the background)
         if (e && e.isIntersecting && e.intersectionRatio >= 0.5 && document.visibilityState === "visible" && (ownsSurface || !isSuspended()) && !dialogCovers(v)) {
           claimPlayback(v);
-          v.muted = silent || !adSoundOn();
+          v.muted = autoSound ? !adSoundOn() : !tappedRef.current;
           void v.play().catch(() => {
             if (v.muted) return; // autoplay refused outright: the first frame stays, nothing is broken
             // sound refused without a tap: play muted and offer "Tap for sound"
@@ -185,7 +196,7 @@ export function SelfAdCreative({
       v.removeAttribute("src");
       v.load();
     };
-  }, [view, ownsSurface, silent]);
+  }, [view, ownsSurface, autoSound]);
 
   const fail = (e?: { currentTarget: HTMLVideoElement | HTMLImageElement }) => {
     const el = e?.currentTarget;
@@ -260,12 +271,12 @@ export function SelfAdCreative({
           onError={fail}
         />
       )}
-      {ad.mediaType === "video" && !silent ? (
+      {ad.mediaType === "video" && !noSpeaker ? (
         <button
           type="button"
           onClick={toggleSound}
-          aria-label={soundOn && !soundBlocked ? "Mute ad" : "Turn ad sound on"}
-          aria-pressed={!(soundOn && !soundBlocked)}
+          aria-label={audible ? "Mute ad" : "Turn ad sound on"}
+          aria-pressed={!audible}
           className={cn(
             "absolute inline-flex items-center text-white transition",
             soundAt === "rail"
@@ -275,8 +286,9 @@ export function SelfAdCreative({
               : "z-20 bottom-2 right-2 min-h-[2.25rem] gap-1 rounded-full bg-black/55 px-2.5 text-[11px] font-semibold hover:bg-black/70",
           )}
         >
-          {soundOn && !soundBlocked ? <Volume2 className="h-4 w-4" aria-hidden /> : <VolumeX className="h-4 w-4" aria-hidden />}
-          {soundBlocked ? (soundAt === "rail" ? <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 animate-pulse rounded-full bg-rose-500 ring-2 ring-black/40 motion-reduce:animate-none" /> : "Tap for sound") : null}
+          {audible ? <Volume2 className="h-4 w-4" aria-hidden /> : <VolumeX className="h-4 w-4" aria-hidden />}
+          {/* muted: say it can be turned on — always where sound is opt-in, and where the browser refused the automatic sound */}
+          {!audible && (soundBlocked || !autoSound) ? (soundAt === "rail" ? <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 animate-pulse rounded-full bg-rose-500 ring-2 ring-black/40 motion-reduce:animate-none" /> : "Tap for sound") : null}
         </button>
       ) : null}
     </div>

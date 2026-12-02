@@ -1,7 +1,6 @@
 "use client";
 
 import { adSoundForZone, setAdSound } from "@/features/ads-platform/serve/ad-sound";
-import { adMaySound } from "@/lib/media/ad-sound-play";
 import { obeySilentSwitchWhileAudible, playAd } from "@/lib/media/ad-sound-play";
 import { track } from "@/lib/analytics/client";
 import { allowWindowOpen } from "@/lib/monetization/popunder-guard";
@@ -870,8 +869,8 @@ export function showInterstitial({
     // a story ad carries no "Skip in N" — it has no timer (2026-11-30)
     if (maySkip && !story) chrome.appendChild(skipBtn);
     root.appendChild(chrome);
-    // no speaker where sound is not allowed (owner, 2026-12-01: sound at Download complete only)
-    if (adMaySound(zone)) root.appendChild(mute);
+    // the speaker everywhere: sound starts on its own only at Download complete; elsewhere the visitor may turn it on (owner, 2026-12-01)
+    root.appendChild(mute);
 
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const prevOverflow = document.documentElement.style.overflow;

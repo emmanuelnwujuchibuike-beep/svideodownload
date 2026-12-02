@@ -25,14 +25,20 @@ describe("ad sound", () => {
     expect((await import("./ad-sound")).adSoundOn()).toBe(true); // a new page: sound again
   });
 
-  it("only the Download complete moments play sound; every other placement is silent and shows no speaker (teeth: without the rule they would)", () => {
+  it("only the Download complete moments play sound on their own; elsewhere an ad starts muted with its speaker (teeth: without the rule they would)", () => {
     const c = readFileSync(join(process.cwd(), "features/ads-platform/serve/self-ad-creative.tsx"), "utf8");
     const ok = (src: string) =>
-      /const silent = !adMaySound\(placement\);/.test(src) &&
-      /v\.muted = silent \|\| !adSoundOn\(\);/.test(src) &&
-      /ad\.mediaType === "video" && !silent \? \(/.test(src);
+      /const autoSound = adMaySound\(placement\);/.test(src) &&
+      // elsewhere: muted unless the visitor tapped THIS ad's speaker
+      /v\.muted = autoSound \? !adSoundOn\(\) : !tappedRef\.current;/.test(src) &&
+      // the speaker everywhere except the History grid (owner, 2026-12-01)
+      /const noSpeaker = placement === "history_grid";/.test(src) &&
+      /ad\.mediaType === "video" && !noSpeaker \? \(/.test(src) &&
+      // a tap elsewhere never turns on the session's sound
+      /if \(autoSound\) setAdSound\(next\);\s*else setTapped\(next\);/.test(src);
     expect(ok(c)).toBe(true);
-    expect(ok(c.replace("const silent = !adMaySound(placement);", "const silent = false;"))).toBe(false);
+    expect(ok(c.replace("const autoSound = adMaySound(placement);", "const autoSound = true;"))).toBe(false);
+    expect(ok(c.replace('{ad.mediaType === "video" && !noSpeaker ? (', '{ad.mediaType === "video" && autoSound ? ('))).toBe(false);
   });
 
   it("owner 2026-12-01: sound at Download complete ONLY, and there it is un-muted before it plays even if an earlier ad was muted", async () => {
@@ -52,7 +58,7 @@ describe("ad sound", () => {
     const vast = read("features/monetization/vast-interstitial/overlay.ts");
     expect(vast).toContain("video.muted = !adSoundForZone(zone);");
     expect(vast).toContain("void playAd(video, adSoundForZone(zone))");
-    expect(vast).toContain("if (adMaySound(zone)) root.appendChild(mute);");
+    expect(vast).toContain("root.appendChild(mute);");
   });
 
   it("a refused sound falls back to muted playback; the silent switch is obeyed only while an ad is audible", async () => {

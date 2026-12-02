@@ -31,7 +31,7 @@ export const otherHero = (k: HeroKind): HeroKind => (k === "wave" ? "robot" : "w
  * in <head>, and the theme class is already set by the theme's boot script (owner, 2026-11-29: "both hero's safe area
  * are different colours, even the robot hero also" — the strip was the wave's until the app's code ran). Never throws.
  */
-export const HERO_BOOT_JS = `try{if(localStorage.getItem("${HERO_KEY}")==="robot"){var d=document.documentElement;d.setAttribute("data-hero","robot");d.setAttribute("data-hero-top","robot");var c=d.classList.contains("dark")?"#1d1446":"#ece8ff";var m=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<m.length;i++)m[i].setAttribute("content",c)}}catch(e){}`;
+export const HERO_BOOT_JS = `try{if(localStorage.getItem("${HERO_KEY}")==="robot"){var d=document.documentElement;d.setAttribute("data-hero","robot");d.setAttribute("data-hero-top","robot");var c=d.classList.contains("dark")?"#1d1446":"#ffffff";var m=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<m.length;i++)m[i].setAttribute("content",c)}}catch(e){}`;
 
 /** The hero this entry opened with (what the boot script decided). */
 export function heroOnScreen(root: { getAttribute(n: string): string | null }): HeroKind {
@@ -47,7 +47,8 @@ export function showHero(root: { setAttribute(n: string, v: string): void; remov
 
 /** The top colour of each hero — the browser's status-bar strip (theme-color) takes it, so the hero reaches the safe area. */
 export function heroTopColour(k: HeroKind, dark: boolean): string {
-  return k === "wave" ? "#140a38" : dark ? "#1d1446" : "#ece8ff";
+  // the robot's safe area is plain white (owner, 2026-12-01) — the light blue starts just under it
+  return k === "wave" ? "#140a38" : dark ? "#1d1446" : "#ffffff";
 }
 
 /** Repaint the page's theme-color for the hero on screen (the landing and /downloads declare the wave's). */

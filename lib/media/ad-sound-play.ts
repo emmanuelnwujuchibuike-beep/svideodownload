@@ -101,6 +101,32 @@ export function obeySilentSwitchWhileAudible(v: HTMLMediaElement): () => void {
 }
 
 /** Starts an ad: with sound when wanted, muted when the browser refuses it. Resolves to what actually happened. */
+/**
+ * 🔴 SOUND ON THE FIRST TAP (owner, 2026-12-02: "the download and landing page video ads still start muted"). A browser refuses
+ * an ad's sound until the visitor has touched the page — on a fresh landing that is always, and no page can override it. So an ad
+ * that wanted sound and was held muted turns it on at the visitor's FIRST tap or key anywhere on the page (the paste box, a
+ * button…), inside that gesture, where the browser allows it — no hunting for the speaker. `onSound` lets a player update its
+ * speaker. Returns the cleanup; it also lets go once used, or when the ad's media is emptied (the ad left).
+ */
+export function soundOnFirstTap(v: HTMLMediaElement, onSound?: () => void): () => void {
+  if (typeof document === "undefined") return () => {};
+  const events = ["click", "touchend", "keydown"] as const;
+  const off = () => {
+    for (const e of events) document.removeEventListener(e, on, true);
+    v.removeEventListener("emptied", off);
+  };
+  function on() {
+    off();
+    if (!v.muted || !v.isConnected) return;
+    v.muted = false;
+    if (v.paused) void v.play().catch(() => {});
+    onSound?.();
+  }
+  for (const e of events) document.addEventListener(e, on, { capture: true, passive: true });
+  v.addEventListener("emptied", off, { once: true });
+  return off;
+}
+
 export async function playAd(v: HTMLVideoElement, withSound: boolean): Promise<"sound" | "muted" | "blocked"> {
   v.muted = !withSound;
   try {

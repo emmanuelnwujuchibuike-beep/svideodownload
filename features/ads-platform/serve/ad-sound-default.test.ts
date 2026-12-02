@@ -108,14 +108,44 @@ describe("ad sound", () => {
     expect(adSoundOn()).toBe(false); // a silent placement does not touch the session choice
     expect(adSoundForZone("download_completed_interstitial")).toBe(true);
     expect(adSoundOn()).toBe(true); // ...but Download complete un-mutes it
-    // the other players are silent too: no sound call left in the result ad, the reward video or the VAST overlay outside the rule
+    // 2026-12-02: the network result-card and reward videos start WITH sound too, and a held-back sound comes on at the first tap
     const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
-    expect(read("features/monetization/result-ad.tsx")).toContain("void playAd(v, false);");
-    expect(read("features/monetization/rewarded-ad.tsx")).toContain("void playAd(v, false);");
+    for (const f of ["features/monetization/result-ad.tsx", "features/monetization/rewarded-ad.tsx"]) {
+      const s = read(f);
+      expect(s, f).toMatch(/void playAd\(v, true\)\.then\(\(r\) => \{\s*if \(r === "muted"\) soundOnFirstTap\(v\);/);
+      expect(s, f).not.toContain("void playAd(v, false);");
+    }
     const vast = read("features/monetization/vast-interstitial/overlay.ts");
     expect(vast).toContain("video.muted = !adSoundForZone(zone);");
     expect(vast).toContain("void playAd(video, adSoundForZone(zone))");
     expect(vast).toContain("root.appendChild(mute);");
+  });
+
+  it("a sound the browser held back comes on at the visitor's first tap anywhere — once (owner, 2026-12-02)", async () => {
+    const { soundOnFirstTap } = await import("@/lib/media/ad-sound-play");
+    const docListeners = new Map<string, () => void>();
+    vi.stubGlobal("document", {
+      addEventListener: (t: string, f: () => void) => docListeners.set(t, f),
+      removeEventListener: (t: string) => docListeners.delete(t),
+    });
+    const play = vi.fn(async () => {});
+    const v = { muted: true, paused: true, isConnected: true, play, addEventListener: () => {}, removeEventListener: () => {} };
+    const heard = vi.fn();
+    soundOnFirstTap(v as unknown as HTMLVideoElement, heard);
+    expect([...docListeners.keys()].sort()).toEqual(["click", "keydown", "touchend"]);
+    docListeners.get("touchend")!();
+    expect(v.muted).toBe(false);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(docListeners.size).toBe(0); // once, then gone
+    // teeth: an ad the visitor muted is not touched (it was never handed over), and a gone ad is left alone
+    const gone = { ...v, muted: true, isConnected: false, play: vi.fn(async () => {}) };
+    soundOnFirstTap(gone as unknown as HTMLVideoElement);
+    docListeners.get("click")!();
+    expect(gone.muted).toBe(true);
+    vi.unstubAllGlobals();
+    const c = readFileSync(join(process.cwd(), "features/ads-platform/serve/self-ad-creative.tsx"), "utf8");
+    expect(c).toContain("return soundOnFirstTap(el, () => setSoundBlocked(false));");
   });
 
   it("a refused sound falls back to muted playback; the silent switch is obeyed only while an ad is audible", async () => {

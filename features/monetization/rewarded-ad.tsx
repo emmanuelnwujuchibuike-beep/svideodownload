@@ -1,6 +1,6 @@
 "use client";
 
-import { obeySilentSwitchWhileAudible, playAd } from "@/lib/media/ad-sound-play";
+import { obeySilentSwitchWhileAudible, playAd, soundOnFirstTap } from "@/lib/media/ad-sound-play";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, Download, Lock, Pause, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -242,8 +242,11 @@ export function RewardedAdGate({
                       v.dataset.adStarted = "1";
                       const release = obeySilentSwitchWhileAudible(v);
                       v.addEventListener("emptied", release, { once: true });
-                      // silent: sound is for the Download complete moments only (owner, 2026-12-01)
-                      void playAd(v, false);
+                      // 🔴 with sound (owner, 2026-12-02: the download reward ads play loud); held back by the browser, the
+                      // visitor's first tap turns it on
+                      void playAd(v, true).then((r) => {
+                        if (r === "muted") soundOnFirstTap(v);
+                      });
                     }
                     onLoadedMeta();
                   }}

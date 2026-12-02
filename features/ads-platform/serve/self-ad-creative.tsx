@@ -1,6 +1,6 @@
 "use client";
 
-import { adMaySound, adSoundForced, obeySilentSwitchWhileAudible } from "@/lib/media/ad-sound-play";
+import { adMaySound, adSoundForced, obeySilentSwitchWhileAudible, soundOnFirstTap } from "@/lib/media/ad-sound-play";
 import { Volume2, VolumeX } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 
@@ -161,6 +161,14 @@ export function SelfAdCreative({
     const v = video.current ?? track.current;
     if (v) v.muted = !audible;
   }, [audible]);
+  // the browser held back a sound this ad should have: the visitor's first tap anywhere turns it on (owner, 2026-12-02)
+  useEffect(() => {
+    if (!soundBlocked || gated) return;
+    const wants = forced || (autoSound ? adSoundOn() : tappedRef.current);
+    const el = video.current ?? track.current;
+    if (!wants || !el) return;
+    return soundOnFirstTap(el, () => setSoundBlocked(false));
+  }, [soundBlocked, gated, forced, autoSound]);
   const toggleSound = (e: MouseEvent<HTMLButtonElement>) => {
     // the ad itself is a link — the speaker must never open it
     e.preventDefault();

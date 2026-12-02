@@ -1,6 +1,6 @@
 "use client";
 
-import { obeySilentSwitchWhileAudible, playAd } from "@/lib/media/ad-sound-play";
+import { obeySilentSwitchWhileAudible, playAd, soundOnFirstTap } from "@/lib/media/ad-sound-play";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 
@@ -55,8 +55,11 @@ function startAdVideo(v: HTMLVideoElement | null) {
   v.dataset.adStarted = "1";
   const release = obeySilentSwitchWhileAudible(v);
   v.addEventListener("emptied", release, { once: true });
-  // silent: the result page is not the Download complete moment (owner, 2026-12-01)
-  void playAd(v, false);
+  // 🔴 with sound first (owner, 2026-12-02: the landing / Download page ads "should always play sound first"; its controls mute it);
+  // where the browser holds the sound back, the visitor's first tap turns it on
+  void playAd(v, true).then((r) => {
+    if (r === "muted") soundOnFirstTap(v);
+  });
 }
 
 export function ResultAd({ className }: { className?: string }) {

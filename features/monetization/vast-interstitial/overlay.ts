@@ -1,7 +1,7 @@
 "use client";
 
 import { adSoundForZone, setAdSound } from "@/features/ads-platform/serve/ad-sound";
-import { obeySilentSwitchWhileAudible, playAd } from "@/lib/media/ad-sound-play";
+import { obeySilentSwitchWhileAudible, playAd, soundOnFirstTap } from "@/lib/media/ad-sound-play";
 import { track } from "@/lib/analytics/client";
 import { allowWindowOpen } from "@/lib/monetization/popunder-guard";
 import type { VastCreative } from "@/lib/monetization/vast";
@@ -916,6 +916,8 @@ export function showInterstitial({
     */
     void playAd(video, adSoundForZone(zone)).then((r) => {
       if (r === "blocked") track("vast_error", { reason: "autoplay-blocked" });
+      // the sound was held back: the visitor's first tap turns it on (owner, 2026-12-02)
+      if (r === "muted" && adSoundForZone(zone)) soundOnFirstTap(video);
     });
   });
 }

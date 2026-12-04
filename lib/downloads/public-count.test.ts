@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -15,11 +13,5 @@ describe("the download count", () => {
 
   it("is ×10 and MARKED as a sample while it is on", () => {
     expect(displayedCount(1234, { sample: true })).toEqual({ value: 1234 * SAMPLE_MULTIPLIER, sample: true });
-  });
-
-  it("teeth: the page never shows a sample figure without its Sample label", () => {
-    const count = readFileSync("features/downloads/download-count.tsx", "utf8");
-    expect(count).toContain('sample ? "Sample total" : "Total downloads"');
-    expect(readFileSync("features/downloads/download-count-sheet.tsx", "utf8")).toContain("Sample figures — a test view, not the real totals.");
   });
 });

@@ -67,10 +67,11 @@ export async function getPublicDownloadCount(): Promise<PublicDownloadCount | nu
   try {
     const [settings, { count, error }] = await Promise.all([
       getCounterSettings().catch(() => ({ sample: false })),
-      createAdminClient().from("downloads").select("id", { count: "exact", head: true }),
+      // owner 2026-12-04: the paste box shows the last 24 hours (all time is in the sheet)
+      createAdminClient().from("downloads").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 86_400_000).toISOString()),
     ]);
     if (error || typeof count !== "number") return null;
-    const value = count > 0 ? displayedCount(count, settings) : null;
+    const value = count >= 0 ? displayedCount(count, settings) : null;
     cache = { at: Date.now(), value };
     return value;
   } catch {
@@ -94,18 +95,21 @@ export async function getDownloadStats(): Promise<DownloadStats | null> {
     return parsed ? withSample(parsed, settings.sample) : null;
   }
   // before 0339: what plain reads can answer
-  const since = new Date(Date.now() - 86_400_000).toISOString();
-  const [total, day, plats] = await Promise.all([
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  // owner 2026-12-04: the sheet reads the last 7 and 30 days too (downloads_created_at_idx makes these range counts cheap)
+  const [total, day, week, month, plats] = await Promise.all([
     db.from("downloads").select("id", { count: "exact", head: true }),
-    db.from("downloads").select("id", { count: "exact", head: true }).gte("created_at", since),
+    db.from("downloads").select("id", { count: "exact", head: true }).gte("created_at", ago(1)),
+    db.from("downloads").select("id", { count: "exact", head: true }).gte("created_at", ago(7)),
+    db.from("downloads").select("id", { count: "exact", head: true }).gte("created_at", ago(30)),
     db.from("platform_stats").select("platform, total_downloads").order("total_downloads", { ascending: false }).limit(12),
   ]);
   if (total.error || typeof total.count !== "number") return null;
   const parsed = parseDownloadStats({
     total: total.count,
     last24h: day.count ?? 0,
-    last7d: null,
-    last30d: null,
+    last7d: week.error ? null : (week.count ?? null),
+    last30d: month.error ? null : (month.count ?? null),
     platforms: ((plats.data ?? []) as { platform: string; total_downloads: number }[]).map((p) => ({ platform: p.platform, total: p.total_downloads, last24h: null })),
     hours: [],
   });

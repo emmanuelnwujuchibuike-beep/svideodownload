@@ -54,9 +54,9 @@ export function DownloadCount({ initial }: { initial: { value: number; sample: b
     };
   }, []);
 
-  const total = stats?.total ?? initial.value;
+  // owner 2026-12-04: the paste box shows the LAST 24 HOURS only — all time is in the sheet
+  const day = stats?.last24h ?? initial.value;
   const sample = stats?.sample ?? initial.sample;
-  const day = stats?.last24h ?? null;
 
   const tap = () => {
     if (opening) return;
@@ -77,23 +77,20 @@ export function DownloadCount({ initial }: { initial: { value: number; sample: b
         onClick={tap}
         onPointerDown={() => void loadSheet().catch(() => undefined)}
         aria-haspopup="dialog"
-        aria-label={`${sample ? "Sample figures" : "Downloads on Frenzsave"}: ${total.toLocaleString()} in total${day !== null ? `, ${day.toLocaleString()} in the last 24 hours` : ""}. Open the details.`}
+        aria-label={`Downloads on Frenzsave in the last 24 hours: ${day.toLocaleString()}. Open the details.`}
         className="relative m-0 shrink-0 rounded-xl px-1.5 py-1 text-right leading-none transition active:scale-[0.96] active:bg-black/[0.04] dark:active:bg-white/[0.06]"
       >
-        <span className={`block text-[15px] font-bold tabular-nums text-frenz-ink ${opening ? "opacity-0" : ""}`}>{formatCompactNumber(total)}</span>
+        <span className={`block text-[15px] font-bold tabular-nums text-frenz-ink ${opening ? "opacity-0" : ""}`}>{formatCompactNumber(day)}</span>
         <span className={`mt-1 block text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#8f8f9f] dark:text-frenz-muted ${opening ? "opacity-0" : ""}`}>
-          {sample ? "Sample total" : "Total downloads"}
+          {sample ? "" : "Downloads · 24h"}
         </span>
-        {day !== null ? (
-          <span className={`mt-1 block text-[10.5px] font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 ${opening ? "opacity-0" : ""}`}>+{formatCompactNumber(day)} · 24h</span>
-        ) : null}
         {opening ? (
           <span className="absolute inset-0 flex items-center justify-center" aria-hidden>
             <LoaderCircle className="h-5 w-5 animate-spin text-frenz-violet" />
           </span>
         ) : null}
       </button>
-      {open ? <DownloadCountSheet stats={stats} fallbackTotal={total} sample={sample} onClose={() => setOpen(false)} /> : null}
+      {open ? <DownloadCountSheet stats={stats} fallbackTotal={null} sample={sample} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }

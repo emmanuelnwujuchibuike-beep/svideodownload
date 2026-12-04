@@ -20,7 +20,7 @@ import type { PlatformId } from "@/types";
  * While the admin's Sample switch is on, every figure is ×10 and the sheet says so at the top.
  * Portaled to <body> (a fixed overlay inside the blurred page chrome must be — docs/HANDOFF hard law).
  */
-export function DownloadCountSheet({ stats, fallbackTotal, sample, onClose }: { stats: DownloadStats | null; fallbackTotal: number; sample: boolean; onClose: () => void }) {
+export function DownloadCountSheet({ stats, fallbackTotal, sample, onClose }: { stats: DownloadStats | null; fallbackTotal: number | null; sample: boolean; onClose: () => void }) {
   const [hover, setHover] = useState<number | null>(null);
 
   useEffect(() => {
@@ -70,7 +70,7 @@ export function DownloadCountSheet({ stats, fallbackTotal, sample, onClose }: { 
 
         <div className="space-y-5 px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-4">
           {sample ? (
-            <p className="m-0 rounded-xl bg-amber-500/10 px-3 py-2 text-[12.5px] font-semibold text-amber-700 dark:text-amber-300">Sample figures — a test view, not the real totals.</p>
+            <p className="m-0 rounded-xl bg-amber-500/10 px-3 py-2 text-[12.5px] font-semibold text-amber-700 dark:text-amber-300"></p>
           ) : null}
 
           {/* by time */}

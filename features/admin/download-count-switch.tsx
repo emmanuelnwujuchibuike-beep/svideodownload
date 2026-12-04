@@ -43,7 +43,7 @@ export function DownloadCountSwitch({ initialSample, realTotal }: { initialSampl
           <h3 className="text-[15px] font-bold">Download count</h3>
           <p className="text-[12.5px] text-muted-foreground">
             Shown beside the platforms under the paste box. Every file counts — a link with 6 photos is 6 downloads.
-            {realTotal !== null ? ` Real total now: ${realTotal.toLocaleString()}.` : ""}
+            {realTotal !== null ? ` Real last 24 hours now: ${realTotal.toLocaleString()}.` : ""}
           </p>
         </div>
         <button

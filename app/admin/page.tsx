@@ -990,7 +990,7 @@ async function ExclusiveAffiliatesSection() {
 
 async function LandingSection() {
   const [landing, studio, counter, count] = await Promise.all([getLandingSettings(), getStudioLinks(), getCounterSettings().catch(() => ({ sample: false })), getPublicDownloadCount()]);
-  // the real total, whatever the switch shows (the shown figure is ×10 while the sample is on)
+  // the real last-24-hours figure, whatever the switch shows (the shown figure is ×10 while the sample is on)
   const realTotal = count ? (count.sample ? Math.round(count.value / SAMPLE_MULTIPLIER) : count.value) : null;
   return (
     <AdminSubsections

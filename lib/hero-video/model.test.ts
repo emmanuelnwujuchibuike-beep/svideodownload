@@ -99,44 +99,43 @@ describe("hero videos — what is NOT a video file", () => {
 });
 
 describe("hero videos — the player's promises, read from its source", () => {
-  const src = readFileSync(path.join(ROOT, "features/hero-video/hero-video-show.tsx"), "utf8");
-  const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+  const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const frame = strip(readFileSync(path.join(ROOT, "features/hero-video/hero-video-show.tsx"), "utf8"));
+  const engine = strip(readFileSync(path.join(ROOT, "features/hero-video/hero-video-engine.ts"), "utf8"));
 
-  it("never asks the HTML to download a video, and never preloads it", () => {
-    expect(code).toMatch(/preload="none"/);
-    expect(code).not.toMatch(/preload="auto"/);
-    expect(code).not.toMatch(/\bautoPlay\b/);
+  it("Video 1 is in the page's own HTML — muted, inline, autoplaying — so it loads first (owner, 2026-12-04)", () => {
+    expect(frame).toMatch(/<video[^>]* muted autoplay playsinline[^>]*preload="auto"/);
+    // the cover is drawn first, in the same HTML: never the purple ground
+    expect(frame).toMatch(/<img class="fz-hv__v is-poster"/);
+    expect(frame).not.toContain("dynamic(");
   });
 
-  it("turns on the real ended event, not a timer", () => {
-    expect(code).toMatch(/"ended"/);
-    // the only repeating timer is the dropped-frame check — never a timer that changes the video
-    expect(code.match(/setInterval\(\s*[A-Za-z]+/g)).toEqual(["setInterval(checkQuality"]);
+  it("Reduce Motion, Data Saver, 2G, low memory and a tired device take the file off before it loads", () => {
+    for (const k of ["prefers-reduced-motion: reduce", "saveData", '"2g"', "deviceMemory", "frenz:hero-video-tired", 'removeAttribute("src")']) expect(frame).toContain(k);
   });
 
-  it("starts muted and plays inline", () => {
-    expect(code).toMatch(/\bmuted\b/);
-    expect(code).toMatch(/playsInline/);
-    expect(code).toMatch(/defaultMuted = true/);
-    expect(code).toMatch(/heroVideoStore\.set\(\{ sound: false/); // sound off on every load
+  it("turns on the real ended event; the only repeating timer is the dropped-frame check", () => {
+    expect(engine).toMatch(/"ended"/);
+    expect(engine.match(/setInterval\(\s*[A-Za-z]+/g)).toEqual(["setInterval(checkQuality"]);
+    expect(engine).toContain("getVideoPlaybackQuality");
   });
 
-  it("teeth: the same checks catch a player that preloads and autoplays", () => {
-    const bad = code.replace('preload="none"', 'preload="auto" autoPlay');
-    expect(bad).toMatch(/preload="auto"/);
-    expect(/\bautoPlay\b/.test(bad)).toBe(true);
+  it("starts muted; scrolled away = paused AND muted at once", () => {
+    expect(engine).toMatch(/defaultMuted = true/);
+    expect(engine).toContain("heroVideoStore.set({ sound: false");
+    expect(engine).toContain("ON_SCREEN_RATIO = 0.75");
+    expect(engine).toContain("if (was && !onScreen && soundOn)");
   });
 
-  it("scrolled away = paused AND muted at once; the installed app's launch goes first", () => {
-    expect(code).toContain("ON_SCREEN_RATIO = 0.75");
-    expect(code).toContain("if (was && !onScreen && soundOn)");
-    expect(code).toContain("installedApp() ? START_AFTER_MS_APP : START_AFTER_MS");
+  it("leaving keeps the videos and coming back reuses them — no reload, no restart", () => {
+    expect(engine).toContain("heroPool.set(key");
+    expect(engine).toContain("heroPool.get(key)");
+    expect(frame).toContain("heroPool.has(key)");
   });
 
-  it("gives up the video on a device that drops frames, and never starts one on 2G", () => {
-    expect(code).toMatch(/getVideoPlaybackQuality/);
-    expect(code).toMatch(/sessionStorage\.setItem\(TIRED_KEY/);
-    expect(code).toMatch(/slowNetwork\(\)/);
+  it("teeth: an unmuted autoplay is caught", () => {
+    const bad = frame.replace(" muted autoplay", " autoplay");
+    expect(/<video[^>]* muted autoplay playsinline/.test(bad)).toBe(false);
   });
 });
 

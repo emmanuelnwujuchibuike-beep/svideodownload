@@ -19,7 +19,7 @@
  *     transport as features/ads-platform/ad-events-client.ts.
  */
 
-export const STUDIO_ADS_SCRIPT = "/studio-ads.js?v=1";
+export const STUDIO_ADS_SCRIPT = "/studio-ads.js?v=2";
 export const STUDIO_ADS_SECTION_ID = "frenz-studio-ads";
 export const STUDIO_ADS_LIST_ID = "frenz-studio-ad-list";
 /** The page name Apps Studio events carry (ad_events.page). */

@@ -40,6 +40,9 @@
     ".fsa-play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border:0;padding:0;margin:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}" +
     ".fsa-play span{display:flex;align-items:center;justify-content:center;width:58px;height:58px;border-radius:999px;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;transition:opacity .15s}" +
     ".fsa-playing .fsa-play span{opacity:0}" +
+    /* the cover: an image over the video until it plays — painted at once, like the feed's videos (owner, 2026-12-04) */
+    ".fsa-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;transition:opacity .15s}" +
+    ".fsa-started .fsa-cover{opacity:0}" +
     ".fsa-body{display:flex;align-items:center;gap:12px;padding:14px 16px;color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}" +
     ".fsa-body:active{opacity:.85}" +
     ".fsa-avatar{display:flex;flex-shrink:0;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:hsl(var(--frenz-violet)/.12);color:hsl(var(--frenz-violet));font-weight:700;font-size:18px}" +
@@ -262,20 +265,22 @@
         )
       : null;
 
-  /* videos near the view are buffered while the sheet is open, so a tap plays at once */
-  var bufferIO =
+  /*
+    🔴 NOTHING LOADS UNTIL A TAP, AND A SCROLL PAUSES (owner, 2026-12-04: "make videos here … pause when a user scroll …
+    the first video's cover should always show first and instant and not start loading when the modal opens"). A card's
+    video has no file at all until its play button is tapped (data-src → src); the cover is an <img>. A playing video
+    that is scrolled partly out of the sheet (under 75 % in view) pauses at once.
+  */
+  var playIO =
     "IntersectionObserver" in window
       ? new IntersectionObserver(
           function (entries) {
             entries.forEach(function (e) {
-              if (e.isIntersecting && open) {
-                var v = e.target;
-                if (v.preload !== "auto") v.preload = "auto";
-                bufferIO.unobserve(v);
-              }
+              var v = e.target.__fsaVideo;
+              if (v && !v.paused && (!e.isIntersecting || e.intersectionRatio < 0.75)) v.pause();
             });
           },
-          { root: sheet, rootMargin: "400px 0px" },
+          { root: sheet, threshold: [0, 0.75] },
         )
       : null;
 
@@ -331,9 +336,10 @@
       v.playsInline = true;
       v.setAttribute("playsinline", "");
       v.setAttribute("webkit-playsinline", "");
-      v.preload = "metadata";
+      v.preload = "none";
       if (thumb) v.poster = thumb;
-      v.src = media;
+      // the file is attached on the first tap — opening the sheet loads no video
+      v.setAttribute("data-src", media);
       v.setAttribute("aria-label", title);
       var btn = d.createElement("button");
       btn.type = "button";
@@ -348,6 +354,11 @@
           return;
         }
         pauseOthers(v);
+        if (!v.getAttribute("src")) {
+          v.src = v.getAttribute("data-src");
+          v.preload = "auto";
+        }
+        box.classList.add("fsa-started");
         v.muted = false;
         var p = v.play();
         if (p && p.catch) {
@@ -371,11 +382,19 @@
         track(view, "video_complete");
       });
       box.appendChild(v);
+      if (thumb) {
+        var cover = d.createElement("img");
+        cover.className = "fsa-cover";
+        cover.alt = "";
+        cover.decoding = "async";
+        cover.src = thumb;
+        box.appendChild(cover);
+      }
       box.appendChild(btn);
       li.appendChild(box);
       videos.push(v);
-      warmImage(thumb);
-      if (bufferIO) bufferIO.observe(v);
+      box.__fsaVideo = v;
+      if (playIO) playIO.observe(box);
     } else if (media) {
       var a = d.createElement("a");
       openLink(a);
@@ -459,10 +478,6 @@
       if (Date.parse(li.getAttribute("data-end")) <= now) li.remove();
     });
     if (!list.children.length) section.hidden = true;
-    /* the first videos buffer at once; the rest as they come near */
-    videos.slice(0, 2).forEach(function (v) {
-      if (v.preload !== "auto") v.preload = "auto";
-    });
   }
   function onClose() {
     open = false;

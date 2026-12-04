@@ -9,7 +9,7 @@ import { FaqJsonLd } from "@/components/landing/faq";
 import { Hero } from "@/components/landing/hero";
 import { HeroFx } from "@/features/downloads/hero-fx";
 import { HeroVideoBoot } from "@/features/hero-video/hero-video-boot";
-import { HeroVideoShowLazy } from "@/features/hero-video/lazy";
+import { HeroVideoShow } from "@/features/hero-video/hero-video-show";
 import { getHeroVideos, publicHeroVideos } from "@/lib/hero-video/server";
 import { PromoteSection } from "@/components/landing/ecosystem";
 import { SiteFooter } from "@/components/layout/site-footer";
@@ -136,7 +136,7 @@ export default async function HomePage() {
   const videoSlides = publicHeroVideos(heroVideos);
   const videos = videoSlides.length > 0;
   // the videos fill the hero layer behind the header and the words (owner's design, 2026-12-04)
-  const heroVideo = videos ? <HeroVideoShowLazy slides={videoSlides} fill /> : undefined;
+  const heroVideo = videos ? <HeroVideoShow slides={videoSlides} fill /> : undefined;
   return (
     <>
       {/* first paint from CSS in this HTML; the full sheet after hydration (lib/perf/critical-css.ts) */}

@@ -1,0 +1,503 @@
+import type { HeroVideoSlide } from "@/lib/hero-video/model";
+
+import { installOneAudible } from "@/lib/media/one-audible";
+
+import { heroVideoStore } from "./hero-video-store";
+import { heroPool } from "./pool";
+import { attachSwipe } from "./use-hero-swipe";
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  THE HERO VIDEO ENGINE — what happens after Video 1 is already playing
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * hero-video-show.tsx writes Poster 1 and Video 1 into the page's own HTML, muted and autoplaying, so the video loads
+ * first — before any script, the bottom nav or anything else (owner, 2026-12-04: "it should be the first to load after
+ * landing then the bottom NAVs"). This module (its own small chunk, fetched after the page has opened) only does the
+ * rest: the turns, the swipe, the sound, the scroll pause, the dropped-frame guard — and keeping the videos when the
+ * visitor leaves (heroPool), so coming back carries on from the same frame with nothing reloaded (owner: "when I navigate
+ * out … and return the hero start from afresh to load which is very bad").
+ *
+ * Turns: on the real `ended` event, a 700 ms cross-fade over the finished frame. Video 2 gets its file PREPARE_S before
+ * Video 1 ends (or the moment a finger starts sliding to it). Sound: muted on load; only the video on screen is ever
+ * audible; scrolled away (< 75 % in view) = paused AND muted at once. Low-end devices: dropped frames above 18 % twice in
+ * a row stop the video for the visit (sessionStorage); 2G / Data Saver / Reduce Motion / low memory never start one (the
+ * page's own inline guard already removed Video 1's file — `data-still`).
+ */
+
+const PREPARE_S = 5;
+const FADE_MS = 700;
+const SLIDE_MS = 360;
+const READY_TIMEOUT_MS = 8000;
+const DROP_LIMIT = 0.18;
+const QUALITY_EVERY_MS = 3000;
+export const TIRED_KEY = "frenz:hero-video-tired";
+/** Less of the hero than this in view = scrolled away: paused and muted at once. */
+const ON_SCREEN_RATIO = 0.75;
+
+export interface EngineOptions {
+  /** the background hero (landing / Download): its swipe surface is in the page (hero-swipe.tsx) */
+  fill: boolean;
+}
+
+/** Take over the hero in `root` (its `.fz-hv__stage` holds Poster 1 and Video 1). Returns the detach. */
+export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], opts: EngineOptions): () => void {
+  const stage = root.querySelector<HTMLElement>(".fz-hv__stage");
+  const n = slides.length;
+  if (!stage || n === 0) return () => undefined;
+  const key = slides.map((s) => s.video).join("|");
+  const poster = stage.querySelector<HTMLImageElement>("img.is-poster");
+
+  // ── the videos: the ones kept from the last visit to this hero, or the one the HTML wrote (+ Video 2, made later) ──
+  const kept = heroPool.get(key);
+  heroPool.delete(key);
+  const list: HTMLVideoElement[] = [];
+  if (kept) {
+    for (const old of stage.querySelectorAll("video")) old.remove();
+    for (const v of kept.videos) stage.appendChild(v);
+    list.push(...kept.videos);
+  } else {
+    const first = stage.querySelector("video");
+    if (!first) return () => undefined;
+    list.push(first);
+  }
+  const still = list[0]!.hasAttribute("data-still") || tiredThisVisit();
+  for (const v of list) {
+    v.muted = true;
+    v.defaultMuted = true;
+  }
+  let soundOn = false;
+  let cur = kept ? kept.index : 0;
+  heroVideoStore.set({ sound: false, note: "", count: n, index: cur });
+  if (still) {
+    // Poster 1 only — nothing downloaded, no speaker
+    list[0]!.removeAttribute("autoplay");
+    if (list[0]!.getAttribute("src")) {
+      list[0]!.removeAttribute("src");
+      list[0]!.load();
+    }
+    return () => heroVideoStore.set({ available: false, count: 0, index: 0 });
+  }
+
+  /** Video i's element, made on first need (Video 2 is never in the HTML). */
+  const videoAt = (i: number): HTMLVideoElement => {
+    let v = list[i];
+    if (!v) {
+      v = document.createElement("video");
+      v.className = "fz-hv__v";
+      v.muted = true;
+      v.defaultMuted = true;
+      v.playsInline = true;
+      v.setAttribute("playsinline", "");
+      v.preload = "none";
+      v.disablePictureInPicture = true;
+      v.setAttribute("disableremoteplayback", "");
+      v.setAttribute("aria-hidden", "true");
+      v.tabIndex = -1;
+      stage.appendChild(v);
+      list[i] = v;
+      wire(v, i);
+    }
+    return v;
+  };
+
+  const failed = new Set<number>();
+  let gone = false;
+  let onScreen = true;
+  let turning = false;
+  let sliding = false;
+  let readyWait = 0;
+  let fadeDone = 0;
+  let quality = 0;
+  let badChecks = 0;
+  let lastQ = { total: 0, dropped: 0 };
+  let raf = 0;
+  let pendingDx = 0;
+  let peek = -1;
+  const offs: (() => void)[] = [];
+  const on = <K extends keyof HTMLMediaElementEventMap>(v: HTMLVideoElement, type: K, fn: (e: HTMLMediaElementEventMap[K]) => void) => {
+    v.addEventListener(type, fn);
+    offs.push(() => v.removeEventListener(type, fn));
+  };
+  const say = (text: string) => {
+    heroVideoStore.set({ note: text });
+    window.setTimeout(() => {
+      if (heroVideoStore.get().note === text) heroVideoStore.set({ note: "" });
+    }, 3500);
+  };
+  const looking = () => onScreen && !document.hidden;
+  const otherOf = (i: number) => (i + 1) % n;
+
+  /** The classes the CSS follows: the one on screen on top; the one that just finished held under it for the fade. */
+  const show = (i: number, under: number | null = null) => {
+    cur = i;
+    list.forEach((v, j) => {
+      if (!v) return;
+      v.classList.toggle("is-on", j === i);
+      v.classList.toggle("is-under", j === under && j !== i);
+    });
+    heroVideoStore.set({ index: i });
+  };
+  show(cur);
+
+  /** Give slide i its file (once). Its poster first, so a turn before its first frame shows a picture, never black. */
+  const give = (i: number) => {
+    if (failed.has(i)) return;
+    const v = videoAt(i);
+    if (v.getAttribute("src")) return;
+    if (!v.poster && i !== 0) v.poster = slides[i]!.poster;
+    v.preload = "auto";
+    v.src = slides[i]!.video;
+    v.load();
+  };
+
+  const playOne = async (v: HTMLVideoElement): Promise<boolean> => {
+    v.muted = !soundOn;
+    try {
+      await v.play();
+      return true;
+    } catch (e) {
+      if (gone) return false;
+      if (!v.muted && (e as DOMException)?.name === "NotAllowedError") {
+        v.muted = true;
+        soundOn = false;
+        heroVideoStore.set({ sound: false });
+        say("Sound was blocked by the browser — tap the speaker to turn it on.");
+        try {
+          await v.play();
+          return true;
+        } catch {
+          return false;
+        }
+      }
+      return false;
+    }
+  };
+
+  const tire = () => {
+    try {
+      sessionStorage.setItem(TIRED_KEY, "1");
+    } catch {
+      /* private mode: this page still stops */
+    }
+    window.clearInterval(quality);
+    for (const v of list) {
+      if (!v) continue;
+      v.muted = true;
+      v.pause();
+    }
+    soundOn = false;
+    heroVideoStore.set({ available: false, sound: false });
+  };
+  const resetQuality = () => {
+    const q = list[cur]?.getVideoPlaybackQuality?.();
+    lastQ = q ? { total: q.totalVideoFrames, dropped: q.droppedVideoFrames } : { total: 0, dropped: 0 };
+    badChecks = 0;
+  };
+  const checkQuality = () => {
+    const v = list[cur];
+    if (!v || v.paused || typeof v.getVideoPlaybackQuality !== "function") return;
+    const q = v.getVideoPlaybackQuality();
+    const total = q.totalVideoFrames - lastQ.total;
+    const dropped = q.droppedVideoFrames - lastQ.dropped;
+    lastQ = { total: q.totalVideoFrames, dropped: q.droppedVideoFrames };
+    if (total < 30 || dropped < 0) return;
+    badChecks = dropped / total > DROP_LIMIT ? badChecks + 1 : 0;
+    if (badChecks >= 2) tire();
+  };
+
+  const drop = (i: number) => {
+    if (failed.has(i)) return;
+    failed.add(i);
+    const v = list[i];
+    if (v) {
+      v.removeAttribute("src");
+      v.load();
+    }
+    if (failed.size >= n) {
+      heroVideoStore.set({ available: false, sound: false, count: 1 });
+      return;
+    }
+    heroVideoStore.set({ count: 1 });
+    if (cur === i) {
+      const j = otherOf(i);
+      give(j);
+      show(j);
+      if (looking()) void playOne(videoAt(j));
+    } else if (turning) {
+      window.clearTimeout(readyWait);
+      turning = false;
+      const a = list[cur]!;
+      a.currentTime = 0;
+      if (looking()) void playOne(a);
+    }
+  };
+
+  /** The real end of the video on screen: the next one takes its turn (or this one plays again when it is alone). */
+  const turn = () => {
+    if (gone || turning || sliding) return;
+    const from = cur;
+    const to = otherOf(from);
+    const a = list[from]!;
+    if (n === 1 || failed.has(to)) {
+      a.currentTime = 0;
+      if (looking()) void playOne(a);
+      return;
+    }
+    give(to);
+    const b = videoAt(to);
+    turning = true;
+    const go = async () => {
+      window.clearTimeout(readyWait);
+      if (gone || !turning) return;
+      b.currentTime = 0;
+      a.muted = true;
+      const ok = await playOne(b);
+      if (gone || !turning) return;
+      turning = false;
+      if (!ok) {
+        a.currentTime = 0;
+        void playOne(a);
+        return;
+      }
+      show(to, from);
+      resetQuality();
+      if (!looking()) b.pause();
+      window.clearTimeout(fadeDone);
+      fadeDone = window.setTimeout(() => {
+        if (gone) return;
+        a.classList.remove("is-under");
+        if (cur !== from) a.pause();
+      }, FADE_MS + 50);
+    };
+    if (b.readyState >= 3) void go();
+    else {
+      const ready = () => {
+        b.removeEventListener("canplay", ready);
+        void go();
+      };
+      b.addEventListener("canplay", ready);
+      readyWait = window.setTimeout(() => {
+        b.removeEventListener("canplay", ready);
+        turning = false;
+        if (gone) return;
+        a.currentTime = 0;
+        if (looking()) void playOne(a);
+      }, READY_TIMEOUT_MS);
+    }
+  };
+
+  function wire(v: HTMLVideoElement, i: number) {
+    on(v, "ended", () => {
+      if (cur === i) turn();
+    });
+    on(v, "timeupdate", () => {
+      if (cur !== i || n === 1) return;
+      const left = (v.duration || 0) - v.currentTime;
+      if (Number.isFinite(left) && left > 0 && left <= PREPARE_S) give(otherOf(i));
+    });
+    on(v, "error", () => drop(i));
+    // another sound took over (an ad with sound — lib/media/one-audible.ts): the speaker shows muted
+    on(v, "volumechange", () => {
+      if (cur === i && v.muted && soundOn) {
+        soundOn = false;
+        heroVideoStore.set({ sound: false });
+      }
+    });
+  }
+  list.forEach((v, i) => v && wire(v, i));
+
+  /* ── by hand: drag with the finger, settle with a short slide ── */
+  const layers = (i: number): HTMLElement[] => (i === 0 && poster ? [poster, videoAt(0)] : [videoAt(i)]);
+  const place = (els: HTMLElement[], x: number, animate: boolean) => {
+    for (const e of els) {
+      e.style.transition = animate ? `transform ${SLIDE_MS}ms cubic-bezier(0.22, 0.8, 0.24, 1)` : "none";
+      e.style.transform = x === 0 && !animate ? "" : `translate3d(${x}px,0,0)`;
+    }
+  };
+  const width = () => root.getBoundingClientRect().width || window.innerWidth;
+  const beginSlide = () => {
+    if (n < 2 || failed.size > 0 || !heroVideoStore.get().available) return false;
+    window.clearTimeout(readyWait);
+    window.clearTimeout(fadeDone);
+    turning = false;
+    for (const v of list) v?.classList.remove("is-under");
+    sliding = true;
+    peek = otherOf(cur);
+    give(peek);
+    videoAt(peek).classList.add("is-peek");
+    for (const e of [...layers(cur), ...layers(peek)]) e.style.willChange = "transform";
+    return true;
+  };
+  const drag = (dx: number) => {
+    if (!sliding && !beginSlide()) return;
+    pendingDx = dx;
+    if (raf) return;
+    raf = window.requestAnimationFrame(() => {
+      raf = 0;
+      const w = width();
+      const x = Math.max(-w, Math.min(w, pendingDx));
+      place(layers(cur), x, false);
+      place(layers(peek), x < 0 ? x + w : x - w, false);
+    });
+  };
+  const switchTo = (to: number, from: number) => {
+    if (to === from || failed.has(to)) return;
+    give(to);
+    const a = list[from]!;
+    const b = videoAt(to);
+    a.muted = true;
+    a.pause();
+    show(to);
+    resetQuality();
+    b.currentTime = 0;
+    if (looking()) void playOne(b);
+    window.setTimeout(() => {
+      if (!gone && cur !== from) a.currentTime = 0;
+    }, 50);
+  };
+  const release = (dx: number, vx: number) => {
+    if (!sliding) return;
+    window.cancelAnimationFrame(raf);
+    raf = 0;
+    const w = width();
+    const from = cur;
+    const to = peek;
+    const commit = Math.abs(dx) > w * 0.22 || (Math.abs(vx) > 0.45 && Math.sign(vx) === Math.sign(dx));
+    const dir = dx < 0 ? -1 : 1;
+    if (commit) {
+      place(layers(from), dir * w, true);
+      place(layers(to), 0, true);
+    } else {
+      place(layers(from), 0, true);
+      place(layers(to), dx < 0 ? w : -w, true);
+    }
+    window.setTimeout(() => {
+      if (gone) return;
+      // the video that ends up hidden leaves at once (no opacity fade) — never a fading video over the poster
+      const leaving = commit ? list[from]! : videoAt(to);
+      for (const e of [...layers(from), ...layers(to)]) {
+        e.style.transition = e === leaving ? "none" : "";
+        e.style.transform = "";
+        e.style.willChange = "";
+      }
+      videoAt(to).classList.remove("is-peek");
+      sliding = false;
+      peek = -1;
+      if (commit) switchTo(to, from);
+      window.setTimeout(() => {
+        if (!gone) leaving.style.transition = "";
+      }, 80);
+    }, SLIDE_MS + 30);
+  };
+  const goTo = (to: number) => {
+    if (to === cur || sliding || !beginSlide()) return;
+    const w = width();
+    place(layers(peek), w, false);
+    window.requestAnimationFrame(() => release(-w, 0));
+  };
+
+  const pauseAll = () => {
+    for (const v of list) if (v && !v.paused) v.pause();
+  };
+  const resumeVisible = () => {
+    if (gone || !heroVideoStore.get().available) return;
+    if (!looking()) return pauseAll();
+    const v = list[cur];
+    if (v && v.paused && !v.ended && !failed.has(cur) && v.getAttribute("src")) {
+      resetQuality();
+      void playOne(v);
+    }
+  };
+
+  const toggleSound = async () => {
+    const v = list[cur];
+    if (!v) return;
+    if (soundOn) {
+      for (const x of list) if (x) x.muted = true;
+      soundOn = false;
+      heroVideoStore.set({ sound: false });
+      return;
+    }
+    list.forEach((x, i) => {
+      if (x && i !== cur) x.muted = true;
+    });
+    soundOn = true;
+    heroVideoStore.set({ sound: true });
+    v.muted = false;
+    v.volume = 1;
+    if (v.paused && v.currentSrc && looking()) {
+      try {
+        await v.play();
+      } catch {
+        v.muted = true;
+        soundOn = false;
+        heroVideoStore.set({ sound: false });
+        say("Couldn't turn the sound on. Try again.");
+      }
+    }
+  };
+
+  installOneAudible();
+  heroVideoStore.set({ available: true });
+  heroVideoStore.register({ toggleSound: () => void toggleSound(), drag, release, goTo });
+
+  // the video on screen plays now — Video 1 from the HTML usually already is; a kept one carries on from its frame
+  if (!list[cur]!.getAttribute("src")) give(cur);
+  void playOne(list[cur]!);
+  resetQuality();
+  quality = window.setInterval(checkQuality, QUALITY_EVERY_MS);
+
+  /* scrolled away (< 75 % in view) = paused AND muted at once; back = carries on, muted */
+  const io = new IntersectionObserver(
+    ([e]) => {
+      const was = onScreen;
+      onScreen = !!e?.isIntersecting && e.intersectionRatio >= ON_SCREEN_RATIO;
+      if (was && !onScreen && soundOn) {
+        for (const v of list) if (v) v.muted = true;
+        soundOn = false;
+        heroVideoStore.set({ sound: false });
+      }
+      resumeVisible();
+    },
+    { threshold: [0, ON_SCREEN_RATIO, 1] },
+  );
+  io.observe(root);
+  const onVis = () => resumeVisible();
+  document.addEventListener("visibilitychange", onVis);
+  const unswipe = opts.fill ? null : attachSwipe(root);
+
+  return () => {
+    gone = true;
+    window.clearTimeout(readyWait);
+    window.clearTimeout(fadeDone);
+    window.clearInterval(quality);
+    window.cancelAnimationFrame(raf);
+    io.disconnect();
+    document.removeEventListener("visibilitychange", onVis);
+    unswipe?.();
+    for (const off of offs) off();
+    // kept for the way back: paused, silent, out of the page — with what they have downloaded
+    const keep = list.filter((v): v is HTMLVideoElement => !!v && failed.size === 0);
+    for (const v of list) {
+      if (!v) continue;
+      v.muted = true;
+      v.pause();
+      v.classList.remove("is-under", "is-peek");
+      v.style.transform = "";
+      v.style.transition = "";
+      v.remove();
+    }
+    if (keep.length === list.length && keep.length > 0) heroPool.set(key, { videos: keep, index: cur });
+    heroVideoStore.register(null);
+    heroVideoStore.set({ available: false, sound: false, note: "", count: 0, index: 0 });
+  };
+}
+
+function tiredThisVisit(): boolean {
+  try {
+    return sessionStorage.getItem(TIRED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}

@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 
 import { DOWNLOAD_COMPLETED_EVENT } from "@/lib/downloads/completion-event";
-import { parseDownloadStats, type DownloadStats } from "@/lib/downloads/download-stats-model";
+import { parseDownloadStats, SAMPLE_MULTIPLIER, type DownloadStats } from "@/lib/downloads/download-stats-model";
 import { formatCompactNumber } from "@/lib/utils";
 
 const loadSheet = () => import("./download-count-sheet");
@@ -33,21 +33,40 @@ export function DownloadCount({ initial }: { initial: { value: number; sample: b
   const [opening, setOpening] = useState(false);
   const [open, setOpen] = useState(false);
   const alive = useRef(true);
+  /*
+    🔴 A FINISHED DOWNLOAD MOVES THE COUNT AT ONCE — ×10 WHILE THE SAMPLE IS ON (owner, 2026-12-04: "new Download doesn't
+    record and follow the 10x Download"). A member's download is written to the server by the history sync, AFTER it
+    finishes (app/api/download/route.ts records guests only), so a re-read the same moment found nothing new and the
+    figure stood still. Now the figure steps up by one download (×10 with the sample) the moment it finishes — `floor`
+    — and the server is asked again a few seconds later; the figure shown is never lower than either.
+  */
+  const [floor, setFloor] = useState(0);
+  const timers = useRef<number[]>([]);
 
   useEffect(() => {
     alive.current = true;
+    const pending = timers.current;
     const refresh = () => void loadStats().then((s) => alive.current && s && setStats(s));
     refresh();
-    // a download that just finished here: the count moves at once
-    window.addEventListener(DOWNLOAD_COMPLETED_EVENT, refresh);
+    const onCompleted = () => {
+      setFloor((f) => Math.max(f, shownRef.current) + (sampleRef.current ? SAMPLE_MULTIPLIER : 1));
+      // the member's row lands with the history sync — ask again once it has had time to
+      for (const ms of [4000, 15000]) pending.push(window.setTimeout(refresh, ms));
+    };
+    window.addEventListener(DOWNLOAD_COMPLETED_EVENT, onCompleted);
     return () => {
       alive.current = false;
-      window.removeEventListener(DOWNLOAD_COMPLETED_EVENT, refresh);
+      window.removeEventListener(DOWNLOAD_COMPLETED_EVENT, onCompleted);
+      for (const t of pending) window.clearTimeout(t);
     };
   }, []);
 
-  const day = stats?.last24h ?? initial.value;
+  const day = Math.max(stats?.last24h ?? initial.value, floor);
   const sample = stats?.sample ?? initial.sample;
+  const shownRef = useRef(day);
+  shownRef.current = day;
+  const sampleRef = useRef(sample);
+  sampleRef.current = sample;
 
   const tap = () => {
     if (opening) return;

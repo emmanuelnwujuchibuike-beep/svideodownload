@@ -153,7 +153,16 @@ export function SelfAdCreative({
   const [tapped, setTapped] = useState(false);
   const tappedRef = useRef(false);
   tappedRef.current = tapped;
+  /*
+    🔴 SILENCED BY A NEWER SOUND (owner, 2026-12-04: the result card's video ad kept its sound under the download reward ad).
+    lib/media/one-audible.ts mutes this ad when another starts with sound; then its sound counts as held back (soundBlocked —
+    so every ad type, the feed's too, shows its speaker) and `silenced` keeps "the first tap anywhere" from turning it on
+    again (that tap would be on the ad above it): only ITS OWN speaker brings the sound back.
+  */
+  const [silenced, setSilenced] = useState(false);
   const audible = forced ? !soundBlocked : autoSound ? soundOn && !soundBlocked : tapped && !soundBlocked;
+  const audibleRef = useRef(audible);
+  audibleRef.current = audible;
   // the viewer muted a reward ad that needs its sound: it waits, asking for the sound back (soundGate)
   const [gated, setGated] = useState(false);
   const gatedRef = useRef(false);
@@ -162,6 +171,18 @@ export function SelfAdCreative({
     const v = video.current ?? track.current;
     if (v) v.muted = !audible;
   }, [audible]);
+  useEffect(() => {
+    const v = video.current ?? track.current;
+    if (!v) return;
+    const onVolume = () => {
+      if (v.muted && audibleRef.current) {
+        setSilenced(true);
+        setSoundBlocked(true);
+      }
+    };
+    v.addEventListener("volumechange", onVolume);
+    return () => v.removeEventListener("volumechange", onVolume);
+  }, []);
   /*
     🔴 HEARD ONCE, ALWAYS HEARD (owner, 2026-12-02: "even when I tap it [the sound comes on], then if I scroll, it mutes"). Once this
     ad has played WITH sound — the browser allowed it, the first tap turned it on, or the speaker did — scrolling away and back
@@ -170,7 +191,7 @@ export function SelfAdCreative({
   const heardRef = useRef(false);
   // the browser held back a sound this ad should have: the visitor's first tap anywhere turns it on (owner, 2026-12-02)
   useEffect(() => {
-    if (!soundBlocked || gated) return;
+    if (!soundBlocked || gated || silenced) return;
     const wants = forced || (autoSound ? adSoundOn() : tappedRef.current);
     const el = video.current ?? track.current;
     if (!wants || !el) return;
@@ -178,7 +199,7 @@ export function SelfAdCreative({
       heardRef.current = true;
       setSoundBlocked(false);
     });
-  }, [soundBlocked, gated, forced, autoSound]);
+  }, [soundBlocked, gated, silenced, forced, autoSound]);
   const toggleSound = (e: MouseEvent<HTMLButtonElement>) => {
     // the ad itself is a link — the speaker must never open it
     e.preventDefault();
@@ -193,6 +214,7 @@ export function SelfAdCreative({
     } else if (autoSound) setAdSound(next);
     else setTapped(next);
     setSoundBlocked(false);
+    setSilenced(false);
     // muting a reward ad that needs its sound stops it and asks for the sound back; turning it on lets it go on
     const gate = !!soundGate && !next;
     setGated(gate);

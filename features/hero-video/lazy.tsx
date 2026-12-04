@@ -3,12 +3,11 @@
 import dynamic from "next/dynamic";
 
 /**
- * The hero video code, split off every page's first load (lib/perf/budget.test.ts — the cold-entry ratchet). It is only
- * fetched where the videos are switched on: with them off (Admin → Landing → Hero videos), the landing, /downloads and
- * the Frenz AI page ship exactly the script they shipped before. Server-rendered where shown, so Poster 1 and the
- * control pill's space are in the first HTML.
+ * The hero's controls, split off every page's first load (lib/perf/budget.test.ts — the cold-entry ratchet). The hero
+ * itself (hero-video-show.tsx) is NOT split any more (owner, 2026-12-04: "it shouldn't show purple when it hasn't loaded"):
+ * a split frame drew nothing until its chunk arrived after a client navigation. It is a few hundred bytes; its engine
+ * (hero-video-engine.ts) is the split part.
  */
-export const HeroVideoShowLazy = dynamic(() => import("./hero-video-show").then((m) => m.HeroVideoShow));
 
 /** The pill + emblem row's own height while their script arrives — nothing below moves when they appear. */
 export const HeroVideoControlsLazy = dynamic(() => import("./hero-video-controls").then((m) => m.HeroVideoControls), {

@@ -17,7 +17,7 @@ import { getPublicDownloadCount } from "@/lib/downloads/public-count";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { WelcomeGuard } from "@/features/downloads/welcome-guard";
 import { HeroVideoBoot } from "@/features/hero-video/hero-video-boot";
-import { HeroVideoShowLazy } from "@/features/hero-video/lazy";
+import { HeroVideoShow } from "@/features/hero-video/hero-video-show";
 import { getHeroVideos, publicHeroVideos } from "@/lib/hero-video/server";
 
 /*
@@ -190,7 +190,7 @@ async function DownloadsData() {
       <WelcomeGuard />
       {videos ? <HeroVideoBoot /> : null}
       <DownloadsPage
-        heroVideo={videos ? <HeroVideoShowLazy slides={videoSlides} fill /> : null}
+        heroVideo={videos ? <HeroVideoShow slides={videoSlides} fill /> : null}
         notice={landing.serviceNoticeEnabled ? <ServiceNotice /> : null}
         studio={<StudioMore links={visibleStudioLinks(studio)} />}
         adDiscount={adDiscount}

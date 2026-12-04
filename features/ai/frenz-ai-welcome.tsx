@@ -6,7 +6,8 @@ import { FrenzLogo } from "@/components/brand/frenz-logo";
 import { BadgeCheck, ShieldCheck, Zap } from "lucide-react";
 import { FrenzAIWelcomeLive } from "@/features/ai/frenz-ai-welcome-live";
 import type { ShowcaseSlide } from "@/lib/ai/showcase/slides";
-import { HeroVideoControlsLazy, HeroVideoShowLazy } from "@/features/hero-video/lazy";
+import { HeroVideoShow } from "@/features/hero-video/hero-video-show";
+import { HeroVideoControlsLazy } from "@/features/hero-video/lazy";
 import { getHeroVideos, heroVideoRatio, publicHeroVideos } from "@/lib/hero-video/server";
 
 /**
@@ -105,7 +106,7 @@ export async function FrenzAIWelcome({
         }
         hero={
           videos ? (
-            <HeroVideoShowLazy
+            <HeroVideoShow
               slides={videoSlides}
               ratio={heroVideoRatio(videoSlides)}
               className="-mx-3 -mt-1 w-auto sm:-mx-4 lg:mx-0 lg:rounded-[28px]"

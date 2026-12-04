@@ -1,3 +1,4 @@
+import { installOneAudible } from "./one-audible";
 /*
   VIDEO ADS START WITH SOUND (owner, 2026-11-01: "make video ad to play sound on default unless the device is on mute,
   users can mute manually, but history grid ads videos shouldn't play sounds" — this reverses 2026-10-16's "all video
@@ -65,6 +66,7 @@ export const AD_AUDIO_OBEYS_SILENT_SWITCH = false;
 
 /** While this ad is audible, the page's sound obeys the silent switch (where the platform allows it) — off, see above. */
 export function obeySilentSwitchWhileAudible(v: HTMLMediaElement): () => void {
+  installOneAudible();
   if (!AD_AUDIO_OBEYS_SILENT_SWITCH) return () => {};
   let counted = false;
   const sync = () => {
@@ -135,6 +137,8 @@ export function soundOnFirstTap(v: HTMLMediaElement, onSound?: () => void): () =
 }
 
 export async function playAd(v: HTMLVideoElement, withSound: boolean): Promise<"sound" | "muted" | "blocked"> {
+  // one sound at a time, page-wide: the newest audible media mutes the others (lib/media/one-audible.ts)
+  installOneAudible();
   v.muted = !withSound;
   try {
     await v.play();

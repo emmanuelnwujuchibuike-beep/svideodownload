@@ -80,7 +80,7 @@ describe("a guest gets one link or batch a day, then signs in (server)", () => {
     expect(route).toContain('code: "SIGN_IN_REQUIRED" }, { status: 401');
     expect(route).toContain("deviceParam(body.d), deviceParam(body.f)");
     expect(route).toContain('deviceParam(sp.get("d"))');
-    expect(readFileSync("features/downloads/manager.ts", "utf8")).toMatch(/if \(\/\^Sign in to keep downloading\/\.test\(reason\)\) \{\s*\/\/[^\n]*\n\s*requestGuestSignIn\(\);/);
+    expect(readFileSync("features/downloads/manager.ts", "utf8")).toMatch(/if \(\/\^Sign in to keep downloading\/\.test\(reason\)\) \{[\s\S]{0,600}?markGuestLocked\(\);\s*requestGuestSignIn\(\);/);
     expect(readFileSync("features/downloads/fetch-download.ts", "utf8")).toContain("target = await withDevice(target);");
     expect(readFileSync("features/downloads/worker-direct.ts", "utf8")).toContain('"t", "b", "d", "f", "rewardToken"');
   });

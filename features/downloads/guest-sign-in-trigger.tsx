@@ -23,5 +23,17 @@ export function GuestSignInTrigger() {
     return () => window.removeEventListener(GUEST_SIGN_IN_EVENT, onAsk);
   }, []);
 
-  return open ? <GuestSignInPrompt onClose={() => setOpen(false)} /> : null;
+  /*
+    Owner 2026-12-04 ("someone may be lost or don't know what to do"): the prompt opens ABOVE everything — the full-screen
+    download ad plays while a download prepares (z-[135]), and a refusal mid-ad used to open this underneath it — and it
+    says plainly why the download did not start.
+  */
+  return open ? (
+    <GuestSignInPrompt
+      onClose={() => setOpen(false)}
+      zClass="z-[160]"
+      title="You've used today's free download"
+      body="Sign up free to keep downloading — it takes a few seconds. Your downloads stay with you on every device, and you can download again right away."
+    />
+  ) : null;
 }

@@ -62,6 +62,8 @@ export function recordGuestDownload(batchId?: string | null): void {
  */
 export function guestMustSignIn(opts: { batchId?: string | null; completedInHistory?: number } = {}): boolean {
   if (typeof window === "undefined" || hasAuthCookie()) return false;
+  // the SERVER already refused this guest today: the prompt at once, before any fetch or ad (markGuestLocked)
+  if (guestLockedToday()) return true;
   const cur = read();
   if (opts.batchId && cur.batch && opts.batchId === cur.batch) return false;
   return cur.done >= 1 || (opts.completedInHistory ?? 0) >= 1;
@@ -73,5 +75,32 @@ export function requestGuestSignIn(): void {
     window.dispatchEvent(new Event(GUEST_SIGN_IN_EVENT));
   } catch {
     /* no window */
+  }
+}
+
+/*
+  🔴 REMEMBER THE SERVER'S "SIGN IN" (owner, 2026-12-04: "an anonymous user retried a download 34 times — maybe he didn't
+  see the login prompt"). The server's lock (lib/downloads/guest-pass.ts) keys on the device's fingerprint, so a guest who
+  cleared their browser, opened a private tab or an in-app browser looks NEW to this file — every tap went through the
+  link fetch (and a reward ad) only to be refused at the end, again and again. Once the server says so, this browser
+  knows it for the rest of the UTC day: the next tap opens the sign-up prompt at once. Signing in clears it (hasAuthCookie).
+*/
+const LOCK_KEY = "frenz:guest-locked:v1";
+const utcDay = (now: number) => new Date(now).toISOString().slice(0, 10);
+
+/** The server refused a guest download today (SIGN_IN_REQUIRED). */
+export function markGuestLocked(now: number = Date.now()): void {
+  try {
+    window.localStorage.setItem(LOCK_KEY, utcDay(now));
+  } catch {
+    /* storage blocked — the server keeps refusing, and the prompt still opens on each refusal */
+  }
+}
+
+export function guestLockedToday(now: number = Date.now()): boolean {
+  try {
+    return window.localStorage.getItem(LOCK_KEY) === utcDay(now);
+  } catch {
+    return false;
   }
 }

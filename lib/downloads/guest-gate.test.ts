@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { GUEST_SIGN_IN_EVENT, guestMustSignIn, recordGuestDownload, requestGuestSignIn } from "@/lib/downloads/guest-gate";
+import { GUEST_SIGN_IN_EVENT, guestLockedToday, guestMustSignIn, markGuestLocked, recordGuestDownload, requestGuestSignIn } from "@/lib/downloads/guest-gate";
 
 /*
   Owner, 2026-11-27: "make anonymous users see a sign in prompt … after the 1st download so they have to sign in or
@@ -130,5 +130,30 @@ describe("wired where every download passes", () => {
     // X only on the same answer /login uses, and that route is declared
     expect(p).toContain('fetch("/api/auth/providers"');
     expect(readFileSync(join(process.cwd(), "app/api/auth/providers/route.ts"), "utf8")).toContain("oauthButtons()");
+  });
+});
+
+describe("owner 2026-12-04: a guest the SERVER refused is asked at once on the next tap (34 refused retries)", () => {
+  const NOW = Date.parse("2026-12-04T10:00:00Z");
+  it("a fresh-looking browser the server locked: the next tap asks to sign in, with no download finished here", () => {
+    expect(guestMustSignIn()).toBe(false);
+    markGuestLocked(NOW);
+    expect(guestLockedToday(NOW)).toBe(true);
+    vi.setSystemTime(NOW);
+    expect(guestMustSignIn()).toBe(true);
+    vi.useRealTimers();
+  });
+  it("the lock lasts the UTC day only, and a signed-in member is never asked", () => {
+    markGuestLocked(NOW);
+    expect(guestLockedToday(NOW + 86_400_000)).toBe(false);
+    cookie = "sb-abc-auth-token=x";
+    expect(guestMustSignIn()).toBe(false);
+  });
+  it("the manager remembers the refusal, and the prompt opens above the download ad and says why", () => {
+    const mgr = readFileSync(join(process.cwd(), "features/downloads/manager.ts"), "utf8");
+    expect(mgr).toMatch(/markGuestLocked\(\);\s*requestGuestSignIn\(\);/);
+    const trigger = readFileSync(join(process.cwd(), "features/downloads/guest-sign-in-trigger.tsx"), "utf8");
+    expect(trigger).toContain('zClass="z-[160]"');
+    expect(trigger).toContain("You've used today's free download");
   });
 });

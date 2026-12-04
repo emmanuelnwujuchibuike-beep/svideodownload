@@ -7,7 +7,7 @@ import { readEntitlements } from "@/features/auth/use-entitlements";
 import { addDownload, getSnapshot as getHistorySnapshot } from "@/features/history/store";
 import { limitForPlan, totalUsedBytes } from "@/features/history/usage";
 import { STORAGE_FULL_EVENT, type StorageFullDetail } from "@/lib/downloads/storage-full-event";
-import { guestMustSignIn, recordGuestDownload, requestGuestSignIn } from "@/lib/downloads/guest-gate";
+import { guestMustSignIn, markGuestLocked, recordGuestDownload, requestGuestSignIn } from "@/lib/downloads/guest-gate";
 import { requestUpgradeSheet } from "@/lib/monetization/upgrade-event";
 import { getMedia, mediaKey, saveMedia } from "@/features/downloads/local-media";
 import { toast } from "@/features/ui/toast";
@@ -817,6 +817,8 @@ async function run(id: string) {
     */
     if (/^Sign in to keep downloading/.test(reason)) {
       // the server's guest lock (lib/downloads/guest-pass.ts): the same sign-in sheet as the browser's own check
+      // remembered for today, so the NEXT tap opens the prompt at once instead of fetching and refusing again (owner 2026-12-04)
+      markGuestLocked();
       requestGuestSignIn();
     } else if (/^(Daily|Weekly) (download )?limit reached/.test(reason)) {
       const isFree = /Upgrade to Pro to continue|Sign up or upgrade/.test(reason);

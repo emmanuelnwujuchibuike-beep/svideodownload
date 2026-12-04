@@ -103,15 +103,18 @@ describe("hero videos — the player's promises, read from its source", () => {
   const frame = strip(readFileSync(path.join(ROOT, "features/hero-video/hero-video-show.tsx"), "utf8"));
   const engine = strip(readFileSync(path.join(ROOT, "features/hero-video/hero-video-engine.ts"), "utf8"));
 
-  it("Video 1 is in the page's own HTML — muted, inline, autoplaying — so it loads first (owner, 2026-12-04)", () => {
-    expect(frame).toMatch(/<video[^>]* muted autoplay playsinline[^>]*preload="auto"/);
+  it("the cover and a MUTED Video 1 are in the HTML, its file attached the instant the page is interactive (owner, 2026-12-04)", () => {
+    // no file and no autoplay in the HTML: the 4.4 MB video downloading beside the app's scripts froze the installed app
+    expect(frame).toMatch(/<video[^>]* data-src="[^"]*" muted playsinline[^>]*preload="none"/);
+    expect(frame).not.toMatch(/<video[^>]* autoplay/);
+    expect(frame).toContain('first.src = first.getAttribute("data-src")!');
     // the cover is drawn first, in the same HTML: never the purple ground
     expect(frame).toMatch(/<img class="fz-hv__v is-poster"/);
     expect(frame).not.toContain("dynamic(");
   });
 
-  it("Reduce Motion, Data Saver, 2G, low memory and a tired device take the file off before it loads", () => {
-    for (const k of ["prefers-reduced-motion: reduce", "saveData", '"2g"', "deviceMemory", "frenz:hero-video-tired", 'removeAttribute("src")']) expect(frame).toContain(k);
+  it("Reduce Motion, Data Saver, 2G, low memory and a tired device never get the file", () => {
+    for (const k of ["prefers-reduced-motion: reduce", "saveData", '"2g"', "deviceMemory", "frenz:hero-video-tired", 'setAttribute("data-still", "1")']) expect(frame).toContain(k);
   });
 
   it("turns on the real ended event; the only repeating timer is the dropped-frame check", () => {
@@ -133,9 +136,9 @@ describe("hero videos — the player's promises, read from its source", () => {
     expect(frame).toContain("heroPool.has(key)");
   });
 
-  it("teeth: an unmuted autoplay is caught", () => {
-    const bad = frame.replace(" muted autoplay", " autoplay");
-    expect(/<video[^>]* muted autoplay playsinline/.test(bad)).toBe(false);
+  it("teeth: a file or an autoplay back in the HTML is caught", () => {
+    const bad = frame.replace(' muted playsinline', ' muted autoplay playsinline');
+    expect(/<video[^>]* autoplay/.test(bad)).toBe(true);
   });
 });
 

@@ -4627,6 +4627,8 @@ html[data-hero="robot"] .fz-fx__robo {
    500 px so the words sit on the lower part of the picture, as drawn. */
 .fz-fx.is-video {
   height: calc(560px + var(--frenz-safe-top, 0px));
+  /* black under the video, not the night sky — it is what shows behind the status bar before the poster (owner, 2026-12-04) */
+  background: #000;
   /* no mask over video (a mask is re-applied to every frame on the GPU — owner: "never lags on low gpu"): the shade below
      fades into the page's own colour instead, which looks the same and costs nothing per frame */
   -webkit-mask-image: none;

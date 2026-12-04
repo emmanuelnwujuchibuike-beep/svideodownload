@@ -94,13 +94,23 @@ export const dynamic = "force-static";
  * too (owner, 2026-11-27: "the gradient top section doesn't go to the safe area on browser"). Safari and Chrome colour
  * that strip from theme-color, which the page cannot paint. Only themeColor — the root layout's other viewport fields stay.
  */
-export const viewport: Viewport = {
-  themeColor: [
-    // the wave hero's night sky (2026-11-29) — the robot's turn repaints it (features/downloads/hero-rotation.ts)
-    { media: "(prefers-color-scheme: dark)", color: "#140a38" },
-    { media: "(prefers-color-scheme: light)", color: "#140a38" },
-  ],
-};
+/*
+  🔴 BLACK OVER THE HERO VIDEOS (owner, 2026-12-04: "the browser safe area theme is still not black but dark purple").
+  The browser takes its status-bar strip from the theme-color in the page's own HTML — repainting it from a script came too
+  late — so the page writes BLACK there when the hero videos are on (read when the page is generated, like the hero), and
+  the wave's night sky when they are off.
+*/
+export async function generateViewport(): Promise<Viewport> {
+  const videos = publicHeroVideos(await getHeroVideos()).length > 0;
+  // the wave hero's night sky (2026-11-29) — the robot's turn repaints it (features/downloads/hero-rotation.ts)
+  const colour = videos ? "#000000" : "#140a38";
+  return {
+    themeColor: [
+      { media: "(prefers-color-scheme: dark)", color: colour },
+      { media: "(prefers-color-scheme: light)", color: colour },
+    ],
+  };
+}
 
 export const metadata: Metadata = withSocial({
   title: { absolute: HOME_SEARCH_TITLE },

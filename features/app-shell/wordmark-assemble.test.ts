@@ -62,8 +62,10 @@ describe("the PWA loader assembles the word, F → e", () => {
     expect(js).toContain("if(asmK<1)d.style.setProperty('--asm-k',String(asmK));");
     expect(js).not.toContain("--asm-shift");
     expect(ASSEMBLE_MS * ASSEMBLE_MIN_K).toBeGreaterThanOrEqual(880);
-    // the cover stays up until the word is whole
-    expect(js).toContain("asmLeft-(Date.now()-start)");
+    // 🔴 REVERSED 2026-12-04 (owner: "pwa loader delays a lot, it shouldn't have to wait extra time for the animation"):
+    // the cover lifts as soon as the app's page is there (300 ms at least, never a flash) — it no longer waits for the word
+    expect(js).toContain("var w=Math.max(0,300-(Date.now()-start));");
+    expect(js).not.toContain("asmLeft-(Date.now()-start)");
     expect(css).toContain(`calc(${ASSEMBLE_MS}ms * var(--asm-k,1))`);
     expect(css).toContain("calc(var(--d) * var(--asm-k,1) + var(--asm-shift,0ms))");
     // a member's launch.html holds the opening frame (before its first paint); a guest's plays it

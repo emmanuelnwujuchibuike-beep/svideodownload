@@ -19,12 +19,13 @@ import { heroPool } from "./pool";
  *
  * So the hero is written into the page's OWN HTML — not mounted by a script:
  *   · Poster 1, a plain <img> (preloaded high in <head>): the very first picture, never the purple ground;
- *   · Video 1, `muted autoplay playsinline preload="auto"` with its file: the browser starts it while the HTML is still
- *     arriving — before any script, the bottom nav or anything else. (React does not write `muted` into HTML, and an
- *     unmuted video may not autoplay, so this markup is a string.) It is see-through until its first frame, over the
- *     poster, so the picture hands over with no gap;
- *   · a tiny inline guard right after it: Reduce Motion, Data Saver, 2G, a low-memory device or one already found too
- *     slow this visit → the file is taken off before it loads (Poster 1 stays) and the video is marked `data-still`.
+ *   · Video 1, `muted playsinline` — WITHOUT its file. (React does not write `muted` into HTML, so this markup is a string.)
+ * 🔴 The file is attached the moment the page is interactive (this component's first effect — no `load`, no idle, no
+ * timer), and it plays at once. 2026-12-04, the same day: with the file in the HTML (autoplay) the 4.4 MB video
+ * downloaded alongside the app's own scripts — on a phone's data, in the installed app after a deploy, the app came alive
+ * seconds late: "other buttons freeze after landing … navigations freeze and the video features don't load". The app's
+ * code first, the video the instant after; the poster shows meanwhile. Reduce Motion, Data Saver, 2G, low memory and a
+ * device found too slow this visit never get the file (Poster 1 stays).
  * Everything else — the turns, Video 2, the swipe, the sound, the scroll pause, the dropped-frame guard — is the engine
  * (hero-video-engine.ts), its own chunk fetched after the page has opened. Leaving the page keeps the videos (pool.ts);
  * coming back writes only the poster and the engine puts the kept videos back — no reload, no restart.
@@ -32,16 +33,34 @@ import { heroPool } from "./pool";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
-/** The guard, inline right after Video 1 — runs while the HTML is parsed (a client render does not run it: the engine checks). */
-const GUARD = `(function(){try{var v=document.currentScript.previousElementSibling;var n=navigator,c=n.connection||{};var s=c.saveData||c.effectiveType==="2g"||c.effectiveType==="slow-2g"||matchMedia("(prefers-reduced-motion: reduce)").matches||(n.deviceMemory&&n.deviceMemory<2)||(n.hardwareConcurrency||4)<=2;try{s=s||sessionStorage.getItem("frenz:hero-video-tired")==="1"}catch(e){}if(s){v.removeAttribute("autoplay");v.removeAttribute("src");v.setAttribute("data-still","1");v.load()}}catch(e){}})()`;
+/** No video here: Reduce Motion, Data Saver, 2G, a low-memory device, or one already found too slow this visit. */
+function noVideoHere(): boolean {
+  const n = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string }; deviceMemory?: number };
+  const c = n.connection;
+  let tired = false;
+  try {
+    tired = sessionStorage.getItem("frenz:hero-video-tired") === "1";
+  } catch {
+    /* private mode */
+  }
+  return (
+    !!c?.saveData ||
+    c?.effectiveType === "2g" ||
+    c?.effectiveType === "slow-2g" ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+    (typeof n.deviceMemory === "number" && n.deviceMemory < 2) ||
+    (n.hardwareConcurrency || 4) <= 2 ||
+    tired
+  );
+}
 
 function stageHtml(slides: HeroVideoSlide[], withVideo: boolean): string {
   const s = slides[0]!;
   const size = (o: HeroVideoSlide) => (o.width && o.height ? ` width="${o.width}" height="${o.height}"` : "");
   const img = `<img class="fz-hv__v is-poster" src="${esc(s.poster)}" alt="" aria-hidden="true" fetchpriority="high" decoding="async" draggable="false"${size(s)}>`;
   if (!withVideo) return img;
-  const video = `<video class="fz-hv__v is-on" src="${esc(s.video)}" muted autoplay playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"${size(s)}></video>`;
-  return `${img}${video}<script>${GUARD}</script>`;
+  const video = `<video class="fz-hv__v is-on" data-src="${esc(s.video)}" muted playsinline webkit-playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"${size(s)}></video>`;
+  return `${img}${video}`;
 }
 
 export function HeroVideoShow({
@@ -79,6 +98,18 @@ export function HeroVideoShow({
     if (!el) return;
     let detach: (() => void) | null = null;
     let gone = false;
+    // the instant the page is interactive: Video 1 gets its file and plays (muted) — before the engine's chunk arrives
+    const first = el.querySelector<HTMLVideoElement>(".fz-hv__stage video[data-src]");
+    if (first && !first.getAttribute("src")) {
+      if (noVideoHere()) first.setAttribute("data-still", "1");
+      else {
+        first.muted = true;
+        first.defaultMuted = true;
+        first.preload = "auto";
+        first.src = first.getAttribute("data-src")!;
+        void first.play().catch(() => undefined);
+      }
+    }
     void import("./hero-video-engine").then(({ attachHeroEngine }) => {
       if (!gone) detach = attachHeroEngine(el, slides, { fill });
     });

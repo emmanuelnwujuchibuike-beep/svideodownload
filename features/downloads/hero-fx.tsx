@@ -56,6 +56,9 @@ export function HeroFx({ video }: { video?: ReactNode } = {}) {
       root.removeAttribute("data-hero");
       rememberNext(store, "wave");
       paintThemeColour(document, "wave", root.classList.contains("dark"));
+      // the status-bar strip is black over the videos (owner, 2026-12-04: "turn the purple safe area theme to black") —
+      // edited in place, never replaced (the router owns these tags)
+      for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) if (m.content !== "#000000") m.content = "#000000";
       return () => root.removeAttribute("data-hero-top");
     }
     // this visit's hero is decided (the boot script) — the next visit's is saved right now, before anything else

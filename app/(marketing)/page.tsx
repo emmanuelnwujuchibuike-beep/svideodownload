@@ -10,7 +10,7 @@ import { Hero } from "@/components/landing/hero";
 import { HeroFx } from "@/features/downloads/hero-fx";
 import { HeroVideoBoot } from "@/features/hero-video/hero-video-boot";
 import { HeroVideoShow } from "@/features/hero-video/hero-video-show";
-import { getHeroVideos, publicHeroVideos } from "@/lib/hero-video/server";
+import { getHeroVideos, publicHeroVideos, withPlaceholder } from "@/lib/hero-video/server";
 import { PromoteSection } from "@/components/landing/ecosystem";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -143,7 +143,7 @@ export default async function HomePage() {
   const ads = await getPublicAdSummary();
   const heroVideos = await heroVideosRead;
   // the two hero videos (Admin → Landing → Hero videos) — none: the wave / robot hero exactly as before
-  const videoSlides = publicHeroVideos(heroVideos);
+  const videoSlides = await withPlaceholder(publicHeroVideos(heroVideos));
   const videos = videoSlides.length > 0;
   // the videos fill the hero layer behind the header and the words (owner's design, 2026-12-04)
   const heroVideo = videos ? <HeroVideoShow slides={videoSlides} fill /> : undefined;

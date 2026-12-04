@@ -18,7 +18,7 @@ import { getLandingSettings } from "@/lib/landing/settings";
 import { WelcomeGuard } from "@/features/downloads/welcome-guard";
 import { HeroVideoBoot } from "@/features/hero-video/hero-video-boot";
 import { HeroVideoShow } from "@/features/hero-video/hero-video-show";
-import { getHeroVideos, publicHeroVideos } from "@/lib/hero-video/server";
+import { getHeroVideos, publicHeroVideos, withPlaceholder } from "@/lib/hero-video/server";
 
 /*
   STATIC, like the landing (owner, 2026-11-02: "make /downloads lighter so members keep the speed" — during the Supabase
@@ -185,7 +185,7 @@ async function DownloadsData() {
     // owner 2026-12-04: the two hero videos (cached; none ⇒ the hero as before)
     getHeroVideos(),
   ]);
-  const videoSlides = publicHeroVideos(heroVideos);
+  const videoSlides = await withPlaceholder(publicHeroVideos(heroVideos));
   const videos = videoSlides.length > 0;
 
   return (

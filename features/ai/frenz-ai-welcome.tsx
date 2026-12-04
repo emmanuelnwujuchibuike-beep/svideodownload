@@ -8,7 +8,7 @@ import { FrenzAIWelcomeLive } from "@/features/ai/frenz-ai-welcome-live";
 import type { ShowcaseSlide } from "@/lib/ai/showcase/slides";
 import { HeroVideoShow } from "@/features/hero-video/hero-video-show";
 import { HeroVideoControlsLazy } from "@/features/hero-video/lazy";
-import { getHeroVideos, heroVideoRatio, publicHeroVideos } from "@/lib/hero-video/server";
+import { getHeroVideos, heroVideoRatio, publicHeroVideos, withPlaceholder } from "@/lib/hero-video/server";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -58,7 +58,7 @@ export async function FrenzAIWelcome({
     the videos are the hero and the showcase carousel moves under the words as cards — its slides are the doors to each
     tool, so they stay. Without them, the page is exactly as before. A cached read; this page is ISR / cached.
   */
-  const videoSlides = publicHeroVideos(await getHeroVideos());
+  const videoSlides = await withPlaceholder(publicHeroVideos(await getHeroVideos()));
   const videos = videoSlides.length > 0;
   const pills = (
     <>

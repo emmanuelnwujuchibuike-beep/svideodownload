@@ -1,9 +1,10 @@
 import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import { makeSizedWebp } from "@/lib/media/thumbnail";
 import { sourceUrlProblem } from "@/lib/source-url";
 
-import { embedOnlyProblem, HERO_VIDEO_DEFAULTS, HERO_VIDEO_KEY, normalizeHeroVideos, type HeroVideoSettings } from "./model";
+import { embedOnlyProblem, HERO_VIDEO_DEFAULTS, HERO_VIDEO_KEY, normalizeHeroVideos, type HeroVideoSettings, type HeroVideoSlide } from "./model";
 
 export * from "./model";
 
@@ -127,4 +128,43 @@ function sniffImage(b: Uint8Array): boolean {
   const webp = String.fromCharCode(b[0]!, b[1]!, b[2]!, b[3]!) === "RIFF" && String.fromCharCode(b[8]!, b[9]!, b[10]!, b[11]!) === "WEBP";
   const avif = String.fromCharCode(b[4]!, b[5]!, b[6]!, b[7]!) === "ftyp" && /avi[fs]/.test(String.fromCharCode(b[8]!, b[9]!, b[10]!, b[11]!));
   return jpeg || png || webp || avif;
+}
+
+/*
+  🔴 A PICTURE THE INSTANT THE PAGE ARRIVES (owner, 2026-12-04: "the purple background still shows after landing before the
+  video, instead the video cover"). The poster is its own file (~50 kB from storage) and the shade's violet showed until it
+  came. A 24 px wide copy of it — a few hundred bytes as a data URL — is written into the HTML (hero-video-show.tsx) and
+  stretched to fill the hero, naturally soft; the real poster sharpens in over it, then the video plays. Made when the
+  page is generated (never per visitor) and kept per poster URL; any failure is simply no placeholder.
+*/
+const placeholders = new Map<string, string>();
+
+async function placeholderOf(poster: string): Promise<string> {
+  const known = placeholders.get(poster);
+  if (known !== undefined) return known;
+  let out = "";
+  try {
+    if (!sourceUrlProblem(poster)) {
+      const res = await fetch(poster, { signal: AbortSignal.timeout(6000) });
+      if (res.ok) {
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        if (bytes.byteLength <= 2 * 1024 * 1024) {
+          const small = await makeSizedWebp(bytes, { maxWidth: 24, quality: 45 });
+          if (small && small.buffer.byteLength <= 2048) out = `data:image/webp;base64,${small.buffer.toString("base64")}`;
+        }
+      }
+    }
+  } catch {
+    out = "";
+  }
+  placeholders.set(poster, out);
+  return out;
+}
+
+/** The slides with Video 1's instant placeholder (`blur`) — the only one shown before its own poster. */
+export async function withPlaceholder(slides: HeroVideoSlide[]): Promise<HeroVideoSlide[]> {
+  const first = slides[0];
+  if (!first?.poster) return slides;
+  const blur = await placeholderOf(first.poster);
+  return blur ? [{ ...first, blur }, ...slides.slice(1)] : slides;
 }

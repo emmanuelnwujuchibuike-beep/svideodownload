@@ -70,6 +70,12 @@ export interface HeroVideoSlide {
   width: number;
   height: number;
   duration: number;
+  /**
+   * NOT stored — added when a page is generated (lib/hero-video/server.ts withPlaceholder): a ~1 kB blurred copy of the
+   * poster as a data URL, written into the HTML so the hero shows a picture the instant the page arrives, before the
+   * poster's own file (owner, 2026-12-04: "the purple background still shows after landing before the video").
+   */
+  blur?: string;
 }
 
 export interface HeroVideoSettings {

@@ -68,9 +68,15 @@ describe("the PWA loader assembles the word, F → e", () => {
     expect(js).not.toContain("asmLeft-(Date.now()-start)");
     expect(css).toContain(`calc(${ASSEMBLE_MS}ms * var(--asm-k,1))`);
     expect(css).toContain("calc(var(--d) * var(--asm-k,1) + var(--asm-shift,0ms))");
-    // a member's launch.html holds the opening frame (before its first paint); a guest's plays it
+    // 🔴 REVERSED 2026-12-04 (owner: "it could use the time the first brand loader takes for the animation"): a member's
+    // launch.html PLAYS the assembly and hands off once it is whole — never held, never frozen half-built
     const launch = read("public/launch.html");
-    expect(launch).toContain('if (next !== "/") document.documentElement.className += " fx-hold";');
+    expect(launch).not.toContain('document.documentElement.className += " fx-hold"');
+    expect(launch).toContain(`var ASM_MS = ${ASSEMBLE_MS};`);
+    expect(launch).toContain("if (painted && warmed && assembled && go) go();");
+    // the app's cover then shows the finished word at once — never a second, cut-off assembly
+    expect(js).toContain(`if(Date.now()-fxT0>=${ASSEMBLE_MS}){asmLeft=0;d.classList.add('frenz-boot-asm-done')}`);
+    expect(css).toContain("html.frenz-boot-asm-done.frenz-boot-on .frenz-boot__wm{animation:none}");
     expect(launch).toContain(".fx-hold .fx__asm i,.fx-hold .fx__wm,.fx-hold .fx__glint,.fx-hold .fx__glint::after{animation-play-state:paused}");
     expect(css).toContain("html.frenz-boot-on .frenz-boot__asm i{");
     // no tile in the server HTML: the tiles container is empty and React never hydrates it

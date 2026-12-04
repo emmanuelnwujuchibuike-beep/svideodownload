@@ -4616,6 +4616,13 @@ html[data-hero="robot"] .fz-fx__robo {
   backdrop-filter: none;
   --ai-glass-fill: 0.5;
 }
+/* the instant placeholder under Poster 1: a ~1 kB 24 px copy, stretched — the browser's smoothing makes it soft (no filter) */
+.fz-hv__blur {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
 /* Poster 1 (an <img>, for LCP — hero-video-show.tsx): always under both videos */
 .fz-hv__v.is-poster {
   opacity: 1;
@@ -4633,6 +4640,14 @@ html[data-hero="robot"] .fz-fx__robo {
      fades into the page's own colour instead, which looks the same and costs nothing per frame */
   -webkit-mask-image: none;
   mask-image: none;
+}
+/* 🔴 NO LINE ABOVE THE VIDEO ON /downloads (owner, 2026-12-04, a screenshot of a white strip between the status bar and
+   the signed-in top bar). The layer is pulled up behind the shell's bar by an assumed 5 rem + the safe area; a bar a few
+   pixels taller left a strip of white page showing. The video layer now reaches 3 rem further up (and is 3 rem taller,
+   so its bottom stays put) — above the top of the page it is simply not seen. */
+.fz-cover-page > .fz-fx.is-video {
+  top: calc(-1 * (8rem + var(--frenz-safe-top, 0px) + var(--frenz-announce-h, 0px) + var(--frenz-topbanner-h, 0px)));
+  height: calc(560px + 3rem + var(--frenz-safe-top, 0px));
 }
 /* the shade over the video: a little darker under the header, clear through the middle, then deepening into the night's
    violet under the words so white text always reads, whatever the frame */
@@ -4652,6 +4667,24 @@ html[data-hero="robot"] .fz-fx__robo {
     rgb(59 37 149 / 0.9) 88%,
     hsl(var(--background)) 100%
   );
+}
+/* 🔴 DARKER UNDER THE WORDS, CLEAR WHEN THEY ARE HIDDEN (owner, 2026-12-04: "make the hero videos darker to make the text
+   stand out and when they hide the text the video clear brightness shows"). One even dim over the whole picture; Hide
+   Text fades it away (opacity only — compositor work, nothing repaints) and Show Text brings it back. */
+.fz-hv__shade::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.34);
+  transition: opacity 400ms ease;
+}
+html[data-hero-text="hidden"] .fz-hv__shade::before {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fz-hv__shade::before {
+    transition: none;
+  }
 }
 /* Hide Text (features/hero-video/hero-video-controls.tsx sets <html data-hero-text="hidden">): the heading and its line
    fade where they are — nothing below moves — and the video is seen whole. Never touches the video. */

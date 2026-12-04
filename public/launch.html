@@ -359,10 +359,25 @@ try{if(navigator.standalone===true&&screen.height>0)document.documentElement.sty
     // went straight to the login form. A guest opens the landing (the downloader is on it); a member opens /downloads.
     // The Supabase session cookie is readable (not httpOnly) — the same test the landing and middleware use.
     if (!next) next = /(^|;\s*)sb-[^=]*-auth-token/.test(document.cookie) ? "/downloads" : "/";
-    // owner, 2026-11-29 ("the animated wordmark stops half and waits until it opens"): the app's cover plays the whole
-    // assembly while the app loads — this page, which the phone freezes mid-hand-off, holds the opening frame. Before
-    // the first paint (this script runs in the parse task). A guest's landing opens from the worker at once: it plays here.
-    if (next !== "/") document.documentElement.className += " fx-hold";
+    /*
+      🔴 THE WORDMARK ASSEMBLES HERE, AND THE HAND-OFF WAITS FOR IT (owner, 2026-12-04: "the pwa loader shows a first brand
+      frenzsave for a bit too long then immediately opens without the animation — it could use the time the first brand
+      loader takes for the animation"). Reverses 2026-11-29, when a member's launch held the opening frame and the app's
+      cover played the assembly: that cover now lifts the moment the app is ready, so the assembly plays HERE, in the time
+      this screen waits anyway, and the hand-off comes once it is whole (ASM_MS) — never frozen half-built. The app's
+      cover then shows the finished word (boot-splash.tsx, frenz-boot-asm-done). Reduce Motion: no wait.
+    */
+    var ASM_MS = 1557; // lib/brand/wordmark-assemble.ts ASSEMBLE_MS (wordmark-assemble.test.ts keeps them equal)
+    var assembled = next === "/";
+    try {
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) assembled = true;
+    } catch (e) {}
+    if (!assembled) {
+      setTimeout(function () {
+        assembled = true;
+        tryGo();
+      }, ASM_MS);
+    }
     // owner, 2026-10-28: "fix the white screen on the PWA". The app paints nothing — its loader included — until its
     // stylesheet has loaded; ask the worker to start that download NOW, in parallel with the navigation below
     // (public/sw/strategies.js warmAppShellCss). Members only: a guest goes to the landing, which needs none of it.
@@ -382,7 +397,7 @@ try{if(navigator.standalone===true&&screen.height>0)document.documentElement.sty
     var painted = false;
     var go;
     var tryGo = function () {
-      if (painted && warmed && go) go();
+      if (painted && warmed && assembled && go) go();
     };
     try {
       if (next !== "/" && navigator.serviceWorker && navigator.serviceWorker.controller && typeof MessageChannel === "function") {

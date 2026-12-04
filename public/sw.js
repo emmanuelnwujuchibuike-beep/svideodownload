@@ -12,6 +12,8 @@
  * file, bump BOTH the version number in this comment AND SWX.VERSION in
  * config.js, so this entry file's bytes always change too.
  *
+ * rev 2026-12-04 (v31 kept, same reason): launch.html (precached) plays the wordmark assembly for a member too and hands
+ * off once it is whole — the app's cover no longer plays it ("it could use the time the first brand loader takes").
  * rev 2026-12-03 (v31 kept, same reason): launch.html (precached) shows the finished wordmark while a member's launch
  * is held, instead of the empty opening frame that showed white on a slow network.
  * rev 2026-12-01 (v31 kept, same reason): "Frenz is offline" right after using the app. strategies.js retries a

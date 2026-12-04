@@ -108,7 +108,8 @@ describe("the app-shell stylesheet warm-up for the PWA launch", () => {
   const waitsForWarm = (launch: string, lifecycle: string) =>
     /event\.ports\[0\]\.postMessage\("warm"\)/.test(lifecycle) &&
     /ch\.port1\.onmessage = function \(\) \{\s*warmed = true;\s*tryGo\(\);/.test(launch) &&
-    /if \(painted && warmed && go\) go\(\);/.test(launch) &&
+    // 2026-12-04: the hand-off also waits for the wordmark to be whole (`assembled`, owner) — warm is still required
+    /if \(painted && warmed && assembled && go\) go\(\);/.test(launch) &&
     /var WARM_CAP_MS = \d{3,4};/.test(launch) &&
     !/requestAnimationFrame\(go\)/.test(launch);
   it("the launch screen stays until the stylesheet is warm, capped so it never hangs", () => {
@@ -116,7 +117,7 @@ describe("the app-shell stylesheet warm-up for the PWA launch", () => {
     const lifecycle = readFileSync(path.join(SW_DIR, "lifecycle.js"), "utf8");
     expect(waitsForWarm(launch, lifecycle)).toBe(true);
     // teeth: handing off on the paint alone again, or a worker that never answers, fails
-    expect(waitsForWarm(launch.replace("if (painted && warmed && go) go();", "if (painted && go) go();"), lifecycle)).toBe(false);
+    expect(waitsForWarm(launch.replace("if (painted && warmed && assembled && go) go();", "if (painted && assembled && go) go();"), lifecycle)).toBe(false);
     expect(waitsForWarm(launch, lifecycle.replace('event.ports[0].postMessage("warm")', "void 0"))).toBe(false);
     expect(waitsForWarm(launch.replace(/var WARM_CAP_MS = \d+;/, ""), lifecycle)).toBe(false);
   });

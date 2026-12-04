@@ -20,6 +20,7 @@ import type { AdPageContext } from "./catalog";
 import { locationAllowed, type VisitorPlace } from "./targeting";
 import { pageMatches, type EligibleAd, type FormatRules } from "./eligibility";
 import { __resetMomentClaims } from "./moment-events";
+import { byInterest, interestPool, readInterests } from "./interests-match";
 import { pickNextNoRepeat } from "./rotation";
 import type { ServingPayload } from "./serving-payload";
 
@@ -98,7 +99,8 @@ export function poolFor(payload: ServingPayload | null, placement: string, page:
       servableOn(ad, p.pages, page, now) &&
       (ad.mediaType !== "video" || max === null || (ad.duration !== null && ad.duration > 0 && ad.duration <= max)),
   );
-  return ads.length ? { ads, rules: p.rules } : { ads: [], rules: p.rules };
+  // owner 2026-12-03: matching ads first (a banner starts its rotation with one) — nothing is removed
+  return ads.length ? { ads: byInterest(ads, readInterests(now)), rules: p.rules } : { ads: [], rules: p.rules };
 }
 
 /* ─────────────────────── no-repeat + frequency (per device) ─────────────────────── */
@@ -148,7 +150,8 @@ function lastFor(placement: string): Last | null {
 
 /** The next ad for a one-at-a-time placement: never the one it showed last while another exists. */
 export function nextFromPool(placement: string, pool: readonly EligibleAd[], random: () => number = Math.random): EligibleAd | null {
-  return pickNextNoRepeat(pool, lastFor(placement)?.cr ?? null, random);
+  // owner 2026-12-03: ads matching what this device saves are chosen more often; the others keep their turns
+  return pickNextNoRepeat(interestPool(pool, readInterests(), random), lastFor(placement)?.cr ?? null, random);
 }
 
 /** The creative this placement showed last (Part 10: a warmed ad never repeats it). */

@@ -25,7 +25,7 @@ import { pickFormat } from "@/lib/download-hub/context";
    strip above — the shared `SupportedPlatforms` owns the marks now. Only
    `detectPlatform` is still needed, for the live "Detected …" line. */
 import { detectPlatform, platformLinkPhrase } from "@/lib/platforms";
-import { cn } from "@/lib/utils";
+import { cn, formatCompactNumber } from "@/lib/utils";
 import { checkSourceUrl } from "@/lib/source-url";
 import type { MediaKind, PlatformId } from "@/types";
 import { PASTE_LINK_PLACEHOLDER } from "@/lib/downloads/paste-placeholder";
@@ -106,7 +106,10 @@ export function DownloadBox({
   multiLink = DEFAULT_MULTI_LINK_PUBLIC,
   /** Rendered between the paste box and the Multi-Link block — see below. */
   afterForm,
+  /** owner 2026-12-03: the total downloads beside the platforms line (lib/downloads/public-count.ts); null: nothing shown */
+  downloadCount = null,
 }: {
+  downloadCount?: { value: number; sample: boolean } | null;
   /** "frenz" — the redesigned Home (design/Main.dc.html): the batch card is rendered by the page, outside this box. */
   surface?: "hero" | "card" | "frenz";
   platformStatus?: PlatformStatusMap;
@@ -279,12 +282,24 @@ export function DownloadBox({
     () => frenz ? (
       /* The design's one line of names (design/Main.dc.html); "+N more" opens the full, tappable grid with each platform's status. */
       <>
-        <p className="px-2 pb-[3px] pt-[13px] text-[14px] text-[#6e6e7e] dark:text-frenz-muted">
-          {FRENZ_PLATFORM_NAMES.join(", ")}{" "}
-          <button type="button" onClick={toggleMore} aria-expanded={morePlatforms} className="font-bold text-[#4f5bf0] hover:text-frenz-violet dark:text-frenz-blue">
-            {morePlatforms ? "Show less" : `+${FRENZ_MORE_COUNT} more`}
-          </button>
-        </p>
+        <div className="flex items-center gap-3 px-2 pb-[3px] pt-[13px]">
+          <p className="m-0 min-w-0 flex-1 text-[14px] text-[#6e6e7e] dark:text-frenz-muted">
+            {FRENZ_PLATFORM_NAMES.join(", ")}{" "}
+            <button type="button" onClick={toggleMore} aria-expanded={morePlatforms} className="font-bold text-[#4f5bf0] hover:text-frenz-violet dark:text-frenz-blue">
+              {morePlatforms ? "Show less" : `+${FRENZ_MORE_COUNT} more`}
+            </button>
+          </p>
+          {/* owner 2026-12-03: the number, and a title that cannot be read as one platform's downloads — the total on
+              Frenzsave, every file counted. "Sample total" while the admin's test switch is on. */}
+          {downloadCount ? (
+            <p className="m-0 shrink-0 text-right leading-none" title={downloadCount.sample ? "" : "Files saved on Frenzsave, all platforms"}>
+              <span className="block text-[15px] font-bold tabular-nums text-frenz-ink">{formatCompactNumber(downloadCount.value)}</span>
+              <span className="mt-1 block text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#8f8f9f] dark:text-frenz-muted">
+                {downloadCount.sample ? "Sample total" : "Total downloads"}
+              </span>
+            </p>
+          ) : null}
+        </div>
         {morePlatforms ? (
           <SupportedPlatforms surface="light" className="mt-3" statuses={platformStatus} onPick={pickPlatform} expanded onToggleMore={toggleMore} />
         ) : null}
@@ -299,7 +314,7 @@ export function DownloadBox({
         onToggleMore={toggleMore}
       />
     ),
-    [frenz, onCard, platformStatus, pickPlatform, morePlatforms, toggleMore],
+    [frenz, onCard, platformStatus, pickPlatform, morePlatforms, toggleMore, downloadCount],
   );
   const detected = useMemo(() => (url ? detectPlatform(url) : null), [url]);
 

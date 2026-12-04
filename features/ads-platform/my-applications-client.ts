@@ -12,7 +12,7 @@ import { normalizeTargets, type TargetLocation } from "@/lib/ads-platform/target
 export interface MyCreative {
   id: string;
   status: string;
-  media_type: "image" | "video" | "slides";
+  media_type: "image" | "video" | "slides" | "link";
   media_url: string | null;
   thumbnail_url: string | null;
   destination_url: string | null;

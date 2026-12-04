@@ -568,6 +568,16 @@ async function run(id: string) {
   */
   const firstPrepare = !preparingAnnounced.has(id);
   preparingAnnounced.add(id);
+  /*
+    owner, 2026-12-03: "users see ads according to what they download". Each save adds its topics (its link, caption and
+    hashtags) to this device's small interest profile (lib/ads-platform/interests.ts). Loaded lazily — the keyword lists
+    never weigh on the page — and never able to touch the download.
+  */
+  if (firstPrepare) {
+    void import("@/lib/ads-platform/interests")
+      .then((m) => m.recordSaveInterest({ url: task.url, title: task.title }))
+      .catch(() => undefined);
+  }
   const detail: DownloadPreparingDetail = {
     id,
     batchId: task.batchId ?? null,

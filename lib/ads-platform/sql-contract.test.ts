@@ -72,7 +72,10 @@ describe("TS ⇄ SQL: one vocabulary", () => {
     // 0211 adds the ALL_SLOTS format after 0195's six
     const M211 = readFileSync(join(process.cwd(), "supabase/migrations/0211_ad_all_slots.sql"), "utf8");
     const formats211 = M211.slice(M211.indexOf("insert into public.ad_formats"), M211.indexOf("update public.ad_formats"));
-    expect([...formats.matchAll(/\('([A-Z_]+)', '/g), ...formats211.matchAll(/\('([A-Z_]+)', '/g)].map((m) => m[1])).toEqual([...AD_FORMAT_CODES]);
+    // 0337 adds the STUDIO format (Apps Studio) after ALL_SLOTS
+    const M337 = readFileSync(join(process.cwd(), "supabase/migrations/0337_ad_studio_slot.sql"), "utf8");
+    const formats337 = M337.slice(M337.indexOf("insert into public.ad_formats"), M337.indexOf("update public.ad_formats"));
+    expect([...formats.matchAll(/\('([A-Z_]+)', '/g), ...formats211.matchAll(/\('([A-Z_]+)', '/g), ...formats337.matchAll(/\('([A-Z_]+)', '/g)].map((m) => m[1])).toEqual([...AD_FORMAT_CODES]);
     const placements = SQL.slice(SQL.indexOf("insert into public.ad_placements"), SQL.indexOf("insert into public.ad_durations"));
     // placements seeded after 0195, in migration order: 0203 (HD + batch download rewards), 0207 (history_grid), 0243 (history_story), then 0211 (all_slots) last in the list
     const M203 = readFileSync(join(process.cwd(), "supabase/migrations/0203_download_reward_placements.sql"), "utf8");
@@ -81,7 +84,9 @@ describe("TS ⇄ SQL: one vocabulary", () => {
     const rows211 = M211.slice(M211.indexOf("insert into public.ad_placements"));
     const M243 = readFileSync(join(process.cwd(), "supabase/migrations/0243_ad_history_story.sql"), "utf8");
     const rows243 = M243.slice(M243.indexOf("insert into public.ad_placements"));
-    const seeded = [...placements.matchAll(/\('([a-z_]+)', '/g), ...M203.matchAll(/\('([a-z_]+)', '/g), ...rows207.matchAll(/\('([a-z_]+)', '/g), ...rows243.matchAll(/\('([a-z_]+)', '/g), ...rows211.matchAll(/\('([a-z_]+)', '/g)].map((m) => m[1]);
+    // 0337: Apps Studio's placement, after all_slots
+    const rows337 = M337.slice(M337.indexOf("insert into public.ad_placements"), M337.indexOf("update public.ad_placements"));
+    const seeded = [...placements.matchAll(/\('([a-z_]+)', '/g), ...M203.matchAll(/\('([a-z_]+)', '/g), ...rows207.matchAll(/\('([a-z_]+)', '/g), ...rows243.matchAll(/\('([a-z_]+)', '/g), ...rows211.matchAll(/\('([a-z_]+)', '/g), ...rows337.matchAll(/\('([a-z_]+)', '/g)].map((m) => m[1]);
     expect(seeded).toEqual([...AD_PLACEMENT_CODES]);
     expect(rows207).toMatch(/\('history_grid', 'History grid', '[^']+', 'CONTENT_BANNER', array\['history'\]/);
     expect(M207).toContain("on conflict (code) do nothing");

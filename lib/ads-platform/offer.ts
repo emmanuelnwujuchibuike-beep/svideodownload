@@ -20,6 +20,7 @@
  */
 
 import { SPEC_DEFAULTS, uploadBytesOf } from "./media-spec";
+import { IMAGE_MIN_DWELL_SECONDS } from "./rotation";
 
 export type Currency = "CREDIT" | "USD" | "NGN";
 
@@ -295,10 +296,13 @@ export function formatSpecs(f: CatalogFormat): string[] {
   if (f.width && f.height) out.push(`${f.width} × ${f.height}`);
   else if (f.height) out.push(`Image ${STRIP_IMAGE_HEIGHT.min}–${STRIP_IMAGE_HEIGHT.max} px tall, fitted to every screen`);
   else out.push("Full-screen");
-  out.push(f.media_types.length === 2 ? "Image or video" : f.media_types[0] === "video" ? "Video" : "Image");
+  // 0337: Apps Studio takes image, video OR a website on its own
+  if (f.media_types.includes("link")) out.push("Image, video, or just your website link");
+  else out.push(f.media_types.length === 2 ? "Image or video" : f.media_types[0] === "video" ? "Video" : "Image");
   if (f.media_types.includes("video") && f.max_duration_seconds) out.push(`Video up to ${f.max_duration_seconds} s`);
   out.push(`Up to ${formatBytes(f.max_file_bytes)}`);
-  if (f.rotation_seconds) out.push(`Rotates every ${f.rotation_seconds} s`);
+  // the real rotation (lib/ads-platform/rotation.ts dwellSeconds): a picture stays at least 5 s, a video plays to its end
+  if (f.rotation_seconds) out.push(f.media_types.includes("video") ? `Pictures show ${Math.max(f.rotation_seconds, IMAGE_MIN_DWELL_SECONDS)} s, videos play to the end` : `Rotates every ${Math.max(f.rotation_seconds, IMAGE_MIN_DWELL_SECONDS)} s`);
   // 0205 (owner, 2026-10-09): formats without a timer change on every show (every download, every break)
   else out.push("A new ad each time it shows");
   return out;

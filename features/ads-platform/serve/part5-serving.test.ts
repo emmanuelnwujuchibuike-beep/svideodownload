@@ -408,8 +408,10 @@ describe("ONE physical slot → ONE provider (slots addendum)", () => {
     expect(new Set(covered).size).toBe(covered.length);
     const paid = new Set(AD_SLOTS.map((x) => x.paidPlacement));
     // 0211: "all_slots" is a package, not a physical slot — it is served through every slot's own pool
-    for (const p of AD_PLACEMENT_CODES) if (p !== "all_slots") expect(paid.has(p), p).toBe(true);
+    // 0337: Apps Studio has no network provider to route — the Studio sheet's own runtime (public/studio-ads.js) serves it
+    for (const p of AD_PLACEMENT_CODES) if (p !== "all_slots" && p !== "studio_page") expect(paid.has(p), p).toBe(true);
     expect(paid.has("all_slots")).toBe(false);
+    expect(readFileSync(join(process.cwd(), "public/studio-ads.js"), "utf8")).toContain('var PLACEMENT = "studio_page";');
   });
 
   it("new inventory only where no network slot existed", () => {

@@ -6,6 +6,7 @@ import { getMultiLinkSettings, publicMultiLinkConfig } from "@/lib/downloads/mul
 import { getPlatformStatus } from "@/lib/platform-status-store";
 import { StudioMore } from "@/features/more-from-studio/studio-more";
 import { getStudioLinks, visibleStudioLinks } from "@/lib/more-from-studio/links";
+import { getPublicDownloadCount } from "@/lib/downloads/public-count";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -46,7 +47,7 @@ export async function Hero() {
     weight" — the Wallpapers card is static, and Frenz AI is a plain glass row between the paste card and Batch
     download, features/downloads/frenz-ai-row.tsx).
   */
-  const [platformStatus, multiLink, landing, studio, adDiscount] = await Promise.all([
+  const [platformStatus, multiLink, landing, studio, adDiscount, downloadCount] = await Promise.all([
     getPlatformStatus(),
     // a cached settings read, so it adds no measurable time to the hero
     getMultiLinkSettings(),
@@ -56,6 +57,8 @@ export async function Hero() {
     getStudioLinks(),
     // the live ad promotion's percentage for the "Advertise on Frenz" tag (null ⇒ no tag)
     getAdDiscount(),
+    // owner 2026-12-03: the total downloads beside the platforms line (one count when the page is generated; null ⇒ none)
+    getPublicDownloadCount(),
   ]);
 
   return (
@@ -64,6 +67,7 @@ export async function Hero() {
         notice={landing.serviceNoticeEnabled ? <ServiceNotice /> : null}
         studio={<StudioMore links={visibleStudioLinks(studio)} />}
         adDiscount={adDiscount}
+        downloadCount={downloadCount}
         platformStatus={platformStatus}
         showDisclaimer
         multiLink={publicMultiLinkConfig(multiLink)}

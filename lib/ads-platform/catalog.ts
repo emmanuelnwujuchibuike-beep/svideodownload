@@ -24,6 +24,8 @@ export const AD_FORMAT_CODES = [
   "REWARD_VIDEO",
   // 0211: one campaign in every slot (served through each slot's own format rules)
   "ALL_SLOTS",
+  // 0337: Apps Studio — 5 spots in the Studio sheet; an image, a video or a website link (lib/ads-platform/studio.ts)
+  "STUDIO",
 ] as const;
 export type AdFormatCode = (typeof AD_FORMAT_CODES)[number];
 
@@ -48,6 +50,8 @@ export const AD_PLACEMENT_CODES = [
   "history_story",
   // 0211: the "All slots" package — not a physical slot; merged into every slot's rotation
   "all_slots",
+  // 0337: Apps Studio (the Studio sheet under the paste box)
+  "studio_page",
 ] as const;
 export type AdPlacementCode = (typeof AD_PLACEMENT_CODES)[number];
 
@@ -65,8 +69,9 @@ export const AD_PAGES = ["all_pages", "download", "download_result", "feed", "re
 export type AdPage = (typeof AD_PAGES)[number];
 export type AdPageContext = Exclude<AdPage, "all_pages">;
 
-/** 0334: "slides" — 2 to 5 images shown as a 15 s show, with an optional audio track (lib/ads-platform/slides.ts) */
-export const AD_MEDIA_TYPES = ["image", "video", "slides"] as const;
+/** 0337: "link" — a website-only Apps Studio ad: the card is the site's own preview (og:image, title, description); media_url is that image or null.
+ * 0334: "slides" — 2 to 5 images shown as a 15 s show, with an optional audio track (lib/ads-platform/slides.ts) */
+export const AD_MEDIA_TYPES = ["image", "video", "slides", "link"] as const;
 export type AdMediaType = (typeof AD_MEDIA_TYPES)[number];
 
 /**

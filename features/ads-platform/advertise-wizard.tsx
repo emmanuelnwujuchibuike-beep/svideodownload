@@ -24,6 +24,8 @@ import {
 import type { CampaignStatus } from "@/lib/ads-platform/catalog";
 import { checkDestinationUrl } from "@/lib/ads-platform/creative-validation";
 import { adMessage } from "@/lib/ads-platform/messages";
+import { IMAGE_MIN_DWELL_SECONDS } from "@/lib/ads-platform/rotation";
+import { isSocialDestination, STUDIO_PLACEMENT } from "@/lib/ads-platform/studio";
 import {
   bestPromotion,
   estimate,
@@ -386,6 +388,8 @@ export function AdvertiseWizard() {
   const dest = normalizeDestination(form.destination);
   const destOk = checkDestinationUrl(dest).status === "valid";
   const host = destOk ? destinationHost(dest) : null;
+  // 0337: Apps Studio shows apps and websites only (lib/ads-platform/studio.ts) — said here, before the server refuses it
+  const studioSocial = destOk && form.placementCodes.includes(STUDIO_PLACEMENT) && isSocialDestination(dest);
   const problems = detailsProblems(form);
 
   /** Create or update the draft on the server — only when the choices changed. */
@@ -571,8 +575,9 @@ export function AdvertiseWizard() {
       campaignId: a.id,
       savedKey: choiceKey({ formatCode: a.formatCode, placementCodes: a.placementCodes, durationId: a.durationId, ...model }),
       ...model,
-      creative: c && c.media_url
-        ? { id: c.id, mediaType: c.media_type, mediaUrl: c.media_url, thumbnailUrl: c.thumbnail_url, width: c.width, height: c.height, durationSeconds: c.duration_seconds === null ? null : Number(c.duration_seconds), sizeBytes: c.file_size_bytes }
+      // 0337: a website-only Studio ad may have no picture
+      creative: c && (c.media_url || c.media_type === "link")
+        ? { ...(c.media_type === "link" ? { site: { url: c.destination_url ?? "", title: c.headline ?? "", description: c.description ?? "", siteName: "" } } : {}), id: c.id, mediaType: c.media_type, mediaUrl: c.media_url ?? "", thumbnailUrl: c.thumbnail_url, width: c.width, height: c.height, durationSeconds: c.duration_seconds === null ? null : Number(c.duration_seconds), sizeBytes: c.file_size_bytes }
         : null,
       name: a.name,
       businessName: form.businessName,
@@ -594,7 +599,7 @@ export function AdvertiseWizard() {
     placement: form.placementCodes.length > 0 && !form.placementCodes.some((c) => isFull(slots?.get(c))),
     duration: !!form.durationId && durations.some((d) => d.id === form.durationId) && (!views || (!!rates && target !== null && !belowMin)),
     creative: !!form.creative,
-    details: destOk && Object.keys(problems).length === 0,
+    details: destOk && !studioSocial && Object.keys(problems).length === 0,
     preview: true,
     rules: rulesAccepted,
     review: rulesAccepted,
@@ -602,7 +607,7 @@ export function AdvertiseWizard() {
 
   const previewCreative = localPreview
     ? { src: localPreview.src, mediaType: localPreview.mediaType, slides: localPreview.slides, durationSeconds: form.creative?.durationSeconds }
-    : form.creative
+    : form.creative && (form.creative.mediaType !== "link" || form.creative.mediaUrl)
       ? {
           src: form.creative.mediaUrl,
           // a slideshow previews as its slides (or its cover, when only the cover is known)
@@ -799,7 +804,7 @@ export function AdvertiseWizard() {
           <StepTitle title="How long should it run?" sub="You're buying campaign time: your ad stays eligible to be shown for this many days." />
           <div className="mt-3">
             <Notice icon={Clock}>
-              Campaign length isn&apos;t how long one ad stays on screen.{format?.rotation_seconds ? ` Banners rotate every ${format.rotation_seconds} seconds;` : ""} your campaign keeps running for the days you choose.
+              Campaign length isn&apos;t how long one ad stays on screen.{format?.rotation_seconds ? ` A picture shows for ${Math.max(format.rotation_seconds, IMAGE_MIN_DWELL_SECONDS)} seconds and a video plays to its end before the next ad;` : ""} your campaign keeps running for the days you choose.
             </Notice>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2.5 min-[480px]:grid-cols-3" role="radiogroup" aria-label="Campaign duration">
@@ -860,7 +865,12 @@ export function AdvertiseWizard() {
               current={form.creative}
               ensureDraft={() => checkpoint()}
               onUploaded={(c, local) => {
-                update({ creative: c });
+                // 0337: a website-only ad fills the link and the words from the site itself — the advertiser can still edit the words
+                update(
+                  c.site
+                    ? { creative: c, destination: c.site.url, headline: form.headline || c.site.title, description: form.description || c.site.description, businessName: form.businessName || c.site.siteName }
+                    : { creative: c },
+                );
                 setLocalPreview((old) => {
                   if (old) for (const u of new Set([old.src, ...(old.slides ?? [])])) URL.revokeObjectURL(u);
                   return local;
@@ -886,7 +896,7 @@ export function AdvertiseWizard() {
         <section>
           <StepTitle title="Where should people go?" sub="The page people reach when they tap your ad." />
           <div className="mt-4 space-y-4">
-            <Field label="Destination URL" htmlFor="ad-dest" error={form.destination && !destOk ? adMessage("url_invalid") : null}>
+            <Field label="Destination URL" htmlFor="ad-dest" error={form.destination && !destOk ? adMessage("url_invalid") : studioSocial ? adMessage("studio_social_link") : null}>
               <input
                 id="ad-dest"
                 type="url"

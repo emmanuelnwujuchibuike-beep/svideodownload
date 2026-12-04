@@ -96,6 +96,52 @@ export function posterFromVideo(file: File, maxWidth = 640): Promise<Blob | null
   });
 }
 
+/** A canvas as a WebP (JPEG where WebP encoding is missing — Safari hands back a PNG otherwise). */
+function canvasBlob(c: HTMLCanvasElement): Promise<Blob | null> {
+  return new Promise((resolve) => c.toBlob((b) => (b && b.type === "image/webp" ? resolve(b) : c.toBlob((j) => resolve(j), "image/jpeg", 0.85)), "image/webp", 0.82));
+}
+
+/**
+ * The frame a video element is showing now, as the ad's cover (owner, 2026-12-03: "the video should show the video cover
+ * and user should be able to select video cover"). Up to 960 px wide, so the cover stays sharp in the Apps Studio card
+ * and well under the server's 600 KB poster limit.
+ */
+export function coverFromVideoFrame(v: HTMLVideoElement, maxWidth = 960): Promise<Blob | null> {
+  if (!v.videoWidth || !v.videoHeight) return Promise.resolve(null);
+  const scale = Math.min(1, maxWidth / v.videoWidth);
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(v.videoWidth * scale));
+  c.height = Math.max(1, Math.round(v.videoHeight * scale));
+  const ctx = c.getContext("2d");
+  if (!ctx) return Promise.resolve(null);
+  ctx.drawImage(v, 0, 0, c.width, c.height);
+  return canvasBlob(c);
+}
+
+/** A picture the advertiser chose as the video's cover, resized the same way. */
+export function coverFromImage(file: File, maxWidth = 960): Promise<Blob | null> {
+  const url = URL.createObjectURL(file);
+  return new Promise<Blob | null>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxWidth / Math.max(1, img.naturalWidth));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = c.getContext("2d");
+      URL.revokeObjectURL(url);
+      if (!ctx) return resolve(null);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      void canvasBlob(c).then(resolve);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(null);
+    };
+    img.src = url;
+  });
+}
+
 /** PUT to a signed upload URL with progress. Resolves true only on a 2xx. */
 export function putWithProgress(opts: { url: string; body: Blob; contentType: string; onProgress?: (fraction: number) => void; signal?: AbortSignal }): Promise<boolean> {
   const end = beginCriticalActivity();

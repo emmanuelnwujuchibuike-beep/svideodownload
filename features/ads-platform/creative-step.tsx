@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, CircleCheck, CloudUpload, Film, GalleryHorizontal, ImageUp, LoaderCircle, RefreshCw, X } from "lucide-react";
+import { CircleAlert, CircleCheck, CloudUpload, Film, GalleryHorizontal, Globe, ImageUp, LoaderCircle, RefreshCw, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { Chip, Notice } from "./advertise-ui";
 import { prepareCreativeFile, waitForProcessing } from "./creative-prep";
 import { mediaTypeOf, posterFromVideo, putWithProgress, readLocalMedia } from "./upload-client";
+import { VideoCoverPicker } from "./video-cover-picker";
 
 /**
  * Step 4 — the upload, as simple as one tap.
@@ -28,10 +29,15 @@ import { mediaTypeOf, posterFromVideo, putWithProgress, readLocalMedia } from ".
  */
 
 const SlidesStep = dynamic(() => import("./slides-step").then((m) => m.SlidesStep), { ssr: false });
+// 0337: the website-only Apps Studio ad (features/ads-platform/link-step.tsx), loaded only when chosen
+const LinkStep = dynamic(() => import("./link-step").then((m) => m.LinkStep), { ssr: false });
 
 export interface UploadedCreative {
   id: string;
-  mediaType: "image" | "video" | "slides";
+  /** 0337: "link" — a website-only Apps Studio ad (no file: the site's own preview) */
+  mediaType: "image" | "video" | "slides" | "link";
+  /** 0337: what the site says about itself — the wizard pre-fills the link and the words with it */
+  site?: { url: string; title: string; description: string; siteName: string };
   /** 0334: a slideshow's slides as the preview shows them (local copies right after upload), and whether it has a track */
   slides?: string[] | null;
   audio?: boolean;
@@ -50,6 +56,8 @@ type Phase =
   | { kind: "uploading"; progress: number }
   | { kind: "verifying" }
   | { kind: "processing" }
+  /** owner 2026-12-03: "user should be able to select video cover" — the video waits here for its cover before uploading */
+  | { kind: "cover"; file: File }
   | { kind: "error"; messages: string[] };
 
 /** Past the page's wait (creative-prep PROCESSING_WAIT_MS) the transcode keeps going server-side. */
@@ -84,7 +92,9 @@ export function CreativeStep({
     (slides-step.tsx, loaded only when chosen). Owner, 2026-12-02: "this only works for reward video so users can use slides as video".
   */
   const takesSlides = format.media_types.includes("slides");
-  const [mode, setMode] = useState<"file" | "slides">(current?.mediaType === "slides" ? "slides" : "file");
+  // 0337: Apps Studio also takes a website on its own
+  const takesLink = format.media_types.includes("link");
+  const [mode, setMode] = useState<"file" | "slides" | "link">(current?.mediaType === "slides" ? "slides" : current?.mediaType === "link" ? "link" : "file");
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -157,6 +167,13 @@ export function CreativeStep({
       return setPhase({ kind: "error", messages: verdict.errors.map((c) => adMessage(c, facts)) });
     }
 
+    // owner 2026-12-03: a video waits for its cover (VideoCoverPicker) — the upload starts from "Use this cover"
+    if (kind === "video") return setPhase({ kind: "cover", file: upload });
+    await send(upload, kind, null);
+  };
+
+  const send = async (upload: File, kind: "image" | "video", cover: Blob | null) => {
+    setPhase({ kind: "checking" });
     const campaignId = await ensureDraft();
     if (!campaignId) return setPhase({ kind: "idle" });
     const ticket = await post<{ creativeId: string; uploadUrl: string; posterUploadUrl: string | null }>("/api/ads/advertiser/upload", {
@@ -170,7 +187,7 @@ export function CreativeStep({
     abortRef.current = new AbortController();
     setPhase({ kind: "uploading", progress: 0 });
     if (kind === "video" && ticket.data.posterUploadUrl) {
-      const poster = await posterFromVideo(upload);
+      const poster = cover ?? (await posterFromVideo(upload));
       if (poster) await putWithProgress({ url: ticket.data.posterUploadUrl, body: poster, contentType: poster.type || "image/webp", signal: abortRef.current.signal });
     }
     const ok = await putWithProgress({
@@ -227,12 +244,14 @@ export function CreativeStep({
   const fileTypes = format.media_types.filter((m) => m === "image" || m === "video");
   const mediaWord = fileTypes.length === 2 ? "image or video" : fileTypes[0] === "video" ? "video" : "image";
 
-  const modeSwitch = takesSlides ? (
-    <div className="mt-4 grid grid-cols-2 gap-1 rounded-full bg-slate-100 p-1 dark:bg-white/[0.06]" role="tablist" aria-label="Creative type">
-      {([
-        ["file", fileTypes.length === 2 ? "Image or video" : fileTypes[0] === "image" ? "Image" : "Video", Film],
-        ["slides", "Slides", GalleryHorizontal],
-      ] as const).map(([m, label, Icon]) => (
+  const modes = [
+    ["file", fileTypes.length === 2 ? "Image or video" : fileTypes[0] === "image" ? "Image" : "Video", Film] as const,
+    ...(takesSlides ? [["slides", "Slides", GalleryHorizontal] as const] : []),
+    ...(takesLink ? [["link", "Website only", Globe] as const] : []),
+  ];
+  const modeSwitch = modes.length > 1 ? (
+    <div className={cn("mt-4 grid gap-1 rounded-full bg-slate-100 p-1 dark:bg-white/[0.06]", modes.length === 3 ? "grid-cols-3" : "grid-cols-2")} role="tablist" aria-label="Creative type">
+      {modes.map(([m, label, Icon]) => (
         <button
           key={m}
           type="button"
@@ -252,6 +271,28 @@ export function CreativeStep({
     </div>
   ) : null;
 
+  if (takesLink && mode === "link") {
+    return (
+      <div className="mt-4">
+        {modeSwitch}
+        <LinkStep current={current} ensureDraft={ensureDraft} onUploaded={onUploaded} />
+      </div>
+    );
+  }
+
+  if (phase.kind === "cover") {
+    return (
+      <div className="mt-4">
+        {modeSwitch}
+        <VideoCoverPicker
+          file={phase.file}
+          onDone={(cover) => void send(phase.file, "video", cover)}
+          onCancel={() => setPhase({ kind: "idle" })}
+        />
+      </div>
+    );
+  }
+
   if (takesSlides && mode === "slides") {
     return (
       <div className="mt-4">
@@ -264,7 +305,7 @@ export function CreativeStep({
   return (
     <div className="mt-4">
       {modeSwitch}
-      <div className={cn("flex flex-wrap gap-1.5", takesSlides && "mt-4")}>
+      <div className={cn("flex flex-wrap gap-1.5", modes.length > 1 && "mt-4")}>
         <Chip tone="indigo">{fileTypes.length === 2 ? "Image or video" : fileTypes[0] === "video" ? "Video only" : "Image only"}</Chip>
         {recommended ? <Chip>{recommended} px</Chip> : null}
         <Chip>Up to {formatBytes(format.max_file_bytes)}</Chip>
@@ -285,7 +326,7 @@ export function CreativeStep({
         }}
       />
 
-      {current && current.mediaType !== "slides" && phase.kind === "idle" ? (
+      {current && current.mediaType !== "slides" && current.mediaType !== "link" && phase.kind === "idle" ? (
         <div className="mt-4 flex items-center gap-3 rounded-[1.4rem] bg-emerald-50/70 p-3.5 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-500/10 dark:ring-emerald-400/25">
           <span className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-card">
             {current.thumbnailUrl || current.mediaType === "image" || localSrc ? (

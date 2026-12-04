@@ -489,7 +489,7 @@ async function ProfileData({
                       <Link
                         href="/account/identity"
                         aria-label="Change photo"
-                        className="absolute -right-0.5 bottom-0.5 flex h-[34px] w-[34px] items-center justify-center rounded-full border-[3px] border-frenz-page bg-frenz-ink text-white transition active:scale-90"
+                        className="absolute -right-0.5 bottom-0.5 flex h-[34px] w-[34px] items-center justify-center rounded-full border-[3px] border-frenz-page bg-frenz-ink text-frenz-page transition active:scale-90"
                       >
                         <Camera className="h-[15px] w-[15px]" strokeWidth={2.4} />
                       </Link>

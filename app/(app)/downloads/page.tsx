@@ -13,6 +13,7 @@ import { CRITICAL_CSS as DOWNLOADS_CSS } from "@/lib/perf/critical/downloads";
 import { ServiceNotice } from "@/features/downloads/service-notice";
 import { StudioMore } from "@/features/more-from-studio/studio-more";
 import { getStudioLinks, visibleStudioLinks } from "@/lib/more-from-studio/links";
+import { getPublicDownloadCount } from "@/lib/downloads/public-count";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { WelcomeGuard } from "@/features/downloads/welcome-guard";
 
@@ -155,7 +156,7 @@ async function DownloadsData() {
     Three cached global reads, nothing per-member (owner, 2026-11-01: "the plan is to reduce the landing and Download
     weight"), baked into the static document — the same three the landing hero reads (components/landing/hero.tsx).
   */
-  const [platformStatus, multiLink, landing, studio, adDiscount] = await Promise.all([
+  const [platformStatus, multiLink, landing, studio, adDiscount, downloadCount] = await Promise.all([
     // the supported-platforms strip lives inside a client component, so its status arrives as a prop from here
     getPlatformStatus(),
     // the batch downloader's admin visibility switch
@@ -166,6 +167,8 @@ async function DownloadsData() {
     getStudioLinks(),
     // the live ad promotion's percentage for the "Advertise on Frenz" tag (null ⇒ no tag)
     getAdDiscount(),
+    // owner 2026-12-03: the total downloads beside the platforms line (one count when the page is generated; null ⇒ none)
+    getPublicDownloadCount(),
   ]);
 
   return (
@@ -182,6 +185,7 @@ async function DownloadsData() {
         notice={landing.serviceNoticeEnabled ? <ServiceNotice /> : null}
         studio={<StudioMore links={visibleStudioLinks(studio)} />}
         adDiscount={adDiscount}
+        downloadCount={downloadCount}
         platformStatus={platformStatus}
         multiLink={publicMultiLinkConfig(multiLink)}
       />

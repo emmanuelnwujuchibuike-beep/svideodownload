@@ -12,6 +12,8 @@
  * file, bump BOTH the version number in this comment AND SWX.VERSION in
  * config.js, so this entry file's bytes always change too.
  *
+ * rev 2026-12-03 (v31 kept, same reason): launch.html (precached) shows the finished wordmark while a member's launch
+ * is held, instead of the empty opening frame that showed white on a slow network.
  * rev 2026-12-01 (v31 kept, same reason): "Frenz is offline" right after using the app. strategies.js retries a
  * navigation that fails at once for ~6.5 s (0.4/1/2/3 s) while online, not once after 0.4 s (the radio waking on
  * resume); the offline page retries the moment the app comes back to the screen and has a Try again button.

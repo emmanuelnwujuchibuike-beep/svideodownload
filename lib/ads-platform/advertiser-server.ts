@@ -9,8 +9,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { notifyAdvertiser } from "./ad-notify";
 import { sanitizeText, TEXT_LIMITS } from "./application";
 import { moderateCreative, type ModerationStatus } from "./creative-moderation";
-import { IMAGE_MIME_TYPES, validateCreative, VIDEO_MIME_TYPES } from "./creative-validation";
-import { probeMedia, sniff, type MediaFacts } from "./media-probe";
+import { checkDestinationUrl, IMAGE_MIME_TYPES, validateCreative, VIDEO_MIME_TYPES } from "./creative-validation";
+import { imageSize, probeMedia, sniff, type MediaFacts } from "./media-probe";
+import { readSiteImage, readSitePreview } from "./site-preview";
+import { isSocialDestination, STUDIO_PLACEMENT } from "./studio";
 import { AUDIO_EXT, AUDIO_MAX_BYTES, normalizeAudioMime, slideshowProblems, sniffAudio, SLIDES_MAX, SLIDES_MIN, type AudioMime } from "./slides";
 import { startVideoProcessing } from "./media-processing";
 import { canServeOriginalVideo, specOf, videoNeedsProcessing } from "./media-spec";
@@ -869,6 +871,12 @@ export async function submitApplication(db: Db, userId: string, input: SubmitInp
   // the campaign is held for a person after payment, and the advertiser is told so.
   const dest = await checkDestination(db, destinationUrl, { deep: true });
   if (dest.status === "blocked") refuse(dest.code, 400, { reason: dest.reason });
+  // 0337 (owner, 2026-12-03): Apps Studio shows apps and websites only — never a WhatsApp, Telegram, Facebook, Instagram or X link
+  if (isSocialDestination(destinationUrl)) {
+    const { data: studioRows } = await db.from("ad_placements").select("id").eq("code", STUDIO_PLACEMENT);
+    const studioIds = new Set(((studioRows ?? []) as { id: string }[]).map((r) => r.id));
+    if (all.some((r) => studioIds.has(r.placement_id))) refuse("studio_social_link");
+  }
   // Part 8: the words and the link's host against the Advertising Rules (the image was checked at upload)
   const textCheck = await moderateCreative({ texts: [headline, description, businessName, name], destinationHost: new URL(destinationUrl).hostname });
   if (textCheck.status === "rejected") refuse("content_rejected", 400);
@@ -885,6 +893,11 @@ export async function submitApplication(db: Db, userId: string, input: SubmitInp
   }
   const creative = creatives?.[0];
   if (!creative) refuse("no_creative");
+  // 0337: a website-only ad IS its website — its picture and words came from that site, so the link cannot move to another one
+  if (creative!.media_type === "link") {
+    const was = new URL(String(creative!.destination_url)).hostname.replace(/^www\./, "");
+    if (new URL(destinationUrl).hostname.replace(/^www\./, "") !== was) refuse("studio_link_changed", 400, { host: was });
+  }
 
   // the advertiser's name on the profile they advertise under
   await ensureAdvertiser(db, userId, businessName);
@@ -980,4 +993,109 @@ export async function submitApplication(db: Db, userId: string, input: SubmitInp
   const total = Math.max(0, full - credit);
   const quote = await createQuote(db, { applicationId: app.primary.id, userId, currency: cat.settings.display_currency, total, lines });
   return { quoteId: quote.id, expiresAt: quote.expiresAt, currency: cat.settings.display_currency, total, lines, trialCreditMinor: credit };
+}
+
+/* ─────────────────────────── 0337: a website-only Apps Studio ad ─────────────────────────── */
+
+export interface LinkCreativeResult {
+  creativeId: string;
+  /** the site's preview image, copied to our bucket — null when the site has none (the card is then its title and link) */
+  mediaUrl: string | null;
+  width: number | null;
+  height: number | null;
+  /** what the site says about itself — the wizard pre-fills the headline, description and link with these */
+  title: string;
+  description: string;
+  siteName: string;
+  url: string;
+}
+
+/**
+ * Owner, 2026-12-03: "user should be able to advertise only website without image or video only on Studio page". The
+ * creative is the website itself: its page is read ONCE, here, for its og:image, title and description; the image is
+ * copied into the public creatives bucket so the Studio never hot-links the advertiser's site. Only a format that takes
+ * `link` (Apps Studio) accepts it, and a chat or social link (WhatsApp, Telegram, Facebook, Instagram, X) is refused —
+ * the Studio shows apps and websites only. The words and the image go through the same content check as an upload.
+ */
+export async function createLinkCreative(db: Db, userId: string, input: { campaignId: string; url: string }): Promise<LinkCreativeResult> {
+  const app = await loadOwnApplication(db, userId, input.campaignId);
+  if (app.primary.status !== "draft") refuse("not_editable", 409);
+  const f = await formatOfCampaign(db, app.primary.placement_id);
+  if (!f.media_types.includes("link")) refuse("media_type_not_allowed", 400, { mediaType: "link" });
+  const url = (input.url ?? "").trim();
+  if (isSocialDestination(url)) refuse("studio_social_link");
+  const dest = await checkDestination(db, url, { deep: false });
+  if (dest.status === "blocked") refuse(dest.code, 400, { reason: dest.reason });
+
+  const og = await readSitePreview(url);
+  const finalUrl = og && checkDestinationUrl(og.finalUrl).status === "valid" && !isSocialDestination(og.finalUrl) ? og.finalUrl : url;
+  const host = new URL(finalUrl).hostname.replace(/^www\./, "");
+  const creativeId = randomUUID();
+  let mediaUrl: string | null = null;
+  let storagePath: string | null = null;
+  let size: { width: number; height: number } | null = null;
+  let bytes = 0;
+  const image = og?.image ? await readSiteImage(og.image) : null;
+  if (image) {
+    const sniffed = sniff(image.bytes);
+    const mime = sniffed?.mime;
+    if (mime && mime.startsWith("image/")) {
+      size = imageSize(image.bytes, mime);
+      storagePath = `${userId}/${app.primary.id}/${creativeId}-site.${image.ext}`;
+      const { error } = await db.storage.from(PUBLIC_BUCKET).upload(storagePath, image.bytes, { contentType: mime, upsert: true });
+      if (error) storagePath = null;
+      else {
+        mediaUrl = db.storage.from(PUBLIC_BUCKET).getPublicUrl(storagePath).data.publicUrl;
+        bytes = image.bytes.byteLength;
+      }
+    }
+  }
+
+  const title = sanitizeText(og?.title ?? "", TEXT_LIMITS.headline) || host;
+  const description = sanitizeText(og?.description ?? "", TEXT_LIMITS.description);
+  const moderation = await moderateCreative({ imageUrl: mediaUrl ?? undefined, texts: [title, description], destinationHost: host });
+  if (moderation.status === "rejected") {
+    if (storagePath) await db.storage.from(PUBLIC_BUCKET).remove([storagePath]);
+    refuse("content_rejected", 400);
+  }
+
+  // one creative per application: the website replaces any earlier upload
+  await db.from("ad_creatives").update({ status: "removed" }).eq("campaign_id", app.primary.id).neq("status", "removed");
+  const now = new Date().toISOString();
+  const { error: insErr } = await db.from("ad_creatives").insert({
+    id: creativeId,
+    campaign_id: app.primary.id,
+    format_code: f.code,
+    media_type: "link",
+    mime_type: null,
+    storage_path: storagePath,
+    media_url: mediaUrl,
+    thumbnail_url: null,
+    width: size?.width ?? null,
+    height: size?.height ?? null,
+    file_size_bytes: bytes || null,
+    destination_url: finalUrl,
+    headline: title,
+    description: description || null,
+    status: "active",
+    validation_status: "valid",
+    validation_errors: [],
+    validated_at: now,
+    url_validation_status: "valid",
+    url_validated_at: now,
+  });
+  if (insErr) throw new Error(`ad_creatives insert: ${insErr.message}`);
+  // the content check, written apart (a database without 0206 refuses unknown columns — writeCreative's reason)
+  await db.from("ad_creatives").update({ moderation_status: moderation.status, moderation_labels: moderation.labels, moderated_at: now }).eq("id", creativeId);
+
+  return {
+    creativeId,
+    mediaUrl,
+    width: size?.width ?? null,
+    height: size?.height ?? null,
+    title,
+    description,
+    siteName: sanitizeText(og?.siteName ?? "", TEXT_LIMITS.businessName) || host,
+    url: finalUrl,
+  };
 }

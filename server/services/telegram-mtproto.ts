@@ -96,13 +96,53 @@ async function getClient(): Promise<{ client: any; Api: any }> {
   return clientPromise;
 }
 
-async function resolveEntity(client: any, _Api: any, ref: TelegramRef): Promise<any> {
+/**
+ * The marked peer id of a `t.me/c/<id>` channel: Telegram writes channel ids as -100<id>. GramJS reads a bare digit
+ * STRING as a username or phone number — which is why every private link failed with "the connected account can't see
+ * it" (owner 2026-12-03, t.me/c/3531007290/140) even for channels the account is in.
+ */
+export function markedChannelId(channelId: string): string {
+  return `-100${channelId}`;
+}
+
+let dialogsLoaded: Promise<void> | null = null;
+
+/**
+ * A StringSession starts with an EMPTY entity cache, so a private channel's access hash is unknown until the dialogs
+ * are read once. Loaded at most once per process (and again only after a failure).
+ */
+function loadDialogs(client: any): Promise<void> {
+  if (!dialogsLoaded) {
+    dialogsLoaded = client.getDialogs({ limit: 500 }).then(
+      () => undefined,
+      (e: unknown) => {
+        dialogsLoaded = null;
+        throw e;
+      },
+    );
+  }
+  return dialogsLoaded!;
+}
+
+export async function resolveEntity(client: any, Api: any, ref: TelegramRef): Promise<any> {
   // A public @username resolves directly and reliably (this is the Story path).
   if (ref.username) return client.getEntity(ref.username);
-  // A private `t.me/c/<id>` link resolves only when the signed-in account is a
-  // member (which it must be to see the content), so the dialog is cached. Pass
-  // the raw id; a clear error surfaces upstream if it can't be resolved.
-  if (ref.channelId) return client.getEntity(ref.channelId);
+  // A private `t.me/c/<id>` link: the account must be a member to see it. Look the channel up as a CHANNEL peer —
+  // first from the session's cache, then after reading the dialogs (which fills the cache with access hashes).
+  if (ref.channelId) {
+    const bigInt = (await import("big-integer")).default;
+    const peer = new Api.PeerChannel({ channelId: bigInt(ref.channelId) });
+    try {
+      return await client.getEntity(peer);
+    } catch {
+      await loadDialogs(client);
+      try {
+        return await client.getEntity(peer);
+      } catch {
+        return client.getEntity(markedChannelId(ref.channelId));
+      }
+    }
+  }
   throw new Error("Telegram reference has no peer");
 }
 

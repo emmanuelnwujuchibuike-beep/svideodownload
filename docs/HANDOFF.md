@@ -4,6 +4,28 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0b · 2026-12-03 — Apps Studio ad slot, website-only ads, WhatsApp greeting, video covers (NOT pushed)
+
+- **Migration 0337 owed** (`0337_ad_studio_slot.sql`). Until it runs, the Studio sheet shows only the team's links
+  and nothing else changes. Probe after it runs: the `STUDIO` format and `studio_page` placement rows,
+  `ad_platform_settings.studio_full_discount_percent`, the promotion row `5d0d1000-0337-4000-8000-000000000337`,
+  `select ad_studio_occupancy()`, an `ad_creatives` insert with `media_type = 'link'`.
+- **Not for sale until priced**: Admin → Ads → **Apps Studio** (spots taken, price per length, the % off All slots
+  while the Studio is full).
+- Studio = 5 spots (the STUDIO format's slot count): its own buyers first, then All-slots ads aimed at every page. A
+  6th All-slots ad runs everywhere else. WhatsApp / Telegram / Facebook / Instagram / X links never show there
+  (`lib/ads-platform/studio.ts`, SQL twin `ad_is_social_destination`).
+- The sheet stays zero-bundle: `public/studio-ads.js` loads on intent (bump `?v=` in `lib/more-from-studio/studio-ads.ts`).
+- Every WhatsApp chat ad link (wa.me/<number>, api.whatsapp.com/send) opens with "Hello <brand>, I'm from Frenzsave…".
+- **Migration 0338 owed** (after 0337): `track_ad_events` accepts `interstitial_view` / reward events from ALL_SLOTS
+  campaigns (they were refused as type_not_for_format, so a pair with an All-slots ad recorded one view).
+- Same day: Telegram `t.me/c/<id>` resolves as a channel peer (was a bare string → always "can't see it"); the
+  Download-complete pair's 2nd ad plays to its end, never auto-closes, then shows the advertiser card; ads follow
+  what a device saves (`lib/ads-platform/interests.ts`, on-device only); Creator Lounge = Exclusive post/setup +
+  Creator analytics; PWA launch holds the finished wordmark instead of a blank frame (sw.js rev line).
+- apex `frenzsave.com` already 308s to `www` at Vercel; apex page views in GA come from PWAs installed on the apex
+  origin (their service worker serves from cache). Not changed — moving them would sign those members out.
+
 ## 0a · 2026-11-03 — global payments: Paystack by country, crypto (USDT / USDC), wallet-paid Exclusive
 
 - **Migrations owed, by hand, in order: 0319, 0320, then 0321** (after 0318). Until they run, the crypto and wallet-pay routes
@@ -181,12 +203,10 @@ governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 - **Watermarked downloads (2026-10-15):** the worker now encodes at most 720p on the shorter side (720p and below unchanged, never upscaled). On a 20 s test clip, 1080p went from 20.1 s / 15.8 MB to 15.1 s / 4.9 MB. The worker must be redeployed for this. The browser side says "Downloading… n%", and on iOS, when the long wait has used up the tap, the toast asks for one more tap ("Your video is ready. Save") instead of opening Safari's file page.
 - **Ad videos (2026-10-12):** every ad video now goes to the worker first (480p MP4 + JPEG cover); Stream only if the worker is unreachable. The worker must be redeployed for it to take effect.
 
-- **0212 (admin test mode ×10 — renumbered from 0211, which is now All slots):** column `ad_campaigns.stats_multiplier`, function `admin_set_ad_stats_boost`, and the re-created `ad_my_summary` (now returns `boosted`). Admin → Ads → Campaigns → each card has a "Dashboard sample data ×10" switch. Display only, per campaign, off by default; stored stats and billing stay real. The on-screen "Sample data" label was removed by the owner (ecca614), so boosted figures are UNLABELLED — turn the switch off before a real advertiser reads the dashboard. Turn it off when the Frenzsave advert is done.
   - 2026-10-09: an "All live ×10" switch in the Campaigns toolbar sets every live campaign at once (each still through `admin_set_ad_stats_boost`, each audited).
 - **0213 (advertiser removes a campaign from their list):** column `ad_campaigns.advertiser_hidden_at`, and `ad_my_summary` re-created so campaign COUNTS leave hidden ones out (lifetime figures and spend still include them). Drafts/unpaid → cancelled through `transition_ad_campaign`; expired/rejected/cancelled → hidden only, never deleted. Live, paused and paying campaigns can't be removed. Before 0213 runs the list still loads (it retries without the filter) and Remove on a finished campaign says it isn't available yet.
 - **Part 10 (2026-10-09):** selective prefetch of the full-screen paid moments (`features/ads-platform/serve/moment-warm.ts` — one still image per likely moment, from memory, never a video, never on Save-Data/2G; the moment shows the ad it warmed); the PIN auto-lock idle stamp now ticks only while visible (a hidden tab used to keep it "active" forever); the media carousel buffers neighbour videos only when not saving data. Timers/realtime audited: every recurring timer is visibility-gated, the wallet channel is ref-counted, no polling loops. Media through our functions stays bounded (`MEDIA_PROXY_MAX_BYTES`).
-- **SEO system (2026-10-09):** public, static explainers at `/frenz-ai` (hub + 5 live tools + Kling + 2 tutorials) and `/advertise/{pricing,banner-ads,video-ads,campaign-guide}`, all from `lib/seo/guides.ts` (tests: `lib/seo/guides.test.ts`). The `/ai` TOOLS are unchanged — still noindex/Disallow. `/advertise` and `/advertise/rules` added to the sitemap; sitemap dates are real (guide `updated`, blog post date) rather than the build time. `/frenz-ai` is excluded from the middleware matcher (no session work on a static page). Search Console steps: `docs/SEO_LAUNCH.md`. Kling 4.0 is described only as announced; Character Replace (retired) is never offered.
-- **Advertiser dashboard caching (2026-10-09):** every section reads through `features/ads-platform/dashboard/use-dash.ts` (the shared SWR cache): instant on entry and back-swipe, no focus refetch, re-read after a minute or after an action. The "Sample data" label's admin check now uses `/api/ads/advertiser/viewer` (the server's `getAdminUser`, which includes ADMIN_EMAILS — the DB's `is_admin()` missed an admin by email).
+- **SEO system (2026-10-09):** public, static explainers at `/frenz-ai` (hub + 5 live tools + Kling + 2 tutorials) and `/advertise/{pricing,banner-ads,video-ads,campaign-guide}`, all from `lib/seo/guides.ts` (tests: `lib/seo/guides.test.ts`). The `/ai` TOOLS are unchanged — still noindex/Disallow. `/advertise` and `/advertise/rules` added to the sitemap; sitemap dates are real (guide `updated`, blog post date) rather than the build time. `/frenz-ai` is excluded from the middleware matcher (no session work on a static page). Search Console steps: `docs/SEO_LAUNCH.md`. Kling 4.0 is described only as announced; Character Replace (retired) is never offered..
 
 ### Open from 2026-10-10 (start here next session)
 

@@ -119,7 +119,15 @@ export function SelfInterstitial({
     the page it links to, its title, description and Visit — full screen; the second right tap moves on.
   */
   const [card, setCard] = useState(false);
-  const og = useAdOg(ad, swipeNext);
+  /*
+    🔴 THE LAST AD OF A SEQUENCE IS NEVER CLOSED FOR THE MEMBER (owner, 2026-12-03: "when the second 2/2 reward ad countdown
+    reaches 30 seconds the ad shouldn't close while the video isn't completed … users should manually close the second ad;
+    when the ad video finishes and it isn't closed it should show the ad description and og or logo, like the History ad's
+    second tap"). The first ad still hands over at its 15 s. The last plays to its REAL end (no 15 s cut), the countdown
+    only reveals the X, and at the end the advertiser's card shows until the member closes it.
+  */
+  const lastSegment = !!segment && segment.index >= segment.total - 1;
+  const og = useAdOg(ad, swipeNext || lastSegment);
   const canSkip = left <= 0;
   const canSkipRef = useRef(canSkip);
   canSkipRef.current = canSkip;
@@ -209,7 +217,8 @@ export function SelfInterstitial({
     // a segment is cut at its own length (media events do not bubble — caught on the way down, like the rest)
     const onTime = (e: Event) => {
       const s = segmentRef.current;
-      if (s && isVideo(e.target) && e.target.currentTime >= s.seconds) endSegment();
+      // the LAST ad of a sequence is never cut: it plays to its real end (owner, 2026-12-03)
+      if (s && s.index < s.total - 1 && isVideo(e.target) && e.target.currentTime >= s.seconds) endSegment();
     };
     root.addEventListener("timeupdate", onTime, true);
     root.addEventListener("pause", onPause, true);
@@ -307,8 +316,8 @@ export function SelfInterstitial({
       onWatched?.();
     }
     setEnded(true);
-    // a segment hands over at its end (the next ad starts at once, or the sequence closes)
-    endSegment();
+    // a segment hands over at its end (the next ad starts at once). The LAST one stays: its card shows, the member closes it.
+    if (!lastSegment) endSegment();
   };
 
   /*
@@ -427,7 +436,7 @@ export function SelfInterstitial({
         // the download reward ad needs its sound: muted, it waits and asks for it back — or Pro (owner, 2026-12-02)
         soundGate={adMaySound(placement) && !swipeNext ? { pro: proButton } : undefined}
         steps={segment ? { index: segment.index, total: segment.total } : undefined}
-        capSeconds={segment?.seconds}
+        capSeconds={lastSegment ? undefined : segment?.seconds}
         note={
           reward
             ? rewardText
@@ -464,6 +473,8 @@ export function SelfInterstitial({
         ) : null}
       </FullscreenAd>
       {swipeNext && card ? <AdVisitCard ad={ad} og={og} onVisit={() => visitAd(ad, view.current)} onNext={onClose} /> : null}
+      {/* the last ad of the pair played to its end and is still open: the advertiser card, closed only by its X (once the countdown allows) */}
+      {lastSegment && ended ? <AdVisitCard ad={ad} og={og} onVisit={() => visitAd(ad, view.current)} topRight={skipControl(true)} /> : null}
       {/* the guest's sign-up sheet — above the ad (z-[135]); signing up (Google, X or the emailed code) returns to /account/upgrade,
           which opens checkout by itself. Closed without signing up, the ad plays on. */}
       {signUp ? (

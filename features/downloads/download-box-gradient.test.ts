@@ -97,8 +97,9 @@ describe("the download box is plain white", () => {
     expect(box).toContain('className="h-[46px] shrink-0 rounded-[15px] bg-white px-[17px] text-[15px] font-bold text-[#6c3cf0] shadow-[0_1px_2px_rgba(30,20,70,0.06),0_4px_10px_-4px_rgba(30,20,70,0.12)]');
     // .go: 60 px pill, the dark gradient
     expect(box).toContain('className="flex h-[60px] items-center justify-center gap-2.5 rounded-[18px] bg-[linear-gradient(180deg,#22222d,#0c0c12)] text-white');
-    // .plats
-    expect(box).toContain('<p className="px-2 pb-[3px] pt-[13px] text-[14px] text-[#6e6e7e] dark:text-frenz-muted">');
+    // .plats — the same spacing and type; since 2026-12-03 the total downloads sit beside it on the same row
+    expect(box).toContain('<div className="flex items-center gap-3 px-2 pb-[3px] pt-[13px]">');
+    expect(box).toContain('<p className="m-0 min-w-0 flex-1 text-[14px] text-[#6e6e7e] dark:text-frenz-muted">');
     // .dl: the floating card on the faded hero, on both hero pages
     for (const f of ["features/downloads/downloads-page.tsx", "features/downloads/download-page-core.tsx"]) {
       expect(read(f), f).toContain("rounded-[22px] border-[rgba(139,125,255,0.2)] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_14px_34px_-22px_rgba(60,40,140,0.4)]");

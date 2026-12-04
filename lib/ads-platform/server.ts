@@ -8,6 +8,7 @@ import { hasWorker } from "@/lib/worker";
 
 import type { CampaignStatus } from "./catalog";
 import { checkDestinationUrl, effectiveMaxVideoSeconds, validateCreative, type CreativeLimits, type CreativeVerdict } from "./creative-validation";
+import { topicsOfAd } from "./interests";
 import { SLIDES_MIN } from "./slides";
 import type { ServingSnapshot } from "./eligibility";
 import { uploadBytesOf } from "./media-spec";
@@ -56,7 +57,19 @@ export async function loadServingPayload(db: Db, now: number = Date.now()): Prom
     db.from("settings").select("value").eq("key", AD_SLOT_PROVIDER_ORDER_KEY).maybeSingle(),
   ]);
   if (error) throw new Error(`ad_serving_snapshot: ${error.message}`);
-  return buildServingPayload(data as ServingSnapshot, cdnBucket(now), now, parseProviderOrder(orderRow.data?.value));
+  const payload = buildServingPayload(data as ServingSnapshot, cdnBucket(now), now, parseProviderOrder(orderRow.data?.value));
+  /*
+    owner 2026-12-03 ("users see ads according to what they download"): each ad's topics, read HERE from its headline,
+    description, brand and link (lib/ads-platform/interests.ts) — the keyword tables stay on the server; the browser
+    only matches the names against the device's own profile (interests-match.ts).
+  */
+  for (const p of Object.values(payload.placements)) {
+    for (const ad of p.ads) {
+      const tp = topicsOfAd({ headline: ad.headline, body: ad.body, sponsor: ad.sponsor, url: ad.url });
+      if (tp.length) ad.tp = tp;
+    }
+  }
+  return payload;
 }
 
 /**

@@ -48,7 +48,21 @@ export function useAdOg(ad: EligibleAd, enabled: boolean): AdOg | null {
  * the page has none), its title and description, and Visit. A tap on either side moves on to the next media; the
  * dialog around it still takes a swipe.
  */
-export function AdVisitCard({ ad, og, onVisit, onNext }: { ad: EligibleAd; og: AdOg | null; onVisit: () => void; onNext: () => void }) {
+export function AdVisitCard({
+  ad,
+  og,
+  onVisit,
+  onNext,
+  topRight,
+}: {
+  ad: EligibleAd;
+  og: AdOg | null;
+  onVisit: () => void;
+  /** a tap on either side moves on (the History viewer). Absent: the sides do nothing — the Download-complete pair closes only by its own X */
+  onNext?: () => void;
+  /** owner 2026-12-03: the end card of the Download-complete pair keeps the ad's close control in its corner */
+  topRight?: React.ReactNode;
+}) {
   const host = destinationHost(ad.url);
   const cover = og?.image || ad.thumb || (ad.mediaType === "image" || ad.mediaType === "slides" ? ad.media : "");
   const title = og?.title || ad.headline || ad.sponsor;
@@ -86,8 +100,13 @@ export function AdVisitCard({ ad, og, onVisit, onNext }: { ad: EligibleAd; og: A
       </div>
 
       {/* either side moves on (the second tap) — under the words and the button */}
-      <button type="button" aria-label="Next" onClick={onNext} data-ad-next="left" className="absolute inset-y-0 left-0 z-10 w-[30%]" />
-      <button type="button" aria-label="Next" onClick={onNext} data-ad-next="right" className="absolute inset-y-0 right-0 z-10 w-[30%]" />
+      {onNext ? (
+        <>
+          <button type="button" aria-label="Next" onClick={onNext} data-ad-next="left" className="absolute inset-y-0 left-0 z-10 w-[30%]" />
+          <button type="button" aria-label="Next" onClick={onNext} data-ad-next="right" className="absolute inset-y-0 right-0 z-10 w-[30%]" />
+        </>
+      ) : null}
+      {topRight ? <div className="absolute right-3 top-[calc(var(--frenz-safe-top,env(safe-area-inset-top))+0.75rem)] z-30">{topRight}</div> : null}
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
         <p className="line-clamp-3 text-[22px] font-bold leading-tight">{title}</p>

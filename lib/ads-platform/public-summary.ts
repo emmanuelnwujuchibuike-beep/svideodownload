@@ -3,6 +3,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { parseCatalog } from "./offer";
+import { STUDIO_FULL_PROMOTION_ID } from "./studio";
 
 /**
  * What the PUBLIC landing page may say about advertising — read on the server
@@ -31,6 +32,8 @@ export function summarizeCatalog(raw: unknown, now: number = Date.now()): Public
   const enabledFormats = new Set(cat.formats.map((f) => f.code));
   const placements = [...new Set(cat.placements.filter((p) => enabledFormats.has(p.format_code)).map((p) => p.name.trim()).filter(Boolean))];
   const live = cat.promotions
+    // 0337: the automatic "Studio is full" price drop is All slots only, never a site-wide badge
+    .filter((p) => p.id !== STUDIO_FULL_PROMOTION_ID)
     .filter((p) => !p.ends_at || Date.parse(p.ends_at) > now)
     .filter((p) => p.extra_days > 0 || p.discount_percent > 0)
     .sort((a, b) => b.extra_days - a.extra_days || b.discount_percent - a.discount_percent)[0];

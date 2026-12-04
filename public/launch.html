@@ -297,6 +297,13 @@ html,body{height:100%;background:#fff;color:#0f172a}
    HOLDS the opening frame (nothing visible moves yet) and the app's own cover plays the whole assembly while the app
    loads behind it (boot-splash.tsx). A guest's landing comes from the worker's cache at once, so it plays here. */
 .fx-hold .fx__asm i,.fx-hold .fx__wm,.fx-hold .fx__glint,.fx-hold .fx__glint::after{animation-play-state:paused}
+/* owner, 2026-12-03: 'it shows the frenzsave text instantly on launch then shows white for a few seconds then the
+   animation'. The held OPENING frame is empty (every tile at opacity 0, the word at background-size 0), and the phone
+   keeps that empty frame for as long as the app takes to arrive - white on a bad network. While held, this page shows
+   the FINISHED word instead, like the iOS launch picture before it, and the app cover then plays the assembly.
+   Text, text, animation: never a white gap. */
+.fx-hold .fx__asm{visibility:hidden}
+.fx-hold .fx__wm{animation:none;background-size:100% 100%}
 /*ASSEMBLE-CSS:END*/
 </style>
 <script>

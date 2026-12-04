@@ -28,6 +28,7 @@ import type { TargetLocation } from "./targeting";
 import { checkDestinationUrl } from "./creative-validation";
 import { sizedAdImageUrl, slotImageEdge } from "./media-url";
 import { SLIDES_MAX, SLIDES_MIN } from "./slides";
+import { allSlotsReachesStudio, isSocialDestination, STUDIO_PLACEMENT, withWhatsAppIntro } from "./studio";
 
 /* ─────────────────────────── the snapshot (from SQL) ─────────────────────────── */
 
@@ -127,6 +128,8 @@ export interface EligibleAd {
   /** 0334: a slideshow (mediaType "slides"): its 2-5 slides, sized for the slot, and its optional track */
   slides?: string[];
   audio?: string | null;
+  /** owner 2026-12-03 (set on the server, lib/ads-platform/server.ts loadServingPayload): the ad's topics (lib/ads-platform/interests.ts) — matched in the browser against what the visitor saves */
+  tp?: string[];
 }
 
 export interface FormatRules {
@@ -168,7 +171,8 @@ export function creativeServingProblem(cr: SnapshotCreative, format: SnapshotFor
   if (cr.url_validation_status !== "valid") return "destination_not_valid";
   // belt and braces: a row marked valid that is not even a safe URL never serves
   if (checkDestinationUrl(cr.destination_url).status !== "valid") return "destination_not_valid";
-  if (!cr.media_url) return "no_media";
+  // 0337: a website-only Studio ad may have no picture (the card is its title and link); every other kind needs its media
+  if (!cr.media_url && cr.media_type !== "link") return "no_media";
   if (!format.media_types.includes(cr.media_type)) return "media_type_not_allowed";
   // 0334: a slideshow serves only with at least 2 published slides
   if (cr.media_type === "slides" && (!Array.isArray(cr.slides) || cr.slides.filter((u) => typeof u === "string" && u).length < SLIDES_MIN)) return "slides_too_few";
@@ -212,9 +216,12 @@ export function eligibleForPlacement(snapshot: ServingSnapshot, placementCode: s
     // global top banner, which carries only creatives bought for it (the 320 × 50 strip shape, media-spec TOP_STRIP_RATIO)
     const allSlots = c.placement_code === ALL_SLOTS_PLACEMENT && placementCode !== ALL_SLOTS_PLACEMENT && placementCode !== "global_top_banner";
     if (c.placement_code !== placementCode && !allSlots) continue;
+    // 0337 (owner, 2026-12-03): Apps Studio takes All-slots campaigns aimed at EVERY page only, and apps or websites only
+    const studio = placementCode === STUDIO_PLACEMENT;
+    if (studio && allSlots && !allSlotsReachesStudio(c.target_pages)) continue;
     if (campaignServingProblem(c)) continue;
     if (time(c.end_at) <= notBefore) continue;
-    const cr = c.creatives.find((x) => creativeServingProblem(x, format, { anyFormat: allSlots }) === null);
+    const cr = c.creatives.find((x) => creativeServingProblem(x, format, { anyFormat: allSlots }) === null && !(studio && isSocialDestination(x.destination_url)));
     if (!cr) continue;
     const into = allSlots ? shared : out;
     into.push({
@@ -223,9 +230,10 @@ export function eligibleForPlacement(snapshot: ServingSnapshot, placementCode: s
       slot: c.slot_number,
       mediaType: cr.media_type as AdMediaType,
       // images (and a video's poster) resized for the slot — never the upload itself (media-url.ts)
-      media: cr.media_type === "image" || cr.media_type === "slides" ? sizedAdImageUrl(cr.media_url, edge)! : cr.media_url!,
+      media: cr.media_type === "image" || cr.media_type === "slides" || cr.media_type === "link" ? (sizedAdImageUrl(cr.media_url, edge) ?? "") : cr.media_url!,
       thumb: sizedAdImageUrl(cr.thumbnail_url, edge),
-      url: cr.destination_url,
+      // owner, 2026-12-03: a WhatsApp chat link opens with a greeting naming the business (lib/ads-platform/studio.ts)
+      url: withWhatsAppIntro(cr.destination_url, c.advertiser_name),
       headline: cr.headline,
       body: cr.description,
       sponsor: c.advertiser_name,

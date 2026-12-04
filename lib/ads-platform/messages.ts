@@ -66,6 +66,7 @@ export function adMessage(code: string, f: MessageFacts = {}): string {
       return "That video was replaced before it finished optimizing.";
     case "media_type_not_allowed":
       if (f.mediaType === "slides") return "Slides are only for reward video ads.";
+      if (f.mediaType === "link") return "A website-only ad is for Apps Studio. Choose Apps Studio, or add an image or a video.";
       return f.mediaType === "image" ? "This format takes a video, not an image." : "This format takes an image, not a video.";
     // 0334: a slideshow (lib/ads-platform/slides.ts)
     case "slides_too_few":
@@ -105,6 +106,11 @@ export function adMessage(code: string, f: MessageFacts = {}): string {
       return "That destination didn't pass our safety checks, so it can't be used for advertising on Frenzsave. Please link to your own website directly.";
     case "needs_review":
       return "That link needs a quick check by our team before it can go live. Your current ad keeps running unchanged — contact support if you need it sooner.";
+    // 0337: Apps Studio (lib/ads-platform/studio.ts)
+    case "studio_social_link":
+      return "Apps Studio shows apps and websites only. A WhatsApp, Telegram, Facebook, Instagram or X link can run in the other ad slots, but not here.";
+    case "studio_link_changed":
+      return "Your ad shows the website you added in the creative step. To advertise a different website, go back and add that one.";
     case "content_rejected":
       return "This ad didn't pass our content safety checks. Please read the Advertising Rules and try a different image, video or wording.";
     case "content_needs_review":

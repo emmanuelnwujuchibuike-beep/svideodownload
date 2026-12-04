@@ -85,10 +85,11 @@ export function IdentityMediaViewer({
                   >
                     {mode === "video" && video ? (
                       // eslint-disable-next-line jsx-a11y/media-has-caption
-                      <video src={video} autoPlay muted loop playsInline className="max-h-[85vh] max-w-[92vw] rounded-3xl object-contain shadow-2xl" />
+                      <video src={video} autoPlay muted loop playsInline className="h-auto max-h-[85vh] w-[min(92vw,560px)] rounded-3xl bg-black object-contain shadow-2xl" />
                     ) : (
+                      // owner 2026-12-03: the photo opened at its natural ~512 px — a small square on a phone. It now fills the width.
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={src} alt={`${name}'s profile ${mode}`} className="max-h-[85vh] max-w-[92vw] rounded-3xl object-contain shadow-2xl" />
+                      <img src={src} alt={`${name}'s profile ${mode}`} decoding="async" className="h-auto max-h-[85vh] w-[min(92vw,560px)] rounded-3xl bg-black object-contain shadow-2xl" />
                     )}
                   </motion.div>
                 </motion.div>

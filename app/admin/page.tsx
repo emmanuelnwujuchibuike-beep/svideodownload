@@ -31,6 +31,9 @@ import { AdManager } from "@/features/admin/ad-manager";
 import { AdDeliveryMonitorLazy } from "@/features/admin/ad-delivery-monitor-lazy";
 import { AdCaseStudiesLazy, AdDiscountSwitchLazy, AdHouseStatsLazy, AdReferralSettingsLazy, AdTrialSettingsLazy } from "@/features/admin/ad-growth-controls-lazy";
 import { AdPlatformControlsLazy } from "@/features/admin/ad-platform-controls-lazy";
+import { AdStudioPanelLazy } from "@/features/admin/ad-studio-panel-lazy";
+import { DownloadCountSwitch } from "@/features/admin/download-count-switch";
+import { getCounterSettings, getPublicDownloadCount, SAMPLE_MULTIPLIER } from "@/lib/downloads/public-count";
 import { AdSafetyCenterLazy } from "@/features/admin/ad-safety-center-lazy";
 import { AdminPanel, AdminShell } from "@/features/admin/admin-shell";
 import { ExclusiveAffiliatesAdminLazy } from "@/features/admin/exclusive-affiliates-admin-lazy";
@@ -431,6 +434,8 @@ export default async function AdminPage() {
                 { id: "campaigns", label: "Campaigns", content: <AdCampaignsDeskLazy /> },
                 /* owner, 2026-11-29: the all-slot discount in its own tab — one switch, the %, the end date */
                 { id: "discount", label: "Discount", content: <AdDiscountSwitchLazy /> },
+                /* 0337 (owner, 2026-12-03): the Apps Studio slot — its spots, its price, the discount on All slots when it is full */
+                { id: "apps-studio", label: "Apps Studio", content: <AdStudioPanelLazy /> },
                 /* Self-serve campaigns paid through Paystack (Part 3) - loads when shown. */
                 /* Part 3 (0242): guaranteed-views obligations, capacity, audited delivery actions. Loads when shown. */
                 { id: "delivery-monitor", label: "Delivery monitor", content: <AdDeliveryMonitorLazy /> },
@@ -984,13 +989,19 @@ async function ExclusiveAffiliatesSection() {
 }
 
 async function LandingSection() {
-  const [landing, studio] = await Promise.all([getLandingSettings(), getStudioLinks()]);
+  const [landing, studio, counter, count] = await Promise.all([getLandingSettings(), getStudioLinks(), getCounterSettings().catch(() => ({ sample: false })), getPublicDownloadCount()]);
+  // the real total, whatever the switch shows (the shown figure is ×10 while the sample is on)
+  const realTotal = count ? (count.sample ? Math.round(count.value / SAMPLE_MULTIPLIER) : count.value) : null;
   return (
-    <>
-      <LandingEditor settings={landing} />
-      {/* "More from Frenz Studio" links under the paste box (features/more-from-studio/studio-more.tsx), code-split */}
-      <StudioLinksEditorLazy initial={studio.links} />
-    </>
+    <AdminSubsections
+      groups={[
+        { id: "landing-settings", label: "Landing settings", content: <LandingEditor settings={landing} /> },
+        /* "More from Frenz Studio" links under the paste box (features/more-from-studio/studio-more.tsx), code-split */
+        { id: "studio-links", label: "Studio links", content: <StudioLinksEditorLazy initial={studio.links} /> },
+        /* owner 2026-12-03: the download count beside the paste box and its Sample ×10 test switch — its own tab */
+        { id: "download-count", label: "Download count", content: <DownloadCountSwitch initialSample={counter.sample} realTotal={realTotal} /> },
+      ]}
+    />
   );
 }
 

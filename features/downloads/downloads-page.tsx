@@ -39,7 +39,10 @@ export function DownloadsPage({
   notice = null,
   studio = null,
   adDiscount = null,
+  downloadCount = null,
 }: {
+  /** owner 2026-12-03: the total downloads beside the platforms line (lib/downloads/public-count.ts) */
+  downloadCount?: { value: number; sample: boolean } | null;
   /** "More from Frenz Studio" — a server-rendered button + native popover (features/more-from-studio/studio-more.tsx), no client JS. */
   studio?: React.ReactNode;
   /** The live ad promotion's percentage for the "Advertise on Frenz" tag — null: no tag (lib/ads-platform/public-summary.ts). */
@@ -63,7 +66,7 @@ export function DownloadsPage({
       {/* the paste box is plain white (owner, 2026-11-27: "why is this placeholder background still gradient instead of
           plain white") — no gradient on it or on anything inside it */}
       <Card as="section" raised id="download" aria-label="Download a link" className="mt-5 scroll-mt-20 rounded-[22px] border-[rgba(139,125,255,0.2)] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_14px_34px_-22px_rgba(60,40,140,0.4)] dark:border-frenz-line dark:shadow-[0_24px_50px_-20px_rgba(0,0,0,0.7)]">
-        <DownloadBox surface="frenz" platformStatus={platformStatus} multiLink={multiLink} />
+        <DownloadBox surface="frenz" platformStatus={platformStatus} multiLink={multiLink} downloadCount={downloadCount} />
       </Card>
       {/* the hero row: Studio, AI, Wallpapers, Advertise — cubes with one word each (owner, 2026-12-01, like the Aurum dashboard's quick actions) */}
       <HeroTiles className="mt-4">

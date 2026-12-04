@@ -12,8 +12,10 @@ import {
   normalizeHeroVideos,
   publicHeroVideos,
   settingsProblem,
+  sourceType,
   videoFileProblem,
 } from "./model";
+import { HERO_HDR_FILTER, HERO_SCALE_FILTER, buildHeroTranscodeArgs, isHdrTransfer, sniffCodec } from "./transcode-plan";
 
 const ok = { video: "https://cdn.example.com/a.mp4", poster: "https://cdn.example.com/a.webp", width: 1920, height: 1080, duration: 24 };
 const ROOT = path.resolve(__dirname, "../..");
@@ -83,8 +85,12 @@ describe("hero videos — what is NOT a video file", () => {
     expect(embedOnlyProblem("https://www.dropbox.com/s/abc/video.mp4?raw=1")).toBeNull();
   });
 
-  it("refuses MOV/HEVC and oversize uploads before any bytes move", () => {
-    expect(videoFileProblem({ type: "video/quicktime", size: 1, name: "clip.mov" })).toMatch(/MP4/);
+  it("takes an iPhone's MOV (it is converted), refuses a non-video and an oversize original", () => {
+    // owner, 2026-12-04: uploading from an iPhone was refused — a MOV is now converted by the worker, never refused
+    expect(videoFileProblem({ type: "video/quicktime", size: 150 * 1024 * 1024, name: "IMG_0001.MOV" })).toBeNull();
+    expect(videoFileProblem({ type: "", size: 1024, name: "IMG_0001.MOV" })).toBeNull();
+    expect(sourceType({ type: "", name: "IMG_0001.MOV" })).toBe("video/quicktime");
+    expect(videoFileProblem({ type: "image/png", size: 1024, name: "a.png" })).toMatch(/Pick a video/);
     expect(videoFileProblem({ type: "video/mp4", size: 500 * 1024 * 1024, name: "a.mp4" })).toMatch(/over/);
     expect(videoFileProblem({ type: "video/mp4", size: 1024, name: "a.mp4" })).toBeNull();
     // an HEVC file this browser can't decode measures 0×0 — refused with the reason
@@ -154,5 +160,49 @@ describe("hero videos — nothing over a playing video costs the GPU per frame",
     const bad = ".fz-fx.is-video {\n  -webkit-mask-image: linear-gradient(#000, transparent);\n}";
     const at = bad.indexOf(".fz-fx.is-video {");
     expect(/mask-image: none/.test(bad.slice(at, bad.indexOf("}", at)))).toBe(false);
+  });
+});
+
+describe("hero videos — the iPhone conversion (worker)", () => {
+  const box = (fourcc: string) => new Uint8Array([0, 0, 0, 16, ...Array.from(fourcc, (c) => c.charCodeAt(0)), 0, 0, 0, 0]);
+
+  it("reads the codec from the file's own index: H.264 uploads as it is, HEVC is converted", () => {
+    expect(sniffCodec([box("avc1")])).toBe("h264");
+    expect(sniffCodec([box("hvc1")])).toBe("hevc");
+    expect(sniffCodec([box("hev1")])).toBe("hevc");
+    // an HEVC track anywhere wins over an H.264 one (a file is only as playable as its least playable track)
+    expect(sniffCodec([box("avc1"), box("hvc1")])).toBe("hevc");
+    expect(sniffCodec([new Uint8Array(64)])).toBe("unknown");
+  });
+
+  it("makes ONE web copy: H.264 + AAC, index up front, ≤ 30 fps, short edge ≤ 1080, never upscaled", () => {
+    const a = buildHeroTranscodeArgs("/tmp/in", "/tmp/out.mp4");
+    expect(a).toEqual(expect.arrayContaining(["libx264", "aac", "+faststart", "-fpsmax", "30", "yuv420p"]));
+    expect(a[a.indexOf("-vf") + 1]).toBe(HERO_SCALE_FILTER);
+    expect(HERO_SCALE_FILTER).toContain("min(1080,iw)");
+    expect(HERO_SCALE_FILTER).toContain("min(1080,ih)");
+    // only the two paths it was given come from outside — nothing from the upload reaches ffmpeg
+    expect(a.filter((x) => x.startsWith("/tmp/"))).toEqual(["/tmp/in", "/tmp/out.mp4"]);
+  });
+
+  it("tags the copy BT.709 / TV range, and tone-maps an iPhone's HDR (HLG / PQ) instead of washing it out", () => {
+    const sdr = buildHeroTranscodeArgs("/i", "/o.mp4");
+    for (const [flag, value] of [["-colorspace", "bt709"], ["-color_primaries", "bt709"], ["-color_trc", "bt709"], ["-color_range", "tv"]]) expect(sdr[sdr.indexOf(flag!) + 1]).toBe(value);
+    expect(HERO_SCALE_FILTER).toContain("out_range=tv");
+    expect(isHdrTransfer("arib-std-b67")).toBe(true);
+    expect(isHdrTransfer("smpte2084")).toBe(true);
+    expect(isHdrTransfer("bt709")).toBe(false);
+    const hdr = buildHeroTranscodeArgs("/i", "/o.mp4", { hdr: true });
+    expect(hdr[hdr.indexOf("-vf") + 1]).toBe(HERO_HDR_FILTER);
+    // measured: hable came out far too dark — mobius 0.7 matched the SDR original
+    expect(HERO_HDR_FILTER).toContain("tonemap=mobius:param=0.7");
+    expect(HERO_HDR_FILTER).not.toContain("hable");
+  });
+
+  it("the worker takes ONE job id, never a URL", () => {
+    const route = readFileSync(path.join(ROOT, "app/api/internal/hero-videos/transcode/route.ts"), "utf8");
+    expect(route).toContain("z.object({ jobId: z.string().uuid() }).strict()");
+    const admin = readFileSync(path.join(ROOT, "app/api/admin/hero-videos/convert/route.ts"), "utf8");
+    expect(admin).toContain("if (!ourSource(source, backend))");
   });
 });

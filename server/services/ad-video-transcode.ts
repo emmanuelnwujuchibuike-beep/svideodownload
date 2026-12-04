@@ -90,7 +90,8 @@ export async function runAdVideoTranscode(db: SupabaseClient, creativeId: string
   }
 }
 
-function run(bin: string, args: string[], timeoutMs: number): Promise<void> {
+/** Run ffmpeg/ffprobe with a hard timeout (also used by the hero-video conversion, server/services/hero-video-transcode.ts). */
+export function run(bin: string, args: string[], timeoutMs: number): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
     let err = "";
@@ -110,7 +111,7 @@ function run(bin: string, args: string[], timeoutMs: number): Promise<void> {
   });
 }
 
-async function probeVideo(file: string): Promise<{ width: number | null; height: number | null; durationSeconds: number | null } | null> {
+export async function probeVideo(file: string): Promise<{ width: number | null; height: number | null; durationSeconds: number | null } | null> {
   return new Promise((resolve) => {
     const child = spawn(FFPROBE, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", file], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
     let out = "";

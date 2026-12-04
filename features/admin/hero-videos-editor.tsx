@@ -12,10 +12,12 @@ import {
   measuredVideoProblem,
   normalizeHeroVideos,
   settingsProblem,
+  sourceType,
   videoFileProblem,
   type HeroVideoSettings,
   type HeroVideoSlide,
 } from "@/lib/hero-video/model";
+import { sniffCodec } from "@/lib/hero-video/transcode-plan";
 import { MEDIA_CACHE_CONTROL } from "@/lib/storage/cache-control";
 import { putSigned } from "@/lib/storage/client-upload";
 import { cn } from "@/lib/utils";
@@ -99,8 +101,23 @@ function posterFromVideo(src: string): Promise<Blob> {
   });
 }
 
+/** Does the file play in every browser as it is? MP4 with H.264, or WebM. An iPhone's MOV, or HEVC, goes to the worker. */
+async function playsEverywhere(file: File, type: string): Promise<boolean> {
+  if (type === "video/webm") return true;
+  if (type !== "video/mp4" && type !== "video/x-m4v") return false;
+  const MB = 4 * 1024 * 1024;
+  // the index (where the codec is named) sits at the start or the end of the file
+  const parts = [file.slice(0, MB), file.slice(Math.max(0, file.size - MB))];
+  const chunks = await Promise.all(parts.map(async (b) => new Uint8Array(await b.arrayBuffer())));
+  return sniffCodec(chunks) === "h264";
+}
+
+const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+/** A conversion that has not finished by now is reported, never polled forever. */
+const CONVERT_GIVE_UP_MS = 10 * 60 * 1000;
+
 /** Sign → PUT; R2 first, Supabase Storage when R2 refuses, cannot sign, or is not configured. */
-async function store(kind: "video" | "poster", blob: Blob, onProgress?: (f: number) => void): Promise<{ url: string; backend: Store }> {
+async function store(kind: "video" | "poster" | "source", blob: Blob, onProgress?: (f: number) => void): Promise<{ url: string; backend: Store }> {
   const sign = async (backend?: "supabase") => {
     const res = await fetch("/api/admin/hero-videos", {
       method: "POST",
@@ -146,6 +163,8 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
   const [slots, setSlots] = useState<Slot[]>(() => normalizeHeroVideos(initial).slides.map((s) => ({ ...s, store: storeOf(s.video) })));
   const [busySlot, setBusySlot] = useState<number | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
+  /** What the busy slot is doing, when it is not a plain upload ("Converting…") */
+  const [stage, setStage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -161,6 +180,7 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
   const run = async (i: number, job: () => Promise<string>) => {
     setBusySlot(i);
     setProgress(null);
+    setStage(null);
     setMsg(null);
     try {
       setMsg({ ok: true, text: await job() });
@@ -169,6 +189,7 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
     } finally {
       setBusySlot(null);
       setProgress(null);
+      setStage(null);
     }
   };
 
@@ -176,6 +197,9 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
     run(i, async () => {
       const problem = videoFileProblem(file);
       if (problem) throw new Error(problem);
+      const type = sourceType(file);
+      // an iPhone's MOV / HEVC: the original goes up, the worker makes the copy every browser plays (owner, 2026-12-04)
+      if (!(await playsEverywhere(file, type))) return convert(i, file, type);
       const local = URL.createObjectURL(file);
       try {
         const m = await measure(local);
@@ -190,6 +214,35 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
         URL.revokeObjectURL(local);
       }
     });
+
+  /** Upload the original, have the worker convert it (H.264 MP4 + poster), and fill the slot with the result. */
+  const convert = async (i: number, file: File, type: string): Promise<string> => {
+    setStage(null);
+    const original = await store("source", file.slice(0, file.size, type), (f) => setProgress(Math.round(f * 100)));
+    setProgress(null);
+    setStage("Converting…");
+    const start = await fetch("/api/admin/hero-videos/convert", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ source: original.url, backend: original.backend }),
+    });
+    const started = (await start.json().catch(() => ({}))) as { ok?: boolean; error?: string; id?: string };
+    if (!start.ok || !started.ok || !started.id) throw new Error(started.error ?? "Couldn't start the conversion.");
+    const until = Date.now() + CONVERT_GIVE_UP_MS;
+    while (Date.now() < until) {
+      await sleep(3000);
+      const res = await fetch(`/api/admin/hero-videos/convert?id=${started.id}`, { cache: "no-store" });
+      const job = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string | null; state?: string; result?: HeroVideoSlide | null };
+      if (!res.ok || !job.ok) throw new Error(job.error ?? "Lost track of the conversion. Upload the video again.");
+      if (job.state === "failed") throw new Error(job.error ?? "The conversion failed.");
+      if (job.state === "done" && job.result) {
+        const r = job.result;
+        patch(i, { ...r, store: original.backend });
+        return `Video ${i + 1} converted for every browser and saved to ${storeLabel[original.backend]} — ${r.width}×${r.height}, ${r.duration.toFixed(1)} s. Press Save to publish.`;
+      }
+    }
+    throw new Error("The conversion is taking too long. Try again, or export the video as MP4 (H.264).");
+  };
 
   const uploadPoster = (i: number, file: File) =>
     run(i, async () => {
@@ -250,8 +303,9 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
       </h3>
       <p className="mt-1 text-xs text-muted-foreground">
         Two videos take turns at the top of the landing, the Download page and the Frenz AI page — each plays to its end, then the other. Always muted
-        until a visitor taps the speaker. Up to {HERO_VIDEO_MAX_SECONDS} s each, MP4 (H.264) or WebM. Uploads go to Cloudflare R2, or to Supabase
-        Storage if R2 refuses.
+        until a visitor taps the speaker. Up to {HERO_VIDEO_MAX_SECONDS} s each. Any phone video works — an iPhone&apos;s MOV/HEVC is converted
+        for every browser automatically (about a minute). Best: 1080×1920 vertical. Uploads go to Cloudflare R2, or to Supabase Storage if R2
+        refuses.
       </p>
 
       <label className="mt-4 flex items-center gap-3 text-sm font-semibold">
@@ -293,7 +347,7 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
                   videoInputs.current[i] = el;
                 }}
                 type="file"
-                accept="video/mp4,video/webm"
+                accept="video/mp4,video/webm,video/quicktime,.mov,.m4v"
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
@@ -316,7 +370,7 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
               />
               <button type="button" disabled={busySlot !== null} onClick={() => videoInputs.current[i]?.click()} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-50">
                 {busySlot === i ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}
-                {busySlot === i && progress !== null ? `Uploading ${progress}%` : s.video ? "Replace video" : "Upload video"}
+                {busySlot === i && stage ? stage : busySlot === i && progress !== null ? `Uploading ${progress}%` : s.video ? "Replace video" : "Upload video"}
               </button>
               <button type="button" disabled={busySlot !== null || !s.video} onClick={() => posterInputs.current[i]?.click()} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-semibold disabled:opacity-50">
                 <ImageIcon className="h-4 w-4" aria-hidden /> Replace poster

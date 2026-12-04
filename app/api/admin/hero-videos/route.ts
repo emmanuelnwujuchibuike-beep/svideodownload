@@ -6,6 +6,10 @@ import { getAdminUser } from "@/lib/admin/guard";
 import {
   HERO_POSTER_MAX_BYTES,
   HERO_POSTER_TYPES,
+  HERO_SOURCE_MAX_BYTES,
+  HERO_SOURCE_PREFIX,
+  HERO_SOURCE_SUPABASE_MAX_BYTES,
+  HERO_SOURCE_TYPES,
   HERO_VIDEO_MAX_BYTES,
   HERO_VIDEO_PREFIX,
   HERO_VIDEO_TYPES,
@@ -43,7 +47,8 @@ export const maxDuration = 60;
  */
 
 const presignSchema = z.object({
-  kind: z.enum(["video", "poster"]),
+  // "source": an original the worker converts (an iPhone's MOV/HEVC — app/api/admin/hero-videos/convert)
+  kind: z.enum(["video", "poster", "source"]),
   contentType: z.string().max(100),
   size: z.number().int().positive(),
   backend: z.enum(["r2", "supabase"]).optional(),
@@ -68,7 +73,10 @@ export async function POST(request: Request) {
   const { kind, size } = parsed.data;
   const type = parsed.data.contentType.split(";")[0]!.trim().toLowerCase();
 
-  if (kind === "video") {
+  if (kind === "source") {
+    if (!(HERO_SOURCE_TYPES as readonly string[]).includes(type)) return bad("Pick a video (MP4, MOV or WebM).");
+    if (size > HERO_SOURCE_MAX_BYTES) return bad(`That video is over ${Math.round(HERO_SOURCE_MAX_BYTES / (1024 * 1024))} MB.`);
+  } else if (kind === "video") {
     if (!(HERO_VIDEO_TYPES as readonly string[]).includes(type)) return bad("Use an MP4 (H.264) or WebM video.");
     if (size > HERO_VIDEO_MAX_BYTES) return bad(`That video is over ${Math.round(HERO_VIDEO_MAX_BYTES / (1024 * 1024))} MB.`);
   } else {
@@ -78,9 +86,12 @@ export async function POST(request: Request) {
     if (size > HERO_POSTER_MAX_BYTES) return bad(`That poster is over ${Math.round(HERO_POSTER_MAX_BYTES / 1024)} kB.`);
   }
 
-  const ext = type.split("/")[1]!.replace("jpeg", "jpg");
-  const key = `${HERO_VIDEO_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${kind}.${ext}`;
-  if (hasR2 && parsed.data.backend !== "supabase") {
+  const ext = ({ "video/quicktime": "mov", "video/x-m4v": "m4v", "image/jpeg": "jpg" } as Record<string, string>)[type] ?? type.split("/")[1]!;
+  const prefix = kind === "source" ? HERO_SOURCE_PREFIX : HERO_VIDEO_PREFIX;
+  const key = `${prefix}${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${kind}.${ext}`;
+  // post-media (the fallback store) takes up to 100 MB a file (0014)
+  const supabaseFits = size <= HERO_SOURCE_SUPABASE_MAX_BYTES;
+  if (hasR2 && (parsed.data.backend !== "supabase" || !supabaseFits)) {
     try {
       const { uploadUrl, publicUrl } = await presignR2Put(key);
       return NextResponse.json({ ok: true, backend: "r2", uploadUrl, publicUrl });
@@ -88,6 +99,7 @@ export async function POST(request: Request) {
       /* R2 can't sign right now — Supabase below */
     }
   }
+  if (!supabaseFits) return bad("That original is over 100 MB, which the fallback store can't take. Trim it, or try again when R2 answers.", 413);
   const db = createAdminClient();
   const { data, error } = await db.storage.from(POST_BUCKET).createSignedUploadUrl(key);
   if (error || !data?.signedUrl) return bad("Couldn't start the upload on either store. Try again.", 502);

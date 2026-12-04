@@ -34,6 +34,28 @@ export const HERO_VIDEO_TYPES = ["video/mp4", "video/webm"] as const;
 export const HERO_POSTER_TYPES = ["image/webp", "image/jpeg", "image/png", "image/avif"] as const;
 /** Every upload lives under this R2 prefix, so a save only ever deletes objects this feature put there. */
 export const HERO_VIDEO_PREFIX = "hero-videos/";
+/**
+ * An ORIGINAL the worker converts (owner, 2026-12-04, from an iPhone: Photos hands Safari a MOV, usually HEVC, which
+ * Chrome and most Android phones cannot play). Its own prefix; deleted once converted. A 30 s 4K HEVC clip is ~150–200 MB.
+ */
+export const HERO_SOURCE_PREFIX = "hero-videos/src/";
+export const HERO_SOURCE_MAX_BYTES = 400 * 1024 * 1024;
+/** Supabase's post-media bucket (the fallback store) takes at most 100 MB a file (0014). */
+export const HERO_SOURCE_SUPABASE_MAX_BYTES = 100 * 1024 * 1024;
+export const HERO_SOURCE_TYPES = ["video/quicktime", "video/mp4", "video/x-m4v", "video/webm"] as const;
+/** settings key prefix for one conversion's state (no new table) — `hero_video_job:<uuid>`. */
+export const HERO_JOB_KEY_PREFIX = "hero_video_job:";
+
+export interface HeroConvertJob {
+  state: "queued" | "converting" | "done" | "failed";
+  /** the original (one of our uploads under HERO_SOURCE_PREFIX) */
+  source: string;
+  /** where the result goes, the same store the original went to */
+  backend: "r2" | "supabase";
+  error?: string;
+  result?: HeroVideoSlide;
+  at: string;
+}
 
 /** The frame's shape is the first slide's own, held within these so the page never gets a sliver or a tower. */
 export const HERO_RATIO_MIN = 4 / 5;
@@ -168,13 +190,20 @@ export function embedOnlyProblem(url: string): string | null {
 
 /** What is wrong with a picked video file before any upload starts, or null. */
 export function videoFileProblem(file: { type: string; size: number; name: string }): string | null {
-  const type = file.type.toLowerCase();
-  if (type === "video/quicktime" || /\.mov$/i.test(file.name)) {
-    return "MOV videos (usually HEVC from an iPhone) only play in Safari. Export it as MP4 (H.264) and upload that.";
-  }
-  if (!(HERO_VIDEO_TYPES as readonly string[]).includes(type)) return "Use an MP4 (H.264) or WebM video.";
-  if (file.size > HERO_VIDEO_MAX_BYTES) return `That video is over ${Math.round(HERO_VIDEO_MAX_BYTES / (1024 * 1024))} MB. Export a web copy (1080p H.264 is plenty).`;
+  // MOV (an iPhone's) is NOT refused — the worker converts it (lib/hero-video/transcode-plan.ts)
+  if (!sourceType(file)) return "Pick a video (MP4, MOV or WebM).";
+  if (file.size > HERO_SOURCE_MAX_BYTES) return `That video is over ${Math.round(HERO_SOURCE_MAX_BYTES / (1024 * 1024))} MB. Trim it to 30 seconds or export it at 1080p.`;
   return null;
+}
+
+/** A picked file's type as the upload declares it ("" = not a video we take). An iPhone's MOV and an M4V count. */
+export function sourceType(file: { type: string; name: string }): string {
+  const type = file.type.toLowerCase();
+  if ((HERO_SOURCE_TYPES as readonly string[]).includes(type)) return type;
+  if (/\.mov$/i.test(file.name)) return "video/quicktime";
+  if (/\.(mp4|m4v)$/i.test(file.name)) return "video/mp4";
+  if (/\.webm$/i.test(file.name)) return "video/webm";
+  return "";
 }
 
 /** What is wrong with a measured video, or null. */

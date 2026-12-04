@@ -154,6 +154,9 @@ describe("owner 2026-12-04: a guest the SERVER refused is asked at once on the n
     expect(mgr).toMatch(/markGuestLocked\(\);\s*requestGuestSignIn\(\);/);
     const trigger = readFileSync(join(process.cwd(), "features/downloads/guest-sign-in-trigger.tsx"), "utf8");
     expect(trigger).toContain('zClass="z-[160]"');
-    expect(trigger).toContain("You've used today's free download");
+    // owner 2026-12-04: the anonymous limit is not daily — the prompt invites a sign-in, never "today's free download"
+    expect(trigger).toContain('title="Sign in to keep downloading"');
+    expect(trigger).toContain("watch your downloads on any device, and explore everything else on Frenz");
+    expect(trigger).not.toMatch(/title="[^"]*today/i);
   });
 });

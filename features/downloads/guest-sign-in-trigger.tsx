@@ -32,8 +32,10 @@ export function GuestSignInTrigger() {
     <GuestSignInPrompt
       onClose={() => setOpen(false)}
       zClass="z-[160]"
-      title="You've used today's free download"
-      body="Sign up free to keep downloading — it takes a few seconds. Your downloads stay with you on every device, and you can download again right away."
+      // owner 2026-12-04: "you put you have used your today limit, instead of sign in to continue downloading, watching from
+      // any device and also explore other features — anonymous limit is not a daily limit": never "today", never "come back"
+      title="Sign in to keep downloading"
+      body="It's free and takes a few seconds. Keep downloading right away, watch your downloads on any device, and explore everything else on Frenz."
     />
   ) : null;
 }

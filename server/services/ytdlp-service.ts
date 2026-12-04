@@ -30,8 +30,39 @@ if (process.env.YTDLP_COOKIES) {
     cookiesFile = null;
   }
 }
-function cookieArgs(): string[] {
-  return cookiesFile ? ["--cookies", cookiesFile] : [];
+function cookieArgs(url?: string): string[] {
+  if (!cookiesFile) return [];
+  // YouTube goes WITHOUT cookies unless this exact video was seen to need them (youtubeCookieless below)
+  if (url && isYouTubeUrl(url) && !youtubeNeedsCookies.has(youtubeKey(url))) return [];
+  return ["--cookies", cookiesFile];
+}
+
+/*
+  🔴 YOUTUBE WITHOUT COOKIES FIRST (owner, 2026-12-04: https://youtu.be/ulV4rkX-ycA "this link is failing").
+  With a cookies file, yt-dlp switches YouTube to its signed-in clients (tv, web_safari) — and those answer "The page
+  needs to be reloaded" / "Requested format is not available" for every MADE-FOR-KIDS video (measured with yt-dlp
+  2026.11.23: Cocomelon, Baby Shark and the owner's link all fail with them, all succeed with the default clients). So a
+  YouTube link is read WITHOUT cookies first; only when that fails is it tried again with them (an age-gated video), and
+  that video's download then uses cookies too. Every other platform is unchanged.
+*/
+const youtubeNeedsCookies = new Set<string>();
+function isYouTubeUrl(url: string): boolean {
+  try {
+    const h = new URL(url).hostname.replace(/^(www|m|music)\./, "");
+    return h === "youtube.com" || h === "youtu.be";
+  } catch {
+    return false;
+  }
+}
+/** The video, whatever form its link takes (youtu.be/ID, watch?v=ID, shorts/ID) — so metadata and download agree. */
+function youtubeKey(url: string): string {
+  try {
+    const u = new URL(url);
+    if (u.hostname.endsWith("youtu.be")) return u.pathname.split("/")[1] ?? url;
+    return u.searchParams.get("v") ?? u.pathname.split("/").filter(Boolean).pop() ?? url;
+  } catch {
+    return url;
+  }
 }
 
 /**
@@ -688,16 +719,22 @@ export async function extractMetadata(url: string): Promise<VideoMetadata> {
     "--no-call-home",
     "--socket-timeout",
     "15",
-    ...cookieArgs(),
+    ...cookieArgs(url),
     url,
   ];
   const platform = detectPlatform(url).id;
   const useProxy = await shouldUseProxy(platform, 0); // true only when forced
 
-  const { stdout } = await runYtDlp(
-    useProxy ? [...ytdlpProxyArgs(), ...baseArgs] : baseArgs,
-    METADATA_TIMEOUT_MS,
-  );
+  let stdout: string;
+  try {
+    ({ stdout } = await runYtDlp(useProxy ? [...ytdlpProxyArgs(), ...baseArgs] : baseArgs, METADATA_TIMEOUT_MS));
+  } catch (err) {
+    // a YouTube video read without cookies that failed: once more WITH them (an age-gated one), and remember it
+    if (!cookiesFile || !isYouTubeUrl(url) || youtubeNeedsCookies.has(youtubeKey(url))) throw err;
+    const withCookies = baseArgs.slice(0, -1).concat(["--cookies", cookiesFile, url]);
+    ({ stdout } = await runYtDlp(useProxy ? [...ytdlpProxyArgs(), ...withCookies] : withCookies, METADATA_TIMEOUT_MS));
+    youtubeNeedsCookies.add(youtubeKey(url));
+  }
   await recordRequest(useProxy);
   if (useProxy) await recordProxyBytes(platform, 300_000);
   return parseMetadata(stdout, url);
@@ -781,7 +818,7 @@ function buildDownloadArgs(
       contentType: "audio/mpeg",
       args: withFfmpeg([
         ...accelArgs(),
-        ...cookieArgs(),
+        ...cookieArgs(url),
         "-f",
         "bestaudio/best",
         "-x",
@@ -840,7 +877,7 @@ function buildDownloadArgs(
     contentType: "video/mp4",
     args: withFfmpeg([
       ...accelArgs(),
-      ...cookieArgs(),
+      ...cookieArgs(url),
       "-f",
       selector,
       "--merge-output-format",

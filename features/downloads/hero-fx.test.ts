@@ -176,7 +176,8 @@ describe("the words and the header follow the hero on screen", () => {
   it("the hero is on both pages", () => {
     const hero = readFileSync("features/downloads/home-screen.tsx", "utf8");
     for (const k of ["fz-hero-h1", "fz-hero-accent", "fz-hero-lede", "fz-hero-strong", "fz-hero-words", "fz-robot"]) expect(hero).toContain(k);
-    expect(readFileSync("app/(marketing)/page.tsx", "utf8")).toMatch(/<div className="fz-cover-top relative isolate[^"]*">\s*<HeroFx \/>\s*<SiteHeader landing cover \/>/);
-    expect(readFileSync("features/downloads/downloads-page.tsx", "utf8")).toMatch(/<HeroFx \/>\s*<HomeHero \/>/);
+    // 2026-12-04: the hero layer may carry the hero videos (features/hero-video) — the order is what is guarded
+    expect(readFileSync("app/(marketing)/page.tsx", "utf8")).toMatch(/<div className="fz-cover-top relative isolate[^"]*">\s*<HeroFx(?: video=\{heroVideo\})? \/>\s*<SiteHeader landing cover \/>/);
+    expect(readFileSync("features/downloads/downloads-page.tsx", "utf8")).toMatch(/<HeroFx(?: video=\{heroVideo \?\? undefined\})? \/>\s*\{heroVideo \? \([\s\S]{0,900}?<HomeHero \/>[\s\S]{0,200}?\) : \(\s*<HomeHero \/>/);
   });
 });

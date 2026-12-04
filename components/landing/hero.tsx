@@ -7,6 +7,7 @@ import { getPlatformStatus } from "@/lib/platform-status-store";
 import { StudioMore } from "@/features/more-from-studio/studio-more";
 import { getStudioLinks, visibleStudioLinks } from "@/lib/more-from-studio/links";
 import { getPublicDownloadCount } from "@/lib/downloads/public-count";
+import { getHeroVideos, publicHeroVideos } from "@/lib/hero-video/server";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -47,7 +48,7 @@ export async function Hero() {
     weight" — the Wallpapers card is static, and Frenz AI is a plain glass row between the paste card and Batch
     download, features/downloads/frenz-ai-row.tsx).
   */
-  const [platformStatus, multiLink, landing, studio, adDiscount, downloadCount] = await Promise.all([
+  const [platformStatus, multiLink, landing, studio, adDiscount, downloadCount, heroVideos] = await Promise.all([
     getPlatformStatus(),
     // a cached settings read, so it adds no measurable time to the hero
     getMultiLinkSettings(),
@@ -59,6 +60,8 @@ export async function Hero() {
     getAdDiscount(),
     // owner 2026-12-03: the total downloads beside the platforms line (one count when the page is generated; null ⇒ none)
     getPublicDownloadCount(),
+    // owner 2026-12-04: the two hero videos (cached; none ⇒ the hero as before)
+    getHeroVideos(),
   ]);
 
   return (
@@ -70,6 +73,7 @@ export async function Hero() {
         downloadCount={downloadCount}
         platformStatus={platformStatus}
         showDisclaimer
+        videoHero={publicHeroVideos(heroVideos).length > 0}
         multiLink={publicMultiLinkConfig(multiLink)}
         /* The ExoClick multi-format slot is LANDING ONLY — see the note at the
            placement. /downloads must not carry a second placeholder for the

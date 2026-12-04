@@ -4,6 +4,23 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0c · 2026-12-04 — Hero videos: two videos take turns on the landing, /downloads and the Frenz AI hero (NOT pushed)
+
+- **Off until filled.** Admin → Landing → **Hero videos**: upload (R2 first; Supabase `post-media/hero-videos/` when R2
+  refuses or is missing — Supabase bills egress per view) or paste DIRECT links; switch on; Save. Or fill
+  `HERO_VIDEO_DEFAULTS` in `lib/hero-video/model.ts` (the saved `settings` row `hero_videos` wins). No migration.
+- Exactly 2 slides, each ≤ 30 s, MP4 (H.264) / WebM. MOV/HEVC is refused with a reason (Chrome can't decode it). A
+  YouTube/TikTok/Drive page link is refused (it needs an embed player — not on the landing's first screen).
+- Save probes every link from the server (4 kB range read: real video/image, byte ranges for iPhones) and revalidates
+  `/` layout. Owner's design (screenshot 12-04): the video fills the top of the page behind the status bar, header and
+  words (inside `HeroFx video=…` — the wave/robot are not fetched or drawn), one pill under the header = dots | speaker |
+  Hide Text (`hero-video-controls.tsx`), the words sit on the lower picture, the paste box overlaps the fade, white below.
+  Swipe by hand (`use-hero-swipe.ts`, by id `fz-hero-swipe`), auto turns on `ended` with a cross-fade, muted on load,
+  paused off screen, dropped-frame guard (sessionStorage `frenz:hero-video-tired`), no video on 2G / Data Saver / Reduce
+  Motion / low memory. All of it is code-split (`features/hero-video/lazy.tsx`): with videos off the pages ship the
+  same JS as before. ⚠️ LCP: with videos on, Poster 1 (an `<img>`, preloaded) is the LCP element — measured slow-4G + 4×
+  CPU: median ~0.12 s after the text, worst 0.86 s. Without a poster it is worse: Chrome counts a video's first frame.
+
 ## 0b · 2026-12-03 — Apps Studio ad slot, website-only ads, WhatsApp greeting, video covers (NOT pushed)
 
 - **Migration 0337 owed** (`0337_ad_studio_slot.sql`). Until it runs, the Studio sheet shows only the team's links

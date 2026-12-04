@@ -4576,6 +4576,117 @@ html[data-hero="robot"] .fz-fx__robo {
   top: calc(-1 * (5rem + var(--frenz-safe-top, 0px) + var(--frenz-announce-h, 0px) + var(--frenz-topbanner-h, 0px)));
 }
 
+/* ── THE HERO VIDEOS (owner, 2026-12-04 — features/hero-video/hero-video-show.tsx, lib/hero-video/model.ts) ──
+   Two stacked <video>s in a box of the first video's own shape (aspect-ratio, set inline — no layout shift). The one on
+   screen is .is-on (on top, opaque); at a turn the finished one is held opaque UNDER it (.is-under) while the incoming
+   one fades in — so a cross-fade never dips to the dark ground. Opacity only: compositor work, nothing repaints.
+   object-fit: cover keeps every video's proportions (never stretched); the poster follows the same fit. */
+.fz-hv {
+  contain: layout paint;
+}
+.fz-hv__v {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  z-index: 0;
+  transition: opacity 700ms ease;
+}
+.fz-hv__v.is-on {
+  opacity: 1;
+  z-index: 1;
+}
+.fz-hv__v.is-under {
+  opacity: 1;
+  z-index: 0;
+  transition: none;
+}
+/* a swipe: the video coming in, shown beside the one leaving while a finger moves (transforms set by the player) */
+.fz-hv__v.is-peek {
+  opacity: 1;
+  z-index: 1;
+  transition: none;
+}
+/* 🔴 NOTHING OVER A PLAYING VIDEO BLURS (owner, 2026-12-04: "never lags on small device with low gpu"): a backdrop-filter
+   over video is recomputed every frame. The Frenz AI pills over its video keep their tint without the blur. */
+.fz-hv .ai-glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  --ai-glass-fill: 0.5;
+}
+/* Poster 1 (an <img>, for LCP — hero-video-show.tsx): always under both videos */
+.fz-hv__v.is-poster {
+  opacity: 1;
+  z-index: 0;
+  transition: none;
+}
+/* 🔴 THE VIDEO IS THE HERO (owner's design, 2026-12-04): it fills the hero layer — the whole top of the page, behind the
+   status bar, the header and the words — and dissolves into the page halfway down the paste box. Taller than the scenes'
+   500 px so the words sit on the lower part of the picture, as drawn. */
+.fz-fx.is-video {
+  height: calc(560px + var(--frenz-safe-top, 0px));
+  /* no mask over video (a mask is re-applied to every frame on the GPU — owner: "never lags on low gpu"): the shade below
+     fades into the page's own colour instead, which looks the same and costs nothing per frame */
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+/* the shade over the video: a little darker under the header, clear through the middle, then deepening into the night's
+   violet under the words so white text always reads, whatever the frame */
+.fz-hv__shade {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgb(10 6 30 / 0.42) 0%,
+    rgb(10 6 30 / 0) 20%,
+    rgb(10 6 30 / 0) 40%,
+    rgb(32 18 90 / 0.5) 60%,
+    rgb(47 29 128 / 0.82) 72%,
+    rgb(59 37 149 / 0.9) 82%,
+    hsl(var(--background)) 100%
+  );
+}
+/* Hide Text (features/hero-video/hero-video-controls.tsx sets <html data-hero-text="hidden">): the heading and its line
+   fade where they are — nothing below moves — and the video is seen whole. Never touches the video. */
+body:has(.fz-fx.is-video) :is(.fz-hero-words, .fz-hero-lede) {
+  transition:
+    opacity 300ms ease,
+    visibility 300ms;
+}
+html[data-hero-text="hidden"] :is(.fz-hero-words, .fz-hero-lede) {
+  opacity: 0;
+  visibility: hidden;
+}
+/* the Frenz AI page's words sit on a white sheet under its video: there they fold away (grid rows 1fr → 0fr) so no
+   empty sheet is left behind */
+.fz-hero-hideable {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 300ms ease,
+    opacity 220ms ease;
+}
+.fz-hero-hideable > * {
+  min-height: 0;
+  overflow: hidden;
+}
+html[data-hero-text="hidden"] .fz-hero-hideable {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fz-hv__v,
+  .fz-hero-hideable,
+  body:has(.fz-fx.is-video) :is(.fz-hero-words, .fz-hero-lede) {
+    transition: none;
+  }
+}
+
 /*
   ── "Attract" pulse for the Feed entry point ────────────────────────────────
   Owner, 2026-08-24: "Make the feed button icon should to animate after 2secs of

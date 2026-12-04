@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { wantsStill } from "./hero-still";
 import { HERO_PREPARE_MS, HERO_TURN_MS, heroOnScreen, otherHero, paintThemeColour, rememberNext, showHero, THEME_AT_MS, type HeroKind } from "./hero-rotation";
@@ -29,8 +29,16 @@ export { wantsStill };
 
 type Scene = { setDark(d: boolean): void; setActive(on: boolean): void; destroy(): void };
 
-export function HeroFx() {
+/**
+ * `video` (owner, 2026-12-04, with the design: "hope you removed the two animation, the robot and wave, so it gives room
+ * for the videos"): the two hero VIDEOS (features/hero-video) ARE the hero. They fill this layer — the whole top of the
+ * page, behind the status bar, the header and the words, dissolving into the page under the paste box. The wave and the
+ * robot are neither fetched nor drawn, and the hero is held on the wave's layout (white words, see-through header,
+ * theme-color). The night-sky colour stays only as the ground under Poster 1.
+ */
+export function HeroFx({ video }: { video?: ReactNode } = {}) {
   const ref = useRef<HTMLDivElement>(null);
+  const videos = !!video;
 
   useEffect(() => {
     const el = ref.current;
@@ -43,6 +51,13 @@ export function HeroFx() {
         return null;
       }
     })();
+    if (videos) {
+      // the wave's layout and strip colour for good (HeroVideoBoot did the same before the first paint)
+      root.removeAttribute("data-hero");
+      rememberNext(store, "wave");
+      paintThemeColour(document, "wave", root.classList.contains("dark"));
+      return () => root.removeAttribute("data-hero-top");
+    }
     // this visit's hero is decided (the boot script) — the next visit's is saved right now, before anything else
     let cur: HeroKind = heroOnScreen(root);
     rememberNext(store, otherHero(cur));
@@ -217,16 +232,20 @@ export function HeroFx() {
       mo.disconnect();
       for (const s of Object.values(scenes)) s?.destroy();
     };
+    // fixed for the page's life: the page decides scenes or videos when it is generated
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
-    <div ref={ref} className="fz-fx" aria-hidden="true">
-      {/* the robot's lilac ground and its three soft lights (shown while the robot has the turn) */}
-      <i className="fz-fx__robo">
-        <b />
-        <b />
-        <b />
-      </i>
+    <div ref={ref} className={videos ? "fz-fx is-video" : "fz-fx"} aria-hidden="true">
+      {video ?? (
+        /* the robot's lilac ground and its three soft lights (shown while the robot has the turn) */
+        <i className="fz-fx__robo">
+          <b />
+          <b />
+          <b />
+        </i>
+      )}
     </div>
   );
 }

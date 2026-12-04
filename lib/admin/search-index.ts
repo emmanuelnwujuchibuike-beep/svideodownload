@@ -65,6 +65,14 @@ export const ADMIN_SETTING_ENTRIES: AdminSearchEntry[] = [
     keywords: ["download count", "total downloads", "sample", "10x", "x10", "multiplier", "test figures", "paste box count", "downloads counter"],
   },
   {
+    id: "landing.heroVideos",
+    label: "Hero videos (the two videos at the top of the landing, Download page and Frenz AI)",
+    section: "landing",
+    tab: "hero-videos",
+    hint: "Landing → Hero videos",
+    keywords: ["hero video", "hero videos", "showreel", "slideshow", "cinematic", "upload video", "poster", "landing video", "background video"],
+  },
+  {
     id: "landing.studioLinks",
     label: "Studio links (the team's apps in Apps Studio)",
     section: "landing",

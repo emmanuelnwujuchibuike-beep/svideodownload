@@ -8,6 +8,9 @@ import { getDownloadGuide, HOMEPAGE_GUIDE_SLUGS } from "@/lib/seo/download-guide
 import { FaqJsonLd } from "@/components/landing/faq";
 import { Hero } from "@/components/landing/hero";
 import { HeroFx } from "@/features/downloads/hero-fx";
+import { HeroVideoBoot } from "@/features/hero-video/hero-video-boot";
+import { HeroVideoShowLazy } from "@/features/hero-video/lazy";
+import { getHeroVideos, publicHeroVideos } from "@/lib/hero-video/server";
 import { PromoteSection } from "@/components/landing/ecosystem";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -125,7 +128,15 @@ function SectionAd() {
 
 export default async function HomePage() {
   // read at the page's (re)generation — never per visitor (brief §27, §35)
+  // the hero videos' read starts first and runs beside the ad summary (both cached; read when the page is generated)
+  const heroVideosRead = getHeroVideos();
   const ads = await getPublicAdSummary();
+  const heroVideos = await heroVideosRead;
+  // the two hero videos (Admin → Landing → Hero videos) — none: the wave / robot hero exactly as before
+  const videoSlides = publicHeroVideos(heroVideos);
+  const videos = videoSlides.length > 0;
+  // the videos fill the hero layer behind the header and the words (owner's design, 2026-12-04)
+  const heroVideo = videos ? <HeroVideoShowLazy slides={videoSlides} fill /> : undefined;
   return (
     <>
       {/* first paint from CSS in this HTML; the full sheet after hydration (lib/perf/critical-css.ts) */}
@@ -181,8 +192,10 @@ export default async function HomePage() {
       */}
       {/* the profile cover wash from the very top — safe area, header and hero as one (owner, 2026-11-27) */}
       {/* relative + isolate: the alive hero (owner, 2026-11-28) sits behind the header and hero, inside this box */}
+      {/* with the videos: the wave's layout and strip colour before anything paints (features/hero-video/hero-video-boot.tsx) */}
+      {videos ? <HeroVideoBoot /> : null}
       <div className="fz-cover-top relative isolate bg-background text-foreground">
-        <HeroFx />
+        <HeroFx video={heroVideo} />
         <SiteHeader landing cover />
         <main>
         <Hero />

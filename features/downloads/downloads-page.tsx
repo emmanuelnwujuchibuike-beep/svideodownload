@@ -17,6 +17,7 @@ import { DownloadHistoryAd } from "@/features/monetization/download-history-ad";
 import { DownloadInterstitial } from "@/features/monetization/download-interstitial";
 import { ExitIntent } from "@/features/monetization/exit-intent";
 import { TiredOfAds } from "@/features/monetization/tired-of-ads";
+import { HeroSwipeLazy, HeroVideoControlsLazy } from "@/features/hero-video/lazy";
 import type { MultiLinkPublicConfig } from "@/lib/downloads/multi-link-config";
 import type { PlatformStatusMap } from "@/lib/platform-status";
 
@@ -40,7 +41,10 @@ export function DownloadsPage({
   studio = null,
   adDiscount = null,
   downloadCount = null,
+  heroVideo = null,
 }: {
+  /** owner 2026-12-04: the hero videos (features/hero-video) — they fill the hero layer; the words get the control pill */
+  heroVideo?: React.ReactNode;
   /** owner 2026-12-03: the total downloads beside the platforms line (lib/downloads/public-count.ts) */
   downloadCount?: { value: number; sample: boolean } | null;
   /** "More from Frenz Studio" — a server-rendered button + native popover (features/more-from-studio/studio-more.tsx), no client JS. */
@@ -59,8 +63,25 @@ export function DownloadsPage({
     // (owner, 2026-11-27) — globals.css body:has(.fz-cover-page), so the shell's bar is reached without a prop
     <div className="fz-cover-page frenz-ui mx-auto max-w-2xl px-1 text-frenz-ink">
       {/* the alive hero behind the bar and the hero (owner, 2026-11-28) — starts after the page opens */}
-      <HeroFx />
-      <HomeHero />
+      <HeroFx video={heroVideo ?? undefined} />
+      {heroVideo ? (
+        <>
+          {/* owner's design (2026-12-04): the speaker and Hide Text in one pill under the header, then the video shows
+              clear down to the words, which sit on its lower part */}
+          {/* the words' area is also where a finger slides the videos (they sit behind it, in the hero layer); a plain
+              box — it holds the LCP heading — and the swipe attaches to it by id (features/hero-video/hero-swipe.tsx) */}
+          <div id="fz-hero-swipe" className="touch-pan-y select-none">
+            <div className="mt-2">
+              <HeroVideoControlsLazy />
+            </div>
+            <div aria-hidden className="h-[clamp(6rem,30vw,9rem)]" />
+            <HomeHero />
+          </div>
+          <HeroSwipeLazy targetId="fz-hero-swipe" />
+        </>
+      ) : (
+        <HomeHero />
+      )}
       {notice ? <div className="mt-5">{notice}</div> : null}
 
       {/* the paste box is plain white (owner, 2026-11-27: "why is this placeholder background still gradient instead of

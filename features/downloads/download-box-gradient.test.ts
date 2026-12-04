@@ -29,7 +29,8 @@ describe("the download box is plain white", () => {
     expect(read("features/downloads/downloads-page.tsx")).toContain('<div className="fz-cover-page frenz-ui');
     // the landing: its wrapper from the document top, and its header
     const landing = read("app/(marketing)/page.tsx");
-    expect(landing).toContain('<div className="fz-cover-top relative isolate bg-background text-foreground">\n        <HeroFx />\n        <SiteHeader landing cover />');
+    // the hero layer first, then the header (2026-12-04: the hero layer may carry the hero videos — features/hero-video)
+    expect(landing).toMatch(/<div className="fz-cover-top relative isolate bg-background text-foreground">\n {8}<HeroFx(?: video=\{heroVideo\})? \/>\n {8}<SiteHeader landing cover \/>/);
     expect(read("components/layout/site-header.tsx")).toContain('cover && "fz-cover-bar"');
   });
 

@@ -18,6 +18,7 @@ import { useHistory } from "@/features/history/use-history";
 import { InstallHeroBanner } from "@/features/pwa/install-button";
 import type { PlatformStatusMap } from "@/lib/platform-status";
 import { RotatingAdStack } from "@/features/monetization/rotating-ad-stack";
+import { HeroSwipeLazy, HeroVideoControlsLazy } from "@/features/hero-video/lazy";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -88,7 +89,10 @@ export function DownloadPageCore({
   studio = null,
   adDiscount = null,
   downloadCount = null,
+  videoHero = false,
 }: {
+  /** owner 2026-12-04: the hero videos fill the page's hero layer (app/(marketing)/page.tsx) — the words make room and get the control pill */
+  videoHero?: boolean;
   /** owner 2026-12-03: the total downloads beside the platforms line (lib/downloads/public-count.ts) */
   downloadCount?: { value: number; sample: boolean } | null;
   /** "More from Frenz Studio" — a server-rendered button + native popover (features/more-from-studio/studio-more.tsx), no client JS. */
@@ -126,7 +130,24 @@ export function DownloadPageCore({
 
   return (
     <div className="frenz-ui mx-auto max-w-2xl px-1 text-frenz-ink">
-      <HomeHero />
+      {videoHero ? (
+        <>
+          {/* owner's design (2026-12-04): the speaker and Hide Text in one pill under the header, then the video shows
+              clear down to the words, which sit on its lower part */}
+          {/* the words' area is also where a finger slides the videos (they sit behind it, in the hero layer); a plain
+              box — it holds the LCP heading — and the swipe attaches to it by id (features/hero-video/hero-swipe.tsx) */}
+          <div id="fz-hero-swipe" className="touch-pan-y select-none">
+            <div className="mt-2">
+              <HeroVideoControlsLazy />
+            </div>
+            <div aria-hidden className="h-[clamp(6rem,30vw,9rem)]" />
+            <HomeHero />
+          </div>
+          <HeroSwipeLazy targetId="fz-hero-swipe" />
+        </>
+      ) : (
+        <HomeHero />
+      )}
       {notice ? <div className="mt-5">{notice}</div> : null}
       {/* the paste box is plain white (owner, 2026-11-27) — no gradient on it or inside it */}
       <Card as="section" raised id="download" aria-label="Download a link" className="mt-5 scroll-mt-20 rounded-[22px] border-[rgba(139,125,255,0.2)] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_14px_34px_-22px_rgba(60,40,140,0.4)] dark:border-frenz-line dark:shadow-[0_24px_50px_-20px_rgba(0,0,0,0.7)]">

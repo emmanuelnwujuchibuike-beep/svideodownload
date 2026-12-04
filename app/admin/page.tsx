@@ -216,6 +216,8 @@ import { aiFeature } from "@/lib/ai/jobs";
 import { LandingEditor } from "@/features/admin/landing-editor";
 import { StudioLinksEditorLazy } from "@/features/admin/studio-links-editor-lazy";
 import { getStudioLinks } from "@/lib/more-from-studio/links";
+import { HeroVideosEditorLazy } from "@/features/admin/hero-videos-editor-lazy";
+import { getHeroVideos } from "@/lib/hero-video/server";
 import { PlatformStatusEditor } from "@/features/admin/platform-status-editor";
 import { getPlatformStatus } from "@/lib/platform-status-store";
 import { aiCurrencySymbol, getLandingSettings } from "@/lib/landing/settings";
@@ -989,7 +991,7 @@ async function ExclusiveAffiliatesSection() {
 }
 
 async function LandingSection() {
-  const [landing, studio, counter, count] = await Promise.all([getLandingSettings(), getStudioLinks(), getCounterSettings().catch(() => ({ sample: false })), getPublicDownloadCount()]);
+  const [landing, studio, counter, count, heroVideos] = await Promise.all([getLandingSettings(), getStudioLinks(), getCounterSettings().catch(() => ({ sample: false })), getPublicDownloadCount(), getHeroVideos()]);
   // the real last-24-hours figure, whatever the switch shows (the shown figure is ×10 while the sample is on)
   const realTotal = count ? (count.sample ? Math.round(count.value / SAMPLE_MULTIPLIER) : count.value) : null;
   return (
@@ -998,6 +1000,8 @@ async function LandingSection() {
         { id: "landing-settings", label: "Landing settings", content: <LandingEditor settings={landing} /> },
         /* "More from Frenz Studio" links under the paste box (features/more-from-studio/studio-more.tsx), code-split */
         { id: "studio-links", label: "Studio links", content: <StudioLinksEditorLazy initial={studio.links} /> },
+        /* owner 2026-12-04: the two hero videos of the landing, /downloads and Frenz AI — upload or link, code-split */
+        { id: "hero-videos", label: "Hero videos", content: <HeroVideosEditorLazy initial={heroVideos} /> },
         /* owner 2026-12-03: the download count beside the paste box and its Sample ×10 test switch — its own tab */
         { id: "download-count", label: "Download count", content: <DownloadCountSwitch initialSample={counter.sample} realTotal={realTotal} /> },
       ]}

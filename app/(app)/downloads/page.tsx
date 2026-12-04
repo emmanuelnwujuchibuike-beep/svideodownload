@@ -16,6 +16,9 @@ import { getStudioLinks, visibleStudioLinks } from "@/lib/more-from-studio/links
 import { getPublicDownloadCount } from "@/lib/downloads/public-count";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { WelcomeGuard } from "@/features/downloads/welcome-guard";
+import { HeroVideoBoot } from "@/features/hero-video/hero-video-boot";
+import { HeroVideoShowLazy } from "@/features/hero-video/lazy";
+import { getHeroVideos, publicHeroVideos } from "@/lib/hero-video/server";
 
 /*
   STATIC, like the landing (owner, 2026-11-02: "make /downloads lighter so members keep the speed" — during the Supabase
@@ -156,7 +159,7 @@ async function DownloadsData() {
     Three cached global reads, nothing per-member (owner, 2026-11-01: "the plan is to reduce the landing and Download
     weight"), baked into the static document — the same three the landing hero reads (components/landing/hero.tsx).
   */
-  const [platformStatus, multiLink, landing, studio, adDiscount, downloadCount] = await Promise.all([
+  const [platformStatus, multiLink, landing, studio, adDiscount, downloadCount, heroVideos] = await Promise.all([
     // the supported-platforms strip lives inside a client component, so its status arrives as a prop from here
     getPlatformStatus(),
     // the batch downloader's admin visibility switch
@@ -169,7 +172,11 @@ async function DownloadsData() {
     getAdDiscount(),
     // owner 2026-12-03: the total downloads beside the platforms line (one count when the page is generated; null ⇒ none)
     getPublicDownloadCount(),
+    // owner 2026-12-04: the two hero videos (cached; none ⇒ the hero as before)
+    getHeroVideos(),
   ]);
+  const videoSlides = publicHeroVideos(heroVideos);
+  const videos = videoSlides.length > 0;
 
   return (
     /*
@@ -181,7 +188,9 @@ async function DownloadsData() {
     */
     <>
       <WelcomeGuard />
+      {videos ? <HeroVideoBoot /> : null}
       <DownloadsPage
+        heroVideo={videos ? <HeroVideoShowLazy slides={videoSlides} fill /> : null}
         notice={landing.serviceNoticeEnabled ? <ServiceNotice /> : null}
         studio={<StudioMore links={visibleStudioLinks(studio)} />}
         adDiscount={adDiscount}

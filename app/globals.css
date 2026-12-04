@@ -4643,10 +4643,11 @@ html[data-hero="robot"] .fz-fx__robo {
     180deg,
     rgb(10 6 30 / 0.42) 0%,
     rgb(10 6 30 / 0) 20%,
-    rgb(10 6 30 / 0) 40%,
-    rgb(32 18 90 / 0.5) 60%,
-    rgb(47 29 128 / 0.82) 72%,
-    rgb(59 37 149 / 0.9) 82%,
+    /* the violet starts lower (owner, 2026-12-04: "reduce the purple blue fade little more from the top") */
+    rgb(10 6 30 / 0) 52%,
+    rgb(32 18 90 / 0.4) 68%,
+    rgb(47 29 128 / 0.78) 79%,
+    rgb(59 37 149 / 0.9) 88%,
     hsl(var(--background)) 100%
   );
 }

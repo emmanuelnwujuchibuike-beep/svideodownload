@@ -66,6 +66,20 @@ const SPINNER_DELAY_MS = 600;
 const DROP_LIMIT = 0.18;
 const QUALITY_EVERY_MS = 3000;
 const TIRED_KEY = "frenz:hero-video-tired";
+/** The video starts this long after the page has loaded (then an idle moment) — the page's own work first. */
+const START_AFTER_MS = 1500;
+/** …and this long in the installed app, whose launch fetches the member's account, history and feed. */
+const START_AFTER_MS_APP = 3500;
+/** Less of the hero than this in view = scrolled away: paused and muted at once. */
+const ON_SCREEN_RATIO = 0.75;
+
+function installedApp(): boolean {
+  try {
+    return window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  } catch {
+    return false;
+  }
+}
 
 /** Where the slideshow was when the page was left (client navigation) — the same slides resume there. Not sound. */
 let memory: { key: string; index: number; time: number } | null = null;
@@ -529,27 +543,46 @@ export function HeroVideoShow({
     const tryBegin = () => {
       if (loaded && looking()) begin();
     };
+    /*
+      🔴 THE APP FIRST, THEN THE VIDEO (owner, 2026-12-04: "the pwa now takes more time"). In the installed app every file
+      comes from cache, so `load` fires at once and the video's megabytes started downloading and decoding a second into
+      the launch — while the app was fetching the member's account, history and feed. Now the video waits START_AFTER_MS
+      (longer in the installed app) and then an idle moment; Poster 1 is on screen meanwhile, so nothing looks empty.
+    */
     const afterLoad = () => {
       const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
       const fire = () => {
         loaded = true;
         tryBegin();
       };
-      if (ric) idle = ric(fire, { timeout: 1500 });
-      else timer = window.setTimeout(fire, 300);
+      timer = window.setTimeout(() => {
+        if (ric) idle = ric(fire, { timeout: 2000 });
+        else fire();
+      }, installedApp() ? START_AFTER_MS_APP : START_AFTER_MS);
     };
     if (loaded) {
       loaded = false;
       afterLoad();
     } else window.addEventListener("load", afterLoad, { once: true });
 
+    /*
+      🔴 SCROLLED → SILENT AND STILL AT ONCE (owner, 2026-12-04: "make the video to mute and stop playing immediately the
+      video is scrolled"): as soon as less than ON_SCREEN_RATIO of the hero is in view it pauses AND its sound goes off
+      (the speaker shows muted). Back in view it carries on, muted — sound is the visitor's tap again.
+    */
     const io = new IntersectionObserver(
       ([e]) => {
-        onScreen = !!e?.isIntersecting;
+        const was = onScreen;
+        onScreen = !!e?.isIntersecting && e.intersectionRatio >= ON_SCREEN_RATIO;
+        if (was && !onScreen && soundOn) {
+          for (const v of list) v.muted = true;
+          soundOn = false;
+          heroVideoStore.set({ sound: false });
+        }
         if (!started) tryBegin();
         else resumeVisible();
       },
-      { rootMargin: "120px 0px", threshold: 0.15 },
+      { threshold: [0, ON_SCREEN_RATIO, 1] },
     );
     io.observe(el);
     const onVis = () => (started ? resumeVisible() : tryBegin());

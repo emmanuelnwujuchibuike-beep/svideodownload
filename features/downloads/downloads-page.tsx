@@ -74,7 +74,7 @@ export function DownloadsPage({
             <div className="mt-2">
               <HeroVideoControlsLazy />
             </div>
-            <div aria-hidden className="h-[clamp(6rem,30vw,9rem)]" />
+            <div aria-hidden className="h-[clamp(4.2875rem,calc(30vw-1.7125rem),7.2875rem)]" />
             <HomeHero />
           </div>
           <HeroSwipeLazy targetId="fz-hero-swipe" />
@@ -104,7 +104,9 @@ export function DownloadsPage({
       {/* waits for the first scroll/tap like every first-screen ad (features/monetization/first-interaction.ts) */}
       {/* the wide self-ad card, the same width as the landing's (owner, 2026-11-27: "the Download page ad … width didn't
           get bigger like the landing page") */}
-      <LazyAdSurface zone="under_download" fullBleed wideSelfAd className="mt-6" />
+      {/* not with the hero video (owner, 2026-12-04, "First screen only": an ad video under a video hero clashes and makes the
+          hero look like an ad); back as before when the videos are off — the history ads further down stay */}
+      {heroVideo ? null : <LazyAdSurface zone="under_download" fullBleed wideSelfAd className="mt-6" />}
 
       <StorageRow items={items} />
 

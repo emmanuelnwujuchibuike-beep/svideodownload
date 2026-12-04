@@ -111,7 +111,7 @@ export async function FrenzAIWelcome({
               className="-mx-3 -mt-1 w-auto sm:-mx-4 lg:mx-0 lg:rounded-[28px]"
               overlay={pills}
               // the same one pill as the landing: the speaker and Hide Text (above the sheet that rises over the foot)
-              controls={<HeroVideoControlsLazy />}
+              controls={<HeroVideoControlsLazy tryHref={null} />}
             />
           ) : (
           /*

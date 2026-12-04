@@ -4657,9 +4657,15 @@ body:has(.fz-fx.is-video) :is(.fz-hero-words, .fz-hero-lede) {
     opacity 300ms ease,
     visibility 300ms;
 }
-html[data-hero-text="hidden"] :is(.fz-hero-words, .fz-hero-lede) {
+html[data-hero-text="hidden"] :is(.fz-hero-words, .fz-hero-lede, .fz-hero-try) {
   opacity: 0;
   visibility: hidden;
+}
+/* "Try out" under the hero pill fades with the words (the "Made with Frenz AI" emblem beside it stays) */
+.fz-hero-try {
+  transition:
+    opacity 300ms ease,
+    visibility 300ms;
 }
 /* the Frenz AI page's words sit on a white sheet under its video: there they fold away (grid rows 1fr → 0fr) so no
    empty sheet is left behind */

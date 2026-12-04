@@ -10,9 +10,9 @@ import dynamic from "next/dynamic";
  */
 export const HeroVideoShowLazy = dynamic(() => import("./hero-video-show").then((m) => m.HeroVideoShow));
 
-/** The pill's own height while its script arrives — nothing below moves when it appears. */
+/** The pill + emblem row's own height while their script arrives — nothing below moves when they appear. */
 export const HeroVideoControlsLazy = dynamic(() => import("./hero-video-controls").then((m) => m.HeroVideoControls), {
-  loading: () => <div aria-hidden className="h-9" />,
+  loading: () => <div aria-hidden className="h-[3.9625rem]" />,
 });
 
 /** Behaviour only (renders nothing) — client-side. */

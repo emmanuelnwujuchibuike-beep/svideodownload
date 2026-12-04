@@ -127,6 +127,12 @@ describe("hero videos — the player's promises, read from its source", () => {
     expect(/\bautoPlay\b/.test(bad)).toBe(true);
   });
 
+  it("scrolled away = paused AND muted at once; the installed app's launch goes first", () => {
+    expect(code).toContain("ON_SCREEN_RATIO = 0.75");
+    expect(code).toContain("if (was && !onScreen && soundOn)");
+    expect(code).toContain("installedApp() ? START_AFTER_MS_APP : START_AFTER_MS");
+  });
+
   it("gives up the video on a device that drops frames, and never starts one on 2G", () => {
     expect(code).toMatch(/getVideoPlaybackQuality/);
     expect(code).toMatch(/sessionStorage\.setItem\(TIRED_KEY/);

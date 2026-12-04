@@ -140,7 +140,7 @@ export function DownloadPageCore({
             <div className="mt-2">
               <HeroVideoControlsLazy />
             </div>
-            <div aria-hidden className="h-[clamp(6rem,30vw,9rem)]" />
+            <div aria-hidden className="h-[clamp(4.2875rem,calc(30vw-1.7125rem),7.2875rem)]" />
             <HomeHero />
           </div>
           <HeroSwipeLazy targetId="fz-hero-swipe" />
@@ -169,7 +169,13 @@ export function DownloadPageCore({
         zone, so it takes AdSense, an Adsterra iframe, a social link or a native unit; lazy and
         code-split, never requested until the reader is near it.
       */}
-      {multiFormatSlot ? (
+      {/*
+        🔴 NOT WITH THE HERO VIDEO (owner, 2026-12-04: a video ad under a video hero clashes "with both audio and playback",
+        is visual noise, and makes the hero look like an ad — "First screen only"). With the hero videos on, the two ads that
+        share the first screen with them (this one and under_download below) are not rendered; the ads further down stay.
+        With the videos off, both come back exactly as before.
+      */}
+      {multiFormatSlot && !videoHero ? (
         <div className="mt-6">
           {/* 2026-10-09 (owner): one slot that rotates between the networks, never stacked */}
           <RotatingAdStack>
@@ -181,7 +187,7 @@ export function DownloadPageCore({
       {showStorage ? <StorageRow items={items} /> : null}
       {/* below Cloud storage, given room (owner, 2026-08-30); fullBleed — no white frame round the unit */}
       {/* waits for the first scroll/tap like every first-screen ad (features/monetization/first-interaction.ts) */}
-      <LazyAdSurface zone="under_download" fullBleed wideSelfAd className="mt-6" />
+      {videoHero ? null : <LazyAdSurface zone="under_download" fullBleed wideSelfAd className="mt-6" />}
       {hideEmptyStats && items.length === 0 ? null : (
         <div className="mt-3">
           <DownloadStats items={items} />

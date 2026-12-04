@@ -60,9 +60,3 @@ export function parseDownloadStats(raw: unknown): DownloadStats | null {
     sample: r.sample === true,
   };
 }
-
-/** The public route's address — a 30-second bucket, so the CDN answers repeats and a refresh shows new downloads soon. */
-export const DOWNLOAD_STATS_BUCKET_MS = 30_000;
-export function downloadStatsUrl(now: number = Date.now()): string {
-  return `/api/downloads/stats?b=${Math.floor(now / DOWNLOAD_STATS_BUCKET_MS)}`;
-}

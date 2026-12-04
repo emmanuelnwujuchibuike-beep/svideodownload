@@ -48,7 +48,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
   /* ── developer API (API key) ── */
   { method: "POST", path: "/api/v1/analyze", auth: "api-key", category: "download", description: "Media metadata for a URL (no direct links)." },
   { method: "POST", path: "/api/v1/download", auth: "api-key", category: "download", description: "Resolve a downloadable link for a URL." },
-  { method: "GET", path: "/api/downloads/stats", auth: "session-optional", category: "download", description: "The download count beside the paste box and its sheet: total, last 24 h / 7 d / 30 d, top platforms, last 24 h by hour (files, not links). The same for everyone, CDN-cached 30 s." },
+  { method: "GET", path: "/api/downloads/stats", auth: "session-optional", category: "download", description: "The download count beside the paste box and its sheet: total, last 24 h / 7 d / 30 d, top platforms, last 24 h by hour (files, not links). The same for everyone, never cached (fresh on every page open)." },
   { method: "GET", path: "/api/v1/usage", auth: "api-key", category: "usage", description: "Your API usage and remaining quota." },
 
   /* ── app API (session) ── */

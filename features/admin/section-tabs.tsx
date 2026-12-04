@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { haptic } from "@/lib/motion/haptics";
 import { PanelVisibleProvider, useAdminPanelVisible } from "@/features/admin/live/panel-visibility";
@@ -174,6 +174,9 @@ export function AdminSectionTabs({
  * Pass `unmountInactive` for a group set that is genuinely chart-shaped and
  * has no state worth keeping.
  */
+/** The dashboard search asks a section to open one of its tabs (detail: { tab }). */
+export const ADMIN_OPEN_TAB_EVENT = "frenz-admin-open-tab";
+
 export function AdminSubsections({
   groups,
   className,
@@ -186,6 +189,18 @@ export function AdminSubsections({
   unmountInactive?: boolean;
 }) {
   const [active, setActive] = useState(groups[0]?.id ?? "");
+  // owner 2026-12-04 ("the admin switches are hard to find"): the dashboard search opens THIS tab when a result lives in it
+  const ids = groups.map((g) => g.id).join("|");
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const tab = (e as CustomEvent<{ tab: string }>).detail?.tab;
+      if (!tab || !ids.split("|").includes(tab)) return;
+      setActive(tab);
+      requestAnimationFrame(() => document.getElementById(`admin-panel-${tab}`)?.scrollIntoView({ block: "start", behavior: "smooth" }));
+    };
+    window.addEventListener(ADMIN_OPEN_TAB_EVENT, onOpen);
+    return () => window.removeEventListener(ADMIN_OPEN_TAB_EVENT, onOpen);
+  }, [ids]);
   /*
     ── 🔴 A HIDDEN SUB-TAB MUST ALSO BE A QUIET ONE (owner, 2026-09-27) ──────
     "all shouldn't poll at once, only each section should poll when I click on

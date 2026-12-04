@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { ADMIN_SETTING_ENTRIES, searchAdmin } from "@/lib/admin/search-index";
@@ -95,5 +97,20 @@ describe("searchAdmin — the searches an operator actually types", () => {
   it("respects the result limit", () => {
     expect(searchAdmin("a", 3).length).toBeLessThanOrEqual(3);
     expect(searchAdmin("ad", 3).length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("2026-12-04: word-by-word search, and results that open their tab", () => {
+  it("finds the new switches the way the owner types", () => {
+    expect(searchAdmin("sample download").map((r) => r.id)).toContain("landing.downloadCount");
+    expect(searchAdmin("studio price").map((r) => r.id)).toContain("ads.appsStudio");
+    expect(searchAdmin("10x").map((r) => r.id)).toEqual(expect.arrayContaining(["landing.downloadCount", "ads.campaigns"]));
+  });
+  it("a setting with a tab names a tab its section really has", () => {
+    const page = readFileSync("app/admin/page.tsx", "utf8");
+    for (const e of ADMIN_SETTING_ENTRIES.filter((x) => x.tab)) expect(page, e.id).toContain(`id: "${e.tab}"`);
+  });
+  it("teeth: words that match nothing find nothing", () => {
+    expect(searchAdmin("zzqx vvbn")).toEqual([]);
   });
 });

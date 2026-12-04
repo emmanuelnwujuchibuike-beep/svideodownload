@@ -37,6 +37,8 @@ export interface AdminSearchEntry {
   section: string;
   /** Where inside the section, in the words the UI actually uses. */
   hint: string;
+  /** the tab inside the section (an AdminSubsections group id) the search opens directly — owner 2026-12-04 */
+  tab?: string;
   /**
    * Extra search terms: synonyms, the internal setting key, and the phrasing
    * somebody would use if they did not know our label.
@@ -53,6 +55,55 @@ export interface AdminSearchEntry {
  * things that change what visitors see.
  */
 export const ADMIN_SETTING_ENTRIES: AdminSearchEntry[] = [
+  /* ── 2026-12-03/04: the new switches (owner: "the newly fixed admin switches are hard to find") ── */
+  {
+    id: "landing.downloadCount",
+    label: "Download count — Sample ×10 switch",
+    section: "landing",
+    tab: "download-count",
+    hint: "Landing → Download count",
+    keywords: ["download count", "total downloads", "sample", "10x", "x10", "multiplier", "test figures", "paste box count", "downloads counter"],
+  },
+  {
+    id: "landing.studioLinks",
+    label: "Studio links (the team's apps in Apps Studio)",
+    section: "landing",
+    tab: "studio-links",
+    hint: "Landing → Studio links",
+    keywords: ["studio", "apps studio", "more from frenz studio", "our apps", "converteasy", "studio links"],
+  },
+  {
+    id: "landing.settings",
+    label: "Landing settings",
+    section: "landing",
+    tab: "landing-settings",
+    hint: "Landing → Landing settings",
+    keywords: ["landing", "service notice", "home page", "hero"],
+  },
+  {
+    id: "ads.appsStudio",
+    label: "Apps Studio ad slot — price, spots, Studio-full discount",
+    section: "ads",
+    tab: "apps-studio",
+    hint: "Ads → Apps Studio",
+    keywords: ["apps studio", "studio ad", "studio price", "studio slot", "studio full", "all slots discount", "5 spots", "website only ad"],
+  },
+  {
+    id: "ads.discount",
+    label: "Ad discount (all slots)",
+    section: "ads",
+    tab: "discount",
+    hint: "Ads → Discount",
+    keywords: ["discount", "ad discount", "promotion", "percent off", "50% off", "sale"],
+  },
+  {
+    id: "ads.campaigns",
+    label: "Ad campaigns — Dashboard sample data ×10",
+    section: "ads",
+    tab: "campaigns",
+    hint: "Ads → Campaigns → each campaign card",
+    keywords: ["campaigns", "sample data", "10x", "x10", "multiplier", "stats boost", "test publish", "pause campaign", "approve ad"],
+  },
   /* ── Streaming backfill (owner, 2026-10-31: couldn't find it) ── */
   {
     id: "media.streamBackfill",
@@ -357,7 +408,7 @@ function norm(v: string): string {
  * Settings outrank sections at equal score, because somebody typing a specific
  * phrase wants the control, not the screen that contains it.
  */
-export function searchAdmin(query: string, limit = 8): AdminSearchResult[] {
+export function searchAdmin(query: string, limit = 12): AdminSearchResult[] {
   const q = norm(query);
   if (q.length < 2) return [];
 
@@ -379,6 +430,15 @@ export function searchAdmin(query: string, limit = 8): AdminSearchResult[] {
     else if (label.includes(q)) score = 3;
     else if (keys.some((k) => k.includes(q))) score = 4;
     else if (hint.includes(q)) score = 5;
+    else {
+      /*
+        Word by word, like the Add Friends search (owner 2026-12-04): every word typed starts some word of the label, its
+        keywords or where it lives — in any order ("sample download", "studio price", "disc ad").
+      */
+      const words = q.split(" ").filter(Boolean);
+      const hayWords = [label, hint, ...keys].join(" ").split(" ");
+      if (words.length && words.every((w) => hayWords.some((h) => h.startsWith(w)))) score = label.split(" ").some((h) => h.startsWith(words[0]!)) ? 3.5 : 4.5;
+    }
 
     if (score !== null) scored.push({ ...entry, score: score + (kind === "section" ? 0.5 : 0), kind });
   }

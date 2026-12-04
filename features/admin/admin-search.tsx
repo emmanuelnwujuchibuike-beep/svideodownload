@@ -4,6 +4,7 @@ import { CornerDownLeft, Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { searchAdmin } from "@/lib/admin/search-index";
+import { ADMIN_OPEN_TAB_EVENT } from "./section-tabs";
 import { cn } from "@/lib/utils";
 
 /**
@@ -53,8 +54,10 @@ export function AdminSearch({ onSelect }: { onSelect: (sectionId: string) => voi
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const choose = (sectionId: string) => {
+  const choose = (sectionId: string, tab?: string) => {
     onSelect(sectionId);
+    // the exact tab inside the section, once the section is showing (owner 2026-12-04: "not just by section direction")
+    if (tab) window.setTimeout(() => window.dispatchEvent(new CustomEvent(ADMIN_OPEN_TAB_EVENT, { detail: { tab } })), 60);
     setQuery("");
     setOpen(false);
     inputRef.current?.blur();
@@ -76,7 +79,7 @@ export function AdminSearch({ onSelect }: { onSelect: (sectionId: string) => voi
     } else if (e.key === "Enter") {
       e.preventDefault();
       const hit = results[cursor];
-      if (hit) choose(hit.section);
+      if (hit) choose(hit.section, hit.tab);
     }
   };
 

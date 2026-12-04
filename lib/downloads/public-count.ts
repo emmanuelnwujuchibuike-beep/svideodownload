@@ -2,6 +2,10 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 
+import { parseDownloadStats, SAMPLE_MULTIPLIER, withSample, type DownloadStats } from "./download-stats-model";
+
+export { SAMPLE_MULTIPLIER };
+
 /**
  * The total downloads shown beside the platforms line under the paste box (owner, 2026-12-03: "put Download beside this
  * paste box — just the number and the title … the title shouldn't make users confused whether it is a platform's
@@ -20,7 +24,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
  */
 
 export const DOWNLOADS_COUNTER_KEY = "downloads_counter";
-export const SAMPLE_MULTIPLIER = 10;
 
 export interface DownloadsCounterSettings {
   /** the test figures: ×10 with a visible "Sample total" label */
@@ -73,4 +76,38 @@ export async function getPublicDownloadCount(): Promise<PublicDownloadCount | nu
   } catch {
     return null; // no figure rather than a wrong one — and a failure is not cached
   }
+}
+
+/**
+ * Everything the badge and its sheet show (owner, 2026-12-04: live on every refresh, the last 24 hours, top platforms and
+ * time). One database call (`public_download_stats`, 0339). Before 0339 runs: the total, the last 24 hours and the
+ * all-time platforms from plain reads, the rest absent. Read by /api/downloads/stats, which the CDN holds for 30 s.
+ */
+export async function getDownloadStats(): Promise<DownloadStats | null> {
+  if (!hasSupabase) return null;
+  const db = createAdminClient();
+  const settings = await getCounterSettings().catch(() => ({ sample: false }));
+  const { data, error } = await db.rpc("public_download_stats");
+  if (!error && data) {
+    const r = data as Record<string, unknown>;
+    const parsed = parseDownloadStats({ total: Number(r.total), last24h: Number(r.last_24h), last7d: r.last_7d, last30d: r.last_30d, platforms: (r.platforms as Record<string, unknown>[] | undefined)?.map((p) => ({ platform: p.platform, total: p.total, last24h: p.last_24h })), hours: r.hours });
+    return parsed ? withSample(parsed, settings.sample) : null;
+  }
+  // before 0339: what plain reads can answer
+  const since = new Date(Date.now() - 86_400_000).toISOString();
+  const [total, day, plats] = await Promise.all([
+    db.from("downloads").select("id", { count: "exact", head: true }),
+    db.from("downloads").select("id", { count: "exact", head: true }).gte("created_at", since),
+    db.from("platform_stats").select("platform, total_downloads").order("total_downloads", { ascending: false }).limit(12),
+  ]);
+  if (total.error || typeof total.count !== "number") return null;
+  const parsed = parseDownloadStats({
+    total: total.count,
+    last24h: day.count ?? 0,
+    last7d: null,
+    last30d: null,
+    platforms: ((plats.data ?? []) as { platform: string; total_downloads: number }[]).map((p) => ({ platform: p.platform, total: p.total_downloads, last24h: null })),
+    hours: [],
+  });
+  return parsed ? withSample(parsed, settings.sample) : null;
 }

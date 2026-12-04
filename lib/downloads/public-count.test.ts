@@ -18,7 +18,8 @@ describe("the download count", () => {
   });
 
   it("teeth: the page never shows a sample figure without its Sample label", () => {
-    const box = readFileSync("features/downloads/download-box.tsx", "utf8");
-    expect(box).toContain('downloadCount.sample ? "Sample total" : "Total downloads"');
+    const count = readFileSync("features/downloads/download-count.tsx", "utf8");
+    expect(count).toContain('sample ? "Sample total" : "Total downloads"');
+    expect(readFileSync("features/downloads/download-count-sheet.tsx", "utf8")).toContain("Sample figures — a test view, not the real totals.");
   });
 });

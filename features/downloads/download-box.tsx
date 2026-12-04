@@ -25,7 +25,8 @@ import { pickFormat } from "@/lib/download-hub/context";
    strip above — the shared `SupportedPlatforms` owns the marks now. Only
    `detectPlatform` is still needed, for the live "Detected …" line. */
 import { detectPlatform, platformLinkPhrase } from "@/lib/platforms";
-import { cn, formatCompactNumber } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { DownloadCount } from "@/features/downloads/download-count";
 import { checkSourceUrl } from "@/lib/source-url";
 import type { MediaKind, PlatformId } from "@/types";
 import { PASTE_LINK_PLACEHOLDER } from "@/lib/downloads/paste-placeholder";
@@ -291,14 +292,7 @@ export function DownloadBox({
           </p>
           {/* owner 2026-12-03: the number, and a title that cannot be read as one platform's downloads — the total on
               Frenzsave, every file counted. "Sample total" while the admin's test switch is on. */}
-          {downloadCount ? (
-            <p className="m-0 shrink-0 text-right leading-none" title={downloadCount.sample ? "" : "Files saved on Frenzsave, all platforms"}>
-              <span className="block text-[15px] font-bold tabular-nums text-frenz-ink">{formatCompactNumber(downloadCount.value)}</span>
-              <span className="mt-1 block text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#8f8f9f] dark:text-frenz-muted">
-                {downloadCount.sample ? "Sample total" : "Total downloads"}
-              </span>
-            </p>
-          ) : null}
+          {downloadCount ? <DownloadCount initial={downloadCount} /> : null}
         </div>
         {morePlatforms ? (
           <SupportedPlatforms surface="light" className="mt-3" statuses={platformStatus} onPick={pickPlatform} expanded onToggleMore={toggleMore} />

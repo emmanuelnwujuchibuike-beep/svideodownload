@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { PageTranslation } from "@/components/i18n/page-translation";
 import { SelfAdsGate } from "@/features/ads-platform/serve/self-ads-gate";
+import { FrenzAiPromoTrigger } from "@/features/ai/promo/frenz-ai-promo-trigger";
 import { GuestSignInTrigger } from "@/features/downloads/guest-sign-in-trigger";
 import { UpgradeProTrigger } from "@/features/monetization/upgrade-pro-trigger";
 import { MediaProtection } from "@/features/media/media-protection";
@@ -198,6 +199,11 @@ export function DeferredShell() {
       <GuestSignInTrigger />
       {/* the daily-limit Upgrade to Pro, full screen (owner, 2026-11-27) — one listener; the sheet is a dynamic import */}
       <UpgradeProTrigger />
+      {/*
+        The Frenz AI popup on the landing and the Download page, 5 s in, at most 5 times a week (owner, 2026-12-05 —
+        lib/ai/promo.ts). One timer on those two pages only; the popup is a dynamic import fetched when it shows.
+      */}
+      <FrenzAiPromoTrigger />
       <CommandCenterMount />
       <RegisterServiceWorker />
       <GlobalErrorCapture />

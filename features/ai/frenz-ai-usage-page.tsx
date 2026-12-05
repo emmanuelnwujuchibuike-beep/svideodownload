@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Plus, RotateCcw, ShieldCheck, Gift, Trophy, type LucideIcon, Clapperboard } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, Crown, ChevronLeft, ChevronRight, Eye, EyeOff, Plus, RotateCcw, ShieldCheck, Gift, Trophy, type LucideIcon, Clapperboard } from "lucide-react";
 import dynamic from "next/dynamic";
 
 import { refreshWallet, useWallet } from "@/features/ai/wallet/use-wallet";
@@ -91,7 +91,6 @@ const LEDGER_COPY: Record<LedgerKind, { label: string; Icon: LucideIcon; tone: "
 };
 
 // 2026-10-07 (owner): the subscription celebration + optional survey — its chunk loads only when there is a plan to celebrate
-const WithdrawChooser = dynamic(() => import("@/features/ai/wallet/withdraw-chooser").then((m) => m.WithdrawChooser), { ssr: false });
 const PlanCelebration = dynamic(() => import("@/features/ai/credits/plan-celebration").then((m) => m.PlanCelebration), { ssr: false });
 
 /** The welcome push opens `?plan_welcome=1` (lib/ai/credits/plan-welcome.ts) — taken once and removed from the address. */
@@ -117,8 +116,8 @@ export function FrenzAIUsagePage({
   aiHref?: string;
   slides?: ShowcaseSlide[];
 }) {
-  // owner brief 2026-10-11: "Explore AI tools" became Withdraw — AI Credits or SUB earnings
-  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  // owner brief 2026-10-11: "Explore AI tools" became Withdraw; 2026-12-05 Withdraw became Plans (the AI plans sheet)
+  const [plansKey, setPlansKey] = useState(0);
   /* 2026-09-20: a tap on the figure hides it (kept per browser); a tap on a line opens it in full */
   const [hidden, toggleHidden] = useBalanceHidden();
   const [openLine, setOpenLine] = useState<LedgerRow | null>(null);
@@ -367,18 +366,19 @@ export function FrenzAIUsagePage({
                   <Plus className="h-4 w-4" aria-hidden />
                   Top up
                 </button>
+                {/* owner, 2026-12-05: Withdraw became Plans — it opens the AI plans to subscribe (the card below owns the sheet).
+                    Cashing out stays one tap away: Rewards & referrals below leads to /rewards, which has its Withdraw. */}
                 <button
                   type="button"
                   onClick={() => {
                     haptic("selection");
-                    setWithdrawOpen(true);
+                    setPlansKey((k) => k + 1);
                   }}
                   className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full bg-white/15 font-heading text-[15px] font-bold text-white ring-1 ring-inset ring-white/30 transition active:scale-[0.98]"
                 >
-                  <ArrowDownLeft className="h-4 w-4" aria-hidden />
-                  Withdraw
+                  <Crown className="h-4 w-4" aria-hidden />
+                  Plans
                 </button>
-                {withdrawOpen ? <WithdrawChooser onClose={() => setWithdrawOpen(false)} affiliate={!!balance.affiliate} creditsLabel={typeof balance.withdrawableCents === "number" && !hidden ? formatKind(balance.withdrawableCents, "withdrawable") : null} /> : null}
               </div>
               {balance.offer.packs.length > 0 ? (
                 <div className="relative mt-3 grid grid-cols-4 gap-1.5" aria-label="Quick credit packs">
@@ -402,7 +402,7 @@ export function FrenzAIUsagePage({
             {/* ── 0167: the AI plan and its allowance — or the door to one ─────── */}
             {/* design/Credits.dc.html: AI plans and Rewards & referrals share ONE bordered card, a hairline between them */}
             <div className="frenz-ui mt-4 divide-y divide-frenz-line overflow-hidden rounded-[22px] border border-frenz-line bg-frenz-card">
-            <AiCreditsCard className="!rounded-none !bg-transparent !shadow-none !ring-0" refreshKey={creditsKey} returnTo="/studio/ai/usage" />
+            <AiCreditsCard className="!rounded-none !bg-transparent !shadow-none !ring-0" refreshKey={creditsKey} returnTo="/studio/ai/usage" openPlansKey={plansKey} />
 
             {/* 2026-10-07 (owner brief §7, §11): rewards and referrals — AI Credits vs Withdrawable live on /rewards */}
             <TapOnceLink

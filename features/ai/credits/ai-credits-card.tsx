@@ -58,7 +58,22 @@ function writeKept(answer: AiCreditsAnswer) {
   }
 }
 
-export function AiCreditsCard({ className, refreshKey = 0, returnTo, compact = false, onLoaded }: { className?: string; refreshKey?: number; returnTo: string; compact?: boolean; onLoaded?: (answer: AiCreditsAnswer) => void }) {
+export function AiCreditsCard({
+  className,
+  refreshKey = 0,
+  returnTo,
+  compact = false,
+  onLoaded,
+  openPlansKey = 0,
+}: {
+  className?: string;
+  refreshKey?: number;
+  returnTo: string;
+  compact?: boolean;
+  onLoaded?: (answer: AiCreditsAnswer) => void;
+  /** Each new value opens the plans sheet — the usage page's Plans button (owner, 2026-12-05). 0 = never asked. */
+  openPlansKey?: number;
+}) {
   const [data, setData] = useState<AiCreditsAnswer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
@@ -88,6 +103,11 @@ export function AiCreditsCard({ className, refreshKey = 0, returnTo, compact = f
     // once per mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // the Plans button on the page above: open this card's own plans sheet (it waits for the plans if they are still loading)
+  useEffect(() => {
+    if (openPlansKey > 0) setSheet(true);
+  }, [openPlansKey]);
 
   const firstKey = useRef(refreshKey);
   useEffect(() => {

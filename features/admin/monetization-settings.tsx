@@ -1,25 +1,12 @@
 "use client";
 
-import { AlertTriangle, Check, Loader2, ToggleLeft, ToggleRight } from "lucide-react";
+import { AlertTriangle, Check, Loader2, ToggleRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { AdminSubsections } from "@/features/admin/section-tabs";
 import { useEffect, useState } from "react";
 
-import {
-  DEFAULT_HILLTOP,
-  DEFAULT_HILLTOP_ZONE_SOURCE,
-  HILLTOP_MAX_EVERY,
-  HILLTOP_MIN_EVERY,
-  HILLTOP_PLACEMENTS,
-  type HilltopConfig,
-} from "@/lib/monetization/hilltop-config";
-
 import type { AdRecord } from "@/lib/monetization/ads";
-import {
-  AD_ZONE_META,
-  type AdZoneId,
-} from "@/lib/monetization/ad-schema";
 import {
   MONETAG_PLACEMENTS,
   MONETAG_SURFACE_GROUPS,
@@ -27,11 +14,6 @@ import {
   parseMonetagSnippet,
   type MonetagUnit,
 } from "@/lib/monetization/monetag";
-import {
-  HILLTOP_BANNER_SLOTS,
-  parseHilltopTag,
-  parseHilltopVastUrl,
-} from "@/lib/monetization/hilltop";
 import { DEFAULT_ADSTERRA_SMARTLINK, DIRECT_LINK_SPOT_LABELS, DIRECT_LINK_SPOTS, isValidDirectLinkUrl, type AdsterraSmartlinkConfig, type DirectLinkConfig, type DirectLinkSpot, type SpotAdProvider } from "@/lib/monetization/direct-link";
 import { DEFAULT_SPOT_POPUNDER, parseAdsterraSnippet, POPUNDER_COOLDOWN_MAX_MINUTES, type SpotPopunderConfig } from "@/lib/monetization/spot-popunder";
 import type { MonetizationSettings } from "@/lib/monetization/settings";
@@ -50,15 +32,7 @@ import { MonetagUnitsEditor } from "./monetag-units-editor";
   typing this as `keyof` would let one of them be dropped into the toggle grid,
   where `!s[key]` would turn a publisher id into `false`.
 */
-const HILLTOP_PLACEHOLDER = String.raw`<script>(function(x){ … s.src = "//massivesalad.com/…"; … })({})</script>`;
 
-/** What each HilltopAds banner placement is called in the admin. */
-const HILLTOP_SLOT_LABELS: Record<string, string> = {
-  history: "History — above the grid",
-  historyfeed: "History — between the time periods",
-  landing: "Landing — under the wallpaper button",
-  feed: "Feed — in-feed banner",
-};
 
 type ToggleKey = {
   [K in keyof MonetizationSettings]: MonetizationSettings[K] extends boolean ? K : never;
@@ -147,10 +121,7 @@ export function MonetizationSettings({
       | "googleTagId"
       | "offeriumSdkUrl"
       | "offeriumPublisherId"
-      | "offeriumPlacementId"
-      | "hilltopBannerSnippet"
-      | "hilltopVideoSliderSnippet"
-      | "hilltopVastUrl",
+      | "offeriumPlacementId",
     value: string,
   ) => setState((s) => ({ ...s, [key]: value }));
 
@@ -211,19 +182,6 @@ export function MonetizationSettings({
     written before this feature shipped carries no `vastInterstitial` at all,
     and reading a field off undefined would take the whole admin panel down.
   */
-  /*
-    The HilltopAds config writer. Persists on every change like `setVast` beside
-    it — these are switches and numbers, not free text, so a Save button would
-    only be a way to lose a change by navigating away. Rolls back on failure, so
-    the panel never shows a state the server did not accept.
-  */
-  const hilltop: HilltopConfig = state.hilltop ?? DEFAULT_HILLTOP;
-  const setHilltop = async (patch: Partial<HilltopConfig>) => {
-    const next = { ...state, hilltop: { ...hilltop, ...patch } };
-    setState(next);
-    const ok = await persist(next);
-    if (!ok) setState((prev) => ({ ...prev, hilltop }));
-  };
 
   const vast: VastInterstitialConfig = state.vastInterstitial ?? DEFAULT_VAST_INTERSTITIAL;
   const setVast = async (patch: Partial<VastInterstitialConfig>) => {
@@ -293,377 +251,6 @@ export function MonetizationSettings({
             ))}
           </div>
 
-
-              </>
-            ),
-          },
-          {
-            id: "hilltop",
-            label: "HilltopAds",
-            content: (
-              <>
-          {/*
-            🔴 HILLTOPADS (owner, 2026-09-01: "exoclick is complicated, we will
-            switch to hiltop ad").
-
-            Placed ABOVE the ExoClick fields deliberately: this is the network being
-            moved to, and the panel should read in the order an operator now thinks.
-            The ExoClick fields stay below and keep working, so the switch is done by
-            filling these and clearing those — no deploy, and no window where the
-            page carries no ad at all.
-
-            No duplicate-zone warning here, and that is not an omission. Hilltop
-            inserts its creative where its own script tag sits, so every placement is
-            an independent request; the same tag in three positions is three ads. The
-            one-zone-per-placement rule below is an ExoClick rule about its single
-            batched multi-zone request.
-          */}
-          {/*
-            🔴 THE MASTER SWITCH, AND IT TOUCHES ONLY HILLTOPADS (owner's brief §8:
-            "The admin should be able to disable HilltopAds completely without
-            affecting any other ad provider").
-
-            It is applied SERVER-side in /api/ads/config: with this off the Hilltop
-            tags are not in the payload at all, so nothing about the network reaches
-            a browser and no page can load one by mistake. Every other provider's
-            entry on that endpoint is untouched by it, which is what makes this a
-            real kill switch rather than a request not to use something already
-            shipped to the client.
-          */}
-          <div className="mt-4 rounded-2xl border border-border bg-card p-3.5 shadow-soft">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void setHilltop({ enabled: !hilltop.enabled })}
-              className="flex w-full items-center justify-between gap-3 text-left disabled:opacity-70"
-            >
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold">HilltopAds</span>
-                <span className="block text-xs text-muted-foreground">
-                  {hilltop.enabled
-                    ? "On — only the placements switched on below will run."
-                    : "Off — no HilltopAds code loads at all. Every other network is unaffected."}
-                </span>
-              </span>
-              {hilltop.enabled ? (
-                <ToggleRight className="h-6 w-6 shrink-0 text-primary" />
-              ) : (
-                <ToggleLeft className="h-6 w-6 shrink-0 text-muted-foreground" />
-              )}
-            </button>
-
-            {hilltop.enabled ? (
-              <div className="mt-3 space-y-2.5 border-t border-border/60 pt-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Placements</p>
-                <div className="grid gap-1.5">
-                  {HILLTOP_PLACEMENTS.map((pl) => {
-                    const on = hilltop.placements?.[pl.id] !== false;
-                    return (
-                      <button
-                        key={pl.id}
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          void setHilltop({ placements: { ...hilltop.placements, [pl.id]: !on } })
-                        }
-                        className="flex items-center justify-between gap-3 rounded-xl bg-secondary/30 px-3 py-2 text-left disabled:opacity-70"
-                      >
-                        <span className="min-w-0">
-                          <span className="block text-xs font-medium">{pl.label}</span>
-                          <span className="block text-[11px] text-muted-foreground">{pl.hint}</span>
-                        </span>
-                        {on ? (
-                          <ToggleRight className="h-5 w-5 shrink-0 text-primary" />
-                        ) : (
-                          <ToggleLeft className="h-5 w-5 shrink-0 text-muted-foreground" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Frequency</p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <HilltopNumber
-                    label="Feed — one ad every N posts"
-                    value={hilltop.feedEvery}
-                    min={HILLTOP_MIN_EVERY}
-                    max={HILLTOP_MAX_EVERY}
-                    busy={busy}
-                    onCommit={(n) => void setHilltop({ feedEvery: n })}
-                  />
-                  <HilltopNumber
-                    label="History — one video every N items"
-                    value={hilltop.historyVideoEvery}
-                    min={HILLTOP_MIN_EVERY}
-                    max={HILLTOP_MAX_EVERY}
-                    busy={busy}
-                    onCommit={(n) => void setHilltop({ historyVideoEvery: n })}
-                  />
-                </div>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">
-                  These are HilltopAds&apos; own cadences. The existing in-feed and history
-                  placements keep their own intervals and are not affected by either number.
-                </p>
-
-                {/*
-              🔴 WHICH HILLTOP PRODUCT FILLS WHICH MOMENT (owner, 2026-09-01:
-              "the exoclick preparing and result video ad should be changed to
-              hiltop video slider … the history after 3 videos watched to be
-              hiltop video slider or vast … wallpaper should use only hiltop
-              video slider for download started and also for download completed
-              but not for reward").
-
-              Those instructions moved four times in one day. As code each round
-              would be a deploy for what is an operator decision, and the
-              branches would drift apart. As a picker it is one row per moment.
-
-              A moment set to OFF is left to whatever served it before — and
-              where nothing else is configured, it is blank. That is how reels
-              and the wallpaper scroll stay empty: they are simply not listed.
-            */}
-            {/*
-              The IN-PAGE slots. Separate from the moment picker below because
-              they are a different question: a moment is a full-screen takeover
-              our player owns, an in-page slot is a box in the page. VAST is not
-              an option here — it is a tag a player plays, and there is no
-              in-page player.
-            */}
-            <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              In-page slots — banner or video
-            </p>
-            <div className="grid gap-1.5">
-              {HILLTOP_BANNER_SLOTS.map((id) => {
-                const current = hilltop.slotSource?.[id] ?? "banner";
-                return (
-                  <div
-                    key={id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary/30 px-3 py-2"
-                  >
-                    <span className="min-w-0 text-xs font-medium">{HILLTOP_SLOT_LABELS[id] ?? id}</span>
-                    <span className="flex gap-1">
-                      {(["banner", "slider"] as const).map((option) => (
-                        <button
-                          key={option}
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void setHilltop({
-                              slotSource: { ...(hilltop.slotSource ?? {}), [id]: option },
-                            })
-                          }
-                          className={cn(
-                            "h-7 rounded-lg border px-2 text-[11px] font-medium transition disabled:opacity-70",
-                            current === option
-                              ? "border-primary/40 bg-primary/10 text-foreground"
-                              : "border-border text-muted-foreground hover:bg-secondary",
-                          )}
-                        >
-                          {option === "slider" ? "video" : "banner"}
-                        </button>
-                      ))}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-
-            <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Which product fills which moment
-            </p>
-            <div className="grid gap-1.5">
-              {Object.keys(DEFAULT_HILLTOP_ZONE_SOURCE).map((zone) => {
-                const current =
-                  hilltop.zoneSource?.[zone] ?? DEFAULT_HILLTOP_ZONE_SOURCE[zone] ?? "off";
-                return (
-                  <div
-                    key={zone}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary/30 px-3 py-2"
-                  >
-                    <span className="min-w-0 text-xs font-medium">
-                      {AD_ZONE_META[zone as AdZoneId]?.label ?? zone}
-                    </span>
-                    <span className="flex gap-1">
-                      {(["off", "banner", "slider", "vast"] as const).map((option) => (
-                        <button
-                          key={option}
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void setHilltop({
-                              zoneSource: { ...(hilltop.zoneSource ?? {}), [zone]: option },
-                            })
-                          }
-                          className={cn(
-                            "h-7 rounded-lg border px-2 text-[11px] font-medium capitalize transition disabled:opacity-70",
-                            current === option
-                              ? "border-primary/40 bg-primary/10 text-foreground"
-                              : "border-border text-muted-foreground hover:bg-secondary",
-                          )}
-                        >
-                          {option}
-                        </button>
-                      ))}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-
-            <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Devices</p>
-                <div className="flex flex-wrap gap-2">
-                  <HilltopToggle
-                    label="Mobile"
-                    on={hilltop.mobile}
-                    busy={busy}
-                    onToggle={() => void setHilltop({ mobile: !hilltop.mobile })}
-                  />
-                  <HilltopToggle
-                    label="Desktop / tablet"
-                    on={hilltop.desktop}
-                    busy={busy}
-                    onToggle={() => void setHilltop({ desktop: !hilltop.desktop })}
-                  />
-                </div>
-
-                <HilltopNumber
-                  label="Give up after (seconds)"
-                  value={Math.round(hilltop.timeoutMs / 1000)}
-                  min={2}
-                  max={30}
-                  busy={busy}
-                  onCommit={(n) => void setHilltop({ timeoutMs: n * 1000 })}
-                />
-                <p className="text-[11px] leading-relaxed text-muted-foreground">
-                  How long a placement waits before it reports its outcome and stops holding
-                  any space. Nothing here ever shows a loading spinner.
-                </p>
-              </div>
-            ) : null}
-          </div>
-
-          <div className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
-            <p className="text-sm font-semibold">HilltopAds — MultiTag Banner 300x250</p>
-            <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
-              Paste the <strong>MultiTag: Banner 300x250</strong> snippet from the Hilltop
-              dashboard. It runs in <strong>all three</strong> of these positions
-              — above the History grid, between the History time periods, and on
-              the landing page under the wallpaper button — and one tag in all three is
-              fine, because Hilltop makes a separate request at each. Each position
-              reports separately in the activity feed, so you can see which one earns.
-            </p>
-            <HilltopField
-              value={state.hilltopBannerSnippet ?? ""}
-              busy={busy}
-              onChange={(next) => setText("hilltopBannerSnippet", next)}
-              onSave={(v) => void persist({ ...state, hilltopBannerSnippet: v })}
-            />
-
-            {/*
-              🔴 A TAG PER PAGE (owner, 2026-09-01: "i want all pages should have
-              a separate ad link slot and serving at once in different pages so
-              when it shows in landing page, it should still show in other pages
-              and doesnt disappear on navigates").
-
-              Hilltop does not batch the way ExoClick does, so two placements
-              sharing a zone do not cancel each other out — but one zone still
-              carries ONE capping rule and ONE line in their reporting. A viewer
-              capped on the landing page therefore sees a blank on the history
-              page, and "which page earned this" has no answer. A zone per
-              placement fixes both.
-
-              Each field falls back to the tag above when empty, so an operator
-              holding a single tag keeps working and can split them one at a time
-              rather than having to create four zones before anything serves.
-            */}
-            <div className="mt-3 space-y-2.5 border-t border-border/60 pt-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Per-page tags
-              </p>
-              <p className="text-[11px] leading-relaxed text-muted-foreground">
-                Give each page its own Hilltop zone. Any left empty uses the tag above,
-                so you can split them one at a time. A zone of its own means a capping
-                rule of its own — and its own line in Hilltop&apos;s reporting.
-              </p>
-              {HILLTOP_BANNER_SLOTS.map((id) => (
-                <div key={id}>
-                  <p className="mb-1 text-[11px] font-medium">{HILLTOP_SLOT_LABELS[id]}</p>
-                  <HilltopField
-                    value={state.hilltopSnippets?.[id] ?? ""}
-                    busy={busy}
-                    onChange={(next) =>
-                      setState((s) => ({
-                        ...s,
-                        hilltopSnippets: { ...(s.hilltopSnippets ?? {}), [id]: next },
-                      }))
-                    }
-                    onSave={(v) =>
-                      void persist({
-                        ...state,
-                        hilltopSnippets: { ...(state.hilltopSnippets ?? {}), [id]: v },
-                      })
-                    }
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
-            <p className="text-sm font-semibold">HilltopAds — MultiTag Video Slider</p>
-            <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
-              Site-wide, on every page. The slider <strong>places itself</strong> — it
-              slides a small player into a corner of the viewport on Hilltop&apos;s own
-              schedule — so there is no position to choose and no slot to put it in.
-              Loaded once per page, and never for a Pro or Business visitor.
-            </p>
-            <HilltopField
-              value={state.hilltopVideoSliderSnippet ?? ""}
-              busy={busy}
-              onChange={(next) => setText("hilltopVideoSliderSnippet", next)}
-              onSave={(v) => void persist({ ...state, hilltopVideoSliderSnippet: v })}
-            />
-          </div>
-
-          <div className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5">
-            <p className="text-sm font-semibold">HilltopAds — Video: VAST 3.0</p>
-            <p className="mt-0.5 mb-2 text-xs leading-relaxed text-muted-foreground">
-              Paste the <strong>VAST 3.0 tag URL</strong> from Hilltop — a plain
-              <code className="mx-1 rounded bg-background px-1 py-0.5 font-mono text-[10px]">https://…</code>
-              address, not a script block. It is one URL rather than one per position: a
-              VAST tag is called by the player and is not tied to a placement the way a
-              banner is.
-            </p>
-            <input
-              type="url"
-              value={state.hilltopVastUrl ?? ""}
-              disabled={busy}
-              onChange={(e) => setText("hilltopVastUrl", e.target.value)}
-              placeholder="https://…/d/…"
-              className="h-10 w-full rounded-xl bg-background px-3 font-mono text-xs outline-none ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary"
-            />
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void persist(state)}
-                className="inline-flex h-9 items-center rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
-              >
-                Save
-              </button>
-              {parseHilltopVastUrl(state.hilltopVastUrl ?? "") ? (
-                <span className="text-[11px] font-medium text-green-600 dark:text-green-400">
-                  Read tag {new URL(state.hilltopVastUrl!.trim()).hostname}
-                </span>
-              ) : state.hilltopVastUrl?.trim() ? (
-                <span className="flex items-center gap-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                  <AlertTriangle className="h-3.5 w-3.5" /> Not a usable https URL.
-                </span>
-              ) : (
-                <span className="text-[11px] text-muted-foreground">Off — nothing pasted.</span>
-              )}
-            </div>
-          </div>
 
               </>
             ),
@@ -1094,7 +681,7 @@ export function MonetizationSettings({
           prevent.
         </p>
         <div className="grid gap-2 sm:grid-cols-2">
-          <HilltopNumber
+          <SettingNumber
             label="Batch / HD / top-quality — skip after (s)"
             value={state.batchGateSeconds ?? 30}
             min={0}
@@ -1102,7 +689,7 @@ export function MonetizationSettings({
             busy={busy}
             onCommit={(n) => void persist({ ...state, batchGateSeconds: n })}
           />
-          <HilltopNumber
+          <SettingNumber
             label="Batch / HD / top-quality complete — skip after (s)"
             value={state.batchCompleteSeconds ?? 5}
             min={0}
@@ -1121,7 +708,7 @@ export function MonetizationSettings({
             download has paid once, and charging the full hold again turns one
             file into ~45 seconds of advertising.
           */}
-          <HilltopNumber
+          <SettingNumber
             label="Download complete AFTER a gate ad — skip after (s)"
             value={state.completeAfterRewardSeconds ?? 7}
             min={0}
@@ -1129,7 +716,7 @@ export function MonetizationSettings({
             busy={busy}
             onCommit={(n) => void persist({ ...state, completeAfterRewardSeconds: n })}
           />
-          <HilltopNumber
+          <SettingNumber
             label="Idle / back-swipe — skip after (s)"
             value={state.ambientSkipSeconds ?? 5}
             min={0}
@@ -1137,7 +724,7 @@ export function MonetizationSettings({
             busy={busy}
             onCommit={(n) => void persist({ ...state, ambientSkipSeconds: n })}
           />
-          <HilltopNumber
+          <SettingNumber
             label="Idle / back-swipe — cooldown (s)"
             value={state.ambientCooldownSeconds ?? 300}
             min={0}
@@ -1169,7 +756,7 @@ export function MonetizationSettings({
           back-swipe and return-to-site triggers share this placement, so the real
           frequency is higher than this number alone.
         </p>
-        <HilltopNumber
+        <SettingNumber
           label="Seconds idle"
           value={state.idleInterstitialSeconds ?? 5}
           min={3}
@@ -1188,7 +775,7 @@ export function MonetizationSettings({
           zone has nothing to show, the download is released immediately and this never
           applies.
         </p>
-        <HilltopNumber
+        <SettingNumber
           label="Seconds"
           value={state.wallpaperGateSeconds ?? 10}
           min={3}
@@ -1394,7 +981,7 @@ export function MonetizationSettings({
           {state.interstitialBatchDownload ? (
             <p className="mt-2.5 rounded-2xl border border-border/70 bg-secondary/20 p-3.5 text-xs leading-relaxed text-muted-foreground">
               The <strong>before</strong> and <strong>after a batch</strong> timers are set
-              in <strong>HilltopAds → Timers</strong>, where they take any number of
+              in <strong>Interstitials and rewards → Timers</strong>, where they take any number of
               seconds rather than a fixed list.
             </p>
           ) : null}
@@ -1827,72 +1414,6 @@ export function MonetizationSettings({
  * which matters because a zone is activated against one provider and asking the
  * wrong one serves nothing.
  */
-/**
- * The HilltopAds snippet field.
- *
- * 🔴 ITS OWN COMPONENT BECAUSE IT VALIDATES A DIFFERENT THING (owner,
- * 2026-09-01: "the hiltop slot is not working, is showing could not read a
- * zone").
- *
- * The Hilltop fields were using `SnippetField`, which is ExoClick's: it parses
- * with `parseExoClickSticky` and looks for an `<ins class="eas…"
- * data-zoneid="…">`. A Hilltop snippet has neither — it is a script loader with
- * a `src` — so a PERFECTLY VALID tag was reported as "Could not read a zone id
- * and an eas… class — it will not show". The readout was wrong, not the tag,
- * and it said the one thing guaranteed to stop an operator saving.
- *
- * ⚠️ It also SAVES THE VALUE IT IS SHOWING. `SnippetField`'s callers do
- * `onSave={() => void persist(state)}`, which persists whatever `state` the
- * surrounding render closed over. That is fine when a re-render has happened
- * in between and a trap when one has not. Here the committed text is handed
- * back to the caller, so what is saved is exactly what is in the box.
- */
-function HilltopField({
-  value,
-  busy,
-  onChange,
-  onSave,
-}: {
-  value: string;
-  busy: boolean;
-  onChange: (next: string) => void;
-  onSave: (value: string) => void;
-}) {
-  const tag = parseHilltopTag(value);
-  return (
-    <>
-      <textarea
-        value={value}
-        disabled={busy}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={HILLTOP_PLACEHOLDER}
-        className="min-h-[90px] w-full rounded-xl bg-background p-3 font-mono text-xs outline-none ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary"
-      />
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onSave(value)}
-          className="inline-flex h-9 items-center rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
-        >
-          Save
-        </button>
-        {tag ? (
-          <span className="text-[11px] font-medium text-green-600 dark:text-green-400">
-            Read loader {new URL(tag.src).hostname}
-          </span>
-        ) : value.trim() ? (
-          <span className="flex items-center gap-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-            <AlertTriangle className="h-3.5 w-3.5" /> No https script URL found — paste the whole
-            &lt;script&gt; block from Hilltop.
-          </span>
-        ) : (
-          <span className="text-[11px] text-muted-foreground">Off — nothing pasted.</span>
-        )}
-      </div>
-    </>
-  );
-}
 
 /**
  * A bounded integer, committed on blur rather than per keystroke.
@@ -1902,7 +1423,7 @@ function HilltopField({
  * finished number is the one that is saved, and the clamp is applied here as
  * well as on the server so the panel cannot show a value the server refused.
  */
-function HilltopNumber({
+function SettingNumber({
   label,
   value,
   min,
@@ -1947,32 +1468,6 @@ function HilltopNumber({
 }
 
 /** A small on/off pill, for the device switches. */
-function HilltopToggle({
-  label,
-  on,
-  busy,
-  onToggle,
-}: {
-  label: string;
-  on: boolean;
-  busy: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={busy}
-      onClick={onToggle}
-      className={cn(
-        "inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition disabled:opacity-70",
-        on ? "border-primary/40 bg-primary/10 text-foreground" : "border-border text-muted-foreground",
-      )}
-    >
-      {on ? <ToggleRight className="h-4 w-4 text-primary" /> : <ToggleLeft className="h-4 w-4" />}
-      {label}
-    </button>
-  );
-}
 
 function Switch({ on }: { on: boolean }) {
   return (

@@ -6,12 +6,6 @@ import { DEFAULT_ADSTERRA_SMARTLINK, DEFAULT_DIRECT_LINK, isValidDirectLinkUrl, 
 import { DEFAULT_VAST_INTERSTITIAL } from "@/lib/monetization/vast-interstitial";
 import { MONETAG_AD_TYPE_IDS, MONETAG_PLACEMENT_IDS, MONETAG_SURFACE_IDS, parseMonetagSnippet } from "@/lib/monetization/monetag";
 import { DEFAULT_SPOT_POPUNDER, parseAdsterraSnippet, POPUNDER_COOLDOWN_MAX_MINUTES } from "@/lib/monetization/spot-popunder";
-import {
-  DEFAULT_HILLTOP,
-  HILLTOP_MAX_EVERY,
-  HILLTOP_MIN_EVERY,
-  HILLTOP_PLACEMENTS,
-} from "@/lib/monetization/hilltop-config";
 import { INTERSTITIAL_SKIP_OPTIONS, setMonetizationSettings } from "@/lib/monetization/settings";
 
 export const runtime = "nodejs";
@@ -22,11 +16,6 @@ export const dynamic = "force-dynamic";
   may still include it; `.strip()` (zod's default for unknown keys) discards it
   rather than 400ing an otherwise valid save.
 */
-/** The placement ids, as the tuple zod enum wants. */
-const HILLTOP_PLACEMENT_IDS = HILLTOP_PLACEMENTS.map((x) => x.id) as [
-  (typeof HILLTOP_PLACEMENTS)[number]["id"],
-  ...(typeof HILLTOP_PLACEMENTS)[number]["id"][],
-];
 
 /** The ad spots (lib/monetization/direct-link.ts DIRECT_LINK_SPOTS), each separately switchable (owner, 2026-10-24). */
 const spotsSchema = (d: Record<DirectLinkSpot, boolean>) =>
@@ -199,36 +188,10 @@ const schema = z.object({
       cooldownMs: z.number().int().min(0).max(86400000).default(90000),
     })
     .default(DEFAULT_VAST_INTERSTITIAL),
-  hilltopBannerSnippet: z.string().max(4000).default(""),
-  hilltopVideoSliderSnippet: z.string().max(4000).default(""),
-  hilltopVastUrl: z.string().max(2000).default(""),
   wallpaperGateSeconds: z.number().int().min(3).max(60).default(10),
   idleInterstitialSeconds: z.number().int().min(3).max(600).default(5),
   ambientSkipSeconds: z.number().int().min(0).max(60).default(5),
   ambientCooldownSeconds: z.number().int().min(0).max(3600).default(300),
-  hilltopSnippets: z.record(z.string(), z.string().max(4000)).default({}),
-  /*
-    HilltopAds behaviour. Every field has a default, so an older client that
-    posts the form without this object writes the dormant config rather than
-    failing validation — and `normalizeHilltop` clamps the numbers again on the
-    way out, so a hand-edited row cannot produce a feed that is mostly ads.
-  */
-  hilltop: z
-    .object({
-      enabled: z.boolean().default(false),
-      placements: z.record(z.enum(HILLTOP_PLACEMENT_IDS), z.boolean()).default({}),
-      feedEvery: z.number().int().min(HILLTOP_MIN_EVERY).max(HILLTOP_MAX_EVERY).default(10),
-      historyVideoEvery: z.number().int().min(HILLTOP_MIN_EVERY).max(HILLTOP_MAX_EVERY).default(10),
-      timeoutMs: z.number().int().min(2000).max(30000).default(10000),
-      mobile: z.boolean().default(true),
-      desktop: z.boolean().default(true),
-      /* Per-zone source. Free-form keys because AD_ZONES grows, and
-         `normalizeHilltop` discards anything that is not one of the three
-         literals on the way back out. */
-      zoneSource: z.record(z.string(), z.enum(["off", "banner", "slider", "vast"])).default({}),
-      slotSource: z.record(z.string(), z.enum(["banner", "slider", "interstitial"])).default({}),
-    })
-    .default(DEFAULT_HILLTOP),
   // Server-verified reward-session gate for HD/batch downloads (see
   // lib/monetization/reward-sessions.ts). Independent of the reward-AD tier/
   // duration settings above, which decide whether a request is gated at all.

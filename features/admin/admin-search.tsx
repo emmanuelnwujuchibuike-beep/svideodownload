@@ -109,7 +109,7 @@ export function AdminSearch({ onSelect }: { onSelect: (sectionId: string) => voi
           // A beat, so a click on a result lands before the list unmounts.
           onBlur={() => setTimeout(() => setOpen(false), 120)}
           onKeyDown={onKeyDown}
-          placeholder="Search settings — try “download start”, “hilltop”, “cpm”, “price”"
+          placeholder="Search settings — try “download start”, “monetag”, “cpm”, “price”"
           className="w-full rounded-2xl border border-border bg-card py-3 pl-10 pr-10 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
         />
         {query ? (

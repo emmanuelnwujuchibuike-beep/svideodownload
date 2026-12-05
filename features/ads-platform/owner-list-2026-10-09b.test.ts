@@ -126,27 +126,17 @@ describe("reward videos for HD and batch downloads in the promote formats (0203)
   });
 });
 
-describe("stacked network units rotate in one slot", () => {
-  /** Each spot wraps its units in ONE RotatingAdStack — a function so the teeth can run it on a broken copy. */
-  const rotates = (src: string, first: string) => {
-    const at = src.indexOf(first);
-    const open = src.lastIndexOf("<RotatingAdStack>", at);
-    const close = src.indexOf("</RotatingAdStack>", at);
-    return open !== -1 && close !== -1 && at - open < 200;
-  };
-  it("under the wallpaper button and between history periods", () => {
+describe("one unit per slot since HilltopAds was removed (2026-12-05)", () => {
+  // the rotation existed to share one slot between Hilltop and the self ad; with Hilltop gone each slot holds one unit
+  it("under the wallpaper button and between history periods: the self-ad surface alone, nothing rotating", () => {
+    const page = code("features/downloads/download-page-core.tsx");
+    const gallery = code("features/history/media-gallery.tsx");
     // 2026-11-27: the slot also asks for the wide self-ad card (owner: "expand the width of self ad slot")
-    expect(rotates(code("features/downloads/download-page-core.tsx"), '<LazyAdSurface zone="landing_under_wallpaper" wideSelfAd />')).toBe(true);
-    expect(rotates(code("features/history/media-gallery.tsx"), '<AdSurface zone="history_between_periods"')).toBe(true);
-  });
-  it("teeth: the old stacked markup fails", () => {
-    const g = code("features/history/media-gallery.tsx").replace("<RotatingAdStack>", "<div>");
-    expect(rotates(g, '<AdSurface zone="history_between_periods"')).toBe(false);
-  });
-  it("never reloads an ad: all stay mounted, one is visible, only filled units take a turn, paused when hidden", () => {
-    const r = code("features/monetization/rotating-ad-stack.tsx");
-    expect(r).toContain('className={i === current ? "relative" : "pointer-events-none invisible absolute inset-x-0 top-0"}');
-    expect(r).toContain('if (document.visibilityState !== "visible") return;');
-    expect(r).toContain("(boxes.current[i]?.scrollHeight ?? 0) > FILLED_PX");
+    expect(page).toContain('<LazyAdSurface zone="landing_under_wallpaper" wideSelfAd />');
+    expect(gallery).toContain('<AdSurface zone="history_between_periods" maxWidth="max-w-3xl" />');
+    for (const src of [page, gallery]) {
+      expect(src).not.toContain("RotatingAdStack");
+      expect(src).not.toContain("HilltopSlot");
+    }
   });
 });

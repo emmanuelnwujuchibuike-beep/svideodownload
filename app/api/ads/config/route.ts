@@ -5,11 +5,6 @@ import {
   getRewardNetworks,
 } from "@/lib/monetization/reward-networks-store";
 import { resolveRewardNetwork } from "@/lib/monetization/reward-networks";
-import {
-  HILLTOP_BANNER_SLOTS,
-  parseHilltopTag,
-  parseHilltopVastUrl,
-} from "@/lib/monetization/hilltop";
 import { publicAdsterraSmartlink, publicDirectLink } from "@/lib/monetization/direct-link";
 import { publicSpotPopunder } from "@/lib/monetization/spot-popunder";
 import { getMonetizationSettings, normalizeSkipSeconds } from "@/lib/monetization/settings";
@@ -50,68 +45,6 @@ export async function GET() {
       /* The interstitial config the lazy client module reads once per page load.
          Public and non-user-specific, exactly like the skip delay beside it. */
       vastInterstitial: settings.vastInterstitial,
-      /*
-        HILLTOPADS, parsed to a bare `https` loader URL and never as markup —
-        the same rule as every other pasted snippet on this endpoint.
-
-        `hilltopBanner` is a PLACED unit and may appear in several positions:
-        their loader inserts the creative where its own script tag sits, so each
-        placement is its own request. There is no batch and no placeholder, so
-        none of the one-zone-per-placement machinery above applies to it.
-
-        `hilltopVideoSlider` places ITSELF and is loaded once per page.
-      */
-      /*
-        🔴 THE MASTER SWITCH IS APPLIED HERE, NOT IN THE CLIENT.
-
-        Owner's brief: "HilltopAds = OFF must mean: Remove/disable only
-        HilltopAds placements. All other networks continue normally."
-
-        Resolving it server-side makes that literal — with the switch off the
-        tags are not in the payload at all, so no HilltopAds URL reaches a
-        browser and nothing on the page can load one even by mistake. A client
-        that checked a flag would still be shipping the credentials to every
-        visitor and relying on itself to not use them. Every other network's
-        entry on this endpoint is untouched by it.
-      */
-      hilltop: settings.hilltop,
-      /*
-        🔴 A TAG PER PLACEMENT, resolved server-side into one map (owner,
-        2026-09-01: "all pages should have a separate ad link slot").
-
-        Each placement gets its OWN tag when one is configured, and falls back to
-        the shared `hilltopBannerSnippet` when it is not — so an operator holding
-        one tag today keeps working and can split them one at a time.
-
-        `hilltopBanner` stays in the payload for the same reason: it is what a
-        placement without its own tag resolves to, and removing it would blank
-        every slot the moment this shipped.
-      */
-      /*
-        Each in-page slot's tag, already resolved to the PRODUCT it is set to —
-        the banner tag, or the in-page video (slider) tag. Resolved here so the
-        client never has to know which snippet field a slot reads.
-      */
-      // The in-page slot modes, so a slot knows whether to render a unit or to
-      // open the interstitial when it is reached.
-      hilltopSlotSource: settings.hilltop.slotSource,
-      hilltopBanners: settings.hilltop.enabled
-        ? Object.fromEntries(
-            HILLTOP_BANNER_SLOTS.map((id) => [
-              id,
-              parseHilltopTag(
-                settings.hilltop.slotSource?.[id] === "slider"
-                  ? settings.hilltopVideoSliderSnippet
-                  : settings.hilltopSnippets?.[id] || settings.hilltopBannerSnippet,
-              ),
-            ]),
-          )
-        : {},
-      hilltopBanner: settings.hilltop.enabled ? parseHilltopTag(settings.hilltopBannerSnippet) : null,
-      hilltopVideoSlider: settings.hilltop.enabled
-        ? parseHilltopTag(settings.hilltopVideoSliderSnippet)
-        : null,
-      hilltopVast: settings.hilltop.enabled ? parseHilltopVastUrl(settings.hilltopVastUrl) : null,
       // The wallpaper download-started hold. Public and non-user-specific, like
       // every other gate duration on this endpoint.
       wallpaperGateSeconds: clampSeconds(settings.wallpaperGateSeconds, 10, 60),

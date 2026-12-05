@@ -1,10 +1,5 @@
 "use client";
 
-import { loadAdsConfig } from "@/lib/monetization/ads-config-client";
-import { useEffect, useRef, useState } from "react";
-
-import { hilltopZoneSource, type HilltopConfig } from "@/lib/monetization/hilltop-config";
-
 import { AdSlot } from "./ad-slot";
 
 /**
@@ -45,60 +40,6 @@ export function StoryAdSlide({
   onNext: () => void;
   onResolved: (hasAd: boolean) => void;
 }) {
-  /*
-    🔴 THE VIDEO PATH, WHEN THIS MOMENT IS SET TO ONE (owner, 2026-09-01:
-    "history view after 3 view is showing banner instead of vast that shows on
-    interstilla").
-
-    `AdSlot` below has no video branch, so this slide could only ever render a
-    banner — which is why it was configured with one. The video the owner means
-    is the VAST interstitial, and `requestVastInterstitial` is the only thing
-    that plays one, so this moment now asks IT when its source is `vast`.
-
-    The overlay is portalled and full-screen, so it simply covers this slide
-    while it plays. When it resolves — shown, skipped, or nothing to show — the
-    queue advances, which is exactly what the tap zones below would have done.
-
-    The player holds its advance (a black screen) until then — see the effect
-    below for why it is no longer released early.
-  */
-  const [mode, setMode] = useState<"unknown" | "vast" | "slot">("unknown");
-  const fired = useRef(false);
-
-  useEffect(() => {
-    let alive = true;
-    loadAdsConfig()
-      .then((d: { hilltop?: HilltopConfig }) => {
-        if (!alive) return;
-        setMode(
-          d.hilltop && hilltopZoneSource(d.hilltop, zone) === "vast" ? "vast" : "slot",
-        );
-      })
-      .catch(() => alive && setMode("slot"));
-    return () => {
-      alive = false;
-    };
-  }, [zone]);
-
-  useEffect(() => {
-    if (mode !== "vast" || fired.current) return;
-    fired.current = true;
-    /*
-      🔴 NO `onResolved(false)` here any more (2026-10-14). That released the
-      player at once, and the player is a top-layer modal <dialog>: it came
-      straight back OVER the VAST overlay it was supposed to give way to. The
-      player now holds a black screen until the overlay resolves (`onNext`).
-    */
-    void import("./vast-interstitial/request")
-      .then((m) => m.requestVastInterstitial("history-story"))
-      .catch(() => {
-        /* A slide that cannot load its ad must still advance. */
-      })
-      .finally(onNext);
-  }, [mode, onNext]);
-
-  // Nothing of our own on the video path — the overlay owns the screen.
-  if (mode !== "slot") return null;
 
   return (
     <div

@@ -141,21 +141,21 @@ export const ADMIN_SETTING_ENTRIES: AdminSearchEntry[] = [
     label: "Show an ad when a download STARTS",
     section: "monetization",
     hint: "Monetization → VAST interstitial → “Show when a download STARTS”",
-    keywords: ["enabledOnDownload", "vast", "download start", "start ad", "interstitial", "hilltop", "video ad", "turn off ad"],
+    keywords: ["enabledOnDownload", "vast", "download start", "start ad", "interstitial", "video ad", "turn off ad"],
   },
   {
     id: "vast.enabledOnDownloadComplete",
     label: "Show an ad when a download COMPLETES",
     section: "monetization",
     hint: "Monetization → VAST interstitial → “Show when a download COMPLETES”",
-    keywords: ["enabledOnDownloadComplete", "vast", "download complete", "completion ad", "interstitial", "hilltop"],
+    keywords: ["enabledOnDownloadComplete", "vast", "download complete", "completion ad", "interstitial"],
   },
   {
     id: "vast.enabled",
     label: "VAST interstitial master switch",
     section: "monetization",
     hint: "Monetization → VAST interstitial",
-    keywords: ["vast", "video ad", "interstitial", "master switch", "hilltop vast", "disable ads"],
+    keywords: ["vast", "video ad", "interstitial", "master switch", "disable ads"],
   },
   {
     id: "vast.skipAfterSeconds",
@@ -173,13 +173,6 @@ export const ADMIN_SETTING_ENTRIES: AdminSearchEntry[] = [
   },
 
   /* ── Networks ── */
-  {
-    id: "hilltop",
-    label: "HilltopAds — banners, video slider and VAST zones",
-    section: "monetization",
-    hint: "Monetization → HilltopAds",
-    keywords: ["hilltop", "hilltopads", "banner", "video slider", "vast", "zone", "massivesalad"],
-  },
   {
     id: "adsense",
     label: "Google AdSense publisher ID",

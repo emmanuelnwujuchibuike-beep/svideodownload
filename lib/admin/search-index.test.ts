@@ -57,7 +57,7 @@ describe("searchAdmin — the searches an operator actually types", () => {
   });
 
   it.each([
-    ["hilltop", "hilltop"],
+    ["monetag", "monetag"],
     ["adsense", "adsense"],
     ["popunder", "popunder"],
     ["cpm", "cpm"],

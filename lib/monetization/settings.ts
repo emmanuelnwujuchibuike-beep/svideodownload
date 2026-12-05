@@ -3,8 +3,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { DEFAULT_ADSTERRA_SMARTLINK, DEFAULT_DIRECT_LINK, normalizeAdsterraSmartlink, normalizeDirectLink, type AdsterraSmartlinkConfig, type DirectLinkConfig } from "./direct-link";
 import { DEFAULT_SPOT_POPUNDER, normalizeSpotPopunder, type SpotPopunderConfig } from "./spot-popunder";
 
-import { HILLTOP_BANNER_SLOTS } from "./hilltop";
-import { DEFAULT_HILLTOP, normalizeHilltop, type HilltopConfig } from "./hilltop-config";
 import {
   DEFAULT_VAST_INTERSTITIAL,
   INTERSTITIAL_SKIP_OPTIONS,
@@ -339,52 +337,6 @@ export interface MonetizationSettings {
    */
   popunder: boolean;
   /**
-   * HILLTOPADS — MultiTag Banner 300x250 (owner, 2026-09-01: "exoclick is
-   * complicated, we will switch to hiltop ad … set up the ad to be used in
-   * those places where exoclick are used").
-   *
-   * ONE field for every banner position, and that is safe here in a way it
-   * never was for ExoClick. Hilltop has no `<ins>` placeholder and no batched
-   * multi-zone request: its loader inserts the creative wherever its own script
-   * tag sits, so each placement is an independent request and the same tag may
-   * stand in several positions. The one-zone-per-placement rule that governs
-   * every ExoClick field above is an ExoClick rule about its batch — see
-   * lib/monetization/hilltop.ts.
-   *
-   * Their dashboard calls this "MultiTag: Banner 300x250 (support desktop and
-   * mobile)" — an amplified banner that serves several formats through one tag.
-   */
-  hilltopBannerSnippet: string;
-  /**
-   * HILLTOPADS — MultiTag Video Slider (owner, 2026-09-01: "we will also use
-   * hiltop vast video and video slider too").
-   *
-   * SITE-LEVEL, not a slot. The slider places ITSELF — it slides into a corner
-   * of the viewport on the network's own schedule — so it is loaded once per
-   * page like the Monetag site tag and the AdSense script, and it has no
-   * position for an operator to choose. Giving it a slot would be an admin
-   * control whose output renders nowhere.
-   */
-  hilltopVideoSliderSnippet: string;
-  /**
-   * HilltopAds BEHAVIOUR — the master switch, the per-placement switches, the
-   * frequency caps, the timeout and the mobile/desktop rules.
-   *
-   * Kept apart from the two snippet fields above so a placement can be switched
-   * off without deleting the tag behind it. See lib/monetization/hilltop-config.ts.
-   */
-  hilltop: HilltopConfig;
-  /**
-   * HILLTOPADS — the Video: VAST 3.0 tag URL (owner, 2026-09-01, with the URL).
-   *
-   * A URL, not a snippet: their VAST product is a plain endpoint the PLAYER
-   * calls, with no script and no placement of its own. It is stored here so the
-   * Hilltop video placements can reach it without an operator having to
-   * hand-build an ads row for every zone that wants one — and it is deliberately
-   * ONE url, because a VAST tag is not tied to a position the way a banner is.
-   */
-  hilltopVastUrl: string;
-  /**
    * How long the wallpaper DOWNLOAD-STARTED gate holds before it can be
    * dismissed (owner, 2026-09-01: "reduce wallpaper download started interstilla
    * from 30secs to 10 secs and put in admin dashboard where i can always set
@@ -437,23 +389,6 @@ export interface MonetizationSettings {
    * few seconds.
    */
   ambientCooldownSeconds: number;
-  /**
-   * A HilltopAds banner tag PER PLACEMENT (owner, 2026-09-01: "i want all pages
-   * should have a separate ad link slot and serving at once in different pages
-   * so when it shows in landing page, it should still show in other pages and
-   * doesnt disappear on navigates").
-   *
-   * 🔴 ONE ZONE ASKED FOR FROM SEVERAL PAGES IS STILL ONE ZONE. Hilltop does not
-   * batch the way ExoClick does, so two placements do not cancel each other out
-   * — but a single zone still carries its own capping and its own reporting, so
-   * "did the landing earn this, or the history page" is unanswerable and a cap
-   * hit on one surface is a blank on the others. A tag per placement fixes both.
-   *
-   * Falls back to `hilltopBannerSnippet` for any placement with no tag of its
-   * own, so an operator with a single tag today keeps working and can split
-   * them one at a time rather than all at once.
-   */
-  hilltopSnippets: Partial<Record<string, string>>;
   /** Full-screen VAST interstitial behaviour. See lib/monetization/vast-interstitial.ts. */
   vastInterstitial: VastInterstitialConfig;
   /**
@@ -482,6 +417,10 @@ export interface MonetizationSettings {
   /** Free-plan preview reward claims per day. `0` = unlimited. */
   rewardPreviewDailyLimit: number;
 }
+
+/** The settings keys HilltopAds used (removed 2026-12-05) — stripped from saved rows on read. */
+export const LEGACY_HILLTOP_KEYS = ["hilltop", "hilltopBannerSnippet", "hilltopVideoSliderSnippet", "hilltopVastUrl", "hilltopSnippets", "hilltopSlotSource"] as const;
+
 export const DEFAULT_MONETIZATION: MonetizationSettings = {
   adsense: true,
   /*
@@ -544,15 +483,10 @@ export const DEFAULT_MONETIZATION: MonetizationSettings = {
   rewardImageAudioTopTierSeconds: 5,
   rewardImageAudioSkipAfterSeconds: 5,
   popunder: false,
-  hilltopBannerSnippet: "",
-  hilltopVideoSliderSnippet: "",
-  hilltop: DEFAULT_HILLTOP,
-  hilltopVastUrl: "",
   wallpaperGateSeconds: 10,
   idleInterstitialSeconds: 5,
   ambientSkipSeconds: 5,
   ambientCooldownSeconds: 300,
-  hilltopSnippets: {},
   vastInterstitial: DEFAULT_VAST_INTERSTITIAL,
   rewardDownloadHdEnabled: true,
   rewardDownloadBatchEnabled: true,
@@ -739,23 +673,10 @@ export async function readMonetizationSettings(): Promise<MonetizationRead> {
     merged.monetagSpotPopunder = normalizeSpotPopunder(merged.monetagSpotPopunder);
     merged.adsterraSmartlink = normalizeAdsterraSmartlink(merged.adsterraSmartlink);
     /*
-      Same reason as the line above: a settings row written before HilltopAds
-      existed carries no `hilltop` key, and every consumer reads fields off it.
-      Normalising here means no caller has to defend against a partial object.
+      HilltopAds was removed (owner, 2026-12-05: "i no longer use hilltop ad … remove"). A row saved before that still
+      carries its keys — tags and switches nothing reads any more — so they are dropped here and never reach a browser.
     */
-    merged.hilltop = normalizeHilltop(merged.hilltop);
-    /*
-      Keep only known placement keys, and only real strings — this map is
-      admin-written free text and every value becomes a script URL candidate.
-    */
-    {
-      const raw = (merged.hilltopSnippets ?? {}) as Record<string, unknown>;
-      const clean: Partial<Record<string, string>> = {};
-      for (const id of HILLTOP_BANNER_SLOTS) {
-        if (typeof raw[id] === "string" && raw[id].trim()) clean[id] = raw[id] as string;
-      }
-      merged.hilltopSnippets = clean;
-    }
+    for (const k of LEGACY_HILLTOP_KEYS) delete (merged as unknown as Record<string, unknown>)[k];
     // Clamped on READ as well as on write: a hand-edited blob must never reach
     // the player as a negative timeout or a 10-minute skip timer.
     merged.vastInterstitial = normalizeVastInterstitial(merged.vastInterstitial);

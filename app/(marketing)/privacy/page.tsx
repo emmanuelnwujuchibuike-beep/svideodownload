@@ -118,13 +118,9 @@ export default function PrivacyPage() {
            is, and a comment that has quietly gone stale is how the next person
            reasons from a false premise.
 
-        2. HilltopAds is NAMED, because it is genuinely serving. This file's own
-           rule — written directly below — is that a provider which is switched
-           on gets named rather than hidden behind "partners". Hilltop's master
-           switch is on and its banner and video-slider zones are recording real
-           impressions, so leaving it unnamed would be exactly the mismatch
-           between document and observable behaviour that this rewrite existed
-           to remove.
+        2. HilltopAds WAS named here while it served. It was removed from the site on
+           2026-12-05 (owner: "i no longer use hilltop ad … remove"), so it is no longer
+           named — the same rule, applied the other way.
 
         Still deliberately does NOT name Monetag or Adsterra. Both default to
         `false` and neither ships a script in that state. If either is ever
@@ -134,8 +130,7 @@ export default function PrivacyPage() {
       <h2>3. Advertising</h2>
       <p>
         FrenzSave is supported by advertising. Google AdSense code is present on
-        the site, and HilltopAds currently serves display and video advertising
-        on some pages. We may work with other advertising partners over time;
+        the site. We may work with other advertising partners over time;
         the providers we use can change as monetisation partners are enabled or
         retired. Advertising providers may use cookies, device identifiers, or
         similar technologies to serve ads, measure their performance, and limit

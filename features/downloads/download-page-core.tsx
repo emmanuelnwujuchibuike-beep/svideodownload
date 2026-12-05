@@ -4,7 +4,6 @@ import { DownloadDisclaimer } from "@/components/legal/download-disclaimer";
 import type { AdDiscount } from "@/lib/ads-platform/public-summary";
 import { PromoteButton } from "@/features/downloads/promote-button";
 import { RightsNotice } from "@/components/legal/rights-notice";
-import { HilltopSlot } from "@/features/monetization/hilltop-slot";
 import { LazyAdSurface } from "@/features/monetization/lazy-ad-surface";
 import { DownloadBox } from "@/features/downloads/download-box";
 import { HeroTiles } from "@/features/downloads/hero-tiles";
@@ -17,7 +16,6 @@ import { DownloadStats } from "@/features/downloads/downloads-sections";
 import { useHistory } from "@/features/history/use-history";
 import { InstallHeroBanner } from "@/features/pwa/install-button";
 import type { PlatformStatusMap } from "@/lib/platform-status";
-import { RotatingAdStack } from "@/features/monetization/rotating-ad-stack";
 import { HeroSwipeLazy, HeroVideoControlsLazy } from "@/features/hero-video/lazy";
 
 /**
@@ -177,11 +175,8 @@ export function DownloadPageCore({
       */}
       {multiFormatSlot && !videoHero ? (
         <div className="mt-6">
-          {/* 2026-10-09 (owner): one slot that rotates between the networks, never stacked */}
-          <RotatingAdStack>
-            <LazyAdSurface zone="landing_under_wallpaper" wideSelfAd />
-            <HilltopSlot slot="landing" lazy />
-          </RotatingAdStack>
+          {/* one unit since HilltopAds was removed (2026-12-05) — no rotation to run */}
+          <LazyAdSurface zone="landing_under_wallpaper" wideSelfAd />
         </div>
       ) : null}
       {showStorage ? <StorageRow items={items} /> : null}

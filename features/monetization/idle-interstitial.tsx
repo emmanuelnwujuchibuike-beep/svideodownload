@@ -1,13 +1,6 @@
 "use client";
 
-import { loadAdsConfig } from "@/lib/monetization/ads-config-client";
 import { useCallback, useEffect, useRef, useState } from "react";
-
-import {
-  hilltopZoneSource,
-  isHilltopPlacementOffForZone,
-  type HilltopConfig,
-} from "@/lib/monetization/hilltop-config";
 
 import { isPlayerOpen } from "@/features/downloads/player-store";
 import { momentClaimed } from "@/lib/ads-platform/moment-events";
@@ -214,51 +207,8 @@ export function IdleInterstitial() {
     };
   }, [shown, close]);
 
-  /*
-    🔴 STAND DOWN WHEN THE VIDEO OWNS THIS MOMENT (owner, 2026-09-01: "the idle
-    interstilla shows more of banner and less of vast video").
-
-    This component renders an ad ROW through AdSlot, which has no video branch,
-    so it can only ever show a banner here. When the zone is set to `vast` the
-    `ambient` trigger plays the real video instead, and two answers to one moment
-    is what produced "mostly banner, sometimes video".
-
-    Fails to the BANNER on a config error rather than to nothing: a missed video
-    is a rounding error, a silently dead idle placement is not.
-  */
-  const [videoOwnsMoment, setVideoOwnsMoment] = useState(false);
-  /*
-    🔴 OFF MEANS OFF, NOT "SHOW THE BANNER INSTEAD" (owner, 2026-09-02: "when i
-    turn off idle interstilla it didnt turn off").
-
-    The switch above only decides who OWNS the moment, and standing down on
-    `vast` alone was one of the two reasons the switch looked dead. Once the
-    placement gate landed, a switched-off `idle` resolved to `off` — which this
-    component read as "the video is not taking it, so I will" and put the BANNER
-    interstitial back. The operator would have turned a video ad into a banner
-    ad and seen the moment still firing, which is the same complaint from one
-    step further along.
-  */
-  const [placementOff, setPlacementOff] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    loadAdsConfig()
-      .then((d: { hilltop?: HilltopConfig }) => {
-        if (alive && d.hilltop) {
-          setVideoOwnsMoment(hilltopZoneSource(d.hilltop, "idle_interstitial") === "vast");
-          setPlacementOff(isHilltopPlacementOffForZone(d.hilltop, "idle_interstitial"));
-        }
-      })
-      .catch(() => {
-        /* The banner is the safe outcome. */
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
   // Nothing for premium visitors, and nothing until the plan is known.
-  if (!ready || !showAds || videoOwnsMoment || placementOff) return null;
+  if (!ready || !showAds) return null;
 
   /*
     Always rendered so the ad PRELOADS, but only interactive once open AND

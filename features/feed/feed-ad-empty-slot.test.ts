@@ -21,13 +21,9 @@ describe("feed ads: no empty slot, Pro yes, Business no", () => {
     expect(planSeesAd("business", "reels_interstitial")).toBe(false);
   });
 
-  it("🔴 the HilltopAds feed unit follows the feed rule, and labels only a painted creative", () => {
-    const s = code("features/feed/hilltop-feed-ad.tsx");
-    expect(s).toContain('useShowAds("feed_inline")');
-    expect(s).toContain('placement="feed_inline"');
-    expect(s).toMatch(/if \(!ready \|\| !showAds\) return null;/);
-    expect(s).toMatch(/\{painted \? \(\s*<p[^>]*>\s*Sponsored/);
-    expect(code("features/monetization/hilltop-slot.tsx")).toContain("useShowAds(placement)");
+  it("HilltopAds is gone from the feed (owner, 2026-12-05): no unit of its own beside the feed_inline slot", () => {
+    const feed = code("features/feed/smart-feed.tsx");
+    expect(feed).not.toMatch(/hilltop/i);
   });
 
   it("🔴 the feed_inline slot gives up its reserved box when no answer comes", () => {

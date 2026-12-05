@@ -141,7 +141,7 @@ export const REWARD_SURFACES: readonly RewardSurfaceDef[] = [
     // would send an unsupported pick somewhere the owner did not choose. `none`
     // because no ad may fire on a download CLICK at all.
     fallback: "none",
-    note: "No ad fires when the download button is clicked — the completion ad is the only one. Hilltop's VAST is not offered here either: it has no rewarded product, and it already runs at download-complete. Offerium becomes selectable once its postback is implemented.",
+    note: "No ad fires when the download button is clicked — the completion ad is the only one. Offerium becomes selectable once its postback is implemented.",
   },
   {
     id: "video_preview",

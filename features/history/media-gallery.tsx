@@ -19,10 +19,7 @@ import {
   Video,
 } from "lucide-react";
 
-import { loadAdsConfig } from "@/lib/monetization/ads-config-client";
 import { AdSurface } from "@/features/monetization/ad-surface";
-import { HilltopSlot } from "@/features/monetization/hilltop-slot";
-import { isHilltopPlacementOn, type HilltopConfig } from "@/lib/monetization/hilltop-config";
 import dynamic from "next/dynamic";
 
 /*
@@ -48,7 +45,6 @@ import { cn, formatBytes } from "@/lib/utils";
 import { Portal } from "@/components/ui/portal";
 import { useLongPress } from "@/lib/hooks/use-long-press";
 import type { DownloadRecord, MediaKind } from "@/types";
-import { RotatingAdStack } from "@/features/monetization/rotating-ad-stack";
 import { keepHistoryThumb } from "@/features/history/thumb-keep";
 
 /**
@@ -60,24 +56,6 @@ import { keepHistoryThumb } from "@/features/history/thumb-keep";
  */
 const HISTORY_STORY_AD_EVERY = 3;
 
-/**
- * The HilltopAds video cadence for this surface, when it is switched on.
- *
- * Owner's brief §16: "Add video ads naturally into the history experience … Do
- * not interrupt every few items. The frequency must be configurable."
- *
- * 🔴 SEPARATE FROM `HISTORY_STORY_AD_EVERY` ABOVE, which stays at 3 and stays
- * hard-coded. That constant drives the EXISTING `history_story_ad` zone that
- * other networks already serve, and changing a working placement's rhythm to
- * accommodate a new one is the first thing the brief prohibits. When Hilltop's
- * history video is enabled it takes over the cadence for this queue with its
- * own admin-set number, and when it is off nothing about the existing behaviour
- * is different by a single item.
- */
-function historyAdEvery(hilltop: HilltopConfig | null): number {
-  if (!hilltop || !isHilltopPlacementOn(hilltop, "historyvideo")) return HISTORY_STORY_AD_EVERY;
-  return hilltop.historyVideoEvery;
-}
 
 /**
  * Which time-period sections are followed by an in-feed ad, and WHICH SLOT each
@@ -280,26 +258,6 @@ export function MediaGallery({
   const slotAds = useHistoryGridAds();
   const gridAds = selection?.active ? ({ status: "pending" } as const) : slotAds;
 
-  /*
-    The HilltopAds config, for the video cadence only. One cached request, and
-    null until it lands — `historyAdEvery` falls back to the existing constant,
-    so a slow or failed config fetch leaves the queue exactly as it has always
-    behaved rather than removing its ads.
-  */
-  const [hilltopConfig, setHilltopConfig] = useState<HilltopConfig | null>(null);
-  useEffect(() => {
-    let alive = true;
-    loadAdsConfig()
-      .then((d: { hilltop?: HilltopConfig }) => {
-        if (alive && d.hilltop) setHilltopConfig(d.hilltop);
-      })
-      .catch(() => {
-        /* The existing cadence is the safe outcome. */
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   const [view, setView] = useState<ViewMode>(() => (readPref(VIEW_KEY) === "list" ? "list" : "grid"));
   /*
@@ -420,7 +378,7 @@ export function MediaGallery({
       Continue Watching, the review player and the floating card all call
       `openPlayerQueue` and never see one.
     */
-    openPlayerQueueWithAds(sorted, idx, historyAdEvery(hilltopConfig));
+    openPlayerQueueWithAds(sorted, idx, HISTORY_STORY_AD_EVERY);
   };
 
   /*
@@ -513,22 +471,6 @@ export function MediaGallery({
       </div>
       )}
 
-      {/*
-        🔴 FULL-BLEED AND CENTRED (owner, 2026-08-30: "center this banner and
-        make it have more width to reach full width with px 1.5").
-
-        The gallery sits in `mx-auto max-w-6xl px-2 sm:px-4`, so the banner was
-        inset by the page gutter AND the creative — a fixed-size native unit —
-        sat hard left inside a full-width <ins>, which is what read as "not
-        centred, not full width".
-
-        The negative margin cancels exactly the gutter this is nested in, then
-        `px-1.5` puts back the 6px the owner asked for. Kept in step with the
-        container above: if that padding changes, this has to change with it.
-      */}
-      <div className="-mx-2 mb-4 px-1.5 sm:-mx-4">
-        <HilltopSlot slot="history" autoHideAfterMs={45_000} />
-      </div>
       {/*
         🔴 NO VAST SLOT HERE (owner, 2026-08-30: "the history above grid
         showing in vertical instead of horizontal … i only said a horizontal
@@ -661,11 +603,8 @@ export function MediaGallery({
                       neither, and each collapses to nothing when it has no ad.
                       Filling both is a deliberate choice, not an accident.
                     */}
-                    {/* 2026-10-09 (owner): one slot that rotates between the networks, never stacked */}
-                    <RotatingAdStack>
-                      <AdSurface zone="history_between_periods" maxWidth="max-w-3xl" />
-                      <HilltopSlot slot="historyfeed" instanceKey={g.key} />
-                    </RotatingAdStack>
+                    {/* one unit since HilltopAds was removed (2026-12-05) — no rotation to run */}
+                    <AdSurface zone="history_between_periods" maxWidth="max-w-3xl" />
                   </div>
                 ) : null;
               })()}

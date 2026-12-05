@@ -114,7 +114,7 @@ export function DeferredShell() {
     The product subdomains (ad.frenzsave.com 2026-12-04, ai.frenzsave.com 2026-12-05) are plain information sites: no service worker (it would install the app's cache
     on a host that is not the app), no download, streak, ad or sign-in machinery. Errors, vitals and page views only.
   */
-  if (/^(ad|ai|wallpapers)\./i.test(window.location.hostname)) {
+  if (/^(ad|ai|wallpapers|me)\./i.test(window.location.hostname)) {
     return (
       <>
         <GlobalErrorCapture />

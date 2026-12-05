@@ -9,11 +9,11 @@
  */
 
 /** The subsite hosts and the internal folder each is served from. */
-const FOLDERS: Readonly<Record<string, string>> = { ad: "/ads-site", ai: "/ai-site", wallpapers: "/wallpapers-site" };
+const FOLDERS: Readonly<Record<string, string>> = { ad: "/ads-site", ai: "/ai-site", wallpapers: "/wallpapers-site", me: "/social-site" };
 
 /** Is this host a product subdomain? `ad.frenzsave.com`, `ai.frenzsave.com`, and `ad.localhost:3000` for a local check. */
 export function isSubsiteHost(host: string | null | undefined): boolean {
-  return /^(ad|ai|wallpapers)\./i.test((host ?? "").trim());
+  return /^(ad|ai|wallpapers|me)\./i.test((host ?? "").trim());
 }
 
 /** Kept for the ad site's callers. */
@@ -23,6 +23,6 @@ export function isAdsSiteHost(host: string | null | undefined): boolean {
 
 /** The analytics path for a page on a subsite: its internal path, so its visits never count as frenzsave.com's pages. */
 export function analyticsPath(hostname: string, pathname: string): string {
-  const folder = FOLDERS[(/^(ad|ai|wallpapers)\./i.exec(hostname.trim())?.[1] ?? "").toLowerCase()];
+  const folder = FOLDERS[(/^(ad|ai|wallpapers|me)\./i.exec(hostname.trim())?.[1] ?? "").toLowerCase()];
   return folder ? `${folder}${pathname === "/" ? "" : pathname}` : pathname;
 }

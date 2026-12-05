@@ -17,11 +17,11 @@ import { isProfilePath } from "@/lib/social/profile-url";
 // your own included (/u/…, /profile). One pattern rather than a list + loop: this ships with every
 // page that can show an ad, /home among them, which sits at its route-weight ceiling.
 // ads-site, ai-site: the product subdomains' internal pages (ad. and ai.frenzsave.com) never show ads.
-const AD_FREE = /^\/(?:(?:login|signup|register|auth|welcome|logout|profile|ads-site|ai-site|wallpapers-site)(?:[/?#]|$)|u\/)/i;
+const AD_FREE = /^\/(?:(?:login|signup|register|auth|welcome|logout|profile|ads-site|ai-site|wallpapers-site|social-site)(?:[/?#]|$)|u\/)/i;
 
 export function isAdFreeRoute(pathname: string | null | undefined): boolean {
   // on a product subdomain the browser's address is the bare path, so the host decides there
-  if (typeof location !== "undefined" && /^(ad|ai|wallpapers)\./i.test(location.hostname)) return true;
+  if (typeof location !== "undefined" && /^(ad|ai|wallpapers|me)\./i.test(location.hostname)) return true;
   // profiles moved to /:handle on 2026-10-17 (lib/social/profile-url.ts); /u/… above still matches old links
   return AD_FREE.test(pathname || "/") || isProfilePath(pathname);
 }

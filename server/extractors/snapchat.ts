@@ -116,6 +116,19 @@ export function snapFormat(snap: Snap, i: number, count: number): MediaFormat {
  * the `self.__next_f.push([1,"…"])` chunks: exactly the snaps of the story the link opened (or the one clip of a
  * Spotlight / highlight link), never the profile's other collections. The FIRST playback is the entry's.
  */
+/**
+ * Each snap's OWN still, from its own file. Owner, 2026-12-05: "when ever a snapchat fetch show one cover it means
+ * they all came from the profile". The streamed page sends `posterSrc` on the FIRST item only, and it is the STORY's
+ * cover (another snap's frame: a 6-snap story's item 1 carried snap 6's `.256.`), so every tile showed one picture.
+ * A snap's CDN object has a `.256.` JPEG rendition beside its `.1034.`/`.27.` video (measured 206 image/jpeg, with or
+ * without the query string — see the rendition table below). An image snap is its own still.
+ */
+export function snapStill(src: string, isImage: boolean): string | undefined {
+  if (isImage) return src;
+  const still = src.split("?")[0]!.replace(/\/d\/([^/.]+)\.\d+\.([A-Za-z0-9]+)$/, "/d/$1.256.$2");
+  return still.includes(".256.") ? still : undefined;
+}
+
 export interface StreamPlayback {
   kind: string;
   snaps: Snap[];
@@ -175,12 +188,12 @@ export function playbackFromStream(html: string): StreamPlayback | null {
   const items = arrayAt(text, itemsAt + '"items":'.length) ?? [];
   const snaps: Snap[] = [];
   for (const raw of items) {
-    const it = raw as { kind?: unknown; id?: unknown; src?: unknown; posterSrc?: unknown };
+    const it = raw as { kind?: unknown; id?: unknown; src?: unknown };
     if (typeof it.src !== "string" || !/^https:\/\/[a-z0-9.-]*sc-cdn\.net\//i.test(it.src)) continue;
     snaps.push({
       snapId: typeof it.id === "string" ? it.id : undefined,
       snapMediaType: it.kind === "image" ? 0 : 1,
-      snapUrls: { mediaUrl: it.src, mediaPreviewUrl: typeof it.posterSrc === "string" ? it.posterSrc : undefined },
+      snapUrls: { mediaUrl: it.src, mediaPreviewUrl: snapStill(it.src, it.kind === "image") },
     });
   }
   return snaps.length ? { kind, snaps } : null;

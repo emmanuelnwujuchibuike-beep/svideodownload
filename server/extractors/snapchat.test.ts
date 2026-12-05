@@ -402,4 +402,25 @@ describe("Snapchat's streamed page — a story link returns the story, never the
     const r = await extractPage(`<html>${furniture}</html>`);
     expect(r.formats.some((f) => /SPOTLIGHT|HIGHLIGHT/.test(f.directUrl ?? ""))).toBe(true);
   });
+
+  it("every tile shows its OWN snap, never the story's one cover (owner 2026-12-05: one cover = 'from the profile')", async () => {
+    // the real page: posterSrc only on item 1, and it is ANOTHER snap's frame (the story cover)
+    const items = [
+      { kind: "video", id: "A", src: cdn("SNAPaaa"), posterSrc: "https://cf-st.sc-cdn.net/d/SNAPccc.256.IRZXSOY?mo=x" },
+      { kind: "video", id: "B", src: cdn("SNAPbbb") },
+      { kind: "image", id: "C", src: "https://cf-st.sc-cdn.net/d/SNAPccc.1034.IRZXSOY?uc=75" },
+    ];
+    const html = `<script>self.__next_f.push([1,${JSON.stringify(
+      `2:[["$","$L27",null,{"entry":{"playback":{"kind":"story","sequence":{"items":${JSON.stringify(items)}}}}}]]\n`,
+    )}])</script>`;
+    const r = await extractPage(html);
+    const thumbs = r.formats.map((f) => f.thumbnail);
+    expect(thumbs).toEqual([
+      "https://cf-st.sc-cdn.net/d/SNAPaaa.256.IRZXSOY",
+      "https://cf-st.sc-cdn.net/d/SNAPbbb.256.IRZXSOY",
+      expect.stringContaining("SNAPccc.1034."),
+    ]);
+    // teeth: all distinct — one shared picture on every tile is the reported bug
+    expect(new Set(thumbs).size).toBe(3);
+  });
 });

@@ -13,6 +13,9 @@ const config: Config = {
     // its classes must not grow the full sheet every signed-in page downloads
     "!./app/ads-site/**",
     "!./features/ads-site/**",
+    "!./app/ai-site/**",
+    "!./features/ai-site/**",
+    "!./features/subsite/**",
   ],
   theme: {
     container: {

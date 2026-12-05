@@ -1,15 +1,28 @@
 /**
- * The two smallest facts about ad.frenzsave.com, for code that ships on EVERY page (the deferred shell, the analytics
- * client): is this the ad host, and which path to record a visit under. Kept apart from ./site.ts (the page list and
- * the routing table) so the whole app pays a few bytes, not the ad site's tables — lib/perf/budget.test.ts.
+ * The smallest facts about the product subdomains (ad.frenzsave.com, ai.frenzsave.com), for code that ships on EVERY
+ * page (the analytics client): is this a subsite host, and which path to record a visit under. Kept apart from the
+ * page tables so the whole app pays a few bytes, not the sites' tables — lib/perf/budget.test.ts.
+ *
+ * The same host pattern is written inline in features/app-shell/deferred-shell.tsx and
+ * lib/monetization/ad-free-routes.ts (an import costs more than the pattern); lib/subsites/subsites.test.ts holds
+ * all three to the subsite registry.
  */
 
-/** Is this host the ad site? `ad.frenzsave.com`, and `ad.localhost:3000` for a local check. */
+/** The subsite hosts and the internal folder each is served from. */
+const FOLDERS: Readonly<Record<string, string>> = { ad: "/ads-site", ai: "/ai-site" };
+
+/** Is this host a product subdomain? `ad.frenzsave.com`, `ai.frenzsave.com`, and `ad.localhost:3000` for a local check. */
+export function isSubsiteHost(host: string | null | undefined): boolean {
+  return /^(ad|ai)\./i.test((host ?? "").trim());
+}
+
+/** Kept for the ad site's callers. */
 export function isAdsSiteHost(host: string | null | undefined): boolean {
   return /^ad\./i.test((host ?? "").trim());
 }
 
-/** The analytics path for a page on the ad site: its internal path, so its visits never count as frenzsave.com's pages. */
+/** The analytics path for a page on a subsite: its internal path, so its visits never count as frenzsave.com's pages. */
 export function analyticsPath(hostname: string, pathname: string): string {
-  return isAdsSiteHost(hostname) ? `/ads-site${pathname === "/" ? "" : pathname}` : pathname;
+  const folder = FOLDERS[(/^(ad|ai)\./i.exec(hostname.trim())?.[1] ?? "").toLowerCase()];
+  return folder ? `${folder}${pathname === "/" ? "" : pathname}` : pathname;
 }

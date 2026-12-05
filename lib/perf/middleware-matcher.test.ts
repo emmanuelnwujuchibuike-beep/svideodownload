@@ -30,8 +30,8 @@ describe("middleware matcher", () => {
     }
   });
 
-  it("SEO: skips the static /frenz-ai guides — that segment only", () => {
-    for (const p of ["/frenz-ai", "/frenz-ai/", "/frenz-ai/kling-ai", "/frenz-ai/text-to-video"]) expect(matches(p), p).toBe(false);
+  it("the old /frenz-ai guides are matched again — the middleware moves them to ai.frenzsave.com (2026-12-05)", () => {
+    for (const p of ["/frenz-ai", "/frenz-ai/", "/frenz-ai/kling-ai", "/frenz-ai/text-to-video"]) expect(matches(p), p).toBe(true);
   });
 
   it("the landing's deferred sections (static, CDN-cached) skip it — that exact path only", () => {

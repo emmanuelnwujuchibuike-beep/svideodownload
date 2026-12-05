@@ -45,7 +45,9 @@ describe("sitemap lastmod", () => {
   it("real dates survive: blog posts and guides keep theirs", () => {
     const dated = sitemap().filter((e) => e.lastModified !== undefined).map((e) => e.url);
     expect(dated.some((u) => u.includes("/blog/"))).toBe(true);
-    expect(dated.some((u) => u.endsWith("/frenz-ai"))).toBe(true);
+    // the earning guides keep theirs here; the Frenz AI explainers keep theirs in ai.frenzsave.com's sitemap (2026-12-05)
+    expect(dated.some((u) => u.includes("/earn/"))).toBe(true);
+    expect(dated.some((u) => u.includes("/frenz-ai"))).toBe(false);
   });
 
   it("source never reintroduces a build-time date", () => {
@@ -85,7 +87,7 @@ describe("sitemap contents — public content only (owner, 2026-10-29)", () => {
   });
 
   it("keeps the owner's public pages", () => {
-    for (const p of ["/", "/about", "/contact", "/privacy", "/terms", "/dmca", "/glossary", "/help", "/trust", "/pricing", "/frenz-ai", "/wallpapers", "/developers", "/blog", "/learn", "/topics"]) {
+    for (const p of ["/", "/about", "/contact", "/privacy", "/terms", "/dmca", "/glossary", "/help", "/trust", "/pricing", "/wallpapers", "/developers", "/blog", "/learn", "/topics"]) {
       expect(paths, p).toContain(p);
     }
     expect(paths.some((p) => p.startsWith("/blog/"))).toBe(true);

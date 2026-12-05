@@ -130,12 +130,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${siteUrl}/guides`, changeFrequency: "weekly", priority: 0.8 },
     ...downloadGuides,
     { url: `${siteUrl}/wallpapers`, changeFrequency: "daily", priority: 0.8 },
-    // the public Frenz AI explainers and the advertising guides, each with its content's real last-change date
-    ...GUIDES.map((g) => ({
+    // the earning guides, each with its content's real last-change date. The Frenz AI explainers moved to
+    // ai.frenzsave.com (2026-12-05) and are in that site's own sitemap (app/ai-site/sitemap.xml/route.ts).
+    ...GUIDES.filter((g) => g.section !== "frenz-ai").map((g) => ({
       url: `${siteUrl}${g.path}`,
       lastModified: g.updated,
       changeFrequency: "monthly" as const,
-      priority: g.path === "/frenz-ai" ? 0.8 : 0.7,
+      priority: 0.7,
     })),
     { url: `${siteUrl}/earn`, changeFrequency: "monthly", priority: 0.8 },
     // the advertising pages moved to ad.frenzsave.com (2026-12-04): its own sitemap, app/ads-site/sitemap.xml/route.ts

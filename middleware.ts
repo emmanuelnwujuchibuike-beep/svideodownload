@@ -7,7 +7,8 @@ import { isAppOnlyPath } from "@/lib/auth/app-only-paths";
 import { guestMustLogin } from "@/lib/auth/guest-login-paths";
 import { CORS_HEADERS } from "@/lib/api/cors";
 import { SUPABASE_COOKIE_OPTIONS } from "@/lib/supabase/cookie-options";
-import { isAdsSiteHost, routeAdsSite } from "@/lib/ads-site/site";
+import { SUBSITES } from "@/lib/subsites/registry";
+import { routeSubsites, subsiteOf } from "@/lib/subsites/route";
 import { isLinkPreviewBot } from "@/lib/seo/link-preview-bots";
 import { profileRoute } from "@/lib/social/profile-url";
 import { KEEP_MARKER, sessionCookiesToKeep, sessionIsComfortablyFresh } from "@/lib/supabase/session-cookie";
@@ -33,12 +34,12 @@ export async function middleware(request: NextRequest) {
   if (request.nextUrl.pathname === "/api/health") return NextResponse.next();
 
   /*
-    ── ad.frenzsave.com (owner, 2026-12-04) ──────────────────────────────────
-    The advertising site is this same app: its host is rewritten to the internal /ads-site pages, every other path on it
-    goes to the main site, and the old frenzsave.com/advertise information pages move there permanently. Public pages
-    with no session — so no Supabase round trip, and nothing below runs for them. lib/ads-site/site.ts routeAdsSite.
+    ── THE PRODUCT SUBDOMAINS (ad.frenzsave.com 2026-12-04, ai.frenzsave.com 2026-12-05) ─────────
+    Each is this same app: its host is rewritten to its internal folder (/ads-site, /ai-site), every other path on it
+    goes to the main site, and its old frenzsave.com pages move there permanently. Public pages with no session — so no
+    Supabase round trip, and nothing below runs for them. lib/subsites/route.ts, the sites in lib/subsites/registry.ts.
   */
-  const adsRoute = routeAdsSite({
+  const adsRoute = routeSubsites(SUBSITES, {
     host: request.headers.get("host") ?? "",
     path: request.nextUrl.pathname,
     search: request.nextUrl.search,
@@ -46,7 +47,7 @@ export async function middleware(request: NextRequest) {
   });
   if (adsRoute.kind === "rewrite") return NextResponse.rewrite(new URL(adsRoute.to, request.url));
   if (adsRoute.kind === "redirect") return NextResponse.redirect(adsRoute.to, 308);
-  if (isAdsSiteHost(request.headers.get("host"))) return NextResponse.next();
+  if (subsiteOf(SUBSITES, request.headers.get("host"))) return NextResponse.next();
 
   /*
     ── PROFILES AT /:handle (owner, 2026-10-17) ─────────────────────────────
@@ -461,16 +462,15 @@ export const config = {
       without this middleware.
     */
     /*
-      SEO (2026-10-09): `/frenz-ai` and its guides are static explainers that read
-      no session and render nothing per member — every crawler and reader visit
-      was an Edge invocation for nothing. Exact segment only: `/ai/**` (the tools)
-      and everything private still run through the guard (lib/perf/middleware-matcher.test.ts).
+      `/frenz-ai` WAS excluded here (2026-10-09: static explainers, an Edge invocation for nothing). It is matched
+      again since 2026-12-05: those pages moved to ai.frenzsave.com and the middleware is what redirects the old
+      addresses there (lib/subsites/route.ts). Only old links reach it now.
     */
     /*
       `/landing-sections` (2026-10-19): the landing's lower sections as static JSON, built once and
       served from the CDN (app/landing-sections/route.ts). It reads no session; a middleware run would
       only make it uncacheable at the edge and bill an invocation per scrolling visitor. Exact path only.
     */
-    "/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|opengraph-image|twitter-image|launch.html|sw\\.js|sw/|manifest\\.webmanifest|frenz-ai(?:/|$)|landing-sections$|\\.well-known|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|apk|js|css|woff|woff2|mp4|webm|mp3)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|opengraph-image|twitter-image|launch.html|sw\\.js|sw/|manifest\\.webmanifest|landing-sections$|\\.well-known|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|apk|js|css|woff|woff2|mp4|webm|mp3)$).*)",
   ],
 };

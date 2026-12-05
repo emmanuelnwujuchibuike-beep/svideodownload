@@ -9,7 +9,8 @@
  * follows them. The signed-in steps (create, payment, my campaigns) stay on frenzsave.com, where the session cookie is.
  */
 
-import { isAdsSiteHost } from "./host";
+import { routeSubsites, SUBSITE_ROOT_FILES, type SubsiteRoute, type SubsiteRouting } from "@/lib/subsites/route";
+
 import { ADS_SITE_URL } from "./links";
 
 /** The public address (./links.ts) and the host check (./host.ts) — kept in tiny modules for the every-page importers. */
@@ -42,9 +43,6 @@ export const ADS_SITE_PAGES: readonly AdsSitePage[] = [
   { path: "/contact", label: "Contact", priority: 0.5 },
 ];
 
-/** Files the ad site serves at its root, besides its pages. */
-const ADS_SITE_FILES = ["/robots.txt", "/sitemap.xml"];
-
 /** The signed-in steps that stay on frenzsave.com (the session cookie is host-only). */
 export const SELF_SERVE = {
   create: `${MAIN_SITE_URL}/advertise/create`,
@@ -61,53 +59,19 @@ export const LEGACY_ADVERTISE_REDIRECTS: Readonly<Record<string, string>> = {
   "/advertise/rules": "/advertising-guide",
 };
 
-/** The main site's host for an ad-site host (`ad.frenzsave.com` → `frenzsave.com`, `ad.localhost:3000` → `localhost:3000`). */
-export function mainHostOf(adsHost: string): string {
-  return adsHost.replace(/^ad\./i, "");
-}
+/** The ad site's routing table — lib/subsites/route.ts serves every subdomain from one router. */
+export const ADS_ROUTING: SubsiteRouting = {
+  sub: "ad",
+  folder: ADS_SITE_PREFIX,
+  pages: ADS_SITE_PAGES.map((p) => p.path),
+  files: SUBSITE_ROOT_FILES,
+  apiPrefix: "/api/ads-site/",
+  legacy: LEGACY_ADVERTISE_REDIRECTS,
+};
 
-/**
- * The hosts that redirect their old /advertise pages to the ad site: production and local only. A Vercel preview
- * (`*.vercel.app`) has no `ad.` twin, so it keeps serving the old pages.
- */
-export function redirectsToAdsSite(host: string | null | undefined): boolean {
-  const h = (host ?? "").trim().toLowerCase().replace(/:\d+$/, "");
-  return h === "frenzsave.com" || h === "www.frenzsave.com" || h === "localhost";
-}
-
-/**
- * What the middleware does with one request. Pure, so a test holds every branch.
- *   rewrite  → serve the internal /ads-site page (the address bar keeps `path`)
- *   redirect → a permanent move to `to` (an absolute URL)
- *   pass     → nothing to do here; the normal middleware continues
- */
-export type AdsSiteRoute = { kind: "rewrite"; to: string } | { kind: "redirect"; to: string } | { kind: "pass" };
-
-export function routeAdsSite(input: { host: string; path: string; search: string; proto: string }): AdsSiteRoute {
-  const { host, search, proto } = input;
-  const path = input.path.length > 1 ? input.path.replace(/\/+$/, "") : input.path;
-  if (isAdsSiteHost(host)) {
-    // Next's own files and the ad site's API answer as they are
-    if (path.startsWith("/_next/") || path.startsWith("/api/ads-site/")) return { kind: "pass" };
-    if (ADS_SITE_PAGES.some((p) => p.path === path) || ADS_SITE_FILES.includes(path)) {
-      return { kind: "rewrite", to: `${ADS_SITE_PREFIX}${path === "/" ? "" : path}${search}` };
-    }
-    // an old /advertise address typed on the ad host lands on its new page
-    const legacy = LEGACY_ADVERTISE_REDIRECTS[path];
-    if (legacy) return { kind: "redirect", to: `${proto}//${host}${legacy}${search}` };
-    // everything else belongs to the main site: one copy of each page, never two
-    return { kind: "redirect", to: `${proto}//${mainHostOf(host)}${input.path}${search}` };
-  }
-  if (!redirectsToAdsSite(host)) return { kind: "pass" };
-  const bare = host.replace(/^www\./i, "");
-  const legacy = LEGACY_ADVERTISE_REDIRECTS[path];
-  if (legacy) return { kind: "redirect", to: `${proto}//ad.${bare}${legacy}${search}` };
-  // the internal folder is never a public address on the main host
-  if (path === ADS_SITE_PREFIX || path.startsWith(`${ADS_SITE_PREFIX}/`)) {
-    const rest = path.slice(ADS_SITE_PREFIX.length) || "/";
-    return { kind: "redirect", to: `${proto}//ad.${bare}${rest}${search}` };
-  }
-  return { kind: "pass" };
+/** The ad site alone through the shared router (its tests read this). */
+export function routeAdsSite(input: { host: string; path: string; search: string; proto: string }): SubsiteRoute {
+  return routeSubsites([ADS_ROUTING], input);
 }
 
 /** The ad site's absolute URL for a page path. */

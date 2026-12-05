@@ -131,14 +131,15 @@ describe("SEO guides: only what Frenz AI really does", () => {
 
 describe("SEO guides: static, light and private", () => {
   it("the template and routes load no generation code and read no session", () => {
-    const files = ["features/seo/guide-page.tsx", "app/(marketing)/frenz-ai/page.tsx", "app/(marketing)/frenz-ai/[slug]/page.tsx", "app/(marketing)/earn/[slug]/page.tsx"];
+    // the Frenz AI explainers render on ai.frenzsave.com since 2026-12-05 (app/ai-site) — held to the same rules
+    const files = ["features/seo/guide-page.tsx", "features/ai-site/guide.tsx", "app/ai-site/[slug]/page.tsx", "app/(marketing)/earn/[slug]/page.tsx"];
     for (const f of files) {
       const s = src(f);
       expect(s, f).not.toMatch(/from "@\/(lib|features)\/ai\//);
       expect(s, f).not.toMatch(/cookies\(\)|headers\(\)|createClient|getUser/);
       if (f.includes("app/")) expect(s, f).toContain(`export const dynamic = "force-static"`);
     }
-    expect(src("app/(marketing)/frenz-ai/[slug]/page.tsx")).toContain("export const dynamicParams = false");
+    expect(src("app/ai-site/[slug]/page.tsx")).toContain("export const dynamicParams = false");
   });
 
   it("links into a tool never prefetch its bundle", () => {
@@ -149,7 +150,9 @@ describe("SEO guides: static, light and private", () => {
 
   it("the sitemap lists every guide with its real date; robots keeps the tools out and lets the guides in", () => {
     const sm = src("app/sitemap.ts");
-    expect(sm).toContain("...GUIDES.map((g) => ({");
+    // the earning guides here; the Frenz AI explainers in ai.frenzsave.com's own sitemap (2026-12-05)
+    expect(sm).toContain('...GUIDES.filter((g) => g.section !== "frenz-ai").map((g) => ({');
+    expect(src("app/ai-site/sitemap.xml/route.ts")).toContain("AI_SITE_PAGES.map(");
     expect(sm).toContain("lastModified: g.updated");
     // the advertising pages live on ad.frenzsave.com since 2026-12-04, in that site's own sitemap
     expect(sm).not.toContain("`${siteUrl}/advertise");

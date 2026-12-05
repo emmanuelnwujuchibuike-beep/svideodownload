@@ -16,12 +16,12 @@ import { isProfilePath } from "@/lib/social/profile-url";
 // signing in and up (/login, /signup, /register, /auth, /welcome, /logout) and profiles — anyone's,
 // your own included (/u/…, /profile). One pattern rather than a list + loop: this ships with every
 // page that can show an ad, /home among them, which sits at its route-weight ceiling.
-// ads-site: the advertising site's internal pages (ad.frenzsave.com, owner 2026-12-04) sell ads and never show any.
-const AD_FREE = /^\/(?:(?:login|signup|register|auth|welcome|logout|profile|ads-site)(?:[/?#]|$)|u\/)/i;
+// ads-site, ai-site: the product subdomains' internal pages (ad. and ai.frenzsave.com) never show ads.
+const AD_FREE = /^\/(?:(?:login|signup|register|auth|welcome|logout|profile|ads-site|ai-site)(?:[/?#]|$)|u\/)/i;
 
 export function isAdFreeRoute(pathname: string | null | undefined): boolean {
-  // on ad.frenzsave.com the browser's address is the bare path, so the host decides there
-  if (typeof location !== "undefined" && /^ad\./i.test(location.hostname)) return true;
+  // on a product subdomain the browser's address is the bare path, so the host decides there
+  if (typeof location !== "undefined" && /^(ad|ai)\./i.test(location.hostname)) return true;
   // profiles moved to /:handle on 2026-10-17 (lib/social/profile-url.ts); /u/… above still matches old links
   return AD_FREE.test(pathname || "/") || isProfilePath(pathname);
 }

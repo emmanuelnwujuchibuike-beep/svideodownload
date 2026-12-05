@@ -9,11 +9,12 @@ import { SUB_DEFAULTS } from "@/lib/rewards/config";
 import sitemap from "./sitemap";
 
 /*
-  /earn — the public creator-monetization page (owner SEO brief 2026-10-11).
-  It states money, so its arithmetic and its doors are pinned here.
+  /earn — the public creator-monetization page (owner SEO brief 2026-10-11), on exclusive.frenzsave.com since 2026-12-05
+  (app/exclusive-site/view.tsx). It states money, so its arithmetic and its doors are pinned here.
 */
 
-const PAGE = readFileSync("app/(marketing)/earn/page.tsx", "utf8");
+const PAGE = readFileSync("app/exclusive-site/view.tsx", "utf8");
+const ROUTE = readFileSync("app/exclusive-site/route.ts", "utf8");
 const START = readFileSync("app/(marketing)/earn/start/route.ts", "utf8");
 
 /** What the creator ends up with from one payment at a given price: the price, less the withdrawal fee. */
@@ -38,27 +39,27 @@ describe("/earn fee examples", () => {
   });
 });
 
-describe("/earn is indexable and static; /earn/start is neither", () => {
-  it("the sitemap lists /earn and its guides (owner, 2026-11-06) and never /earn/start", () => {
+describe("the earning page is public and cookie-free; /earn/start is never listed", () => {
+  it("the main sitemap lists neither /earn nor its guides (they are on exclusive.frenzsave.com) and never /earn/start", () => {
     const urls = sitemap().map((e) => e.url);
-    expect(urls.some((u) => u.endsWith("/earn"))).toBe(true);
-    expect(urls.filter((u) => u.includes("/earn/")).length).toBeGreaterThanOrEqual(9);
-    // the exact path: the guide /earn/start-earning-for-free is a real page and is listed
-    expect(urls.some((u) => /\/earn\/start($|\?)/.test(u))).toBe(false);
-    expect(urls.some((u) => u.endsWith("/earn/start-earning-for-free"))).toBe(true);
+    const onMain = (u: string) => /\/earn(\/|$|\?)/.test(u);
+    expect(urls.some(onMain)).toBe(false);
+    // teeth: the pattern does see an /earn address
+    expect(onMain("https://frenzsave.com/earn/ways-to-earn")).toBe(true);
   });
 
-  it("the page is force-static with its own canonical, and reads no cookie", () => {
-    expect(PAGE).toMatch(/export const dynamic = "force-static"/);
-    expect(PAGE).toMatch(/canonical: "\/earn"/);
+  it("the page is rebuilt from the live settings, at most hourly, and reads no cookie", () => {
+    expect(ROUTE).toMatch(/export const revalidate = 3600/);
     // the title and description state the share, so they come from the live fee too
-    expect(PAGE).toMatch(/export async function generateMetadata/);
+    expect(PAGE).toMatch(/export async function metadata/);
     expect(PAGE).not.toMatch(/cookies\(|headers\(|createClient\(/);
   });
 
-  it("the CTAs are plain links to /earn/start (a handler redirect cannot be followed by a client navigation)", () => {
-    expect(PAGE.match(/<a href=\{START\}/g)?.length).toBe(2);
-    expect(PAGE).toMatch(/const START = "\/earn\/start"/);
+  it("every Start earning is a plain link to frenzsave.com/earn/start (a handler redirect, where the session is)", () => {
+    expect(PAGE.match(/<a href=\{START\.href\}/g)?.length).toBe(1);
+    expect(PAGE).toMatch(/primary=\{START\}/);
+    expect(readFileSync("features/exclusive-site/chrome.tsx", "utf8")).toMatch(/START = \{ href: EARN_START/);
+    expect(readFileSync("lib/exclusive-site/site.ts", "utf8")).toContain("EARN_START = `${MAIN_SITE_URL}/earn/start`");
   });
 });
 

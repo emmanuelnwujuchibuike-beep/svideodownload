@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { KLING_MODELS } from "@/lib/ai/kling/config";
 import { KLING_SILENT_VIDEO_MODEL, KLING_VIDEO_MODELS } from "@/lib/ai/kling/features/capabilities";
 import { GENOMES } from "@/lib/content/genome/registry";
+import { LEGACY_EARN_REDIRECTS } from "@/lib/exclusive-site/site";
 
 import { GUIDES, guideSlug, type Guide } from "./guides";
 
@@ -26,6 +27,8 @@ function routeExists(href: string): boolean {
   const path = href.split("#")[0]!;
   if (GUIDES.some((g) => g.path === path)) return true;
   if (path === "/") return true;
+  // the /earn hub moved to exclusive.frenzsave.com (2026-12-05): it lands on that site's home, a real route there
+  if (path === "/earn") return LEGACY_EARN_REDIRECTS[path] === "/" && existsSync(join(ROOT, "app/exclusive-site/route.ts"));
   const candidates = [`app/(marketing)${path}/page.tsx`, `app/(marketing)${path}/route.ts`, `app/(app)${path}/page.tsx`, `app${path}/page.tsx`];
   return candidates.some((c) => existsSync(join(ROOT, c)));
 }
@@ -140,30 +143,30 @@ describe("SEO guides: only what Frenz AI really does", () => {
 
 describe("SEO guides: static, light and private", () => {
   it("the template and routes load no generation code and read no session", () => {
-    // the Frenz AI explainers render on ai.frenzsave.com since 2026-12-05 (app/ai-site) — held to the same rules
-    const files = ["features/seo/guide-page.tsx", "features/ai-site/guide.tsx", "app/ai-site/[slug]/route.ts", "app/ai-site/[slug]/view.tsx", "app/(marketing)/earn/[slug]/page.tsx"];
+    // the Frenz AI explainers render on ai.frenzsave.com and the earning guides on exclusive.frenzsave.com since 2026-12-05
+    const files = ["features/ai-site/guide.tsx", "app/ai-site/[slug]/route.ts", "app/ai-site/[slug]/view.tsx", "features/exclusive-site/guide.tsx", "app/exclusive-site/[slug]/route.ts", "app/exclusive-site/[slug]/view.tsx"];
     for (const f of files) {
       const s = src(f);
       expect(s, f).not.toMatch(/from "@\/(lib|features)\/ai\//);
       expect(s, f).not.toMatch(/cookies\(\)|headers\(\)|createClient|getUser/);
       // the AI explainers are plain-HTML routes (lib/subsites/document.ts): the route carries the static config, the view the page
-      if (f.includes("app/") && !f.endsWith("view.tsx")) expect(s, f).toContain(`export const dynamic = "force-static"`);
+      if (f.includes("app/ai-site") && !f.endsWith("view.tsx")) expect(s, f).toContain(`export const dynamic = "force-static"`);
+      // the earning guides follow the live fee settings: rebuilt at most hourly, only when visited
+      if (f.includes("app/exclusive-site") && !f.endsWith("view.tsx")) expect(s, f).toContain("export const revalidate = 3600");
     }
     expect(src("app/ai-site/[slug]/route.ts")).toContain("export const dynamicParams = false");
   });
 
-  it("links into a tool never prefetch its bundle", () => {
-    const t = src("features/seo/guide-page.tsx");
-    expect(t).toContain(`prefetch={isTool(href) ? false : undefined}`);
-    expect(t).toMatch(/const isTool = \(href: string\) => href\.startsWith\("\/ai"\)/);
-  });
-
   it("the sitemap lists every guide with its real date; robots keeps the tools out and lets the guides in", () => {
     const sm = src("app/sitemap.ts");
-    // the earning guides here; the Frenz AI explainers in ai.frenzsave.com's own sitemap (2026-12-05)
-    expect(sm).toContain('...GUIDES.filter((g) => g.section !== "frenz-ai").map((g) => ({');
+    // the Frenz AI explainers and the earning guides are in ai. and exclusive.frenzsave.com's own sitemaps (2026-12-05)
+    expect(sm).not.toMatch(/(^|[^_A-Z])GUIDES/m);
+    // teeth: the old spread would be caught, the download guides are not
+    expect("...GUIDES.filter(").toMatch(/(^|[^_A-Z])GUIDES/m);
+    expect("DOWNLOAD_GUIDES.map(").not.toMatch(/(^|[^_A-Z])GUIDES/m);
+    expect(src("app/exclusive-site/sitemap.xml/route.ts")).toContain("liveEarnGuides()");
     expect(src("app/ai-site/sitemap.xml/route.ts")).toContain("AI_SITE_PAGES.map(");
-    expect(sm).toContain("lastModified: g.updated");
+    expect(src("app/exclusive-site/sitemap.xml/route.ts")).toContain("g.updated");
     // the advertising pages live on ad.frenzsave.com since 2026-12-04, in that site's own sitemap
     expect(sm).not.toContain("`${siteUrl}/advertise");
     const robots = src("app/robots.ts");

@@ -4,7 +4,6 @@ import { LESSON_SLUGS } from "@/lib/learning/catalog";
 import { lessonDates } from "@/lib/learning/dates";
 import { BLOG_POSTS } from "@/lib/seo/blog";
 import { DOWNLOAD_GUIDES } from "@/lib/seo/download-guides";
-import { GUIDES } from "@/lib/seo/guides";
 import { getPrimaryPages } from "@/lib/seo/seo-pages";
 import { publishableClusters, topicHref } from "@/lib/seo/topics";
 import { SITE_URL as siteUrl } from "@/lib/site";
@@ -69,8 +68,9 @@ import { SUPPORT_ARTICLES, articleHref } from "@/lib/support/articles";
     · /academy, /features and /support — not on the owner's list.
   app/sitemap.test.ts enforces the exclusions against the real output.
 
-  /earn and its guides came back on 2026-11-06 (owner: "the exclusive features are not indexed"). They are public, static
-  explainers. /exclusive itself and every member's posts stay gated and unlisted, and /earn/start is never listed.
+  /earn and its guides came back on 2026-11-06 (owner: "the exclusive features are not indexed"). They moved to
+  exclusive.frenzsave.com on 2026-12-05, with its own sitemap. /exclusive itself and every member's posts stay gated and
+  unlisted, and /earn/start is never listed anywhere.
 */
 export default function sitemap(): MetadataRoute.Sitemap {
   // the 11 platform pages — primaries only, so a variant added back to the config can never be listed by accident
@@ -130,15 +130,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${siteUrl}/guides`, changeFrequency: "weekly", priority: 0.8 },
     ...downloadGuides,
     { url: `${siteUrl}/wallpapers`, changeFrequency: "daily", priority: 0.8 },
-    // the earning guides, each with its content's real last-change date. The Frenz AI explainers moved to
-    // ai.frenzsave.com (2026-12-05) and are in that site's own sitemap (app/ai-site/sitemap.xml/route.ts).
-    ...GUIDES.filter((g) => g.section !== "frenz-ai").map((g) => ({
-      url: `${siteUrl}${g.path}`,
-      lastModified: g.updated,
-      changeFrequency: "monthly" as const,
-      priority: 0.7,
-    })),
-    { url: `${siteUrl}/earn`, changeFrequency: "monthly", priority: 0.8 },
+    // The Frenz AI explainers moved to ai.frenzsave.com and /earn with its guides to exclusive.frenzsave.com (2026-12-05):
+    // each is in that site's own sitemap (app/ai-site/sitemap.xml, app/exclusive-site/sitemap.xml).
     // the advertising pages moved to ad.frenzsave.com (2026-12-04): its own sitemap, app/ads-site/sitemap.xml/route.ts
     { url: `${siteUrl}/pricing`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${siteUrl}/developers`, changeFrequency: "monthly", priority: 0.4 },

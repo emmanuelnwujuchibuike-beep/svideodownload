@@ -45,8 +45,8 @@ describe("sitemap lastmod", () => {
   it("real dates survive: blog posts and guides keep theirs", () => {
     const dated = sitemap().filter((e) => e.lastModified !== undefined).map((e) => e.url);
     expect(dated.some((u) => u.includes("/blog/"))).toBe(true);
-    // the earning guides keep theirs here; the Frenz AI explainers keep theirs in ai.frenzsave.com's sitemap (2026-12-05)
-    expect(dated.some((u) => u.includes("/earn/"))).toBe(true);
+    // the earning guides and the Frenz AI explainers keep theirs in exclusive. and ai.frenzsave.com's sitemaps (2026-12-05)
+    expect(dated.some((u) => u.includes("/earn"))).toBe(false);
     expect(dated.some((u) => u.includes("/frenz-ai"))).toBe(false);
   });
 

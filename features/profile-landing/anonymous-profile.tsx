@@ -188,9 +188,10 @@ export function AnonymousProfile({ earn, cashOut, sub, wallpapers }: AnonymousPr
             <a href="/earn/start" className={PRIMARY_ACTION}>
               Become a creator <ArrowRight className="h-4 w-4" aria-hidden />
             </a>
-            <Link prefetch={false} href="/earn" className={SECONDARY_ACTION}>
+            {/* the fees and FAQ live on exclusive.frenzsave.com since 2026-12-05 */}
+            <a href="https://exclusive.frenzsave.com/#fees" className={SECONDARY_ACTION}>
               Fees and FAQ
-            </Link>
+            </a>
           </div>
         </div>
       </section>

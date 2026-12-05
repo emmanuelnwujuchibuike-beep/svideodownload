@@ -19,6 +19,8 @@ const config: Config = {
     "!./features/wallpapers-site/**",
     "!./app/social-site/**",
     "!./features/social-site/**",
+    "!./app/exclusive-site/**",
+    "!./features/exclusive-site/**",
     "!./features/subsite/**",
   ],
   theme: {

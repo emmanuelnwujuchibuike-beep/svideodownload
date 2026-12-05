@@ -43,6 +43,83 @@
 /** The Omni model. ✅ Accepted; `kling-v3-1-omni` answers "model is not supported". */
 export const KLING_OMNI_MODEL_NAME = "kling-v3-omni";
 
+/**
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  THE VIDEO MODELS A MEMBER CAN CHOOSE (owner, 2026-12-05)
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * Owner: "the kling model will always be updating so model should not be listed
+ * as one, kling 4.0 should include" — and, on 4.0's sound: "the sound off switch
+ * should be hidden for 4.0 and user should be directed to use 3.0 omni to
+ * generate without sound".
+ *
+ * So the model is a LIST, newest first, and the next Kling version is one entry
+ * here (its id goes in the path: `POST /omni-video/<id>`). Every rule that
+ * differs per model is a field, never an `if (model === …)` elsewhere.
+ *
+ * Kling 4.0 — probed 2026-12-05 on the owner's key. A request with one invalid
+ * field is refused before a task exists (no charge), and with the account at
+ * zero units a fully VALID request stops at `1102 Account balance not enough`,
+ * also before a task — so every row below is the live API's own answer:
+ *
+ *   accepted ids         `kling-4.0`, `kling-4.0-flash` (`kling-v4`, `kling-v4-omni` → "model is not supported")
+ *   body                 the same `contents[]` + `settings{}` as 3.0 Omni
+ *   settings.audio       ONLY `native` — `off` and `original` → "audio mode '…' is not supported by the current model"
+ *   settings.multi_shot  `false` → "multi_shot cannot be disabled for the current model"
+ *   duration             3–30 accepted, 2 and 31 refused (our window stays 3–15, as for 3.0)
+ *   resolution           720p, 1080p, 4k accepted (480p refused at generation, as for 3.0)
+ *   first_frame, refer_image, base_video, feature_video   accepted (with native sound)
+ *
+ * ⚠️ Not yet measured: what 4.0 costs per second. Its quote therefore carries no
+ * provider-cost estimate (`costMeasured: false`) rather than 3.0's rate — the
+ * real units are read back from every finished task.
+ */
+export interface KlingVideoModel {
+  readonly id: string;
+  readonly label: string;
+  /** One line under the model's name in the picker. */
+  readonly blurb: string;
+  /** Kling refuses `audio: off` and `original`: every video comes with generated sound. */
+  readonly alwaysSound: boolean;
+  /** Kling refuses `multi_shot: false`, so the field is never sent as false. */
+  readonly multiShotAlwaysOn: boolean;
+  /** Our provider-unit rates (lib/ai/kling/pricing.ts) were measured on this model. */
+  readonly costMeasured: boolean;
+}
+
+export const KLING_VIDEO_MODELS = [
+  { id: "kling-4.0", label: "Kling 4.0", blurb: "Newest. Always with sound.", alwaysSound: true, multiShotAlwaysOn: true, costMeasured: false },
+  { id: KLING_OMNI_MODEL_NAME, label: "Kling 3.0 Omni", blurb: "With or without sound.", alwaysSound: false, multiShotAlwaysOn: false, costMeasured: true },
+] as const satisfies readonly KlingVideoModel[];
+
+export type KlingVideoModelId = (typeof KLING_VIDEO_MODELS)[number]["id"];
+export const KLING_VIDEO_MODEL_IDS = KLING_VIDEO_MODELS.map((m) => m.id) as [KlingVideoModelId, ...KlingVideoModelId[]];
+
+/** What the screens select first: the newest. */
+export const KLING_DEFAULT_VIDEO_MODEL: KlingVideoModelId = KLING_VIDEO_MODELS[0].id;
+
+/**
+ * 🔴 A request that names NO model runs 3.0 Omni — not the newest. A page cached
+ * before 2026-12-05 sends no model and may send `audio: "off"`, which 4.0 refuses;
+ * it was showing "Kling 3.0 Omni", so that is what it gets.
+ */
+export const KLING_UNNAMED_REQUEST_MODEL: KlingVideoModelId = KLING_OMNI_MODEL_NAME;
+
+/** The model a request runs on. An unknown id is never interpolated into a path: it falls back. */
+export function klingVideoModel(id: unknown): KlingVideoModel {
+  return KLING_VIDEO_MODELS.find((m) => m.id === id) ?? KLING_VIDEO_MODELS.find((m) => m.id === KLING_UNNAMED_REQUEST_MODEL)!;
+}
+
+/** The choice in words, for pages: "Kling 4.0 or Kling 3.0 Omni" — from the list, so copy follows Kling's updates. */
+function wordList(words: readonly string[], last: string): string {
+  return words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} ${last} ${words[words.length - 1]}`;
+}
+export const KLING_MODEL_CHOICE = wordList(KLING_VIDEO_MODELS.map((m) => m.label), "or");
+export const KLING_MODEL_NAMES = wordList(KLING_VIDEO_MODELS.map((m) => m.label), "and");
+
+/** The model to choose for a video WITHOUT sound — the first one that can make one. */
+export const KLING_SILENT_VIDEO_MODEL: KlingVideoModel = KLING_VIDEO_MODELS.find((m) => !m.alwaysSound)!;
+
 /* ───────────────────────────── settings{} ────────────────────────────────── */
 
 /**

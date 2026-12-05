@@ -19,6 +19,9 @@
  * lib/ai/video/create.ts; the page only displays it.
  */
 
+import { KLING_SILENT_VIDEO_MODEL } from "@/lib/ai/kling/features/capabilities";
+import { modelOf } from "@/lib/ai/kling/features/shared";
+
 export const FREE_VIDEO = {
   /** Exactly the shortest length Kling makes. */
   seconds: 3,
@@ -30,6 +33,8 @@ export const FREE_VIDEO = {
 } as const;
 
 export interface FreeVideoRequest {
+  /** The Kling model chosen (2026-12-05). One that always makes sound can never be the soundless complimentary video. */
+  model?: unknown;
   options?: { durationSeconds?: unknown; resolution?: unknown; audio?: unknown } | null;
   referenceVideoUrl?: unknown;
 }
@@ -45,6 +50,10 @@ export function freeVideoQualifies(input: FreeVideoRequest | null | undefined): 
   if (!FREE_VIDEO.allowReferenceVideo && typeof input?.referenceVideoUrl === "string" && input.referenceVideoUrl) {
     return { ok: false, reason: "reference_video", message: "A reference video isn't included in the complimentary video." };
   }
+  // Kling 4.0 always makes sound (owner, 2026-12-05: silence is 3.0 Omni's), so it never fits "no native audio"
+  if (!FREE_VIDEO.allowNativeAudio && input && modelOf(input).alwaysSound) {
+    return { ok: false, reason: "native_audio", message: `The complimentary video is made with ${KLING_SILENT_VIDEO_MODEL.label}, without sound.` };
+  }
   if (!FREE_VIDEO.allowNativeAudio && input?.options?.audio === "native") {
     return { ok: false, reason: "native_audio", message: "Generated sound isn't included in the complimentary video." };
   }
@@ -52,4 +61,4 @@ export function freeVideoQualifies(input: FreeVideoRequest | null | undefined): 
 }
 
 /** One line for the page, so the member can pick a request that qualifies. */
-export const FREE_VIDEO_SUMMARY = `${FREE_VIDEO.resolution} · ${FREE_VIDEO.seconds} seconds · no reference video · no native audio`;
+export const FREE_VIDEO_SUMMARY = `${KLING_SILENT_VIDEO_MODEL.label} · ${FREE_VIDEO.resolution} · ${FREE_VIDEO.seconds} seconds · no reference video · no native audio`;

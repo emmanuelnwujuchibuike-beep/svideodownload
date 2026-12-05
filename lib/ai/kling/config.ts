@@ -1,3 +1,5 @@
+import { KLING_VIDEO_MODEL_IDS } from "@/lib/ai/kling/features/capabilities";
+
 /**
  * ═══════════════════════════════════════════════════════════════════════════
  *  KLING — the endpoints, the vocabulary, the limits (PURE, VERIFIED)
@@ -136,8 +138,11 @@ export const KLING_LEGACY_TASK_PATH = "/v1/videos";
 /** Kling 3.0 Omni. ✅ VERIFIED accepted; `kling-v3-1-omni` answers "model is not supported". */
 export const KLING_OMNI_MODEL = "kling-v3-omni";
 
-/** The models this seam will address. A model not listed here cannot be interpolated into a path. */
-export const KLING_MODELS: readonly string[] = [KLING_OMNI_MODEL];
+/**
+ * The models this seam will address: 3.0 Omni plus every video model a member can choose
+ * (KLING_VIDEO_MODELS — Kling 4.0 since 2026-12-05). A model not listed here cannot be interpolated into a path.
+ */
+export const KLING_MODELS: readonly string[] = [...new Set<string>([KLING_OMNI_MODEL, ...KLING_VIDEO_MODEL_IDS])];
 
 /** A model id safe to place in a URL path: the vendor's own charset, nothing that could traverse or carry a query. */
 export function isValidKlingModelId(model: string): boolean {

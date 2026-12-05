@@ -1,3 +1,4 @@
+import { klingOmniVideoPath } from "@/lib/ai/kling/config";
 import type { KlingPricedFeature, KlingPricedResolution, KlingPricingConfig, KlingQuote } from "@/lib/ai/kling/pricing";
 import type { KlingValidation } from "@/lib/ai/kling/features/types";
 import type { AiFeature } from "@/lib/ai/jobs";
@@ -122,7 +123,13 @@ export interface KlingSupportedPipeline<TInput> {
    * readable in one place and testable.
    */
   readonly endpoint: string;
+  /** The model when the request names none — and the only one for a pipeline without `modelFor`. */
   readonly model: string;
+  /**
+   * The model THIS request runs on, for a pipeline whose member chooses one (KLING_VIDEO_MODELS,
+   * 2026-12-05). Read through `pipelineTarget`, never directly, so the path and the recorded model agree.
+   */
+  modelFor?(input: TInput): string;
   /** Which row of the pricing matrix this feature bills against. */
   readonly pricedAs: KlingPricedFeature;
   /**
@@ -167,6 +174,16 @@ export interface KlingUnsupportedPipeline {
 }
 
 export type KlingAnyPipeline = KlingSupportedPipeline<never> | KlingUnsupportedPipeline;
+
+/**
+ * The model and endpoint one request goes to. A pipeline that lets the member choose a model sends
+ * it to `/omni-video/<that model>` (an id from KLING_MODELS — `klingOmniVideoPath` refuses anything
+ * that is not a plain id); every other pipeline keeps its own fixed endpoint (Lip Sync's is not Omni's).
+ */
+export function pipelineTarget<T>(p: KlingSupportedPipeline<T>, input: T): { model: string; endpoint: string } {
+  const model = p.modelFor?.(input) ?? p.model;
+  return model === p.model ? { model, endpoint: p.endpoint } : { model, endpoint: klingOmniVideoPath(model) };
+}
 
 /** Narrowing helper, so a call site cannot read `endpoint` off an unsupported entry. */
 export function isSupportedPipeline(p: { supported: boolean }): p is KlingSupportedPipeline<never> {

@@ -3,7 +3,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { KLING_OMNI_MODEL } from "@/lib/ai/kling/config";
+import { KLING_MODELS } from "@/lib/ai/kling/config";
+import { KLING_SILENT_VIDEO_MODEL, KLING_VIDEO_MODELS } from "@/lib/ai/kling/features/capabilities";
 import { GENOMES } from "@/lib/content/genome/registry";
 
 import { GUIDES, guideSlug, type Guide } from "./guides";
@@ -81,11 +82,21 @@ describe("SEO guides: only what Frenz AI really does", () => {
     }
   });
 
-  it("the Kling model named on the pages is the one the integration calls", () => {
-    // if the integration moves off Kling 3.0 Omni, the copy must move with it
-    expect(KLING_OMNI_MODEL).toBe("kling-v3-omni");
-    const named = GUIDES.filter((g) => /Kling 3\.0 Omni/.test(textOf(g)));
-    expect(named.length).toBeGreaterThan(2);
+  /*
+    Owner, 2026-12-05: "the kling model will always be updating so model should not be listed as one, kling 4.0
+    should include". The pages name the models the tools offer (KLING_VIDEO_MODELS) — every one of them, and no
+    Kling version the tools do not run.
+  */
+  const offered = new Set<string>(KLING_VIDEO_MODELS.map((m) => m.label));
+  const versionsIn = (text: string) => [...text.matchAll(/Kling \d+(?:\.\d+)?(?: Omni| Flash)?/g)].map((m) => m[0]);
+
+  it("every Kling model the tools offer is on the pages, and the pages name no other Kling version", () => {
+    expect(KLING_MODELS).toEqual(expect.arrayContaining(KLING_VIDEO_MODELS.map((m) => m.id)));
+    const kling = textOf(GUIDES.find((g) => g.capability.kind === "kling")!);
+    for (const label of offered) expect(kling, label).toContain(label);
+    for (const g of GUIDES) for (const s of claims(g)) for (const v of versionsIn(s)) expect(offered.has(v), `${g.path}: "${v}" in "${s}"`).toBe(true);
+    // teeth: a version the tools do not run is caught
+    expect(versionsIn("Create videos with Kling 5.0 in Frenz AI.").every((v) => offered.has(v))).toBe(false);
   });
 
   it("character replacement and face swap are never offered — the tool is retired", () => {
@@ -98,14 +109,12 @@ describe("SEO guides: only what Frenz AI really does", () => {
     }
   });
 
-  it("Kling 4.0 is only ever an announcement — never something Frenz AI runs", () => {
-    for (const g of GUIDES) {
-      for (const s of claims(g).filter((x) => /Kling 4/.test(x))) {
-        expect(s, `${g.path}: "${s}"`).toMatch(/\b(announced|not|No)\b/);
-      }
-    }
-    // teeth: the pattern does catch a claim
-    expect("Create videos with Kling 4.0 in Frenz AI.").not.toMatch(/\b(announced|not|No)\b/);
+  it("no page presents one Kling version as THE model — the tools' choice is named wherever a model is", () => {
+    const hub = GUIDES.find((g) => g.path === "/frenz-ai")!;
+    const faq = hub.faqs.find((q) => /Which AI model/.test(q.q))!.a;
+    for (const label of offered) expect(faq, label).toContain(label);
+    // the silent-video direction (owner: 4.0's sound-off switch is hidden; silence is 3.0 Omni's)
+    expect(textOf(GUIDES.find((g) => g.path === "/frenz-ai/text-to-video")!)).toContain(`choose ${KLING_SILENT_VIDEO_MODEL.label}`);
   });
 
   it("no affiliation is claimed with Kling", () => {

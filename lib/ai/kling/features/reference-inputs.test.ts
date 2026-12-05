@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { KLING_OMNI, klingMaxReferenceImages } from "./capabilities";
 import { klingImageToVideo } from "./image-to-video";
-import { bindReferencePrompt, referenceItems, validateReferenceInputs } from "./shared";
+import { bindReferencePrompt, referenceItems, soundBilled, validateReferenceInputs } from "./shared";
 import { klingTextToVideo } from "./text-to-video";
 import { KLING_PRICING_DEFAULTS, quoteKling, type KlingPricingConfig } from "../pricing";
 
@@ -250,6 +250,10 @@ describe("keep the reference video's own sound (owner 2026-10-07; proven by gene
 
   it("keeping the sound is not priced as generated sound (billed 2.7 units = plain 0.9/s)", () => {
     const src = readFileSync(join(process.cwd(), "lib/ai/kling/pipelines/text-to-video.ts"), "utf8");
-    expect(src).toContain('audio: input.options?.audio === "native"');
+    expect(src).toContain("audio: soundBilled(input)");
+    // on 3.0 Omni only generated sound is billed; a model that always makes sound (4.0) always bills it
+    expect(soundBilled({ options: { audio: "original" } })).toBe(false);
+    expect(soundBilled({ options: { audio: "native" } })).toBe(true);
+    expect(soundBilled({ model: "kling-4.0", options: {} })).toBe(true);
   });
 });

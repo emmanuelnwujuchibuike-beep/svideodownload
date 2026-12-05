@@ -1,5 +1,5 @@
 import { KLING_OMNI_MODEL_NAME } from "@/lib/ai/kling/features/capabilities";
-import { bindReferencePrompt, hasReferenceVideo, promptItem, referenceItems, settingsField, validateAspectRatioPresence, validateCommonOptions, validatePrompt, validateReferenceInputs, type KlingReferenceInputs } from "@/lib/ai/kling/features/shared";
+import { applyModelSettings, bindReferencePrompt, hasReferenceVideo, promptItem, referenceItems, settingsField, validateAspectRatioPresence, validateCommonOptions, validatePrompt, validateReferenceInputs, validateVideoModel, type KlingReferenceInputs } from "@/lib/ai/kling/features/shared";
 import { invalid, type KlingCommonOptions, type KlingFeatureHandler } from "@/lib/ai/kling/features/types";
 
 /**
@@ -61,6 +61,10 @@ export const klingTextToVideo: KlingFeatureHandler<KlingTextToVideoInput> = {
   model: KLING_OMNI_MODEL_NAME,
 
   validate(input) {
+    // the chosen model's own rules first (4.0: sound always on, multi-shot always on)
+    const model = validateVideoModel(input);
+    if (!model.ok) return model;
+
     const prompt = validatePrompt(input.prompt, { required: true });
     if (!prompt.ok) return prompt;
 
@@ -87,6 +91,7 @@ export const klingTextToVideo: KlingFeatureHandler<KlingTextToVideoInput> = {
     if (input.multiShot !== undefined) settings.multi_shot = input.multiShot;
     // A video input REQUIRES multi_shot false (Kling's own refusal otherwise; the model defaults it on).
     if (hasReferenceVideo(input)) settings.multi_shot = false;
+    applyModelSettings(input, settings);
     return {
       // the references NAMED in the prompt — how Omni binds them (see bindReferencePrompt)
       contents: [promptItem(bindReferencePrompt(input.prompt, input)), ...referenceItems(input)],

@@ -16,8 +16,8 @@ function rules(s: string) {
     chips: ["All", "Video", "Audio", "Yours", "Models"].every((l) => s.includes(`label: "${l}" }`)) && s.includes("scrollIntoView"),
     // the real third audio tool, not the design's placeholder
     realAudio: s.includes('const audio = [tool("text_to_audio"), tool("voice_clone"), tool("audio_library")];') && !s.includes("[Third audio tool]"),
-    // only the models this app runs, by their real ids
-    realModels: s.includes('id: "kling-v3-omni"') && s.includes('id: "kling-lip-sync"') && !/version: "(4\.0|2\.6|O3|O1)"/.test(s),
+    // only the models this app runs, by their real ids — the video models ARE the member's choice list (2026-12-05)
+    realModels: s.includes("...KLING_VIDEO_MODELS.map((m) => ({ id: m.id,") && s.includes('id: "kling-lip-sync"') && !/version: "(4\.0|2\.6|O3|O1)"/.test(s),
     // the Business tag only for a Business member; the complimentary note only when it applies
     credits: s.includes('entitlement?.audience === "business"') && s.includes("{business ? <span") && s.includes("free?.enabled && free.message"),
     // the old sections are gone

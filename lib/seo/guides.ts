@@ -23,17 +23,19 @@
  *
  *   · a tool page exists only for a Product Genome entry at stage "live"
  *     (lib/content/genome/registry.ts) — `capability` names it and a test checks;
- *   · model names come from the integration's own constants (Kling 3.0 Omni =
- *     `kling-v3-omni`); a test fails if the integration moves and the copy did not;
+ *   · model names come from the integration's own list (KLING_VIDEO_MODELS — the
+ *     models a member can choose); owner, 2026-12-05: "the kling model will always be
+ *     updating so model should not be listed as one" — no page names one version as
+ *     THE model, and a test fails if a page names a Kling version the tools don't run;
  *   · prices, resolutions and allowances are ADMIN settings — pages explain how
  *     pricing works and that the exact price is shown before anything is charged,
  *     never a number that could go stale;
  *   · Character Replace is retired (lib/ai/character-replace/submit.ts) — no page
  *     offers character replacement or face swap as a working tool;
- *   · Kling 4.0 was announced (late Sept 2026) and is not integrated — it is
- *     described as an announcement, never as something Frenz AI runs;
  *   · no audience sizes, rankings, testimonials or guaranteed results.
  */
+
+import { KLING_MODEL_CHOICE, KLING_MODEL_NAMES, KLING_SILENT_VIDEO_MODEL, KLING_VIDEO_MODELS } from "@/lib/ai/kling/features/capabilities";
 
 import { DEFAULT_EARN_FACTS, earnGuides } from "./earn-guides";
 
@@ -76,7 +78,11 @@ export interface Guide {
   article?: boolean;
 }
 
-const UPDATED = "2026-10-09";
+const UPDATED = "2026-12-05";
+
+/** Kling's video models in words, from the tools' own list (lib/ai/kling/features/capabilities.ts). */
+const SOUND_ALWAYS = KLING_VIDEO_MODELS.filter((m) => m.alwaysSound).map((m) => m.label);
+const SOUND_NOTE = `${SOUND_ALWAYS.join(" and ")} always ${SOUND_ALWAYS.length > 1 ? "make" : "makes"} sound with the picture; ${KLING_SILENT_VIDEO_MODEL.label} lets you turn sound on or off.`;
 
 const CREDITS_NOTE =
   "Frenz AI runs on one credit balance shared by every tool. You can top up, or get a daily allowance with an AI plan. The exact price of a creation depends on the tool, its length and its quality, and it is shown before you confirm — nothing is charged until you do.";
@@ -87,7 +93,7 @@ export const GUIDES: readonly Guide[] = [
     path: "/frenz-ai",
     section: "frenz-ai",
     title: "Frenz AI — AI video, lip sync and voice tools | Frenzsave",
-    description: "What Frenz AI can make: text-to-video and image-to-video with Kling 3.0 Omni, lip sync, natural text-to-speech and voice cloning — how each works and what it costs.",
+    description: `What Frenz AI makes: AI video with Kling (${KLING_MODEL_CHOICE}), lip sync, text-to-speech and voice cloning — how each works and what it costs.`,
     h1: "Frenz AI: create videos, voices and lip sync",
     intro:
       "Frenz AI is the creative studio inside Frenzsave. It turns a written idea or a photo into a short video, makes a face in a video speak new words, reads text aloud in a natural voice and builds a voice of your own from a recording you have the rights to. This page explains each tool in plain words, so you know what to expect before you open it.",
@@ -124,7 +130,7 @@ export const GUIDES: readonly Guide[] = [
     ],
     faqs: [
       { q: "Do I need an account to use Frenz AI?", a: "You can read these guides without one. Creating uses your credits, so the tools ask you to sign in when you start — your choices are kept." },
-      { q: "Which AI model makes the videos?", a: "Text to video and image to video use Kling 3.0 Omni, a video model from Kuaishou's Kling AI, called directly by Frenz AI. Frenzsave is not affiliated with Kling." },
+      { q: "Which AI model makes the videos?", a: `Text to video and image to video use Kling AI's video models from Kuaishou, called directly by Frenz AI. You choose the model in the tool: ${KLING_MODEL_CHOICE}. As Kling releases new versions, they are added to that choice. Frenzsave is not affiliated with Kling.` },
       { q: "How long does a video take?", a: "It depends on the length and quality you choose and on how busy the model is. Creations run in the background, so you can leave the page and come back to your library." },
       { q: "Can I replace a character or swap a face in a video?", a: "Not at the moment. Frenz AI's earlier character replacement tool has been retired, and Frenz AI does not offer face swapping." },
     ],
@@ -136,11 +142,11 @@ export const GUIDES: readonly Guide[] = [
   {
     path: "/frenz-ai/text-to-video",
     section: "frenz-ai",
-    title: "AI text to video generator — Kling 3.0 Omni | Frenz AI",
-    description: "Turn a written prompt into a short AI video with Kling 3.0 Omni in Frenz AI: lengths from 3 to 15 seconds, wide, tall or square, with optional native audio.",
-    h1: "Text to video with Kling 3.0 Omni",
+    title: "AI text to video generator with Kling | Frenz AI",
+    description: `Turn a written prompt into a short AI video in Frenz AI with ${KLING_MODEL_CHOICE}: lengths from 3 to 15 seconds, wide, tall or square, with native audio.`,
+    h1: "Text to video with Kling",
     intro:
-      "Describe a scene in words and Frenz AI turns it into a short video. The video is made by Kling 3.0 Omni, which Frenz AI calls directly. You choose the length and shape, see the price, and the clip arrives in your library when it is ready.",
+      `Describe a scene in words and Frenz AI turns it into a short video. The video is made by one of Kling's video models — you choose ${KLING_MODEL_CHOICE} — which Frenz AI calls directly. You choose the length and shape, see the price, and the clip arrives in your library when it is ready.`,
     intent: "text to video, AI video generator from text, Kling text to video",
     capability: { kind: "genome", id: "text-to-video" },
     updated: UPDATED,
@@ -148,10 +154,11 @@ export const GUIDES: readonly Guide[] = [
       {
         h2: "What you can set",
         bullets: [
+          `Model: ${KLING_MODEL_CHOICE}.`,
           "Length: 3 to 15 seconds. A longer one-minute option appears only when it is switched on.",
           "Shape: wide (16:9), tall (9:16) for Reels and Stories, or square (1:1).",
           "Quality: the resolutions your plan offers, shown in the tool with their price.",
-          "Sound: native audio generated with the video, on plans that include it.",
+          `Sound: native audio generated with the video. ${SOUND_NOTE}`,
           "Your prompt: up to 2,500 characters.",
         ],
       },
@@ -178,7 +185,7 @@ export const GUIDES: readonly Guide[] = [
     ],
     faqs: [
       { q: "How long can a text-to-video clip be?", a: "From 3 to 15 seconds. A one-minute option is offered only when Frenzsave has it switched on, and its price is shown separately." },
-      { q: "Can the video have sound?", a: "Yes, on plans that include native audio: Kling generates the sound with the picture. You can also turn sound off." },
+      { q: "Can the video have sound?", a: `Yes: Kling generates the sound with the picture. ${SOUND_NOTE} So for a silent clip, choose ${KLING_SILENT_VIDEO_MODEL.label}.` },
       { q: "Who owns the videos I make?", a: "They are yours to use within Frenzsave's terms and the law. Don't use them to impersonate or deceive people." },
     ],
     related: ["/frenz-ai/image-to-video", "/frenz-ai/ai-video-prompts", "/frenz-ai/kling-ai", "/frenz-ai/lip-sync"],
@@ -188,10 +195,10 @@ export const GUIDES: readonly Guide[] = [
     path: "/frenz-ai/image-to-video",
     section: "frenz-ai",
     title: "Image to video AI — animate a photo with Kling | Frenz AI",
-    description: "Animate a photo with Kling 3.0 Omni in Frenz AI. Add up to seven reference images, or follow the motion of a reference video, and describe what should happen.",
+    description: `Animate a photo with Kling in Frenz AI (${KLING_MODEL_CHOICE}). Add reference images or follow a reference video's motion, and describe what happens.`,
     h1: "Image to video: bring a photo to life",
     intro:
-      "Start from a photo and Frenz AI animates it into a short video with Kling 3.0 Omni. The photo becomes the opening frame. You describe what should happen, and you can add reference images to keep details right, or a reference video whose movement the clip should follow.",
+      `Start from a photo and Frenz AI animates it into a short video with Kling's video models (${KLING_MODEL_CHOICE}). The photo becomes the opening frame. You describe what should happen, and you can add reference images to keep details right, or a reference video whose movement the clip should follow.`,
     intent: "image to video, animate a photo with AI, Kling image to video, motion reference video",
     capability: { kind: "genome", id: "image-to-video" },
     updated: UPDATED,
@@ -211,7 +218,7 @@ export const GUIDES: readonly Guide[] = [
           "Open Image to Video in Frenz AI and add your photo.",
           "Describe the motion and the camera.",
           "Add reference images or a motion reference video if you want them.",
-          "Choose the length (3 to 15 seconds), shape and quality, and check the price.",
+          "Choose the model, the length (3 to 15 seconds) and the quality, and check the price.",
           "Confirm, then download the clip from your library when it is ready.",
         ],
       },
@@ -362,11 +369,11 @@ export const GUIDES: readonly Guide[] = [
   {
     path: "/frenz-ai/kling-ai",
     section: "frenz-ai",
-    title: "Kling AI in Frenz AI — Kling 3.0 Omni and the announced Kling 4.0",
-    description: "How Frenz AI uses Kling 3.0 Omni for text-to-video and image-to-video, what the Kling 3.0 family added, what is known about Kling 4.0, and what Frenz AI does not offer.",
+    title: `Kling AI in Frenz AI — ${KLING_MODEL_NAMES}`,
+    description: `How Frenz AI uses Kling's video models — ${KLING_MODEL_NAMES} — for text-to-video and image-to-video, how they differ, and what Frenz AI does not offer.`,
     h1: "Kling AI: what Frenz AI uses, and what it doesn't",
     intro:
-      "Kling AI is a family of video generation models made by Kuaishou. Frenz AI calls one of them, Kling 3.0 Omni, directly for its text-to-video and image-to-video tools. This page sets out exactly what that means for you, how the Kling versions differ, and which Kling features are not part of Frenz AI. Frenzsave is not affiliated with or endorsed by Kling or Kuaishou.",
+      `Kling AI is a family of video generation models made by Kuaishou, and new versions keep arriving. Frenz AI calls Kling's video models directly for its text-to-video and image-to-video tools, and you choose which one makes your clip: ${KLING_MODEL_CHOICE}. This page sets out exactly what that means for you, how the versions differ, and which Kling features are not part of Frenz AI. Frenzsave is not affiliated with or endorsed by Kling or Kuaishou.`,
     intent: "Kling AI, Kling 3.0, Kling 3.0 Omni, Kling 4.0, Kling character replacement",
     capability: { kind: "kling" },
     updated: UPDATED,
@@ -374,8 +381,9 @@ export const GUIDES: readonly Guide[] = [
       {
         h2: "What Frenz AI runs on Kling",
         bullets: [
-          "Text to Video — Kling 3.0 Omni, 3 to 15 seconds, wide, tall or square, with optional native audio.",
-          "Image to Video — Kling 3.0 Omni, with your photo as the opening frame, up to seven reference images, or a motion reference video.",
+          `Text to Video — ${KLING_MODEL_CHOICE}, 3 to 15 seconds, wide, tall or square, with native audio.`,
+          `Image to Video — ${KLING_MODEL_CHOICE}, with your photo as the opening frame, up to seven reference images, or a motion reference video.`,
+          `Sound — ${SOUND_NOTE}`,
           "Lip Sync — one of the lip-sync engines Frenz AI can use is Kling's own lip-sync model.",
         ],
       },
@@ -383,14 +391,14 @@ export const GUIDES: readonly Guide[] = [
         h2: "The Kling 3.0 family",
         paragraphs: [
           "Kling AI announced the 3.0 series on 5 February 2026: Video 3.0, Video 3.0 Omni, Image 3.0 and Image 3.0 Omni. The announcement highlighted better consistency and realism, clips of up to 15 seconds, native audio, and — for Video 3.0 Omni — generation guided by reference material, plus multi-shot storyboards.",
-          "Frenz AI uses Video 3.0 Omni because it reads reference images and reference video in one request, which is what makes image-to-video with references possible.",
+          "Video 3.0 Omni reads reference images and reference video in one request, which is what makes image-to-video with references possible. It is the model to choose for a clip without sound, or for an edit that keeps your video's own sound.",
         ],
       },
       {
         h2: "Kling 4.0",
         paragraphs: [
-          "Kuaishou announced Kling 4.0 at the end of September 2026, with a lighter Flash version in limited early access and the full model announced for October. Reports describe longer clips and more reference inputs, but the full specifications, pricing and developer access had not been published when this page was written.",
-          "Frenz AI does not offer Kling 4.0. If that changes, this page and the tools will say so.",
+          "Kuaishou announced Kling 4.0 at the end of September 2026 and opened it to developers in October. It takes the same kinds of input as Video 3.0 Omni — a prompt, a first frame, reference images and a reference video.",
+          "Frenz AI offers Kling 4.0 in Text to Video and Image to Video: choose it under Model. In Frenz AI it makes clips of 3 to 15 seconds, and it always generates sound with the picture — for a silent clip, choose Kling 3.0 Omni.",
         ],
       },
       {
@@ -398,7 +406,7 @@ export const GUIDES: readonly Guide[] = [
         bullets: [
           "Character replacement or face swapping in an existing video — not offered; the earlier character replacement tool is retired.",
           "Kling's own editor, storyboards or Elements library — not offered; those live in Kling's own app.",
-          "Any Kling model not listed above.",
+          "Any Kling model not listed above. As Kling releases new versions, they are added to the tools' Model choice and to this page.",
         ],
       },
       {
@@ -410,11 +418,11 @@ export const GUIDES: readonly Guide[] = [
     ],
     faqs: [
       { q: "Is Frenzsave an official Kling partner?", a: "No. Frenzsave is not affiliated with, endorsed by or partnered with Kling AI or Kuaishou. Frenz AI is a customer of Kling's developer API." },
-      { q: "Can I use Kling 4.0 in Frenz AI?", a: "No. Kling 4.0 is not part of Frenz AI." },
+      { q: "Can I use Kling 4.0 in Frenz AI?", a: "Yes. In Text to Video and Image to Video, choose Kling 4.0 under Model. It always makes sound with the video; for a silent clip, choose Kling 3.0 Omni." },
       { q: "Can Frenz AI replace a character in my video with Kling?", a: "No. Frenz AI does not offer character replacement or face swapping." },
     ],
     related: ["/frenz-ai/text-to-video", "/frenz-ai/image-to-video", "/frenz-ai/ai-video-prompts", "/frenz-ai/character-consistency"],
-    cta: { href: "/ai/text-to-video", label: "Try Kling 3.0 Omni in Frenz AI" },
+    cta: { href: "/ai/text-to-video", label: "Try Kling in Frenz AI" },
   },
 
   /* ─────────────────────────────── tutorials ─────────────────────────────── */

@@ -1,5 +1,5 @@
 import { KLING_OMNI_MODEL_NAME } from "@/lib/ai/kling/features/capabilities";
-import { bindReferencePrompt, contentItem, hasReferenceVideo, promptItem, referenceItems, settingsField, validateCommonOptions, validateMediaUrl, validatePrompt, validateReferenceInputs, type KlingReferenceInputs } from "@/lib/ai/kling/features/shared";
+import { applyModelSettings, bindReferencePrompt, contentItem, hasReferenceVideo, promptItem, referenceItems, settingsField, validateCommonOptions, validateMediaUrl, validatePrompt, validateReferenceInputs, validateVideoModel, type KlingReferenceInputs } from "@/lib/ai/kling/features/shared";
 import { invalid, ok, type KlingCommonOptions, type KlingFeatureHandler } from "@/lib/ai/kling/features/types";
 
 /**
@@ -70,6 +70,10 @@ export const klingImageToVideo: KlingFeatureHandler<KlingImageToVideoInput> = {
   model: KLING_OMNI_MODEL_NAME,
 
   validate(input) {
+    // the chosen model's own rules first (4.0: sound always on, multi-shot always on)
+    const model = validateVideoModel(input);
+    if (!model.ok) return model;
+
     if (!input.firstFrameUrl?.trim()) return invalid("Choose the photo the video should start from.");
 
     const first = validateMediaUrl(input.firstFrameUrl, "The starting photo");
@@ -112,6 +116,7 @@ export const klingImageToVideo: KlingFeatureHandler<KlingImageToVideoInput> = {
     const settings = settingsField(input.options);
     // A video input REQUIRES multi_shot false (Kling refuses it otherwise).
     if (hasReferenceVideo(refs)) settings.multi_shot = false;
+    applyModelSettings(input, settings);
     return { contents, settings };
   },
 };

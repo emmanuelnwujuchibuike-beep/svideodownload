@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { KLING_ASPECT_RATIOS, KLING_AUDIO_MODES, KLING_OMNI, KLING_VIDEO_RESOLUTIONS } from "@/lib/ai/kling/features/capabilities";
+import { KLING_ASPECT_RATIOS, KLING_AUDIO_MODES, KLING_OMNI, KLING_VIDEO_MODEL_IDS, KLING_VIDEO_RESOLUTIONS } from "@/lib/ai/kling/features/capabilities";
 import { KLING_RUNNABLE_FEATURES } from "@/lib/ai/kling/pipelines/registry";
 
 /**
@@ -56,6 +56,8 @@ const mediaUrl = z.string().url().max(2000);
  * "5 images AND a video" (nonsense only together).
  */
 const referenceInputs = {
+  /** The Kling video model the member chose (KLING_VIDEO_MODELS, 2026-12-05). Absent = 3.0 Omni. */
+  model: z.enum(KLING_VIDEO_MODEL_IDS).optional(),
   referenceImageUrls: z.array(mediaUrl).max(KLING_OMNI.images.max).optional(),
   referenceVideoUrl: mediaUrl.optional(),
   /** What the reference video is for: edit it ("base") or copy its motion ("feature"). 2026-10-06. */

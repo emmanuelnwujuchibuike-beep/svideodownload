@@ -16,6 +16,7 @@ import { claimJobStart, createJob, stampJobProvider, transitionJob } from "@/lib
 import { aiFeature, type AiFeatureDef } from "@/lib/ai/jobs";
 import { submitKlingPipeline } from "@/lib/ai/kling/pipelines/submit";
 import { klingCapability, klingPipeline, type KlingPipelineInputs, type KlingRunnableFeature } from "@/lib/ai/kling/pipelines/registry";
+import { pipelineTarget } from "@/lib/ai/kling/pipelines/types";
 import { klingConfigured } from "@/lib/ai/kling/client";
 import { KLING_TIER_KEYS, type KlingPricingConfig, type KlingQuote } from "@/lib/ai/kling/pricing";
 import type { AiSubject } from "@/lib/ai/subject";
@@ -118,6 +119,8 @@ function asFirstSegment<T>(input: T): T {
 export async function createKlingVideoJob<K extends KlingRunnableFeature>(opts: CreateKlingVideoOptions<K>): Promise<CreateKlingVideoResult | Refusal> {
   const { feature: featureId, subject, settings, entitlement } = opts;
   const pipeline = klingPipeline(featureId);
+  // the model and path THIS request runs on (the member's choice of Kling model, 2026-12-05)
+  const target = pipelineTarget(pipeline, opts.input);
   const featureDef: AiFeatureDef | null = aiFeature(pipeline.aiFeature);
   if (!featureDef) return refuse("FEATURE_UNAVAILABLE");
   const ownerId = subjectOwnerId(subject);
@@ -254,9 +257,9 @@ export async function createKlingVideoJob<K extends KlingRunnableFeature>(opts: 
       🔴 The plan says `kling`, and a job keeps its provider for ever. This is
       what `jobVendor()` reads to pick the adapter that polls and cancels it.
     */
-    provider_plan: { id: "kling" as const, model: pipeline.model, version: null, scope: featureId, providersVersion: settings.frenzAiProviders.version, decidedAt: now, test: opts.isAdmin && settings.frenzAiProviders.adminJobsAreTests },
+    provider_plan: { id: "kling" as const, model: target.model, version: null, scope: featureId, providersVersion: settings.frenzAiProviders.version, decidedAt: now, test: opts.isAdmin && settings.frenzAiProviders.adminJobsAreTests },
     provider_cost_estimate: quote.providerCostUsdCents === null ? null : { totalUsdCents: quote.providerCostUsdCents, providerUnits: quote.providerUnits },
-    endpoint: pipeline.endpoint,
+    endpoint: target.endpoint,
     audience: opts.isAdmin ? "admin" : entitlement.audience,
     ...(included ? { included_use: { feature: featureDef.id, periodKey: fctx.periodKey } } : {}),
     /*
@@ -300,7 +303,7 @@ export async function createKlingVideoJob<K extends KlingRunnableFeature>(opts: 
       const use = await consumeFreeUse({
         userId: ownerId,
         jobId: job.id,
-        snapshot: { mode: featureId, quality: quote.resolution, durationMs: quote.seconds * 1000, totalCents: quote.totalUsdCents, currency: settings.frenzAiCurrency, feature: featureId, model: pipeline.model } as unknown as Parameters<typeof consumeFreeUse>[0]["snapshot"],
+        snapshot: { mode: featureId, quality: quote.resolution, durationMs: quote.seconds * 1000, totalCents: quote.totalUsdCents, currency: settings.frenzAiCurrency, feature: featureId, model: target.model } as unknown as Parameters<typeof consumeFreeUse>[0]["snapshot"],
         granted: freeGranted,
       });
       reserved = use.ok;
@@ -341,7 +344,7 @@ export async function createKlingVideoJob<K extends KlingRunnableFeature>(opts: 
         totalCents: quote.totalUsdCents,
         currency: settings.frenzAiCurrency,
         feature: featureId,
-        model: pipeline.model,
+        model: target.model,
         seconds: quote.seconds,
         billableSeconds: quote.billableSeconds,
         resolution: quote.resolution,
@@ -380,7 +383,7 @@ export async function createKlingVideoJob<K extends KlingRunnableFeature>(opts: 
       (acquiring, waiting)` and no prediction id yet), which is what stops a
       second submit re-stamping a job that already has one.
     */
-    await stampJobProvider(job.id, "kling", pipeline.model);
+    await stampJobProvider(job.id, "kling", target.model);
     // a one-minute job submits its FIRST 15 s segment; the rest follow from the worker
     const submission = await submitKlingPipeline({ feature: featureId, input: isOneMinute(opts.input) ? asFirstSegment(opts.input) : opts.input, jobId: job.id, callbackUrl: opts.callbackUrl });
     const moved = await transitionJob(

@@ -24,14 +24,14 @@ import { FreeVideoNotice } from "@/features/ai/video/free-video-notice";
 import { AiShowcase } from "@/features/ai/design/ai-showcase";
 import { AiDictationButton } from "@/features/ai/design/ai-dictation";
 import { AiPageShell } from "@/features/ai/design/ai-surface";
-import { VideoModelRow } from "@/features/ai/video/video-model-row";
+import { AlwaysSoundNote, VideoModelRow } from "@/features/ai/video/video-model-row";
 import { FrenzAIEnvironment } from "@/features/ai/core/frenz-ai-environment";
 import { AiReferenceSection } from "@/features/ai/video/ai-reference-section";
 import { AiVideoResult } from "@/features/ai/video/ai-video-result";
 import { VIDEO_STYLES } from "@/features/ai/video/video-styles";
 import type { ReplaceDraft } from "@/features/ai/video/replace-characters-screen";
 import { useVideoGeneration } from "@/features/ai/video/use-video-generation";
-import { KLING_OMNI } from "@/lib/ai/kling/features/capabilities";
+import { KLING_DEFAULT_VIDEO_MODEL, KLING_OMNI, KLING_OMNI_MODEL_NAME, klingVideoModel, type KlingVideoModelId } from "@/lib/ai/kling/features/capabilities";
 import type { ShowcaseSlide } from "@/lib/ai/showcase/slides";
 import { withStyle, type VideoStyle } from "@/lib/ai/video/style";
 
@@ -114,6 +114,9 @@ export function TextToVideoWorkspace({
   const [aspectRatio, setAspect] = useState<"16:9" | "9:16" | "1:1">("16:9");
   const [resolution, setResolution] = useState<"720p" | "1080p" | "4k">("720p");
   const [audio, setAudio] = useState<"off" | "native" | "original">("off");
+  // the Kling model (2026-12-05): the newest by default; 4.0 always makes sound, so its Sound switch is hidden
+  const [model, setModel] = useState<KlingVideoModelId>(KLING_DEFAULT_VIDEO_MODEL);
+  const alwaysSound = klingVideoModel(model).alwaysSound;
   /* Optional references — the model keeps a face, a product or a place consistent. Priced by the server. */
   const [referenceImageUrls, setReferenceImages] = useState<string[]>([]);
   const [referenceVideoUrl, setReferenceVideo] = useState<string | null>(null);
@@ -198,9 +201,10 @@ export function TextToVideoWorkspace({
             ...(referenceVideoToken ? { referenceVideoToken } : {}),
           }
         : {}),
-      options: { durationSeconds, aspectRatio, resolution, audio },
+      model,
+      options: { durationSeconds, aspectRatio, resolution, audio: alwaysSound ? ("native" as const) : audio },
     }),
-    [prompt, style, durationSeconds, aspectRatio, resolution, audio, referenceImageUrls, referenceVideoUrl, referenceVideoMode, referenceVideoSeconds, referenceVideoToken],
+    [prompt, style, model, alwaysSound, durationSeconds, aspectRatio, resolution, audio, referenceImageUrls, referenceVideoUrl, referenceVideoMode, referenceVideoSeconds, referenceVideoToken],
   );
 
   const replacing = characterReplace && !!referenceVideoUrl && referenceVideoMode === "base" && !!replaceDraft && replaceDraft.targets.length > 0;
@@ -289,7 +293,8 @@ export function TextToVideoWorkspace({
         <AiStylePicker icon={Palette} label="Style" value={style} options={VIDEO_STYLES} onChange={setStyle} disabled={locked} />
 
         <AiSettingsList>
-          <VideoModelRow disabled={locked} />
+          {/* Replace characters runs on 3.0 Omni (its own pipeline): the row says so while it is on */}
+          <VideoModelRow value={replacing ? KLING_OMNI_MODEL_NAME : model} onChange={setModel} disabled={locked || replacing} />
           <AiSettingRow
             icon={Clock}
             label="Duration"
@@ -384,6 +389,9 @@ export function TextToVideoWorkspace({
               ]}
             />
           </AiField>
+          {alwaysSound && !replacing ? (
+            <AlwaysSoundNote model={model} onUseSilent={setModel} disabled={locked} />
+          ) : (
           <AiField label="Sound" hint={audio === "original" ? "The reference video's own sound, kept as it is." : "Generated audio to match the scene."}>
             <AiSegmented
               ariaLabel="Sound"
@@ -397,6 +405,7 @@ export function TextToVideoWorkspace({
               ]}
             />
           </AiField>
+          )}
         </AiAdvancedSettings>
       </div>
 

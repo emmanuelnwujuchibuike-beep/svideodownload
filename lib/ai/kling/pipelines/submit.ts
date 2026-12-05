@@ -3,6 +3,7 @@ import "server-only";
 import { AiJobError } from "@/lib/ai/errors";
 import { klingCreateTask, type KlingCreateResult } from "@/lib/ai/kling/client";
 import { klingPipeline, type KlingPipelineInputs, type KlingRunnableFeature } from "@/lib/ai/kling/pipelines/registry";
+import { pipelineTarget } from "@/lib/ai/kling/pipelines/types";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -57,10 +58,12 @@ export async function submitKlingPipeline<K extends KlingRunnableFeature>(opts: 
     throw new AiJobError(verdict.kind === "unsupported" ? "FEATURE_UNAVAILABLE" : "INVALID_INPUT", `kling/${opts.feature}: ${verdict.reason}`);
   }
 
+  // the model THIS request chose (Kling 4.0 or 3.0 Omni, 2026-12-05) and the path that goes with it
+  const target = pipelineTarget(pipeline, opts.input);
   const result = await klingCreateTask({
-    model: pipeline.model,
+    model: target.model,
     // 🔴 The pipeline's own endpoint. Omni and Lip Sync are different paths.
-    path: pipeline.endpoint,
+    path: target.endpoint,
     input: pipeline.buildRequest(opts.input),
     callbackUrl: opts.callbackUrl,
     /*
@@ -74,5 +77,5 @@ export async function submitKlingPipeline<K extends KlingRunnableFeature>(opts: 
     jobId: opts.jobId,
   });
 
-  return { ...result, feature: opts.feature, model: pipeline.model, endpoint: pipeline.endpoint };
+  return { ...result, feature: opts.feature, model: target.model, endpoint: target.endpoint };
 }

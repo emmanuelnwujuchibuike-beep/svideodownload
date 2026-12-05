@@ -1,5 +1,6 @@
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, JsonLd, makeSiteChrome, Section } from "@/features/subsite/chrome";
 import { AI_SITE_MENU, AI_SITE_PAGES, MAIN_SITE_URL } from "@/lib/ai-site/site";
+import { KLING_MODEL_CHOICE } from "@/lib/ai/kling/features/capabilities";
 
 /* ai.frenzsave.com's chrome: the shared subdomain design (features/subsite/chrome.tsx) with Frenz AI's words. */
 
@@ -15,7 +16,7 @@ const chrome = makeSiteChrome({
   primary: OPEN_AI,
   footer: {
     blurb:
-      "The creative studio inside Frenzsave: text to video and image to video with Kling 3.0 Omni, lip sync, natural text to speech and voice cloning — on one credit balance.",
+      `The creative studio inside Frenzsave: text to video and image to video with Kling's video models (${KLING_MODEL_CHOICE}), lip sync, natural text to speech and voice cloning — on one credit balance.`,
     pagesTitle: "Frenz AI",
     linksTitle: "Create",
     links: [

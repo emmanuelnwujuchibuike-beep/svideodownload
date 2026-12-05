@@ -23,14 +23,14 @@ import { FreeVideoNotice } from "@/features/ai/video/free-video-notice";
 import { AiShowcase } from "@/features/ai/design/ai-showcase";
 import { AiDictationButton } from "@/features/ai/design/ai-dictation";
 import { AiPageShell } from "@/features/ai/design/ai-surface";
-import { VideoModelRow } from "@/features/ai/video/video-model-row";
+import { AlwaysSoundNote, VideoModelRow } from "@/features/ai/video/video-model-row";
 import { FrenzAIEnvironment } from "@/features/ai/core/frenz-ai-environment";
 import { AiImageDrop } from "@/features/ai/video/ai-image-drop";
 import { AiReferenceSection } from "@/features/ai/video/ai-reference-section";
 import { AiVideoResult } from "@/features/ai/video/ai-video-result";
 import { useVideoGeneration } from "@/features/ai/video/use-video-generation";
 import { VIDEO_STYLES } from "@/features/ai/video/video-styles";
-import { KLING_OMNI } from "@/lib/ai/kling/features/capabilities";
+import { KLING_DEFAULT_VIDEO_MODEL, KLING_OMNI, klingVideoModel, type KlingVideoModelId } from "@/lib/ai/kling/features/capabilities";
 import type { ShowcaseSlide } from "@/lib/ai/showcase/slides";
 import { withStyle, type VideoStyle } from "@/lib/ai/video/style";
 
@@ -101,6 +101,9 @@ export function ImageToVideoWorkspace({
   const [durationSeconds, setDuration] = useState<number>(KLING_OMNI.duration.defaultSeconds);
   const [resolution, setResolution] = useState<"720p" | "1080p" | "4k">("720p");
   const [audio, setAudio] = useState<"off" | "native" | "original">("off");
+  // the Kling model (2026-12-05): the newest by default; 4.0 always makes sound, so its Sound switch is hidden
+  const [model, setModel] = useState<KlingVideoModelId>(KLING_DEFAULT_VIDEO_MODEL);
+  const alwaysSound = klingVideoModel(model).alwaysSound;
   /* Optional references, on top of the first frame — the model keeps a face, a product or a place consistent. Priced by the server. */
   const [referenceImageUrls, setReferenceImages] = useState<string[]>([]);
   const [referenceVideoUrl, setReferenceVideo] = useState<string | null>(null);
@@ -143,9 +146,10 @@ export function ImageToVideoWorkspace({
       // array would re-quote as though something had been attached.
       ...(referenceImageUrls.length ? { referenceImageUrls } : {}),
       ...(referenceVideoUrl ? { referenceVideoUrl, ...(referenceVideoToken ? { referenceVideoToken } : {}) } : {}),
-      options: { durationSeconds, resolution, audio },
+      model,
+      options: { durationSeconds, resolution, audio: alwaysSound ? ("native" as const) : audio },
     }),
-    [firstFrameUrl, lastFrameUrl, sentPrompt, durationSeconds, resolution, audio, referenceImageUrls, referenceVideoUrl, referenceVideoToken],
+    [firstFrameUrl, lastFrameUrl, sentPrompt, model, alwaysSound, durationSeconds, resolution, audio, referenceImageUrls, referenceVideoUrl, referenceVideoToken],
   );
 
   // Image to Video's prompt is optional, so the card falls back to the tool's name.
@@ -228,7 +232,7 @@ export function ImageToVideoWorkspace({
 
         {/* the photo sets the shape, so this page has no aspect-ratio row; Quality is its third setting, as before */}
         <AiSettingsList>
-          <VideoModelRow disabled={locked} />
+          <VideoModelRow value={model} onChange={setModel} disabled={locked} />
           <AiSettingRow
             icon={Clock}
             label="Duration"
@@ -275,6 +279,9 @@ export function ImageToVideoWorkspace({
             accept={KLING_OMNI.images.mimeTypes}
             maxBytes={KLING_OMNI.images.maxBytes}
           />
+          {alwaysSound ? (
+            <AlwaysSoundNote model={model} onUseSilent={setModel} disabled={locked} />
+          ) : (
           <AiField label="Sound" hint={referenceVideoUrl ? "A video that guides the motion makes a silent result." : "Generated audio to match the scene."}>
             <AiSegmented
               ariaLabel="Sound"
@@ -286,6 +293,7 @@ export function ImageToVideoWorkspace({
               ]}
             />
           </AiField>
+          )}
         </AiAdvancedSettings>
       </div>
 

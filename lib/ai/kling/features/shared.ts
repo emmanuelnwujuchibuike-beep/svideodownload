@@ -2,6 +2,13 @@ import {
   KLING_ASPECT_RATIOS,
   KLING_AUDIO_FOR_VIDEO_INPUT,
   KLING_AUDIO_MODES,
+  KLING_SILENT_VIDEO_MODEL,
+  KLING_UNNAMED_REQUEST_MODEL,
+  KLING_VIDEO_MODELS,
+  KLING_VIDEO_MODEL_IDS,
+  klingVideoModel,
+  type KlingVideoModel,
+  type KlingVideoModelId,
   KLING_OMNI,
   KLING_VIDEO_RESOLUTIONS,
   klingDurationValue,
@@ -9,6 +16,7 @@ import {
   type KlingContentType,
 } from "@/lib/ai/kling/features/capabilities";
 import { invalid, ok, type KlingCommonOptions, type KlingValidation } from "@/lib/ai/kling/features/types";
+import type { KlingQuote } from "@/lib/ai/kling/pricing";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -181,6 +189,11 @@ export function promptItem(text: string): Record<string, unknown> {
  * anybody's pipeline.
  */
 export interface KlingReferenceInputs {
+  /**
+   * The video model the member chose (KLING_VIDEO_MODELS, 2026-12-05). Absent = 3.0 Omni
+   * (KLING_UNNAMED_REQUEST_MODEL) — what a page cached before the choice existed was showing.
+   */
+  model?: KlingVideoModelId;
   referenceImageUrls?: string[];
   referenceVideoUrl?: string;
   /**
@@ -208,6 +221,55 @@ export interface KlingReferenceInputs {
 }
 
 export type KlingReferenceVideoMode = "base" | "feature";
+
+/** The model a request runs on — the member's choice, or 3.0 Omni when it names none. */
+export function modelOf(input: { model?: unknown }): KlingVideoModel {
+  return klingVideoModel(input.model ?? KLING_UNNAMED_REQUEST_MODEL);
+}
+
+/**
+ * The settings a model FIXES, applied last to a built request: 4.0 always makes sound (`audio: "native"`,
+ * which the quote prices too) and refuses `multi_shot: false` — so a reference video, which needs
+ * multi-shot off on 3.0 Omni, sends no `multi_shot` to it.
+ */
+export function applyModelSettings(input: { model?: unknown }, settings: Record<string, unknown>): Record<string, unknown> {
+  const m = modelOf(input);
+  if (m.alwaysSound) settings.audio = "native";
+  if (m.multiShotAlwaysOn && settings.multi_shot === false) delete settings.multi_shot;
+  return settings;
+}
+
+/** Is generated sound billed on this request — asked for, or fixed by the model (4.0 always makes it)? */
+export function soundBilled(input: { model?: unknown; options?: KlingCommonOptions }): boolean {
+  return modelOf(input).alwaysSound || input.options?.audio === "native";
+}
+
+/**
+ * 🔴 A model whose cost was never measured (4.0, 2026-12-05) carries NO provider-cost estimate — not
+ * 3.0 Omni's rate presented as though someone had checked (the no-fabricated-statistics rule). The
+ * member's price is unchanged; the real units are read back from the finished task.
+ */
+export function quoteForModel(input: { model?: unknown }, q: KlingQuote): KlingQuote {
+  return q.ok && !modelOf(input).costMeasured ? { ...q, providerUnits: null, providerCostUsdCents: null } : q;
+}
+
+/**
+ * The rules that differ per MODEL (KLING_VIDEO_MODELS), before the charge. Owner, 2026-12-05: 4.0's
+ * sound-off switch is hidden and a member who wants no sound is directed to 3.0 Omni — so a request
+ * that still asks 4.0 for silence (an old page, a hand-made request) is told exactly that.
+ */
+export function validateVideoModel(input: { model?: unknown; multiShot?: unknown; options?: KlingCommonOptions }): KlingValidation {
+  if (input.model !== undefined && !(KLING_VIDEO_MODEL_IDS as readonly unknown[]).includes(input.model)) return invalid("Choose a model from the list.");
+  const m = modelOf(input);
+  if (m.alwaysSound && input.options?.audio !== undefined && input.options.audio !== "native") {
+    return invalid(`${m.label} always makes videos with sound. For a video without sound, or one that keeps your video's own sound, choose ${KLING_SILENT_VIDEO_MODEL.label}.`);
+  }
+  if (m.multiShotAlwaysOn && input.multiShot === false) {
+    const single = KLING_VIDEO_MODELS.find((x) => !x.multiShotAlwaysOn)!;
+    return invalid(`${m.label} always plans its own shots. For a single shot, choose ${single.label}.`);
+  }
+  return ok;
+}
 
 /** A video as the worker measured it. */
 export interface KlingVideoFacts {
@@ -265,7 +327,8 @@ export function validateReferenceInputs(input: KlingReferenceInputs, options?: K
     */
     const mode = input.referenceVideoMode === "feature" ? "feature" : "base";
     const allowed: readonly string[] = KLING_AUDIO_FOR_VIDEO_INPUT[mode];
-    if (options?.audio !== undefined && !allowed.includes(options.audio)) {
+    // 3.0 Omni's rule. A model that always makes sound (4.0) takes a video WITH generated sound — validateVideoModel owns that.
+    if (!modelOf(input).alwaysSound && options?.audio !== undefined && !allowed.includes(options.audio)) {
       return invalid(
         mode === "feature"
           ? "When copying a video's motion, the result can't have sound. Choose No sound."

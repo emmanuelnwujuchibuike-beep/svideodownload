@@ -28,6 +28,7 @@ import { haptic } from "@/lib/motion/haptics";
 import { useAiCreditBalance } from "@/features/ai/design/ai-credit-strip";
 import { AiShowcase } from "@/features/ai/design/ai-showcase";
 import { cn } from "@/lib/utils";
+import { KLING_VIDEO_MODELS } from "@/lib/ai/kling/features/capabilities";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -351,11 +352,11 @@ const SECTIONS: { id: Section; label: string }[] = [
 
 /**
  * The models this app actually runs, by the names and ids in lib/ai/kling (owner: "use the exact model
- * names and identifiers from our codebase"). The design also drew Kling 4.0, 2.6, O3 and O1 — not in our
- * config, so not shown (PROGRESS, step 17).
+ * names and identifiers from our codebase"). The video models ARE the member's choice list
+ * (KLING_VIDEO_MODELS — Kling 4.0 and 3.0 Omni since 2026-12-05), so a new Kling version appears here by itself.
  */
 const AI_MODELS = [
-  { id: "kling-v3-omni", version: "3.0 Omni", tag: "Video", usedFor: "Text to Video · Image to Video" },
+  ...KLING_VIDEO_MODELS.map((m) => ({ id: m.id, version: m.label.replace(/^Kling /, ""), tag: "Video", usedFor: "Text to Video · Image to Video" })),
   { id: "kling-lip-sync", version: "Lip Sync", tag: "Video", usedFor: "Lip Sync Pro" },
 ] as const;
 

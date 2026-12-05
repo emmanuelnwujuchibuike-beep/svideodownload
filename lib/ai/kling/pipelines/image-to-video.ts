@@ -3,6 +3,7 @@ import { KLING_OMNI, KLING_OMNI_MODEL_NAME } from "@/lib/ai/kling/features/capab
 import { klingImageToVideo, type KlingImageToVideoInput } from "@/lib/ai/kling/features/image-to-video";
 import { quoteKling, type KlingPricingConfig, type KlingQuote } from "@/lib/ai/kling/pricing";
 import type { KlingSupportedPipeline } from "@/lib/ai/kling/pipelines/types";
+import { modelOf, quoteForModel, soundBilled } from "@/lib/ai/kling/features/shared";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -40,6 +41,8 @@ export const klingImageToVideoPipeline: KlingSupportedPipeline<KlingImageToVideo
   aiFeature: "ai_image_to_video",
   endpoint: `${KLING_OMNI_VIDEO_PATH}/${KLING_OMNI_MODEL_NAME}`,
   model: KLING_OMNI_MODEL_NAME,
+  // the member's choice (KLING_VIDEO_MODELS); a request naming none runs 3.0 Omni
+  modelFor: (input) => modelOf(input).id,
   pricedAs: "image_to_video",
   complimentary: true,
 
@@ -57,11 +60,12 @@ export const klingImageToVideoPipeline: KlingSupportedPipeline<KlingImageToVideo
     */
     const editing = false;
     const seconds = editing ? Math.max(asked, Math.min(KLING_OMNI.video.maxSeconds, input.referenceVideoSeconds ?? KLING_OMNI.video.maxSeconds)) : asked;
-    return quoteKling(pricing, {
+    return quoteForModel(input, quoteKling(pricing, {
       feature: "image_to_video",
       resolution: input.options?.resolution ?? "720p",
       seconds,
-      audio: input.options?.audio === "native",
+      // 4.0 always makes sound, so it is always billed (owner 2026-12-05: silence is 3.0 Omni's)
+      audio: soundBilled(input),
       /*
         🔴 The references are PRICED, at the operator's rate (2026-10-04). They are
         counted here and nowhere else: the browser sends what it attached, the
@@ -71,6 +75,6 @@ export const klingImageToVideoPipeline: KlingSupportedPipeline<KlingImageToVideo
       */
       referenceImages: input.referenceImageUrls?.length ?? 0,
       referenceVideo: !!input.referenceVideoUrl,
-    });
+    }));
   },
 };

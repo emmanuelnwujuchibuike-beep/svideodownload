@@ -6,9 +6,10 @@ import { isTrustedProviderOutputUrl } from "@/lib/ai/character-replace/model";
 import { recordJobEvent } from "@/lib/ai/job-events";
 import { transitionJob } from "@/lib/ai/job-store";
 import type { AiJobRow } from "@/lib/ai/jobs";
-import { KLING_OMNI_VIDEO_PATH } from "@/lib/ai/kling/config";
+import { klingOmniVideoPath } from "@/lib/ai/kling/config";
 import { klingCreateTask } from "@/lib/ai/kling/client";
-import { KLING_OMNI_MODEL_NAME } from "@/lib/ai/kling/features/capabilities";
+import type { KlingVideoModelId } from "@/lib/ai/kling/features/capabilities";
+import { modelOf } from "@/lib/ai/kling/features/shared";
 import { klingImageToVideo, type KlingImageToVideoInput } from "@/lib/ai/kling/features/image-to-video";
 import { AI_SOURCE_BUCKET } from "@/lib/ai/storage";
 import { signSourceUrl } from "@/lib/ai/storage-server";
@@ -102,7 +103,10 @@ export async function advanceOrJoinChain(opts: {
 
     const req = ((job.metadata as { request?: Record<string, unknown> } | null)?.request ?? {}) as Record<string, unknown>;
     const options = (req.options ?? {}) as Record<string, unknown>;
+    // every segment on the model the member chose for the whole minute (absent on jobs before 2026-12-05 = 3.0 Omni)
+    const model = modelOf(req);
     const input: KlingImageToVideoInput = {
+      model: model.id as KlingVideoModelId,
       firstFrameUrl: frameUrl,
       prompt: typeof req.prompt === "string" ? req.prompt : undefined,
       referenceImageUrls: Array.isArray(req.referenceImageUrls) ? (req.referenceImageUrls as string[]) : undefined,
@@ -113,8 +117,8 @@ export async function advanceOrJoinChain(opts: {
       },
     };
     const task = await klingCreateTask({
-      model: KLING_OMNI_MODEL_NAME,
-      path: `${KLING_OMNI_VIDEO_PATH}/${KLING_OMNI_MODEL_NAME}`,
+      model: model.id,
+      path: klingOmniVideoPath(model.id),
       input: klingImageToVideo.buildRequest(input),
       callbackUrl: chain.callbackUrl,
       // unique per task: the first segment used the job id itself

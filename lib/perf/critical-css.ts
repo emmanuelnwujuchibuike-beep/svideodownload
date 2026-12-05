@@ -43,7 +43,8 @@ const APP = [...ROOT_LAYOUT, "app/(app)/layout.tsx", "app/(app)/template.tsx"];
 export const CRITICAL_PAGES: CriticalPage[] = [
   // + the sections that arrive on the first scroll (app/landing-sections) — fetched after hydration, racing the late sheet
   { name: "landing", roots: [...MARKETING, "app/(marketing)/page.tsx", "app/landing-sections"], sheet: "entry" },
-  { name: "downloader", roots: [...MARKETING, "app/(marketing)/[downloader]/page.tsx"], sheet: "entry" },
+  // the category hubs on frenzsave.com, and download.frenzsave.com's home, platform pages and guides (moved 2026-12-05)
+  { name: "downloader", roots: [...MARKETING, "app/(marketing)/[downloader]/page.tsx", "app/(download)/download-site/page.tsx", "app/(download)/download-site/[downloader]/page.tsx"], sheet: "entry" },
   { name: "profile-door", roots: [...MARKETING, "app/(marketing)/profile/page.tsx"], sheet: "entry" },
   { name: "downloads", roots: [...APP, "app/(app)/downloads/page.tsx", "app/(app)/downloads/loading.tsx"], sheet: "app" },
   { name: "profile", roots: [...ROOT_LAYOUT, "app/u"], sheet: "app" },

@@ -5,8 +5,7 @@ import Link from "next/link";
 import { NEU_RAISED } from "@/components/landing/landing-classes";
 import { DownloadDisclaimer } from "@/components/legal/download-disclaimer";
 import { RightsNotice } from "@/components/legal/rights-notice";
-import { SiteFooter } from "@/components/layout/site-footer";
-import { SiteHeader } from "@/components/layout/site-header";
+import { DownloadSiteFooter as SiteFooter, DownloadSiteHeader as SiteHeader } from "@/features/download-site/chrome";
 import { MultiLinkButton } from "@/features/downloader/multi-link/multi-link-button";
 import { DownloadBox } from "@/features/downloads/download-box";
 import { ServiceNotice } from "@/features/downloads/service-notice";
@@ -57,7 +56,7 @@ export function DownloadGuidePage({ guide: g, multiLink, serviceNotice }: { guid
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(downloadGuideJsonLd(g)) }} />
       <SiteHeader />
       <main>
-        <nav aria-label="Breadcrumb" className="container max-w-5xl pt-[calc(var(--frenz-safe-top)+7rem)] sm:pt-[calc(var(--frenz-safe-top)+8rem)]">
+        <nav aria-label="Breadcrumb" className="container max-w-5xl pt-6 sm:pt-8">
           <ol className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <li>
               <Link href="/" className="transition hover:text-foreground">

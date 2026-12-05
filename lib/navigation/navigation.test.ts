@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { scanRoutes } from "@/lib/content/sync/snapshot";
+import { SUBSITES } from "@/lib/subsites/registry";
 
 import { COMMANDS, DESTINATIONS, WORKSPACES } from "./registry";
 import {
@@ -40,6 +41,8 @@ const ADMIN: NavViewer = { plan: "pro", isAdmin: true, signedIn: true };
 function routeExists(href: string): boolean {
   const clean = href.split("#")[0]!.split("?")[0]!;
   const p = clean === "" ? "/" : clean.replace(/\/$/, "") || "/";
+  // a page that moved to a product subdomain (/guides → download.frenzsave.com) is a real destination: one 308 hop, then the page
+  if (SUBSITES.some((s) => s.legacy[p])) return true;
   return ROUTES.some((r) => r === p || r.startsWith(`${p}/`));
 }
 

@@ -29,7 +29,7 @@ import { AdCampaignPaymentsLazy } from "@/features/admin/ad-campaign-payments-la
 import { AdCampaignsDeskLazy } from "@/features/admin/ad-campaigns-desk-lazy";
 import { AdManager } from "@/features/admin/ad-manager";
 import { AdDeliveryMonitorLazy } from "@/features/admin/ad-delivery-monitor-lazy";
-import { AdCaseStudiesLazy, AdDiscountSwitchLazy, AdHouseStatsLazy, AdReferralSettingsLazy, AdTrialSettingsLazy, AdEnquiriesLazy } from "@/features/admin/ad-growth-controls-lazy";
+import { AdCaseStudiesLazy, AdDiscountSwitchLazy, AdHouseStatsLazy, AdReferralSettingsLazy, AdTrialSettingsLazy, AdEnquiriesLazy, MonthlyUsersEditorLazy } from "@/features/admin/ad-growth-controls-lazy";
 import { AdPlatformControlsLazy } from "@/features/admin/ad-platform-controls-lazy";
 import { AdStudioPanelLazy } from "@/features/admin/ad-studio-panel-lazy";
 import { DownloadCountSwitch } from "@/features/admin/download-count-switch";
@@ -438,6 +438,8 @@ export default async function AdminPage() {
                 { id: "enquiries", label: "Ad enquiries", content: <AdEnquiriesLazy /> },
                 /* owner, 2026-11-29: the all-slot discount in its own tab — one switch, the %, the end date */
                 { id: "discount", label: "Discount", content: <AdDiscountSwitchLazy /> },
+                /* owner, 2026-12-05: "Over ___ users monthly" on ad.frenzsave.com — one number, its own tab */
+                { id: "monthly-users", label: "Monthly users", content: <MonthlyUsersEditorLazy /> },
                 /* 0337 (owner, 2026-12-03): the Apps Studio slot — its spots, its price, the discount on All slots when it is full */
                 { id: "apps-studio", label: "Apps Studio", content: <AdStudioPanelLazy /> },
                 /* Self-serve campaigns paid through Paystack (Part 3) - loads when shown. */

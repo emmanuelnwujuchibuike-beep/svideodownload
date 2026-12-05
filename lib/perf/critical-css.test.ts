@@ -92,7 +92,7 @@ describe("which rules stay", () => {
 describe("every fast page is wired", () => {
   const WIRED: Record<string, string[]> = {
     landing: ["app/(marketing)/page.tsx"],
-    downloader: ["app/(marketing)/[downloader]/page.tsx"],
+    downloader: ["app/(marketing)/[downloader]/page.tsx", "app/(download)/download-site/page.tsx", "app/(download)/download-site/[downloader]/page.tsx"],
     "profile-door": ["app/(marketing)/profile/page.tsx"],
     downloads: ["app/(app)/downloads/page.tsx", "app/(app)/downloads/loading.tsx"],
     profile: ["app/u/layout.tsx"],

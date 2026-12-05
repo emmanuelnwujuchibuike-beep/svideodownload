@@ -528,9 +528,10 @@ const nextConfig: NextConfig = {
       SEO tool reports as "moved permanently".
     */
     return [
+      // the platform pages live on download.frenzsave.com since 2026-12-05: one hop straight there, not two
       ...REMOVED_SEO_PAGES.map(({ from, to }) => ({
         source: `/${from}`,
-        destination: `/${to}`,
+        destination: `https://download.frenzsave.com/${to}`,
         statusCode: 301 as const,
       })),
       // renamed blog posts (2026-10-29: the TikTok guide's new slug) — the old URL was indexed, so it moves, never 404s

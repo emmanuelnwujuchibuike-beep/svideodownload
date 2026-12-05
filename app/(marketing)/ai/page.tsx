@@ -100,6 +100,14 @@ export const metadata: Metadata = {
   (hard-law-never-ship-idle-consumption-2026-10-04).
 */
 export const revalidate = 86400;
+/*
+  🔴 force-static, like every other page in this group (2026-12-05). Without it, each regeneration died on Vercel with
+  "Page changed from static to dynamic at runtime /ai, reason: no-store fetch …upstash.io/pipeline" — the marketing
+  layout's reel warm-up reads the feed through the Redis cache — so /ai kept serving one old copy for good: the one
+  rendered without the hero videos (owner: "the ai page doesn't show the video from the download hero"). This page
+  reads no cookie or header (the sign-in gate is middleware), so nothing changes for a visitor.
+*/
+export const dynamic = "force-static";
 
 export default async function PublicFrenzAIPage() {
   /*

@@ -9,6 +9,9 @@ import { describe, expect, it } from "vitest";
 */
 const FILES = [
   "app/(marketing)/[downloader]/page.tsx",
+  "app/(download)/download-site/page.tsx",
+  "app/(download)/download-site/[downloader]/page.tsx",
+  "features/download-site/chrome.tsx",
   "app/(marketing)/blog/[slug]/page.tsx",
   "app/(marketing)/features/page.tsx",
   "app/(marketing)/support/page.tsx",

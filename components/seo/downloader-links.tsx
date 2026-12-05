@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BRAND_ICONS } from "@/lib/platform-icons";
 import { PLATFORMS } from "@/lib/platforms";
 import { AdSurface } from "@/features/monetization/ad-surface";
+import { DOWNLOAD_SITE_URL, MAIN_SITE_URL } from "@/lib/download-site/site";
 import { getPrimaryPages } from "@/lib/seo/seo-pages";
 
 /**
@@ -13,10 +14,19 @@ import { getPrimaryPages } from "@/lib/seo/seo-pages";
 export function DownloaderLinks({
   currentSlug,
   heading = "More free downloaders",
+  onDownloadSite = false,
 }: {
   currentSlug?: string;
   heading?: string;
+  /**
+   * The platform pages live on download.frenzsave.com since 2026-12-05 (lib/download-site/site.ts). There, they are
+   * this site's own paths; anywhere on frenzsave.com, their full address (no redirect hop).
+   */
+  onDownloadSite?: boolean;
 }) {
+  const base = onDownloadSite ? "" : DOWNLOAD_SITE_URL;
+  const home = onDownloadSite ? "/" : DOWNLOAD_SITE_URL;
+  const blog = onDownloadSite ? `${MAIN_SITE_URL}/blog` : "/blog";
   /* A SERVER component, so importing the generator here costs the client
      nothing — unlike site-header.tsx, which is "use client". */
   const items = getPrimaryPages().filter((d) => d.slug !== currentSlug);
@@ -46,7 +56,7 @@ export function DownloaderLinks({
             return (
               <Link
                 key={d.slug}
-                href={`/${d.slug}`}
+                href={`${base}/${d.slug}`}
                 className="group flex items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-soft transition hover:border-foreground/20 hover:shadow-card"
               >
                 <span
@@ -69,11 +79,11 @@ export function DownloaderLinks({
         </div>
         <p className="mt-6 text-sm text-muted-foreground">
           Looking for something else?{" "}
-          <Link href="/" className="font-medium text-primary hover:underline">
-            Save from every supported platform on the home page
+          <Link href={home} className="font-medium text-primary hover:underline">
+            Save from every supported platform
           </Link>{" "}
           or read our{" "}
-          <Link href="/blog" className="font-medium text-primary hover:underline">
+          <Link href={blog} className="font-medium text-primary hover:underline">
             downloading guides
           </Link>
           .

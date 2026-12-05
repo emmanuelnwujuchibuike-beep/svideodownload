@@ -205,7 +205,8 @@ export function DeferredShell() {
       */}
       <FrenzAiPromoTrigger />
       <CommandCenterMount />
-      <RegisterServiceWorker />
+      {/* never on download.frenzsave.com: the app's offline cache belongs to frenzsave.com, not to the downloader site */}
+      {/^download\./i.test(window.location.hostname) ? null : <RegisterServiceWorker />}
       <GlobalErrorCapture />
       <WebVitals />
       <AnalyticsTracker />

@@ -22,6 +22,12 @@ export interface SubsiteRouting {
   apiPrefix?: string;
   /** the old frenzsave.com paths and the subdomain page each one now lives at */
   legacy: Readonly<Record<string, string>>;
+  /**
+   * Its pages are APP pages (the app's stylesheet, runtime and app shell — download.frenzsave.com's paste box), not the
+   * plain-HTML route handlers of lib/subsites/document.ts. Such a site is left out of the plain-site host patterns
+   * (no-shell, ad-free) and the subsite CSS roots.
+   */
+  appPages?: boolean;
 }
 
 export type SubsiteRoute = { kind: "rewrite"; to: string } | { kind: "redirect"; to: string } | { kind: "pass" };

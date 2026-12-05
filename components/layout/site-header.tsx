@@ -51,7 +51,7 @@ import { profilePath } from "@/lib/social/profile-url";
   other destination, search, language and the theme are in the menu drawer, which every desktop visitor now has.
 */
 // + Guides (owner's SEO brief, 2026-11-28 §6: "add a Guides link to the main navigation") — the download guides hub
-const DESKTOP_NAV = new Set(["/#download", "/guides", "/features", "/ai", "/pricing"]);
+const DESKTOP_NAV = new Set(["/#download", "https://download.frenzsave.com/guides", "/features", "/ai", "/pricing"]);
 
 const NAV_LINKS: { href: string; labelKey: MessageKey }[] = [
   { href: "/", labelKey: "nav.home" },
@@ -60,7 +60,8 @@ const NAV_LINKS: { href: string; labelKey: MessageKey }[] = [
   // whose anchor (#products) is now the landing's Discover section.
   { href: "/ai", labelKey: "nav.ai" },
   { href: "/#download", labelKey: "nav.download" },
-  { href: "/guides", labelKey: "nav.guides" },
+  // the guides hub is on download.frenzsave.com since 2026-12-05
+  { href: "https://download.frenzsave.com/guides", labelKey: "nav.guides" },
   { href: "/pricing", labelKey: "nav.pricing" },
   // §17/§18: the business door, for everyone (signed in or not)
   { href: "/advertise", labelKey: "nav.advertise" },
@@ -702,7 +703,7 @@ export function SiteHeader({
                     return (
                       <Link
                         key={d.slug}
-                        href={`/${d.slug}`}
+                        href={`https://download.frenzsave.com/${d.slug}`}
                         onClick={closeMenu}
                         className="flex flex-col items-center gap-1.5 rounded-xl border border-border/60 p-2 transition-colors hover:bg-secondary"
                       >

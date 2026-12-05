@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { SiteFooter } from "@/components/layout/site-footer";
-import { SiteHeader } from "@/components/layout/site-header";
+import { DownloadSiteFooter as SiteFooter, DownloadSiteHeader as SiteHeader } from "@/features/download-site/chrome";
 import { DOWNLOAD_GUIDES, type DownloadGuide } from "@/lib/seo/download-guides";
 import { fitDescription, fitTitle } from "@/lib/seo/fit";
 import { jsonLd } from "@/lib/seo/json-ld";
 import { withSocial } from "@/lib/seo/page-metadata";
-import { SITE_URL } from "@/lib/site";
+import { DOWNLOAD_SITE_URL as SITE_URL } from "@/lib/download-site/site";
 
 export const dynamic = "force-static";
 
@@ -54,7 +53,7 @@ export default function GuidesPage() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ld) }} />
       <SiteHeader />
-      <main className="container max-w-4xl pb-20 pt-[calc(var(--frenz-safe-top)+7rem)] sm:pt-[calc(var(--frenz-safe-top)+8rem)]">
+      <main className="container max-w-4xl pb-20 pt-6 sm:pt-8">
         <nav aria-label="Breadcrumb">
           <ol className="flex items-center gap-2 text-sm text-muted-foreground">
             <li>

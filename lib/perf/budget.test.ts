@@ -686,6 +686,9 @@ const ENTRY_CEILING = 218 * 1024;
 const ENTRY_ROUTES = [
   "/(marketing)/page",
   "/(marketing)/[downloader]/page",
+  // download.frenzsave.com (2026-12-05): its home and the platform pages that moved from the line above
+  "/(download)/download-site/page",
+  "/(download)/download-site/[downloader]/page",
   "/(marketing)/academy/page",
   "/(marketing)/trust/page",
   "/(marketing)/learn/page",
@@ -879,6 +882,9 @@ const FULL_ENTRY_CEILINGS: Record<string, number> = {
   // the 10-29 measurements put it at 10,159 B (243,637 → 233,478). Ceilings = those measurements + the nav + a few kB.
   "/(marketing)/page": 248 * 1024,
   "/(marketing)/[downloader]/page": 238 * 1024,
+  // 2026-12-05: the platform pages moved to download.frenzsave.com with their ceiling unchanged; its home runs the same tool
+  "/(download)/download-site/page": 238 * 1024,
+  "/(download)/download-site/[downloader]/page": 238 * 1024,
   "/(app)/downloads/page": 262 * 1024,
   // 2026-11-06 — JUSTIFIED RAISE, +1 kB (owner: "the view count only counts self view and not other users' view on video
   // or image"). A photo seen in the feed, and a video whose autoplay the phone blocked, never counted a view. The fix is

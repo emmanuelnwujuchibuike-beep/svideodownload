@@ -6,7 +6,7 @@ import { preload } from "react-dom";
 import type { HeroVideoSlide } from "@/lib/hero-video/model";
 import { cn } from "@/lib/utils";
 
-import { heroPool } from "./pool";
+import { heroLive, heroPool } from "./pool";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -70,8 +70,9 @@ export function HeroVideoShow({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const key = slides.map((s) => s.video).join("|");
-  // decided once per mount: coming back to a hero whose videos are kept writes only the poster (no second download)
-  const [html] = useState(() => stageHtml(slides, !(typeof window !== "undefined" && heroPool.has(key))));
+  // decided once per mount: a hero whose videos are kept — or still playing on the page being left (a tap from the landing
+  // or /downloads to the Frenz AI page) — writes only the poster: no second download, the engine brings the same videos
+  const [html] = useState(() => stageHtml(slides, !(typeof window !== "undefined" && (heroPool.has(key) || heroLive.has(key)))));
 
   // Poster 1 is the largest thing on the first screen — hoisted into <head> as a high-priority preload (LCP)
   if (slides[0]?.poster) preload(slides[0].poster, { as: "image", fetchPriority: "high" });

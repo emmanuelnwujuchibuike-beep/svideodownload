@@ -146,14 +146,17 @@ describe("the download guides", () => {
   });
 
   it("every guide is linked and listed: sitemap, footer, the hub, the route; the homepage links the four key ones", () => {
-    expect(readFileSync("app/sitemap.ts", "utf8")).toContain("...downloadGuides,");
-    expect(readFileSync("components/layout/site-footer.tsx", "utf8")).toContain("{DOWNLOAD_GUIDES.map((g) => (");
-    expect(readFileSync("app/(marketing)/guides/page.tsx", "utf8")).toContain("DOWNLOAD_GUIDES.filter(grp.match)");
-    const route = readFileSync("app/(marketing)/[downloader]/page.tsx", "utf8");
-    expect(route).toContain("new Set([...DOWNLOAD_GUIDE_SLUGS, ...SEO_SLUGS, ...CATEGORIES])");
+    // on download.frenzsave.com since 2026-12-05 (lib/download-site/site.ts): its own sitemap, hub, route and footer
+    expect(readFileSync("app/(download)/download-site/sitemap.xml/route.ts", "utf8")).toContain("for (const slug of DOWNLOAD_PAGE_SLUGS)");
+    expect(readFileSync("features/download-site/chrome.tsx", "utf8")).toContain("DOWNLOAD_GUIDES.filter(");
+    expect(readFileSync("app/(download)/download-site/guides/page.tsx", "utf8")).toContain("DOWNLOAD_GUIDES.filter(grp.match)");
+    const route = readFileSync("app/(download)/download-site/[downloader]/page.tsx", "utf8");
+    expect(route).toContain("new Set([...DOWNLOAD_GUIDE_SLUGS, ...SEO_SLUGS])");
     expect(route.indexOf("if (guide) return downloadGuideMetadata(guide);")).toBeGreaterThan(0);
+    // and frenzsave.com still links every one, straight to its new address
+    expect(readFileSync("components/layout/site-footer.tsx", "utf8")).toContain("{DOWNLOAD_GUIDES.map((g) => (");
     expect(HOMEPAGE_GUIDE_SLUGS).toEqual(["save-snapchat-stories", "tiktok-downloader-no-watermark", "download-multiple-tiktok-videos", "clip-gta-5-gameplay"]);
     expect(readFileSync("app/(marketing)/page.tsx", "utf8")).toContain("{HOMEPAGE_GUIDE_SLUGS.map((slug) => {");
-    expect(readFileSync("components/layout/site-header.tsx", "utf8")).toContain('{ href: "/guides", labelKey: "nav.guides" },');
+    expect(readFileSync("components/layout/site-header.tsx", "utf8")).toContain('{ href: "https://download.frenzsave.com/guides", labelKey: "nav.guides" },');
   });
 });

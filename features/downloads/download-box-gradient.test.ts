@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 // Owner, 2026-11-27, last word on the paste box (screenshot): "why is this placeholder background still gradient instead
 // of plain white". The "placeholder" is the whole paste box: a plain white card, no gradient on it or inside it.
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
-const CARDS = ["features/downloads/downloads-page.tsx", "features/downloads/download-page-core.tsx", "app/(marketing)/[downloader]/page.tsx"];
+// the platform pages moved to download.frenzsave.com (2026-12-05): its home and its downloader pages
+const CARDS = ["features/downloads/downloads-page.tsx", "features/downloads/download-page-core.tsx", "app/(download)/download-site/page.tsx", "app/(download)/download-site/[downloader]/page.tsx"];
 const plainCard = (src: string) => /<Card as="section" raised [^>]*aria-label="Download a link" className="(?![^"]*fz-soft)[^"]*rounded-\[(?:22|26|30)px\][^"]*">/.test(src);
 
 describe("the download box is plain white", () => {

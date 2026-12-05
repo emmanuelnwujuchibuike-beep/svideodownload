@@ -1,9 +1,10 @@
 import { ArrowRight, BadgePercent, Download, Film, Layers, MapPin, ShieldCheck, Users } from "lucide-react";
 import Link from "@/features/subsite/link";
 
-import { AudienceStrip, Faq, OfferCards, Steps, faqLd, offerScope, type FaqItem } from "@/features/ads-site/blocks";
+import { Faq, OfferCards, Steps, faqLd, offerScope, type FaqItem } from "@/features/ads-site/blocks";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, ClosingCta, JsonLd, Section } from "@/features/ads-site/chrome";
 import { getAdsSiteData, usd } from "@/lib/ads-site/data";
+import { getMonthlyUsers, monthlyUsersLine } from "@/lib/ads-site/monthly-users";
 import { adsPageMetadata, pageGraph } from "@/lib/ads-site/seo";
 import { SELF_SERVE } from "@/lib/ads-site/site";
 
@@ -41,7 +42,8 @@ function faq(trialCents: number, hasCpm: boolean): FaqItem[] {
 }
 
 export default async function AdsHome() {
-  const data = await getAdsSiteData();
+  const [data, monthlyUsers] = await Promise.all([getAdsSiteData(), getMonthlyUsers()]);
+  const usersLine = monthlyUsersLine(monthlyUsers);
   const items = faq(data.trialCreditCents, data.fromCpmMinor !== null);
   const topOffer = data.offers[0] ?? null;
   const showcase = data.placements.slice(0, 6);
@@ -78,7 +80,13 @@ export default async function AdsHome() {
             {[data.fromPackageMinor !== null ? `Campaigns from ${usd(data.fromPackageMinor)}` : null, data.fromCpmMinor !== null ? `CPM from ${usd(data.fromCpmMinor)}` : null].filter(Boolean).join(" · ")} · prices in US dollars
           </p>
         ) : null}
-        <AudienceStrip data={data} className="mt-12" />
+        {/* owner, 2026-12-05: the four measured figures are gone — one line, the number set in Admin → Ads → Monthly users */}
+        {usersLine ? (
+          <p className="mt-8 inline-flex items-center gap-2 rounded-full bg-frenz-fill px-4 py-2 text-[15px] font-semibold">
+            <Users className="h-4 w-4 text-frenz-violet" aria-hidden />
+            {usersLine}
+          </p>
+        ) : null}
       </section>
 
       <Section id="why" title="Why advertise on Frenzsave" lead="A focused audience, in moments when they are paying attention.">

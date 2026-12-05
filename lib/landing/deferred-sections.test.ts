@@ -48,7 +48,7 @@ describe("the landing's deferred sections", () => {
   it("nothing was lost: every FAQ question and every platform page link is there", () => {
     const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     for (const f of FAQS) expect(parts.faq).toContain(esc(f.q));
-    for (const d of getPrimaryPages()) expect(parts.platforms).toContain(`href="/${d.slug}"`);
+    for (const d of getPrimaryPages()) expect(parts.platforms).toContain(`href="https://download.frenzsave.com/${d.slug}"`);
   });
 
   it("the FAQ's structured data stays in the document itself", () => {

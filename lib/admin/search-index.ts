@@ -65,6 +65,14 @@ export const ADMIN_SETTING_ENTRIES: AdminSearchEntry[] = [
     keywords: ["download count", "total downloads", "sample", "10x", "x10", "multiplier", "test figures", "paste box count", "downloads counter"],
   },
   {
+    id: "ads.monthlyUsers",
+    label: "Monthly users (\"Over ___ users monthly\" on ad.frenzsave.com)",
+    section: "ads",
+    tab: "monthly-users",
+    hint: "Ads → Monthly users",
+    keywords: ["monthly users", "users monthly", "audience", "reach", "visitors", "ad site", "advertise", "over users"],
+  },
+  {
     id: "landing.heroVideos",
     label: "Hero videos (the two videos at the top of the landing, Download page and Frenz AI)",
     section: "landing",

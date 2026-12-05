@@ -58,6 +58,9 @@ describe("direct download tickets (FOT brief 2026-10-06)", () => {
   it("answers CORS only for the site's own origins", () => {
     expect(directAllowedOrigin("https://frenzsave.com", {})).toBe("https://frenzsave.com");
     expect(directAllowedOrigin("https://evil.example", {})).toBeNull();
+    // download.frenzsave.com runs the same paste box (2026-12-05); a look-alike host does not get in
+    expect(directAllowedOrigin("https://download.frenzsave.com", {})).toBe("https://download.frenzsave.com");
+    expect(directAllowedOrigin("https://download.frenzsave.com.evil.example", {})).toBeNull();
     expect(directAllowedOrigin(null, {})).toBeNull();
     expect(directAllowedOrigin("http://localhost:3124", { DOWNLOAD_DIRECT_ORIGINS: "http://localhost:3124" })).toBe("http://localhost:3124");
   });

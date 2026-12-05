@@ -14,6 +14,9 @@ const GuestSignInPrompt = dynamic(() => import("@/features/downloads/guest-sign-
   ssr: false,
 });
 
+/** On download.frenzsave.com the account lives elsewhere: sign in continues on frenzsave.com (lib/download-site/site.ts). */
+const ContinueOnMainSheet = dynamic(() => import("@/features/download-site/continue-sheet").then((m) => m.ContinueOnMainSheet), { ssr: false });
+
 export function GuestSignInTrigger() {
   const [open, setOpen] = useState(false);
 
@@ -28,6 +31,7 @@ export function GuestSignInTrigger() {
     download ad plays while a download prepares (z-[135]), and a refusal mid-ad used to open this underneath it — and it
     says plainly why the download did not start.
   */
+  if (open && /^download\./i.test(window.location.hostname)) return <ContinueOnMainSheet onClose={() => setOpen(false)} />;
   return open ? (
     <GuestSignInPrompt
       onClose={() => setOpen(false)}

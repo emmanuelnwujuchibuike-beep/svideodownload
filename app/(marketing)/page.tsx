@@ -396,14 +396,14 @@ export default async function HomePage() {
               const g = getDownloadGuide(slug);
               return g ? (
                 <li key={slug}>
-                  <Link href={`/${slug}`} className="block rounded-2xl border border-border/70 bg-card px-4 py-3 text-[15px] font-semibold text-foreground transition hover:border-primary/40">
+                  <Link href={`https://download.frenzsave.com/${slug}`} className="block rounded-2xl border border-border/70 bg-card px-4 py-3 text-[15px] font-semibold text-foreground transition hover:border-primary/40">
                     {g.h1}
                   </Link>
                 </li>
               ) : null;
             })}
           </ul>
-          <Link href="/guides" className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">
+          <Link href="https://download.frenzsave.com/guides" className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">
             All guides
           </Link>
         </nav>

@@ -1,4 +1,5 @@
-import { SITE_URL } from "@/lib/site";
+// the guides live on download.frenzsave.com since 2026-12-05 (lib/download-site/site.ts)
+import { DOWNLOAD_SITE_URL as SITE_URL } from "@/lib/download-site/site";
 
 import type { DownloadGuide } from "./types";
 

@@ -21,6 +21,29 @@ export const BUTTON_SECONDARY =
 
 const MAIN = "https://frenzsave.com";
 
+/**
+ * Every Frenzsave site, linked from every subdomain's footer — so a search engine that finds one finds them all, and a
+ * visitor can always reach the others (owner, 2026-12-05: "all separated subdomains well packaged for SEO").
+ */
+export const FRENZSAVE_SITES: readonly SiteLink[] = [
+  { href: MAIN, label: "Frenzsave" },
+  { href: "https://download.frenzsave.com", label: "Video downloader" },
+  { href: "https://ai.frenzsave.com", label: "Frenz AI" },
+  { href: "https://wallpapers.frenzsave.com", label: "Wallpapers" },
+  { href: "https://me.frenzsave.com", label: "Frenz Social" },
+  { href: "https://exclusive.frenzsave.com", label: "Frenz Exclusive" },
+  { href: "https://ad.frenzsave.com", label: "Advertise" },
+];
+
+/** The legal and company pages — one copy of each, on frenzsave.com. */
+export const LEGAL_LINKS: readonly SiteLink[] = [
+  { href: `${MAIN}/terms`, label: "Terms of Service" },
+  { href: `${MAIN}/privacy`, label: "Privacy Policy" },
+  { href: `${MAIN}/dmca`, label: "Copyright (DMCA)" },
+  { href: `${MAIN}/about`, label: "About" },
+  { href: `${MAIN}/contact`, label: "Contact" },
+];
+
 export interface SiteLink {
   href: string;
   label: string;
@@ -37,7 +60,15 @@ export interface SiteChromeConfig {
   pages: readonly SiteLink[];
   /** the header's one button */
   primary: SiteLink;
-  footer: { blurb: string; pagesTitle: string; linksTitle: string; links: readonly SiteLink[]; note: string };
+  footer: {
+    blurb: string;
+    pagesTitle: string;
+    linksTitle: string;
+    links: readonly SiteLink[];
+    note: string;
+    /** more link columns, before the standard ones (download.frenzsave.com: every downloader page and guide) */
+    columns?: readonly { title: string; links: readonly SiteLink[] }[];
+  };
   closing: { title: string; primary: SiteLink; secondary: SiteLink };
 }
 
@@ -68,6 +99,24 @@ export function Section({ id, title, lead, children, className }: { id: string; 
 
 export function JsonLd({ data }: { data: unknown }) {
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(data) }} />;
+}
+
+/** One footer column: a heading and its links. */
+function FooterList({ title, links }: { title: string; links: readonly SiteLink[] }) {
+  return (
+    <nav aria-label={title}>
+      <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{title}</p>
+      <ul className="mt-3 space-y-1">
+        {links.map((l) => (
+          <li key={l.href}>
+            <SiteAnchor href={l.href} className="inline-flex min-h-[2.25rem] items-center text-[14px] text-foreground/80 hover:text-foreground">
+              {l.label}
+            </SiteAnchor>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
 }
 
 export function makeSiteChrome(c: SiteChromeConfig) {
@@ -137,39 +186,31 @@ export function makeSiteChrome(c: SiteChromeConfig) {
 
   function Footer() {
     const year = new Date().getUTCFullYear();
-    const linkClass = "inline-flex min-h-[2.25rem] items-center text-[14px] text-foreground/80 hover:text-foreground";
     return (
       <footer className="mt-24 border-t border-frenz-line">
-        <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
-          <div>
+        <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-4">
+          <div className="md:col-span-2 lg:col-span-4">
             <Wordmark />
-            <p className="mt-3 max-w-sm text-[14px] leading-relaxed text-muted-foreground">{c.footer.blurb}</p>
+            <p className="mt-3 max-w-xl text-[14px] leading-relaxed text-muted-foreground">{c.footer.blurb}</p>
           </div>
-          <nav aria-label={c.footer.pagesTitle}>
-            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{c.footer.pagesTitle}</p>
-            <ul className="mt-3 space-y-1">
-              {c.pages.map((p) => (
-                <li key={p.href}>
-                  <SiteAnchor href={p.href} className={linkClass}>
-                    {p.label}
-                  </SiteAnchor>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <nav aria-label={c.footer.linksTitle}>
-            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{c.footer.linksTitle}</p>
-            <ul className="mt-3 space-y-1">
-              {[...c.footer.links, { href: MAIN, label: "frenzsave.com" }, { href: `${MAIN}/privacy`, label: "Privacy" }, { href: `${MAIN}/terms`, label: "Terms" }].map((l) => (
-                <li key={l.href}>
-                  <SiteAnchor href={l.href} className={linkClass}>
-                    {l.label}
-                  </SiteAnchor>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          {(c.footer.columns ?? []).map((col) => (
+            <FooterList key={col.title} title={col.title} links={col.links} />
+          ))}
+          <FooterList title={c.footer.pagesTitle} links={c.pages} />
+          <FooterList title={c.footer.linksTitle} links={c.footer.links} />
+          <FooterList title="Frenzsave sites" links={FRENZSAVE_SITES} />
         </div>
+        <nav aria-label="Legal" className="mx-auto w-full max-w-6xl border-t border-frenz-line px-4 py-6 sm:px-6">
+          <ul className="flex flex-wrap gap-x-5 gap-y-1">
+            {LEGAL_LINKS.map((l) => (
+              <li key={l.href}>
+                <SiteAnchor href={l.href} className="inline-flex min-h-[2.25rem] items-center text-[13.5px] text-foreground/75 hover:text-foreground">
+                  {l.label}
+                </SiteAnchor>
+              </li>
+            ))}
+          </ul>
+        </nav>
         <p className="mx-auto w-full max-w-6xl px-4 pb-10 text-[12.5px] text-muted-foreground sm:px-6">
           © {year} Frenzsave. {c.footer.note}
         </p>

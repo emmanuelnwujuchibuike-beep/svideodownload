@@ -63,7 +63,7 @@ export default function NotFound() {
               return (
                 <Link
                   key={d.slug}
-                  href={`/${d.slug}`}
+                  href={`https://download.frenzsave.com/${d.slug}`}
                   className="group flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-soft transition hover:border-foreground/20 hover:shadow-card"
                 >
                   <span

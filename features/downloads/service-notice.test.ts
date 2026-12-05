@@ -23,9 +23,11 @@ describe("service warning above the paste box (owner 2026-11-02, Supabase outage
   it("sits above the paste box on the landing, /downloads and every downloader page", () => {
     expect(src("components/landing/hero.tsx")).toContain("notice={landing.serviceNoticeEnabled ? <ServiceNotice /> : null}");
     expect(src("app/(app)/downloads/page.tsx")).toContain("notice={landing.serviceNoticeEnabled ? <ServiceNotice /> : null}");
-    const dl = src("app/(marketing)/[downloader]/page.tsx");
-    expect(dl.indexOf("<ServiceNotice")).toBeGreaterThan(-1);
-    expect(dl.indexOf("<ServiceNotice")).toBeLessThan(dl.indexOf("<DownloadBox"));
+    // the downloader pages live on download.frenzsave.com since 2026-12-05
+    for (const dl of [src("app/(download)/download-site/[downloader]/page.tsx"), src("app/(download)/download-site/page.tsx")]) {
+      expect(dl.indexOf("<ServiceNotice")).toBeGreaterThan(-1);
+      expect(dl.indexOf("<ServiceNotice")).toBeLessThan(dl.indexOf("<DownloadBox"));
+    }
     for (const p of ["features/downloads/download-page-core.tsx", "features/downloads/downloads-page.tsx"]) {
       const s = src(p);
       expect(s.indexOf("{notice ?")).toBeLessThan(s.indexOf("<DownloadBox"));

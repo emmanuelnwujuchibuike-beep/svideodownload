@@ -101,7 +101,8 @@ export function directWorkerBase(env: Record<string, string | undefined> = proce
 /** Origins the worker answers CORS for: the site, plus any listed in DOWNLOAD_DIRECT_ORIGINS. */
 export function directAllowedOrigin(origin: string | null, env: Record<string, string | undefined> = process.env): string | null {
   if (!origin) return null;
-  const allowed = new Set(["https://frenzsave.com", "https://www.frenzsave.com"]);
+  // download.frenzsave.com runs the same paste box (lib/download-site/site.ts, 2026-12-05)
+  const allowed = new Set(["https://frenzsave.com", "https://www.frenzsave.com", "https://download.frenzsave.com"]);
   for (const o of (env.DOWNLOAD_DIRECT_ORIGINS ?? "").split(",")) if (o.trim()) allowed.add(o.trim().replace(/\/$/, ""));
   return allowed.has(origin) ? origin : null;
 }

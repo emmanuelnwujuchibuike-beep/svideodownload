@@ -10,7 +10,7 @@ export type { DownloadGuide, GuideFeature, GuideFeatureId, GuideStep } from "./t
 /**
  * Every SEO download guide, in the order the Guides hub, the footer's "Downloaders" column and the sitemap list them
  * (owner's SEO brief, 2026-11-28). One record per page; the template is features/seo/download-guide-page.tsx and the
- * route is app/(marketing)/[downloader]/page.tsx (the one root-level dynamic segment).
+ * route is app/(download)/download-site/[downloader]/page.tsx (download.frenzsave.com since 2026-12-05).
  */
 export const DOWNLOAD_GUIDES: readonly DownloadGuide[] = [...SNAPCHAT_GUIDES, ...TIKTOK_GUIDES, ...PLATFORM_GUIDES, ...HOWTO_GUIDES].map((g) => ({
   ...g,

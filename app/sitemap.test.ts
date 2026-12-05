@@ -76,14 +76,12 @@ describe("sitemap contents — public content only (owner, 2026-10-29)", () => {
     expect(forbidden(bad)).toEqual(bad.slice(0, 5));
   });
 
-  it("lists the 11 platform pages and every download guide — each URL exactly once", () => {
-    // 2026-11-28: the SEO download guides joined the sitemap; four of them reuse a platform page's URL (listed once)
-    const expected = new Set([...getPrimaryPages().map((p) => `/${p.slug}`), ...DOWNLOAD_GUIDES.map((g) => `/${g.slug}`)]);
-    for (const p of expected) expect(paths, p).toContain(p);
+  it("lists none of the platform pages, download guides or /guides: they live on download.frenzsave.com (2026-12-05)", () => {
+    const moved = new Set([...getPrimaryPages().map((p) => `/${p.slug}`), ...DOWNLOAD_GUIDES.map((g) => `/${g.slug}`), "/guides"]);
+    expect(paths.filter((p) => moved.has(p))).toEqual([]);
     expect(new Set(paths).size).toBe(paths.length);
-    const downloaders = paths.filter((p) => /-downloader$/.test(p));
-    expect(downloaders.sort()).toEqual([...expected].filter((p) => /-downloader$/.test(p)).sort());
-    expect(paths).toContain("/guides");
+    // teeth: the check sees a moved page
+    expect(["/tiktok-video-downloader"].filter((p) => moved.has(p))).toHaveLength(1);
   });
 
   it("keeps the owner's public pages", () => {

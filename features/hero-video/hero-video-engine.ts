@@ -3,7 +3,7 @@ import type { HeroVideoSlide } from "@/lib/hero-video/model";
 import { installOneAudible } from "@/lib/media/one-audible";
 
 import { heroVideoStore } from "./hero-video-store";
-import { heroPool } from "./pool";
+import { heroLive, heroPool } from "./pool";
 import { attachSwipe } from "./use-hero-swipe";
 
 /**
@@ -57,11 +57,12 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
     for (const v of kept.videos) stage.appendChild(v);
     list.push(...kept.videos);
   } else {
+    // the HTML's Video 1 — or none, when this page was drawn while the same hero was live on the page being left and its
+    // videos did not reach the pool after all: then Video 1 is made here (videoAt) and given its file below
     const first = stage.querySelector("video");
-    if (!first) return () => undefined;
-    list.push(first);
+    if (first) list.push(first);
   }
-  const still = list[0]!.hasAttribute("data-still") || tiredThisVisit();
+  const still = !!list[0]?.hasAttribute("data-still") || tiredThisVisit() || (!list[0] && quietDevice());
   for (const v of list) {
     v.muted = true;
     v.defaultMuted = true;
@@ -71,13 +72,17 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
   heroVideoStore.set({ sound: false, note: "", count: n, index: cur });
   if (still) {
     // Poster 1 only — nothing downloaded, no speaker
-    list[0]!.removeAttribute("autoplay");
-    if (list[0]!.getAttribute("src")) {
-      list[0]!.removeAttribute("src");
-      list[0]!.load();
+    const v0 = list[0];
+    if (v0) {
+      v0.removeAttribute("autoplay");
+      if (v0.getAttribute("src")) {
+        v0.removeAttribute("src");
+        v0.load();
+      }
     }
     return () => heroVideoStore.set({ available: false, count: 0, index: 0 });
   }
+  heroLive.add(key);
 
   /** Video i's element, made on first need (Video 2 is never in the HTML). */
   const videoAt = (i: number): HTMLVideoElement => {
@@ -443,8 +448,8 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
   heroVideoStore.register({ toggleSound: () => void toggleSound(), drag, release, goTo });
 
   // the video on screen plays now — Video 1 from the HTML usually already is; a kept one carries on from its frame
-  if (!list[cur]!.getAttribute("src")) give(cur);
-  void playOne(list[cur]!);
+  if (!list[cur]?.getAttribute("src")) give(cur);
+  void playOne(videoAt(cur));
   resetQuality();
   quality = window.setInterval(checkQuality, QUALITY_EVERY_MS);
 
@@ -489,9 +494,28 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
       v.remove();
     }
     if (keep.length === list.length && keep.length > 0) heroPool.set(key, { videos: keep, index: cur });
+    heroLive.delete(key);
     heroVideoStore.register(null);
     heroVideoStore.set({ available: false, sound: false, note: "", count: 0, index: 0 });
   };
+}
+
+/** The page's inline guard, for a Video 1 made here rather than in the HTML: Reduce Motion, Data Saver, 2G, low memory. */
+function quietDevice(): boolean {
+  try {
+    const n = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string }; deviceMemory?: number };
+    const c = n.connection ?? {};
+    return (
+      !!c.saveData ||
+      c.effectiveType === "2g" ||
+      c.effectiveType === "slow-2g" ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      (!!n.deviceMemory && n.deviceMemory < 2) ||
+      (n.hardwareConcurrency || 4) <= 2
+    );
+  } catch {
+    return false;
+  }
 }
 
 function tiredThisVisit(): boolean {

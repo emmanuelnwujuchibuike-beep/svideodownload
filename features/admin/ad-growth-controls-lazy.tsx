@@ -10,4 +10,6 @@ export const AdCaseStudiesLazy = dynamic(() => import("./ad-growth-controls").th
 export const AdDiscountSwitchLazy = dynamic(() => import("./ad-discount-switch").then((m) => m.AdDiscountSwitch), { ssr: false });
 /** Ad enquiries (0340): applications and messages from ad.frenzsave.com. */
 export const AdEnquiriesLazy = dynamic(() => import("./ad-enquiries").then((m) => m.AdEnquiries), { ssr: false });
+/** Monthly users (owner, 2026-12-05): the number behind "Over ___ users monthly" on ad.frenzsave.com. */
+export const MonthlyUsersEditorLazy = dynamic(() => import("./monthly-users-editor").then((m) => m.MonthlyUsersEditor), { ssr: false });
 export const AdHouseStatsLazy = dynamic(() => import("./ad-growth-controls").then((m) => m.AdHouseStats), { ssr: false });

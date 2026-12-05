@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { SUBSITES } from "./registry";
+import { PLAIN_SUBSITES, SUBSITES } from "./registry";
 import { mainHostOf, subsiteOf } from "./route";
 
 /*
@@ -11,7 +11,8 @@ import { mainHostOf, subsiteOf } from "./route";
   costs more than the pattern (lib/perf/budget.test.ts). These tests hold all three, and the CSS setup, to the registry.
 */
 const code = (f: string) => readFileSync(f, "utf8");
-const subs = SUBSITES.map((s) => s.sub).sort();
+// the inline patterns name the plain-HTML sites only: an app-page site (download.) runs the app shell and its ads
+const subs = PLAIN_SUBSITES.map((s) => s.sub).sort();
 
 describe("the subsite registry and its every-page copies agree", () => {
   it("each inline host pattern names exactly the registered subdomains", () => {
@@ -26,7 +27,7 @@ describe("the subsite registry and its every-page copies agree", () => {
     const adFree = code("lib/monetization/ad-free-routes.ts");
     const cssRoots = code("lib/subsites/css-roots.ts");
     const tw = code("tailwind.config.ts");
-    for (const s of SUBSITES) {
+    for (const s of PLAIN_SUBSITES) {
       const name = s.folder.slice(1);
       expect(adFree, name).toContain(`|${name}`);
       expect(cssRoots, name).toContain(`"app/${name}"`);
@@ -35,6 +36,19 @@ describe("the subsite registry and its every-page copies agree", () => {
       // the home is a route that renders its view through lib/subsites/document.ts — no layout, no React runtime
       expect(code(`app/${name}/route.ts`), name).toMatch(/subsiteResponse\(\w+_DOC/);
     }
+  });
+
+  it("an app-page site is none of those: it keeps the shell, its ads and the app stylesheet", () => {
+    const app = SUBSITES.filter((s) => s.appPages);
+    expect(app.map((s) => s.sub)).toEqual(["download"]);
+    for (const s of app) {
+      const name = s.folder.slice(1);
+      expect(code("lib/monetization/ad-free-routes.ts"), name).not.toContain(`|${name}`);
+      expect(code("lib/subsites/css-roots.ts"), name).not.toContain(name);
+      expect(code("tailwind.config.ts"), name).not.toContain(name);
+    }
+    // teeth: the plain list really leaves it out
+    expect(PLAIN_SUBSITES.some((s) => s.sub === "download")).toBe(false);
   });
 
   it("teeth: an unregistered host is the main site", () => {

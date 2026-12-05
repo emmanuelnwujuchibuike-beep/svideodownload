@@ -149,7 +149,9 @@ describe("admin routes and panels", () => {
     expect(page).not.toMatch(stacked);
     expect('{ id: "x", label: "X", content: <><AdPlatformControlsLazy /><AdTrialSettingsLazy /></> },').toMatch(stacked);
     // 0340 (2026-12-04): + Ad enquiries, its own tab, loaded the same way
-    expect(code("features/admin/ad-growth-controls-lazy.tsx").match(/ssr: false/g)).toHaveLength(6);
+    // 2026-12-05: + Monthly users ("Over ___ users monthly" on ad.frenzsave.com), its own tab, loaded the same way
+    expect(code("features/admin/ad-growth-controls-lazy.tsx").match(/ssr: false/g)).toHaveLength(7);
+    expect(page).toContain('{ id: "monthly-users", label: "Monthly users", content: <MonthlyUsersEditorLazy /> },');
     expect(code("features/admin/ad-growth-controls.tsx")).not.toMatch(/setInterval|refetchInterval/);
     for (const f of ["features/admin/ad-campaigns-desk-lazy.tsx", "features/admin/ad-platform-controls-lazy.tsx"]) expect(code(f)).toContain("ssr: false");
     for (const f of ["features/admin/ad-campaigns-desk.tsx", "features/admin/ad-platform-controls.tsx"]) {

@@ -12,32 +12,6 @@ import { cn } from "@/lib/utils";
 
 const CARD = "rounded-[22px] border border-frenz-line bg-background";
 
-/** The measured audience in one strip. Each figure appears only above its publishing floor (public-offer.ts). */
-export function AudienceStrip({ data, className }: { data: AdsSiteData; className?: string }) {
-  const a = data.audience;
-  const stats = [
-    a.activeVisitors !== null ? { value: compactCount(a.activeVisitors), label: "people visited in the last 30 days" } : null,
-    a.monthlyViews !== null ? { value: compactCount(a.monthlyViews), label: "page views in the last 30 days" } : null,
-    a.dailyViews !== null ? { value: compactCount(a.dailyViews), label: "page views on a typical day" } : null,
-    a.located && a.countries.length > 0 ? { value: String(a.countries.length), label: "countries with regular visitors" } : null,
-  ].filter((s): s is { value: string; label: string } => s !== null);
-  if (!stats.length) return null;
-  const when = longDate(data.audienceMeasuredAt);
-  return (
-    <div className={className}>
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[22px] border border-frenz-line bg-frenz-line md:grid-cols-4">
-        {stats.map((s) => (
-          <div key={s.label} className="bg-background p-5">
-            <dt className="text-[13px] leading-snug text-muted-foreground">{s.label}</dt>
-            <dd className="order-first font-brand text-[2rem] font-bold tracking-[-0.03em] tabular-nums">{s.value}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="mt-2.5 text-[12.5px] text-muted-foreground">Measured by Frenzsave&apos;s own analytics{when ? `, updated ${when}` : ""}. Not an estimate, and not a third-party claim.</p>
-    </div>
-  );
-}
-
 function PriceCell({ list, price, percent }: { list: number; price: number; percent: number }) {
   return (
     <span className="inline-flex flex-wrap items-baseline gap-x-1.5">

@@ -212,14 +212,15 @@ export function SiteFooter({ locale = DEFAULT_LOCALE }: { locale?: LocaleCode } 
       */}
       <nav aria-label="Downloaders" className="container mt-12 border-t border-border/40 pt-8">
         <h3 className="text-sm font-semibold tracking-wide">
-          <Link href="/guides" className="transition-colors hover:text-foreground">
+          {/* the downloader pages and guides live on download.frenzsave.com since 2026-12-05 */}
+          <Link href="https://download.frenzsave.com/guides" className="transition-colors hover:text-foreground">
             Downloaders
           </Link>
         </h3>
         <ul className="mt-3 grid gap-x-6 gap-y-2.5 text-sm text-muted-foreground sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
           {DOWNLOAD_GUIDES.map((g) => (
             <li key={g.slug}>
-              <Link href={`/${g.slug}`} className="transition-colors hover:text-foreground">
+              <Link href={`https://download.frenzsave.com/${g.slug}`} className="transition-colors hover:text-foreground">
                 {g.name}
               </Link>
             </li>

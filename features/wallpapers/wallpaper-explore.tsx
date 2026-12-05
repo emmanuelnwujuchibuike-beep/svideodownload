@@ -148,6 +148,7 @@ export function WallpaperExplore({
   canEngage,
   openReels = false,
   admin = false,
+  initialCategory = null,
   children,
 }: {
   items: Wallpaper[];
@@ -162,6 +163,11 @@ export function WallpaperExplore({
   /** Entered from a "browse full screen" link — skip the grid entirely. */
   openReels?: boolean;
   /**
+   * `?category=` from the address (2026-12-05): a category page on wallpapers.frenzsave.com sends its visitor here with
+   * the category chosen. Only a category the library really has is taken; anything else leaves "All".
+   */
+  initialCategory?: string | null;
+  /**
    * Rendered inside `<main>`, below the grid — the page's readable content
    * (`WallpaperSeoContent`). Passed in as a slot rather than imported here
    * because it is a SERVER component: prose and links that ship as HTML with no
@@ -174,7 +180,9 @@ export function WallpaperExplore({
   const [viewer, setViewer] = useState<number | null>(openReels ? 0 : null);
   const { allowance, download, limitHit, closeLimit, proRequired, closeProRequired } = useWallpaperDownload();
 
-  const [category, setCategory] = useState<string>("all");
+  const [category, setCategory] = useState<string>(() =>
+    initialCategory ? (items.find((w) => w.category.toLowerCase() === initialCategory.toLowerCase())?.category ?? "all") : "all",
+  );
   const [type, setType] = useState<WallpaperType | "all">("all");
   /*
     Newest by default (owner, 2026-08-09: "make the wallpaper page to show

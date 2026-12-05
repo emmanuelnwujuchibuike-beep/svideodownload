@@ -24,6 +24,8 @@ const MAIN = "https://frenzsave.com";
 export interface SiteLink {
   href: string;
   label: string;
+  /** a shorter label for a phone, where the header has little room beside the name */
+  short?: string;
 }
 
 export interface SiteChromeConfig {
@@ -101,8 +103,15 @@ export function makeSiteChrome(c: SiteChromeConfig) {
             </ul>
           </nav>
           <div className="flex items-center gap-2">
-            <SiteAnchor href={c.primary.href} className={cn(BUTTON_PRIMARY, "px-4 text-[13.5px] sm:px-5 sm:text-[14.5px]")}>
-              {c.primary.label}
+            <SiteAnchor href={c.primary.href} className={cn(BUTTON_PRIMARY, "whitespace-nowrap px-4 text-[13.5px] sm:px-5 sm:text-[14.5px]")}>
+              {c.primary.short ? (
+                <>
+                  <span className="sm:hidden">{c.primary.short}</span>
+                  <span className="hidden sm:inline">{c.primary.label}</span>
+                </>
+              ) : (
+                c.primary.label
+              )}
             </SiteAnchor>
             <details className="group relative lg:hidden">
               <summary aria-label="Menu" className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full border border-frenz-line [&::-webkit-details-marker]:hidden">

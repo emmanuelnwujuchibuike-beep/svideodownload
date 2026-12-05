@@ -29,6 +29,7 @@ export const ENTRY_CSS_ROOTS = [
   "app/ads-site",
   // ai.frenzsave.com (2026-12-05), the same way
   "app/ai-site",
+  "app/wallpapers-site",
 ];
 
 const SOURCE = /\.(tsx?|jsx?|mjs)$/;

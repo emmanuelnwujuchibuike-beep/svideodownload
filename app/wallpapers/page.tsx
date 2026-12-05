@@ -85,7 +85,7 @@ export const metadata: Metadata = {
   top level, so Next held the whole HTML response on a cold document request.
   See app/(app)/home/page.tsx for why `loading.tsx` alone cannot fix that.
 */
-export default function WallpapersPage(props: { searchParams: Promise<{ reels?: string }> }) {
+export default function WallpapersPage(props: { searchParams: Promise<{ reels?: string; category?: string }> }) {
   // the redesigned page's own skeleton (2026-10-22) — the generic loader showed the old chrome on a cold load
   return (
     <Suspense fallback={<WallpaperExploreSkeleton />}>
@@ -97,7 +97,7 @@ export default function WallpapersPage(props: { searchParams: Promise<{ reels?: 
 async function WallpapersData({
   searchParams,
 }: {
-  searchParams: Promise<{ reels?: string }>;
+  searchParams: Promise<{ reels?: string; category?: string }>;
 }) {
   let viewerId: string | null = null;
   try {
@@ -111,7 +111,7 @@ async function WallpapersData({
   }
 
   // 0336: an admin gets the Free / Pro tools on this page (the check is the same one every admin route uses)
-  const [items, { reels }, admin] = await Promise.all([
+  const [items, { reels, category }, admin] = await Promise.all([
     listWallpapers(viewerId),
     searchParams,
     viewerId ? getAdminUser().then((u) => !!u).catch(() => false) : Promise.resolve(false),
@@ -130,7 +130,7 @@ async function WallpapersData({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLd(wallpapersJsonLd(items, siteUrl)) }}
       />
-      <WallpaperExplore items={items} canEngage={!!viewerId} openReels={reels === "1"} admin={admin}>
+      <WallpaperExplore items={items} canEngage={!!viewerId} openReels={reels === "1"} admin={admin} initialCategory={typeof category === "string" ? category.slice(0, 60) : null}>
         <WallpaperSeoContent items={items} />
       </WallpaperExplore>
       {/*

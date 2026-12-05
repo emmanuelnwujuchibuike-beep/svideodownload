@@ -1,5 +1,6 @@
 import { ADS_ROUTING } from "@/lib/ads-site/site";
 import { AI_ROUTING } from "@/lib/ai-site/site";
+import { WALLPAPERS_ROUTING } from "@/lib/wallpapers-site/site";
 
 import type { SubsiteRouting } from "./route";
 
@@ -7,4 +8,4 @@ import type { SubsiteRouting } from "./route";
  * Every product subdomain this app serves, in the order the owner added them (2026-12-04: ad, then ai, wallpapers,
  * social, exclusive — one at a time). The middleware routes all of them through lib/subsites/route.ts.
  */
-export const SUBSITES: readonly SubsiteRouting[] = [ADS_ROUTING, AI_ROUTING];
+export const SUBSITES: readonly SubsiteRouting[] = [ADS_ROUTING, AI_ROUTING, WALLPAPERS_ROUTING];

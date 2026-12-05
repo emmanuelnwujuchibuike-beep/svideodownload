@@ -14,6 +14,8 @@ export interface SubsiteRouting {
   folder: string;
   /** every public page path on the subdomain (`/`, `/pricing` …) */
   pages: readonly string[];
+  /** pages named by live data (a wallpaper category): any path matching this is served, and its page 404s itself when unknown */
+  dynamicPages?: RegExp;
   /** files served at its root besides the pages */
   files: readonly string[];
   /** an API prefix the subdomain's own forms post to, answered as it is */
@@ -60,7 +62,7 @@ export function routeSubsites(sites: readonly SubsiteRouting[], input: { host: s
   if (site) {
     // Next's own files and the subsite's own API answer as they are
     if (path.startsWith("/_next/") || (site.apiPrefix && path.startsWith(site.apiPrefix))) return { kind: "pass" };
-    if (site.pages.includes(path) || site.files.includes(path)) {
+    if (site.pages.includes(path) || site.files.includes(path) || site.dynamicPages?.test(path)) {
       return { kind: "rewrite", to: `${site.folder}${path === "/" ? "" : path}${search}` };
     }
     // an old frenzsave.com address typed on the subdomain lands on its new page

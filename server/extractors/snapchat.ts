@@ -102,6 +102,90 @@ export function snapFormat(snap: Snap, i: number, count: number): MediaFormat {
   };
 }
 
+/**
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  SNAPCHAT'S NEW PAGE (seen 2026-12-05) — the story is in the streamed data
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * Owner, 2026-12-05: "why snapchat story link suddenly started downloading a whole profile upload instead of only
+ * the stories". Snapchat moved snapchat.com to streamed React data: there is no `__NEXT_DATA__` any more, so the
+ * `story.snapList` read below never ran, and every link fell to the blanket CDN scan — which collects the page's
+ * ld+json Spotlight clips and saved highlights too. A 4-snap story came back as 27 "stories".
+ *
+ * The link's own entry is now `"playback":{"kind":"story","sequence":{"items":[{kind,id,src,posterSrc},…]}}` inside
+ * the `self.__next_f.push([1,"…"])` chunks: exactly the snaps of the story the link opened (or the one clip of a
+ * Spotlight / highlight link), never the profile's other collections. The FIRST playback is the entry's.
+ */
+export interface StreamPlayback {
+  kind: string;
+  snaps: Snap[];
+}
+
+/** The page's streamed data, decoded and joined (each chunk is a JSON string literal). */
+function streamText(html: string): string {
+  let out = "";
+  for (const m of html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)) {
+    try {
+      out += JSON.parse(m[1]!) as string;
+    } catch {
+      /* a chunk we cannot read is skipped, never guessed at */
+    }
+  }
+  return out;
+}
+
+/** The JSON array starting at `from` (which must be "["), cut by bracket depth outside strings. */
+function arrayAt(text: string, from: number): unknown[] | null {
+  let depth = 0;
+  let inString = false;
+  for (let i = from; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      if (c === "\\") i++;
+      else if (c === '"') inString = false;
+      continue;
+    }
+    if (c === '"') inString = true;
+    else if (c === "[" || c === "{") depth++;
+    else if (c === "]" || c === "}") {
+      depth--;
+      if (depth === 0) {
+        try {
+          const v = JSON.parse(text.slice(from, i + 1)) as unknown;
+          return Array.isArray(v) ? v : null;
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/** The entry's playback — its kind and its snaps — or null when the page does not carry one. Exported for the tests. */
+export function playbackFromStream(html: string): StreamPlayback | null {
+  const text = streamText(html);
+  const at = text.search(/"playback":\{"kind":"[a-z_]+"/);
+  if (at < 0) return null;
+  const kind = /"playback":\{"kind":"([a-z_]+)"/.exec(text.slice(at))![1]!;
+  const itemsAt = text.indexOf('"items":[', at);
+  // the items must belong to THIS playback: no second playback may start before them
+  const nextPlayback = text.indexOf('"playback":{', at + 1);
+  if (itemsAt < 0 || (nextPlayback > -1 && nextPlayback < itemsAt)) return null;
+  const items = arrayAt(text, itemsAt + '"items":'.length) ?? [];
+  const snaps: Snap[] = [];
+  for (const raw of items) {
+    const it = raw as { kind?: unknown; id?: unknown; src?: unknown; posterSrc?: unknown };
+    if (typeof it.src !== "string" || !/^https:\/\/[a-z0-9.-]*sc-cdn\.net\//i.test(it.src)) continue;
+    snaps.push({
+      snapId: typeof it.id === "string" ? it.id : undefined,
+      snapMediaType: it.kind === "image" ? 0 : 1,
+      snapUrls: { mediaUrl: it.src, mediaPreviewUrl: typeof it.posterSrc === "string" ? it.posterSrc : undefined },
+    });
+  }
+  return snaps.length ? { kind, snaps } : null;
+}
+
 const IMAGE_EXT = /\.(?:jpe?g|png|webp|gif|heic)(?:$|\?)/i;
 
 /** The media id — the filename segment before the `.<rendition>.` marker. */
@@ -516,6 +600,26 @@ export const snapchatExtractor: Extractor = {
         }
       } catch {
         /* fall through to regex */
+      }
+    }
+
+    /*
+      Snapchat's streamed page (2026-12-05): the link's own playback — the story's snaps, or the one Spotlight /
+      highlight clip — read BEFORE the blanket scan below, which would also collect the profile's other collections
+      (playbackFromStream, above).
+    */
+    if (!mediaUrl && !formats?.length) {
+      const playback = playbackFromStream(html);
+      if (playback) {
+        const seen = new Set<string>();
+        const snaps = playback.snaps.filter((s) => {
+          const media = strValue(s.snapUrls?.mediaUrl) ?? "";
+          const key = strValue(s.snapId) ?? (media.split("?")[0] ?? media);
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+        formats = snaps.map((s, i) => snapFormat(s, i, snaps.length));
       }
     }
 

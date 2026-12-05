@@ -349,3 +349,57 @@ describe("a 404 from Snapchat's own page is ContentUnavailableError", () => {
     await expect(extractWith(503, SHELL_404)).rejects.not.toBeInstanceOf(ContentUnavailableError);
   });
 });
+
+/*
+  Owner, 2026-12-05: "why snapchat story link suddenly started downloading a whole profile upload instead of only the
+  stories". Snapchat's page lost `__NEXT_DATA__`; the story now lives in the streamed data as the entry's `playback`,
+  while the page's ld+json lists the profile's Spotlight and saved highlights. The blanket scan collected all of them.
+  This fixture is the live page's shape (2026-12-05), cut down.
+*/
+describe("Snapchat's streamed page — a story link returns the story, never the profile", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  const cdn = (id: string) => `https://cf-st.sc-cdn.net/d/${id}.1034.IRZXSOY?mo=Gl0a&uc=75`;
+  const furniture =
+    '<script type="application/ld+json">' +
+    JSON.stringify({ "@type": "VideoObject", contentUrl: cdn("SPOTLIGHTxx1") }) +
+    '</script><script type="application/ld+json">' +
+    JSON.stringify({ "@type": "ItemList", itemListElement: ["HIGHLIGHTa1", "HIGHLIGHTb2", "HIGHLIGHTc3"].map((id) => ({ "@type": "VideoObject", contentUrl: cdn(id) })) }) +
+    "</script>";
+  const playback = (items: { kind: string; id: string; src: string }[]) =>
+    `<script>self.__next_f.push([1,${JSON.stringify(
+      `2:[["$","$L27",null,{"entry":{"id":"STORY","playback":{"kind":"story","sequence":{"items":${JSON.stringify(items.map((i) => ({ ...i, posterSrc: cdn(`${i.id}poster`) })))}}}}}]]\n`,
+    )}])</script>`;
+  const story = [
+    { kind: "video", id: "STORYsnap1", src: cdn("STORYsnap1") },
+    { kind: "image", id: "STORYsnap2", src: "https://cf-st.sc-cdn.net/d/STORYsnap2.1034.IRZXSOY?uc=75" },
+  ];
+
+  async function extractPage(html: string) {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(html, { status: 200, headers: { "content-type": "text/html" } })));
+    const { snapchatExtractor } = await import("./snapchat");
+    return snapchatExtractor.extract("https://snapchat.com/t/HTXKu9D8");
+  }
+
+  it("reads the entry's playback: exactly the story's snaps, each its own item", async () => {
+    const { playbackFromStream } = await import("./snapchat");
+    const p = playbackFromStream(`<html>${furniture}${playback(story)}</html>`);
+    expect(p?.kind).toBe("story");
+    expect(p?.snaps.map((s) => s.snapMediaType)).toEqual([1, 0]);
+
+    const r = await extractPage(`<html>${furniture}${playback(story)}</html>`);
+    const urls = r.formats.map((f) => f.directUrl ?? "");
+    expect(urls).toHaveLength(2);
+    expect(urls.every((u) => u.includes("STORYsnap"))).toBe(true);
+    expect(urls.some((u) => /SPOTLIGHT|HIGHLIGHT/.test(u))).toBe(false);
+    expect(r.formats.map((f) => f.kind)).toEqual(["video", "image"]);
+  });
+
+  it("teeth: without the playback the blanket scan takes the profile's Spotlight and highlights — the reported bug", async () => {
+    const r = await extractPage(`<html>${furniture}</html>`);
+    expect(r.formats.some((f) => /SPOTLIGHT|HIGHLIGHT/.test(f.directUrl ?? ""))).toBe(true);
+  });
+});

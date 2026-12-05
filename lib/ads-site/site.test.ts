@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -20,6 +20,13 @@ describe("ad.frenzsave.com routing", () => {
   it("lets Next's files and the form's API through untouched", () => {
     expect(r("ad.frenzsave.com", "/_next/data/x.json")).toEqual({ kind: "pass" });
     expect(r("ad.frenzsave.com", "/api/ads-site/enquiry")).toEqual({ kind: "pass" });
+  });
+
+  it("the Audience page is gone (owner 2026-12-05): off the menu and sitemap, and its old link lands on the overview", () => {
+    expect(ADS_SITE_PAGES.map((p) => p.path)).not.toContain("/audience");
+    expect(existsSync("app/ads-site/audience")).toBe(false);
+    // teeth: without the redirect the old link would bounce to frenzsave.com/audience, a page that does not exist
+    expect(r("ad.frenzsave.com", "/audience")).toEqual({ kind: "redirect", to: "https://ad.frenzsave.com/" });
   });
 
   it("sends every other path on the ad host to the main site — one copy of each page", () => {

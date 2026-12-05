@@ -36,7 +36,6 @@ export const ADS_SITE_PAGES: readonly AdsSitePage[] = [
   { path: "/", label: "Overview", priority: 1 },
   { path: "/pricing", label: "Pricing", priority: 0.9 },
   { path: "/ad-placements", label: "Ad placements", priority: 0.9 },
-  { path: "/audience", label: "Audience", priority: 0.8 },
   { path: "/offers", label: "Offers", priority: 0.8 },
   { path: "/advertising-guide", label: "Advertising guide", priority: 0.7 },
   { path: "/apply", label: "Apply", priority: 0.7 },
@@ -57,6 +56,8 @@ export const LEGACY_ADVERTISE_REDIRECTS: Readonly<Record<string, string>> = {
   "/advertise/video-ads": "/ad-placements",
   "/advertise/campaign-guide": "/advertising-guide",
   "/advertise/rules": "/advertising-guide",
+  // the Audience page was removed (owner, 2026-12-05): a saved or indexed link lands on the overview
+  "/audience": "/",
 };
 
 /** The ad site's routing table — lib/subsites/route.ts serves every subdomain from one router. */

@@ -11,6 +11,7 @@ import { SUBSITES } from "@/lib/subsites/registry";
 import { routeSubsites, subsiteOf } from "@/lib/subsites/route";
 import { isLinkPreviewBot } from "@/lib/seo/link-preview-bots";
 import { profileRoute } from "@/lib/social/profile-url";
+import { routeWorkerHost } from "@/lib/worker-host";
 import { KEEP_MARKER, sessionCookiesToKeep, sessionIsComfortablyFresh } from "@/lib/supabase/session-cookie";
 
 /**
@@ -32,6 +33,11 @@ function signInNext(url: URL): string {
 export async function middleware(request: NextRequest) {
   // The container's 30 s health check: no session, no guards, no work (owner 2026-10-12 — no idle usage)
   if (request.nextUrl.pathname === "/api/health") return NextResponse.next();
+
+  // The worker's Railway address is never a second copy of the site — Google indexed it (lib/worker-host.ts, 2026-12-05)
+  const workerRoute = routeWorkerHost({ host: request.headers.get("host"), path: request.nextUrl.pathname, search: request.nextUrl.search });
+  if (workerRoute.kind === "redirect") return NextResponse.redirect(workerRoute.to, 301);
+  if (workerRoute.kind === "robots") return new NextResponse(workerRoute.body, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=3600" } });
 
   /*
     ── THE PRODUCT SUBDOMAINS (ad.frenzsave.com 2026-12-04, ai.frenzsave.com 2026-12-05) ─────────

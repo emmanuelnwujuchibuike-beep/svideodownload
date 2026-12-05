@@ -1,5 +1,5 @@
 import { BadgePercent, CalendarPlus, ChevronDown, Clock, Gift, MapPin } from "lucide-react";
-import Link from "next/link";
+import Link from "@/features/subsite/link";
 
 import { compactCount } from "@/lib/ads-platform/public-offer";
 import { longDate, usd, type AdsSiteData, type OfferInfo, type PlacementInfo } from "@/lib/ads-site/data";

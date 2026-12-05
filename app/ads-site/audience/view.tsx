@@ -3,7 +3,6 @@ import { ClosingCta, JsonLd, PageIntro, Section } from "@/features/ads-site/chro
 import { getAdsSiteData, longDate } from "@/lib/ads-site/data";
 import { adsPageMetadata, pageGraph } from "@/lib/ads-site/seo";
 
-export const revalidate = 3600;
 
 const TITLE = "Audience — who you reach on Frenzsave";
 const DESCRIPTION =

@@ -1,5 +1,5 @@
 import { ArrowRight, ChevronDown } from "lucide-react";
-import Link from "next/link";
+import Link from "@/features/subsite/link";
 import type { ReactNode } from "react";
 
 import { aiSiteHref } from "@/lib/ai-site/site";

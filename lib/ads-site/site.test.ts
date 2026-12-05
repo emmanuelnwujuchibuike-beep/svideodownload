@@ -65,7 +65,9 @@ describe("the ad site's pages exist", () => {
   const app = path.join(process.cwd(), "app", "ads-site");
   it("every listed page has a page file, every redirect lands on a listed page", () => {
     for (const p of ADS_SITE_PAGES) {
-      const file = path.join(app, p.path === "/" ? "" : p.path, "page.tsx");
+      const file = path.join(app, p.path === "/" ? "" : p.path, "view.tsx");
+      // plain HTML since 2026-12-05: every page is a route that renders its view (lib/subsites/document.ts)
+      expect(readFileSync(path.join(app, p.path === "/" ? "" : p.path, "route.ts"), "utf8"), p.path).toContain("subsiteResponse(ADS_DOC");
       expect(statSync(file).isFile(), p.path).toBe(true);
     }
     const listed = new Set(ADS_SITE_PAGES.map((p) => p.path));
@@ -75,7 +77,7 @@ describe("the ad site's pages exist", () => {
   it("each page has its own title and description, and an absolute canonical through adsPageMetadata", () => {
     const titles = new Set<string>();
     for (const p of ADS_SITE_PAGES) {
-      const src = readFileSync(path.join(app, p.path === "/" ? "" : p.path, "page.tsx"), "utf8");
+      const src = readFileSync(path.join(app, p.path === "/" ? "" : p.path, "view.tsx"), "utf8");
       expect(src, p.path).toMatch(/adsPageMetadata\(\{ path: "[^"]+", title: TITLE, description: DESCRIPTION/);
       const title = /const TITLE = "([^"]+)"/.exec(src)?.[1];
       expect(title, p.path).toBeTruthy();

@@ -166,7 +166,7 @@ describe("advertisers see filtered totals, never the rules", () => {
   it("the policy names what each figure means and promises no guarantee", () => {
     const r = code("lib/ads-platform/rules.ts");
     expect(r).toContain("We cannot promise that every view or click is from a genuine, interested person");
-    expect(code("app/ads-site/advertising-guide/page.tsx")).toContain('id="traffic-quality"');
+    expect(code("app/ads-site/advertising-guide/view.tsx")).toContain('id="traffic-quality"');
   });
   it("the reasons table is admins-only (it would teach evasion)", () => {
     expect(M()).toContain('create policy "ad invalid daily admin" on public.ad_invalid_daily for select using ((select public.is_admin()));');

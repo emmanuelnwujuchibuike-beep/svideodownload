@@ -132,14 +132,15 @@ describe("SEO guides: only what Frenz AI really does", () => {
 describe("SEO guides: static, light and private", () => {
   it("the template and routes load no generation code and read no session", () => {
     // the Frenz AI explainers render on ai.frenzsave.com since 2026-12-05 (app/ai-site) — held to the same rules
-    const files = ["features/seo/guide-page.tsx", "features/ai-site/guide.tsx", "app/ai-site/[slug]/page.tsx", "app/(marketing)/earn/[slug]/page.tsx"];
+    const files = ["features/seo/guide-page.tsx", "features/ai-site/guide.tsx", "app/ai-site/[slug]/route.ts", "app/ai-site/[slug]/view.tsx", "app/(marketing)/earn/[slug]/page.tsx"];
     for (const f of files) {
       const s = src(f);
       expect(s, f).not.toMatch(/from "@\/(lib|features)\/ai\//);
       expect(s, f).not.toMatch(/cookies\(\)|headers\(\)|createClient|getUser/);
-      if (f.includes("app/")) expect(s, f).toContain(`export const dynamic = "force-static"`);
+      // the AI explainers are plain-HTML routes (lib/subsites/document.ts): the route carries the static config, the view the page
+      if (f.includes("app/") && !f.endsWith("view.tsx")) expect(s, f).toContain(`export const dynamic = "force-static"`);
     }
-    expect(src("app/ai-site/[slug]/page.tsx")).toContain("export const dynamicParams = false");
+    expect(src("app/ai-site/[slug]/route.ts")).toContain("export const dynamicParams = false");
   });
 
   it("links into a tool never prefetch its bundle", () => {

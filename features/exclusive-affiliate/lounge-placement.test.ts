@@ -26,7 +26,7 @@ describe("Creator Lounge carries the Exclusive affiliate programme; the ads link
     expect(src("app/(marketing)/advertise/campaigns/page.tsx")).toContain("<ReferralCardLoader />");
     expect(src("app/api/ads/referral/route.ts")).toContain("loadReferralSummary(db, userId)");
     // the band moved to ad.frenzsave.com's home (2026-12-04): its link goes to Your ads on frenzsave.com
-    const band = src("app/ads-site/page.tsx");
+    const band = src("app/ads-site/view.tsx");
     expect(band).toContain("Get your link");
     expect(src("lib/ads-site/site.ts")).toContain("campaigns: `${MAIN_SITE_URL}/advertise/campaigns`");
     expect(band).not.toContain("Share your link from the Creator Lounge");

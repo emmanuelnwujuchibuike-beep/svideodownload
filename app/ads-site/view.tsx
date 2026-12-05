@@ -1,5 +1,5 @@
 import { ArrowRight, BadgePercent, Download, Film, Layers, MapPin, ShieldCheck, Users } from "lucide-react";
-import Link from "next/link";
+import Link from "@/features/subsite/link";
 
 import { AudienceStrip, Faq, OfferCards, Steps, faqLd, offerScope, type FaqItem } from "@/features/ads-site/blocks";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, ClosingCta, JsonLd, Section } from "@/features/ads-site/chrome";
@@ -8,7 +8,6 @@ import { adsPageMetadata, pageGraph } from "@/lib/ads-site/seo";
 import { SELF_SERVE } from "@/lib/ads-site/site";
 
 /** Static, rebuilt every hour from the admin's live prices, placements, offers and the measured audience. */
-export const revalidate = 3600;
 
 const TITLE = "Frenzsave Ads — advertise to people downloading, creating and scrolling";
 const DESCRIPTION =

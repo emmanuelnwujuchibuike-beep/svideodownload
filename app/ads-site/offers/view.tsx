@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/features/subsite/link";
 
 import { Faq, OfferCards, faqLd, offerScope, type FaqItem } from "@/features/ads-site/blocks";
 import { ClosingCta, JsonLd, PageIntro, Section } from "@/features/ads-site/chrome";
@@ -6,7 +6,6 @@ import { getAdsSiteData, usd } from "@/lib/ads-site/data";
 import { adsPageMetadata, pageGraph } from "@/lib/ads-site/seo";
 import { ADS_SITE_URL } from "@/lib/ads-site/site";
 
-export const revalidate = 3600;
 
 const TITLE = "Advertising offers — discounts, free days and first-campaign credit";
 const DESCRIPTION =

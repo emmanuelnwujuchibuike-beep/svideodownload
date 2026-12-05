@@ -1,12 +1,11 @@
 import { Mail } from "lucide-react";
-import Link from "next/link";
+import Link from "@/features/subsite/link";
 
 import { EnquiryForm } from "@/features/ads-site/enquiry-form";
 import { JsonLd, PageIntro, Section } from "@/features/ads-site/chrome";
 import { adsPageMetadata, pageGraph } from "@/lib/ads-site/seo";
 import { SELF_SERVE } from "@/lib/ads-site/site";
 
-export const dynamic = "force-static";
 
 const TITLE = "Contact Frenzsave Ads";
 const DESCRIPTION = "Contact the Frenzsave Ads team about advertising, partnerships, sponsored content or an existing campaign. Send a message or email hello@frenzsave.com.";

@@ -1,4 +1,4 @@
-import type { Wallpaper } from "@/lib/wallpapers";
+import { sizedWallpaperUrl, type Wallpaper } from "@/lib/wallpapers";
 import { galleryFor } from "@/lib/wallpapers-site/site";
 
 /*
@@ -6,6 +6,16 @@ import { galleryFor } from "@/lib/wallpapers-site/site";
   frenzsave.com with its category chosen (where it is downloaded). Server-rendered, plain <img> with lazy loading and
   the image's own shape reserved, so nothing shifts as they arrive; descriptive alt text for image search.
 */
+
+/**
+ * A preview no wider than the showcase shows it (owner, 2026-12-05: these pages stay light — under 2 s on slow 4G). The
+ * library's images are on Supabase, which resizes on request (lib/wallpapers.ts sizedWallpaperUrl — the gallery's own
+ * thumbnails come the same way); an image it cannot size keeps its thumbnail.
+ */
+export function previewOf(w: Wallpaper, width: number): string {
+  const sized = sizedWallpaperUrl(w.url, width);
+  return sized !== w.url ? sized : w.thumbUrl || w.url;
+}
 
 export function altOf(w: Wallpaper): string {
   const name = w.name?.trim();
@@ -22,9 +32,10 @@ export function WallpaperGrid({ items, eager = 0 }: { items: readonly Wallpaper[
             <a href={galleryFor(w.category)} className="group block overflow-hidden rounded-2xl border border-frenz-line bg-frenz-fill">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={w.thumbUrl || w.url}
+                src={previewOf(w, 360)}
                 alt={altOf(w)}
                 loading={i < eager ? "eager" : "lazy"}
+                fetchPriority={i < 2 && eager > 0 ? "high" : undefined}
                 decoding="async"
                 className="block h-auto w-full object-cover transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none"
                 style={{ aspectRatio: ratio, maxHeight: "28rem" }}

@@ -6,7 +6,6 @@ import { getAdsSiteData } from "@/lib/ads-site/data";
 import { adsPageMetadata, pageGraph } from "@/lib/ads-site/seo";
 import { SELF_SERVE } from "@/lib/ads-site/site";
 
-export const revalidate = 3600;
 
 const TITLE = "Apply to advertise — managed campaigns for brands and agencies";
 const DESCRIPTION =

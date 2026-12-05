@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 
 import { AiGuidePage, aiPathOf, aiTitleOf } from "@/features/ai-site/guide";
 import { AI_GUIDE_SLUGS } from "@/lib/ai-site/site";
@@ -10,12 +9,10 @@ import { guideByPath } from "@/lib/seo/guides";
  * ai.frenzsave.com/<slug> — one Frenz AI tool explainer, the Kling page or a tutorial, from lib/seo/guides.ts.
  * Static; every slug is built at build time and any other is a real 404.
  */
-export const dynamic = "force-static";
-export const dynamicParams = false;
 
 const find = (slug: string) => ((AI_GUIDE_SLUGS as readonly string[]).includes(slug) ? guideByPath(`/frenz-ai/${slug}`) : undefined);
 
-export function generateStaticParams() {
+export function staticParams() {
   return AI_GUIDE_SLUGS.map((slug) => ({ slug }));
 }
 
@@ -26,6 +23,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function AiGuideRoute({ params }: { params: Promise<{ slug: string }> }) {
   const g = find((await params).slug);
-  if (!g) notFound();
+  if (!g) return null;
   return <AiGuidePage g={g} label={crumbOf(aiPathOf(g))} />;
 }

@@ -10,7 +10,6 @@ import { adsUrl } from "@/lib/ads-site/site";
  * to before paying (the same text the application shows: lib/ads-platform/rules.ts). It replaces frenzsave.com's
  * /advertise/rules and /advertise/campaign-guide; the dashboard's links to #traffic-quality and #views-delivery land here.
  */
-export const dynamic = "force-static";
 
 const TITLE = "Advertising guide and rules";
 const DESCRIPTION =

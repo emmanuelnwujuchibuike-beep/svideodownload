@@ -13,14 +13,17 @@ import { CREATE_PATH, createPathFor } from "./start-campaign-link";
 */
 const link = readFileSync("features/ads-platform/start-campaign-link.tsx", "utf8");
 const create = readFileSync("app/(marketing)/advertise/create/page.tsx", "utf8");
-const carry = readFileSync("features/ads-site/ref-carry.tsx", "utf8");
+// the ad site is plain HTML since 2026-12-05: the carry is an inline script on every page (lib/subsites/scripts.ts)
+const carry = readFileSync("lib/subsites/scripts.ts", "utf8");
 
 describe("Start a campaign from a referral link signs the visitor in first", () => {
   it("the code crosses from ad.frenzsave.com to the ad slots, where the referred guest is asked to sign in", () => {
     // the ad site saves the code on arrival and adds it to any link to the self-serve steps on frenzsave.com
-    expect(carry).toContain('url.pathname.startsWith("/advertise/")');
-    expect(carry).toContain('url.searchParams.set("ref", code);');
-    expect(readFileSync("app/ads-site/layout.tsx", "utf8")).toContain("<RefCarry />");
+    expect(carry).toContain('u.pathname.indexOf("/advertise/")!==0');
+    expect(carry).toContain('u.searchParams.set("ref",code)');
+    // the code rule is cleanRefCode's (lib/ads-platform/referral-rules.ts)
+    expect(carry).toContain("/^[A-Z0-9]{6,16}$/");
+    expect(readFileSync("features/ads-site/document.ts", "utf8")).toContain("script: REF_CARRY_SCRIPT");
     // the ad slots page opens the sheet for a signed-out visitor who came with one
     expect(create).toContain("<ReferredSignIn />");
   });

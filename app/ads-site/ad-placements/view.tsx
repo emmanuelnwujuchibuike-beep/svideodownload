@@ -1,11 +1,10 @@
-import Link from "next/link";
+import Link from "@/features/subsite/link";
 
 import { Faq, PlacementCard, faqLd, servicesLd, type FaqItem } from "@/features/ads-site/blocks";
 import { ClosingCta, JsonLd, PageIntro, Section } from "@/features/ads-site/chrome";
 import { getAdsSiteData } from "@/lib/ads-site/data";
 import { adsPageMetadata, pageGraph } from "@/lib/ads-site/seo";
 
-export const revalidate = 3600;
 
 const TITLE = "Ad placements — banners, full-screen and video ads";
 const DESCRIPTION =

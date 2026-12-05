@@ -1,5 +1,5 @@
 import { ArrowRight, AudioLines, Clapperboard, Film, ImagePlay, Mic, type LucideIcon } from "lucide-react";
-import Link from "next/link";
+import Link from "@/features/subsite/link";
 
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, ClosingCta, JsonLd, OPEN_AI, Section } from "@/features/ai-site/chrome";
 import { GuideBlocks, GuideFaq, aiPathOf, aiTitleOf, faqLd } from "@/features/ai-site/guide";
@@ -8,7 +8,6 @@ import { aiPageGraph, aiPageMetadata } from "@/lib/ai-site/seo";
 import { guideByPath, guidesIn } from "@/lib/seo/guides";
 
 /** Static, refreshed hourly for the live "from" prices; the words come from lib/seo/guides.ts. */
-export const revalidate = 3600;
 
 const hub = guideByPath("/frenz-ai")!;
 

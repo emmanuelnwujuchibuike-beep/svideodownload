@@ -1,15 +1,14 @@
 import { ArrowRight, ChevronDown } from "lucide-react";
-import Link from "next/link";
+import Link from "@/features/subsite/link";
 
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, ClosingCta, JsonLd, OPEN_GALLERY, Section } from "@/features/wallpapers-site/chrome";
-import { WallpaperGrid, altOf } from "@/features/wallpapers-site/grid";
+import { WallpaperGrid, altOf, previewOf } from "@/features/wallpapers-site/grid";
 import { WALLPAPERS_FAQ, WALLPAPERS_SECTIONS } from "@/lib/seo/wallpapers";
 import { getShowcase } from "@/lib/wallpapers-site/data";
 import { WALLPAPERS_SITE_URL } from "@/lib/wallpapers-site/site";
 import { wallpapersPageGraph, wallpapersPageMetadata } from "@/lib/wallpapers-site/seo";
 
 /** Static, rebuilt hourly from the live library. */
-export const revalidate = 3600;
 
 const TITLE = "Free HD wallpapers for phone and desktop · Frenz Wallpapers";
 const DESCRIPTION =
@@ -74,12 +73,11 @@ export default async function WallpapersHome() {
             {showcase.categories.map((c) => (
               <li key={c.slug}>
                 <Link href={`/${c.slug}`} className="group block overflow-hidden rounded-[22px] border border-frenz-line transition-colors hover:border-foreground/30">
-                  <div className="grid aspect-[4/3] grid-cols-2 gap-px bg-frenz-line">
-                    {c.items.slice(0, 4).map((w) => (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img key={w.id} src={w.thumbUrl || w.url} alt={altOf(w)} loading="lazy" decoding="async" className="h-full w-full bg-frenz-fill object-cover" />
-                    ))}
-                  </div>
+                  {/* one cover per category (was four): a quarter of the images on the first screens */}
+                  {c.items[0] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={previewOf(c.items[0], 480)} alt={altOf(c.items[0])} loading="lazy" decoding="async" className="block aspect-[4/3] h-auto w-full bg-frenz-fill object-cover" />
+                  ) : null}
                   <div className="flex items-center justify-between gap-2 p-4">
                     <span className="text-[15px] font-semibold">{c.name}</span>
                     <span className="text-[13px] tabular-nums text-muted-foreground">{c.count.toLocaleString("en-US")}</span>

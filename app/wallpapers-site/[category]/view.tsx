@@ -1,7 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { notFound } from "next/navigation";
+import Link from "@/features/subsite/link";
 
 import { BUTTON_PRIMARY, ClosingCta, JsonLd, PageIntro, Section } from "@/features/wallpapers-site/chrome";
 import { WallpaperGrid, altOf } from "@/features/wallpapers-site/grid";
@@ -14,8 +13,6 @@ import { wallpapersPageGraph, wallpapersPageMetadata } from "@/lib/wallpapers-si
  * search, and the way into the gallery with that category chosen. Built for every category the library has, rebuilt
  * hourly; a category the library does not have answers 404 (a new one is built on its first visit).
  */
-export const revalidate = 3600;
-export const dynamicParams = true;
 
 async function find(slug: string) {
   const showcase = await getShowcase();
@@ -23,7 +20,7 @@ async function find(slug: string) {
   return { showcase, category };
 }
 
-export async function generateStaticParams() {
+export async function staticParams() {
   const showcase = await getShowcase();
   return (showcase?.categories ?? []).map((c) => ({ category: c.slug }));
 }
@@ -38,7 +35,7 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
 
 export default async function CategoryPage({ params }: { params: Promise<{ category: string }> }) {
   const { showcase, category } = await find((await params).category);
-  if (!showcase || !category) notFound();
+  if (!showcase || !category) return null;
   const name = categoryTitle(category.name);
   const title = `Free ${name} — HD for phone and desktop`;
   const description = `${category.count.toLocaleString("en-US")} free ${name.toLowerCase()} in full resolution, for phone, tablet and desktop.`;

@@ -17,7 +17,9 @@ const { CRITICAL_PAGES, firstPaintFiles } = jiti(path.join(root, "lib/perf/criti
 const tailwindConfig = jiti(path.join(root, "tailwind.config.ts")).default;
 
 const started = Date.now();
-const pages = CRITICAL_PAGES.map((p) => {
+// the subdomain pages (2026-12-05): plain HTML with this as their only stylesheet — lib/subsites/css-roots.ts
+const { SUBSITE_CSS_ROOTS } = jiti(path.join(root, "lib/subsites/css-roots.ts"));
+const pages = [...CRITICAL_PAGES, { name: "subsites", roots: [...SUBSITE_CSS_ROOTS] }].map((p) => {
   const files = firstPaintFiles(root, p.roots);
   return { ...p, files, text: files.map((f) => readFileSync(f, "utf8")).join("\n") };
 });

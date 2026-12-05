@@ -7,7 +7,6 @@ import { MAIN_SITE_URL } from "@/lib/ai-site/site";
 import { aiPageGraph, aiPageMetadata } from "@/lib/ai-site/seo";
 
 /** Regenerated hourly from the live AI plans (Admin → Frenz AI → Plans), never per visitor. */
-export const revalidate = 3600;
 
 const TITLE = "Frenz AI pricing — plans and credits";
 const DESCRIPTION =

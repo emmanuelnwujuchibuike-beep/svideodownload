@@ -66,7 +66,7 @@ describe("ai.frenzsave.com", () => {
 
   it("every page file exists, and each route reads no cookie or header", () => {
     const app = path.join(process.cwd(), "app", "ai-site");
-    for (const f of ["page.tsx", "[slug]/page.tsx", "pricing/page.tsx", "layout.tsx", "robots.txt/route.ts", "sitemap.xml/route.ts"]) {
+    for (const f of ["route.ts", "view.tsx", "[slug]/route.ts", "[slug]/view.tsx", "pricing/route.ts", "pricing/view.tsx", "robots.txt/route.ts", "sitemap.xml/route.ts"]) {
       expect(statSync(path.join(app, f)).isFile(), f).toBe(true);
       expect(readFileSync(path.join(app, f), "utf8"), f).not.toMatch(/\bcookies\(\)|\bheaders\(\)/);
     }

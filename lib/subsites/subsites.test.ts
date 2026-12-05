@@ -22,16 +22,18 @@ describe("the subsite registry and its every-page copies agree", () => {
     }
   });
 
-  it("every subsite's folder is ad-free, on the light stylesheet, and kept out of the full one", () => {
+  it("every subsite is plain HTML: its own inlined CSS only, kept out of both app sheets, ad-free", () => {
     const adFree = code("lib/monetization/ad-free-routes.ts");
-    const cssRoots = code("lib/perf/css-entry.ts");
+    const cssRoots = code("lib/subsites/css-roots.ts");
     const tw = code("tailwind.config.ts");
     for (const s of SUBSITES) {
       const name = s.folder.slice(1);
       expect(adFree, name).toContain(`|${name}`);
       expect(cssRoots, name).toContain(`"app/${name}"`);
       expect(tw, name).toContain(`"!./app/${name}/**"`);
-      expect(code(`app/${name}/layout.tsx`), name).toMatch(/^import "\.\.\/entry\.css";/m);
+      expect(code("lib/perf/css-entry.ts"), name).not.toContain(`"app/${name}"`);
+      // the home is a route that renders its view through lib/subsites/document.ts — no layout, no React runtime
+      expect(code(`app/${name}/route.ts`), name).toMatch(/subsiteResponse\(\w+_DOC/);
     }
   });
 

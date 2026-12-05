@@ -60,7 +60,9 @@ describe("the download box is plain white", () => {
     expect(hook).toContain('root.removeAttribute("data-cover-scrolled");');
     expect(hook).toContain("if (now === scrolled) return;");
     // 2026-11-28: plain only once the hero's COLOUR has scrolled past the bar — not on the first pixel of scroll
-    expect(hook).toContain("const now = y > (at ?? 4);");
+    // 2026-12-05: …measured against the hero that is really there (a measurement from the loading screen is not kept)
+    expect(hook).toContain("let now = y > (at ?? measure());");
+    expect(hook).toContain("now = y > measure();");
     expect(read("features/app-shell/app-topbar.tsx")).toContain('<div aria-hidden data-app-topbar-strip="" className=');
   });
 

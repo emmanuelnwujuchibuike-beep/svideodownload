@@ -32,32 +32,75 @@ export function coverSwitchPoint(fx: { top: number; height: number } | null, bar
   return Math.max(4, Math.round(fx.top + scrollY + fx.height * COLOURED - barBottom));
 }
 
+/** What the switch reads from the page — the DOM in the hook, fakes in the test. */
+export interface CoverPage {
+  /** the hero layer's box, or null while it is not on the page */
+  fx(): { top: number; height: number } | null;
+  barBottom(): number;
+  /** the paste box's top, when it is on the page */
+  cardTop(): number | undefined;
+  scrollY(): number;
+}
+
+/** The switch itself, pure: `check` on every scroll, `remeasure` on resize; `set` is called only when the answer changes. */
+export function coverChecker(page: CoverPage, set: (scrolled: boolean) => void): { check(): void; remeasure(): void } {
+  let scrolled = false;
+  let at: number | null = null;
+  /*
+      🔴 2026-12-05 (owner, a PWA screen recording: "the top header turn white when scrolling" over the hero video). The
+      bar lives in the (app) layout, so on /downloads it mounted — and measured — while the route's loading screen was
+      still up: no hero, no paste box, so the switch point fell back to 4 px and was KEPT until a resize. The real page
+      then arrived and the first few pixels of scroll turned the bar white over the video. Now a measurement taken before
+      the hero exists is not kept, and the point is measured again whenever the bar is about to change (rare — never per
+      frame), so a hero or a paste box that arrives or moves later is always the one the switch follows.
+    */
+  const measure = () => {
+    const fx = page.fx();
+    // no hero on the page yet (the loading screen): the plain rule for now, nothing kept, and asked again next time
+    if (!fx) {
+      at = null;
+      return coverSwitchPoint(null, 0, 0);
+    }
+    // the paste box: where the white starts under the hero (owner, 2026-11-29)
+    at = coverSwitchPoint(fx, page.barBottom(), page.scrollY(), page.cardTop());
+    return at;
+  };
+  const check = () => {
+    const y = page.scrollY();
+    let now = y > (at ?? measure());
+    if (now === scrolled) return;
+    // about to change: confirm against a fresh measurement first
+    now = y > measure();
+    if (now === scrolled) return;
+    scrolled = now;
+    set(now);
+  };
+  return {
+    check,
+    remeasure: () => {
+      at = null;
+      check();
+    },
+  };
+}
+
 export function useCoverScrolled(active: boolean): void {
   useEffect(() => {
     if (!active) return;
     const root = document.documentElement;
-    let scrolled = false;
-    let at: number | null = null;
-    const measure = () => {
-      const fx = document.querySelector<HTMLElement>(".fz-fx");
-      const bar = document.querySelector<HTMLElement>("[data-app-topbar], .fz-cover-bar");
-      const r = fx?.getBoundingClientRect();
-      // the paste box: where the white starts under the hero (owner, 2026-11-29)
-      const card = fx ? document.querySelector<HTMLElement>("#download")?.getBoundingClientRect().top : undefined;
-      at = coverSwitchPoint(r ? { top: r.top, height: r.height } : null, bar?.getBoundingClientRect().bottom ?? 64, window.scrollY, card);
-    };
-    const check = () => {
-      if (at === null) measure();
-      const y = window.scrollY;
-      const now = y > (at ?? 4);
-      if (now === scrolled) return;
-      scrolled = now;
-      root.toggleAttribute("data-cover-scrolled", now);
-    };
-    const remeasure = () => {
-      at = null;
-      check();
-    };
+    const rect = (sel: string) => document.querySelector<HTMLElement>(sel)?.getBoundingClientRect();
+    const { check, remeasure } = coverChecker(
+      {
+        fx: () => {
+          const r = rect(".fz-fx");
+          return r ? { top: r.top, height: r.height } : null;
+        },
+        barBottom: () => rect("[data-app-topbar], .fz-cover-bar")?.bottom ?? 64,
+        cardTop: () => rect("#download")?.top,
+        scrollY: () => window.scrollY,
+      },
+      (on) => root.toggleAttribute("data-cover-scrolled", on),
+    );
     check();
     window.addEventListener("scroll", check, { passive: true });
     window.addEventListener("resize", remeasure, { passive: true });

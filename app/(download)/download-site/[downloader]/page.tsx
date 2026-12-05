@@ -36,6 +36,8 @@ import { getLandingSettings } from "@/lib/landing/settings";
 import { fitDescription, fitTitle } from "@/lib/seo/fit";
 import { DownloadGuidePage, downloadGuideMetadata } from "@/features/seo/download-guide-page";
 import { DOWNLOAD_GUIDE_SLUGS, getDownloadGuide } from "@/lib/seo/download-guides";
+import { DownloadKeywordPage, downloadKeywordMetadata, findDownloadKeyword } from "@/features/download-site/keyword-page";
+import { DOWNLOAD_KEYWORD_SLUGS } from "@/lib/download-site/keyword-slugs";
 
 /*
  * Static by contract, not by inference. Vercel was building `/` as DYNAMIC while
@@ -53,7 +55,7 @@ export const dynamic = "force-static";
   de-duplicated and a guide always wins over the old platform page below.
 */
 export function generateStaticParams() {
-  const slugs = new Set([...DOWNLOAD_GUIDE_SLUGS, ...SEO_SLUGS]);
+  const slugs = new Set([...DOWNLOAD_GUIDE_SLUGS, ...SEO_SLUGS, ...DOWNLOAD_KEYWORD_SLUGS]);
   return [...slugs].map((downloader) => ({ downloader }));
 }
 
@@ -67,6 +69,8 @@ export async function generateMetadata({
   const { downloader } = await params;
   const guide = getDownloadGuide(downloader);
   if (guide) return downloadGuideMetadata(guide);
+  const keyword = findDownloadKeyword(downloader);
+  if (keyword) return downloadKeywordMetadata(keyword);
   const page = getSeoPage(downloader);
   if (!page) return {};
 
@@ -101,6 +105,12 @@ export default async function DownloaderPage({
   if (guide) {
     const [guideMultiLink, guideLanding] = await Promise.all([getMultiLinkSettings(), getLandingSettings()]);
     return <DownloadGuidePage guide={guide} multiLink={publicMultiLinkConfig(guideMultiLink)} serviceNotice={guideLanding.serviceNoticeEnabled} />;
+  }
+  // the keyword pages (lib/download-site/keywords.ts) — the same white hero and paste box
+  const keyword = findDownloadKeyword(downloader);
+  if (keyword) {
+    const [kwMultiLink, kwLanding] = await Promise.all([getMultiLinkSettings(), getLandingSettings()]);
+    return <DownloadKeywordPage page={keyword} multiLink={publicMultiLinkConfig(kwMultiLink)} serviceNotice={kwLanding.serviceNoticeEnabled} />;
   }
   const page = getSeoPage(downloader);
   if (!page) notFound();

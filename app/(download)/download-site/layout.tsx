@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import { DOWNLOAD_SITE_URL } from "@/lib/download-site/site";
+import { MAIN_LINK_WARM_SCRIPT } from "@/lib/subsites/scripts";
 
 /*
   download.frenzsave.com (lib/download-site/site.ts). Every page's relative canonical and share URL resolves against THIS
@@ -18,5 +19,11 @@ export const metadata: Metadata = {
 };
 
 export default function DownloadSiteLayout({ children }: { children: ReactNode }) {
-  return children;
+  return (
+    <>
+      {children}
+      {/* the frenzsave.com links (Sign in, Plans, Help …): warm after load, spinner on tap (lib/subsites/scripts.ts) */}
+      <script dangerouslySetInnerHTML={{ __html: MAIN_LINK_WARM_SCRIPT }} />
+    </>
+  );
 }

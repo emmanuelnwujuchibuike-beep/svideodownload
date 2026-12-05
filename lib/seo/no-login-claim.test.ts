@@ -23,6 +23,8 @@ const FILES = [
   "lib/seo/download-guides/snapchat.ts",
   "lib/seo/download-guides/tiktok.ts",
   "lib/seo/download-guides/howto.ts",
+  "lib/download-site/keywords.ts",
+  "features/download-site/keyword-page.tsx",
 ];
 const CLAIM = /no[ -]login|no account needed|no sign-?up (needed|at all)|without an account|no-account/i;
 

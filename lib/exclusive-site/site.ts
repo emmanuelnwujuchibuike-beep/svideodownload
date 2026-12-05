@@ -16,6 +16,8 @@
 
 import { SUBSITE_ROOT_FILES, type SubsiteRouting } from "@/lib/subsites/route";
 
+import { EXCLUSIVE_KEYWORD_SLUGS, KEYWORD_HUB } from "./keyword-slugs";
+
 export const EXCLUSIVE_SITE_URL = "https://exclusive.frenzsave.com";
 
 /** The internal route folder the `exclusive.` host is rewritten to (app/exclusive-site). Never a public address. */
@@ -55,6 +57,7 @@ export interface ExclusiveSitePage {
 export const EXCLUSIVE_SITE_PAGES: readonly ExclusiveSitePage[] = [
   { path: "/", label: "Overview", priority: 1 },
   ...EARN_GUIDE_SLUGS.map((s) => ({ path: `/${s}`, label: s, priority: 0.7 })),
+  { path: KEYWORD_HUB, label: "Guides", priority: 0.6 },
 ];
 
 /** The old frenzsave.com earning pages and where each one lives now. /earn/start is NOT here: it stays. */
@@ -66,7 +69,8 @@ export const LEGACY_EARN_REDIRECTS: Readonly<Record<string, string>> = {
 export const EXCLUSIVE_ROUTING: SubsiteRouting = {
   sub: "exclusive",
   folder: EXCLUSIVE_SITE_PREFIX,
-  pages: EXCLUSIVE_SITE_PAGES.map((p) => p.path),
+  // the pages and the keyword pages (lib/exclusive-site/keywords.ts)
+  pages: [...EXCLUSIVE_SITE_PAGES.map((p) => p.path), ...EXCLUSIVE_KEYWORD_SLUGS.map((k) => `/${k}`)],
   files: SUBSITE_ROOT_FILES,
   legacy: LEGACY_EARN_REDIRECTS,
 };

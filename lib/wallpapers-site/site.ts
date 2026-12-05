@@ -12,6 +12,8 @@
 
 import { SUBSITE_ROOT_FILES, type SubsiteRouting } from "@/lib/subsites/route";
 
+import { KEYWORD_HUB, WALLPAPERS_KEYWORD_SLUGS } from "./keyword-slugs";
+
 export const WALLPAPERS_SITE_URL = "https://wallpapers.frenzsave.com";
 
 /** The internal route folder the `wallpapers.` host is rewritten to (app/wallpapers-site). Never a public address. */
@@ -42,7 +44,8 @@ const CATEGORY_PATH = /^\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const WALLPAPERS_ROUTING: SubsiteRouting = {
   sub: "wallpapers",
   folder: WALLPAPERS_SITE_PREFIX,
-  pages: ["/"],
+  // the home, the keyword pages and their hub (lib/wallpapers-site/keywords.ts); categories match CATEGORY_PATH
+  pages: ["/", KEYWORD_HUB, ...WALLPAPERS_KEYWORD_SLUGS.map((k) => `/${k}`)],
   dynamicPages: CATEGORY_PATH,
   files: SUBSITE_ROOT_FILES,
   // no old addresses move: the gallery at frenzsave.com/wallpapers stays where it is (owner)

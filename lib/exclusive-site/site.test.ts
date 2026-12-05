@@ -46,7 +46,8 @@ describe("exclusive.frenzsave.com routing", () => {
     expect(route("exclusive.frenzsave.com", "/login")).toEqual({ kind: "redirect", to: "https://frenzsave.com/login" });
     // the internal folder is never a public address on the main host
     expect(route("frenzsave.com", "/exclusive-site/ways-to-earn")).toEqual({ kind: "redirect", to: "https://exclusive.frenzsave.com/ways-to-earn" });
-    expect(EXCLUSIVE_SITE_PAGES).toHaveLength(EARN_GUIDE_SLUGS.length + 1);
+    // the home, every earning guide and the keyword hub (/guides)
+    expect(EXCLUSIVE_SITE_PAGES).toHaveLength(EARN_GUIDE_SLUGS.length + 2);
     expect(SUBSITES).toContain(EXCLUSIVE_ROUTING);
   });
 

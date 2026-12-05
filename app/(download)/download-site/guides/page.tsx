@@ -7,6 +7,8 @@ import { fitDescription, fitTitle } from "@/lib/seo/fit";
 import { jsonLd } from "@/lib/seo/json-ld";
 import { withSocial } from "@/lib/seo/page-metadata";
 import { DOWNLOAD_SITE_URL as SITE_URL } from "@/lib/download-site/site";
+import { DownloadKeywordHubSections } from "@/features/download-site/keyword-page";
+import { DOWNLOAD_KEYWORD_PAGES } from "@/lib/download-site/keywords";
 
 export const dynamic = "force-static";
 
@@ -38,7 +40,7 @@ export default function GuidesPage() {
       "@type": "CollectionPage",
       name: "Frenzsave guides",
       url: `${SITE_URL}/guides`,
-      hasPart: DOWNLOAD_GUIDES.map((g) => ({ "@type": "WebPage", name: g.h1, url: `${SITE_URL}/${g.slug}` })),
+      hasPart: [...DOWNLOAD_GUIDES, ...DOWNLOAD_KEYWORD_PAGES].map((g) => ({ "@type": "WebPage", name: g.h1, url: `${SITE_URL}/${g.slug}` })),
     },
     {
       "@context": "https://schema.org",
@@ -91,6 +93,7 @@ export default function GuidesPage() {
             </section>
           );
         })}
+        <DownloadKeywordHubSections />
       </main>
       <SiteFooter />
     </>

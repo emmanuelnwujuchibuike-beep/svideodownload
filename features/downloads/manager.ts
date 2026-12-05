@@ -724,7 +724,13 @@ async function run(id: string) {
     if (!ios) toast("Download complete — saved to your device & library", "success");
   } catch (err) {
     if (controller.signal.aborted) return; // paused/canceled handled elsewhere
-    const reason = err instanceof Error ? err.message : "Download failed";
+    const raw = err instanceof Error ? err.message : "Download failed";
+    /*
+      🔴 A GUEST NEVER SEES A DAILY OR WEEKLY LIMIT — only "Sign in" (owner, 2026-12-05: "anonymous users should not see
+      this you have reached free daily or weekly limit … the daily and weekly limit only applies to users who have signed
+      in"). The server answers a guest with the sign-in refusal; an older deploy's limit sentence is read the same way.
+    */
+    const reason = !hasAuthCookie() && /^(Daily|Weekly) (download )?limit reached/.test(raw) ? "Sign in to keep downloading." : raw;
     const attempt = (tasks.find((t) => t.id === id)?.attempts ?? 1);
 
     /*

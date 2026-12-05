@@ -29,6 +29,8 @@ import { removeDownload, toggleFavorite } from "@/features/history/store";
 import { toast } from "@/features/ui/toast";
 import { fetchRecordMedia } from "@/features/downloads/fetch-download";
 import { requestUpgradeSheet } from "@/lib/monetization/upgrade-event";
+import { requestGuestSignIn } from "@/lib/downloads/guest-gate";
+import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { isIosDevice, saveToDevice } from "@/lib/client-download";
 import { haptic } from "@/lib/motion/haptics";
 import { attributionLink } from "@/lib/referrals/share-client";
@@ -259,7 +261,7 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
   const [loading, setLoading] = useState(true);
   const [cachePct, setCachePct] = useState<number | null>(null);
   /** true = the file could not be loaded · "limit" = the daily download limit refused it · "limit-week" = the weekly one */
-  const [error, setError] = useState<boolean | "limit" | "limit-week">(false);
+  const [error, setError] = useState<boolean | "limit" | "limit-week" | "sign-in">(false);
   const [publishing, setPublishing] = useState(false);
   // a published post (Explore / Discover) already has its id — Share is offered, Publish is not
   const [postId, setPostId] = useState<string | null>(rec.post?.id ?? null);
@@ -493,11 +495,17 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
       setCachePct(0);
       let limitHit = false;
       let limitWeek = false;
+      let signIn = false;
       try {
         // 2026-10-07: a record that names its own file (an AI result, a wallpaper) is fetched from it — the extractor knows nothing about those
         // the same door as a download — the worker, one daily-cap counter, no Vercel (fetch-download.ts, 2026-11-27)
         const res = await fetchRecordMedia(rec, controller.signal);
         // the daily limit is a limit, not a broken source — say so (owner, 2026-11-27: the limit must hold from History)
+        // a guest is only ever asked to sign in — never shown a daily or weekly limit (owner 2026-12-05)
+        if (res.status === 401 || (res.status === 429 && !hasAuthCookie())) {
+          signIn = true;
+          throw new Error();
+        }
         if (res.status === 429) {
           limitHit = true;
           // owner 2026-12-01: the weekly limit says week (the server's own words: "Weekly limit reached…")
@@ -525,7 +533,7 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
         play(blob);
       } catch {
         if (alive && !controller.signal.aborted) {
-          setError(limitHit ? (limitWeek ? "limit-week" : "limit") : true);
+          setError(signIn ? "sign-in" : limitHit ? (limitWeek ? "limit-week" : "limit") : true);
           setLoading(false);
           setCachePct(null);
         }
@@ -1353,7 +1361,15 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
         {error ? (
           <div className="max-w-sm px-6 text-center text-white">
             <span className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white/10"><AlertCircle className="h-7 w-7" /></span>
-            {error === "limit" || error === "limit-week" ? (
+            {error === "sign-in" ? (
+              <>
+                <p className="text-lg font-semibold">Sign in to keep downloading</p>
+                <p className="mt-1 text-sm text-white/70">It&apos;s free and takes a few seconds.</p>
+                <button type="button" onClick={() => requestGuestSignIn()} className="mx-auto mt-4 inline-flex min-h-11 items-center rounded-full bg-white px-5 text-[14px] font-bold text-neutral-950">
+                  Sign in
+                </button>
+              </>
+            ) : error === "limit" || error === "limit-week" ? (
               <>
                 <p className="text-lg font-semibold">{error === "limit-week" ? "Weekly limit for free accounts reached" : "Daily limit reached"}</p>
                 <p className="mt-1 text-sm text-white/70">Upgrade to Pro to continue.</p>

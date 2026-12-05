@@ -1,5 +1,6 @@
 import { getShowcase } from "@/lib/wallpapers-site/data";
 import { wallpapersUrl } from "@/lib/wallpapers-site/site";
+import { KEYWORD_HUB, WALLPAPERS_KEYWORD_SLUGS } from "@/lib/wallpapers-site/keyword-slugs";
 
 /**
  * wallpapers.frenzsave.com/sitemap.xml — an IMAGE sitemap: the home and every category page, each listing the real
@@ -20,6 +21,8 @@ export async function GET() {
   } else {
     entries.push({ loc: wallpapersUrl("/"), lastmod: null, images: [] });
   }
+  // the keyword pages and their hub (lib/wallpapers-site/keywords.ts)
+  for (const path of [KEYWORD_HUB, ...WALLPAPERS_KEYWORD_SLUGS.map((k) => `/${k}`)]) entries.push({ loc: wallpapersUrl(path), lastmod: null, images: [] });
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${entries

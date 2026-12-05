@@ -11,6 +11,8 @@
 
 import { SUBSITE_ROOT_FILES, type SubsiteRouting } from "@/lib/subsites/route";
 
+import { AI_KEYWORD_SLUGS, KEYWORD_HUB } from "./keyword-slugs";
+
 export const AI_SITE_URL = "https://ai.frenzsave.com";
 
 /** The internal route folder the `ai.` host is rewritten to (app/ai-site). Never a public address. */
@@ -56,6 +58,7 @@ export const AI_SITE_PAGES: readonly AiSitePage[] = [
   { path: "/kling-ai", label: "Kling AI", priority: 0.7 },
   { path: "/ai-video-prompts", label: "AI video prompts", priority: 0.7 },
   { path: "/character-consistency", label: "Character consistency", priority: 0.6 },
+  { path: KEYWORD_HUB, label: "Guides", priority: 0.7 },
 ];
 
 /** The old frenzsave.com explainers and where each one lives now. */
@@ -67,7 +70,8 @@ export const LEGACY_FRENZ_AI_REDIRECTS: Readonly<Record<string, string>> = {
 export const AI_ROUTING: SubsiteRouting = {
   sub: "ai",
   folder: AI_SITE_PREFIX,
-  pages: AI_SITE_PAGES.map((p) => p.path),
+  // the menu pages and the keyword pages (lib/ai-site/keywords.ts)
+  pages: [...AI_SITE_PAGES.map((p) => p.path), ...AI_KEYWORD_SLUGS.map((k) => `/${k}`)],
   files: SUBSITE_ROOT_FILES,
   legacy: LEGACY_FRENZ_AI_REDIRECTS,
 };

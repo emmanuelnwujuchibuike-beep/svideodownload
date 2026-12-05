@@ -20,6 +20,7 @@
  * content; lib/download-site/site.test.ts fails when they disagree with lib/seo.
  */
 
+import { DOWNLOAD_KEYWORD_SLUGS } from "@/lib/download-site/keyword-slugs";
 import { SUBSITE_ROOT_FILES, type SubsiteRouting } from "@/lib/subsites/route";
 
 export const DOWNLOAD_SITE_URL = "https://download.frenzsave.com";
@@ -68,7 +69,8 @@ export const LEGACY_DOWNLOAD_REDIRECTS: Readonly<Record<string, string>> = Objec
 export const DOWNLOAD_ROUTING: SubsiteRouting = {
   sub: "download",
   folder: DOWNLOAD_SITE_PREFIX,
-  pages: DOWNLOAD_SITE_PAGES,
+  // the keyword pages (lib/download-site/keywords.ts) are new here, so they have no old frenzsave.com address to move
+  pages: [...DOWNLOAD_SITE_PAGES, ...DOWNLOAD_KEYWORD_SLUGS.map((s) => `/${s}`)],
   files: SUBSITE_ROOT_FILES,
   // the paste box's own calls (platform status, the multi-link batch …) answer on this host
   apiPrefix: "/api/",

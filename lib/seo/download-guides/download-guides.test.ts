@@ -151,7 +151,7 @@ describe("the download guides", () => {
     expect(readFileSync("features/download-site/chrome.tsx", "utf8")).toContain("DOWNLOAD_GUIDES.filter(");
     expect(readFileSync("app/(download)/download-site/guides/page.tsx", "utf8")).toContain("DOWNLOAD_GUIDES.filter(grp.match)");
     const route = readFileSync("app/(download)/download-site/[downloader]/page.tsx", "utf8");
-    expect(route).toContain("new Set([...DOWNLOAD_GUIDE_SLUGS, ...SEO_SLUGS])");
+    expect(route).toContain("new Set([...DOWNLOAD_GUIDE_SLUGS, ...SEO_SLUGS, ...DOWNLOAD_KEYWORD_SLUGS])");
     expect(route.indexOf("if (guide) return downloadGuideMetadata(guide);")).toBeGreaterThan(0);
     // and frenzsave.com still links every one, straight to its new address
     expect(readFileSync("components/layout/site-footer.tsx", "utf8")).toContain("{DOWNLOAD_GUIDES.map((g) => (");

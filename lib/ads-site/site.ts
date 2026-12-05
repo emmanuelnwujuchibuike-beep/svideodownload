@@ -12,6 +12,7 @@
 import { routeSubsites, SUBSITE_ROOT_FILES, type SubsiteRoute, type SubsiteRouting } from "@/lib/subsites/route";
 
 import { ADS_SITE_URL } from "./links";
+import { AD_TOPIC_SLUGS } from "./topic-slugs";
 
 /** The public address (./links.ts) and the host check (./host.ts) — kept in tiny modules for the every-page importers. */
 export { ADS_SITE_URL } from "./links";
@@ -37,6 +38,7 @@ export const ADS_SITE_PAGES: readonly AdsSitePage[] = [
   { path: "/pricing", label: "Pricing", priority: 0.9 },
   { path: "/ad-placements", label: "Ad placements", priority: 0.9 },
   { path: "/offers", label: "Offers", priority: 0.8 },
+  { path: "/solutions", label: "Solutions", priority: 0.8 },
   { path: "/advertising-guide", label: "Advertising guide", priority: 0.7 },
   { path: "/apply", label: "Apply", priority: 0.7 },
   { path: "/contact", label: "Contact", priority: 0.5 },
@@ -64,7 +66,8 @@ export const LEGACY_ADVERTISE_REDIRECTS: Readonly<Record<string, string>> = {
 export const ADS_ROUTING: SubsiteRouting = {
   sub: "ad",
   folder: ADS_SITE_PREFIX,
-  pages: ADS_SITE_PAGES.map((p) => p.path),
+  // the menu pages and the keyword pages (lib/ads-site/topics.ts)
+  pages: [...ADS_SITE_PAGES.map((p) => p.path), ...AD_TOPIC_SLUGS.map((s) => `/${s}`)],
   files: SUBSITE_ROOT_FILES,
   apiPrefix: "/api/ads-site/",
   legacy: LEGACY_ADVERTISE_REDIRECTS,

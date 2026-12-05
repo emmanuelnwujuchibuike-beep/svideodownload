@@ -220,7 +220,8 @@ export async function checkDownloadQuota(
   */
   const phoneKeys = free && userId ? phoneCounterKeys(device ?? null, fingerprint ?? null) : [];
   if (weekly !== null) {
-    if ((await peekWeekly(key)) >= weekly) return { allowed: false, used: weekly, limit: weekly, plan, period: "week", userId };
+    // 🔴 a guest never sees a daily or weekly limit — only "Sign in" (owner 2026-12-05, below)
+    if ((await peekWeekly(key)) >= weekly) return userId ? { allowed: false, used: weekly, limit: weekly, plan, period: "week", userId } : { allowed: false, used: 0, limit, plan, signIn: true, userId: null };
     for (const pk of phoneKeys) if ((await peekWeekly(pk)) >= weekly) return { allowed: false, used: weekly, limit: weekly, plan, period: "week", shared: true, userId };
   }
   // limit 0 = no daily cap (consumeDaily's own rule) — the phone is then not checked either
@@ -234,6 +235,12 @@ export async function checkDownloadQuota(
       if (weekly !== null) await countWeekly(pk);
     }
   }
+  /*
+    🔴 THE DAILY AND WEEKLY LIMITS ARE FOR SIGNED-IN MEMBERS ONLY (owner, 2026-12-05: "anonymous users should not see
+    this you have reached free daily or weekly limit … only use sign in for anonymous users"). The per-network counters
+    above still stop a guest, but a guest's refusal is always the sign-in answer, never a limit or an Upgrade to Pro.
+  */
+  if (!r.allowed && !userId) return { allowed: false, used: 0, limit, plan, signIn: true, userId: null };
   return { allowed: r.allowed, used: r.used, limit: r.limit, plan, period: "day", userId };
 }
 

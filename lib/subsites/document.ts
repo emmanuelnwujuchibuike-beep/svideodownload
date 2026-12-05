@@ -5,7 +5,7 @@ import { featureOf } from "@/lib/analytics/features";
 import { CRITICAL_CSS } from "@/lib/perf/critical/subsites";
 
 import { escapeHtml, renderToHtml } from "./html";
-import { pageViewScript } from "./scripts";
+import { MAIN_LINK_WARM_SCRIPT, pageViewScript } from "./scripts";
 
 /**
  * A whole subdomain page as plain HTML (owner, 2026-12-05: under 1.6 s, under 2 s on slow 4G, under 100 KB). The page's
@@ -104,6 +104,8 @@ export function subsiteResponse(site: SubsiteDocument, input: { meta: Metadata; 
     input.status && input.status !== 200 ? null : supabaseUrl && anonKey ? pageViewScript({ supabaseUrl, anonKey, path: `${site.folder}${input.path === "/" ? "" : input.path}`, feature: featureOf("page_view") }) : null,
     site.script ?? null,
     input.script ?? null,
+    // frenzsave.com links: warm after load, spinner on tap (lib/subsites/scripts.ts)
+    MAIN_LINK_WARM_SCRIPT,
   ].filter((s): s is string => !!s);
   const html =
     `<!doctype html><html lang="en"><head><meta charset="utf-8">` +

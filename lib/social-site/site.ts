@@ -17,6 +17,8 @@
 
 import { SUBSITE_ROOT_FILES, type SubsiteRouting } from "@/lib/subsites/route";
 
+import { KEYWORD_HUB, SOCIAL_KEYWORD_SLUGS } from "./keyword-slugs";
+
 export const SOCIAL_SITE_URL = "https://me.frenzsave.com";
 
 /** The internal route folder the `me.` host is rewritten to (app/social-site). Never a public address. */
@@ -56,7 +58,8 @@ export function handleFromSegment(segment: string): string | null {
 export const SOCIAL_ROUTING: SubsiteRouting = {
   sub: "me",
   folder: SOCIAL_SITE_PREFIX,
-  pages: ["/", "/explore"],
+  // the overview, Explore, the keyword pages and their hub (lib/social-site/keywords.ts)
+  pages: ["/", "/explore", KEYWORD_HUB, ...SOCIAL_KEYWORD_SLUGS.map((k) => `/${k}`)],
   dynamicPages: CREATOR_PATH,
   files: SUBSITE_ROOT_FILES,
   // no old addresses move: the social app stays on frenzsave.com (owner)

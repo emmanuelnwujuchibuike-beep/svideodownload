@@ -103,3 +103,16 @@ describe("download.frenzsave.com is fully crawlable and canonical to itself", ()
     expect(src("app/(download)/download-site/layout.tsx")).toContain("metadataBase: new URL(DOWNLOAD_SITE_URL)");
   });
 });
+
+describe("download.frenzsave.com heroes are plain white (owner, 2026-12-05: \"remove all color hero … professional premium, simple and classic\")", () => {
+  const HEROES = ["app/(download)/download-site/page.tsx", "app/(download)/download-site/[downloader]/page.tsx", "features/seo/download-guide-page.tsx"];
+  const COLOURED = /bg-gradient-to-|text-white\b|bg-black\/\d|platform\.accent\b/;
+
+  it("no gradient, scrim or white-on-colour text in any hero", () => {
+    for (const f of HEROES) expect(src(f), f).not.toMatch(COLOURED);
+  });
+
+  it("teeth: the old purple hero fails", () => {
+    expect('<div className="rounded-[2rem] bg-gradient-to-br from-blue-600 via-violet-600 to-purple-600">').toMatch(COLOURED);
+  });
+});

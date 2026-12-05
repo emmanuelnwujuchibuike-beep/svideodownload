@@ -15,7 +15,6 @@ import { LateStylesheet } from "@/features/perf/late-stylesheet";
 import type { MultiLinkPublicConfig } from "@/lib/downloads/multi-link-config";
 import { CRITICAL_CSS as DOWNLOADER_CSS } from "@/lib/perf/critical/downloader";
 import { BRAND_ICONS } from "@/lib/platform-icons";
-import { PLATFORMS } from "@/lib/platforms";
 import { getDownloadGuide, type DownloadGuide } from "@/lib/seo/download-guides";
 import { downloadGuideJsonLd } from "@/lib/seo/download-guides/json-ld";
 import { fitDescription, fitTitle } from "@/lib/seo/fit";
@@ -27,7 +26,7 @@ import { jsonLd } from "@/lib/seo/json-ld";
  * just screen record or screenshot?" → three illustrated steps → the guide's own sections → features → FAQ (+ FAQPage
  * JSON-LD) → related guides. Server-rendered and static: every word is in the first HTML response.
  *
- * It wears the platform pages' look (app/(marketing)/[downloader]/page.tsx) — the platform's brand gradient around the
+ * It wears the platform pages' look (app/(marketing)/[downloader]/page.tsx) — a plain white hero (2026-12-05) around the
  * same white card and DownloadBox the landing uses — so a guide and a platform page feel like one site.
  */
 export function downloadGuideMetadata(g: DownloadGuide): Metadata {
@@ -43,9 +42,6 @@ export function downloadGuideMetadata(g: DownloadGuide): Metadata {
 }
 
 export function DownloadGuidePage({ guide: g, multiLink, serviceNotice }: { guide: DownloadGuide; multiLink: MultiLinkPublicConfig; serviceNotice: boolean }) {
-  const platform = g.platform ? PLATFORMS[g.platform] : null;
-  const accent = platform?.accent ?? "from-blue-600 via-violet-600 to-purple-600";
-  const onDark = !platform || platform.accentForeground === "light";
   const Icon = g.platform ? BRAND_ICONS[g.platform] : MonitorSmartphone;
   const related = g.related.map((slug) => getDownloadGuide(slug)).filter((r): r is DownloadGuide => !!r);
 
@@ -77,21 +73,17 @@ export function DownloadGuidePage({ guide: g, multiLink, serviceNotice }: { guid
         </nav>
 
         {/* Hero: the H1, the one-line sub and the real paste box — use the tool without leaving the guide */}
-        <section className="relative overflow-hidden pb-10 pt-6 sm:pt-8">
+        <section className="pb-10 pt-8 sm:pt-12">
           <div className="container max-w-5xl">
-            <div className={`relative overflow-hidden rounded-[2rem] bg-gradient-to-br ${accent} px-6 py-12 shadow-elevated sm:px-10 sm:py-14`}>
-              {onDark ? <div aria-hidden className="pointer-events-none absolute inset-0 bg-black/35" /> : null}
-              <div className="relative flex flex-col items-center text-center">
-                <span
-                  className={`mb-6 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold ring-1 ring-inset ${
-                    onDark ? "bg-white/15 text-white ring-white/25" : "bg-black/10 text-black ring-black/20"
-                  }`}
-                >
-                  {Icon ? <Icon className="h-4 w-4" /> : null}
+            {/* plain white (owner, 2026-12-05: "remove all color hero … professional premium, simple and classic") */}
+            <div>
+              <div className="flex flex-col items-center text-center">
+                <span className="inline-flex items-center gap-2 rounded-full border border-frenz-line px-3.5 py-1.5 text-[13px] font-medium text-foreground/80">
+                  {Icon ? <Icon className="h-3.5 w-3.5" /> : null}
                   {g.kind === "tool" ? "Frenzsave guide" : "How-to guide"}
                 </span>
-                <h1 className={`max-w-3xl text-balance text-[2.1rem] font-extrabold leading-[1.08] tracking-[-0.03em] sm:text-5xl ${onDark ? "text-white" : "text-black"}`}>{g.h1}</h1>
-                <p className={`mt-5 max-w-xl text-pretty text-lg leading-relaxed ${onDark ? "text-white/85" : "text-black/80"}`}>{g.sub}</p>
+                <h1 className="mt-6 max-w-3xl text-balance font-brand text-[2.3rem] font-bold leading-[1.06] tracking-[-0.04em] text-foreground sm:text-[3.3rem]">{g.h1}</h1>
+                <p className="mt-5 max-w-xl text-pretty text-[17px] leading-relaxed text-foreground/70 sm:text-[18px]">{g.sub}</p>
 
                 <div className="frenz-ui mt-10 w-full max-w-2xl scroll-mt-24 text-left text-frenz-ink" id="download">
                   {serviceNotice ? <ServiceNotice className="mb-3" /> : null}
@@ -100,15 +92,15 @@ export function DownloadGuidePage({ guide: g, multiLink, serviceNotice }: { guid
                   </Card>
                   <MultiLinkButton config={multiLink} surface="frenz" className="mt-3" />
                 </div>
-                <p className={`mt-5 text-sm ${onDark ? "text-white/75" : "text-black/70"}`}>
+                <p className="mt-5 text-sm text-muted-foreground">
                   {g.kind === "tool"
                     ? "Free · your first download needs no account · iPhone, Android & PC"
                     : "Works with TikTok, Instagram, Snapchat, X, Facebook, Pinterest and Telegram links"}
                 </p>
-                <RightsNotice className={`mt-2 max-w-xl ${onDark ? "text-white/85" : "text-black/75"}`} />
+                <RightsNotice className="mt-2 max-w-xl text-muted-foreground" />
               </div>
             </div>
-            <DownloadDisclaimer variant="card" className="mt-4" />
+            <DownloadDisclaimer variant="card" className="mt-6" />
           </div>
         </section>
 

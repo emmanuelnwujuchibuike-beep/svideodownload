@@ -144,32 +144,30 @@ export default async function DownloadSiteHome() {
       <DownloadSiteHeader />
       <main>
         {/* ── The tool ── */}
-        <section className="relative overflow-hidden pb-12 pt-8 sm:pt-12">
+        {/* Plain white, like ad.frenzsave.com (owner, 2026-12-05: "remove all color hero … professional premium, simple and classic") */}
+        <section className="pb-12 pt-10 sm:pt-16">
           <div className="container max-w-5xl">
-            <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-blue-600 via-violet-600 to-purple-600 px-5 py-12 shadow-elevated sm:px-10 sm:py-14">
-              <div aria-hidden className="pointer-events-none absolute inset-0 bg-black/20" />
-              <div className="relative flex flex-col items-center text-center">
-                <span className="mb-6 inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-sm font-semibold text-white ring-1 ring-inset ring-white/25">
-                  <Download className="h-4 w-4" aria-hidden /> Free video downloader
-                </span>
-                <h1 className="max-w-3xl text-balance text-[2.2rem] font-extrabold leading-[1.08] tracking-[-0.03em] text-white sm:text-5xl lg:text-[3.4rem]">
-                  Download videos, photos and audio from any link
-                </h1>
-                <p className="mt-5 max-w-xl text-pretty text-lg leading-relaxed text-white/85">
-                  TikTok, Instagram, Snapchat, Facebook, X, Pinterest, Telegram and more. Paste a link, choose the quality, save it. In your browser, on any phone or computer.
-                </p>
-                <div className="frenz-ui mt-10 w-full max-w-2xl scroll-mt-24 text-left text-frenz-ink" id="download">
-                  {landing.serviceNoticeEnabled ? <ServiceNotice className="mb-3" /> : null}
-                  <Card as="section" raised aria-label="Download a link" className="rounded-[26px] p-3.5">
-                    <DownloadBox surface="frenz" multiLink={ml} />
-                  </Card>
-                  <MultiLinkButton config={ml} surface="frenz" className="mt-3" />
-                </div>
-                <p className="mt-5 text-sm text-white/80">Free · your first download needs no account · iPhone, Android &amp; PC</p>
-                <RightsNotice className="mt-2 max-w-xl text-white/85" />
+            <div className="flex flex-col items-center text-center">
+              <span className="inline-flex items-center gap-2 rounded-full border border-frenz-line px-3.5 py-1.5 text-[13px] font-medium text-foreground/80">
+                <Download className="h-3.5 w-3.5" aria-hidden /> Free video downloader
+              </span>
+              <h1 className="mt-6 max-w-3xl text-balance font-brand text-[2.4rem] font-bold leading-[1.06] tracking-[-0.04em] text-foreground sm:text-[3.6rem]">
+                Download videos, photos and audio from any link
+              </h1>
+              <p className="mt-5 max-w-xl text-pretty text-[17px] leading-relaxed text-foreground/70 sm:text-[18px]">
+                TikTok, Instagram, Snapchat, Facebook, X, Pinterest, Telegram and more. Paste a link, choose the quality, save it. In your browser, on any phone or computer.
+              </p>
+              <div className="frenz-ui mt-10 w-full max-w-2xl scroll-mt-24 text-left text-frenz-ink" id="download">
+                {landing.serviceNoticeEnabled ? <ServiceNotice className="mb-3" /> : null}
+                <Card as="section" raised aria-label="Download a link" className="rounded-[26px] p-3.5">
+                  <DownloadBox surface="frenz" multiLink={ml} />
+                </Card>
+                <MultiLinkButton config={ml} surface="frenz" className="mt-3" />
               </div>
+              <p className="mt-5 text-sm text-muted-foreground">Free · your first download needs no account · iPhone, Android &amp; PC</p>
+              <RightsNotice className="mt-2 max-w-xl text-muted-foreground" />
             </div>
-            <DownloadDisclaimer variant="card" className="mt-4" />
+            <DownloadDisclaimer variant="card" className="mt-6" />
           </div>
         </section>
 

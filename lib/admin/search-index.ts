@@ -65,6 +65,14 @@ export const ADMIN_SETTING_ENTRIES: AdminSearchEntry[] = [
     keywords: ["download count", "total downloads", "sample", "10x", "x10", "multiplier", "test figures", "paste box count", "downloads counter"],
   },
   {
+    id: "activity.downloadSites",
+    label: "Download sites — frenzsave.com vs download.frenzsave.com (1h, 6h, 12h, 24h)",
+    section: "activity",
+    tab: "download-sites",
+    hint: "Activity → Download sites",
+    keywords: ["download site", "download.frenzsave.com", "compare", "comparison", "1 hour", "6 hours", "12 hours", "24 hours", "where downloads come from", "site"],
+  },
+  {
     id: "ads.monthlyUsers",
     label: "Monthly users (\"Over ___ users monthly\" on ad.frenzsave.com)",
     section: "ads",

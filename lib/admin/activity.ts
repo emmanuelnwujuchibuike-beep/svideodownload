@@ -3,7 +3,8 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { paginatedSelect } from "@/lib/supabase/paginate";
 
-import { DOWNLOAD_KIND } from "./activity-categories";
+import { pageOnSite, SITE_FOLDERS, SITE_LABELS, siteOfPath } from "@/lib/analytics/site-of-path";
+import { DOWNLOAD_KIND, isSiteKind, SITE_ENQUIRY_KIND, SITE_VISIT_KIND } from "./activity-categories";
 import { collapseDownloadPairs } from "./activity-dedupe";
 import { resolveDownloadStatus } from "./packed-format";
 import { eventDetail, eventLabel, limitHitTitle, NOTABLE } from "./activity-format";
@@ -54,6 +55,12 @@ export interface ActivityItem {
    * logged, including keys added later by code that never touches this file.
    */
   meta: Record<string, unknown> | null;
+  /**
+   * Which Frenzsave site the row came from — "download.frenzsave.com", "frenzsave.com", "ad.frenzsave.com" (owner,
+   * 2026-12-05: "downloads should be differentiated in admin with label of where it come from"). Null when it cannot be
+   * told (a download recorded before the label existed) — never guessed.
+   */
+  site?: string | null;
 }
 
 const hasSupabase =
@@ -230,8 +237,11 @@ export async function fetchRecentActivity(
       for an events type is meaningless.
     */
     const wanted = kinds && kinds.length > 0 ? kinds : null;
-    const wantedEventTypes = wanted ? wanted.filter((k) => k !== DOWNLOAD_KIND) : null;
+    const wantedEventTypes = wanted ? wanted.filter((k) => k !== DOWNLOAD_KIND && !isSiteKind(k)) : null;
     const wantsDownloads = !wanted || wanted.includes(DOWNLOAD_KIND);
+    // the subdomains' own activity (2026-12-05): visits to download. and ad., and ad-site enquiries
+    const wantsVisits = !wanted || wanted.includes(SITE_VISIT_KIND);
+    const wantsEnquiries = !wanted || wanted.includes(SITE_ENQUIRY_KIND);
 
     let eventsQ = db
       .from("events")
@@ -261,23 +271,41 @@ export async function fetchRecentActivity(
       .select("id, user_id, platform, title, format, status, created_at, source_url")
       .order("created_at", { ascending: false })
       .limit(take);
+    let visitsQ = db
+      .from("analytics_events")
+      .select("event_id, user_id, path, occurred_at, country, device")
+      .eq("event_type", "page_view")
+      .eq("is_bot", false)
+      .or(`path.like.${SITE_FOLDERS.download}*,path.like.${SITE_FOLDERS.ad}*`)
+      .order("occurred_at", { ascending: false })
+      .limit(take);
+    let enquiriesQ = db
+      .from("ad_enquiries")
+      .select("id, kind, business_name, countries, created_at")
+      .order("created_at", { ascending: false })
+      .limit(take);
     if (since) {
       // `gte`, not `gt`: a row sharing the cursor's exact timestamp must not be
       // dropped. The client dedups by id, so re-returning the cursor row itself is
       // harmless — but silently skipping a distinct same-millisecond row is not.
       eventsQ = eventsQ.gte("created_at", since);
       dlQ = dlQ.gte("created_at", since);
+      visitsQ = visitsQ.gte("occurred_at", since);
+      enquiriesQ = enquiriesQ.gte("created_at", since);
     }
     /*
       An ads or installs tab does not touch the downloads table at all. That is
       one fewer query per request on a dashboard the owner has already asked
       twice to make cheaper.
     */
-    const [{ data: events }, downloadsRes] = await Promise.all([
+    const [{ data: events }, downloadsRes, visitsRes, enquiriesRes] = await Promise.all([
       wantedEventTypes && wantedEventTypes.length === 0
         ? Promise.resolve({ data: [] as EventRow[] })
         : eventsQ,
       wantsDownloads ? dlQ : Promise.resolve({ data: [] }),
+      // a subdomain read that fails (a table not there yet) costs its rows, never the feed
+      wantsVisits ? visitsQ.then((r) => r, () => ({ data: [] })) : Promise.resolve({ data: [] }),
+      wantsEnquiries ? enquiriesQ.then((r) => r, () => ({ data: [] })) : Promise.resolve({ data: [] }),
     ]);
     const downloads = downloadsRes.data;
 
@@ -365,10 +393,40 @@ export async function fetchRecentActivity(
       }),
     ));
 
-    // Resolve actor handles for every item that has a user — events AND downloads.
+    // Which site each download came from: its own `download_requested` event's recorded path (2026-12-05)
+    await labelDownloadSites(db, downloadItems);
+
+    const visitItems: (ActivityItem & { userId: string | null })[] = ((visitsRes.data ?? []) as VisitRow[]).map((v) => {
+      const site = siteOfPath(v.path);
+      const where = site ? SITE_LABELS[site] : "";
+      return {
+        id: `v:${v.event_id}`,
+        kind: SITE_VISIT_KIND,
+        label: "Visited",
+        detail: [`${where}${pageOnSite(v.path ?? "")}`.replace(/\/$/, ""), v.country, v.device].filter(Boolean).join(" · "),
+        actor: null,
+        userId: v.user_id,
+        at: v.occurred_at,
+        site: where || null,
+        meta: { eventId: v.event_id, path: v.path, country: v.country, device: v.device },
+      };
+    });
+    const enquiryItems: (ActivityItem & { userId: string | null })[] = ((enquiriesRes.data ?? []) as EnquiryRow[]).map((q) => ({
+      id: `q:${q.id}`,
+      kind: SITE_ENQUIRY_KIND,
+      label: q.kind === "application" ? "Advertising application" : "Contact message",
+      detail: [q.kind === "application" ? "Advertising application" : "Contact message", q.business_name, q.countries].filter(Boolean).join(" · "),
+      actor: null,
+      userId: null,
+      at: q.created_at,
+      site: SITE_LABELS.ad,
+      meta: { enquiryId: q.id, enquiryKind: q.kind, business: q.business_name, countries: q.countries },
+    }));
+
+    // Resolve actor handles for every item that has a user — events, downloads and site visits.
     const userIds = [
       ...new Set(
-        [...eventItems, ...downloadItems].map((i) => i.userId).filter(Boolean) as string[],
+        [...eventItems, ...downloadItems, ...visitItems].map((i) => i.userId).filter(Boolean) as string[],
       ),
     ];
     const actorById = new Map<string, ActivityActor>();
@@ -383,7 +441,7 @@ export async function fetchRecentActivity(
       }
     }
 
-    const merged = [...eventItems, ...downloadItems]
+    const merged = [...eventItems, ...downloadItems, ...visitItems, ...enquiryItems]
       .map(({ userId, ...item }) => ({
         ...item,
         actor: userId ? actorById.get(userId) ?? null : null,
@@ -394,6 +452,73 @@ export async function fetchRecentActivity(
     return merged;
   } catch {
     return [];
+  }
+}
+
+interface VisitRow {
+  event_id: string;
+  user_id: string | null;
+  path: string | null;
+  occurred_at: string;
+  country: string | null;
+  device: string | null;
+}
+interface EnquiryRow {
+  id: string;
+  kind: string;
+  business_name: string;
+  countries: string | null;
+  created_at: string;
+}
+
+/**
+ * Label each download with the site it came from (owner, 2026-12-05). A `downloads` row does not know its page; the
+ * browser's `download_requested` event does — it records the page path (download.frenzsave.com's under /download-site)
+ * and the link as `sourceUrl`. The event for the same link, nearest in time and not after the row, is the one. No
+ * match (a download from before the label existed) leaves `site` null rather than guessing.
+ */
+async function labelDownloadSites(
+  db: ReturnType<typeof createAdminClient>,
+  items: (ActivityItem & { userId: string | null })[],
+): Promise<void> {
+  const urls = [...new Set(items.map((i) => i.meta?.sourceUrl).filter((u): u is string => typeof u === "string" && u.length > 0 && u.length <= 2048))];
+  if (urls.length === 0) return;
+  const earliest = items.reduce((min, i) => (i.at < min ? i.at : min), items[0]!.at);
+  const from = new Date(Date.parse(earliest) - 30 * 60_000).toISOString();
+  try {
+    const { rows } = await paginatedSelect<{ path: string | null; occurred_at: string; url: string | null }>(
+      (lo, hi) =>
+        db
+          .from("analytics_events")
+          .select("path, occurred_at, url:properties->>sourceUrl")
+          .eq("event_type", "download_requested")
+          .in("properties->>sourceUrl", urls)
+          .gte("occurred_at", from)
+          .order("occurred_at", { ascending: true })
+          .range(lo, hi) as unknown as PromiseLike<{ data: { path: string | null; occurred_at: string; url: string | null }[] | null; error: { message: string } | null }>,
+      5000,
+    );
+    const byUrl = new Map<string, { at: number; path: string | null }[]>();
+    for (const r of rows) {
+      if (!r.url) continue;
+      const list = byUrl.get(r.url) ?? [];
+      list.push({ at: Date.parse(r.occurred_at), path: r.path });
+      byUrl.set(r.url, list);
+    }
+    for (const item of items) {
+      const list = byUrl.get(String(item.meta?.sourceUrl ?? ""));
+      if (!list) continue;
+      const at = Date.parse(item.at) + 5 * 60_000; // the worker writes its row moments after the request
+      let best: { at: number; path: string | null } | null = null;
+      for (const e of list) if (e.at <= at && (!best || e.at > best.at)) best = e;
+      const site = best ? siteOfPath(best.path) : null;
+      if (site) {
+        item.site = SITE_LABELS[site];
+        item.meta = { ...(item.meta ?? {}), site: SITE_LABELS[site], page: best?.path ?? null };
+      }
+    }
+  } catch {
+    /* a label that cannot be read is no label — the feed still shows the download */
   }
 }
 

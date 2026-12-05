@@ -179,6 +179,7 @@ import { ModerationQueue } from "@/features/admin/moderation-queue";
 import { TrustSignals } from "@/features/admin/trust-signals";
 import { SignedInUsersLazy } from "@/features/admin/signed-in-users-lazy";
 import { LiveVisitorsLazy } from "@/features/admin/live-visitors-lazy";
+import { SiteComparisonLazy } from "@/features/admin/site-comparison-lazy";
 import { UserModeration } from "@/features/admin/user-moderation";
 import { AppealsQueue } from "@/features/admin/appeals-queue";
 import { MomentumEditor } from "@/features/admin/momentum-editor";
@@ -543,6 +544,8 @@ export default async function AdminPage() {
                   label: "Visitors",
                   content: <LiveVisitorsLazy />,
                 },
+                /* owner 2026-12-05: frenzsave.com vs download.frenzsave.com over 1h / 6h / 12h / 24h — its own tab */
+                { id: "download-sites", label: "Download sites", content: <SiteComparisonLazy /> },
                 {
                   /*
                     Owner, 2026-08-26: "give top downloader its own section and

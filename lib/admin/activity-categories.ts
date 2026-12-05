@@ -35,6 +35,8 @@ export const ACTIVITY_CATEGORIES = [
   { id: "installs", label: "Installs" },
   { id: "members", label: "Members" },
   { id: "api", label: "API" },
+  // owner 2026-12-05: visits to download.frenzsave.com and ad.frenzsave.com, and ad-site enquiries
+  { id: "sites", label: "Sites" },
   { id: "other", label: "Other" },
 ] as const;
 
@@ -52,6 +54,16 @@ export function isActivityCategory(value: unknown): value is ActivityCategoryId 
  */
 export const DOWNLOAD_KIND = "download";
 
+/**
+ * Synthetic kinds from the subdomains (owner, 2026-12-05: "activities from download.frenzsave.com and ad.frenzsave.com
+ * should be reported on admin dashboard like live activities"). A visit is an `analytics_events` page view recorded
+ * under the site's folder; an enquiry is an `ad_enquiries` row. Neither is an `events` type. Not `ad_…`: that prefix
+ * is the Ads category.
+ */
+export const SITE_VISIT_KIND = "site_visit";
+export const SITE_ENQUIRY_KIND = "site_enquiry";
+const SITE_KINDS = new Set([SITE_VISIT_KIND, SITE_ENQUIRY_KIND]);
+
 /*
   Prefixes first, because the ad families grow: every ExoClick `banner_*` /
   `interstitial_*`, every Monetag `monetag_*`, and the AdSense-era `ad_*` are
@@ -68,6 +80,7 @@ const API_KINDS = new Set(["api_key_created"]);
 
 /** Which category a feed row belongs to. Never throws; unknown ⇒ `other`. */
 export function categoryOf(kind: string): Exclude<ActivityCategoryId, "all"> {
+  if (SITE_KINDS.has(kind)) return "sites";
   if (kind === DOWNLOAD_KIND || DOWNLOAD_PREFIXES.some((p) => kind.startsWith(p))) return "downloads";
   if (AD_EXACT.has(kind) || AD_PREFIXES.some((p) => kind.startsWith(p))) return "ads";
   if (INSTALL_KINDS.has(kind)) return "installs";
@@ -77,7 +90,12 @@ export function categoryOf(kind: string): Exclude<ActivityCategoryId, "all"> {
 }
 
 /** Every event type the feed carries, plus the synthetic download row. */
-const ALL_KINDS: string[] = [...NOTABLE, DOWNLOAD_KIND];
+const ALL_KINDS: string[] = [...NOTABLE, DOWNLOAD_KIND, ...SITE_KINDS];
+
+/** Is this a synthetic subdomain kind (not an `events` type)? */
+export function isSiteKind(kind: string): boolean {
+  return SITE_KINDS.has(kind);
+}
 
 /**
  * The kinds a category covers, or null for `all` (meaning "do not filter").

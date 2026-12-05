@@ -23,6 +23,12 @@ export function isAdsSiteHost(host: string | null | undefined): boolean {
 
 /** The analytics path for a page on a subsite: its internal path, so its visits never count as frenzsave.com's pages. */
 export function analyticsPath(hostname: string, pathname: string): string {
-  const folder = FOLDERS[(/^(ad|ai|wallpapers|me|exclusive)\./i.exec(hostname.trim())?.[1] ?? "").toLowerCase()];
+  /*
+    download.frenzsave.com (2026-12-05) is an app-page site, not a plain one — so it is NOT in isSubsiteHost — but its
+    visits and downloads are recorded under its own folder too, so the admin can tell them from frenzsave.com's
+    (lib/analytics/site-of-path.ts).
+  */
+  const h = hostname.trim();
+  const folder = /^download\./i.test(h) ? "/download-site" : FOLDERS[(/^(ad|ai|wallpapers|me|exclusive)\./i.exec(h)?.[1] ?? "").toLowerCase()];
   return folder ? `${folder}${pathname === "/" ? "" : pathname}` : pathname;
 }

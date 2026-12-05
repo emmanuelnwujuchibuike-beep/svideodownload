@@ -87,6 +87,9 @@ const QUIET = { dot: "bg-muted-foreground/40", chip: "bg-secondary text-muted-fo
 
 const KIND: Record<string, KindMeta> = {
   download: { label: "Download", dot: "bg-blue-500", chip: "bg-blue-500/12 text-blue-600 dark:text-blue-300" },
+  // owner 2026-12-05: download.frenzsave.com and ad.frenzsave.com activity in the live feed
+  site_visit: { label: "Site visit", dot: "bg-teal-500", chip: "bg-teal-500/12 text-teal-600 dark:text-teal-300" },
+  site_enquiry: { label: "Ad enquiry", dot: "bg-amber-500", chip: "bg-amber-500/12 text-amber-600 dark:text-amber-300" },
   ad_click: { label: "Ad click", ...CLICK },
   ad_impression: { label: "Impression", ...IMPRESSION },
   affiliate_click: { label: "Affiliate", dot: "bg-fuchsia-500", chip: "bg-fuchsia-500/12 text-fuchsia-600 dark:text-fuchsia-300" },
@@ -421,6 +424,12 @@ export function ActivityFeed({
                     <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide", meta.chip)}>
                       {limitHit && item.meta?.period === "week" ? "Weekly limit" : meta.label}
                     </span>
+                    {/* where it came from (owner 2026-12-05): download.frenzsave.com, frenzsave.com, ad.frenzsave.com */}
+                    {item.site ? (
+                      <span className={cn("shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold", item.site.startsWith("download.") ? "border-violet-500/40 text-violet-600 dark:text-violet-300" : "border-border text-muted-foreground")}>
+                        {item.site}
+                      </span>
+                    ) : null}
                     {limitHit ? (
                       <span className="font-medium">{item.label}</span>
                     ) : (

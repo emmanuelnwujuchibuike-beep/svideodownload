@@ -193,8 +193,8 @@ describe("price estimate — follows ad_campaign_quote rule for rule", () => {
   it("teeth: the wizard's format step and both public lists use the slashed price, not the bare list price", () => {
     const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
     expect(read("features/ads-platform/advertise-wizard.tsx")).toContain("trailing={<FromPrice offer={offer} currency={cat.settings.display_currency} />}");
-    expect(read("features/ads-platform/advertise-formats.tsx")).toContain("<FromPrice offer={offer} currency={cat.settings.display_currency} />");
-    expect(read("features/ads-platform/advertise-placements-pricing.tsx")).toContain("<FromPrice offer={from} currency={currency} />");
+    // the public lists moved to ad.frenzsave.com (2026-12-04): its tables slash the list price the same way
+    expect(read("features/ads-site/blocks.tsx")).toContain("<PriceCell list={k.list} price={k.price} percent={k.discountPercent} />");
     expect(read("features/ads-platform/from-price.tsx")).toContain("<s className=");
   });
   it("the TS order is the SQL order (teeth: the quote's ORDER BY and floor are pinned)", () => {

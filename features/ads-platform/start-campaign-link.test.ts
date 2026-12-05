@@ -12,21 +12,23 @@ import { CREATE_PATH, createPathFor } from "./start-campaign-link";
   then after sign in, it opens the list of ad slots to choose and set up from".
 */
 const link = readFileSync("features/ads-platform/start-campaign-link.tsx", "utf8");
-const page = readFileSync("app/(marketing)/advertise/page.tsx", "utf8");
+const create = readFileSync("app/(marketing)/advertise/create/page.tsx", "utf8");
+const carry = readFileSync("features/ads-site/ref-carry.tsx", "utf8");
 
 describe("Start a campaign from a referral link signs the visitor in first", () => {
-  it("both Start a campaign buttons on /advertise are the gated link", () => {
-    expect(page.match(/<StartCampaignLink /g)).toHaveLength(2);
-    expect(page).not.toMatch(/<TapOnceLink href="\/advertise\/create"/);
+  it("the code crosses from ad.frenzsave.com to the ad slots, where the referred guest is asked to sign in", () => {
+    // the ad site saves the code on arrival and adds it to any link to the self-serve steps on frenzsave.com
+    expect(carry).toContain('url.pathname.startsWith("/advertise/")');
+    expect(carry).toContain('url.searchParams.set("ref", code);');
+    expect(readFileSync("app/ads-site/layout.tsx", "utf8")).toContain("<RefCarry />");
+    // the ad slots page opens the sheet for a signed-out visitor who came with one
+    expect(create).toContain("<ReferredSignIn />");
   });
 
-  it("referred + signed out → the guest-download sign-in sheet; otherwise the link goes on", () => {
+  it("referred + signed out → the guest-download sign-in sheet; otherwise nothing opens", () => {
     expect(link).toContain('import("@/features/downloads/guest-sign-in-prompt")');
     expect(link).toContain("if (!code || hasAuthCookie()) return;");
-    expect(link).toContain("e.preventDefault();");
-    expect(link).toContain("onClickCapture=");
-    // TapOnceLink leaves a cancelled tap alone (nothing navigates, nothing stays pending)
-    expect(readFileSync("features/ui/tap-once-link.tsx", "utf8")).toContain("if (e.defaultPrevented) {");
+    expect(link).toContain("setAskFor(createPathFor(code));");
   });
 
   it("after signing in they land on the ad slots, the code still in the address — and the sign-in keeps it", () => {

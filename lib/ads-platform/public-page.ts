@@ -41,7 +41,7 @@ export async function loadAudienceRow(): Promise<AudienceRow | null> {
 }
 
 /** The prices are public (the browser reads the same catalog), so they come with the public key, which every build has. */
-async function readCatalog(): Promise<unknown> {
+export async function readCatalog(): Promise<unknown> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anon) return null;

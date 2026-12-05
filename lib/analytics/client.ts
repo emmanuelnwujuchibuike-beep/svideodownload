@@ -1,5 +1,7 @@
 "use client";
 
+import { analyticsPath } from "@/lib/ads-site/host";
+
 import { deviceCtx, primeDeviceCtx } from "./device-context";
 import { featureOf } from "./features";
 import { postIngest, primeIdentity } from "./ingest";
@@ -221,7 +223,7 @@ function build(type: AnalyticsEventType, sessionId: string, props?: Record<strin
     visitorId: getVisitorId(),
     sessionId,
     occurredAt: Date.now(),
-    path: hasWindow ? window.location.pathname : null,
+    path: hasWindow ? analyticsPath(window.location.hostname, window.location.pathname) : null,
     referrer: hasWindow ? document.referrer || null : null,
     downloadId: downloadId ?? null,
     properties: props ?? {},
@@ -500,7 +502,7 @@ function startDwell(path: string): void {
 }
 
 export function trackPageView(): void {
-  const path = hasWindow ? window.location.pathname : "";
+  const path = hasWindow ? analyticsPath(window.location.hostname, window.location.pathname) : "";
   /*
     Close the previous page BEFORE opening the next, so a client navigation
     produces exactly one exit for the page being left. Re-firing for the same

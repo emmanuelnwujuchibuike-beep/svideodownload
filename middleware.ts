@@ -7,6 +7,7 @@ import { isAppOnlyPath } from "@/lib/auth/app-only-paths";
 import { guestMustLogin } from "@/lib/auth/guest-login-paths";
 import { CORS_HEADERS } from "@/lib/api/cors";
 import { SUPABASE_COOKIE_OPTIONS } from "@/lib/supabase/cookie-options";
+import { isAdsSiteHost, routeAdsSite } from "@/lib/ads-site/site";
 import { isLinkPreviewBot } from "@/lib/seo/link-preview-bots";
 import { profileRoute } from "@/lib/social/profile-url";
 import { KEEP_MARKER, sessionCookiesToKeep, sessionIsComfortablyFresh } from "@/lib/supabase/session-cookie";
@@ -30,6 +31,22 @@ function signInNext(url: URL): string {
 export async function middleware(request: NextRequest) {
   // The container's 30 s health check: no session, no guards, no work (owner 2026-10-12 — no idle usage)
   if (request.nextUrl.pathname === "/api/health") return NextResponse.next();
+
+  /*
+    ── ad.frenzsave.com (owner, 2026-12-04) ──────────────────────────────────
+    The advertising site is this same app: its host is rewritten to the internal /ads-site pages, every other path on it
+    goes to the main site, and the old frenzsave.com/advertise information pages move there permanently. Public pages
+    with no session — so no Supabase round trip, and nothing below runs for them. lib/ads-site/site.ts routeAdsSite.
+  */
+  const adsRoute = routeAdsSite({
+    host: request.headers.get("host") ?? "",
+    path: request.nextUrl.pathname,
+    search: request.nextUrl.search,
+    proto: request.headers.get("x-forwarded-proto") === "http" ? "http:" : request.nextUrl.protocol,
+  });
+  if (adsRoute.kind === "rewrite") return NextResponse.rewrite(new URL(adsRoute.to, request.url));
+  if (adsRoute.kind === "redirect") return NextResponse.redirect(adsRoute.to, 308);
+  if (isAdsSiteHost(request.headers.get("host"))) return NextResponse.next();
 
   /*
     ── PROFILES AT /:handle (owner, 2026-10-17) ─────────────────────────────

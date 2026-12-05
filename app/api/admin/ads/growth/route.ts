@@ -17,11 +17,11 @@ export const dynamic = "force-dynamic";
  * POST  <case study>   create, or update when it names an id
  * DELETE ?id=          remove a case study
  *
- * Every change regenerates /advertise, which shows these.
+ * Every change regenerates the ad site's pages (ad.frenzsave.com — app/ads-site), which show these.
  */
 const refreshPage = () => {
   try {
-    revalidatePath("/advertise");
+    revalidatePath("/ads-site", "layout");
   } catch {
     /* the daily regeneration is the backstop */
   }

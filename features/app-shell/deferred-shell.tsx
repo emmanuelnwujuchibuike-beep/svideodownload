@@ -109,6 +109,20 @@ export function DeferredShell() {
 
   if (!mounted) return null;
 
+  /*
+    ad.frenzsave.com (owner, 2026-12-04) is a plain information site: no service worker (it would install the app's cache
+    on a host that is not the app), no download, streak, ad or sign-in machinery. Errors, vitals and page views only.
+  */
+  if (/^ad\./i.test(window.location.hostname)) {
+    return (
+      <>
+        <GlobalErrorCapture />
+        <WebVitals />
+        <AnalyticsTracker />
+      </>
+    );
+  }
+
   return (
     <>
       {/*

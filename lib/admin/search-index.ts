@@ -89,6 +89,14 @@ export const ADMIN_SETTING_ENTRIES: AdminSearchEntry[] = [
     keywords: ["landing", "service notice", "home page", "hero"],
   },
   {
+    id: "ads.enquiries",
+    label: "Ad enquiries (ad.frenzsave.com)",
+    section: "ads",
+    tab: "enquiries",
+    hint: "Ads → Ad enquiries",
+    keywords: ["enquiries", "applications", "leads", "managed campaign"],
+  },
+  {
     id: "ads.appsStudio",
     label: "Apps Studio ad slot — price, spots, Studio-full discount",
     section: "ads",

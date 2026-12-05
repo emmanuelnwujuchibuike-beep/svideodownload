@@ -11,8 +11,6 @@ import { describe, expect, it } from "vitest";
 const src = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
 const ADVERTISING_FILES = [
-  "app/(marketing)/advertise/page.tsx",
-  "app/(marketing)/advertise/rules/page.tsx",
   "features/ads-platform/payment-return.tsx",
   "features/ads-platform/my-campaigns.tsx",
   "components/landing/ecosystem.tsx",
@@ -27,13 +25,14 @@ describe("every advertising button answers the first tap", () => {
   });
 
   it("no plain next/link left on the advertising pages, except the rules link that opens a new tab", () => {
-    for (const f of ["app/(marketing)/advertise/page.tsx", "features/ads-platform/payment-return.tsx", "features/ads-platform/my-campaigns.tsx"]) {
+    for (const f of ["features/ads-platform/payment-return.tsx", "features/ads-platform/my-campaigns.tsx"]) {
       expect(src(f), f).not.toMatch(/<Link[\s>]/);
     }
     const wiz = src("features/ads-platform/advertise-wizard.tsx");
     // the rules, and (0240) the views delivery terms beside the price — both open a new tab
     const links = [...wiz.matchAll(/<Link[\s>][^>]*>/g)].map((m) => m[0]);
     expect(links).toHaveLength(2);
+    // the old paths: since 2026-12-04 the middleware moves them, anchor included, to ad.frenzsave.com/advertising-guide
     for (const l of links) expect(l).toMatch(/href="\/advertise\/rules(#views-delivery)?" target="_blank"/);
     // 2026-10-09: the promote door is a fixed TapOnceLink — it goes once and stays pressed while the page comes
     const promote = src("features/downloads/promote-button.tsx");

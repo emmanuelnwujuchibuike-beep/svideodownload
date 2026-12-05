@@ -378,6 +378,8 @@ export const DATA_DOMAINS: DataDomain[] = [
       "ad_audience_stats",
       "ad_case_studies",
       "ad_house_daily",
+      // 0340: ad.frenzsave.com applications and business enquiries
+      "ad_enquiries",
     ],
     storage: ["relational", "object"],
   },

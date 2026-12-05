@@ -85,7 +85,7 @@ describe("sitemap contents — public content only (owner, 2026-10-29)", () => {
   });
 
   it("keeps the owner's public pages", () => {
-    for (const p of ["/", "/about", "/contact", "/privacy", "/terms", "/dmca", "/glossary", "/help", "/trust", "/pricing", "/frenz-ai", "/wallpapers", "/developers", "/advertise", "/blog", "/learn", "/topics"]) {
+    for (const p of ["/", "/about", "/contact", "/privacy", "/terms", "/dmca", "/glossary", "/help", "/trust", "/pricing", "/frenz-ai", "/wallpapers", "/developers", "/blog", "/learn", "/topics"]) {
       expect(paths, p).toContain(p);
     }
     expect(paths.some((p) => p.startsWith("/blog/"))).toBe(true);

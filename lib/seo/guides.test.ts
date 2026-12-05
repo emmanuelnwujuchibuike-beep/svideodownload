@@ -124,8 +124,6 @@ describe("SEO guides: only what Frenz AI really does", () => {
   it("no invented numbers, guarantees or rankings", () => {
     const banned = /\bguarantee|\bmillions?\b|#1|number one|\bbest\b.*\bin the world|testimonial|\bunlimited\b|instant(ly)? (indexing|ranking)/i;
     for (const g of GUIDES) expect(textOf(g), g.path).not.toMatch(banned);
-    // advertising pages never hard-code a price: the live islands show them
-    for (const g of GUIDES.filter((x) => x.section === "advertise")) expect(textOf(g), g.path).not.toMatch(/[$₦]\s?\d|\bNGN\s?\d|\bUSD\s?\d/);
     // teeth
     expect("Reach millions of users").toMatch(banned);
   });
@@ -133,7 +131,7 @@ describe("SEO guides: only what Frenz AI really does", () => {
 
 describe("SEO guides: static, light and private", () => {
   it("the template and routes load no generation code and read no session", () => {
-    const files = ["features/seo/guide-page.tsx", "app/(marketing)/frenz-ai/page.tsx", "app/(marketing)/frenz-ai/[slug]/page.tsx", "app/(marketing)/advertise/[guide]/page.tsx", "app/(marketing)/earn/[slug]/page.tsx"];
+    const files = ["features/seo/guide-page.tsx", "app/(marketing)/frenz-ai/page.tsx", "app/(marketing)/frenz-ai/[slug]/page.tsx", "app/(marketing)/earn/[slug]/page.tsx"];
     for (const f of files) {
       const s = src(f);
       expect(s, f).not.toMatch(/from "@\/(lib|features)\/ai\//);
@@ -141,7 +139,6 @@ describe("SEO guides: static, light and private", () => {
       if (f.includes("app/")) expect(s, f).toContain(`export const dynamic = "force-static"`);
     }
     expect(src("app/(marketing)/frenz-ai/[slug]/page.tsx")).toContain("export const dynamicParams = false");
-    expect(src("app/(marketing)/advertise/[guide]/page.tsx")).toContain("export const dynamicParams = false");
   });
 
   it("links into a tool never prefetch its bundle", () => {
@@ -154,7 +151,8 @@ describe("SEO guides: static, light and private", () => {
     const sm = src("app/sitemap.ts");
     expect(sm).toContain("...GUIDES.map((g) => ({");
     expect(sm).toContain("lastModified: g.updated");
-    expect(sm).toContain("`${siteUrl}/advertise`");
+    // the advertising pages live on ad.frenzsave.com since 2026-12-04, in that site's own sitemap
+    expect(sm).not.toContain("`${siteUrl}/advertise");
     const robots = src("app/robots.ts");
     expect(robots).toMatch(/const disallow = \[[^\]]*"\/ai"/);
     // the disallow list itself never names the guides

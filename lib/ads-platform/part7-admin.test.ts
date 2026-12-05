@@ -148,7 +148,8 @@ describe("admin routes and panels", () => {
     const stacked = /label: "[^"]+", content: <>\s*<\w+Lazy \/>\s*<\w+Lazy \/>/;
     expect(page).not.toMatch(stacked);
     expect('{ id: "x", label: "X", content: <><AdPlatformControlsLazy /><AdTrialSettingsLazy /></> },').toMatch(stacked);
-    expect(code("features/admin/ad-growth-controls-lazy.tsx").match(/ssr: false/g)).toHaveLength(5);
+    // 0340 (2026-12-04): + Ad enquiries, its own tab, loaded the same way
+    expect(code("features/admin/ad-growth-controls-lazy.tsx").match(/ssr: false/g)).toHaveLength(6);
     expect(code("features/admin/ad-growth-controls.tsx")).not.toMatch(/setInterval|refetchInterval/);
     for (const f of ["features/admin/ad-campaigns-desk-lazy.tsx", "features/admin/ad-platform-controls-lazy.tsx"]) expect(code(f)).toContain("ssr: false");
     for (const f of ["features/admin/ad-campaigns-desk.tsx", "features/admin/ad-platform-controls.tsx"]) {

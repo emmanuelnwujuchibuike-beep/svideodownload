@@ -37,13 +37,12 @@
 
 import { DEFAULT_EARN_FACTS, earnGuides } from "./earn-guides";
 
-export type GuideSection = "frenz-ai" | "advertise" | "earn";
+export type GuideSection = "frenz-ai" | "earn";
 
 /** What a page's claims rest on — checked by lib/seo/guides.test.ts. */
 export type GuideCapability =
   | { kind: "genome"; id: string }
   | { kind: "kling" }
-  | { kind: "advertising" }
   | { kind: "tutorial" }
   /** the earning guides (lib/seo/earn-guides.ts) — their amounts come from the live settings */
   | { kind: "earn" };
@@ -75,8 +74,6 @@ export interface Guide {
   cta: { href: string; label: string };
   /** a tutorial is marked up as an Article */
   article?: boolean;
-  /** advertising pages that show the live price/format islands */
-  live?: "pricing" | "formats";
 }
 
 const UPDATED = "2026-10-09";
@@ -527,194 +524,8 @@ export const GUIDES: readonly Guide[] = [
     cta: { href: "/ai/image-to-video", label: "Open Image to Video" },
   },
 
-  /* ─────────────────────────────── advertising ─────────────────────────────── */
-  {
-    path: "/advertise/pricing",
-    section: "advertise",
-    title: "Advertising prices on Frenzsave — formats, places and durations",
-    description: "How Frenzsave ad prices work: the format, the placement and the number of days set the price, promotions apply automatically, and you see the exact total before paying.",
-    h1: "Frenzsave advertising prices",
-    intro:
-      "Frenzsave ads are priced per campaign. You choose a format, where it appears and how many days it runs, and the price for that combination is shown before you pay. The prices below are the current ones, read live from Frenzsave's settings.",
-    intent: "advertising campaign pricing, how much does it cost to advertise, affordable online advertising",
-    capability: { kind: "advertising" },
-    updated: UPDATED,
-    live: "pricing",
-    blocks: [
-      {
-        h2: "What sets the price",
-        bullets: [
-          "The format: a banner, a full-screen ad or a video.",
-          "The placement: where on Frenzsave it shows.",
-          "The duration: how many days the campaign runs.",
-          "Any promotion running at the time, such as a discount or bonus days, applied automatically.",
-        ],
-      },
-      {
-        h2: "What you pay",
-        paragraphs: [
-          "The total shown at checkout is the price you are charged. It is fixed for your campaign once paid: later price changes don't affect a campaign you have already bought. You pay on a secure checkout page from Frenzsave's payment partner, and nothing is charged until you confirm there.",
-        ],
-      },
-      {
-        h2: "Running longer",
-        paragraphs: ["A live campaign can be extended. You pay only for the extra days, at the price shown, and the end date moves once the payment is confirmed."],
-      },
-    ],
-    faqs: [
-      { q: "Is there a minimum spend?", a: "There is no separate minimum. The smallest campaign is the shortest duration offered for a placement, at its listed price." },
-      { q: "Which currency will I pay in?", a: "Frenzsave sets a price for each currency it accepts, and the currency you pay in is shown with the total at checkout before you confirm." },
-    ],
-    related: ["/advertise", "/advertise/banner-ads", "/advertise/video-ads", "/advertise/campaign-guide"],
-    cta: { href: "/advertise/create", label: "Start a campaign" },
-  },
-  {
-    path: "/advertise/banner-ads",
-    section: "advertise",
-    title: "Banner ads on Frenzsave — placements and requirements",
-    description: "Run an image or short-video banner on Frenzsave: at the top of pages, in the Feed and Reels, on download pages and in History. Placements, rules and how to start.",
-    h1: "Banner advertising on Frenzsave",
-    intro:
-      "Banner ads sit inside the page, alongside what people are doing on Frenzsave: downloading, scrolling the Feed, watching Reels or browsing their History. You upload one image or short video, choose where it shows, and it rotates with other advertisers in that place.",
-    intent: "banner advertising, display ads, place a banner ad online",
-    capability: { kind: "advertising" },
-    updated: UPDATED,
-    live: "formats",
-    blocks: [
-      {
-        h2: "Where banners appear",
-        bullets: [
-          "The top banner, across the site.",
-          "Inside the Feed and Reels.",
-          "On the download page and the download result.",
-          "In the History grid and among Stories.",
-          "Every place at once, with the All slots package.",
-        ],
-        paragraphs: ["The places open for booking right now, with their sizes and prices, are listed below."],
-      },
-      {
-        h2: "What makes a good banner",
-        bullets: [
-          "One message and one clear action.",
-          "Text big enough to read on a phone.",
-          "A link to a page that matches the ad.",
-          "Images are resized to fit each slot without cropping, so keep important content away from the edges.",
-        ],
-      },
-      {
-        h2: "How views are counted",
-        paragraphs: ["A view counts once, when at least half of your ad stays on screen for a full second. Clicks, details opened and visits to your link are reported separately in your campaign dashboard, and traffic filtered as invalid is never counted."],
-      },
-    ],
-    faqs: [
-      { q: "Can I use a video in a banner?", a: "Yes, a short video where the format allows it. It plays muted, and the size and length limits are shown when you upload." },
-      { q: "Will my banner be the only ad there?", a: "No. Each place rotates the live campaigns booked for it, so several advertisers share it." },
-    ],
-    related: ["/advertise/pricing", "/advertise/video-ads", "/advertise/campaign-guide", "/advertise/rules"],
-    cta: { href: "/advertise/create", label: "Create a banner ad" },
-  },
-  {
-    path: "/advertise/video-ads",
-    section: "advertise",
-    title: "Video and full-screen ads on Frenzsave — including reward videos",
-    description: "Full-screen and video ads on Frenzsave: after a download completes, when someone returns to the app, and sponsor and reward videos. How they show and the rules.",
-    h1: "Video and full-screen ads on Frenzsave",
-    intro:
-      "Full-screen ads appear at natural pauses: right after a download finishes, when someone comes back to the app, or as a sponsor video beside a saved AI creation. They can be an image or a video, and they can always be closed.",
-    intent: "video advertising, rewarded video ads, interstitial ads, video ad placement",
-    capability: { kind: "advertising" },
-    updated: UPDATED,
-    live: "formats",
-    blocks: [
-      {
-        h2: "The full-screen moments",
-        bullets: [
-          "Download completed — shown after a file has finished downloading, never over the save button.",
-          "Welcome back — when someone returns to Frenzsave after a short time away, at most once in a set interval.",
-          "Sponsor video — beside an AI video save that has already started. It never blocks the save.",
-          "Reward videos — offered before an HD or batch download for people who choose to watch.",
-          "History viewer — an image or a video after every three downloads someone watches in their History.",
-          "Every full-screen moment at once, alongside every other place, with the All slots package.",
-        ],
-      },
-      {
-        h2: "Never a trap",
-        bullets: [
-          "The close button is there from the first frame.",
-          "Videos play muted and stop when closed.",
-          "A video counts as watched to the end only when it really reaches the end.",
-        ],
-      },
-      {
-        h2: "Making a video that works",
-        bullets: [
-          "Show your product in the first two seconds.",
-          "Design for no sound — add captions or on-screen text.",
-          "Upload common formats such as MP4 or MOV; the video is converted for every device.",
-        ],
-      },
-    ],
-    faqs: [
-      { q: "What is a reward video ad?", a: "A video someone chooses to watch to unlock an HD or batch download. Your ad is shown to people who opted in, and a completion is counted only when the video plays to the end." },
-      { q: "How often are full-screen ads shown?", a: "Each moment has a minimum gap set by Frenzsave, so the same person doesn't see one over and over." },
-    ],
-    related: ["/advertise/pricing", "/advertise/banner-ads", "/advertise/campaign-guide", "/advertise/rules"],
-    cta: { href: "/advertise/create", label: "Create a video ad" },
-  },
-  {
-    path: "/advertise/campaign-guide",
-    section: "advertise",
-    title: "How to run an ad campaign on Frenzsave — step-by-step guide",
-    description: "A step-by-step guide to promoting your business, app or website on Frenzsave: choose a placement, prepare your ad, pay, go live after checks, and read the results.",
-    h1: "How to run an ad campaign on Frenzsave",
-    intro:
-      "This guide walks through a Frenzsave campaign from start to finish, whether you are promoting a shop, an app, a website or a service. Everything here is self-service: you can set up a campaign in a few minutes and manage it yourself.",
-    intent: "how to advertise a business online, promote your app, promote your website, run an online ad campaign",
-    capability: { kind: "advertising" },
-    updated: UPDATED,
-    blocks: [
-      {
-        h2: "What you can promote",
-        paragraphs: ["Businesses, apps, websites, online shops, services, events and creators — anything legal that follows the Advertising Rules. Every ad links to a destination you choose, and that link is checked."],
-      },
-      {
-        h2: "The steps",
-        steps: [
-          "Choose a format and where it appears.",
-          "Name your campaign and choose how many days it runs.",
-          "Upload your image or video, and add a headline, a short description and your link. You see a live preview.",
-          "Review the price and the Advertising Rules.",
-          "Pay on the payment partner's secure checkout.",
-          "Once the payment is confirmed, automated validation and safety checks run on your ad and its link.",
-          "If everything passes, your campaign goes live automatically. If something needs a closer look, it is reviewed and you are told why.",
-        ],
-      },
-      {
-        h2: "After launch",
-        bullets: [
-          "Follow views, clicks, click-through rate, details opened and visits to your link in your campaign dashboard.",
-          "Replace the image or video, or edit the words and link — the current ad keeps showing until the new one passes its checks.",
-          "Pause and resume. Pausing doesn't stop the clock: the campaign still ends on its end date.",
-          "Extend a live campaign by buying more days.",
-        ],
-      },
-      {
-        h2: "Tips for a stronger campaign",
-        bullets: [
-          "Send people to a page that continues the ad's message.",
-          "Test one message at a time so you can see what works.",
-          "Choose the place where your audience already is: downloads, the Feed, Reels or AI pages.",
-        ],
-      },
-    ],
-    faqs: [
-      { q: "How quickly does a campaign go live?", a: "Usually soon after the payment is confirmed, once the automated checks pass. If an ad needs a manual look, that takes longer, and you are told." },
-      { q: "Can I choose a country or audience?", a: "Not at the moment. Campaigns are booked by format, placement and duration." },
-      { q: "Do I need an account?", a: "Only to upload your ad and pay, so the campaign belongs to you." },
-    ],
-    related: ["/advertise", "/advertise/pricing", "/advertise/banner-ads", "/advertise/video-ads", "/advertise/rules"],
-    cta: { href: "/advertise/create", label: "Start your campaign" },
-  },
+  /* The four advertising guides moved to ad.frenzsave.com on 2026-12-04 (lib/ads-site): /advertise/pricing → /pricing,
+     banner-ads and video-ads → /ad-placements, campaign-guide → /advertising-guide, each with a permanent redirect. */
   // paths, titles and dates for the sitemap and link labels: the /earn/<slug> route renders from the live settings instead
   ...earnGuides(DEFAULT_EARN_FACTS),
 ];
@@ -740,8 +551,6 @@ export function guideLabel(path: string): string {
 
 /** Labels for the existing pages the guides link to. */
 const LINK_LABELS: Record<string, string> = {
-  "/advertise": "Advertise on Frenzsave",
-  "/advertise/rules": "Frenzsave Advertising Rules",
   "/earn": "Earn from exclusive posts on Frenzsave",
   "/dmca": "Report stolen content (DMCA)",
 };

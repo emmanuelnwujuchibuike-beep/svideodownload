@@ -98,6 +98,7 @@ export const NOT_EXPORTED: Record<string, string> = {
   ad_audience_stats: "Site-wide audience totals shown on the Advertise page. Not personal data.",
   ad_case_studies: "Case studies our team writes for the Advertise page. Not personal data.",
   ad_house_daily: "Daily counts of Frenzsave's own ads per slot. Not personal data.",
+  ad_enquiries: "Campaign applications and business enquiries sent from ad.frenzsave.com (0340). Sent without signing in, so not tied to a member account — a request about one goes to the Frenzsave Ads team by email.",
   ad_trial_claims: "The abuse check behind the free first-campaign credit (0325): device and duplicate-account signals for our team. Operator-facing fraud review, like exclusive_affiliate_flags. The credit itself shows on your campaign.",
   ad_referrals: "Which creator referred an advertiser (0325). It names two members together, so it is not one member's to export; the commissions are exported to the creator in ad_referral_commissions.",
   ad_ingest_counters: "Short-lived counters (kept for minutes) that rate-limit ad events. Not personal data.",

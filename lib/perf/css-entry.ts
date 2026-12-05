@@ -25,6 +25,8 @@ export const ENTRY_CSS_ROOTS = [
   "app/global-error.tsx",
   "app/(marketing)",
   "app/landing-sections",
+  // ad.frenzsave.com (2026-12-04): a light public site, on the same light sheet as the marketing pages
+  "app/ads-site",
 ];
 
 const SOURCE = /\.(tsx?|jsx?|mjs)$/;

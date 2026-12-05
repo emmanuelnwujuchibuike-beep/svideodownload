@@ -138,8 +138,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: g.path === "/frenz-ai" ? 0.8 : 0.7,
     })),
     { url: `${siteUrl}/earn`, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${siteUrl}/advertise`, changeFrequency: "weekly", priority: 0.8 },
-    { url: `${siteUrl}/advertise/rules`, changeFrequency: "monthly", priority: 0.5 },
+    // the advertising pages moved to ad.frenzsave.com (2026-12-04): its own sitemap, app/ads-site/sitemap.xml/route.ts
     { url: `${siteUrl}/pricing`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${siteUrl}/developers`, changeFrequency: "monthly", priority: 0.4 },
     { url: `${siteUrl}/help`, changeFrequency: "monthly", priority: 0.7 },

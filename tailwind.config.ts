@@ -9,6 +9,10 @@ const config: Config = {
     "./components/**/*.{ts,tsx}",
     "./features/**/*.{ts,tsx}",
     "./lib/**/*.{ts,tsx}",
+    // ad.frenzsave.com (2026-12-04) is styled by the light marketing sheet only (app/entry.css, lib/perf/css-entry.ts):
+    // its classes must not grow the full sheet every signed-in page downloads
+    "!./app/ads-site/**",
+    "!./features/ads-site/**",
   ],
   theme: {
     container: {

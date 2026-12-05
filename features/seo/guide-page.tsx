@@ -22,7 +22,6 @@ import { fitDescription, fitTitle } from "@/lib/seo/fit";
 
 const SECTION_NAME: Record<Guide["section"], { name: string; href: string }> = {
   "frenz-ai": { name: "Frenz AI", href: "/frenz-ai" },
-  advertise: { name: "Advertise", href: "/advertise" },
   earn: { name: "Earn", href: "/earn" },
 };
 

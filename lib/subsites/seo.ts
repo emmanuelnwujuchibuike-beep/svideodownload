@@ -9,7 +9,7 @@ import { fitDescription } from "@/lib/seo/fit";
  * its breadcrumbs). `makeSiteSeo(config)` binds it to one site.
  */
 
-const MAIN = "https://frenzsave.com";
+const MAIN = "https://www.frenzsave.com";
 /** The one share card every Frenzsave page uses (owner, 2026-10-25: the F mark alone, no text) — served by frenzsave.com. */
 const SHARE_IMAGE = `${MAIN}/opengraph-image`;
 

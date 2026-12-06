@@ -14,8 +14,8 @@ import { MAIN_LINK_WARM_SCRIPT } from "@/lib/subsites/scripts";
 */
 export const metadata: Metadata = {
   metadataBase: new URL(DOWNLOAD_SITE_URL),
-  openGraph: { siteName: "Frenzsave Download", images: [{ url: "https://frenzsave.com/opengraph-image", width: 1200, height: 630, alt: "Frenzsave" }] },
-  twitter: { card: "summary_large_image", images: ["https://frenzsave.com/opengraph-image"] },
+  openGraph: { siteName: "Frenzsave Download", images: [{ url: "https://www.frenzsave.com/opengraph-image", width: 1200, height: 630, alt: "Frenzsave" }] },
+  twitter: { card: "summary_large_image", images: ["https://www.frenzsave.com/opengraph-image"] },
 };
 
 export default function DownloadSiteLayout({ children }: { children: ReactNode }) {

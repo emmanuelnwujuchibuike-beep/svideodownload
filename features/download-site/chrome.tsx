@@ -52,7 +52,8 @@ const chrome = makeSiteChrome({
     linksTitle: "Your account",
     links: [
       { href: SIGN_IN.href, label: "Sign in" },
-      { href: `${MAIN_SITE_URL}/signup`, label: "Create a free account" },
+      // one page signs in and creates accounts (no /signup — it was a 404, owner 2026-12-05)
+      { href: `${MAIN_SITE_URL}/login?signup=1`, label: "Create a free account" },
       { href: `${MAIN_SITE_URL}/help`, label: "Help Center" },
       { href: `${MAIN_SITE_URL}/pricing`, label: "Plans" },
     ],

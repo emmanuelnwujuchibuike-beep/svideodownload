@@ -47,6 +47,10 @@ describe("safeInternalHref", () => {
     // url, the in-app link must not be one or Next does a full page load.
     expect(safeInternalHref("https://frenzsave.com/admin")).toBe("/admin");
     expect(safeInternalHref("https://frenzsave.com/admin?tab=downloads")).toBe("/admin?tab=downloads");
+    // frenzsave.com and www.frenzsave.com are one site (owner 2026-12-06): either address opens in place
+    expect(safeInternalHref("https://www.frenzsave.com/admin")).toBe("/admin");
+    // …but a look-alike host is still refused
+    expect(safeInternalHref("https://www.frenzsave.com.evil.example/admin")).toBeNull();
   });
 
   it("🔴 refuses anything off-origin — this value comes from a push payload", () => {

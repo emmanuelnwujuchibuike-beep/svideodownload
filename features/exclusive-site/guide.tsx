@@ -67,7 +67,7 @@ export function ExclusiveGuidePage({ g, live }: { g: Guide; live: readonly strin
           extra: [
             ...(g.faqs.length ? [faqLd(g.faqs)] : []),
             ...(g.article
-              ? [{ "@type": "Article", headline: g.h1, description: g.description, dateModified: g.updated, author: { "@type": "Organization", name: "Frenzsave" }, publisher: { "@id": "https://frenzsave.com/#organization" } }]
+              ? [{ "@type": "Article", headline: g.h1, description: g.description, dateModified: g.updated, author: { "@type": "Organization", name: "Frenzsave" }, publisher: { "@id": "https://www.frenzsave.com/#organization" } }]
               : []),
           ],
         })}

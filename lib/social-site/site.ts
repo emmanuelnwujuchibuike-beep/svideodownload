@@ -24,7 +24,7 @@ export const SOCIAL_SITE_URL = "https://me.frenzsave.com";
 /** The internal route folder the `me.` host is rewritten to (app/social-site). Never a public address. */
 export const SOCIAL_SITE_PREFIX = "/social-site";
 
-export const MAIN_SITE_URL = "https://frenzsave.com";
+export const MAIN_SITE_URL = "https://www.frenzsave.com";
 
 /** Where each part of Frenz Social lives in the app — every button on this site opens one of these. */
 export const SOCIAL_APP = {
@@ -34,7 +34,8 @@ export const SOCIAL_APP = {
   friends: `${MAIN_SITE_URL}/friends`,
   chats: `${MAIN_SITE_URL}/messages`,
   story: `${MAIN_SITE_URL}/create/story`,
-  join: `${MAIN_SITE_URL}/signup`,
+  // the app has one page for signing in and creating an account (no /signup — it was a 404, owner 2026-12-05)
+  join: `${MAIN_SITE_URL}/login?signup=1`,
 } as const;
 
 /** A creator's page on this site: me.frenzsave.com/@handle (relative — the page's own host). */

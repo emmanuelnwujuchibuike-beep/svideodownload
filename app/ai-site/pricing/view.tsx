@@ -49,7 +49,7 @@ export default async function AiPricingPage() {
               price: (p.priceCents / 100).toFixed(2),
               priceCurrency: data?.plans.currency ?? "USD",
               url: `https://ai.frenzsave.com/pricing`,
-              seller: { "@id": "https://frenzsave.com/#organization" },
+              seller: { "@id": "https://www.frenzsave.com/#organization" },
             })),
           ],
         })}

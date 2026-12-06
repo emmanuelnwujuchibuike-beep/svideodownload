@@ -23,7 +23,7 @@ export const EXCLUSIVE_SITE_URL = "https://exclusive.frenzsave.com";
 /** The internal route folder the `exclusive.` host is rewritten to (app/exclusive-site). Never a public address. */
 export const EXCLUSIVE_SITE_PREFIX = "/exclusive-site";
 
-export const MAIN_SITE_URL = "https://frenzsave.com";
+export const MAIN_SITE_URL = "https://www.frenzsave.com";
 
 /** The "Start earning" door: signs a visitor in, then opens their own Exclusive setup. It stays on frenzsave.com. */
 export const EARN_START = `${MAIN_SITE_URL}/earn/start`;

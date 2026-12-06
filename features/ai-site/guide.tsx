@@ -127,7 +127,7 @@ export function AiGuidePage({ g, label, children }: { g: Guide; label: string; c
           extra: [
             ...(g.faqs.length ? [faqLd(g.faqs)] : []),
             ...(g.article
-              ? [{ "@type": "Article", headline: g.h1, description: g.description, dateModified: g.updated, author: { "@type": "Organization", name: "Frenzsave" }, publisher: { "@id": "https://frenzsave.com/#organization" } }]
+              ? [{ "@type": "Article", headline: g.h1, description: g.description, dateModified: g.updated, author: { "@type": "Organization", name: "Frenzsave" }, publisher: { "@id": "https://www.frenzsave.com/#organization" } }]
               : []),
           ],
         })}

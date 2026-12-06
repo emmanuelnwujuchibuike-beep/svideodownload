@@ -25,9 +25,9 @@ describe("me.frenzsave.com — Frenz Social's public showcase; the app never mov
     expect(r("me.frenzsave.com", "/@chris_1")).toEqual({ kind: "rewrite", to: "/social-site/@chris_1" });
     expect(r("me.frenzsave.com", "/sitemap.xml")).toEqual({ kind: "rewrite", to: "/social-site/sitemap.xml" });
     // teeth: a bare handle, a capital or a nested path is not a creator page here
-    expect(r("me.frenzsave.com", "/chris")).toEqual({ kind: "redirect", to: "https://frenzsave.com/chris" });
-    expect(r("me.frenzsave.com", "/@Chris")).toEqual({ kind: "redirect", to: "https://frenzsave.com/@Chris" });
-    expect(r("me.frenzsave.com", "/feed")).toEqual({ kind: "redirect", to: "https://frenzsave.com/feed" });
+    expect(r("me.frenzsave.com", "/chris")).toEqual({ kind: "redirect", to: "https://www.frenzsave.com/chris" });
+    expect(r("me.frenzsave.com", "/@Chris")).toEqual({ kind: "redirect", to: "https://www.frenzsave.com/@Chris" });
+    expect(r("me.frenzsave.com", "/feed")).toEqual({ kind: "redirect", to: "https://www.frenzsave.com/feed" });
     // the internal folder is never a public address on the main host
     expect(r("frenzsave.com", "/social-site/explore")).toEqual({ kind: "redirect", to: "https://me.frenzsave.com/explore" });
   });
@@ -56,7 +56,7 @@ describe("🔴 only members who are public AND allow search engines appear (owne
   });
 
   it("every post keeps a cover like Download History: its own, the photo itself, or a video's first frame (owner 2026-12-05)", () => {
-    expect(stillOf({ thumbnailUrl: "/api/media/t.jpg", mediaUrl: null, mediaKind: "video" })).toBe("https://frenzsave.com/api/media/t.jpg");
+    expect(stillOf({ thumbnailUrl: "/api/media/t.jpg", mediaUrl: null, mediaKind: "video" })).toBe("https://www.frenzsave.com/api/media/t.jpg");
     expect(stillOf({ thumbnailUrl: null, mediaUrl: "https://cdn.x/p.jpg", mediaKind: "image" })).toBe("https://cdn.x/p.jpg");
     // a heavy original is kept, never dropped (that left grey tiles — the owner's report)
     expect(stillOf({ thumbnailUrl: "https://media.frenzsave.com/u/images/big.jpg", mediaUrl: null, mediaKind: "image" })).toBe("https://media.frenzsave.com/u/images/big.jpg");
@@ -65,7 +65,7 @@ describe("🔴 only members who are public AND allow search engines appear (owne
     const cards = readFileSync("features/social-site/cards.tsx", "utf8");
     expect(cards).toContain("src={`${p.media}#t=0.1`} preload=\"metadata\"");
     // what a tap opens: the video file or the full photo
-    expect(mediaOf({ mediaUrl: "/m/v.mp4", mediaKind: "video" })).toBe("https://frenzsave.com/m/v.mp4");
+    expect(mediaOf({ mediaUrl: "/m/v.mp4", mediaKind: "video" })).toBe("https://www.frenzsave.com/m/v.mp4");
     expect(mediaOf({ mediaUrl: "https://x/l", mediaKind: "link" })).toBeNull();
   });
 

@@ -55,7 +55,7 @@ describe("the subsite registry and its every-page copies agree", () => {
     expect(subsiteOf(SUBSITES, "frenzsave.com")).toBeNull();
     expect(subsiteOf(SUBSITES, "admin.frenzsave.com")).toBeNull();
     expect(subsiteOf(SUBSITES, "ai.frenzsave.com")?.folder).toBe("/ai-site");
-    expect(mainHostOf("ai.frenzsave.com")).toBe("frenzsave.com");
+    expect(mainHostOf("ai.frenzsave.com")).toBe("www.frenzsave.com");
   });
 
   it("no two sites share a host, a folder, a page path claim on the main host, or an old address", () => {

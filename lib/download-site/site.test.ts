@@ -41,7 +41,7 @@ describe("download.frenzsave.com routing", () => {
     expect(route("download.frenzsave.com", "/snapchat-story-downloader")).toEqual({ kind: "rewrite", to: "/download-site/snapchat-story-downloader" });
     expect(route("download.frenzsave.com", "/robots.txt")).toEqual({ kind: "rewrite", to: "/download-site/robots.txt" });
     expect(route("download.frenzsave.com", "/api/platform-status")).toEqual({ kind: "pass" });
-    expect(route("download.frenzsave.com", "/history")).toEqual({ kind: "redirect", to: "https://frenzsave.com/history" });
+    expect(route("download.frenzsave.com", "/history")).toEqual({ kind: "redirect", to: "https://www.frenzsave.com/history" });
     expect(DOWNLOAD_ROUTING.appPages).toBe(true);
     expect(isDownloadHost("download.frenzsave.com")).toBe(true);
     expect(isDownloadHost("frenzsave.com")).toBe(false);
@@ -71,7 +71,7 @@ describe("download.frenzsave.com routing", () => {
 describe("signing in from download.frenzsave.com continues on frenzsave.com", () => {
   it("sign-in comes back to /downloads with the link filled in, and nothing else is passed along", () => {
     const href = new URL(continueOnMainHref("https://www.tiktok.com/@a/video/1?lang=en"));
-    expect(href.origin).toBe("https://frenzsave.com");
+    expect(href.origin).toBe("https://www.frenzsave.com");
     expect(href.pathname).toBe("/login");
     const next = href.searchParams.get("next")!;
     expect(next.startsWith("/downloads?u=")).toBe(true);

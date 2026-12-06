@@ -284,7 +284,7 @@ export function servicesLd(data: AdsSiteData) {
       name: `${p.name} advertising on Frenzsave`,
       serviceType: "Online advertising",
       description: p.description ?? `${p.format.name} on Frenzsave.`,
-      provider: { "@id": "https://frenzsave.com/#organization" },
+      provider: { "@id": "https://www.frenzsave.com/#organization" },
       areaServed: "Worldwide",
       offers: { "@type": "AggregateOffer", priceCurrency: "USD", lowPrice: (Math.min(...prices) / 100).toFixed(2), highPrice: (Math.max(...prices) / 100).toFixed(2), offerCount: prices.length },
     };

@@ -19,7 +19,7 @@ export const WALLPAPERS_SITE_URL = "https://wallpapers.frenzsave.com";
 /** The internal route folder the `wallpapers.` host is rewritten to (app/wallpapers-site). Never a public address. */
 export const WALLPAPERS_SITE_PREFIX = "/wallpapers-site";
 
-export const MAIN_SITE_URL = "https://frenzsave.com";
+export const MAIN_SITE_URL = "https://www.frenzsave.com";
 
 /** The gallery, where every wallpaper is downloaded. */
 export const GALLERY_URL = `${MAIN_SITE_URL}/wallpapers`;

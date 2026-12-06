@@ -18,7 +18,7 @@ export const AI_SITE_URL = "https://ai.frenzsave.com";
 /** The internal route folder the `ai.` host is rewritten to (app/ai-site). Never a public address. */
 export const AI_SITE_PREFIX = "/ai-site";
 
-export const MAIN_SITE_URL = "https://frenzsave.com";
+export const MAIN_SITE_URL = "https://www.frenzsave.com";
 
 /**
  * The explainer slugs — `/frenz-ai/<slug>` in lib/seo/guides.ts, `/<slug>` here. Written out (not imported) so the

@@ -28,8 +28,8 @@ describe("ai.frenzsave.com", () => {
   });
 
   it("the tools and every other page stay on frenzsave.com, where the sign-in is", () => {
-    expect(r("ai.frenzsave.com", "/ai/text-to-video")).toEqual({ kind: "redirect", to: "https://frenzsave.com/ai/text-to-video" });
-    expect(r("ai.frenzsave.com", "/apply")).toEqual({ kind: "redirect", to: "https://frenzsave.com/apply" });
+    expect(r("ai.frenzsave.com", "/ai/text-to-video")).toEqual({ kind: "redirect", to: "https://www.frenzsave.com/ai/text-to-video" });
+    expect(r("ai.frenzsave.com", "/apply")).toEqual({ kind: "redirect", to: "https://www.frenzsave.com/apply" });
     for (const p of ["/ai", "/ai/text-to-video", "/studio/ai", "/ai/usage"]) expect(r("frenzsave.com", p), p).toEqual({ kind: "pass" });
   });
 
@@ -44,8 +44,8 @@ describe("ai.frenzsave.com", () => {
   });
 
   it("teeth: the two subdomains never answer for each other", () => {
-    expect(r("ad.frenzsave.com", "/lip-sync")).toEqual({ kind: "redirect", to: "https://frenzsave.com/lip-sync" });
-    expect(r("ai.frenzsave.com", "/ad-placements")).toEqual({ kind: "redirect", to: "https://frenzsave.com/ad-placements" });
+    expect(r("ad.frenzsave.com", "/lip-sync")).toEqual({ kind: "redirect", to: "https://www.frenzsave.com/lip-sync" });
+    expect(r("ai.frenzsave.com", "/ad-placements")).toEqual({ kind: "redirect", to: "https://www.frenzsave.com/ad-placements" });
     expect(r("ad.frenzsave.com", "/pricing")).toEqual({ kind: "rewrite", to: "/ads-site/pricing" });
     expect(r("ai.frenzsave.com", "/pricing")).toEqual({ kind: "rewrite", to: "/ai-site/pricing" });
     expect(r("frenzsave-git-x.vercel.app", "/frenz-ai")).toEqual({ kind: "pass" });
@@ -54,8 +54,8 @@ describe("ai.frenzsave.com", () => {
   it("a guide's links: explainers stay on the site, tools leave for frenzsave.com", () => {
     expect(aiSiteHref("/frenz-ai/lip-sync")).toBe("/lip-sync");
     expect(aiSiteHref("/frenz-ai")).toBe("/");
-    expect(aiSiteHref("/ai/image-to-video")).toBe("https://frenzsave.com/ai/image-to-video");
-    expect(aiSiteHref("/earn")).toBe("https://frenzsave.com/earn");
+    expect(aiSiteHref("/ai/image-to-video")).toBe("https://www.frenzsave.com/ai/image-to-video");
+    expect(aiSiteHref("/earn")).toBe("https://www.frenzsave.com/earn");
     expect(aiSiteHref("https://example.com/x")).toBe("https://example.com/x");
   });
 

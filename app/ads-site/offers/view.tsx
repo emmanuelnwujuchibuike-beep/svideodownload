@@ -37,7 +37,7 @@ export default async function OffersPage() {
               description: `${o.discountPercent > 0 ? `${o.discountPercent}% off` : ""}${o.discountPercent > 0 && o.extraDays > 0 ? " and " : ""}${o.extraDays > 0 ? `${o.extraDays} free days` : ""} on ${offerScope(o)}.`,
               url: `${ADS_SITE_URL}/offers`,
               ...(o.endsAt ? { validThrough: o.endsAt } : {}),
-              seller: { "@id": "https://frenzsave.com/#organization" },
+              seller: { "@id": "https://www.frenzsave.com/#organization" },
             })),
           ],
         })}

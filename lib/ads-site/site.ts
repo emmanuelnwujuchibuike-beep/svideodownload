@@ -22,7 +22,7 @@ export { analyticsPath, isAdsSiteHost } from "./host";
 export const ADS_SITE_PREFIX = "/ads-site";
 
 /** The main site, for links from the ad site back to the signed-in steps. */
-export const MAIN_SITE_URL = "https://frenzsave.com";
+export const MAIN_SITE_URL = "https://www.frenzsave.com";
 
 export interface AdsSitePage {
   path: string;

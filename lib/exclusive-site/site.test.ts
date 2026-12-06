@@ -42,8 +42,8 @@ describe("exclusive.frenzsave.com routing", () => {
     expect(route("exclusive.frenzsave.com", "/ways-to-earn")).toEqual({ kind: "rewrite", to: "/exclusive-site/ways-to-earn" });
     expect(route("exclusive.frenzsave.com", "/sitemap.xml")).toEqual({ kind: "rewrite", to: "/exclusive-site/sitemap.xml" });
     expect(route("exclusive.frenzsave.com", "/earn/ways-to-earn")).toEqual({ kind: "redirect", to: "https://exclusive.frenzsave.com/ways-to-earn" });
-    expect(route("exclusive.frenzsave.com", "/earn/start")).toEqual({ kind: "redirect", to: "https://frenzsave.com/earn/start" });
-    expect(route("exclusive.frenzsave.com", "/login")).toEqual({ kind: "redirect", to: "https://frenzsave.com/login" });
+    expect(route("exclusive.frenzsave.com", "/earn/start")).toEqual({ kind: "redirect", to: "https://www.frenzsave.com/earn/start" });
+    expect(route("exclusive.frenzsave.com", "/login")).toEqual({ kind: "redirect", to: "https://www.frenzsave.com/login" });
     // the internal folder is never a public address on the main host
     expect(route("frenzsave.com", "/exclusive-site/ways-to-earn")).toEqual({ kind: "redirect", to: "https://exclusive.frenzsave.com/ways-to-earn" });
     // the home, every earning guide and the keyword hub (/guides)
@@ -54,11 +54,11 @@ describe("exclusive.frenzsave.com routing", () => {
   it("links written in the guides: guides stay here, /earn/start and the rest leave for frenzsave.com", () => {
     expect(exclusiveSiteHref("/earn")).toBe("/");
     expect(exclusiveSiteHref("/earn/ways-to-earn")).toBe("/ways-to-earn");
-    expect(exclusiveSiteHref("/earn/start")).toBe("https://frenzsave.com/earn/start");
-    expect(exclusiveSiteHref("/dmca")).toBe("https://frenzsave.com/dmca");
+    expect(exclusiveSiteHref("/earn/start")).toBe("https://www.frenzsave.com/earn/start");
+    expect(exclusiveSiteHref("/dmca")).toBe("https://www.frenzsave.com/dmca");
     expect(exclusiveSiteHref("https://example.com/x")).toBe("https://example.com/x");
     // teeth: an unknown /earn path is not mistaken for a guide here
-    expect(exclusiveSiteHref("/earn/not-a-guide")).toBe("https://frenzsave.com/earn/not-a-guide");
+    expect(exclusiveSiteHref("/earn/not-a-guide")).toBe("https://www.frenzsave.com/earn/not-a-guide");
   });
 });
 

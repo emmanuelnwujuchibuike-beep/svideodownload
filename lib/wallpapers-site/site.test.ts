@@ -28,8 +28,8 @@ describe("wallpapers.frenzsave.com — a showcase; the gallery never moves (owne
     expect(r("wallpapers.frenzsave.com", "/sci-fi-art")).toEqual({ kind: "rewrite", to: "/wallpapers-site/sci-fi-art" });
     expect(r("wallpapers.frenzsave.com", "/sitemap.xml")).toEqual({ kind: "rewrite", to: "/wallpapers-site/sitemap.xml" });
     // teeth: a nested path or a capital is no category page
-    expect(r("wallpapers.frenzsave.com", "/ai/text-to-video")).toEqual({ kind: "redirect", to: "https://frenzsave.com/ai/text-to-video" });
-    expect(r("wallpapers.frenzsave.com", "/Nature")).toEqual({ kind: "redirect", to: "https://frenzsave.com/Nature" });
+    expect(r("wallpapers.frenzsave.com", "/ai/text-to-video")).toEqual({ kind: "redirect", to: "https://www.frenzsave.com/ai/text-to-video" });
+    expect(r("wallpapers.frenzsave.com", "/Nature")).toEqual({ kind: "redirect", to: "https://www.frenzsave.com/Nature" });
     // the internal folder is never a public address on the main host
     expect(r("frenzsave.com", "/wallpapers-site/nature")).toEqual({ kind: "redirect", to: "https://wallpapers.frenzsave.com/nature" });
   });
@@ -37,8 +37,8 @@ describe("wallpapers.frenzsave.com — a showcase; the gallery never moves (owne
   it("category addresses and the gallery link", () => {
     expect(categorySlug("Nature")).toBe("nature");
     expect(categorySlug(" Sci-Fi  Art ")).toBe("sci-fi-art");
-    expect(galleryFor("Sci-Fi Art")).toBe("https://frenzsave.com/wallpapers?category=Sci-Fi%20Art");
-    expect(galleryFor(null)).toBe("https://frenzsave.com/wallpapers");
+    expect(galleryFor("Sci-Fi Art")).toBe("https://www.frenzsave.com/wallpapers?category=Sci-Fi%20Art");
+    expect(galleryFor(null)).toBe("https://www.frenzsave.com/wallpapers");
     expect(categoryTitle("anime")).toBe("Anime wallpapers");
     expect(categoryTitle("Phone Wallpapers")).toBe("Phone Wallpapers");
   });

@@ -30,9 +30,9 @@ describe("ad.frenzsave.com routing", () => {
   });
 
   it("sends every other path on the ad host to the main site — one copy of each page", () => {
-    expect(r("ad.frenzsave.com", "/downloads", "?a=1")).toEqual({ kind: "redirect", to: "https://frenzsave.com/downloads?a=1" });
+    expect(r("ad.frenzsave.com", "/downloads", "?a=1")).toEqual({ kind: "redirect", to: "https://www.frenzsave.com/downloads?a=1" });
     // the internal folder is not a second address for the same pages
-    expect(r("ad.frenzsave.com", "/ads-site/pricing")).toEqual({ kind: "redirect", to: "https://frenzsave.com/ads-site/pricing" });
+    expect(r("ad.frenzsave.com", "/ads-site/pricing")).toEqual({ kind: "redirect", to: "https://www.frenzsave.com/ads-site/pricing" });
     expect(r("ad.localhost:3000", "/feed")).toEqual({ kind: "redirect", to: "https://localhost:3000/feed" });
   });
 

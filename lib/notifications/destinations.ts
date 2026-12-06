@@ -149,7 +149,10 @@ export function safeInternalHref(url: unknown): string | null {
   try {
     const parsed = new URL(url);
     const here = typeof window !== "undefined" ? window.location.origin : SITE_URL;
-    if (parsed.origin !== new URL(here).origin) return null;
+    // frenzsave.com and www.frenzsave.com are ONE site (frenzsave.com 308s to www, owner 2026-12-06) — a link saved with
+    // either address opens in place on the other
+    const main = (o: URL) => (/^(www\.)?frenzsave\.com$/i.test(o.hostname) ? "https://frenzsave.com" : o.origin);
+    if (main(parsed) !== main(new URL(here))) return null;
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;
   } catch {
     return null;

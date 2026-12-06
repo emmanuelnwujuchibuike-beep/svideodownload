@@ -43,7 +43,9 @@ export function subsiteOf(sites: readonly SubsiteRouting[], host: string | null 
 
 /** The main site's host for a subsite host (`ad.frenzsave.com` → `frenzsave.com`). */
 export function mainHostOf(host: string): string {
-  return host.replace(/^[a-z0-9-]+\./i, "");
+  const bare = host.replace(/^[a-z0-9-]+\./i, "");
+  // www is the main address (sign-in and its cookies live there; frenzsave.com 308s to it — owner 2026-12-06)
+  return /^frenzsave\.com$/i.test(bare) ? `www.${bare}` : bare;
 }
 
 /**

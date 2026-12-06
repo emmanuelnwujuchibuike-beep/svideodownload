@@ -19,7 +19,7 @@ export const BUTTON_PRIMARY =
 export const BUTTON_SECONDARY =
   "inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-full border border-frenz-line bg-background px-5 text-[14.5px] font-semibold text-foreground transition-colors hover:bg-frenz-fill focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-frenz-violet";
 
-const MAIN = "https://frenzsave.com";
+const MAIN = "https://www.frenzsave.com";
 
 /**
  * Every Frenzsave site, linked from every subdomain's footer — so a search engine that finds one finds them all, and a

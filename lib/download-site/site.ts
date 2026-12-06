@@ -28,7 +28,7 @@ export const DOWNLOAD_SITE_URL = "https://download.frenzsave.com";
 /** The internal route folder the `download.` host is rewritten to (app/(download)/download-site). Never a public address. */
 export const DOWNLOAD_SITE_PREFIX = "/download-site";
 
-export const MAIN_SITE_URL = "https://frenzsave.com";
+export const MAIN_SITE_URL = "https://www.frenzsave.com";
 
 /** Every downloader page and download guide that lives here (config/seoPages.ts primaries + lib/seo/download-guides). */
 export const DOWNLOAD_PAGE_SLUGS = [

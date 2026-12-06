@@ -37,6 +37,17 @@ describe("a guest is only ever asked to sign in", () => {
     expect(player).toContain('error === "sign-in"');
   });
 
+  it("the guest refusal says only 'Sign in to keep downloading' — no 'free download for today'", () => {
+    const route = src("app/api/download/route.ts");
+    expect(route).toContain('const GUEST_SIGN_IN_MESSAGE = "Sign in to keep downloading.";');
+    expect(route).not.toMatch(/download for today/i);
+    // the progress card shows Sign in, never "Save failed" / Retry, for that refusal
+    const card = src("features/downloads/floating-progress.tsx");
+    expect(card).toContain('const signInHit = task?.status === "failed" && /^Sign in to keep downloading/.test(task.error ?? "");');
+    expect(card).toContain('? "Sign in to keep downloading"');
+    expect(card).toContain(") : limitHit ? null : task.status === \"failed\" ? (");
+  });
+
   it("the limit memory and the Upgrade to Pro check are members-only", () => {
     const state = src("features/downloads/limit-state.ts");
     expect(state).toContain('if (typeof window === "undefined" || !hasAuthCookie()) return null;');

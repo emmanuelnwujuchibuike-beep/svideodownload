@@ -18,7 +18,7 @@ describe("the daily-limit download card", () => {
 
   it("🔴 no Report button on it — Go Pro instead; other failures keep Report", () => {
     // the inline actions row shows nothing of its own for the limit (no Retry + Report pair)…
-    expect(card).toContain('{limitHit ? null : task.status === "failed" ? (');
+    expect(card).toContain(') : limitHit ? null : task.status === "failed" ? (');
     // …the limit's actions are their own full-width block under the icon and text: Go Pro, then Retry, no Report
     const start = card.indexOf('<div className="relative mt-3 flex flex-col items-stretch gap-2">');
     expect(start).toBeGreaterThan(0);

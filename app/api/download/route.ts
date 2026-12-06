@@ -31,7 +31,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /** The guest lock's sentence — the client keys the sign-in sheet off its start (features/downloads/manager.ts). */
-const GUEST_SIGN_IN_MESSAGE = "Sign in to keep downloading. Your free download for today is used.";
+// owner 2026-12-05: a guest is only told to sign in — never a limit, never "today"
+const GUEST_SIGN_IN_MESSAGE = "Sign in to keep downloading.";
 
 function fail(error: string, code: ApiError["code"], status: number) {
   return NextResponse.json<ApiError>({ error, code }, { status });

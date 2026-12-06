@@ -15,8 +15,11 @@ import {
   Share,
   X,
   Hourglass,
+  LogIn,
 } from "lucide-react";
 import dynamic from "next/dynamic";
+
+import { requestGuestSignIn } from "@/lib/downloads/guest-gate";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -397,6 +400,11 @@ export function FloatingDownloadProgress({
   const limitHit = task?.status === "failed" && /^(Daily|Weekly) (download )?limit reached/.test(task.error ?? "");
   // owner 2026-12-01: the WEEKLY limit is named as the week, never as the day
   const limitWeek = limitHit && /^Weekly/.test(task?.error ?? "");
+  /*
+    🔴 A GUEST IS ONLY ASKED TO SIGN IN (owner, 2026-12-05: "anonymous users shouldn't be seeing limit or anything, it
+    should be only sign in to continue downloading"). Not "Save failed", no Retry, no Report — one Sign in button.
+  */
+  const signInHit = task?.status === "failed" && /^Sign in to keep downloading/.test(task.error ?? "");
   // Hold the card while the review player is open — closing the player must
   // return the visitor to the card and its Save to device / Download history
   // buttons, not to an empty screen because it timed out mid-review.
@@ -556,7 +564,7 @@ export function FloatingDownloadProgress({
             <span
               className={cn(
                 "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ring-1 ring-inset transition",
-                limitHit
+                limitHit || signInHit
                   ? "bg-gradient-to-br from-frenz-blue to-frenz-violet text-white shadow-[0_8px_18px_-8px_hsl(var(--frenz-violet)/0.8)] ring-white/20"
                   : task.status === "failed"
                   ? "bg-rose-500/12 text-rose-500 ring-rose-500/20"
@@ -565,7 +573,9 @@ export function FloatingDownloadProgress({
                     : "bg-gradient-to-br from-[#2563FF] to-[#6D5CFF] text-white shadow-[0_6px_16px_-8px_rgba(37,99,255,0.7)] ring-white/20",
               )}
             >
-              {limitHit ? (
+              {signInHit ? (
+                <LogIn className="h-5 w-5" />
+              ) : limitHit ? (
                 <Hourglass className="h-5 w-5" strokeWidth={2.5} />
               ) : task.status === "completed" ? (
                 <Check className="h-5 w-5" />
@@ -577,8 +587,10 @@ export function FloatingDownloadProgress({
             </span>
 
             <div className="min-w-0 flex-1">
-              <p className={cn("truncate leading-snug", limitHit ? "text-[17px] font-extrabold tracking-[-0.01em]" : "text-sm font-semibold")}>
-                {limitHit
+              <p className={cn("truncate leading-snug", limitHit || signInHit ? "text-[17px] font-extrabold tracking-[-0.01em]" : "text-sm font-semibold")}>
+                {signInHit
+                  ? "Sign in to keep downloading"
+                  : limitHit
                   ? limitWeek
                     ? "Weekly limit for free accounts reached"
                     : "Daily limit reached"
@@ -644,6 +656,8 @@ export function FloatingDownloadProgress({
                     {remaining ? <span>· {remaining}</span> : null}
                   </p>
                 </>
+              ) : signInHit ? (
+                <p className="mt-1 text-[13.5px] font-semibold leading-snug text-foreground/80">It&apos;s free and takes a few seconds.</p>
               ) : limitHit ? (
                 <p className="mt-1 text-[13.5px] font-semibold leading-snug text-foreground/80">
                   {limitWeek ? <>You&apos;ve used this week&apos;s free downloads. Go Pro to keep downloading now.</> : <>You&apos;ve used today&apos;s free downloads. Go Pro to keep downloading now.</>}
@@ -738,7 +752,15 @@ export function FloatingDownloadProgress({
                     {task.kind === "audio" ? "Review audio" : task.kind === "image" ? "View image" : "Review video"}
                   </button>
                 ) : null}
-                {limitHit ? null : task.status === "failed" ? (
+                {signInHit ? (
+                  <button
+                    type="button"
+                    onClick={() => requestGuestSignIn()}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-foreground px-4 py-2 text-[13px] font-semibold text-background transition active:scale-95"
+                  >
+                    <LogIn className="h-3.5 w-3.5" /> Sign in
+                  </button>
+                ) : limitHit ? null : task.status === "failed" ? (
                   <>
                     <button
                       type="button"

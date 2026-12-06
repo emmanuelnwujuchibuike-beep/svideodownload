@@ -123,9 +123,9 @@ export function DownloadKeywordPage({
               </h1>
               <p className="mt-5 max-w-xl text-pretty text-[17px] leading-relaxed text-foreground/70 sm:text-[18px]">{p.lead}</p>
 
-              <div className="frenz-ui mt-10 w-full max-w-2xl scroll-mt-24 text-left text-frenz-ink" id="download">
+              <div className="frenz-ui -mx-4 mt-10 w-[calc(100%+2rem)] scroll-mt-24 text-left text-frenz-ink sm:mx-0 sm:w-full sm:max-w-3xl" id="download">
                 {serviceNotice ? <ServiceNotice className="mb-3" /> : null}
-                <Card as="section" raised aria-label="Download a link" className="rounded-[26px] p-3.5">
+                <Card as="section" raised aria-label="Download a link" className="rounded-[22px] p-2 sm:rounded-[26px] sm:p-3.5">
                   <DownloadBox surface="frenz" multiLink={multiLink} />
                 </Card>
                 <MultiLinkButton config={multiLink} surface="frenz" className="mt-3" />

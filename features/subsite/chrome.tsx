@@ -1,6 +1,6 @@
 import { ArrowRight, ChevronRight, Menu } from "lucide-react";
 import Link from "@/features/subsite/link";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 import { jsonLd } from "@/lib/seo/json-ld";
 import { cn } from "@/lib/utils";
@@ -70,18 +70,26 @@ export interface SiteChromeConfig {
     columns?: readonly { title: string; links: readonly SiteLink[] }[];
   };
   closing: { title: string; primary: SiteLink; secondary: SiteLink };
+  /**
+   * The link for this site's own pages. The plain-HTML sites have no router, so a plain anchor (the default);
+   * download.frenzsave.com is an app page and passes next/link, so its pages open instantly, prefetched (owner,
+   * 2026-12-05: "instant tap and open navigation like the frenzsave.com").
+   */
+  link?: LinkC;
 }
 
+type LinkC = ComponentType<{ href: string; className?: string; children?: ReactNode; "aria-label"?: string }>;
+
 /** A same-site path is a Link; an address on another host is a plain anchor (no prefetch of a site it cannot help). */
-function SiteAnchor({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
+function SiteAnchor({ href, className, children, as: L = Link }: { href: string; className?: string; children: ReactNode; as?: LinkC }) {
   return /^https?:\/\//.test(href) ? (
     <a href={href} className={className}>
       {children}
     </a>
   ) : (
-    <Link href={href} className={className}>
+    <L href={href} className={className}>
       {children}
-    </Link>
+    </L>
   );
 }
 
@@ -102,14 +110,14 @@ export function JsonLd({ data }: { data: unknown }) {
 }
 
 /** One footer column: a heading and its links. */
-function FooterList({ title, links }: { title: string; links: readonly SiteLink[] }) {
+function FooterList({ title, links, as }: { title: string; links: readonly SiteLink[]; as?: LinkC }) {
   return (
     <nav aria-label={title}>
       <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{title}</p>
       <ul className="mt-3 space-y-1">
         {links.map((l) => (
           <li key={l.href}>
-            <SiteAnchor href={l.href} className="inline-flex min-h-[2.25rem] items-center text-[14px] text-foreground/80 hover:text-foreground">
+            <SiteAnchor as={as} href={l.href} className="inline-flex min-h-[2.25rem] items-center text-[14px] text-foreground/80 hover:text-foreground">
               {l.label}
             </SiteAnchor>
           </li>
@@ -120,18 +128,19 @@ function FooterList({ title, links }: { title: string; links: readonly SiteLink[
 }
 
 export function makeSiteChrome(c: SiteChromeConfig) {
+  const L = c.link ?? Link;
   const home = `${c.brand.lead} ${c.brand.accent}`;
 
   function Wordmark() {
     return (
-      <Link href="/" className="flex min-h-[2.75rem] items-center gap-2" aria-label={`${home} — home`}>
+      <L href="/" className="flex min-h-[2.75rem] items-center gap-2" aria-label={`${home} — home`}>
         {/* the Frenz mark through the image optimiser (a 64 px PNG, not the 160 kB source), with no next/image JavaScript */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/_next/image?url=%2Fbrand%2Ffrenz-logo.png&w=64&q=75" alt="" width={32} height={32} className="h-8 w-8" />
         <span className="font-brand text-[17px] font-bold tracking-[-0.02em]">
           {c.brand.lead} <span className="text-frenz-violet">{c.brand.accent}</span>
         </span>
-      </Link>
+      </L>
     );
   }
 
@@ -144,7 +153,7 @@ export function makeSiteChrome(c: SiteChromeConfig) {
             <ul className="flex items-center gap-1">
               {c.menu.map((p) => (
                 <li key={p.href}>
-                  <SiteAnchor href={p.href} className="rounded-full px-3 py-2 text-[14px] font-medium text-foreground/75 transition-colors hover:bg-frenz-fill hover:text-foreground">
+                  <SiteAnchor as={L} href={p.href} className="rounded-full px-3 py-2 text-[14px] font-medium text-foreground/75 transition-colors hover:bg-frenz-fill hover:text-foreground">
                     {p.label}
                   </SiteAnchor>
                 </li>
@@ -152,7 +161,7 @@ export function makeSiteChrome(c: SiteChromeConfig) {
             </ul>
           </nav>
           <div className="flex items-center gap-2">
-            <SiteAnchor href={c.primary.href} className={cn(BUTTON_PRIMARY, "whitespace-nowrap px-4 text-[13.5px] sm:px-5 sm:text-[14.5px]")}>
+            <SiteAnchor as={L} href={c.primary.href} className={cn(BUTTON_PRIMARY, "whitespace-nowrap px-4 text-[13.5px] sm:px-5 sm:text-[14.5px]")}>
               {c.primary.short ? (
                 <>
                   <span className="sm:hidden">{c.primary.short}</span>
@@ -170,7 +179,7 @@ export function makeSiteChrome(c: SiteChromeConfig) {
                 <ul>
                   {c.pages.map((p) => (
                     <li key={p.href}>
-                      <SiteAnchor href={p.href} className="flex min-h-[2.75rem] items-center rounded-xl px-3 text-[15px] font-medium hover:bg-frenz-fill">
+                      <SiteAnchor as={L} href={p.href} className="flex min-h-[2.75rem] items-center rounded-xl px-3 text-[15px] font-medium hover:bg-frenz-fill">
                         {p.label}
                       </SiteAnchor>
                     </li>
@@ -194,17 +203,17 @@ export function makeSiteChrome(c: SiteChromeConfig) {
             <p className="mt-3 max-w-xl text-[14px] leading-relaxed text-muted-foreground">{c.footer.blurb}</p>
           </div>
           {(c.footer.columns ?? []).map((col) => (
-            <FooterList key={col.title} title={col.title} links={col.links} />
+            <FooterList as={L} key={col.title} title={col.title} links={col.links} />
           ))}
-          <FooterList title={c.footer.pagesTitle} links={c.pages} />
-          <FooterList title={c.footer.linksTitle} links={c.footer.links} />
-          <FooterList title="Frenzsave sites" links={FRENZSAVE_SITES} />
+          <FooterList as={L} title={c.footer.pagesTitle} links={c.pages} />
+          <FooterList as={L} title={c.footer.linksTitle} links={c.footer.links} />
+          <FooterList as={L} title="Frenzsave sites" links={FRENZSAVE_SITES} />
         </div>
         <nav aria-label="Legal" className="mx-auto w-full max-w-6xl border-t border-frenz-line px-4 py-6 sm:px-6">
           <ul className="flex flex-wrap gap-x-5 gap-y-1">
             {LEGAL_LINKS.map((l) => (
               <li key={l.href}>
-                <SiteAnchor href={l.href} className="inline-flex min-h-[2.25rem] items-center text-[13.5px] text-foreground/75 hover:text-foreground">
+                <SiteAnchor as={L} href={l.href} className="inline-flex min-h-[2.25rem] items-center text-[13.5px] text-foreground/75 hover:text-foreground">
                   {l.label}
                 </SiteAnchor>
               </li>
@@ -224,9 +233,9 @@ export function makeSiteChrome(c: SiteChromeConfig) {
       <nav aria-label="Breadcrumb" className="text-[13px] text-muted-foreground">
         <ol className="flex items-center gap-1">
           <li>
-            <Link href="/" className="hover:text-foreground">
+            <L href="/" className="hover:text-foreground">
               {home}
-            </Link>
+            </L>
           </li>
           <li aria-hidden>
             <ChevronRight className="h-3.5 w-3.5" />
@@ -259,10 +268,10 @@ export function makeSiteChrome(c: SiteChromeConfig) {
         <h2 className="max-w-xl font-brand text-[1.75rem] font-bold leading-tight tracking-[-0.03em]">{title}</h2>
         <p className="mt-3 max-w-xl text-[15.5px] leading-relaxed text-muted-foreground">{body}</p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <SiteAnchor href={primary.href} className={BUTTON_PRIMARY}>
+          <SiteAnchor as={L} href={primary.href} className={BUTTON_PRIMARY}>
             {primary.label} <ArrowRight className="h-4 w-4" aria-hidden />
           </SiteAnchor>
-          <SiteAnchor href={c.closing.secondary.href} className={BUTTON_SECONDARY}>
+          <SiteAnchor as={L} href={c.closing.secondary.href} className={BUTTON_SECONDARY}>
             {c.closing.secondary.label}
           </SiteAnchor>
         </div>

@@ -251,11 +251,11 @@ export default async function DownloaderPage({
                   shared components, not a look-alike, so the paste box, its placeholder and the plan badge ("FREE" for a
                   free member) can never drift from the landing again.
                 */}
-                <div className="frenz-ui mt-10 w-full max-w-2xl scroll-mt-24 text-left text-frenz-ink" id="download">
+                <div className="frenz-ui -mx-4 mt-10 w-[calc(100%+2rem)] scroll-mt-24 text-left text-frenz-ink sm:mx-0 sm:w-full sm:max-w-3xl" id="download">
                   {/* the service-status warning, right above the paste box (features/downloads/service-notice.tsx) */}
                   {landing.serviceNoticeEnabled ? <ServiceNotice className="mb-3" /> : null}
                   {/* the paste box is plain white (owner, 2026-11-27) */}
-                  <Card as="section" raised aria-label="Download a link" className="rounded-[26px] p-3.5">
+                  <Card as="section" raised aria-label="Download a link" className="rounded-[22px] p-2 sm:rounded-[26px] sm:p-3.5">
                     <DownloadBox surface="frenz" multiLink={publicMultiLinkConfig(multiLink)} />
                   </Card>
                   <MultiLinkButton config={publicMultiLinkConfig(multiLink)} surface="frenz" className="mt-3" />

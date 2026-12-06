@@ -5,7 +5,7 @@ import { featureOf } from "@/lib/analytics/features";
 import { CRITICAL_CSS } from "@/lib/perf/critical/subsites";
 
 import { escapeHtml, renderToHtml } from "./html";
-import { MAIN_LINK_WARM_SCRIPT, pageViewScript } from "./scripts";
+import { MAIN_LINK_WARM_SCRIPT, SUBSITE_NAV_SCRIPT, pageViewScript } from "./scripts";
 
 /**
  * A whole subdomain page as plain HTML (owner, 2026-12-05: under 1.6 s, under 2 s on slow 4G, under 100 KB). The page's
@@ -100,13 +100,19 @@ export function subsiteResponse(site: SubsiteDocument, input: { meta: Metadata; 
   );
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const scripts = [
-    input.status && input.status !== 200 ? null : supabaseUrl && anonKey ? pageViewScript({ supabaseUrl, anonKey, path: `${site.folder}${input.path === "/" ? "" : input.path}`, feature: featureOf("page_view") }) : null,
-    site.script ?? null,
-    input.script ?? null,
+  /*
+    `once`: a site-wide script that binds to the document and must run once per tab — the in-page navigator
+    (SUBSITE_NAV_SCRIPT) re-runs only the PAGE's own scripts (its page view, its form) after each swap.
+  */
+  const scripts: { js: string; once: boolean }[] = [
+    { js: input.status && input.status !== 200 ? "" : supabaseUrl && anonKey ? pageViewScript({ supabaseUrl, anonKey, path: `${site.folder}${input.path === "/" ? "" : input.path}`, feature: featureOf("page_view") }) : "", once: false },
+    { js: site.script ?? "", once: true },
+    { js: input.script ?? "", once: false },
     // frenzsave.com links: warm after load, spinner on tap (lib/subsites/scripts.ts)
-    MAIN_LINK_WARM_SCRIPT,
-  ].filter((s): s is string => !!s);
+    { js: MAIN_LINK_WARM_SCRIPT, once: true },
+    // this site's own links: open in place, no full reload (lib/subsites/scripts.ts)
+    { js: SUBSITE_NAV_SCRIPT, once: true },
+  ].filter((s) => !!s.js);
   const html =
     `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ffffff">` +
@@ -115,7 +121,7 @@ export function subsiteResponse(site: SubsiteDocument, input: { meta: Metadata; 
     (site.preconnect ?? []).map((o) => `<link rel="preconnect" href="${escapeHtml(o)}">`).join("") +
     `<link rel="preload" href="${SUBSITE_FONT}" as="font" type="font/woff2" crossorigin>` +
     `<style>${BASE_CSS}${CRITICAL_CSS}</style></head><body>${body}` +
-    scripts.map((s) => `<script>${s.replace(/<\/script/gi, "<\\/script")}</script>`).join("") +
+    scripts.map((s) => `<script${s.once ? " data-fz-once" : ""}>${s.js.replace(/<\/script/gi, "<\\/script")}</script>`).join("") +
     `</body></html>`;
   return new Response(html, { status: input.status ?? 200, headers: { "content-type": "text/html; charset=utf-8" } });
 }

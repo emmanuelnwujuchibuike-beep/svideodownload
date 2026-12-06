@@ -1,3 +1,5 @@
+import NextLink from "next/link";
+
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, JsonLd, makeSiteChrome, Section, type SiteLink } from "@/features/subsite/chrome";
 import { MAIN_SITE_URL, continueOnMainHref } from "@/lib/download-site/site";
 import { DOWNLOAD_GUIDES } from "@/lib/seo/download-guides";
@@ -22,6 +24,8 @@ export const GUIDE_LINKS: readonly SiteLink[] = DOWNLOAD_GUIDES.filter((g) => !p
 export const SIGN_IN = { href: continueOnMainHref(), label: "Sign in" } as const;
 
 const chrome = makeSiteChrome({
+  // an app page: its own pages open through the app router, prefetched — instant, no full reload (owner 2026-12-05)
+  link: NextLink,
   brand: { lead: "Frenzsave", accent: "Download" },
   menu: [
     { href: "/#platforms", label: "Platforms" },

@@ -157,9 +157,9 @@ export default async function DownloadSiteHome() {
               <p className="mt-5 max-w-xl text-pretty text-[17px] leading-relaxed text-foreground/70 sm:text-[18px]">
                 TikTok, Instagram, Snapchat, Facebook, X, Pinterest, Telegram and more. Paste a link, choose the quality, save it. In your browser, on any phone or computer.
               </p>
-              <div className="frenz-ui mt-10 w-full max-w-2xl scroll-mt-24 text-left text-frenz-ink" id="download">
+              <div className="frenz-ui -mx-4 mt-10 w-[calc(100%+2rem)] scroll-mt-24 text-left text-frenz-ink sm:mx-0 sm:w-full sm:max-w-3xl" id="download">
                 {landing.serviceNoticeEnabled ? <ServiceNotice className="mb-3" /> : null}
-                <Card as="section" raised aria-label="Download a link" className="rounded-[26px] p-3.5">
+                <Card as="section" raised aria-label="Download a link" className="rounded-[22px] p-2 sm:rounded-[26px] sm:p-3.5">
                   <DownloadBox surface="frenz" multiLink={ml} />
                 </Card>
                 <MultiLinkButton config={ml} surface="frenz" className="mt-3" />

@@ -56,12 +56,12 @@ jobs:
           SITE_URL: ${{ vars.SITE_URL }}
         run: |
           set -euo pipefail
-          url="${SITE_URL:-https://frenzsave.com}/api/cron/ai-retention"
+          url="${SITE_URL:-https://www.frenzsave.com}/api/cron/ai-retention"
           if [ -z "${CRON_SECRET:-}" ]; then
             echo "::error::CRON_SECRET repo secret is not set — see the header of this workflow for setup steps."
             exit 1
           fi
-          status=$(curl -sS -o /tmp/response.json -w "%{http_code}" -X POST "$url" \
+          status=$(curl -sS -L --location-trusted -o /tmp/response.json -w "%{http_code}" -X POST "$url" \
             -H "Authorization: Bearer $CRON_SECRET")
           echo "HTTP $status"
           cat /tmp/response.json

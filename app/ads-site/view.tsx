@@ -1,4 +1,4 @@
-import { ArrowRight, BadgePercent, Download, Film, Layers, MapPin, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, BadgePercent, Download, Film, Layers, MapPin, ShieldCheck, Timer, Users } from "lucide-react";
 import Link from "@/features/subsite/link";
 
 import { Faq, OfferCards, Steps, faqLd, offerScope, type FaqItem } from "@/features/ads-site/blocks";
@@ -20,6 +20,7 @@ const WHY = [
   { icon: Download, title: "People with intent", body: "Visitors come to do something — save a video, make one with AI, catch up on their Feed. Your ad meets them in the middle of it, not in a list of links." },
   { icon: Layers, title: "Every format in one place", body: "In-page banners, full-screen moments, reward videos people choose to watch, and an Apps Studio listing — one account, one dashboard." },
   { icon: MapPin, title: "Target by location", body: "Run everywhere, or choose countries and cities where Frenzsave has enough measured traffic. You never pay for a view outside your area." },
+  { icon: Timer, title: "Seen in full, after every download", body: "Image and video ads show for 15 to 30 seconds after a download. They can't be skipped or paused until the timer ends, and the video is only delivered once it has played. A video that isn't fully played doesn't count as a view — you never pay for one." },
   { icon: ShieldCheck, title: "A safe place for a brand", body: "Every ad and link is checked before it runs. No fake buttons, no data harvesting, no misleading claims — next to your ad or in it." },
 ];
 

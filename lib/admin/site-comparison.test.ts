@@ -80,3 +80,15 @@ describe("frenzsave.com vs download.frenzsave.com, 1h / 6h / 12h / 24h", () => {
     expect(panel).not.toMatch(/setInterval|refetchInterval/);
   });
 });
+
+describe("the read stays on an index (2026-12-06: \"Couldn't read the figures\" — an 8 s statement timeout)", () => {
+  it("filters and orders by received_at, never the unindexed occurred_at", () => {
+    const src = readFileSync("lib/admin/site-comparison.ts", "utf8");
+    const query = src.slice(src.indexOf('.from("analytics_events")'), src.indexOf("CAP,\n  );"));
+    expect(query).toContain('.gte("received_at", since)');
+    expect(query).toContain('.order("received_at", { ascending: false })');
+    expect(query).not.toMatch(/\.(gte|order)\("occurred_at"/);
+    // teeth: the old filter is seen
+    expect('.gte("occurred_at", since)').toMatch(/\.(gte|order)\("occurred_at"/);
+  });
+});

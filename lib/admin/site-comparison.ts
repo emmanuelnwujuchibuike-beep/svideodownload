@@ -79,8 +79,13 @@ export async function fetchSiteComparison(now = Date.now()): Promise<SiteCompari
         .select("event_type, path, visitor_id, occurred_at")
         .in("event_type", ["page_view", "download_completed"])
         .eq("is_bot", false)
-        .gte("occurred_at", since)
-        .order("occurred_at", { ascending: false })
+        /*
+          🔴 received_at, NOT occurred_at (2026-12-06: "Couldn't read the figures"): occurred_at has no index, so this
+          filter scanned every page view ever recorded and hit the 8 s statement timeout. received_at is what the
+          (event_type, received_at) where not is_bot index covers — 4.8 s → 0.4 s. compareSites still buckets by occurred_at.
+        */
+        .gte("received_at", since)
+        .order("received_at", { ascending: false })
         .range(lo, hi) as unknown as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>,
     CAP,
   );

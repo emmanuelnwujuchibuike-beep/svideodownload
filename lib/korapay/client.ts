@@ -167,16 +167,22 @@ export function korapayMinor(major: unknown, currency: string | null): number | 
 
 /* ─────────────────────────────── checkout ─────────────────────────────── */
 
+/** What a checkout charges: USD cents (Korapay may convert, DCC) or a local amount in minor units (`korapayChargeFor`). */
+export interface KorapayChargeAmount {
+  currency: string;
+  amountMinor: number;
+}
+
 export interface KorapayCheckoutInput {
   reference: string;
-  /** The price in US cents — every Frenz price is USD. */
-  usdCents: number;
+  /** The amount and currency the checkout charges — the same pair the attempt row pins (lib/korapay/charge.ts). */
+  charge: KorapayChargeAmount;
   email: string;
   name?: string | null;
   redirectUrl: string;
   notificationUrl?: string;
   narration: string;
-  /** The edge/device country: picks the DCC payment currency and the methods shown. */
+  /** The edge/device country: picks the DCC payment currency (USD charges only). */
   country: string;
   /** Echoed back; informational only — settlement never reads it. At most 5 keys, names A-Z a-z 0-9 -. */
   metadata?: Record<string, string>;
@@ -195,19 +201,23 @@ function cleanMetadata(m: Record<string, string> | undefined): Record<string, st
 }
 
 /**
- * Opens a hosted Korapay checkout for a dollar price and returns its link. With DCC on and a local currency for the
- * country, the member pays in that currency (card, bank transfer, mobile money…). If Korapay refuses the conversion for
- * sure (a 4xx — nothing was created), the same reference is retried ONCE as a plain dollar card checkout, so the member
- * is never stuck. Throws; classify with `korapayFailureIsDefinite`.
+ * Opens a hosted Korapay checkout and returns its link.
+ *   · A USD charge: with DCC on and a local currency for the country, the member pays in that currency. If Korapay refuses
+ *     the conversion for sure (a 4xx — nothing was created), the same reference is retried ONCE as a plain dollar card
+ *     checkout, so the member is never stuck.
+ *   · A local charge (NGN, 2026-12-11): exactly that amount in that currency, with that currency's methods. No retry.
+ * Throws; classify with `korapayFailureIsDefinite`.
  */
 export async function createKorapayCheckout(input: KorapayCheckoutInput, deps: Deps = {}): Promise<{ url: string; paymentCurrency: string }> {
   if (!REFERENCE_RE.test(input.reference)) throw new KorapayLocalRefusal("bad reference");
   const cfg = deps.cfg ?? getKorapayConfig();
-  const amount = korapayMajor(input.usdCents, "USD");
-  const local = cfg.dcc ? (KORAPAY_LOCAL_CURRENCY[input.country.toUpperCase()] ?? null) : null;
+  const currency = input.charge.currency.toUpperCase();
+  const amount = korapayMajor(input.charge.amountMinor, currency);
+  const usd = currency === "USD";
+  const local = usd && cfg.dcc ? (KORAPAY_LOCAL_CURRENCY[input.country.toUpperCase()] ?? null) : null;
   const base = {
     amount,
-    currency: "USD",
+    currency,
     reference: input.reference,
     redirect_url: input.redirectUrl,
     ...(input.notificationUrl ? { notification_url: input.notificationUrl } : {}),
@@ -216,7 +226,7 @@ export async function createKorapayCheckout(input: KorapayCheckoutInput, deps: D
     ...(cleanMetadata(input.metadata) ? { metadata: cleanMetadata(input.metadata) } : {}),
   };
   const open = async (paymentCurrency: string | null) => {
-    const channels = korapayChannels(paymentCurrency);
+    const channels = korapayChannels(paymentCurrency ?? currency);
     const out = await request<{ data?: { checkout_url?: string }; customer?: { checkout_url?: string } }>(
       "/charges/initialize",
       { method: "POST", body: { ...base, ...(paymentCurrency ? { payment_currency: paymentCurrency, settlement_currency: "USD" } : {}), channels, default_channel: channels[0] } },
@@ -226,7 +236,7 @@ export async function createKorapayCheckout(input: KorapayCheckoutInput, deps: D
     const url = out.data?.checkout_url ?? out.customer?.checkout_url;
     // a "success" with no link is not a refusal we understand: unknown
     if (typeof url !== "string" || !/^https:\/\//.test(url)) throw new KorapayHttpError("checkout answered without a link", 502);
-    return { url, paymentCurrency: paymentCurrency ?? "USD" };
+    return { url, paymentCurrency: paymentCurrency ?? currency };
   };
   if (!local) return open(null);
   try {

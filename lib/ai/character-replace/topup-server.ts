@@ -2,6 +2,7 @@ import "server-only";
 
 import { resolvePurchase, type Purchase } from "@/lib/ai/credits/wallet-config";
 import { resolveHeldTopups } from "@/lib/ai/wallet/reconcile-topups";
+import { korapayChargeFor } from "@/lib/korapay/charge";
 import { createKorapayCheckout, korapayFailureIsDefinite, korapayReturnUrl } from "@/lib/korapay/client";
 import { korapayEnabled } from "@/lib/korapay/config";
 import { getLandingSettings } from "@/lib/landing/settings";
@@ -70,12 +71,14 @@ async function insertAttempt(row: Record<string, unknown>): Promise<boolean> {
 /** The Korapay rail: the dollar list price, converted by Korapay into the member's currency (DCC). */
 async function beginKorapayTopup(opts: { userId: string; email: string; returnTo: unknown; africaCountry: string }, purchase: Purchase): Promise<TopupStart> {
   const amount = purchase.priceUsdCents;
+  // what Korapay charges (naira at the live rate, or the dollars): the row pins it and a verified charge must match it exactly
+  const charge = await korapayChargeFor(amount);
+  if (!charge.ok) return { ok: false, status: 503, error: "Payments aren't available right now." };
   const reference = newKorapayReference("wallet_topup");
-  // the row pins the DOLLAR price: a verified charge must match it exactly (lib/payments/charge.ts)
-  const recorded = await insertAttempt({ reference, user_id: opts.userId, provider: "korapay", amount_cents: amount, currency: "USD", provider_amount: amount, provider_currency: "USD", credits: purchase.credits, item_id: purchase.packId });
+  const recorded = await insertAttempt({ reference, user_id: opts.userId, provider: "korapay", amount_cents: amount, currency: "USD", provider_amount: charge.amountMinor, provider_currency: charge.currency, fx_minor_per_usd: charge.fxMinorPerUsd, credits: purchase.credits, item_id: purchase.packId });
   if (!recorded) return { ok: false, status: 503, error: "Payments aren't available right now." };
   try {
-    const { url, paymentCurrency } = await createKorapayCheckout({ reference, usdCents: amount, email: opts.email, redirectUrl: korapayReturnUrl(`${SITE_URL}${safeReturnTo(opts.returnTo)}`, reference), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz AI credits", country: opts.africaCountry, metadata: { credits: String(purchase.credits) } });
+    const { url, paymentCurrency } = await createKorapayCheckout({ reference, charge, email: opts.email, redirectUrl: korapayReturnUrl(`${SITE_URL}${safeReturnTo(opts.returnTo)}`, reference), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz AI credits", country: opts.africaCountry, metadata: { credits: String(purchase.credits) } });
     await createAdminClient().from("ai_topup_attempts").update({ checkout_url: url, updated_at: new Date().toISOString() }).eq("reference", reference);
     console.info("[payments] checkout_created", { provider: "korapay", purpose: "wallet_topup", userId: opts.userId, reference, paymentCurrency });
     return { ok: true, url, credits: purchase.credits, bonusCredits: purchase.bonusCredits, priceUsdCents: amount, provider: "korapay" };

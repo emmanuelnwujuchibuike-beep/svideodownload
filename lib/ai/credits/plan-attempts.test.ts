@@ -52,6 +52,8 @@ vi.mock("@/lib/korapay/client", async (orig) => ({
   verifyKorapayByReference: async (ref: string) => verifyAnswer(ref),
 }));
 process.env.KORAPAY_SECRET_KEY = "sk_test_0123456789abcdef";
+// the dollar rail (KORAPAY_CURRENCY=USD); the naira default is covered in lib/korapay/korapay.test.ts and topup-korapay.test.ts
+process.env.KORAPAY_CURRENCY = "USD";
 
 const USER = "11111111-1111-4111-8111-111111111111";
 const { POST } = await import("@/app/api/ai/subscriptions/checkout/route");

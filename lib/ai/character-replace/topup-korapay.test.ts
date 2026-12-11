@@ -41,7 +41,10 @@ vi.mock("@/lib/paystack/paystack", async (orig) => ({ ...(await orig<typeof impo
 vi.mock("@/lib/flutterwave/client", async (orig) => ({ ...(await orig<typeof import("@/lib/flutterwave/client")>()), createFlutterwaveCheckout: () => retired() }));
 vi.mock("@/lib/ai/character-replace/recharge-server", () => ({ creditVerifiedCharacterReplaceRecharge: vi.fn(async () => ({ balanceAfterCents: 0, credits: 0, bonusCredits: 0 })), announceCharacterReplaceRecharge: async () => {} }));
 vi.mock("@/lib/ai/wallet/paystack-settle", () => ({ settleUnpaidTopup: async () => {} }));
+vi.mock("@/lib/ai/character-replace/fx-rate-server", () => ({ resolveCheckoutRate: async () => ({ minorPerUsd: 160_000, marketPerUsd: 1600, markupPercent: 0, source: "live", fetchedAt: null, provider: "test" }) }));
 process.env.KORAPAY_SECRET_KEY = "sk_test_0123456789abcdef";
+// the dollar rail (KORAPAY_CURRENCY=USD); the naira default is covered in lib/korapay/korapay.test.ts and topup-korapay.test.ts
+process.env.KORAPAY_CURRENCY = "USD";
 
 const { beginCharacterReplaceTopup } = await import("./topup-server");
 const { KorapayHttpError } = await import("@/lib/korapay/client");
@@ -76,7 +79,7 @@ describe("AI credit top-up — Korapay (Africa)", () => {
     expect(String(row!.reference)).toMatch(/^frenz_cr_topup_kp_/);
     expect(row).toMatchObject({ user_id: USER, provider: "korapay", currency: "USD", provider_currency: "USD", status: "pending", checkout_url: expect.stringContaining("checkout.korapay.com") });
     expect(row!.provider_amount).toBe(row!.amount_cents);
-    expect(sent[0]).toMatchObject({ reference: row!.reference, usdCents: row!.amount_cents, country: "GH" });
+    expect(sent[0]).toMatchObject({ reference: row!.reference, charge: { currency: "USD", amountMinor: row!.amount_cents }, country: "GH" });
     // Korapay's docs don't promise to append the reference on return — so it is ours, in the URL we give
     expect(String(sent[0]!.redirectUrl)).toContain(`reference=${row!.reference}`);
     expect(retired).not.toHaveBeenCalled();
@@ -129,6 +132,20 @@ describe("AI credit top-up — Korapay (Africa)", () => {
     walletCurrency = "NGN";
     expect(await start()).toMatchObject({ ok: false, status: 503 });
     expect(order).toEqual([]);
+  });
+
+  it("naira (the default, owner 2026-12-11): the row pins the NAIRA amount and the rate, the checkout charges exactly that, the credits stay the dollar pack", async () => {
+    process.env.KORAPAY_CURRENCY = "NGN";
+    try {
+      const r = await start();
+      expect(r).toMatchObject({ ok: true });
+      const [row] = rows();
+      expect(row).toMatchObject({ provider: "korapay", currency: "USD", provider_currency: "NGN", fx_minor_per_usd: 160_000 });
+      expect(row!.provider_amount).toBe(Number(row!.amount_cents) * 1600);
+      expect(sent[0]).toMatchObject({ charge: { currency: "NGN", amountMinor: row!.provider_amount } });
+    } finally {
+      process.env.KORAPAY_CURRENCY = "USD";
+    }
   });
 
   it("Korapay not configured: refused, nothing written or opened", async () => {

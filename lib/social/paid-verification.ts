@@ -3,6 +3,7 @@ import "server-only";
 import { chargeMatches, type VerifiedCharge } from "@/lib/payments/charge";
 import { hostedReference, newKorapayReference, type HostedRail } from "@/lib/payments/references";
 import { verifyHostedByReference } from "@/lib/payments/hosted";
+import { korapayChargeFor } from "@/lib/korapay/charge";
 import { createKorapayCheckout, korapayFailureIsDefinite } from "@/lib/korapay/client";
 import { korapayEnabled } from "@/lib/korapay/config";
 import { type RailAttempt } from "@/lib/payments/router";
@@ -170,12 +171,14 @@ async function openKorapayVerification(input: { userId: string; email: string; a
     const r = await confirmVerificationPayment(h.reference as string).catch(() => "pending" as const);
     if (r !== "failed") return { ok: false, refusal: "unknown", status: 409, error: r === "paid" ? "Your payment went through — you're verified." : "Your last payment is still being confirmed. Try again in a few minutes." };
   }
+  // what Korapay charges (naira at the live rate, or the dollars): the row pins it and a verified charge must match it exactly
+  const charge = await korapayChargeFor(cfg.priceCents);
+  if (!charge.ok) return { ok: false, refusal: "definite", status: 503, error: "Payments are unavailable right now. Try again shortly." };
   const reference = newKorapayReference("verification");
-  // the row pins the DOLLAR price: a verified charge must match it exactly
-  const refused = await insertVerificationPurchase({ user_id: input.userId, reference, provider: "korapay", price_cents: cfg.priceCents, charged_currency: "USD", charged_minor: cfg.priceCents, fx_minor_per_usd: null, period_days: cfg.periodDays });
+  const refused = await insertVerificationPurchase({ user_id: input.userId, reference, provider: "korapay", price_cents: cfg.priceCents, charged_currency: charge.currency, charged_minor: charge.amountMinor, fx_minor_per_usd: charge.fxMinorPerUsd, period_days: cfg.periodDays });
   if (refused) return refused;
   try {
-    const { url, paymentCurrency } = await createKorapayCheckout({ reference, usdCents: cfg.priceCents, email: input.email, redirectUrl: verificationCallback(reference), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz verification", country: input.africaCountry });
+    const { url, paymentCurrency } = await createKorapayCheckout({ reference, charge, email: input.email, redirectUrl: verificationCallback(reference), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz verification", country: input.africaCountry });
     await db.from("verification_purchases").update({ checkout_url: url, updated_at: new Date().toISOString() }).eq("reference", reference);
     console.info("[payments] checkout_created", { provider: "korapay", purpose: "verification", reference, paymentCurrency });
     return { ok: true, value: url };

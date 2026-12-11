@@ -3,6 +3,7 @@ import "server-only";
 import { depositRulesForDb, type FrenzCoinConfig } from "@/lib/coin/config";
 import { verifyFlutterwaveByReference } from "@/lib/flutterwave/client";
 import { FLUTTERWAVE_CHECKOUT_CURRENCY, flutterwaveConfigured, getFlutterwaveConfig } from "@/lib/flutterwave/config";
+import { korapayChargeFor } from "@/lib/korapay/charge";
 import { createKorapayCheckout, korapayFailureIsDefinite, verifyKorapayByReference } from "@/lib/korapay/client";
 import { korapayEnabled } from "@/lib/korapay/config";
 import { chargeMatches, type ChargeProvider, type VerifiedCharge } from "@/lib/payments/charge";
@@ -159,12 +160,15 @@ const refusedOut = (definite: boolean) => (definite ? fail(503, "checkout_refuse
 
 /** The Korapay rail: the dollar amount, converted by Korapay into the member's currency (DCC). The row pins USD. */
 async function openKorapayDeposit(opts: { userId: string; email: string; africaCountry: string }, amount: number, key: string, c: FrenzCoinConfig): Promise<Opened> {
+  // what Korapay charges (naira at the live rate, or the dollars); the coins credited are always the dollar amount
+  const charge = await korapayChargeFor(amount);
+  if (!charge.ok) return { out: fail(503, "checkout_refused", "Deposits by card aren't available right now. Try again shortly."), next: false, wrote: false };
   const reference = newKorapayReference("coin_deposit");
   // 🔴 written BEFORE the provider is called: a checkout never exists without its attempt row
-  const begun = await beginAttempt(opts, "korapay", reference, amount, { amountMinor: amount, currency: "USD" }, key, c);
+  const begun = await beginAttempt(opts, "korapay", reference, amount, { amountMinor: charge.amountMinor, currency: charge.currency }, key, c);
   if (!begun.ok) return { out: begun.out, next: false, wrote: false };
   try {
-    const { url, paymentCurrency } = await createKorapayCheckout({ reference, usdCents: amount, email: opts.email, redirectUrl: coinDepositReturnUrl(reference), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz Coin deposit", country: opts.africaCountry, metadata: { purpose: "coin-deposit" } });
+    const { url, paymentCurrency } = await createKorapayCheckout({ reference, charge, email: opts.email, redirectUrl: coinDepositReturnUrl(reference), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz Coin deposit", country: opts.africaCountry, metadata: { purpose: "coin-deposit" } });
     await createAdminClient().from("ai_topup_attempts").update({ checkout_url: url, updated_at: new Date().toISOString() }).eq("reference", reference);
     console.info("[payments] checkout_created", { provider: "korapay", purpose: "coin_deposit", userId: opts.userId, reference, paymentCurrency });
     return { out: { ok: true, url, reference, amountCents: amount, holdHours: begun.holdHours, reused: false }, next: false, wrote: true };

@@ -48,6 +48,8 @@ vi.mock("@/lib/paystack/paystack", async (orig) => {
 vi.mock("@/lib/sub/notify", () => ({ notifySubscribed: vi.fn() }));
 vi.mock("@/lib/sub/payout-account", () => ({ autoWithdrawSub: vi.fn() }));
 process.env.KORAPAY_SECRET_KEY = "sk_test_0123456789abcdef";
+// the dollar rail (KORAPAY_CURRENCY=USD); the naira default is covered in lib/korapay/korapay.test.ts and topup-korapay.test.ts
+process.env.KORAPAY_CURRENCY = "USD";
 
 const { startSubCheckout } = await import("@/lib/sub/server");
 const { startVerificationCheckout } = await import("@/lib/social/paid-verification");

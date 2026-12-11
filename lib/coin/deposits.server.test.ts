@@ -50,6 +50,8 @@ vi.mock("@/lib/korapay/client", async (orig) => ({
   createKorapayCheckout: async (input: Record<string, unknown>) => (kpCheckouts.push(input), kpCheckout(input)),
 }));
 process.env.KORAPAY_SECRET_KEY = "sk_test_0123456789abcdef";
+// the dollar rail (KORAPAY_CURRENCY=USD); the naira default is covered in lib/korapay/korapay.test.ts and topup-korapay.test.ts
+process.env.KORAPAY_CURRENCY = "USD";
 process.env.FLUTTERWAVE_SECRET_HASH = "the-secret-hash";
 process.env.FLUTTERWAVE_SECRET_KEY = "FLWSECK_TEST-k";
 
@@ -106,7 +108,7 @@ describe("beginCoinDeposit — Korapay (Africa)", () => {
     expect(String(args.p_reference)).toMatch(/^frenz_coin_dep_kp_/);
     expect(dep.coinDepositProviderOf(args.p_reference)).toBe("korapay");
     // the member's country goes to Korapay (it converts into that currency); the amount is the server's
-    expect(kpCheckouts[0]).toMatchObject({ reference: args.p_reference, usdCents: 5_000, country: "GH" });
+    expect(kpCheckouts[0]).toMatchObject({ reference: args.p_reference, charge: { currency: "USD", amountMinor: 5_000 }, country: "GH" });
     expect(db.tables.ai_topup_attempts![0]!.checkout_url).toBe(KP_URL);
     // no retired rail is ever asked
     expect(checkouts).toHaveLength(0);

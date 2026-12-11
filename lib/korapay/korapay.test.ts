@@ -77,7 +77,7 @@ describe("the return URL carries OUR reference", () => {
 });
 
 describe("checkout — a dollar price, DCC into the member's currency, one dollar fallback", () => {
-  const input = { reference: "frenz_ai_plan_kp_abcdef12", usdCents: 1000, email: "a@b.co", redirectUrl: "https://www.frenzsave.com/r", narration: "AI Pro", country: "NG" };
+  const input = { reference: "frenz_ai_plan_kp_abcdef12", charge: { currency: "USD", amountMinor: 1000 }, email: "a@b.co", redirectUrl: "https://www.frenzsave.com/r", narration: "AI Pro", country: "NG" };
   it("asks for the local payment currency, settles in USD, and returns the hosted link", async () => {
     const f = vi.fn(async () => json({ status: true, data: { checkout_url: "https://checkout.korapay.com/x" } }));
     const out = await createKorapayCheckout(input, { cfg, fetch: f as never });
@@ -111,6 +111,28 @@ describe("checkout — a dollar price, DCC into the member's currency, one dolla
     expect((await verifyKorapayByReference(input.reference, { cfg, fetch: missing as never })).status).toBe("not_found");
     const down = vi.fn(async () => new Response("<html>bad gateway</html>", { status: 502 }));
     await expect(verifyKorapayByReference(input.reference, { cfg, fetch: down as never })).rejects.toThrow();
+  });
+});
+
+describe("checkout in naira (owner 2026-12-11: the currency the account allows today)", () => {
+  const input = { reference: "frenz_site_kp_abcdef12", charge: { currency: "NGN", amountMinor: 224_000 }, email: "a@b.co", redirectUrl: "https://www.frenzsave.com/r", narration: "Pro", country: "GH" };
+  it("exactly that naira amount, in naira, with card + bank transfer — no conversion asked, whatever the country", async () => {
+    const f = vi.fn(async () => json({ status: true, data: { checkout_url: "https://checkout.korapay.com/ngn" } }));
+    expect(await createKorapayCheckout(input, { cfg, fetch: f as never })).toEqual({ url: "https://checkout.korapay.com/ngn", paymentCurrency: "NGN" });
+    const body = JSON.parse(String((f.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+    expect(body).toMatchObject({ amount: 2240, currency: "NGN", channels: ["card", "bank_transfer"] });
+    expect(body.payment_currency).toBeUndefined();
+    expect(body.settlement_currency).toBeUndefined();
+  });
+  it("🔴 a naira refusal is never retried in dollars (the attempt pinned naira — a dollar charge could never settle)", async () => {
+    const f = vi.fn(async () => json({ status: false, message: "Invalid amount" }, { status: 400 }));
+    await expect(createKorapayCheckout(input, { cfg, fetch: f as never })).rejects.toBeInstanceOf(KorapayHttpError);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+  it("the currency setting: NGN unless KORAPAY_CURRENCY=USD", () => {
+    expect(resolveKorapayConfig({ KORAPAY_SECRET_KEY: KEY }).currency).toBe("NGN");
+    expect(resolveKorapayConfig({ KORAPAY_SECRET_KEY: KEY, KORAPAY_CURRENCY: "usd" }).currency).toBe("USD");
+    expect(resolveKorapayConfig({ KORAPAY_SECRET_KEY: KEY, KORAPAY_CURRENCY: "EUR" }).currency).toBe("NGN");
   });
 });
 

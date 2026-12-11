@@ -6,6 +6,7 @@ import type { PaymentMarket } from "@/lib/ai/credits/wallet-config";
 import { createFlutterwaveCheckout, flutterwaveFailureIsDefinite } from "@/lib/flutterwave/client";
 import { FLUTTERWAVE_LOCAL_CURRENCY, flutterwaveChargeFor, localCurrencyFor } from "@/lib/payments/flutterwave-charge";
 import { newFlutterwaveReference, newKorapayReference } from "@/lib/payments/references";
+import { korapayChargeFor } from "@/lib/korapay/charge";
 import { createKorapayCheckout, korapayFailureIsDefinite, korapayReturnUrl } from "@/lib/korapay/client";
 import { korapayEnabled } from "@/lib/korapay/config";
 import { SITE_URL } from "@/lib/site";
@@ -102,11 +103,14 @@ export async function openKorapayPlanMonth(i: { purpose: "ai_subscription" | "si
   if ((row?.provider === "paystack" || row?.provider === "flutterwave") && !row.cancel_at_period_end && (row.status === "active" || row.status === "trialing")) {
     return { ok: false, status: 409, error: "Your current plan still renews automatically. Cancel its renewal first — you keep it to the end of the period you paid for.", code: "RENEWING_ELSEWHERE" };
   }
+  // what Korapay charges (naira at the live rate, or the dollars): the attempt pins it and a verified charge must match it
+  const charge = await korapayChargeFor(i.shownUsdCents);
+  if (!charge.ok) return { ok: false, status: 503, error: "Payments aren't available right now." };
   const reference = newKorapayReference(i.purpose);
-  const recorded = await recordPlanAttempt({ reference, userId: i.userId, plan: i.plan, listCents: i.shownUsdCents, listCurrency: "USD", providerAmount: i.shownUsdCents, providerCurrency: "USD", provider: "korapay", purpose: i.purpose, oneOffPeriod: "monthly" });
+  const recorded = await recordPlanAttempt({ reference, userId: i.userId, plan: i.plan, listCents: i.shownUsdCents, listCurrency: "USD", providerAmount: charge.amountMinor, providerCurrency: charge.currency, provider: "korapay", purpose: i.purpose, oneOffPeriod: "monthly", fxMinorPerUsd: charge.fxMinorPerUsd });
   if (!recorded) return { ok: false, status: 503, error: NOT_STARTED };
   try {
-    const { url, paymentCurrency } = await createKorapayCheckout({ reference, usdCents: i.shownUsdCents, email: i.email, redirectUrl: korapayReturnUrl(i.callbackUrl, reference), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: `${i.title} — 1 month`, country: i.africaCountry, metadata: { plan: i.plan } });
+    const { url, paymentCurrency } = await createKorapayCheckout({ reference, charge, email: i.email, redirectUrl: korapayReturnUrl(i.callbackUrl, reference), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: `${i.title} — 1 month`, country: i.africaCountry, metadata: { plan: i.plan } });
     await markPlanCheckout(reference, { url });
     console.info("[payments] checkout_created", { provider: "korapay", purpose: i.purpose, userId: i.userId, reference, paymentCurrency });
     return { ok: true, url, provider: "korapay" };

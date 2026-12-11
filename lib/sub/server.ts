@@ -8,6 +8,7 @@ import { getLandingSettings } from "@/lib/landing/settings";
 import { chargeMatches, type VerifiedCharge } from "@/lib/payments/charge";
 import { hostedReference, newKorapayReference, type HostedRail } from "@/lib/payments/references";
 import { verifyHostedByReference } from "@/lib/payments/hosted";
+import { korapayChargeFor } from "@/lib/korapay/charge";
 import { createKorapayCheckout, korapayFailureIsDefinite } from "@/lib/korapay/client";
 import { korapayEnabled } from "@/lib/korapay/config";
 import { type RailAttempt } from "@/lib/payments/router";
@@ -425,13 +426,15 @@ async function openKorapaySub(p: SubPair): Promise<RailAttempt<string>> {
     if (r?.status === "paid") return { ok: false, refusal: "unknown", status: 409, error: "Your payment went through — your subscription is active." };
     if (r?.status !== "failed") return { ok: false, refusal: "unknown", status: 409, error: "Your last payment is still being confirmed. Try again in a few minutes." };
   }
-  const reference = newKorapayReference("sub_purchase");
   const total = p.charge.totalCents;
-  // the row pins the DOLLAR total: a verified charge must match it exactly
-  const row = await insertPurchase(p, { reference, provider: "korapay", currency: "USD", minor: total, fx: null });
+  // what Korapay charges (naira at the live rate, or the dollars): the row pins it and a verified charge must match it exactly
+  const charge = await korapayChargeFor(total);
+  if (!charge.ok) return { ok: false, refusal: "definite", status: 503, error: "Payments are unavailable right now. Try again shortly." };
+  const reference = newKorapayReference("sub_purchase");
+  const row = await insertPurchase(p, { reference, provider: "korapay", currency: charge.currency, minor: charge.amountMinor, fx: charge.fxMinorPerUsd });
   if ("stop" in row) return row.stop;
   try {
-    const { url, paymentCurrency } = await createKorapayCheckout({ reference, usdCents: total, email: p.input.email, redirectUrl: subCallback(reference, p.safeReturn), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz subscription", country: p.input.africaCountry, metadata: { months: String(p.choice.months) } });
+    const { url, paymentCurrency } = await createKorapayCheckout({ reference, charge, email: p.input.email, redirectUrl: subCallback(reference, p.safeReturn), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz subscription", country: p.input.africaCountry, metadata: { months: String(p.choice.months) } });
     await p.db.from("sub_purchases").update({ checkout_url: url, updated_at: new Date().toISOString() }).eq("reference", reference);
     console.info("[payments] checkout_created", { provider: "korapay", purpose: "sub_purchase", reference, paymentCurrency });
     return { ok: true, value: url };

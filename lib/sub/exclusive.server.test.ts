@@ -35,6 +35,8 @@ vi.mock("@/lib/social/creator-notify-emit", () => ({ excludedFor: async () => ne
 // 2026-12-11: the Exclusive checkout is Korapay (Africa) — scripted, no network
 vi.mock("@/lib/korapay/client", async (orig) => ({ ...(await orig<typeof import("@/lib/korapay/client")>()), createKorapayCheckout: vi.fn(async () => ({ url: "https://checkout.korapay.com/x", paymentCurrency: "NGN" })) }));
 process.env.KORAPAY_SECRET_KEY = "sk_test_0123456789abcdef";
+// the dollar rail (KORAPAY_CURRENCY=USD); the naira default is covered in lib/korapay/korapay.test.ts and topup-korapay.test.ts
+process.env.KORAPAY_CURRENCY = "USD";
 vi.mock("@/lib/paystack/paystack", () => ({ SUB_PURPOSE: "frenz_sub", verifyTransaction: vi.fn(), initializeSubCheckout: vi.fn(async () => "https://checkout.paystack.com/x"), paystackFailureIsDefinite: () => false, paystackEnabled: async () => true }));
 
 const feed = await import("./feed");

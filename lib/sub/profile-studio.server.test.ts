@@ -31,6 +31,8 @@ vi.mock("@/lib/landing/settings", async () => {
 vi.mock("@/lib/paystack/paystack", () => ({ SUB_PURPOSE: "frenz_sub", verifyTransaction: vi.fn(), initializeSubCheckout: () => initCheckout(), paystackFailureIsDefinite: () => false, paystackEnabled: async () => true }));
 vi.mock("@/lib/korapay/client", async (orig) => ({ ...(await orig<typeof import("@/lib/korapay/client")>()), createKorapayCheckout: () => initCheckout() }));
 process.env.KORAPAY_SECRET_KEY = "sk_test_0123456789abcdef";
+// the dollar rail (KORAPAY_CURRENCY=USD); the naira default is covered in lib/korapay/korapay.test.ts and topup-korapay.test.ts
+process.env.KORAPAY_CURRENCY = "USD";
 vi.mock("@/lib/ai/character-replace/fx-rate-server", () => ({ resolveCheckoutRate: async () => ({ minorPerUsd: 150000 }) }));
 
 const { subTabFor } = await import("./profile");

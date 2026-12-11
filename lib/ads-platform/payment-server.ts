@@ -7,6 +7,7 @@ import { type TopupProviderId } from "@/lib/ai/credits/wallet-config";
 import { chargeMatches, type ChargeProvider, type VerifiedCharge } from "@/lib/payments/charge";
 import { newKorapayReference, type HostedRail } from "@/lib/payments/references";
 import { verifyHostedByReference } from "@/lib/payments/hosted";
+import { korapayChargeFor } from "@/lib/korapay/charge";
 import { createKorapayCheckout, korapayFailureIsDefinite } from "@/lib/korapay/client";
 import { korapayEnabled } from "@/lib/korapay/config";
 import { coinPurchaseByIdem, grantCoinPurchase, payWithCoins, type CoinPurchaseRow } from "@/lib/coin/pay-with-coins";
@@ -236,19 +237,22 @@ async function release(db: Db, reference: string, status: "failed" | "abandoned"
  * currency (DCC). The attempt pins USD and the quote's cents; the verified charge must match them exactly.
  */
 async function beginKorapay(db: Db, input: { userId: string; email: string; africaCountry: string }, applicationId: string, quoteId: string, totalUsd: number): Promise<PaymentStart> {
+  // what Korapay charges (naira at the live rate while the account has no USD collections, or the dollars) — pinned first
+  const charge = await korapayChargeFor(totalUsd);
+  if (!charge.ok) return { kind: "refused", code: "payments_unavailable", status: 503 };
   const reference = newKorapayReference("ad_campaign");
   let stop: PaymentStart | null;
   try {
-    stop = await begin(db, input, applicationId, quoteId, reference, "korapay", totalUsd, "USD", totalUsd, null, { quoted_usd_cents: totalUsd });
+    stop = await begin(db, input, applicationId, quoteId, reference, "korapay", totalUsd, charge.currency, charge.amountMinor, charge.fxMinorPerUsd, { quoted_usd_cents: totalUsd });
   } catch (e) {
     console.warn("[ads-pay] korapay attempt not recorded", { reference, error: String(e).slice(0, 200) });
     return { kind: "refused", code: "payments_unavailable", status: 503 };
   }
   if (stop) return stop;
   try {
-    const { url, paymentCurrency } = await createKorapayCheckout({ reference, usdCents: totalUsd, email: input.email, redirectUrl: returnUrl(reference), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz ad campaign", country: input.africaCountry });
+    const { url, paymentCurrency } = await createKorapayCheckout({ reference, charge, email: input.email, redirectUrl: returnUrl(reference), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz ad campaign", country: input.africaCountry });
     await db.from("ai_topup_attempts").update({ checkout_url: url, updated_at: new Date().toISOString() }).eq("reference", reference);
-    log("payment_session_created", { provider: "korapay", reference, applicationId, currency: "USD", amount: totalUsd, paymentCurrency });
+    log("payment_session_created", { provider: "korapay", reference, applicationId, currency: charge.currency, amount: charge.amountMinor, paymentCurrency });
     return { kind: "redirect", url, reference, provider: "korapay" };
   } catch (e) {
     if (korapayFailureIsDefinite(e)) {

@@ -278,7 +278,7 @@ export function WalletOverview({ summary, history, depositRef, loadedAt }: { sum
 
       {/* Frenz Gift Coin Part 5: the Gift Box — received and sent sticker gifts, gift earnings, and converting them to Frenz Coins */}
       {/* a main button: prefetched, and it spins from the tap until the Gift Box opens (owner, 2026-10-27) */}
-      <Link href="/wallet/gifts" className="mx-4 mt-4 flex min-h-11 touch-manipulation items-center justify-between rounded-[22px] border border-white bg-white/80 px-4 py-3 text-sm font-bold text-frenz-ink shadow-frenz-card outline-none transition active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-frenz-blue">
+      <Link href="/wallet/gifts" className="mx-4 mt-4 flex min-h-11 touch-manipulation items-center justify-between rounded-[22px] border border-white bg-white/80 px-4 py-3 text-sm font-bold text-frenz-ink shadow-frenz-card dark:border-frenz-line dark:bg-frenz-fill/70 outline-none transition active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-frenz-blue">
         <span>Gift Box</span>
         <span className="flex items-center gap-1.5 text-frenz-violet">
           <TapPending size={16}>Gift Coins &amp; gifts ›</TapPending>

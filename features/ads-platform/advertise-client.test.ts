@@ -82,7 +82,12 @@ describe("no server call per tap or keystroke", () => {
     const sites = [...wiz.matchAll(/await api(?:<[^>]*>)?\("([^"]+)", "(POST|DELETE)"/g)].map((m) => `${m[2]} ${m[1]}`);
     // 2026-10-10: + the admin-only "Publish as test (no charge)" — one tap, refused (404) for anyone not an admin
     // 2026-11-06 (0325): + Run again — one copy, only from a ?copy= link, and the query is taken off the address before it is sent
-    expect(sites.sort()).toEqual(["DELETE /api/ads/advertiser/draft", "POST /api/ads/advertiser/draft", "POST /api/ads/advertiser/manage", "POST /api/ads/advertiser/submit", "POST /api/ads/advertiser/test-publish", "POST /api/ads/payment/create"]);
+    expect([...new Set(sites)].sort()).toEqual(["DELETE /api/ads/advertiser/draft", "POST /api/ads/advertiser/draft", "POST /api/ads/advertiser/manage", "POST /api/ads/advertiser/submit", "POST /api/ads/advertiser/test-publish", "POST /api/ads/payment/create"]);
+    // 2026-12-11: pay is ONE checkpoint reached three ways — the region page's Africa (Korapay) and rest-of-world (wallet)
+    // buttons, or straight through when the free credit covers it all. Each is a tap, never a render or keystroke.
+    expect(sites.filter((x) => x === "POST /api/ads/payment/create")).toHaveLength(3);
+    expect(wiz).toContain('{ campaignId, quoteId, region: "africa" }');
+    expect(wiz).toContain('{ campaignId, quoteId, region: "world" }');
     const copy = wiz.slice(wiz.indexOf("const copying = useRef(false);"), wiz.indexOf("const copying = useRef(false);") + 1200);
     expect(copy.indexOf("window.history.replaceState")).toBeGreaterThan(-1);
     expect(copy.indexOf("window.history.replaceState")).toBeLessThan(copy.indexOf("\"/api/ads/advertiser/manage\""));

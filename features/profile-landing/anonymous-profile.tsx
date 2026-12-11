@@ -169,7 +169,7 @@ export function AnonymousProfile({ earn, cashOut, sub, wallpapers }: AnonymousPr
               Subscriber-only photos and videos. Only paying subscribers can open them, and they can&apos;t be shared or linked.
             </Benefit>
             <Benefit icon={Wallet} title="Withdraw to your bank">
-              Through Paystack or Flutterwave{sub.requireQualification ? " once your account is approved" : ""}. A {sub.withdrawalFeePercent}% withdrawal fee applies.
+              Through Korapay{sub.requireQualification ? " once your account is approved" : ""}. A {sub.withdrawalFeePercent}% withdrawal fee applies.
             </Benefit>
           </ul>
           <ol id="how-creators" className={cn(SECTION, "mt-5 grid gap-2.5 text-[13.5px] font-semibold sm:grid-cols-4")}>
@@ -221,7 +221,7 @@ export function AnonymousProfile({ earn, cashOut, sub, wallpapers }: AnonymousPr
             <dl className="mt-2 grid gap-3 text-[13px] sm:grid-cols-3">
               <Kind icon={Coins} term="AI credits">Spend on any Frenz AI tool. Bought credits and rewards both land here.</Kind>
               <Kind icon={Coins} term="Cashable credits">{cashOut}</Kind>
-              <Kind icon={Crown} term="Private post earnings">Money your subscribers pay you. Kept apart from AI credits and paid out through Paystack or Flutterwave.</Kind>
+              <Kind icon={Crown} term="Private post earnings">Money your subscribers pay you. Kept apart from AI credits and paid out through Korapay.</Kind>
             </dl>
           </div>
           <Link prefetch={false} href="/rewards" className={cn(SECONDARY_ACTION, "mt-4")}>

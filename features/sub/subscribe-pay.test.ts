@@ -6,43 +6,40 @@ import { describe, expect, it } from "vitest";
 const src = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
 /**
- * Owner, 2026-11-05: "this subscribe button shouldn't automatically use paystack, it should open option of paystack,
- * Flutterwave and crypto".
+ * Owner, 2026-12-11 (replacing the 2026-11-05 Paystack / Flutterwave / crypto sheet): Subscribe opens the REGION page.
+ * Africa → Korapay through the Exclusive checkout; the rest of the world → paid from the Frenz Coin wallet (crypto).
  */
-describe("Subscribe asks how to pay", () => {
+describe("Subscribe opens the region page", () => {
   const hook = src("features/sub/subscribe-checkout.tsx");
+  const subscribeFn = hook.slice(hook.indexOf("const subscribe = useCallback"), hook.indexOf("return { state, subscribe"));
 
-  it("subscribe() opens the choice — it never posts a checkout by itself", () => {
-    const subscribeFn = hook.slice(hook.indexOf("const subscribe = useCallback"), hook.indexOf("const sheet ="));
-    expect(subscribeFn).toContain("setChoosing({ creatorId, totalCents })");
-    expect(subscribeFn).not.toContain("/api/sub/checkout");
+  it("subscribe() opens the page — it never posts a checkout by itself", () => {
+    expect(subscribeFn).toContain("region.open({");
+    // the only posts live INSIDE the page's two buttons, as callbacks
+    expect(subscribeFn).toContain('africa: () => postForCheckoutUrl("/api/sub/checkout", { creatorId, returnPath: "/exclusive" })');
+    expect(subscribeFn).toContain('world: () => postWalletPay("/api/sub/wallet-pay", { creatorId, autoRenew: true }');
+    expect(subscribeFn).not.toMatch(/\bfetch\(/);
   });
 
-  it("a card choice reaches the checkout WITH that provider; crypto opens the deposit with crypto picked", () => {
-    expect(hook).toContain('body: JSON.stringify({ creatorId, returnPath: "/exclusive", provider: choice })');
-    expect(hook).toContain('new URLSearchParams({ method: "crypto", next: "/exclusive" })');
+  it("Africa asks the server with region africa — the checkout route checks it against the device's own location", () => {
+    expect(src("features/payments/use-payment-region.tsx")).toContain('JSON.stringify({ ...body, region: "africa" })');
+    const route = src("app/api/sub/checkout/route.ts");
+    expect(route).toContain("africaCheckout(");
+  });
+
+  it("a wallet short of coins offers a crypto deposit for the missing amount", () => {
+    const gate = src("features/payments/region-gate.tsx");
+    expect(gate).toContain("cryptoDepositHref(");
     const page = src("app/(app)/wallet/deposit/page.tsx");
-    expect(page).toContain('q.method === "crypto" && cryptoRails.length ? "crypto" : null');
-    expect(page).toContain("/^\\d{1,6}(\\.\\d{1,2})?$/.test(q.amount)");
+    expect(page).toContain('q.method === "crypto"');
   });
 
-  it("both Subscribe buttons render the sheet", () => {
+  it("both Subscribe buttons render the page", () => {
     for (const f of ["features/sub/exclusive-feed.tsx", "features/sub/locked-reels.tsx"]) {
       const s = src(f);
       expect(s, f).toMatch(/const \{ state, subscribe(: checkout)?, sheet \} = useSubscribeCheckout\(\);/);
       expect(s, f).toContain("{sheet}");
     }
-  });
-
-  it("the sheet lists the SUBSCRIPTION checkout's own rails, plus crypto when deposits are on", () => {
-    const opts = src("lib/payments/options.ts");
-    expect(opts).toContain('const subRails = await usableRails("sub_purchase");');
-    expect(opts).toContain('sub: offeredProviders({ purpose: "sub_purchase"');
-    // the same routing call startSubCheckout makes — a list that drifted from it would offer a rail the checkout refuses
-    expect(src("lib/sub/server.ts")).toContain('const usable = await usableRails("sub_purchase");');
-    expect(src("app/api/payments/options/route.ts")).toContain("const crypto = cryptoDepositOptions(settings.frenzCoin).length > 0;");
-    const sheet = src("features/sub/subscribe-pay-sheet.tsx");
-    expect(sheet).toContain("opts?.sub?.length ? opts.sub");
-    expect(sheet).toContain('onPick("crypto")');
+    expect(hook).toContain("sheet: region.gate");
   });
 });

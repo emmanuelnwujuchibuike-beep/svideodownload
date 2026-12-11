@@ -59,6 +59,7 @@ import { TrialNotice, trialOff, useTrial } from "./trial-notice";
 import { freeAlternatives, isFull, loadSlotAvailability, nextFreeLabel, type SlotAvailability } from "./slot-availability-client";
 import { guaranteeText, ViewsPicker, viewsEstimate } from "./views-picker";
 import { FromPrice } from "./from-price";
+import { usePaymentRegion } from "@/features/payments/use-payment-region";
 
 /**
  * The advertiser application — eight steps on one page.
@@ -156,13 +157,13 @@ function viewsRates(cat: AdCatalog, terms: ViewsTerms | null, codes: readonly st
   return rates.every((r): r is number => r !== null) ? rates : null;
 }
 
-type ApiResult<T> = { ok: true; data: T } | { ok: false; code: string; message: string };
+type ApiResult<T> = { ok: true; data: T } | { ok: false; code: string; message: string; facts?: Record<string, unknown> };
 
 async function api<T>(path: string, method: "POST" | "DELETE", body: unknown): Promise<ApiResult<T>> {
   try {
     const res = await fetch(path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    const json = (await res.json().catch(() => null)) as (T & { error?: string; message?: string }) | null;
-    if (!res.ok || !json) return { ok: false, code: json?.error ?? "server", message: json?.message ?? adMessage("server") };
+    const json = (await res.json().catch(() => null)) as (T & { error?: string; message?: string; facts?: Record<string, unknown> }) | null;
+    if (!res.ok || !json) return { ok: false, code: json?.error ?? "server", message: json?.message ?? adMessage("server"), facts: json?.facts };
     return { ok: true, data: json };
   } catch {
     return { ok: false, code: "network", message: "You appear to be offline. Please check your connection and try again." };
@@ -224,6 +225,7 @@ export function AdvertiseWizard() {
   const resumeRef = useRef<((a: MyApplication, targets: TargetLocation[]) => void) | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  const region = usePaymentRegion();
   /*
     2026-10-10 (owner: "make admin account can make ad without going through
     payment for testing"): an admin sees "Publish as test" at checkout. The
@@ -463,8 +465,37 @@ export function AdvertiseWizard() {
         return;
       }
     }
+    const campaignId = form.campaignId;
+    const quoteId = quote.quoteId;
+    /*
+      Owner 2026-12-11: something to pay opens the region page — Africa → Korapay (the server checks the pick against
+      the device's own location), the rest of the world → paid from the Frenz Coin wallet (funded with crypto), then the
+      payment status page. A campaign the free credit covers in full needs no pick.
+    */
+    if (quote.total > 0) {
+      const statusPage = (reference: string) => `/advertise/payment?reference=${encodeURIComponent(reference)}`;
+      region.open({
+        title: "Pay for your ad",
+        priceUsdCents: quote.currency === "USD" ? quote.total : null,
+        africa: async () => {
+          const r = await api<{ url?: string; reference: string }>("/api/ads/payment/create", "POST", { campaignId, quoteId, region: "africa" });
+          if (!r.ok) return { ok: false, error: r.code === "server" || r.code === "network" ? adMessage("payment_not_started") : r.message };
+          return { ok: true, url: r.data.url ?? statusPage(r.data.reference) };
+        },
+        world: async () => {
+          const r = await api<{ reference: string }>("/api/ads/payment/create", "POST", { campaignId, quoteId, region: "world" });
+          if (!r.ok) {
+            const facts = r.facts as { neededCents?: number; availableCents?: number } | undefined;
+            return { ok: false, error: r.message, neededCents: r.code === "wallet_insufficient" ? facts?.neededCents : undefined, availableCents: facts?.availableCents };
+          }
+          window.location.assign(statusPage(r.data.reference));
+          return { ok: true, message: "Paid from your wallet." };
+        },
+      });
+      return;
+    }
     setBusy("pay");
-    const r = await api<{ url?: string; verifying?: boolean; reference: string; free?: boolean; campaignId?: string }>("/api/ads/payment/create", "POST", { campaignId: form.campaignId, quoteId: quote.quoteId });
+    const r = await api<{ url?: string; verifying?: boolean; reference: string; free?: boolean; campaignId?: string }>("/api/ads/payment/create", "POST", { campaignId, quoteId });
     if (!r.ok) {
       setBusy(null);
       if (r.code === "quote_expired" || r.code === "quote_invalid" || r.code === "not_payable") {
@@ -620,6 +651,7 @@ export function AdvertiseWizard() {
 
   return (
     <div ref={topRef} className="scroll-mt-20">
+      {region.gate}
       <AdFlowRail phase={phaseOf(form.step)} onGo={(ph) => ph !== "payment" && go(FIRST_STEP_OF[ph])} />
 
       {notes.length ? (

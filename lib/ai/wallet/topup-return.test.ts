@@ -126,11 +126,15 @@ describe("the one-off payment screens (source checks)", () => {
   });
 
   it("checkout buttons start ONE checkout however fast they are tapped (a synchronous latch, not just 'busy')", () => {
+    // 2026-12-11: these buttons open the region page, and the page's ONE pay button holds the latch for all of them
     for (const f of ["features/ai/wallet/recharge-sheet.tsx", "features/sub/subscribe-card.tsx", "features/account/paid-verification-card.tsx"]) {
-      const src = read(f);
-      expect(src, f).toContain("const starting = useRef(false);");
-      expect(src, f).toMatch(/if \((?:!ready \|\| )?starting\.current\) return;\s+starting\.current = true;/);
+      expect(read(f), f).toContain("region.open(");
     }
+    const gate = read("features/payments/region-gate.tsx");
+    expect(gate).toContain("const latch = useRef(false);");
+    expect(gate).toMatch(/if \(!region \|\| latch\.current\) return;\s+latch\.current = true;/);
+    // a wallet payment that went through replaces the pay button with Done — it can't be pressed twice
+    expect(gate).toMatch(/\{paid \? \(/);
   });
 
   it("paid verification: while a payment may still be on its way there is NO Pay button — only Check again (the same question)", () => {

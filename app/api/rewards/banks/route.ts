@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET — banks Paystack can pay a withdrawal into (cached a day on the server). */
+/** GET — banks a withdrawal can be paid into (Korapay's list since 2026-12-11) (cached a day on the server). */
 export async function GET() {
   const supabase = await createClient();
   const {
@@ -16,6 +16,6 @@ export async function GET() {
   try {
     return NextResponse.json({ banks: await listBanks() }, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
-    return NextResponse.json({ banks: [], error: "Paystack isn't available right now." }, { status: 503 });
+    return NextResponse.json({ banks: [], error: "The bank list isn't available right now." }, { status: 503 });
   }
 }

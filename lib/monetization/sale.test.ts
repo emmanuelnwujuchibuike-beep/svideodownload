@@ -59,7 +59,8 @@ describe("wired", () => {
     expect(src("features/monetization/use-pro-offer.ts")).toContain("showSale: sale.enabled && off !== null");
     // teeth: never the pricing page
     expect(s).not.toContain('href="/pricing"');
-    expect(src("features/monetization/upgrade-button.tsx")).toContain('fetch("/api/checkout"');
+    // 2026-12-11: through the region page — Africa to the Pro checkout (Korapay), the rest of the world from the wallet
+    expect(src("features/monetization/upgrade-button.tsx")).toContain('africa: () => postForCheckoutUrl("/api/checkout", { plan })');
   });
   /*
     Owner, 2026-11-27: "pro and above users … should see the modal with only earn credit content on it and no full

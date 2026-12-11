@@ -5,10 +5,10 @@ import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
 
 import { aiButtonClass } from "@/features/ai/design/ai-button";
-import { WalletPlanButton } from "@/features/plans/wallet-plan-button";
-import { defaultProvider, formatPlanPrice, oncePayLabel, PaymentProviderPicker, usePaymentOptions, type PaymentProvider } from "@/features/ai/wallet/payment-provider-picker";
+import { usePaymentOptions } from "@/features/ai/wallet/payment-provider-picker";
+import { postForCheckoutUrl, postWalletPay, usePaymentRegion } from "@/features/payments/use-payment-region";
 import type { CharacterReplaceCreditsView } from "@/lib/ai/character-replace/types";
-import { beginAiPlanCheckout, buyAiPlanWithCredits } from "@/lib/ai/credits/client";
+import { buyAiPlanWithCredits } from "@/lib/ai/credits/client";
 import type { AiPlansPublic } from "@/lib/ai/credits/config";
 import { formatCents } from "@/lib/ai/economy";
 import { haptic } from "@/lib/motion/haptics";
@@ -56,39 +56,30 @@ export function AiPlansSheet({
   onPayFromWallet?: () => void;
   walletLabel?: string;
 }) {
-  const [busy, setBusy] = useState<"ai_pro" | "ai_max" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // a provider choice per plan, only when the admin lets members choose and two can sell it here (Paystack alone today)
+  // the wallet price of each plan (US dollars) — shown on the region page's buttons
   const options = usePaymentOptions(open);
-  const [provider, setProvider] = useState<PaymentProvider | null>(null);
-  const providersFor = (plan: "ai_pro" | "ai_max") => options?.plans[plan] ?? [];
-  const chosenFor = (plan: "ai_pro" | "ai_max") => {
-    const list = providersFor(plan);
-    return provider && list.includes(provider) ? provider : defaultProvider(list);
-  };
-
-  // Nigeria (2026-10-24): the two buttons, each with its price — card renews monthly, or one month by bank transfer / USSD
-  const ngFor = (plan: "ai_pro" | "ai_max") => {
-    const b = options?.ngBilling?.[plan];
-    return b && (b.renew || b.once) ? b : null;
-  };
+  /*
+    Owner 2026-12-11: Get / Upgrade opens the region page. Africa → one month on Korapay (it never renews: the member
+    pays the next month the same way). Rest of the world → the month is paid from the Frenz Coin wallet (funded with
+    crypto) and renews from it, as wallet plans always have.
+  */
+  const region = usePaymentRegion();
+  // the cards hold still while the region page is open
+  const locked = region.gate !== null;
   const subscribe = useCallback(
-    async (plan: "ai_pro" | "ai_max", billing?: "renew" | "once") => {
-      setBusy(plan);
+    (plan: "ai_pro" | "ai_max", label: string) => {
       setError(null);
       haptic("medium");
-      const list = options?.plans[plan] ?? [];
-      const pick = provider && list.includes(provider) ? provider : (list[0] ?? null);
-      // a Nigerian button is Flutterwave's (the server routes it); otherwise the member's provider pick as before
-      const res = await beginAiPlanCheckout(plan, returnTo, billing ? null : list.length > 1 ? pick : null, billing);
-      if (!res.ok) {
-        setBusy(null);
-        setError(res.error);
-        return;
-      }
-      window.location.assign(res.url);
+      region.open({
+        title: `Get ${label}`,
+        priceUsdCents: options?.walletPlans?.ai?.[plan] ?? null,
+        africa: () => postForCheckoutUrl("/api/ai/subscriptions/checkout", { plan, returnTo }),
+        world: () => postWalletPay("/api/plans/wallet-pay", { target: "ai_plan", plan, autoRenew: true }, `${label} is on.`),
+        onWorldPaid: () => window.location.assign(`${returnTo}${returnTo.includes("?") ? "&" : "?"}plan_welcome=1`),
+      });
     },
-    [returnTo, options, provider],
+    [returnTo, options, region],
   );
 
   // 0192 (owner 2026-10-07): a plan can be paid with credits — one period, never renews; the server prices and debits it
@@ -189,29 +180,22 @@ export function AiPlansSheet({
                       </li>
                     ))}
                   </ul>
-                  {!isCurrent && !lower && p.purchasable && !ngFor(p.id) ? (
-                    <PaymentProviderPicker providers={providersFor(p.id)} value={chosenFor(p.id)} onChange={setProvider} disabled={busy !== null} light={top} className="mt-4" />
-                  ) : null}
-                  {!isCurrent && !lower && p.purchasable && ngFor(p.id) ? (
-                    <NgPlanButtons buttons={ngFor(p.id)!} busy={busy === p.id} disabled={busy !== null} top={top} onPick={(billing) => void subscribe(p.id, billing)} />
-                  ) : (
                   <button
                     type="button"
-                    disabled={isCurrent || lower || !p.purchasable || busy !== null}
-                    onClick={() => void subscribe(p.id)}
+                    disabled={isCurrent || lower || !p.purchasable || locked}
+                    onClick={() => subscribe(p.id, p.label)}
                     className={
                       top
                         ? "mt-4 flex min-h-[48px] w-full items-center justify-center rounded-full bg-white text-[14px] font-bold text-indigo-700 transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
                         : aiButtonClass({ block: true, className: "mt-4 disabled:cursor-not-allowed disabled:opacity-60" })
                     }
                   >
-                    {busy === p.id ? "Opening checkout…" : isCurrent ? "Current plan" : lower ? "Included in your plan" : !p.purchasable ? "Coming soon" : currentPlan ? `Upgrade to ${p.label}` : `Get ${p.label}`}
+                    {isCurrent ? "Current plan" : lower ? "Included in your plan" : !p.purchasable ? "Coming soon" : currentPlan ? `Upgrade to ${p.label}` : `Get ${p.label}`}
                   </button>
-                  )}
                   {!isCurrent && !lower ? (
                     <button
                       type="button"
-                      disabled={busy !== null || creditsBusy !== null}
+                      disabled={locked || creditsBusy !== null}
                       onClick={() => void payWithCredits(p.id)}
                       className={cn(
                         "mt-2 flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60",
@@ -221,19 +205,6 @@ export function AiPlansSheet({
                       <Wallet className="h-3.5 w-3.5" aria-hidden />
                       {creditsBusy === p.id ? "Paying with credits…" : `Pay with credits · ${p.creditsPrice.toLocaleString("en-US")} credits`}
                     </button>
-                  ) : null}
-                  {/* 0321: one period from the Frenz Coin wallet (US-dollar prices only), renewed from it if the member wants */}
-                  {!isCurrent && !lower ? (
-                    <WalletPlanButton
-                      target="ai_plan"
-                      plan={p.id}
-                      cents={options?.walletPlans?.ai?.[p.id]}
-                      onPaid={() => window.location.reload()}
-                      className={cn(
-                        "flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60",
-                        top ? "bg-white/15 text-white ring-1 ring-inset ring-white/40" : "bg-secondary text-foreground ring-1 ring-inset ring-black/[0.06]",
-                      )}
-                    />
                   ) : null}
                 </article>
               );
@@ -245,8 +216,9 @@ export function AiPlansSheet({
             {error}
           </p>
         ) : null}
-        <p className="mt-3 text-center text-[11.5px] leading-relaxed text-muted-foreground">You pay on a secure checkout page and come straight back. Credits don&apos;t carry over between days or weeks. Cancel any time from Credit Balance.</p>
+        <p className="mt-3 text-center text-[11.5px] leading-relaxed text-muted-foreground">In Africa you pay on Korapay&apos;s secure page, one month at a time. Elsewhere the plan is paid from your wallet with crypto. Credits don&apos;t carry over between days or weeks.</p>
       </div>
+      {region.gate}
     </GlassSheetShell>
   );
 }
@@ -280,34 +252,4 @@ export function relative(iso: string): string {
   if (h < 24) return `in ${Math.round(h)} hour${Math.round(h) === 1 ? "" : "s"}`;
   const d = Math.round(h / 24);
   return d === 1 ? "tomorrow" : `in ${d} days`;
-}
-
-/**
- * Nigeria (2026-10-24): "Card — renews monthly" and "Bank transfer / USSD — 1 month", each showing what it charges
- * (lib/payments/ng-plan-billing.ts). A button whose price is unavailable is not shown.
- */
-function NgPlanButtons({ buttons, busy, disabled, top, onPick }: { buttons: { renew: { currency: string; amountMinor: number } | null; once: { currency: string; amountMinor: number } | null }; busy: boolean; disabled: boolean; top: boolean; onPick: (billing: "renew" | "once") => void }) {
-  const primary = top
-    ? "mt-4 flex min-h-[48px] w-full flex-col items-center justify-center rounded-full bg-white px-4 text-indigo-700 transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
-    : aiButtonClass({ block: true, className: "mt-4 flex-col disabled:cursor-not-allowed disabled:opacity-60" });
-  const secondary = cn(
-    "mt-2 flex min-h-[48px] w-full flex-col items-center justify-center rounded-full px-4 transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60",
-    top ? "bg-white/15 text-white ring-1 ring-inset ring-white/40" : "bg-secondary text-foreground ring-1 ring-inset ring-black/[0.06]",
-  );
-  return (
-    <div>
-      {buttons.renew ? (
-        <button type="button" disabled={disabled} onClick={() => onPick("renew")} className={primary}>
-          <span className="text-[14px] font-bold">{busy ? "Opening checkout…" : `Card — ${formatPlanPrice(buttons.renew)}/month`}</span>
-          <span className="text-[11px] font-medium opacity-80">Renews monthly · cancel anytime</span>
-        </button>
-      ) : null}
-      {buttons.once ? (
-        <button type="button" disabled={disabled} onClick={() => onPick("once")} className={buttons.renew ? secondary : primary}>
-          <span className="text-[13px] font-semibold">{busy ? "Opening checkout…" : `${oncePayLabel(buttons.once.currency)} — ${formatPlanPrice(buttons.once)}`}</span>
-          <span className="text-[11px] font-medium opacity-80">1 month · doesn&apos;t renew</span>
-        </button>
-      ) : null}
-    </div>
-  );
 }

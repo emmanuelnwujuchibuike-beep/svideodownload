@@ -49,3 +49,54 @@ export function flutterwaveReferencePurpose(reference: unknown): FlutterwaveRefe
 }
 
 export const isFlutterwaveReference = (reference: unknown): reference is string => flutterwaveReferencePurpose(reference) !== null;
+
+/*
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  KORAPAY (2026-12-11) — the rail for members in Africa
+ * ═══════════════════════════════════════════════════════════════════════════
+ * The same purposes and shapes as Flutterwave's, with `_kp_` instead of `_fw_`, so a Korapay reference can never be sent
+ * down the Flutterwave or Paystack path (or the other way round). SUB and verification carry a dashless UUID (their
+ * guards' shape, as Flutterwave's), the rest a dashed one.
+ */
+export const KORAPAY_REFERENCE_PREFIX = {
+  wallet_topup: "frenz_cr_topup_kp_",
+  sub_purchase: "frenz_sub_kp_",
+  verification: "frenz_vf_kp_",
+  ad_campaign: "frenz_ad_kp_",
+  ai_subscription: "frenz_ai_plan_kp_",
+  site_subscription: "frenz_site_kp_",
+  coin_deposit: "frenz_coin_dep_kp_",
+} as const satisfies Record<FlutterwaveReferencePurpose, string>;
+
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const dashless = (p: FlutterwaveReferencePurpose) => p === "sub_purchase" || p === "verification";
+
+export function newKorapayReference(purpose: FlutterwaveReferencePurpose): string {
+  const id = randomUUID();
+  return `${KORAPAY_REFERENCE_PREFIX[purpose]}${dashless(purpose) ? id.replace(/-/g, "") : id}`;
+}
+
+/** Which purpose a Korapay reference we minted is for — null for anything else. */
+export function korapayReferencePurpose(reference: unknown): FlutterwaveReferencePurpose | null {
+  if (typeof reference !== "string") return null;
+  for (const p of Object.keys(KORAPAY_REFERENCE_PREFIX) as FlutterwaveReferencePurpose[]) if (new RegExp(`^${KORAPAY_REFERENCE_PREFIX[p]}${dashless(p) ? "[0-9a-f]{32}" : UUID}$`).test(reference)) return p;
+  return null;
+}
+
+export const isKorapayReference = (reference: unknown): reference is string => korapayReferencePurpose(reference) !== null;
+
+/** A hosted-checkout rail (we mint the reference and settle from our own attempt row): Flutterwave or Korapay. */
+export type HostedRail = "flutterwave" | "korapay";
+
+/** The rail AND purpose of one of our hosted-checkout references, or null (a Paystack reference, a forgery). */
+export function hostedReference(reference: unknown): { rail: HostedRail; purpose: FlutterwaveReferencePurpose } | null {
+  const fw = flutterwaveReferencePurpose(reference);
+  if (fw) return { rail: "flutterwave", purpose: fw };
+  const kp = korapayReferencePurpose(reference);
+  return kp ? { rail: "korapay", purpose: kp } : null;
+}
+
+/** The purpose of a Flutterwave OR Korapay reference — where both settle through the same attempt-row path. */
+export function hostedReferencePurpose(reference: unknown): FlutterwaveReferencePurpose | null {
+  return hostedReference(reference)?.purpose ?? null;
+}

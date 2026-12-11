@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const body = z.object({ accountNumber: z.string().regex(/^\d{10}$/), bankCode: z.string().regex(/^[0-9A-Za-z]{2,10}$/) }).strict();
 
-/** POST — the account holder's name for a bank and account number, from Paystack. Rate-limited: it must not become an account lookup service. */
+/** POST — the account holder's name for a bank and account number, from Korapay. Rate-limited: it must not become an account lookup service. */
 export async function POST(req: Request) {
   const supabase = await createClient();
   const {

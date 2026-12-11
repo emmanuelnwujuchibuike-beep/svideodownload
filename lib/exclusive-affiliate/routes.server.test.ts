@@ -195,7 +195,9 @@ describe("GET /x/<code>[/<handle>] — the click", () => {
 });
 
 describe("checkout attributes the click BEFORE the payment opens, and never fails because of it", () => {
-  const body = { creatorId: CREATOR, returnPath: "/creator1?tab=sub" };
+  // 2026-12-11: the Exclusive checkout is Korapay for members in Africa — the pick in the body, the place from the edge
+  const body = { creatorId: CREATOR, returnPath: "/creator1?tab=sub", region: "africa" };
+  const json = (url: string, b: unknown, headers: Record<string, string> = {}) => new Request(url, { method: "POST", headers: { "content-type": "application/json", "cf-ipcountry": "NG", ...headers }, body: JSON.stringify(b) });
   it("cookie ids and the URL's xref are claimed for the session member, then checkout opens", async () => {
     const r = await checkout.POST(json("https://x/api/sub/checkout", { ...body, xref: CLICK2 }, { cookie: `a=b; frenz_xref=${CLICK}` }));
     expect(r.status).toBe(200);

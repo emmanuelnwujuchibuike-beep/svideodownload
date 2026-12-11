@@ -125,7 +125,7 @@ export default async function ExclusiveHome() {
     { icon: Wallet, title: "Your own monthly price", body: `Choose any price from ${usd(sub.minPriceCents)} to ${usd(sub.maxPriceCents)}. Each payment gives ${sub.periodDays} days of access.` },
     { icon: Link2, title: "A link to share", body: "Your subscribe link opens your Exclusive tab on your profile. Share it anywhere you have followers." },
     { icon: Bell, title: "New-subscriber alerts", body: "A notification and an email each time someone subscribes or joins your community." },
-    { icon: Landmark, title: "Withdraw to your bank", body: "Paid out through Paystack or Flutterwave to a saved account, with optional automatic withdrawal." },
+    { icon: Landmark, title: "Withdraw to your bank", body: "Paid out through Korapay to a saved account, with optional automatic withdrawal." },
     { icon: EyeOff, title: "Deterrents against copying", body: "No saving or downloading, a cover when the app is hidden, and a watermark with the viewer's @handle." },
     { icon: Film, title: "Photos and videos", body: "Post single photos, albums and videos. A locked video plays blurred in the feed, so people see there is something to unlock." },
   ];

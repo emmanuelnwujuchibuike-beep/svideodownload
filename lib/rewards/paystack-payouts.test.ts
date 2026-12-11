@@ -45,7 +45,15 @@ describe("Paystack payouts", () => {
     expect(hook).toContain("await settlePaystackTransfer(event.event, event.data?.reference ?? undefined);");
     // 2026-10-24: our Paystack (frenz_wd_) and Flutterwave (frenz_fwd_) payout references only
     expect(src("lib/rewards/paystack-payouts.ts")).toContain("if (!isPayoutRef(reference)) return false;");
-    expect(src("lib/rewards/payout-refs.ts")).toContain('(r.startsWith("frenz_wd_") || r.startsWith("frenz_fwd_"))');
+    // 2026-12-11: + Korapay (frenz_kpd_) — the rail every new withdrawal leaves through
+    expect(src("lib/rewards/payout-refs.ts")).toContain('(r.startsWith("frenz_wd_") || r.startsWith("frenz_fwd_") || r.startsWith("frenz_kpd_"))');
+    // Korapay's webhook settles its own payouts — only on Korapay's own answer for the reference
+    const kp = src("app/api/korapay/webhook/route.ts");
+    expect(kp).toContain('if (type === "transfer.success" || type === "transfer.failed") {');
+    expect(kp).toContain("if (!isKorapayPayoutRef(ref)) return ACK({ ignored: \"not a Frenz payout\" });");
+    expect(kp).toContain("const v = await verifyKorapayPayout(ref);");
+    // the transfer check asks the rail that sent it
+    expect(src("lib/rewards/paystack-payouts.ts")).toContain("if (isKorapayPayoutRef(reference)) return verifyKorapayPayout(reference);");
   });
 
   it("a failed or reversed transfer returns the credits (rejected), a success completes", () => {

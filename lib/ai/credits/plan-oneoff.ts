@@ -5,7 +5,10 @@ import type { AiPlanId } from "@/lib/ai/credits/config";
 import type { PaymentMarket } from "@/lib/ai/credits/wallet-config";
 import { createFlutterwaveCheckout, flutterwaveFailureIsDefinite } from "@/lib/flutterwave/client";
 import { FLUTTERWAVE_LOCAL_CURRENCY, flutterwaveChargeFor, localCurrencyFor } from "@/lib/payments/flutterwave-charge";
-import { newFlutterwaveReference } from "@/lib/payments/references";
+import { newFlutterwaveReference, newKorapayReference } from "@/lib/payments/references";
+import { createKorapayCheckout, korapayFailureIsDefinite, korapayReturnUrl } from "@/lib/korapay/client";
+import { korapayEnabled } from "@/lib/korapay/config";
+import { SITE_URL } from "@/lib/site";
 import type { RailAttempt } from "@/lib/payments/router";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -72,5 +75,45 @@ export async function openOneOffPlanCheckout(i: {
     // a currency newer than naira refused for sure: nothing was created — the USD subscription opens instead
     if (definite && charge.currency !== FLUTTERWAVE_LOCAL_CURRENCY) return null;
     return definite ? { ok: false, refusal: "definite", status: 503, error: NOT_STARTED } : { ok: false, refusal: "unknown", status: 503, error: NOT_CONFIRMED };
+  }
+}
+
+/*
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  A PLAN MONTH ON KORAPAY (owner 2026-12-11: "monthly one-off", Africa only)
+ * ═══════════════════════════════════════════════════════════════════════════
+ * Korapay has no card subscriptions, so every plan bought through it is ONE month, paid once at the dollar price members
+ * are shown, converted by Korapay into the member's own currency (DCC). Nothing renews: the member pays again to continue
+ * (paying again while the same plan runs adds the month after it — lib/ai/credits/flutterwave-plans.ts oneOffWindow).
+ * The attempt row is written BEFORE Korapay is called and pins the DOLLAR price; activation grants one month only on a
+ * verified charge matching it exactly (plan-attempts.ts reconcileHostedPlanAttempt).
+ *
+ * Refused while the member's current plan still RENEWS on a card (Paystack / Flutterwave): a month here beside it would
+ * leave the old one charging. Once that renewal is cancelled (it runs to its end), Korapay may follow.
+ */
+export type KorapayPlanStart = { ok: true; url: string; provider: "korapay" } | { ok: false; status: number; error: string; code?: string };
+
+export async function openKorapayPlanMonth(i: { purpose: "ai_subscription" | "site_subscription"; userId: string; email: string; plan: AiPlanId | SitePlanId; shownUsdCents: number | null; title: string; callbackUrl: string; africaCountry: string }): Promise<KorapayPlanStart> {
+  if (!korapayEnabled()) return { ok: false, status: 503, error: "Payments aren't available right now." };
+  if (!i.shownUsdCents || i.shownUsdCents <= 0) return { ok: false, status: 503, error: "That plan isn't available for purchase yet.", code: "PLAN_NOT_CONFIGURED" };
+  const table = i.purpose === "site_subscription" ? "subscriptions" : "ai_subscriptions";
+  const { data } = await createAdminClient().from(table).select("provider, cancel_at_period_end, status").eq("user_id", i.userId).maybeSingle();
+  const row = data as { provider?: string | null; cancel_at_period_end?: boolean | null; status?: string | null } | null;
+  if ((row?.provider === "paystack" || row?.provider === "flutterwave") && !row.cancel_at_period_end && (row.status === "active" || row.status === "trialing")) {
+    return { ok: false, status: 409, error: "Your current plan still renews automatically. Cancel its renewal first — you keep it to the end of the period you paid for.", code: "RENEWING_ELSEWHERE" };
+  }
+  const reference = newKorapayReference(i.purpose);
+  const recorded = await recordPlanAttempt({ reference, userId: i.userId, plan: i.plan, listCents: i.shownUsdCents, listCurrency: "USD", providerAmount: i.shownUsdCents, providerCurrency: "USD", provider: "korapay", purpose: i.purpose, oneOffPeriod: "monthly" });
+  if (!recorded) return { ok: false, status: 503, error: NOT_STARTED };
+  try {
+    const { url, paymentCurrency } = await createKorapayCheckout({ reference, usdCents: i.shownUsdCents, email: i.email, redirectUrl: korapayReturnUrl(i.callbackUrl, reference), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: `${i.title} — 1 month`, country: i.africaCountry, metadata: { plan: i.plan } });
+    await markPlanCheckout(reference, { url });
+    console.info("[payments] checkout_created", { provider: "korapay", purpose: i.purpose, userId: i.userId, reference, paymentCurrency });
+    return { ok: true, url, provider: "korapay" };
+  } catch (e) {
+    const definite = korapayFailureIsDefinite(e);
+    await markPlanCheckout(reference, { refused: definite });
+    console.error("[plans] korapay month checkout failed", { purpose: i.purpose, definite, error: e instanceof Error ? e.name : "unknown" });
+    return definite ? { ok: false, status: 503, error: NOT_STARTED } : { ok: false, status: 503, error: NOT_CONFIRMED, code: "PAYMENT_CONFIRMING" };
   }
 }

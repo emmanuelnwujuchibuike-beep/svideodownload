@@ -4,7 +4,54 @@
 > change only after a **verified server-side provider event** (a signed webhook,
 > or the server asking the provider about a reference it created itself).
 
-Last updated 2026-10-17 — Bachs removed (see the last section).
+Last updated 2026-12-11 — Korapay for Africa, crypto for the rest of the world (the next section governs; the older
+Paystack / Flutterwave sections below are history and still describe how their existing rows settle).
+
+## CURRENT (2026-12-11) — Korapay for Africa, crypto through the wallet for the rest of the world
+
+Owner decisions, 2026-12-11:
+
+- **Every paid button opens the region page first** (`features/payments/region-gate.tsx` via `usePaymentRegion()`):
+  "Africa" or "Rest of the world", picked MANUALLY each time. Covered: AI top-up, AI plans, Frenz Coin deposit,
+  Exclusive (SUB), Pro / Business, ads, the blue tick, character-replace top-ups.
+- **Africa → Korapay** (`lib/korapay/client.ts`). The server checks the pick (`africaCheckout` in
+  `lib/payments/region.ts`): the DEVICE's time zone (`frenz_tz` cookie) first, the IP country only without one. A VPN
+  changes the IP, never the phone's clock zone. An Africa pick from outside Africa is **blocked** (403 REGION_BLOCKED).
+  Prices stay in USD; with DCC (on unless `KORAPAY_DCC=off`) the member pays in their own currency. A definite refusal
+  of the conversion retries the same reference once as a dollar checkout; an unknown outcome is never retried.
+- **Rest of the world → crypto only**, through the Frenz Coin wallet: a crypto deposit, then "Pay from wallet"
+  (`pay_with_coins`, migration 0347). The card routes answer 409 CRYPTO_ONLY for it.
+- **Paystack and Flutterwave take no new payments.** Their existing auto-renewals are left to run out (owner). Their
+  webhooks, verify and reconcile paths stay so old rows still settle.
+- **Subscriptions on Korapay are a monthly one-off** — one month per payment, no renewal (`openKorapayPlanMonth`,
+  `lib/ai/credits/plan-oneoff.ts`). Refused while a card renewal is still live (409 RENEWING_ELSEWHERE).
+- **The Pro trial is OFF** (`settings.pro_trial.enabled = false`, live DB).
+- **Withdrawals** go to Korapay bank payouts (`lib/rewards/korapay-payouts.ts`, reference `frenz_kpd_<id>`) or crypto.
+  The account holder is resolved with Korapay and must match; the reference is recorded BEFORE the call; a duplicate
+  reference counts as already sent; a 4xx releases it; anything else is held as uncertain. `transfer.success|failed`
+  webhooks are re-verified by reference before anything settles.
+
+### Korapay — references, webhook, relay
+
+| What | Where |
+|---|---|
+| Checkout | `POST /charges/initialize` (USD + `payment_currency` for DCC); references `frenz_*_kp_<uuid>` |
+| Return URL | carries OUR `reference=` (`korapayReturnUrl`) — Korapay's docs don't promise to append it |
+| Verify | `GET /charges/:reference`; `amount_paid` in minor units must equal the stored amount exactly |
+| Webhook | `/api/korapay/webhook`; `x-korapay-signature` = HMAC-SHA256 (hex) of `JSON.stringify(data)` with the secret key |
+| Payouts | `POST /transactions/disburse`, `GET /transactions/:ref`, `POST /misc/banks/resolve`, `GET /misc/banks` |
+| Fixed IP | Korapay whitelists payout IPs. With `KORAPAY_VIA_WORKER=1` on Vercel, payout calls go through the Railway worker (`/api/internal/korapay-relay`, `lib/korapay/relay.ts`): allowlisted calls only, `WORKER_SECRET` required, the key is sent per request and never stored on the worker, Korapay's answers are marked (`x-frenz-relay: korapay`) so an unmarked failure is UNKNOWN, never a refusal. Checkouts never use the relay. |
+
+Environment (never in `settings`): `KORAPAY_SECRET_KEY` (sk_test_ / sk_live_), optional `KORAPAY_API_BASE`,
+`KORAPAY_DCC=off`, `KORAPAY_VIA_WORKER=1`.
+
+Tests: `lib/korapay/korapay.test.ts` (signature, money, DCC fallback, region incl. the VPN case, relay),
+`app/api/internal/korapay-relay/route.test.ts`, `lib/ai/credits/plan-attempts.test.ts`,
+`lib/ai/character-replace/topup-korapay.test.ts`, `lib/payments/init-status.server.test.ts`,
+`lib/rewards/korapay-payouts.server.test.ts`, `features/rewards/ui-phase.test.ts` (every paid surface opens the region page).
+
+Not confirmed with Korapay yet: whether the redirect appends a reference (we add our own), and the payout query path
+`GET /transactions/:reference` (taken from the docs' pattern).
 
 ## The shape
 

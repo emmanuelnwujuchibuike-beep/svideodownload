@@ -34,7 +34,6 @@ export async function GET(request: Request) {
   // a removed provider's reference (Bachs, 2026-10-17): "pending", no network call, no write — never the Paystack path
   if (isRemovedProviderReference(reference)) return NextResponse.json({ activated: false, status: "pending" });
 
-  if (!(await paystackEnabled())) return NextResponse.json({ error: "Billing isn't available yet." }, { status: 503 });
   try {
     const settings = await getLandingSettings();
     /*
@@ -50,6 +49,8 @@ export async function GET(request: Request) {
       const plan = (data as { item_id?: string } | null)?.item_id === "ai_max" ? "ai_max" : "ai_pro";
       return NextResponse.json({ activated: true, plan, planLabel: settings.frenzAiPlans.plans[plan].label, dailyLimit: sub.dailyLimit, weeklyLimit: sub.weeklyLimit });
     }
+    // an older Paystack-chosen reference: only Paystack can answer it (2026-12-11: Korapay / Flutterwave returns settle above)
+    if (!(await paystackEnabled())) return NextResponse.json({ activated: false, status: "pending" });
     const charge = await verifyTransaction(reference);
     const outcome = await activateAiPlanFromVerifiedCharge(user.id, charge, settings.frenzAiPlans);
     if (!outcome.ok) {

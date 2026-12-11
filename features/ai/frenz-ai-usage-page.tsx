@@ -166,7 +166,7 @@ export function FrenzAIUsagePage({
     void (async () => {
       if (planReturn?.reference) {
         const verified = await verifyAiPlanReturn(planReturn.reference);
-        setNotice(verified.ok ? (verified.activated ? `${verified.planLabel ?? "Your AI plan"} is active — ${verified.dailyLimit} credits a day, ${verified.weeklyLimit} a week.` : verified.status === "success" ? "Payment received — your plan will activate as soon as Paystack confirms it." : "Your payment wasn't completed. Nothing was charged.") : verified.error);
+        setNotice(verified.ok ? (verified.activated ? `${verified.planLabel ?? "Your AI plan"} is active — ${verified.dailyLimit} credits a day, ${verified.weeklyLimit} a week.` : verified.status === "success" ? "Payment received — your plan will activate as soon as the payment is confirmed." : "Your payment wasn't completed. Nothing was charged.") : verified.error);
         if (verified.ok && verified.activated && verified.plan) {
           setCelebrate(aiCelebration(verified.plan, verified.planLabel ?? "your AI plan", verified.dailyLimit ?? 0, verified.weeklyLimit ?? 0));
         }

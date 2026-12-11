@@ -40,6 +40,9 @@ import { SettingsLink, SettingsList, type SettingsRowSpec } from "@/features/acc
 import { SettingsSearch } from "@/features/account/settings-search";
 import { SitePlanWelcome } from "@/features/account/site-plan-welcome";
 import { activateSitePlanFromReference, returnReference } from "@/lib/paystack/site-plan-verify";
+import { getLandingSettings } from "@/lib/landing/settings";
+import { settleOwnPlanAttempt } from "@/lib/ai/credits/plan-attempts";
+import { hostedReference } from "@/lib/payments/references";
 import { AppContent } from "@/features/app-shell/app-content";
 import { Avatar, VerifiedBadge } from "@/features/frenz-ui/primitives";
 import { isAdmin } from "@/lib/admin";
@@ -99,8 +102,14 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const paidRef = query.upgraded !== undefined ? returnReference(query) : null;
   if (paidRef) {
     try {
+      // 2026-12-11: a Korapay month (`frenz_site_kp_…`) settles through its attempt row; a Paystack return as before
+      if (hostedReference(paidRef)) {
+        const o = await settleOwnPlanAttempt(user.id, paidRef, (await getLandingSettings()).frenzAiPlans);
+        if (o !== "settled") console.info("[account] site plan return not settled yet", { reference: paidRef, outcome: o });
+      } else {
       const out = await activateSitePlanFromReference(paidRef, user.id);
       if (!out.ok) console.info("[account] site plan return did not activate", { reference: paidRef, reason: out.reason });
+      }
     } catch (e) {
       console.error("[account] site plan return verify failed", { reference: paidRef, error: e instanceof Error ? e.name : "unknown" });
     }

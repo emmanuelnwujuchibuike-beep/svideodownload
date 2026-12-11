@@ -14,7 +14,7 @@ type SensitiveFetch = (input: RequestInfo, init?: RequestInit) => Promise<Respon
 
 const ALERT_LABEL: Record<CoinAdminAlerts, string> = { both: "Push and email", push: "Push only", email: "Email only", off: "Off" };
 // one clean path per withdrawal (owner, 2026-10-29) — the three routes' wording lives with the routes themselves
-const PAYOUT_LABEL: Record<CoinPayoutProvider, string> = { ...PAYOUT_ROUTE_LABELS, by_country: "By the bank's country (Paystack in NG, GH, ZA, KE; Flutterwave beyond)" };
+const PAYOUT_LABEL: Record<CoinPayoutProvider, string> = { ...PAYOUT_ROUTE_LABELS, by_country: "Korapay (African banks)" };
 
 /**
  * Admin → Frenz Coin → Settings (Part 6). Every switch, fee, limit and the payout rate source the backend supports —

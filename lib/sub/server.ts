@@ -3,18 +3,15 @@ import "server-only";
 import { after } from "next/server";
 
 import { trackEvent } from "@/lib/analytics/events";
-import { resolveCheckoutRate } from "@/lib/ai/character-replace/fx-rate-server";
-import { quoteCheckout } from "@/lib/ai/character-replace/topup-fx";
 import { subscriptionCharge, usd, validatePrice, withdrawalSplit } from "@/lib/creator/membership/engine";
-import { normalizePaymentRouting, normalizePaystackCountries, type PaymentMarket } from "@/lib/ai/credits/wallet-config";
-import { createFlutterwaveCheckout, flutterwaveFailureIsDefinite, verifyFlutterwaveByReference } from "@/lib/flutterwave/client";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { chargeMatches, type VerifiedCharge } from "@/lib/payments/charge";
-import { usableRails } from "@/lib/payments/rails";
-import { flutterwaveChargeFor } from "@/lib/payments/flutterwave-charge";
-import { isFlutterwaveReference, newFlutterwaveReference } from "@/lib/payments/references";
-import { firstRail, routePayment, type RailAttempt } from "@/lib/payments/router";
-import { initializeSubCheckout, paystackFailureIsDefinite, paystackRefusedForSure, SUB_PURPOSE, verifyTransaction } from "@/lib/paystack/paystack";
+import { hostedReference, newKorapayReference, type HostedRail } from "@/lib/payments/references";
+import { verifyHostedByReference } from "@/lib/payments/hosted";
+import { createKorapayCheckout, korapayFailureIsDefinite } from "@/lib/korapay/client";
+import { korapayEnabled } from "@/lib/korapay/config";
+import { type RailAttempt } from "@/lib/payments/router";
+import { paystackRefusedForSure, SUB_PURPOSE, verifyTransaction } from "@/lib/paystack/paystack";
 import { withdrawalFlatFeeCents, type SubConfig } from "@/lib/rewards/config";
 import { resolveAccount } from "@/lib/rewards/paystack-banks";
 import { payWithdrawal } from "@/lib/rewards/flutterwave-payouts";
@@ -294,7 +291,7 @@ export async function subPurchasePlan(input: { subscriberId: string; creatorId: 
   return { ok: true, cfg, creatorHandle: creator.handle as string, settings: s, choice, charge: subscriptionCharge(choice.priceCents, cfg.purchaseFeePercent) };
 }
 
-export async function startSubCheckout(input: { subscriberId: string; email: string; creatorId: string; returnPath: string; market?: PaymentMarket; country?: string | null; months?: number; promotionId?: string | null; provider?: unknown }): Promise<Result<{ url: string; reused: boolean }>> {
+export async function startSubCheckout(input: { subscriberId: string; email: string; creatorId: string; returnPath: string; months?: number; promotionId?: string | null; /** the country africaCheckout confirmed (2026-12-11) */ africaCountry: string }): Promise<Result<{ url: string; reused: boolean }>> {
   if (!input.email) return fail("Add an email to your account to pay.", 400);
   const plan = await subPurchasePlan(input);
   if (!plan.ok) return plan;
@@ -315,32 +312,23 @@ export async function startSubCheckout(input: { subscriberId: string; email: str
   if (held) return held;
 
   const charge = plan.charge;
-  const landing = await getLandingSettings();
   const safeReturn = subReturnPath(input.returnPath, `${profilePath(creator.handle as string)}`);
   const pair = { db, input, charge, cfg, safeReturn, choice };
 
   /*
-    ── WHICH RAIL (Part 2) ────────────────────────────────────────────────────
-    The router, purpose sub_purchase: Flutterwave first (USD, the exact price —
-    only when its account capability is confirmed), then Paystack (NGN at the
-    live rate, as before). Paystack is tried only after Flutterwave DEFINITELY
-    refused; an unknown outcome ends here and is reconciled.
+    ── WHICH RAIL (owner 2026-12-11) ──────────────────────────────────────────
+    Korapay only, for a member the route confirmed is in Africa: the dollar total, converted by Korapay into the
+    member's currency. Paystack and Flutterwave take no new subscriptions; the rest of the world pays from the Frenz
+    Coin wallet (crypto, /api/sub/wallet-pay).
   */
-  const usable = await usableRails("sub_purchase");
-  // the member's switch (owner, 2026-10-27: "they can decide to switch") — only reorders what the route allows
-  const candidates = routePayment({ purpose: "sub_purchase", market: input.market ?? "other", routing: normalizePaymentRouting(landing.frenzAiPlans?.wallet?.routing, landing.frenzAiPlans?.wallet?.routingVersion), usable, country: input.country ?? "", paystackCountries: normalizePaystackCountries(landing.frenzAiPlans?.wallet?.paystackCountries), preferred: landing.frenzAiPlans?.wallet?.memberChoice === false ? undefined : input.provider });
-  if (!candidates.length) return fail("Payments are unavailable right now. Try again shortly.", 503);
-  const out = await firstRail(
-    candidates,
-    (p) => (p === "flutterwave" ? openFlutterwaveSub(pair) : openPaystackSub(pair, landing)),
-    (from, to) => console.warn("[sub] fallback_triggered", { from, to, subscriberId: input.subscriberId }),
-  );
+  if (!korapayEnabled()) return fail("Payments are unavailable right now. Try again shortly.", 503);
+  const out = await openKorapaySub(pair);
   return out.ok ? { ok: true, url: out.value, reused: false } : fail(out.error, out.status);
 }
 
 interface SubPair {
   db: ReturnType<typeof createAdminClient>;
-  input: { subscriberId: string; email: string; creatorId: string; market?: PaymentMarket; country?: string | null };
+  input: { subscriberId: string; email: string; creatorId: string; africaCountry: string };
   charge: ReturnType<typeof subscriptionCharge>;
   cfg: SubConfig;
   safeReturn: string;
@@ -360,7 +348,7 @@ const BEGIN_REFUSALS: Record<string, string> = {
  * that one's link is handed back, or the member is told it is being confirmed. Never a second checkout.
  * Before 0276 is applied: the plain insert, as before (no protection against simultaneous requests).
  */
-async function insertPurchase(p: SubPair, row: { reference: string; provider: "paystack" | "flutterwave"; currency: string; minor: number; fx: number | null }): Promise<{ id: string } | { stop: RailAttempt<string> }> {
+async function insertPurchase(p: SubPair, row: { reference: string; provider: "paystack" | "flutterwave" | "korapay"; currency: string; minor: number; fx: number | null }): Promise<{ id: string } | { stop: RailAttempt<string> }> {
   const args = {
     p_subscriber: p.input.subscriberId, p_creator: p.input.creatorId, p_reference: row.reference, p_provider: row.provider,
     p_price_cents: p.charge.priceCents, p_fee_cents: p.charge.feeCents, p_total_cents: p.charge.totalCents, p_fee_bp: p.charge.feeBp,
@@ -411,7 +399,7 @@ async function resolveHeldPaystackSub(db: ReturnType<typeof createAdminClient>, 
   const { data, error } = await db.from("sub_purchases").select("reference, created_at").eq("subscriber_id", subscriberId).eq("creator_id", creatorId).eq("status", "initiated").is("checkout_url", null).order("created_at", { ascending: false }).limit(5);
   if (error) return fail("Payments are unavailable right now. Try again shortly.", 503);
   const stillConfirming = fail("Your last payment is still being confirmed. Try again in a few minutes.", 409);
-  for (const h of ((data ?? []) as Row[]).filter((r) => !isFlutterwaveReference(r.reference as string))) {
+  for (const h of ((data ?? []) as Row[]).filter((r) => !hostedReference(r.reference))) {
     const reference = h.reference as string;
     if (!(Date.now() - Date.parse(h.created_at as string) >= HELD_INIT_GRACE_MS)) return stillConfirming;
     try {
@@ -428,65 +416,30 @@ async function resolveHeldPaystackSub(db: ReturnType<typeof createAdminClient>, 
   return null;
 }
 
-/** The Paystack rail — unchanged in what it charges (NGN at the live rate). */
-async function openPaystackSub(p: SubPair, landing: Awaited<ReturnType<typeof getLandingSettings>>): Promise<RailAttempt<string>> {
-  const cr = landing.frenzAiCharacterReplace;
-  const unavailable: RailAttempt<string> = { ok: false, refusal: "definite", status: 503, error: "Payments are unavailable right now. Try again shortly." };
-  const rate = await resolveCheckoutRate(cr, "USD");
-  if (rate && "error" in rate) return unavailable;
-  // `recharge.checkoutCurrency` is Paystack's checkout currency, never Flutterwave's
-  const q = quoteCheckout({ walletAmountCents: p.charge.totalCents, walletCurrency: "USD", checkoutCurrency: cr.recharge.checkoutCurrency, minorPerUsd: rate?.minorPerUsd ?? 0 });
-  if ("error" in q) return unavailable;
-
-  const reference = `frenz_sub_${crypto.randomUUID().replace(/-/g, "")}`;
-  const row = await insertPurchase(p, { reference, provider: "paystack", currency: q.currency, minor: q.amount, fx: q.minorPerUsd || null });
-  if ("stop" in row) return row.stop;
-  try {
-    const url = await initializeSubCheckout({
-      email: p.input.email,
-      userId: p.input.subscriberId,
-      amount: q.amount,
-      currency: q.currency,
-      reference,
-      callbackUrl: subCallback(reference, p.safeReturn),
-      metadata: { purchase_id: row.id, creator_id: p.input.creatorId, price_cents: p.charge.priceCents, fee_cents: p.charge.feeCents, total_cents: p.charge.totalCents, months: p.choice.months, promotion_id: p.choice.promotionId },
-    });
-    await p.db.from("sub_purchases").update({ checkout_url: url, updated_at: new Date().toISOString() }).eq("reference", reference);
-    return { ok: true, value: url };
-  } catch (e) {
-    // a definite refusal: nothing was created at Paystack, so this purchase can never be paid
-    const definite = paystackFailureIsDefinite(e);
-    if (definite) await markPurchaseFailed(reference, "init_refused");
-    // 503, never 502: Cloudflare replaces an origin 502 with its own HTML page. `refusal`, not the status, decides the fallback
-    return { ok: false, refusal: definite ? "definite" : "unknown", status: 503, error: "Paystack couldn't open the payment. Try again." };
-  }
-}
-
-/** The Flutterwave rail (Part 2): USD, the exact total, no conversion. */
-async function openFlutterwaveSub(p: SubPair): Promise<RailAttempt<string>> {
-  // a Flutterwave checkout for this pair whose creation outcome was unknown is resolved first — never two at once
-  const { data: held } = await p.db.from("sub_purchases").select("reference").eq("subscriber_id", p.input.subscriberId).eq("creator_id", p.input.creatorId).eq("status", "initiated").eq("provider", "flutterwave").is("checkout_url", null).limit(3);
+/** The Korapay rail (2026-12-11): the dollar total; Korapay converts it into the member's currency (DCC). */
+async function openKorapaySub(p: SubPair): Promise<RailAttempt<string>> {
+  // a hosted checkout for this pair whose creation outcome was unknown is resolved first — never two at once
+  const { data: held } = await p.db.from("sub_purchases").select("reference").eq("subscriber_id", p.input.subscriberId).eq("creator_id", p.input.creatorId).eq("status", "initiated").in("provider", ["korapay", "flutterwave"]).is("checkout_url", null).limit(3);
   for (const h of (held ?? []) as Row[]) {
     const r = await confirmSubPayment(h.reference as string).catch(() => null);
     if (r?.status === "paid") return { ok: false, refusal: "unknown", status: 409, error: "Your payment went through — your subscription is active." };
     if (r?.status !== "failed") return { ok: false, refusal: "unknown", status: 409, error: "Your last payment is still being confirmed. Try again in a few minutes." };
   }
-
-  const reference = newFlutterwaveReference("sub_purchase");
-  // 2026-10-24: naira in Nigeria (bank transfer, USSD…); 2026-10-26: cedis / shillings / rand in Ghana, Kenya, South Africa; USD elsewhere — the price in USD cents stays on the row
-  const fw = await flutterwaveChargeFor(p.charge.totalCents, p.input.market, "sub_purchase", p.input.country);
-  const total = fw.amountMinor;
-  const row = await insertPurchase(p, { reference, provider: "flutterwave", currency: fw.currency, minor: total, fx: fw.fxMinorPerUsd });
+  const reference = newKorapayReference("sub_purchase");
+  const total = p.charge.totalCents;
+  // the row pins the DOLLAR total: a verified charge must match it exactly
+  const row = await insertPurchase(p, { reference, provider: "korapay", currency: "USD", minor: total, fx: null });
   if ("stop" in row) return row.stop;
   try {
-    const url = await createFlutterwaveCheckout({ reference, amountMinor: total, currency: fw.currency, email: p.input.email, redirectUrl: subCallback(reference, p.safeReturn), title: "Frenz subscription", meta: { purchase_id: row.id, months: p.choice.months } });
+    const { url, paymentCurrency } = await createKorapayCheckout({ reference, usdCents: total, email: p.input.email, redirectUrl: subCallback(reference, p.safeReturn), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz subscription", country: p.input.africaCountry, metadata: { months: String(p.choice.months) } });
     await p.db.from("sub_purchases").update({ checkout_url: url, updated_at: new Date().toISOString() }).eq("reference", reference);
+    console.info("[payments] checkout_created", { provider: "korapay", purpose: "sub_purchase", reference, paymentCurrency });
     return { ok: true, value: url };
   } catch (e) {
-    const definite = flutterwaveFailureIsDefinite(e);
-    // definite: nothing exists at Flutterwave. Unknown: the row stays `initiated` with no link, resolved by reference before any new checkout
+    const definite = korapayFailureIsDefinite(e);
+    // definite: nothing exists at Korapay. Unknown: the row stays `initiated` with no link, resolved by reference before any new checkout
     if (definite) await markPurchaseFailed(reference, "init_refused");
-    console.error("[sub] flutterwave initialize failed", { reference, definite, error: e instanceof Error ? e.name : "unknown" });
+    console.error("[sub] korapay initialize failed", { reference, definite, error: e instanceof Error ? e.name : "unknown" });
     return { ok: false, refusal: definite ? "definite" : "unknown", status: 503, error: definite ? "Couldn't open the payment. Try again." : "We couldn't confirm the payment page opened. Try again in a few minutes." };
   }
 }
@@ -519,7 +472,9 @@ async function markPurchaseFailed(reference: string, source: "verify_abandoned" 
 
 export async function confirmSubPayment(reference: string, opts: { flutterwaveCharge?: VerifiedCharge } = {}): Promise<{ ok: boolean; status: SubConfirmStatus; next?: string }> {
   if (!isSubReference(reference)) return { ok: false, status: "unknown" };
-  if (isFlutterwaveReference(reference)) return confirmFlutterwaveSub(reference, opts.flutterwaveCharge);
+  // 2026-12-11: Korapay (`_kp_`) and Flutterwave (`_fw_`) purchases settle from our row against their own rail's record
+  const hosted = hostedReference(reference);
+  if (hosted) return confirmHostedSub(reference, hosted.rail, opts.flutterwaveCharge);
   const db = createAdminClient();
   /*
     Our own record first (Part 2, 2026-10-16). A reference we never issued costs no Paystack
@@ -564,12 +519,12 @@ export async function confirmSubPayment(reference: string, opts: { flutterwaveCh
  * OUR reference — fetched here, or already fetched by the webhook (by transaction id). The amount and
  * currency are checked by `settle_sub_purchase` against the row written before the checkout.
  */
-async function confirmFlutterwaveSub(reference: string, given?: VerifiedCharge): Promise<{ ok: boolean; status: SubConfirmStatus; next?: string }> {
+async function confirmHostedSub(reference: string, rail: HostedRail, given?: VerifiedCharge): Promise<{ ok: boolean; status: SubConfirmStatus; next?: string }> {
   const db = createAdminClient();
   const { data, error } = await db.from("sub_purchases").select("id, status, created_at, failure_source, provider, checkout_url, charged_minor, charged_currency").eq("reference", reference).maybeSingle();
   if (error) return { ok: false, status: "pending" };
   const row = data as { id?: string; status: string; created_at: string; failure_source?: string | null; provider?: string; checkout_url?: string | null; charged_minor?: number | string; charged_currency?: string } | null;
-  if (!row || row.provider !== "flutterwave") return { ok: false, status: "unknown" };
+  if (!row || row.provider !== rail) return { ok: false, status: "unknown" };
   if (row.status === "paid") return { ok: true, status: "paid" };
   if (row.status === "refund_due") return { ok: false, status: "held" };
   if (row.status === "refunded" || row.status === "disputed" || row.status === "reversed") return { ok: false, status: "failed" };
@@ -577,7 +532,8 @@ async function confirmFlutterwaveSub(reference: string, given?: VerifiedCharge):
 
   let charge: VerifiedCharge;
   try {
-    charge = given ?? (await verifyFlutterwaveByReference(reference));
+    // a charge handed in must be this rail's; otherwise the rail that minted the reference is asked
+    charge = given && given.provider === rail ? given : await verifyHostedByReference(reference);
   } catch {
     return { ok: false, status: "pending" };
   }
@@ -600,10 +556,10 @@ async function confirmFlutterwaveSub(reference: string, given?: VerifiedCharge):
     settle_sub_purchase accepts "at least" — kept as it is for Paystack — so a Flutterwave over- or underpayment
     is stopped here: nothing settles, the purchase stays open, and the audit log holds it for a person.
   */
-  const match = chargeMatches(charge, { provider: "flutterwave", reference, amountMinor: Number(row.charged_minor), currency: String(row.charged_currency ?? "") });
+  const match = chargeMatches(charge, { provider: rail, reference, amountMinor: Number(row.charged_minor), currency: String(row.charged_currency ?? "") });
   if (!match.ok) {
-    await db.from("financial_audit_log").insert({ action: "sub_payment_mismatch", target_type: "sub_purchase", target_id: row.id ?? null, reference, details: { provider: "flutterwave", mismatch: match.mismatch, paid: charge.amountMinor, currency: charge.currency, expected: Number(row.charged_minor), expected_currency: row.charged_currency ?? null, review: "no access or earnings granted" } });
-    console.error("[sub] flutterwave charge does not match the purchase", { reference, mismatch: match.mismatch });
+    await db.from("financial_audit_log").insert({ action: "sub_payment_mismatch", target_type: "sub_purchase", target_id: row.id ?? null, reference, details: { provider: rail, mismatch: match.mismatch, paid: charge.amountMinor, currency: charge.currency, expected: Number(row.charged_minor), expected_currency: row.charged_currency ?? null, review: "no access or earnings granted" } });
+    console.error("[sub] hosted charge does not match the purchase", { rail, reference, mismatch: match.mismatch });
     return { ok: false, status: "mismatch" };
   }
   return settleSub(reference, { paidMinor: charge.amountMinor ?? 0, paidCurrency: charge.currency ?? "", providerRef: charge.externalId });

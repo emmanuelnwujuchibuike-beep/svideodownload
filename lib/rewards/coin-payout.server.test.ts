@@ -32,6 +32,9 @@ vi.mock("@/lib/flutterwave/client", async (orig) => ({
   resolveFlutterwaveAccount: async () => fwName,
   createFlutterwaveTransfer: async (i: { amountMinor: number }) => (sent.push(i.amountMinor), { status: "NEW", id: "9" }),
 }));
+// 2026-12-11: the one rail that sends — scripted here; its own rules are in korapay-payouts.server.test.ts
+const korapay = vi.fn(async (_id: string, _admin: string | null): Promise<{ ok: true; status: string } | { ok: false; error: string }> => ({ ok: true, status: "processing" }));
+vi.mock("./korapay-payouts", () => ({ payWithdrawalViaKorapay: (id: string, admin: string | null) => korapay(id, admin) }));
 vi.mock("./paystack-payouts", () => ({ PAYSTACK_METHOD: "paystack", payWithdrawalViaPaystack: vi.fn(async () => ({ ok: false, error: "not used" })) }));
 vi.mock("./withdrawals", () => ({
   resolveWithdrawal: async (i: { id: string; status: string; payoutReference?: string | null }) => {
@@ -118,81 +121,38 @@ describe("a Frenz Coin payout", () => {
 });
 
 /*
-  Owner, 2026-10-27: "In withdraw, users in Nigeria, Ghana or any country supported by Paystack should use Paystack, but
-  beyond should be Flutterwave." The destination bank's country decides (lib/rewards/payout-rail.ts).
+  Owner, 2026-12-11: "withdrawals off Paystack / Flutterwave". Every bank withdrawal — Frenz Coin or Exclusive, whatever
+  the bank's country and whatever route an admin saved before — leaves through Korapay (lib/rewards/korapay-payouts.ts,
+  tested in korapay-payouts.server.test.ts). Paystack and Flutterwave are never asked to send.
 */
-describe("which rail pays a Frenz Coin withdrawal", () => {
+describe("which rail pays a withdrawal", () => {
   beforeEach(() => {
     source = "market";
-    coinRail = "by_country";
     vi.mocked(payWithdrawalViaPaystack).mockClear();
+    korapay.mockClear();
   });
-  it("a Nigerian bank (every coin withdrawal today): Paystack — Flutterwave is never asked", async () => {
-    await payWithdrawal(W, "admin-1");
-    expect(payWithdrawalViaPaystack).toHaveBeenCalledWith(W, "admin-1");
-    expect(sent).toEqual([]);
-  });
-  it("a bank in Ghana, South Africa or Kenya: Paystack", async () => {
-    for (const country of ["GH", "za", "KE"]) {
-      db.tables.withdrawal_requests = [coinRow({ payout_details: { bankCode: "1", accountNumber: "2", accountName: "ADA OBI", country } })];
-      await payWithdrawal(W, "admin-1");
+  it("🔴 every saved route and every bank country: Korapay — Paystack and Flutterwave never send", async () => {
+    for (const rail of ["by_country", "flutterwave", "paystack", "flutterwave_paystack_backup"]) {
+      coinRail = rail as typeof coinRail;
+      for (const country of [undefined, "NG", "GH", "za", "KE", "US"]) {
+        db.tables.withdrawal_requests = [coinRow(country ? { payout_details: { bankCode: "058", accountNumber: "0123456789", accountName: "ADA OBI", country } } : {})];
+        expect(await payWithdrawal(W, "admin-1"), `${rail} ${country}`).toMatchObject({ ok: true, provider: "korapay" });
+      }
     }
-    expect(payWithdrawalViaPaystack).toHaveBeenCalledTimes(3);
-    expect(sent).toEqual([]);
-  });
-  it("a bank beyond Paystack's countries: Flutterwave", async () => {
-    db.tables.withdrawal_requests = [coinRow({ payout_details: { bankCode: "058", accountNumber: "0123456789", accountName: "ADA OBI", country: "US" } })];
-    expect((await payWithdrawal(W, "admin-1")).ok).toBe(true);
-    expect(payWithdrawalViaPaystack).not.toHaveBeenCalled();
-    expect(sent).toHaveLength(1);
-  });
-  // 2026-10-28 (owner: "Paystack is blocking withdrawal, let's use Flutterwave … and I can switch"): the admin's rail
-  it("the admin's Flutterwave rail pays even a Nigerian bank through Flutterwave — Paystack is not asked", async () => {
-    coinRail = "flutterwave";
-    expect((await payWithdrawal(W, "admin-1")).ok).toBe(true);
-    expect(payWithdrawalViaPaystack).not.toHaveBeenCalled();
-    expect(sent).toHaveLength(1);
-  });
-  it("the admin's Paystack rail pays even a bank beyond Paystack's countries through Paystack", async () => {
-    coinRail = "paystack";
-    db.tables.withdrawal_requests = [coinRow({ payout_details: { bankCode: "058", accountNumber: "0123456789", accountName: "ADA OBI", country: "US" } })];
-    await payWithdrawal(W, "admin-1");
-    expect(payWithdrawalViaPaystack).toHaveBeenCalledWith(W, "admin-1");
-    expect(sent).toEqual([]);
-  });
-  /*
-    🔴 ONE CLEAN PATH (owner, 2026-10-29: "Withdrawal must be clean path through the provider selected by admin not two or
-    any backup"). A definite Flutterwave refusal on "Flutterwave only" — or on the Flutterwave side of "by the bank's
-    country" — is returned, never re-sent through Paystack. Only the explicit backup route reaches Paystack.
-  */
-  it("Flutterwave only: a definite refusal stops there — Paystack is never asked", async () => {
-    coinRail = "flutterwave";
-    source = "market";
-    fwName = "SOMEONE ELSE";
-    expect((await payWithdrawal(W, "admin-1")).ok).toBe(false);
+    expect(korapay).toHaveBeenCalledTimes(24);
+    expect(korapay).toHaveBeenCalledWith(W, "admin-1");
     expect(payWithdrawalViaPaystack).not.toHaveBeenCalled();
     expect(sent).toEqual([]);
   });
-  it("by the bank's country: a Flutterwave-country refusal stops there too (one rail per withdrawal, no backup)", async () => {
-    coinRail = "by_country";
-    source = "market";
-    fwName = "SOMEONE ELSE";
-    db.tables.withdrawal_requests = [coinRow({ payout_details: { bankCode: "058", accountNumber: "0123456789", accountName: "ADA OBI", country: "US" } })];
-    expect((await payWithdrawal(W, "admin-1")).ok).toBe(false);
-    expect(payWithdrawalViaPaystack).not.toHaveBeenCalled();
-  });
-  it("Flutterwave with Paystack as backup: the same refusal is handed to Paystack", async () => {
-    coinRail = "flutterwave_paystack_backup";
-    source = "market";
-    fwName = "SOMEONE ELSE";
-    await payWithdrawal(W, "admin-1");
-    expect(payWithdrawalViaPaystack).toHaveBeenCalledWith(W, "admin-1");
-    expect(sent).toEqual([]);
-  });
-  it("an Exclusive (SUB) withdrawal keeps the admin's provider (Flutterwave here), even to a Nigerian bank", async () => {
+  it("an Exclusive (SUB) withdrawal too", async () => {
     db.tables.withdrawal_requests = [coinRow({ source: "sub" })];
-    await payWithdrawal(W, "admin-1");
+    expect(await payWithdrawal(W, "admin-1")).toMatchObject({ ok: true, provider: "korapay" });
+    expect(sent).toEqual([]);
+  });
+  it("Korapay's refusal is returned as it is — never handed to another rail", async () => {
+    korapay.mockResolvedValueOnce({ ok: false, error: "Korapay didn't send it: Insufficient funds in disbursement wallet" });
+    expect(await payWithdrawal(W, "admin-1")).toEqual({ ok: false, error: "Korapay didn't send it: Insufficient funds in disbursement wallet" });
     expect(payWithdrawalViaPaystack).not.toHaveBeenCalled();
-    expect(sent).toHaveLength(1);
+    expect(sent).toEqual([]);
   });
 });

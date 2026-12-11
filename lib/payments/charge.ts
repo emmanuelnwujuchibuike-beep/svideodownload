@@ -12,6 +12,9 @@
  */
 import type { TopupProviderId } from "@/lib/ai/credits/wallet-config";
 
+/** Every rail that can report a charge: the routed card rails, and Korapay (Africa, 2026-12-11). */
+export type ChargeProvider = TopupProviderId | "korapay";
+
 /**
  * The outcome in one vocabulary for every provider:
  *   success    the money moved
@@ -23,7 +26,7 @@ import type { TopupProviderId } from "@/lib/ai/credits/wallet-config";
 export type ChargeStatus = "success" | "failed" | "abandoned" | "pending" | "not_found";
 
 export interface VerifiedCharge {
-  provider: TopupProviderId;
+  provider: ChargeProvider;
   /** OUR merchant reference, as the provider echoed it (Flutterwave `tx_ref`). */
   reference: string | null;
   /** The provider's own transaction id (Flutterwave `data.id`). */
@@ -41,7 +44,7 @@ export interface VerifiedCharge {
 }
 
 export interface ExpectedCharge {
-  provider: TopupProviderId;
+  provider: ChargeProvider;
   reference: string;
   /** Minor units we asked for. */
   amountMinor: number;

@@ -32,6 +32,9 @@ vi.mock("@/lib/notifications/smart-delivery", () => ({ sendSmartPush: (to: strin
 vi.mock("@/lib/email/member-email", () => ({ emailMember: (to: string) => emailed(to) }));
 vi.mock("@/lib/push/identity", () => ({ pushPerson: async () => ({ name: "Creator", handle: "c1", icon: null }) }));
 vi.mock("@/lib/social/creator-notify-emit", () => ({ excludedFor: async () => new Set<string>() }));
+// 2026-12-11: the Exclusive checkout is Korapay (Africa) — scripted, no network
+vi.mock("@/lib/korapay/client", async (orig) => ({ ...(await orig<typeof import("@/lib/korapay/client")>()), createKorapayCheckout: vi.fn(async () => ({ url: "https://checkout.korapay.com/x", paymentCurrency: "NGN" })) }));
+process.env.KORAPAY_SECRET_KEY = "sk_test_0123456789abcdef";
 vi.mock("@/lib/paystack/paystack", () => ({ SUB_PURPOSE: "frenz_sub", verifyTransaction: vi.fn(), initializeSubCheckout: vi.fn(async () => "https://checkout.paystack.com/x"), paystackFailureIsDefinite: () => false, paystackEnabled: async () => true }));
 
 const feed = await import("./feed");
@@ -403,14 +406,14 @@ describe("locked previews and checkout", () => {
 
   it("checkout refuses a browser-supplied price (strict body) and creates nothing", async () => {
     sessionUser = { id: VIEWER, email: "v@x.co" };
-    const res = await checkoutRoute.POST(new Request("https://x/api/sub/checkout", { method: "POST", headers: { "cf-ipcountry": "NG" }, body: JSON.stringify({ creatorId: C.discover, returnPath: "/exclusive", priceCents: 1 }) }));
+    const res = await checkoutRoute.POST(new Request("https://x/api/sub/checkout", { method: "POST", headers: { "cf-ipcountry": "NG" }, body: JSON.stringify({ creatorId: C.discover, returnPath: "/exclusive", region: "africa", priceCents: 1 }) }));
     expect(res.status).toBe(400);
     expect(db.tables.sub_purchases).toHaveLength(0);
   });
 
   it("checkout for a creator who stopped taking subscriptions answers a safe error and creates nothing", async () => {
     sessionUser = { id: VIEWER, email: "v@x.co" };
-    const res = await checkoutRoute.POST(new Request("https://x/api/sub/checkout", { method: "POST", headers: { "cf-ipcountry": "NG" }, body: JSON.stringify({ creatorId: C.notLive, returnPath: "/exclusive" }) }));
+    const res = await checkoutRoute.POST(new Request("https://x/api/sub/checkout", { method: "POST", headers: { "cf-ipcountry": "NG" }, body: JSON.stringify({ creatorId: C.notLive, returnPath: "/exclusive", region: "africa" }) }));
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ ok: false, error: expect.any(String) });
     expect(db.tables.sub_purchases).toHaveLength(0);
@@ -420,7 +423,7 @@ describe("locked previews and checkout", () => {
     sessionUser = { id: VIEWER, email: "v@x.co" };
     const fx = await import("@/lib/ai/character-replace/fx-rate-server");
     vi.spyOn(fx, "resolveCheckoutRate").mockResolvedValue({ minorPerUsd: 150000 } as never);
-    const res = await checkoutRoute.POST(new Request("https://x/api/sub/checkout", { method: "POST", headers: { "cf-ipcountry": "NG" }, body: JSON.stringify({ creatorId: C.discover, returnPath: "/exclusive" }) }));
+    const res = await checkoutRoute.POST(new Request("https://x/api/sub/checkout", { method: "POST", headers: { "cf-ipcountry": "NG" }, body: JSON.stringify({ creatorId: C.discover, returnPath: "/exclusive", region: "africa" }) }));
     expect(res.status).toBe(200);
     expect(db.tables.sub_purchases![0]).toMatchObject({ creator_id: C.discover, subscriber_id: VIEWER, price_cents: 500, fee_cents: 50, total_cents: 550 });
   });

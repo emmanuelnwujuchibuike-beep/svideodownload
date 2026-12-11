@@ -3,9 +3,9 @@ import "server-only";
 import { announceCharacterReplaceRecharge, creditVerifiedCharacterReplaceRecharge } from "@/lib/ai/character-replace/recharge-server";
 import { WALLET_UNIT } from "@/lib/ai/credits/units";
 import { settleUnpaidTopup } from "@/lib/ai/wallet/paystack-settle";
-import { verifyFlutterwaveByReference } from "@/lib/flutterwave/client";
 import { chargeMatches, type VerifiedCharge } from "@/lib/payments/charge";
-import { flutterwaveReferencePurpose } from "@/lib/payments/references";
+import { hostedRailOf, verifyHostedByReference } from "@/lib/payments/hosted";
+import { hostedReferencePurpose } from "@/lib/payments/references";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -69,24 +69,26 @@ async function setStatus(reference: string, from: string[], patch: Record<string
  * `userId`, when given, must own the attempt (the return page's session).
  */
 export async function settleFlutterwaveTopup(reference: string, opts: { userId?: string; charge?: VerifiedCharge } = {}): Promise<FlutterwaveTopupSettle> {
-  if (flutterwaveReferencePurpose(reference) !== "wallet_topup") return { kind: "unknown" };
+  // 2026-12-11: Korapay top-ups settle here too — the rail is the reference's own prefix, and must be the row's
+  if (hostedReferencePurpose(reference) !== "wallet_topup") return { kind: "unknown" };
+  const rail = hostedRailOf(reference);
   const row = await loadRow(reference);
-  if (!row || row.provider !== "flutterwave") return { kind: "unknown" };
+  if (!row || !rail || row.provider !== rail) return { kind: "unknown" };
   if (opts.userId && row.user_id !== opts.userId) {
     console.warn("[ai/topup/fw] reference does not belong to caller", { reference });
     return { kind: "not_ours" };
   }
 
-  const charge = opts.charge ?? (await verifyFlutterwaveByReference(reference));
+  const charge = opts.charge ?? (await verifyHostedByReference(reference));
   const age = Date.now() - Date.parse(row.created_at);
 
   if (charge.status === "success") {
-    const expected = { provider: "flutterwave" as const, reference, amountMinor: Number(row.provider_amount ?? row.amount_cents), currency: row.provider_currency ?? row.currency };
+    const expected = { provider: rail, reference, amountMinor: Number(row.provider_amount ?? row.amount_cents), currency: row.provider_currency ?? row.currency };
     const match = chargeMatches(charge, expected);
     if (!match.ok) {
       // money may have moved but not what we asked for: nothing is credited, a person reviews it
       console.error("[ai/topup/fw] verified charge does not match the attempt", { reference, mismatch: match.mismatch, amount: charge.amountMinor, currency: charge.currency, expected: expected.amountMinor, expectedCurrency: expected.currency });
-      await setStatus(reference, ["pending", "verification_required"], { status: "mismatch", status_reason: `flutterwave ${match.mismatch}`, paid_amount: charge.amountMinor, paid_currency: charge.currency, charge_id: charge.externalId });
+      await setStatus(reference, ["pending", "verification_required"], { status: "mismatch", status_reason: `${rail} ${match.mismatch}`, paid_amount: charge.amountMinor, paid_currency: charge.currency, charge_id: charge.externalId });
       return { kind: "mismatch" };
     }
     // 🔴 the credit is the price WE stored (USD cents) — never an amount from the provider or a browser
@@ -114,7 +116,7 @@ export async function settleFlutterwaveTopup(reference: string, opts: { userId?:
 
   // a checkout whose creation outcome was unknown, and Flutterwave holds nothing for it: nobody could have paid it
   if (charge.status === "not_found" && !row.checkout_url) {
-    await setStatus(reference, ["verification_required"], { status: "failed", status_reason: "flutterwave checkout never created" });
+    await setStatus(reference, ["verification_required"], { status: "failed", status_reason: `${rail} checkout never created` });
     return { kind: "failed" };
   }
   if (charge.status === "failed" || ((charge.status === "abandoned" || charge.status === "not_found") && age >= CANCEL_AFTER_MS)) {

@@ -324,7 +324,7 @@ type OneOffInput = { userId: string; reference: string; charge: VerifiedCharge; 
 function oneOffWindow(existing: { plan: string | null; status: string | null; provider: string | null; current_period_end: string | null } | null, plan: string, charge: VerifiedCharge, period: "monthly" | "quarterly" = "monthly"): { start: string; end: string } {
   const now = Date.now();
   const runningEnd = existing?.current_period_end ? Date.parse(existing.current_period_end) : NaN;
-  const sameRunning = existing?.plan === plan && existing.provider === "flutterwave" && existing.status === "active" && Number.isFinite(runningEnd) && runningEnd > now;
+  const sameRunning = existing?.plan === plan && existing.provider === charge.provider && existing.status === "active" && Number.isFinite(runningEnd) && runningEnd > now;
   const start = sameRunning ? new Date(runningEnd).toISOString() : paidStart(charge);
   return { start, end: addFlutterwaveInterval(start, period) };
 }
@@ -347,7 +347,8 @@ export async function activateOneOffAiPlan(i: OneOffInput & { plan: AiPlanId; co
     userId: i.userId,
     plan: i.plan,
     status: "active",
-    provider: "flutterwave",
+    // the rail that collected the one-off month: Flutterwave, or Korapay (Africa, 2026-12-11)
+    provider: i.charge.provider === "korapay" ? "korapay" : "flutterwave",
     planCode: null,
     customerRef: i.charge.customerEmail ?? null,
     subscriptionRef: null,
@@ -375,7 +376,7 @@ export async function activateOneOffSitePlan(i: OneOffInput & { plan: SitePlanId
       user_id: i.userId,
       plan: i.plan,
       status: "active",
-      provider: "flutterwave",
+      provider: i.charge.provider === "korapay" ? "korapay" : "flutterwave",
       customer_ref: i.charge.customerEmail ?? null,
       subscription_ref: null,
       plan_code: null,
@@ -392,7 +393,7 @@ export async function activateOneOffSitePlan(i: OneOffInput & { plan: SitePlanId
   );
   if (error) throw new Error("subscriptions write failed");
   await setSiteRole(i.userId, true);
-  trackEvent("subscribe", { userId: i.userId, metadata: { plan: i.plan, status: "active", provider: "flutterwave", one_off: true } });
+  trackEvent("subscribe", { userId: i.userId, metadata: { plan: i.plan, status: "active", provider: i.charge.provider, one_off: true } });
   after(() => welcomeSitePlan(i.userId, i.plan));
   return { ok: true };
 }

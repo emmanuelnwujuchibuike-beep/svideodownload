@@ -7,7 +7,8 @@ import { WALLET_UNIT } from "@/lib/ai/credits/units";
 import { settleFlutterwaveTopup } from "@/lib/ai/wallet/flutterwave-settle";
 import { settleCharacterReplaceCharge, settleUnpaidTopup } from "@/lib/ai/wallet/paystack-settle";
 import { flutterwaveConfigured, getFlutterwaveConfig } from "@/lib/flutterwave/config";
-import { flutterwaveReferencePurpose, isFlutterwaveReference } from "@/lib/payments/references";
+import { hostedReference } from "@/lib/payments/references";
+import { korapayEnabled } from "@/lib/korapay/config";
 import { isRemovedProviderReference } from "@/lib/payments/removed-providers";
 import { AI_TOPUP_PURPOSE, CHARACTER_REPLACE_TOPUP_PURPOSE, paystackEnabled, verifyTransaction } from "@/lib/paystack/paystack";
 import { aiJobReadLimiter } from "@/lib/rate-limit";
@@ -106,9 +107,11 @@ export async function POST(request: Request) {
     the server asks Flutterwave about OUR reference and credits only what matches
     the attempt row written before the checkout (lib/ai/wallet/flutterwave-settle.ts).
   */
-  if (isFlutterwaveReference(reference)) {
-    if (flutterwaveReferencePurpose(reference) !== "wallet_topup") return NextResponse.json({ credited: false });
-    if (!flutterwaveConfigured(await getFlutterwaveConfig())) return NextResponse.json({ credited: false, pending: true });
+  // 2026-12-11: a Korapay top-up (`_kp_`) settles through the same attempt-row path, asked of Korapay only
+  const hosted = hostedReference(reference);
+  if (hosted) {
+    if (hosted.purpose !== "wallet_topup") return NextResponse.json({ credited: false });
+    if (hosted.rail === "flutterwave" ? !flutterwaveConfigured(await getFlutterwaveConfig()) : !korapayEnabled()) return NextResponse.json({ credited: false, pending: true });
     try {
       const settled = await settleFlutterwaveTopup(reference, { userId: user.id });
       if (settled.kind === "credited") {
@@ -118,7 +121,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ credited: false, pending: settled.kind === "pending" });
     } catch (e) {
       // unreachable or unknown: still confirming — never "failed"
-      console.error("[ai/topup-verify] flutterwave check failed", { userId: user.id, reference, error: e instanceof Error ? e.name : "unknown" });
+      console.error("[ai/topup-verify] hosted check failed", { rail: hosted.rail, userId: user.id, reference, error: e instanceof Error ? e.name : "unknown" });
       return NextResponse.json({ credited: false, pending: true });
     }
   }

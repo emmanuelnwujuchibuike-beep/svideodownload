@@ -59,9 +59,9 @@ describe("financialChanges (pure)", () => {
     const cur = await s.getLandingSettings();
     const w = s.financialChanges(cur, { ...cur, frenzRewards: { ...cur.frenzRewards, withdrawals: { ...cur.frenzRewards.withdrawals, deposited: { ...cur.frenzRewards.withdrawals.deposited, feePercent: 6 } } } });
     expect(w).toEqual([expect.objectContaining({ surface: "rewards", keys: ["withdrawals"] })]);
-    const sub = s.financialChanges(cur, { ...cur, frenzRewards: { ...cur.frenzRewards, sub: { ...cur.frenzRewards.sub, payoutProvider: "paystack", flatFees: { ...cur.frenzRewards.sub.flatFees, overCents: 500 } } } });
+    const sub = s.financialChanges(cur, { ...cur, frenzRewards: { ...cur.frenzRewards, sub: { ...cur.frenzRewards.sub, payoutProvider: "korapay", flatFees: { ...cur.frenzRewards.sub.flatFees, overCents: 500 } } } });
     expect(sub[0]).toMatchObject({ surface: "rewards", keys: ["sub"] });
-    expect((sub[0]!.after.sub as { payoutProvider: string }).payoutProvider).toBe("paystack");
+    expect((sub[0]!.after.sub as { payoutProvider: string }).payoutProvider).toBe("korapay");
     const t = s.financialChanges(cur, { ...cur, frenzAiPlans: { ...cur.frenzAiPlans, wallet: { ...cur.frenzAiPlans.wallet, transfers: { ...cur.frenzAiPlans.wallet.transfers, feePercent: 10 } } } });
     expect(t).toEqual([expect.objectContaining({ surface: "ai_wallet", keys: ["transfers"] })]);
     expect(s.financialChanges(cur, { ...cur, frenzAiMinTopupCents: cur.frenzAiMinTopupCents + 100 })).toEqual([expect.objectContaining({ surface: "ai_wallet", keys: ["minTopupCents"] })]);

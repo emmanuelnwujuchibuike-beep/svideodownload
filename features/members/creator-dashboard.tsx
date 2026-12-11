@@ -174,7 +174,7 @@ function Setup({ d, handle, act }: { d: Dashboard; handle: string; act: Act }) {
             <span className="block text-[12.5px] text-muted-foreground">
               {st.setupCompleted && st.priceCents
                 ? `${usd(st.priceCents)} a month · ${st.active ? "live" : "paused"} · ${d.insights.subscribers.toLocaleString()} subscriber${d.insights.subscribers === 1 ? "" : "s"}`
-                : "Not set up. Subscribers pay you through Paystack for your PRIVATE POSTS."}
+                : "Not set up. Subscribers pay you for your PRIVATE POSTS."}
             </span>
           </span>
         </div>

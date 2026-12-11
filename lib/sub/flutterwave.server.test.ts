@@ -137,9 +137,8 @@ describe("paid verification via Flutterwave", () => {
 
 describe("existing Paystack subscriptions stay with Paystack", () => {
   const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
-  it("new AI plans go to Flutterwave first (gate + plan id), Paystack the backup; Paystack's webhook still owns Paystack subscription events", () => {
-    expect(read("app/api/ai/subscriptions/checkout/route.ts")).toContain('usable: (p) => (p === "flutterwave" ? flutterwaveOk : p === "paystack" && paystackOk)');
-    expect(read("lib/payments/options.ts")).toContain('r === "paystack" && paystackOk && !!p.paystackPlanCode');
+  it("new AI plans are Korapay months (2026-12-11); Paystack's webhook still owns the Paystack subscriptions that run out", () => {
+    expect(read("app/api/ai/subscriptions/checkout/route.ts")).toContain("openKorapayPlanMonth({");
     const paystackHook = read("app/api/paystack/webhook/route.ts");
     for (const e of ["subscription.create", "subscription.disable", "subscription.not_renew", "invoice.update", "invoice.payment_failed"]) expect(paystackHook).toContain(`"${e}"`);
     // the Flutterwave webhook knows only ITS OWN plan lifecycle (payment-plan renewals, subscription.cancelled) — never a Paystack event

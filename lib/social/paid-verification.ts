@@ -1,16 +1,12 @@
 import "server-only";
 
-import { resolveCheckoutRate } from "@/lib/ai/character-replace/fx-rate-server";
-import { quoteCheckout } from "@/lib/ai/character-replace/topup-fx";
-import { normalizePaymentRouting, normalizePaystackCountries, type PaymentMarket } from "@/lib/ai/credits/wallet-config";
-import { createFlutterwaveCheckout, flutterwaveFailureIsDefinite, verifyFlutterwaveByReference } from "@/lib/flutterwave/client";
-import { getLandingSettings } from "@/lib/landing/settings";
 import { chargeMatches, type VerifiedCharge } from "@/lib/payments/charge";
-import { usableRails } from "@/lib/payments/rails";
-import { flutterwaveChargeFor } from "@/lib/payments/flutterwave-charge";
-import { isFlutterwaveReference, newFlutterwaveReference } from "@/lib/payments/references";
-import { firstRail, routePayment, type RailAttempt } from "@/lib/payments/router";
-import { initializeVerificationCheckout, paystackFailureIsDefinite, paystackRefusedForSure, VERIFICATION_PURPOSE, verifyTransaction } from "@/lib/paystack/paystack";
+import { hostedReference, newKorapayReference, type HostedRail } from "@/lib/payments/references";
+import { verifyHostedByReference } from "@/lib/payments/hosted";
+import { createKorapayCheckout, korapayFailureIsDefinite } from "@/lib/korapay/client";
+import { korapayEnabled } from "@/lib/korapay/config";
+import { type RailAttempt } from "@/lib/payments/router";
+import { paystackRefusedForSure, VERIFICATION_PURPOSE, verifyTransaction } from "@/lib/paystack/paystack";
 import { SITE_URL } from "@/lib/site";
 import { recordVerificationEvent } from "@/lib/social/verification";
 import { normalizePaidVerification, PAID_VERIFICATION_KEY, paidVerificationExpiry, type PaidVerificationConfig } from "@/lib/social/paid-verification-config";
@@ -37,6 +33,9 @@ type Row = Record<string, unknown>;
 const REF_PREFIX = "frenz_vf_";
 const MISSING = (m: string) => /does not exist|could not find|schema cache/i.test(m);
 
+/** 2026-12-11: a blue tick paid from the Frenz Coin wallet — never asked of a payment provider */
+const WALLET_REF_PREFIX = `${REF_PREFIX}wl_`;
+const isWalletVerificationReference = (r: unknown): boolean => typeof r === "string" && r.startsWith(WALLET_REF_PREFIX);
 export const isVerificationReference = (r: unknown): r is string => typeof r === "string" && r.startsWith(REF_PREFIX) && r.length <= 100;
 
 export async function getPaidVerificationConfig(): Promise<PaidVerificationConfig> {
@@ -71,7 +70,7 @@ export async function paidVerificationOffer(userId: string): Promise<{ config: P
 
 type StartResult = { ok: true; url: string; reused: boolean } | { ok: false; error: string; status: number };
 
-export async function startVerificationCheckout(input: { userId: string; email: string; market?: PaymentMarket; country?: string | null; provider?: unknown }): Promise<StartResult> {
+export async function startVerificationCheckout(input: { userId: string; email: string; /** the country africaCheckout confirmed (2026-12-11) */ africaCountry: string }): Promise<StartResult> {
   const cfg = await getPaidVerificationConfig();
   if (!cfg.enabled) return { ok: false, error: "Paid verification isn't available right now.", status: 409 };
   if (!input.email) return { ok: false, error: "Add an email to your account to pay.", status: 400 };
@@ -91,21 +90,12 @@ export async function startVerificationCheckout(input: { userId: string; email: 
   if (held) return held;
 
   /*
-    ── WHICH RAIL (Part 2) ────────────────────────────────────────────────────
-    The router, purpose verification: Flutterwave first (USD, the admin's exact
-    price — only when its account capability is confirmed), then Paystack (NGN at
-    the live rate, as before), and Paystack only after a DEFINITE Flutterwave refusal.
+    ── WHICH RAIL (owner 2026-12-11) ──────────────────────────────────────────
+    Korapay only, for a member the route confirmed is in Africa: the admin's dollar price, converted by Korapay into
+    the member's currency. Paystack and Flutterwave take no new payments; the rest of the world pays from the wallet.
   */
-  const landing = await getLandingSettings();
-  const usable = await usableRails("verification");
-  // the member's switch (owner, 2026-10-27: "they can decide to switch") — only reorders what the route allows
-  const candidates = routePayment({ purpose: "verification", market: input.market ?? "other", routing: normalizePaymentRouting(landing.frenzAiPlans?.wallet?.routing, landing.frenzAiPlans?.wallet?.routingVersion), usable, country: input.country ?? "", paystackCountries: normalizePaystackCountries(landing.frenzAiPlans?.wallet?.paystackCountries), preferred: landing.frenzAiPlans?.wallet?.memberChoice === false ? undefined : input.provider });
-  if (!candidates.length) return { ok: false, error: "Payments are unavailable right now. Try again shortly.", status: 503 };
-  const out = await firstRail(
-    candidates,
-    (p) => (p === "flutterwave" ? openFlutterwaveVerification(input, cfg) : openPaystackVerification(input, cfg, landing)),
-    (from, to) => console.warn("[verification] fallback_triggered", { from, to, userId: input.userId }),
-  );
+  if (!korapayEnabled()) return { ok: false, error: "Payments are unavailable right now. Try again shortly.", status: 503 };
+  const out = await openKorapayVerification(input, cfg);
   return out.ok ? { ok: true, url: out.value, reused: false } : { ok: false, error: out.error, status: out.status };
 }
 
@@ -124,7 +114,8 @@ async function resolveHeldPaystackVerification(db: ReturnType<typeof createAdmin
   const { data, error } = await db.from("verification_purchases").select("reference, created_at").eq("user_id", userId).eq("status", "initiated").is("checkout_url", null).order("created_at", { ascending: false }).limit(5);
   if (error) return { ok: false, error: "Payments are unavailable right now. Try again shortly.", status: 503 };
   const stillConfirming: StartResult = { ok: false, error: "Your last payment is still being confirmed. Try again in a few minutes.", status: 409 };
-  for (const h of ((data ?? []) as Row[]).filter((r) => !isFlutterwaveReference(r.reference as string))) {
+  // only Paystack's own references: a hosted rail's and a wallet purchase (no link by design) are never asked of Paystack
+  for (const h of ((data ?? []) as Row[]).filter((r) => !hostedReference(r.reference) && !isWalletVerificationReference(r.reference))) {
     const reference = h.reference as string;
     if (!(Date.now() - Date.parse(h.created_at as string) >= HELD_INIT_GRACE_MS)) return stillConfirming;
     try {
@@ -169,75 +160,99 @@ async function insertVerificationPurchase(row: Record<string, unknown>): Promise
   return { ok: false, refusal: "definite", status: MISSING(error.message) ? 503 : 500, error: MISSING(error.message) ? "Paid verification arrives with the next update." : "Couldn't start the payment." };
 }
 
-/** The Paystack rail — unchanged in what it charges. */
-async function openPaystackVerification(input: { userId: string; email: string }, cfg: PaidVerificationConfig, landing: Awaited<ReturnType<typeof getLandingSettings>>): Promise<RailAttempt<string>> {
+/** The Korapay rail (2026-12-11): the dollar price; Korapay converts it into the member's currency (DCC). */
+async function openKorapayVerification(input: { userId: string; email: string; africaCountry: string }, cfg: PaidVerificationConfig): Promise<RailAttempt<string>> {
   const db = createAdminClient();
-  const cr = landing.frenzAiCharacterReplace;
-  const unavailable: RailAttempt<string> = { ok: false, refusal: "definite", status: 503, error: "Payments are unavailable right now. Try again shortly." };
-  const rate = await resolveCheckoutRate(cr, "USD");
-  if (rate && "error" in rate) return unavailable;
-  // `recharge.checkoutCurrency` is Paystack's checkout currency, never Flutterwave's
-  const q = quoteCheckout({ walletAmountCents: cfg.priceCents, walletCurrency: "USD", checkoutCurrency: cr.recharge.checkoutCurrency, minorPerUsd: rate?.minorPerUsd ?? 0 });
-  if ("error" in q) return unavailable;
-
-  const reference = `${REF_PREFIX}${crypto.randomUUID().replace(/-/g, "")}`;
-  // no `provider` column is written for Paystack: the row stays valid on a database without 0271 (the column defaults to 'paystack')
-  const refused = await insertVerificationPurchase({ user_id: input.userId, reference, price_cents: cfg.priceCents, charged_currency: q.currency, charged_minor: q.amount, fx_minor_per_usd: q.minorPerUsd || null, period_days: cfg.periodDays });
-  if (refused) return refused;
-  try {
-    const url = await initializeVerificationCheckout({
-      email: input.email,
-      userId: input.userId,
-      amount: q.amount,
-      currency: q.currency,
-      reference,
-      callbackUrl: verificationCallback(reference),
-      metadata: { price_cents: cfg.priceCents, period_days: cfg.periodDays },
-    });
-    await db.from("verification_purchases").update({ checkout_url: url, updated_at: new Date().toISOString() }).eq("reference", reference);
-    return { ok: true, value: url };
-  } catch (e) {
-    // a definite refusal created nothing; an unknown outcome stays initiated and is settled by its reference later
-    const definite = paystackFailureIsDefinite(e);
-    if (definite) await db.from("verification_purchases").update({ status: "failed", failure_source: "initialize_refused", updated_at: new Date().toISOString() }).eq("reference", reference);
-    // 503, never 502: Cloudflare replaces an origin 502 with its own HTML page. `refusal`, not the status, decides the fallback
-    return { ok: false, refusal: definite ? "definite" : "unknown", status: 503, error: "Couldn't open the payment. Try again." };
-  }
-}
-
-/** The Flutterwave rail (Part 2): USD, the exact price. Needs migration 0271's `provider` column — without it, a definite refusal (Paystack takes it). */
-async function openFlutterwaveVerification(input: { userId: string; email: string; market?: PaymentMarket; country?: string | null }, cfg: PaidVerificationConfig): Promise<RailAttempt<string>> {
-  const db = createAdminClient();
-  // an earlier Flutterwave checkout whose creation outcome was unknown is resolved first — never two at once
-  const { data: held, error: heldError } = await db.from("verification_purchases").select("reference").eq("user_id", input.userId).eq("status", "initiated").eq("provider", "flutterwave").is("checkout_url", null).limit(3);
+  // an earlier hosted checkout whose creation outcome was unknown is resolved first — never two at once
+  const { data: held, error: heldError } = await db.from("verification_purchases").select("reference").eq("user_id", input.userId).eq("status", "initiated").in("provider", ["korapay", "flutterwave"]).is("checkout_url", null).limit(3);
   if (heldError) return { ok: false, refusal: "definite", status: 503, error: "Payments are unavailable right now. Try again shortly." };
   for (const h of (held ?? []) as Row[]) {
     const r = await confirmVerificationPayment(h.reference as string).catch(() => "pending" as const);
     if (r !== "failed") return { ok: false, refusal: "unknown", status: 409, error: r === "paid" ? "Your payment went through — you're verified." : "Your last payment is still being confirmed. Try again in a few minutes." };
   }
-
-  const reference = newFlutterwaveReference("verification");
-  // 2026-10-24: naira in Nigeria (bank transfer, USSD…), USD elsewhere
-  const fw = await flutterwaveChargeFor(cfg.priceCents, input.market, "verification", input.country);
-  const refused = await insertVerificationPurchase({ user_id: input.userId, reference, provider: "flutterwave", price_cents: cfg.priceCents, charged_currency: fw.currency, charged_minor: fw.amountMinor, fx_minor_per_usd: fw.fxMinorPerUsd, period_days: cfg.periodDays });
+  const reference = newKorapayReference("verification");
+  // the row pins the DOLLAR price: a verified charge must match it exactly
+  const refused = await insertVerificationPurchase({ user_id: input.userId, reference, provider: "korapay", price_cents: cfg.priceCents, charged_currency: "USD", charged_minor: cfg.priceCents, fx_minor_per_usd: null, period_days: cfg.periodDays });
   if (refused) return refused;
   try {
-    const url = await createFlutterwaveCheckout({ reference, amountMinor: fw.amountMinor, currency: fw.currency, email: input.email, redirectUrl: verificationCallback(reference), title: "Frenz verification" });
+    const { url, paymentCurrency } = await createKorapayCheckout({ reference, usdCents: cfg.priceCents, email: input.email, redirectUrl: verificationCallback(reference), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz verification", country: input.africaCountry });
     await db.from("verification_purchases").update({ checkout_url: url, updated_at: new Date().toISOString() }).eq("reference", reference);
+    console.info("[payments] checkout_created", { provider: "korapay", purpose: "verification", reference, paymentCurrency });
     return { ok: true, value: url };
   } catch (e) {
-    const definite = flutterwaveFailureIsDefinite(e);
+    const definite = korapayFailureIsDefinite(e);
     if (definite) await db.from("verification_purchases").update({ status: "failed", failure_source: "initialize_refused", updated_at: new Date().toISOString() }).eq("reference", reference);
-    console.error("[verification] flutterwave initialize failed", { reference, definite, error: e instanceof Error ? e.name : "unknown" });
+    console.error("[verification] korapay initialize failed", { reference, definite, error: e instanceof Error ? e.name : "unknown" });
     return { ok: false, refusal: definite ? "definite" : "unknown", status: 503, error: definite ? "Couldn't open the payment. Try again." : "We couldn't confirm the payment page opened. Try again in a few minutes." };
   }
+}
+
+/**
+ * Rest of the world (2026-12-11): the blue tick paid from the Frenz Coin wallet. The purchase row is written first
+ * (provider wallet, USD, the admin's price), then the coins are taken under that reference as the idempotency key, then
+ * the tick is granted through the same `grantPurchase` a card payment uses. A grant that failed is retried by the
+ * reconcile (lib/coin/pay-with-coins.ts) — the coins are never taken twice for one purchase.
+ */
+export async function startWalletVerification(input: { userId: string }): Promise<{ ok: true } | { ok: false; status: number; error: string; reason?: string; availableCents?: number; neededCents?: number }> {
+  const cfg = await getPaidVerificationConfig();
+  if (!cfg.enabled) return { ok: false, error: "Paid verification isn't available right now.", status: 409 };
+  const db = createAdminClient();
+  const { data: prof } = await db.from("profiles").select("is_suspended").eq("id", input.userId).maybeSingle();
+  if ((prof as Row | null)?.is_suspended) return { ok: false, error: "This account can't be verified.", status: 403 };
+  const offer = await paidVerificationOffer(input.userId);
+  if (offer.lifetime) return { ok: false, error: "Your verification is already for good.", status: 409 };
+  const { payWithCoins, coinPayMessage, grantCoinPurchase } = await import("@/lib/coin/pay-with-coins");
+
+  // a wallet purchase left open (coins taken, tick not yet granted) is finished first — never a second payment
+  const { data: open } = await db.from("verification_purchases").select("reference").eq("user_id", input.userId).eq("status", "initiated").eq("provider", "wallet").order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const reference = ((open as Row | null)?.reference as string | undefined) ?? `${WALLET_REF_PREFIX}${crypto.randomUUID().replace(/-/g, "")}`;
+  if (!open) {
+    const refused = await insertVerificationPurchase({ user_id: input.userId, reference, provider: "wallet", price_cents: cfg.priceCents, charged_currency: "USD", charged_minor: cfg.priceCents, fx_minor_per_usd: null, period_days: cfg.periodDays });
+    if (refused) return { ok: false, status: refused.ok ? 409 : refused.status, error: refused.ok ? "Your last payment is still being confirmed. Try again in a few minutes." : refused.error };
+  }
+  const paid = await payWithCoins({ userId: input.userId, purpose: "verification", item: null, cents: cfg.priceCents, label: "Frenz verification", idem: reference });
+  if (!paid.ok) {
+    // nothing was taken: the open row is closed so a later attempt starts clean
+    await db.from("verification_purchases").update({ status: "failed", failure_source: `wallet_${paid.reason}`.slice(0, 60), updated_at: new Date().toISOString() }).eq("reference", reference).eq("status", "initiated");
+    return { ok: false, status: paid.reason === "insufficient" ? 402 : 409, error: coinPayMessage(paid.reason), reason: paid.reason, ...("availableCents" in paid ? { availableCents: paid.availableCents, neededCents: paid.neededCents } : {}) };
+  }
+  const granted = await grantCoinPurchase({ reference: paid.reference, user_id: input.userId, purpose: "verification", item_id: null, cents: cfg.priceCents, idem: reference, status: paid.status });
+  return granted ? { ok: true } : { ok: false, status: 202, error: "Your payment went through. Your tick appears in a moment." };
+}
+
+async function confirmWalletVerification(reference: string, userId?: string): Promise<VerificationConfirm> {
+  const { data } = await createAdminClient().from("verification_purchases").select("user_id, status").eq("reference", reference).maybeSingle();
+  const row = data as Row | null;
+  if (!row || (userId && row.user_id !== userId)) return "unknown";
+  if (row.status === "paid") return "paid";
+  if (row.status !== "initiated") return "failed";
+  const { coinPurchaseByIdem, grantCoinPurchase } = await import("@/lib/coin/pay-with-coins");
+  const purchase = await coinPurchaseByIdem(row.user_id as string, "verification", reference);
+  // no coins were taken under it yet: still open (the tap that wrote it closes it if the payment is refused)
+  if (!purchase) return "pending";
+  return (await grantCoinPurchase(purchase)) ? "paid" : "pending";
+}
+
+/** The grant half of a wallet purchase — idempotent (grantPurchase only moves an `initiated` row). */
+export async function grantWalletVerification(reference: string, userId: string, coinReference: string): Promise<VerificationConfirm> {
+  const { data, error } = await createAdminClient().from("verification_purchases").select("user_id, status, period_days, provider").eq("reference", reference).maybeSingle();
+  if (error) return "pending";
+  const row = data as Row | null;
+  if (!row || row.provider !== "wallet" || row.user_id !== userId) return "unknown";
+  if (row.status === "paid") return "paid";
+  if (row.status !== "initiated") return "failed";
+  return grantPurchase(reference, row, coinReference);
 }
 
 export type VerificationConfirm = "paid" | "pending" | "failed" | "unknown";
 
 export async function confirmVerificationPayment(reference: string, opts: { userId?: string; flutterwaveCharge?: VerifiedCharge } = {}): Promise<VerificationConfirm> {
   if (!isVerificationReference(reference)) return "unknown";
-  if (isFlutterwaveReference(reference)) return confirmFlutterwaveVerification(reference, opts);
+  // 2026-12-11: Korapay (`_kp_`) and Flutterwave (`_fw_`) purchases settle from our row against their own rail's record
+  const hosted = hostedReference(reference);
+  if (hosted) return confirmHostedVerification(reference, hosted.rail, opts);
+  // a wallet purchase: the coins were taken under this reference — the grant is finished, never a provider asked
+  if (isWalletVerificationReference(reference)) return confirmWalletVerification(reference, opts.userId);
   const db = createAdminClient();
   const { data, error } = await db.from("verification_purchases").select("user_id, status, created_at, charged_currency, charged_minor, period_days").eq("reference", reference).maybeSingle();
   if (error) return "pending";
@@ -295,19 +310,19 @@ async function grantPurchase(reference: string, row: Row, providerRef: string | 
  * provider = flutterwave), then Flutterwave's own record of OUR reference — the amount and
  * currency must match the row (`chargeMatches`). The browser's return parameters are never read.
  */
-async function confirmFlutterwaveVerification(reference: string, opts: { userId?: string; flutterwaveCharge?: VerifiedCharge }): Promise<VerificationConfirm> {
+async function confirmHostedVerification(reference: string, rail: HostedRail, opts: { userId?: string; flutterwaveCharge?: VerifiedCharge }): Promise<VerificationConfirm> {
   const db = createAdminClient();
   const { data, error } = await db.from("verification_purchases").select("user_id, status, created_at, charged_currency, charged_minor, period_days, provider, checkout_url").eq("reference", reference).maybeSingle();
   if (error) return "pending";
   const row = data as Row | null;
-  if (!row || row.provider !== "flutterwave") return "unknown";
+  if (!row || row.provider !== rail) return "unknown";
   if (opts.userId && row.user_id !== opts.userId) return "unknown";
   if (row.status === "paid") return "paid";
   if (row.status === "failed" || row.status === "refunded") return "failed";
 
   let charge: VerifiedCharge;
   try {
-    charge = opts.flutterwaveCharge ?? (await verifyFlutterwaveByReference(reference));
+    charge = opts.flutterwaveCharge && opts.flutterwaveCharge.provider === rail ? opts.flutterwaveCharge : await verifyHostedByReference(reference);
   } catch {
     return "pending";
   }
@@ -325,11 +340,11 @@ async function confirmFlutterwaveVerification(reference: string, opts: { userId?
     }
     return "pending";
   }
-  const match = chargeMatches(charge, { provider: "flutterwave", reference, amountMinor: Number(row.charged_minor), currency: String(row.charged_currency) });
+  const match = chargeMatches(charge, { provider: rail, reference, amountMinor: Number(row.charged_minor), currency: String(row.charged_currency) });
   if (!match.ok) {
     // Part 2.1: exact only. Closed WITHOUT a tick, marked for review by kind (review_underpaid / review_overpaid / review_currency…) — an overpayment never grants
     await markFailed(`review_${match.mismatch}`);
-    console.error("[verification] flutterwave charge does not match the checkout", { reference, mismatch: match.mismatch, amount: charge.amountMinor, currency: charge.currency });
+    console.error("[verification] hosted charge does not match the checkout", { rail, reference, mismatch: match.mismatch, amount: charge.amountMinor, currency: charge.currency });
     return "failed";
   }
   return grantPurchase(reference, row, charge.externalId);

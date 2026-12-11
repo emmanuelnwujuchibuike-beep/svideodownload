@@ -1,21 +1,16 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { resolveCheckoutRate } from "@/lib/ai/character-replace/fx-rate-server";
-import { quoteCheckout } from "@/lib/ai/character-replace/topup-fx";
-import { normalizePaystackCountries, type PaymentMarket, type TopupProviderId } from "@/lib/ai/credits/wallet-config";
-import { getLandingSettings } from "@/lib/landing/settings";
-import { createFlutterwaveCheckout, flutterwaveFailureIsDefinite, verifyFlutterwaveByReference } from "@/lib/flutterwave/client";
-import { FLUTTERWAVE_CHECKOUT_CURRENCY } from "@/lib/flutterwave/config";
-import { chargeMatches, type VerifiedCharge } from "@/lib/payments/charge";
-import { usableRails } from "@/lib/payments/rails";
-import { flutterwaveChargeFor } from "@/lib/payments/flutterwave-charge";
-import { newFlutterwaveReference } from "@/lib/payments/references";
-import { routePayment } from "@/lib/payments/router";
-import { initializeAdCheckout, paystackFailureIsDefinite, paystackRefusedForSure, verifyTransaction } from "@/lib/paystack/paystack";
+import { type TopupProviderId } from "@/lib/ai/credits/wallet-config";
+import { chargeMatches, type ChargeProvider, type VerifiedCharge } from "@/lib/payments/charge";
+import { newKorapayReference, type HostedRail } from "@/lib/payments/references";
+import { verifyHostedByReference } from "@/lib/payments/hosted";
+import { createKorapayCheckout, korapayFailureIsDefinite } from "@/lib/korapay/client";
+import { korapayEnabled } from "@/lib/korapay/config";
+import { coinPurchaseByIdem, grantCoinPurchase, payWithCoins, type CoinPurchaseRow } from "@/lib/coin/pay-with-coins";
+import { paystackRefusedForSure, verifyTransaction } from "@/lib/paystack/paystack";
 import { SITE_URL } from "@/lib/site";
 
 import { notifyAdvertiser } from "./ad-notify";
@@ -62,8 +57,12 @@ export const AD_PAYSTACK_PREFIX = "frenz_ad_";
 const PROVIDER_CHECK_MIN_AGE_MS = 5_000;
 
 /** A row written by a removed provider (Bachs): held as it is, for manual reconciliation. Paystack and Flutterwave (Part 2) are live rails. */
-const legacyProvider = (a: { provider: string }) => a.provider !== "paystack" && a.provider !== "flutterwave";
-const liveProvider = (a: { provider: string }): TopupProviderId => (a.provider === "flutterwave" ? "flutterwave" : "paystack");
+const legacyProvider = (a: { provider: string }) => a.provider !== "paystack" && a.provider !== "flutterwave" && a.provider !== "korapay" && a.provider !== "wallet";
+const liveProvider = (a: { provider: string }): AdProvider => (a.provider === "flutterwave" || a.provider === "korapay" || a.provider === "wallet" ? a.provider : "paystack");
+/** 2026-12-11: `wallet` = paid from the Frenz Coin wallet (0347), the rail for advertisers outside Africa */
+type AdProvider = ChargeProvider | "wallet";
+/** 2026-12-11: Korapay and Flutterwave are the hosted rails — our reference, asked about by reference, matched exactly */
+const hostedRail = (a: { provider: string }): HostedRail | null => (a.provider === "flutterwave" || a.provider === "korapay" ? a.provider : null);
 
 const log = (event: string, fields: Record<string, unknown>) => console.info(`[ads-pay] ${event}`, fields);
 
@@ -111,11 +110,11 @@ interface Attempt {
 const ATTEMPT_COLUMNS = "reference, user_id, provider, status, item_id, amount_cents, currency, provider_currency, provider_amount, fx_minor_per_usd, external_id, checkout_url, provider_request, created_at, verified_at, status_reason, quote_id";
 
 export type PaymentStart =
-  | { kind: "redirect"; url: string; reference: string; provider: TopupProviderId }
+  | { kind: "redirect"; url: string; reference: string; provider: AdProvider }
   | { kind: "verifying"; reference: string }
   /** 0325: the free trial credit covers it all: no provider, and activation holds it for an admin */
   | { kind: "free"; campaignId: string }
-  | { kind: "refused"; code: string; status: number };
+  | { kind: "refused"; code: string; status: number; facts?: Record<string, unknown> };
 
 async function openAttempt(db: Db, applicationId: string): Promise<Attempt | null> {
   const { data } = await db.from("ai_topup_attempts").select(ATTEMPT_COLUMNS).eq("purpose", "ad_campaign").eq("item_id", applicationId).in("status", ["pending", "verification_required"]).maybeSingle();
@@ -130,7 +129,7 @@ const returnUrl = (reference: string) => `${SITE_URL}/advertise/payment?referenc
  */
 export async function createAdCampaignPayment(
   db: Db,
-  input: { userId: string; email: string; campaignId: string; quoteId: string; market: PaymentMarket; country?: string | null; preferredProvider?: unknown; extension?: boolean },
+  input: { userId: string; email: string; campaignId: string; quoteId: string; /** 2026-12-11: korapay (Africa, `africaCountry` confirmed by africaCheckout) or the Frenz Coin wallet (everywhere) */ rail: "korapay" | "wallet" | null; africaCountry?: string; extension?: boolean },
 ): Promise<PaymentStart> {
   const { data: settings } = await db.from("ad_platform_settings").select("payments_enabled").limit(1);
   if (settings?.[0]?.payments_enabled !== true) return { kind: "refused", code: "payments_disabled", status: 503 };
@@ -175,24 +174,17 @@ export async function createAdCampaignPayment(
     return { kind: "free", campaignId: applicationId };
   }
 
-  const landing = await getLandingSettings();
-  // Part 2: Flutterwave (USD, the quote as it is) when its account capability is confirmed; Paystack (NGN) otherwise or after a refusal
-  const usable = await usableRails("ad_campaign");
-  const candidates = routePayment({
-    purpose: "ad_campaign",
-    market: input.market,
-    routing: landing.frenzAiPlans.wallet.routing,
-    usable,
-    country: input.country ?? "",
-    paystackCountries: normalizePaystackCountries(landing.frenzAiPlans.wallet.paystackCountries),
-    preferred: landing.frenzAiPlans.wallet.memberChoice ? input.preferredProvider : undefined,
-  });
-  if (!candidates.length) return { kind: "refused", code: "payments_unavailable", status: 503 };
-
-  return firstCheckout(candidates, (provider, i) => {
-    log("payment_provider_selected", { applicationId, provider, attempt: i + 1, market: input.market });
-    return provider === "flutterwave" ? beginFlutterwave(db, input, applicationId, input.quoteId, totalUsd) : beginPaystack(db, input, applicationId, input.quoteId, totalUsd, landing);
-  });
+  // owner 2026-12-11: Korapay only, for an advertiser the route confirmed is in Africa (the quote's dollars, converted by
+  // Korapay into their currency). Paystack and Flutterwave take no new payments; the rest of the world pays from the wallet.
+  // something to pay: the advertiser must have picked where they pay from (a free campaign above needs no pick)
+  if (!input.rail) return { kind: "refused", code: "REGION_REQUIRED", status: 400 };
+  if (input.rail === "wallet") {
+    log("payment_provider_selected", { applicationId, provider: "wallet", attempt: 1 });
+    return beginWallet(db, input, applicationId, input.quoteId, totalUsd);
+  }
+  if (!korapayEnabled() || !input.africaCountry) return { kind: "refused", code: "payments_unavailable", status: 503 };
+  log("payment_provider_selected", { applicationId, provider: "korapay", attempt: 1, country: input.africaCountry });
+  return beginKorapay(db, { ...input, africaCountry: input.africaCountry }, applicationId, input.quoteId, totalUsd);
 }
 
 /**
@@ -212,7 +204,7 @@ export async function firstCheckout(candidates: readonly TopupProviderId[], tryP
   return { kind: "refused", code: "payment_not_started", status: 503 };
 }
 
-async function begin(db: Db, input: { userId: string }, applicationId: string, quoteId: string, reference: string, provider: TopupProviderId, totalUsd: number, providerCurrency: string, providerAmount: number, fx: number | null, metadata: Record<string, unknown>): Promise<PaymentStart | null> {
+async function begin(db: Db, input: { userId: string }, applicationId: string, quoteId: string, reference: string, provider: AdProvider, totalUsd: number, providerCurrency: string, providerAmount: number, fx: number | null, metadata: Record<string, unknown>): Promise<PaymentStart | null> {
   const { data, error } = await db.rpc("ad_payment_begin", {
     p_user: input.userId, p_application: applicationId, p_quote: quoteId, p_reference: reference, p_provider: provider,
     p_amount_usd: totalUsd, p_provider_currency: providerCurrency, p_provider_amount: providerAmount, p_fx: fx, p_metadata: metadata,
@@ -239,85 +231,83 @@ async function release(db: Db, reference: string, status: "failed" | "abandoned"
   if (error) console.error("[ads-pay] release failed", { reference, status, error: error.message });
 }
 
-async function beginPaystack(db: Db, input: { userId: string; email: string }, applicationId: string, quoteId: string, totalUsd: number, landing: Awaited<ReturnType<typeof getLandingSettings>>): Promise<PaymentStart> {
-  // USD price → the checkout currency at the EXISTING FX service's rate (live, cached, plus the operator's markup)
-  const cr = landing.frenzAiCharacterReplace;
-  const rate = await resolveCheckoutRate(cr, "USD");
-  if (rate && "error" in rate) return { kind: "refused", code: "provider_refused", status: 503 };
-  const q = quoteCheckout({ walletAmountCents: totalUsd, walletCurrency: "USD", checkoutCurrency: cr.recharge.checkoutCurrency, minorPerUsd: rate?.minorPerUsd ?? 0 });
-  if ("error" in q) return { kind: "refused", code: "provider_refused", status: 503 };
-
-  const reference = `${AD_PAYSTACK_PREFIX}${randomUUID()}`;
-  const stop = await begin(db, input, applicationId, quoteId, reference, "paystack", totalUsd, q.currency, q.amount, q.minorPerUsd, {
-    quoted_usd_cents: totalUsd,
-    fx_source: rate?.source ?? null,
-    fx_market_per_usd: rate?.marketPerUsd ?? null,
-    fx_markup_percent: rate?.markupPercent ?? null,
-  });
+/**
+ * The Korapay rail (2026-12-11): the quote's dollars as they are — Korapay converts them into the advertiser's
+ * currency (DCC). The attempt pins USD and the quote's cents; the verified charge must match them exactly.
+ */
+async function beginKorapay(db: Db, input: { userId: string; email: string; africaCountry: string }, applicationId: string, quoteId: string, totalUsd: number): Promise<PaymentStart> {
+  const reference = newKorapayReference("ad_campaign");
+  let stop: PaymentStart | null;
+  try {
+    stop = await begin(db, input, applicationId, quoteId, reference, "korapay", totalUsd, "USD", totalUsd, null, { quoted_usd_cents: totalUsd });
+  } catch (e) {
+    console.warn("[ads-pay] korapay attempt not recorded", { reference, error: String(e).slice(0, 200) });
+    return { kind: "refused", code: "payments_unavailable", status: 503 };
+  }
   if (stop) return stop;
   try {
-    const url = await initializeAdCheckout({
-      email: input.email,
-      userId: input.userId,
-      amount: q.amount,
-      currency: q.currency,
-      reference,
-      callbackUrl: returnUrl(reference),
-      metadata: { application_id: applicationId, quote_id: quoteId, quoted_usd_cents: totalUsd, fx_minor_per_usd: q.minorPerUsd },
-    });
+    const { url, paymentCurrency } = await createKorapayCheckout({ reference, usdCents: totalUsd, email: input.email, redirectUrl: returnUrl(reference), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz ad campaign", country: input.africaCountry });
     await db.from("ai_topup_attempts").update({ checkout_url: url, updated_at: new Date().toISOString() }).eq("reference", reference);
-    log("payment_session_created", { provider: "paystack", reference, applicationId, currency: q.currency, amount: q.amount });
-    return { kind: "redirect", url, reference, provider: "paystack" };
+    log("payment_session_created", { provider: "korapay", reference, applicationId, currency: "USD", amount: totalUsd, paymentCurrency });
+    return { kind: "redirect", url, reference, provider: "korapay" };
   } catch (e) {
-    if (paystackFailureIsDefinite(e)) {
+    if (korapayFailureIsDefinite(e)) {
       await release(db, reference, "failed", "checkout refused by provider");
-      console.warn("[ads-pay] provider refused checkout", { provider: "paystack", reference, error: String(e).slice(0, 200) });
+      console.warn("[ads-pay] provider refused checkout", { provider: "korapay", reference, error: e instanceof Error ? e.name : "unknown" });
       return { kind: "refused", code: "provider_refused", status: 503 };
     }
     await release(db, reference, "verification_required", "checkout outcome unknown");
-    console.warn("[ads-pay] checkout outcome unknown — held for verification", { provider: "paystack", reference, error: String(e).slice(0, 200) });
+    console.warn("[ads-pay] checkout outcome unknown — held for verification", { provider: "korapay", reference, error: e instanceof Error ? e.name : "unknown" });
     return { kind: "verifying", reference };
   }
 }
 
 /**
- * The Flutterwave rail (Part 2): USD — the quote's own currency — at the quoted amount, no
- * conversion. Same attempt ledger (ad_payment_begin), same settle (ad_payment_settle checks the
- * amount and currency against the row it wrote), same fallback rule. A row the database refuses
- * (a CHECK from before migration 0271) is a refusal before anything was created: Paystack may follow.
+ * The wallet rail (0347): the attempt row first (provider wallet, USD, the quote's cents), then the coins are taken
+ * under the attempt's reference as the idempotency key, then the same ad_payment_settle every rail uses. A settle that
+ * failed leaves the coins recorded as owed: the reconcile (and the advertiser's status check) finishes it.
  */
-async function beginFlutterwave(db: Db, input: { userId: string; email: string; market?: PaymentMarket; country?: string | null }, applicationId: string, quoteId: string, totalUsd: number): Promise<PaymentStart> {
-  // 2026-10-24: naira in Nigeria (bank transfer, USSD…), USD elsewhere — ad_payment_settle checks the row's own currency
-  const fw = await flutterwaveChargeFor(totalUsd, input.market, "ad_campaign", input.country);
-  const reference = newFlutterwaveReference("ad_campaign");
+async function beginWallet(db: Db, input: { userId: string }, applicationId: string, quoteId: string, totalUsd: number): Promise<PaymentStart> {
+  const reference = `frenz_ad_wl_${crypto.randomUUID()}`;
   let stop: PaymentStart | null;
   try {
-    stop = await begin(db, input, applicationId, quoteId, reference, "flutterwave", totalUsd, fw.currency, fw.amountMinor, fw.fxMinorPerUsd, { quoted_usd_cents: totalUsd });
+    stop = await begin(db, input, applicationId, quoteId, reference, "wallet", totalUsd, "USD", totalUsd, null, { quoted_usd_cents: totalUsd });
   } catch (e) {
-    console.warn("[ads-pay] flutterwave attempt not recorded", { reference, error: String(e).slice(0, 200) });
-    return { kind: "refused", code: "provider_refused", status: 503 };
+    console.warn("[ads-pay] wallet attempt not recorded", { reference, error: String(e).slice(0, 200) });
+    return { kind: "refused", code: "payments_unavailable", status: 503 };
   }
   if (stop) return stop;
-  try {
-    const url = await createFlutterwaveCheckout({ reference, amountMinor: fw.amountMinor, currency: fw.currency, email: input.email, redirectUrl: returnUrl(reference), title: "Frenz ad campaign", meta: { application_id: applicationId, quote_id: quoteId } });
-    await db.from("ai_topup_attempts").update({ checkout_url: url, updated_at: new Date().toISOString() }).eq("reference", reference);
-    log("payment_session_created", { provider: "flutterwave", reference, applicationId, currency: FLUTTERWAVE_CHECKOUT_CURRENCY, amount: totalUsd });
-    return { kind: "redirect", url, reference, provider: "flutterwave" };
-  } catch (e) {
-    if (flutterwaveFailureIsDefinite(e)) {
-      await release(db, reference, "failed", "checkout refused by provider");
-      console.warn("[ads-pay] provider refused checkout", { provider: "flutterwave", reference, error: e instanceof Error ? e.name : "unknown" });
-      return { kind: "refused", code: "provider_refused", status: 503 };
-    }
-    await release(db, reference, "verification_required", "checkout outcome unknown");
-    console.warn("[ads-pay] checkout outcome unknown — held for verification", { provider: "flutterwave", reference, error: e instanceof Error ? e.name : "unknown" });
-    return { kind: "verifying", reference };
+  const paid = await payWithCoins({ userId: input.userId, purpose: "ad_campaign", item: applicationId, cents: totalUsd, label: "Frenz ad campaign", idem: reference });
+  if (!paid.ok) {
+    // nothing was taken: the attempt is closed so the advertiser can fund the wallet and try again
+    await release(db, reference, "failed", `wallet ${paid.reason}`);
+    if (paid.reason === "insufficient" && "availableCents" in paid) return { kind: "refused", code: "wallet_insufficient", status: 402, facts: { availableCents: paid.availableCents, neededCents: paid.neededCents } };
+    return { kind: "refused", code: "wallet_unavailable", status: 409 };
   }
+  log("payment_session_created", { provider: "wallet", reference, applicationId, currency: "USD", amount: totalUsd });
+  await grantCoinPurchase({ reference: paid.reference, user_id: input.userId, purpose: "ad_campaign", item_id: applicationId, cents: totalUsd, idem: reference, status: paid.status });
+  // the status page reads the attempt: paid at once, or finished by the reconcile
+  return { kind: "verifying", reference };
 }
 
-/** Ask Flutterwave about one of our ad references and act on the answer (verify-on-return, uncertain attempts, reconcile). */
-async function askFlutterwave(db: Db, a: Attempt, given?: VerifiedCharge): Promise<"settled" | "released" | "held" | "pending"> {
-  const charge = given ?? (await verifyFlutterwaveByReference(a.reference));
+/** The grant half of a wallet ad payment (lib/coin/pay-with-coins.ts) — ad_payment_settle is idempotent. */
+export async function settleWalletAdAttempt(db: Db, coin: CoinPurchaseRow): Promise<boolean> {
+  const r = await settleVerified(db, { reference: coin.idem, provider: "wallet", paidAmount: Number(coin.cents), paidCurrency: "USD", chargeId: coin.reference, externalId: null, fullPaymentAsserted: false, via: "wallet" });
+  return r.ok === true;
+}
+
+/** A wallet attempt still open: its coins were taken (finish the settle) or never were (close it, after a minute). */
+async function resolveWalletAttempt(db: Db, a: Attempt): Promise<"settled" | "released" | "pending"> {
+  const coin = await coinPurchaseByIdem(a.user_id, "ad_campaign", a.reference);
+  if (coin) return (await grantCoinPurchase(coin)) ? "settled" : "pending";
+  if (Date.now() - Date.parse(a.created_at) < 60_000) return "pending";
+  await release(db, a.reference, "failed", "wallet payment never taken");
+  return "released";
+}
+
+/** Ask the hosted rail (Korapay or Flutterwave) about one of our ad references and act on the answer (verify-on-return, uncertain attempts, reconcile). */
+async function askHosted(db: Db, a: Attempt, rail: HostedRail, given?: VerifiedCharge): Promise<"settled" | "released" | "held" | "pending"> {
+  const charge = given && given.provider === rail ? given : await verifyHostedByReference(a.reference);
   if (charge.status === "success") {
     if (charge.reference !== a.reference) return "pending";
     /*
@@ -325,15 +315,15 @@ async function askFlutterwave(db: Db, a: Attempt, given?: VerifiedCharge): Promi
       allows "at least" (one unit of rounding, kept as it is for Paystack), so a Flutterwave over- or underpayment
       is stopped here and held as a mismatch for review — no campaign goes live on it.
     */
-    const match = chargeMatches(charge, { provider: "flutterwave", reference: a.reference, amountMinor: Number(a.provider_amount ?? a.amount_cents), currency: a.provider_currency ?? a.currency });
+    const match = chargeMatches(charge, { provider: rail, reference: a.reference, amountMinor: Number(a.provider_amount ?? a.amount_cents), currency: a.provider_currency ?? a.currency });
     if (!match.ok) {
-      await release(db, a.reference, "mismatch", `flutterwave ${match.mismatch}: paid ${charge.amountMinor ?? "?"} ${charge.currency ?? "?"}`);
-      console.error("[ads-pay] payment_mismatch", { reference: a.reference, provider: "flutterwave", mismatch: match.mismatch });
+      await release(db, a.reference, "mismatch", `${rail} ${match.mismatch}: paid ${charge.amountMinor ?? "?"} ${charge.currency ?? "?"}`);
+      console.error("[ads-pay] payment_mismatch", { reference: a.reference, provider: rail, mismatch: match.mismatch });
       // money moved: HELD for review — never "released", which would let a new checkout open
       return "held";
     }
     // ad_payment_settle checks provider, amount and currency against the attempt row again — never this charge's word alone
-    await settleVerified(db, { reference: a.reference, provider: "flutterwave", paidAmount: charge.amountMinor, paidCurrency: charge.currency, chargeId: charge.externalId, externalId: charge.externalId, fullPaymentAsserted: false, via: given ? "flutterwave webhook" : "flutterwave verify" });
+    await settleVerified(db, { reference: a.reference, provider: rail, paidAmount: charge.amountMinor, paidCurrency: charge.currency, chargeId: charge.externalId, externalId: charge.externalId, fullPaymentAsserted: false, via: given ? `${rail} webhook` : `${rail} verify` });
     return "settled";
   }
   // a checkout whose link was never handed out, unknown to Flutterwave: never created
@@ -352,13 +342,14 @@ async function askFlutterwave(db: Db, a: Attempt, given?: VerifiedCharge): Promi
   return "pending";
 }
 
-/** The Flutterwave webhook's door for an ad reference: the charge was ALREADY re-verified with the API by transaction id. */
+/** A hosted rail's webhook door for an ad reference (Flutterwave, Korapay): the charge was ALREADY re-verified with the rail's API. */
 export async function handleFlutterwaveAdCharge(db: Db, charge: VerifiedCharge): Promise<string> {
   if (!charge.reference) return "ad charge without reference";
   const { data } = await db.from("ai_topup_attempts").select(ATTEMPT_COLUMNS).eq("reference", charge.reference).eq("purpose", "ad_campaign").maybeSingle();
   const a = data as Attempt | null;
-  if (!a || a.provider !== "flutterwave") return "ad attempt not found";
-  const out = await askFlutterwave(db, a, charge);
+  const rail = a ? hostedRail(a) : null;
+  if (!a || !rail || rail !== charge.provider) return "ad attempt not found";
+  const out = await askHosted(db, a, rail, charge);
   if (out === "pending") throw new Error("ad payment still pending");
   return `ad ${out}`;
 }
@@ -372,10 +363,15 @@ export async function handleFlutterwaveAdCharge(db: Db, charge: VerifiedCharge):
  */
 export async function resolveUncertainAttempt(db: Db, a: Attempt): Promise<PaymentStart> {
   if (legacyProvider(a)) return { kind: "verifying", reference: a.reference };
+  if (a.provider === "wallet") {
+    const out = await resolveWalletAttempt(db, a).catch(() => "pending" as const);
+    return out === "released" ? { kind: "refused", code: "released", status: 409 } : { kind: "verifying", reference: a.reference };
+  }
   if (a.status === "pending" && a.checkout_url) return { kind: "redirect", url: a.checkout_url, reference: a.reference, provider: liveProvider(a) };
-  if (a.provider === "flutterwave") {
+  const rail = hostedRail(a);
+  if (rail) {
     try {
-      const out = await askFlutterwave(db, a);
+      const out = await askHosted(db, a, rail);
       return out === "released" ? { kind: "refused", code: "released", status: 409 } : { kind: "verifying", reference: a.reference };
     } catch {
       return { kind: "verifying", reference: a.reference };
@@ -404,7 +400,7 @@ export async function resolveUncertainAttempt(db: Db, a: Attempt): Promise<Payme
 
 export interface SettleInput {
   reference: string;
-  provider: TopupProviderId;
+  provider: AdProvider;
   paidAmount: number | null;
   paidCurrency: string | null;
   chargeId: string | null;
@@ -591,12 +587,17 @@ export async function reconcileAdAttempt(db: Db, reference: string): Promise<"ch
 async function askProvider(db: Db, a: Attempt): Promise<void> {
   // a removed provider's row: never re-asked, never released — held for manual reconciliation
   if (legacyProvider(a)) return;
+  if (a.provider === "wallet") {
+    await resolveWalletAttempt(db, a);
+    return;
+  }
   if (a.status === "verification_required" && !a.checkout_url) {
     await resolveUncertainAttempt(db, a);
     return;
   }
-  if (a.provider === "flutterwave") {
-    await askFlutterwave(db, a);
+  const rail = hostedRail(a);
+  if (rail) {
+    await askHosted(db, a, rail);
     return;
   }
   if (a.provider === "paystack") {
@@ -668,7 +669,7 @@ export async function reconcilePendingAdPayments(db: Db, now: number = Date.now(
     .from("ai_topup_attempts")
     .select(ATTEMPT_COLUMNS)
     .eq("purpose", "ad_campaign")
-    .in("provider", ["paystack", "flutterwave"])
+    .in("provider", ["paystack", "flutterwave", "korapay", "wallet"])
     .in("status", ["pending", "verification_required"])
     .lt("created_at", new Date(now - 2 * 60_000).toISOString())
     .gt("created_at", new Date(now - 48 * 3_600_000).toISOString())

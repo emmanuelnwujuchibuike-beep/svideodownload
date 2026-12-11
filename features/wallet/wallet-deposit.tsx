@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { RegionChoice, type PaymentRegion } from "@/features/payments/region-choice";
 import { useStickyState } from "@/features/ui/use-sticky-state";
 
 import { type CryptoDeposit, type CryptoRailOption, type WalletSummary, walletApi } from "./api";
@@ -14,16 +15,15 @@ import { ActionBar, AmountEntry, DetailList, Notice, PillButton, SectionTitle, S
 const QUICK = [1000, 2500, 5000, 10000];
 
 /**
- * /wallet/deposit (design: Deposit). The member picks an amount (and, when two are offered, who to pay through —
- * Paystack first in Nigeria, Flutterwave elsewhere, 0299); the server records the attempt and hands back the checkout. Nothing is credited here — the payment is verified by the server when they come back (and by the
- * webhook regardless), then the coins sit on hold for the published hold period. No card fee, no markup: 1 FC = $1.
+ * /wallet/deposit (design: Deposit). The member picks an amount and WHERE they pay from (2026-12-11): Africa → Korapay
+ * (card, bank transfer, mobile money in their currency; the server checks the device really is in Africa), the rest of
+ * the world → crypto (USDT · USDC, 0319). Nothing is pre-picked. The server records the attempt and hands back the
+ * checkout. Nothing is credited here — the payment is verified by the server when they come back (and by the webhook
+ * regardless), then the coins sit on hold for the published hold period. No card fee, no markup: 1 FC = $1.
  */
-const PROVIDER_NAME = { paystack: "Paystack", flutterwave: "Flutterwave" } as const;
-type Provider = keyof typeof PROVIDER_NAME;
-/** a card / bank provider, or a stablecoin (0319 — global, checked by an admin) */
-type Pick = Provider | "crypto";
+type Pick = "korapay" | "crypto";
 
-export function WalletDeposit({ summary, providers = [], cryptoRails = [], cryptoDeposit = null, initialPick = null, initialAmount = null }: { summary: WalletSummary; providers?: Provider[]; cryptoRails?: CryptoRailOption[]; cryptoDeposit?: CryptoDeposit | null; initialPick?: "crypto" | null; initialAmount?: string | null }) {
+export function WalletDeposit({ summary, korapay = false, cryptoRails = [], cryptoDeposit = null, initialPick = null, initialAmount = null }: { summary: WalletSummary; korapay?: boolean; cryptoRails?: CryptoRailOption[]; cryptoDeposit?: CryptoDeposit | null; initialPick?: "crypto" | null; initialAmount?: string | null }) {
   const [raw, setRaw] = useStickyState("wallet-deposit-amount", 0, "");
   // arriving from Subscribe's "Crypto" choice: the subscription's price, once
   useEffect(() => {
@@ -32,8 +32,9 @@ export function WalletDeposit({ summary, providers = [], cryptoRails = [], crypt
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ msg: string; expired: boolean } | null>(null);
   const [touched, setTouched] = useState(false);
-  // the router's first choice unless the member switches (the server re-checks it against what it offers)
-  const [pick, setPick] = useState<Pick | null>(initialPick ?? providers[0] ?? (cryptoRails.length ? "crypto" : null));
+  // the member's region, picked by hand (arriving from Subscribe's "Crypto" choice = the rest of the world, already picked)
+  const [region, setRegion] = useState<PaymentRegion | null>(initialPick === "crypto" ? "world" : null);
+  const pick: Pick | null = region === "africa" ? "korapay" : region === "world" ? "crypto" : null;
   const [rail, setRail] = useState<string | null>(cryptoRails[0]?.id ?? null);
   // an open crypto deposit (0319) takes the screen until it is decided — one at a time
   const [crypto, setCrypto] = useState<CryptoDeposit | null>(cryptoDeposit && (cryptoDeposit.status === "awaiting_payment" || cryptoDeposit.status === "submitted") ? cryptoDeposit : null);
@@ -72,11 +73,11 @@ export function WalletDeposit({ summary, providers = [], cryptoRails = [], crypt
   const quick = QUICK.filter((q) => q >= d.minCents && q <= d.maxCents);
   const hold = holdLabel(d.holdHours);
 
-  const options: Pick[] = [...providers, ...(cryptoRails.length ? (["crypto"] as const) : [])];
   const chosenRail = cryptoRails.find((r) => r.id === rail) ?? null;
   const start = async () => {
     setTouched(true);
     if (problem || cents == null || busy) return;
+    if (!pick) return setError({ msg: "Choose where you're paying from first.", expired: false });
     if (!key.current || key.current.cents !== cents || key.current.provider !== pick || key.current.rail !== rail) key.current = { cents, provider: pick, rail, key: newKey("dep") };
     setBusy(true);
     setError(null);
@@ -88,7 +89,7 @@ export function WalletDeposit({ summary, providers = [], cryptoRails = [], crypt
       key.current = null;
       return setCrypto(c.data.deposit);
     }
-    const r = await walletApi.deposit({ amountCents: cents, idempotencyKey: key.current.key, ...(pick ? { provider: pick } : {}) });
+    const r = await walletApi.deposit({ amountCents: cents, idempotencyKey: key.current.key, region: "africa" });
     if (!r.ok) {
       setBusy(false);
       return setError({ msg: failMessage(r, "deposit"), expired: r.session === "expired" });
@@ -114,19 +115,17 @@ export function WalletDeposit({ summary, providers = [], cryptoRails = [], crypt
         ) : null}
       </section>
 
-      {options.length > 1 ? (
-        <>
-          <SectionTitle>Pay with</SectionTitle>
-          <div role="radiogroup" aria-label="Pay with" className="mx-4 grid grid-cols-2 gap-2">
-            {options.map((p, i) => (
-              <button key={p} type="button" role="radio" aria-checked={pick === p} disabled={busy} onClick={() => setPick(p)} className="flex min-h-12 flex-col items-start justify-center rounded-2xl border border-border bg-card px-4 py-2 text-left outline-none transition active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-foreground aria-checked:ring-1 aria-checked:ring-foreground">
-                <span className="text-[14px] font-bold">{p === "crypto" ? "Crypto" : PROVIDER_NAME[p]}</span>
-                <span className="text-[12px] text-muted-foreground">{p === "crypto" ? "USDT · USDC, any country" : i === 0 ? "Recommended for you" : "Also available"}</span>
-              </button>
-            ))}
-          </div>
-        </>
-      ) : null}
+      <RegionChoice
+        className="mx-4 mt-5"
+        value={region}
+        onChange={(r) => {
+          setRegion(r);
+          setError(null);
+        }}
+        disabled={busy}
+        africaAvailable={korapay}
+        worldAvailable={cryptoRails.length > 0}
+      />
 
       {pick === "crypto" && cryptoRails.length ? (
         <>
@@ -170,7 +169,7 @@ export function WalletDeposit({ summary, providers = [], cryptoRails = [], crypt
       <ActionBar
         hint={
           <>
-            <LockIcon size={13} /> {pick === "crypto" ? "You'll get our address for this network next. Nothing is charged here." : <>Paid securely through {pick ? PROVIDER_NAME[pick] : "our payment provider"}. You&apos;ll come back here when it&apos;s done.</>}
+            <LockIcon size={13} /> {pick === "crypto" ? "You'll get our address for this network next. Nothing is charged here." : pick === "korapay" ? <>Paid securely through Korapay. You&apos;ll come back here when it&apos;s done.</> : <>Choose where you&apos;re paying from to continue.</>}
           </>
         }
       >

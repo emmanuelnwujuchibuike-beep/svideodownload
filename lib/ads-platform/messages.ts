@@ -1,4 +1,5 @@
 import { formatBytes } from "./offer";
+import { REGION_COPY } from "@/lib/payments/region-copy";
 
 /**
  * Every refusal an advertiser can meet, in plain words with the real numbers.
@@ -159,6 +160,17 @@ export function adMessage(code: string, f: MessageFacts = {}): string {
       return "Please sign in to continue.";
     case "rate_limited":
       return "You're going a little fast. Please wait a moment and try again.";
+    // 2026-12-11: the region page (lib/payments/region.ts) — the same words as every other checkout
+    case "REGION_REQUIRED":
+      return REGION_COPY.required;
+    case "REGION_BLOCKED":
+      return REGION_COPY.blocked;
+    case "CRYPTO_ONLY":
+      return REGION_COPY.cryptoOnly;
+    case "wallet_insufficient":
+      return "Your wallet doesn't have enough Frenz Coin for this campaign. Add funds with crypto, then pay again.";
+    case "wallet_unavailable":
+      return "Your wallet can't make payments right now. Please try again later.";
     case "payments_disabled":
     case "payments_unavailable":
       return "Advertising payments are temporarily unavailable. Please try again later.";

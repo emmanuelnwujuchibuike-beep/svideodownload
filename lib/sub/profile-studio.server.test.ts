@@ -13,7 +13,8 @@ let db: FakeDb;
 let sessionUser: { id: string; email?: string } | null = null;
 let fileHead: { prefix: Uint8Array; size: number; contentType: string } | null;
 const presign = vi.fn(async (key: string) => `https://private.example/${key}?sig=1`);
-const initCheckout = vi.fn(async () => "https://checkout.paystack.com/abc");
+// 2026-12-11: the Exclusive checkout is Korapay (Africa) — scripted, no network
+const initCheckout = vi.fn(async () => ({ url: "https://checkout.korapay.com/abc", paymentCurrency: "NGN" }));
 let subCfg: Record<string, unknown>;
 
 vi.mock("server-only", () => ({}));
@@ -28,6 +29,8 @@ vi.mock("@/lib/landing/settings", async () => {
   return { getLandingSettings: async () => ({ frenzRewards: { sub: subCfg }, frenzAiCharacterReplace: { recharge: { checkoutCurrency: "NGN" } } }) };
 });
 vi.mock("@/lib/paystack/paystack", () => ({ SUB_PURPOSE: "frenz_sub", verifyTransaction: vi.fn(), initializeSubCheckout: () => initCheckout(), paystackFailureIsDefinite: () => false, paystackEnabled: async () => true }));
+vi.mock("@/lib/korapay/client", async (orig) => ({ ...(await orig<typeof import("@/lib/korapay/client")>()), createKorapayCheckout: () => initCheckout() }));
+process.env.KORAPAY_SECRET_KEY = "sk_test_0123456789abcdef";
 vi.mock("@/lib/ai/character-replace/fx-rate-server", () => ({ resolveCheckoutRate: async () => ({ minorPerUsd: 150000 }) }));
 
 const { subTabFor } = await import("./profile");
@@ -214,7 +217,7 @@ describe("publishing", () => {
 });
 
 describe("subscribing from the card", () => {
-  const subscribe = (creatorId: string) => checkoutRoute.POST(new Request("https://x/api/sub/checkout", { method: "POST", headers: { "cf-ipcountry": "NG" }, body: JSON.stringify({ creatorId, returnPath: "/u/h1?tab=sub" }) }));
+  const subscribe = (creatorId: string) => checkoutRoute.POST(new Request("https://x/api/sub/checkout", { method: "POST", headers: { "cf-ipcountry": "NG" }, body: JSON.stringify({ creatorId, returnPath: "/u/h1?tab=sub", region: "africa" }) }));
 
   it("checkout charges the server's price + fee; a double tap reuses the same checkout — one purchase row", async () => {
     sessionUser = { id: STRANGER, email: "s@x.co" };
@@ -225,7 +228,7 @@ describe("subscribing from the card", () => {
     expect(db.tables.sub_purchases![0]).toMatchObject({ price_cents: 1000, fee_cents: 100, total_cents: 1100 });
     expect(initCheckout).toHaveBeenCalledTimes(1);
     expect(await b.json()).toMatchObject({ reused: true });
-    // nothing about the membership changes until Paystack confirms a payment
+    // nothing about the membership changes until Korapay confirms a payment
     expect(db.writes.filter((w) => w.table === "creator_memberships")).toEqual([]);
   });
 

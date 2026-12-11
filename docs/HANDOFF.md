@@ -4,6 +4,17 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0d · 2026-12-11 — Korapay for Africa, crypto for the rest of the world, Paystack / Flutterwave off (NOT pushed)
+
+- Every paid button opens a region page (Africa / Rest of the world). Africa → Korapay, checked against the device's time
+  zone, then the IP (VPN-proof); an Africa pick from outside Africa is blocked. Rest of the world → crypto through the
+  wallet. Full rules: `docs/PAYMENTS.md` → "CURRENT (2026-12-11)".
+- Korapay plans are a monthly one-off; Pro trial off; old Paystack / Flutterwave renewals run out; withdrawals →
+  Korapay payouts (through the Railway worker's whitelisted IP with `KORAPAY_VIA_WORKER=1`) or crypto.
+- Migrations 0346 (Korapay rail) and 0347 (`pay_with_coins`) apply on push — probe them live afterwards.
+- Owner to do: `KORAPAY_SECRET_KEY` in Vercel + redeploy; webhook URL `https://www.frenzsave.com/api/korapay/webhook`;
+  DCC on in Korapay; whitelist the Railway IP and redeploy the worker (it needs the relay route); fund the NGN payout balance.
+
 ## 0c · 2026-12-04 — Hero videos: two videos take turns on the landing, /downloads and the Frenz AI hero (NOT pushed)
 
 - **Off until filled.** Admin → Landing → **Hero videos**: upload (R2 first; Supabase `post-media/hero-videos/` when R2

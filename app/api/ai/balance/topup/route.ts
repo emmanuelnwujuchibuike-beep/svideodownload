@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { beginCharacterReplaceTopup } from "@/lib/ai/character-replace/topup-server";
-import { paymentCountry, paymentMarket } from "@/lib/payments/router";
+import { africaCheckout } from "@/lib/payments/region";
 import { aiJobCreateLimiter } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 
@@ -40,8 +40,11 @@ export async function POST(request: Request) {
   if (!user.email) return NextResponse.json({ error: "Add an email to your account first." }, { status: 400 });
 
   // 0184: a pack id or a number of credits (a cached older app may still send amountCents)
-  const b = (body ?? {}) as { packId?: unknown; credits?: unknown; amountCents?: unknown; returnTo?: unknown };
-  const started = await beginCharacterReplaceTopup({ userId: user.id, email: user.email, packId: b.packId, credits: b.credits, amountCents: b.amountCents, returnTo: typeof b.returnTo === "string" ? b.returnTo : "/ai/usage", market: paymentMarket(request.headers), country: paymentCountry(request.headers) });
+  const b = (body ?? {}) as { packId?: unknown; credits?: unknown; amountCents?: unknown; returnTo?: unknown; region?: unknown };
+  // 2026-12-11: Africa pays with Korapay (checked against the device's location), the rest of the world in crypto
+  const where = africaCheckout(request.headers, b.region);
+  if (!where.ok) return NextResponse.json({ error: where.error, code: where.code }, { status: where.status });
+  const started = await beginCharacterReplaceTopup({ userId: user.id, email: user.email, packId: b.packId, credits: b.credits, amountCents: b.amountCents, returnTo: typeof b.returnTo === "string" ? b.returnTo : "/ai/usage", africaCountry: where.country });
   if (!started.ok) return NextResponse.json({ error: started.error }, { status: started.status });
   return NextResponse.json({ url: started.url, credits: started.credits, bonusCredits: started.bonusCredits, priceUsdCents: started.priceUsdCents });
 }

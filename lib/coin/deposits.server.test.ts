@@ -25,7 +25,7 @@ vi.mock("@/lib/flutterwave/client", async (orig) => ({
 // 0299: the payment routing every checkout reads (Nigeria: Paystack first, elsewhere Flutterwave first; members may switch)
 let memberChoice = true;
 // 2026-11-29: the admin's per-method switches (Frenz Coin → Deposit methods)
-let methods = { flutterwave: true, paystack: true };
+let methods = { korapay: true, flutterwave: true, paystack: true };
 vi.mock("@/lib/landing/settings", async () => {
   const { AI_WALLET_DEFAULTS } = await import("@/lib/ai/credits/wallet-config");
   return { getLandingSettings: async () => ({ frenzAiCharacterReplace: { recharge: { checkoutCurrency: "NGN" } }, frenzAiPlans: { wallet: { ...AI_WALLET_DEFAULTS, memberChoice } }, frenzCoin: { depositMethods: methods } }) };
@@ -42,16 +42,25 @@ vi.mock("@/lib/paystack/paystack", async (orig) => ({
   verifyTransaction: async (ref: string) => psVerify(ref),
 }));
 vi.mock("@/lib/ai/character-replace/fx-rate-server", () => ({ resolveCheckoutRate: async () => ({ minorPerUsd: 160_000, marketPerUsd: 1600, markupPercent: 0, source: "test", fetchedAt: null, provider: "test" }) }));
+// 2026-12-11: Korapay is the deposit checkout for members in Africa — scripted, no network
+let kpCheckout: (input: Record<string, unknown>) => Promise<{ url: string; paymentCurrency: string }>;
+const kpCheckouts: Record<string, unknown>[] = [];
+vi.mock("@/lib/korapay/client", async (orig) => ({
+  ...(await orig<typeof import("@/lib/korapay/client")>()),
+  createKorapayCheckout: async (input: Record<string, unknown>) => (kpCheckouts.push(input), kpCheckout(input)),
+}));
+process.env.KORAPAY_SECRET_KEY = "sk_test_0123456789abcdef";
 process.env.FLUTTERWAVE_SECRET_HASH = "the-secret-hash";
 process.env.FLUTTERWAVE_SECRET_KEY = "FLWSECK_TEST-k";
 
 const { COIN_DEFAULTS } = await import("./config");
 const dep = await import("./deposits");
-const { FlutterwaveHttpError } = await import("@/lib/flutterwave/client");
+const { KorapayHttpError } = await import("@/lib/korapay/client");
 
 const USER = "11111111-1111-4111-8111-111111111111";
 const on = { ...COIN_DEFAULTS, enabled: true, version: 7, deposits: { ...COIN_DEFAULTS.deposits, enabled: true } };
-const begin = (over: Partial<Parameters<typeof dep.beginCoinDeposit>[0]> = {}) => dep.beginCoinDeposit({ userId: USER, email: "a@b.test", amountCents: 5_000, idempotencyKey: "dep_0123456789", config: on, ...over });
+const begin = (over: Partial<Parameters<typeof dep.beginCoinDeposit>[0]> = {}) => dep.beginCoinDeposit({ userId: USER, email: "a@b.test", amountCents: 5_000, idempotencyKey: "dep_0123456789", config: on, africaCountry: "NG", ...over });
+const KP_URL = "https://checkout.korapay.com/new";
 const REF = "frenz_coin_dep_fw_2b1c8f8e-1111-4111-8111-111111111111";
 const charge = (over: Partial<VerifiedCharge> = {}): VerifiedCharge => ({ provider: "flutterwave", reference: REF, externalId: "77", status: "success", amountMinor: 5_000, currency: "USD", channel: "card", paidAt: null, reason: "Approved", ...over });
 const attempt = (over: Record<string, unknown> = {}) => ({ reference: REF, user_id: USER, provider: "flutterwave", purpose: "coin_deposit", status: "pending", amount_cents: 5_000, provider_amount: 5_000, provider_currency: "USD", checkout_url: "https://checkout.flutterwave.com/c", created_at: new Date(Date.now() - 60_000).toISOString(), updated_at: new Date(Date.now() - 10 * 60_000).toISOString(), ...over });
@@ -65,6 +74,9 @@ beforeEach(() => {
   psInit = async () => "https://checkout.paystack.com/new";
   psVerify = async (ref) => ({ id: 901, reference: ref, status: "success", amount: 8_000_000, currency: "NGN", channel: "bank_transfer", gateway_response: "Approved" });
   checkout = async () => "https://checkout.flutterwave.com/new";
+  kpCheckouts.length = 0;
+  kpCheckout = async () => ({ url: KP_URL, paymentCurrency: "NGN" });
+  methods = { korapay: true, flutterwave: true, paystack: true };
   byReference = async () => charge();
   db.rpc.begin_coin_deposit = vi.fn((a: Record<string, unknown>) => {
     // an id per row: the fake's update finds rows by id
@@ -81,16 +93,24 @@ beforeEach(() => {
 });
 
 /*
-  Owner, 2026-10-26: "It should also take effect for the Frenz coin deposit". A member in Ghana deposits in cedis — the
-  coins credited stay the dollar amount asked for; the row pins exactly what Flutterwave must collect.
+  2026-12-11 (owner): a coin deposit by card is KORAPAY, for members in Africa — the dollar amount, converted by Korapay
+  into the member's own currency (DCC). The coins credited stay exactly the dollars asked for; the row pins USD.
 */
-describe("beginCoinDeposit — the member's own currency", () => {
-  it("Ghana: a cedi checkout for the dollar amount at Flutterwave's rate; the coins are still $50.00", async () => {
-    const out = await begin({ market: "other", country: "GH" });
-    expect(out).toMatchObject({ ok: true, amountCents: 5_000 });
+describe("beginCoinDeposit — Korapay (Africa)", () => {
+  it("records the attempt with the server's rules BEFORE the checkout, then opens a Korapay checkout for exactly the dollars", async () => {
+    const out = await begin({ africaCountry: "GH" });
+    expect(out).toMatchObject({ ok: true, url: KP_URL, amountCents: 5_000, holdHours: 72, reused: false });
     const args = (db.rpc.begin_coin_deposit as ReturnType<typeof vi.fn>).mock.calls[0]![0] as Record<string, unknown>;
-    expect(args).toMatchObject({ p_amount_cents: 5_000, p_provider_amount: 61_050, p_provider_currency: "GHS" });
-    expect(checkouts[0]).toMatchObject({ amountMinor: 61_050, currency: "GHS" });
+    expect(args).toMatchObject({ p_user: USER, p_amount_cents: 5_000, p_provider: "korapay", p_provider_amount: 5_000, p_provider_currency: "USD", p_idempotency: "dep_0123456789" });
+    expect(args.p_rules).toMatchObject({ enabled: true, version: 7, holdHours: 1, minCents: 100, maxCents: 500_000 });
+    expect(String(args.p_reference)).toMatch(/^frenz_coin_dep_kp_/);
+    expect(dep.coinDepositProviderOf(args.p_reference)).toBe("korapay");
+    // the member's country goes to Korapay (it converts into that currency); the amount is the server's
+    expect(kpCheckouts[0]).toMatchObject({ reference: args.p_reference, usdCents: 5_000, country: "GH" });
+    expect(db.tables.ai_topup_attempts![0]!.checkout_url).toBe(KP_URL);
+    // no retired rail is ever asked
+    expect(checkouts).toHaveLength(0);
+    expect(psCheckouts).toHaveLength(0);
   });
   it("a deposit paid in cedis settles only on exactly that cedi amount", async () => {
     db.tables.ai_topup_attempts = [attempt({ id: REF, provider_amount: 61_050, provider_currency: "GHS" })];
@@ -98,23 +118,9 @@ describe("beginCoinDeposit — the member's own currency", () => {
     await dep.settleCoinDeposit(REF);
     expect(db.rpc.settle_coin_deposit).toHaveBeenCalledWith(expect.objectContaining({ p_paid_minor: 61_050, p_paid_currency: "GHS" }));
   });
-  it("anywhere without a local currency here: dollars, exactly as before", async () => {
-    await begin({ market: "other", country: "US" });
-    expect(checkouts[0]).toMatchObject({ amountMinor: 5_000, currency: "USD" });
-  });
 });
 
 describe("beginCoinDeposit", () => {
-  it("records the attempt with the server's rules BEFORE the checkout, then opens a USD checkout for exactly the amount", async () => {
-    const out = await begin();
-    expect(out).toMatchObject({ ok: true, url: "https://checkout.flutterwave.com/new", amountCents: 5_000, holdHours: 72, reused: false });
-    const args = (db.rpc.begin_coin_deposit as ReturnType<typeof vi.fn>).mock.calls[0]![0] as Record<string, unknown>;
-    expect(args).toMatchObject({ p_user: USER, p_amount_cents: 5_000, p_provider: "flutterwave", p_provider_amount: 5_000, p_provider_currency: "USD", p_idempotency: "dep_0123456789" });
-    expect(args.p_rules).toMatchObject({ enabled: true, version: 7, holdHours: 1, minCents: 100, maxCents: 500_000 });
-    expect(String(args.p_reference)).toMatch(/^frenz_coin_dep_fw_[0-9a-f-]{36}$/);
-    expect(checkouts[0]).toMatchObject({ reference: args.p_reference, amountMinor: 5_000, currency: "USD" });
-    expect(db.tables.ai_topup_attempts![0]!.checkout_url).toBe("https://checkout.flutterwave.com/new");
-  });
   it.each([
     ["the master switch off", { config: { ...on, enabled: false } }, "disabled"],
     ["deposits off", { config: { ...on, deposits: { ...on.deposits, enabled: false } } }, "disabled"],
@@ -126,48 +132,59 @@ describe("beginCoinDeposit", () => {
   ])("refused before anything is written: %s", async (_why, over, reason) => {
     expect(await begin(over as never)).toMatchObject({ ok: false, reason });
     expect(db.rpc.begin_coin_deposit).not.toHaveBeenCalled();
-    expect(checkouts).toHaveLength(0);
+    expect(kpCheckouts).toHaveLength(0);
   });
-  it("Flutterwave not configured: no attempt, no checkout", async () => {
-    const key = process.env.FLUTTERWAVE_SECRET_KEY;
-    delete process.env.FLUTTERWAVE_SECRET_KEY;
+  it("Korapay not configured: no attempt, no checkout", async () => {
+    const key = process.env.KORAPAY_SECRET_KEY;
+    delete process.env.KORAPAY_SECRET_KEY;
     try {
       expect(await begin()).toMatchObject({ ok: false, reason: "rail_unavailable" });
     } finally {
-      process.env.FLUTTERWAVE_SECRET_KEY = key;
+      process.env.KORAPAY_SECRET_KEY = key;
     }
     expect(db.rpc.begin_coin_deposit).not.toHaveBeenCalled();
+    expect(kpCheckouts).toHaveLength(0);
+  });
+  it("🔴 the admin switched Korapay off (Frenz Coin → Deposit methods): refused, nothing written — and the page hides it", async () => {
+    const off = { ...on, depositMethods: { ...on.depositMethods, korapay: false } };
+    expect(await begin({ config: off })).toMatchObject({ ok: false, reason: "rail_unavailable" });
+    expect(db.rpc.begin_coin_deposit).not.toHaveBeenCalled();
+    expect(kpCheckouts).toHaveLength(0);
+    expect(dep.coinDepositCardAvailable(off)).toBe(false);
+    expect(dep.coinDepositCardAvailable(on)).toBe(true);
   });
   it("the database's refusal stops the checkout (suspended, rules, a replayed key for another amount)", async () => {
     for (const reason of ["suspended", "rules_invalid", "idempotency_conflict", "disabled"]) {
       db.rpc.begin_coin_deposit = vi.fn(() => ({ data: { ok: false, reason }, error: null }));
       expect(await begin()).toMatchObject({ ok: false, reason });
     }
-    expect(checkouts).toHaveLength(0);
+    expect(kpCheckouts).toHaveLength(0);
   });
   it("a replayed key or a checkout still open hands back its link — never a second checkout", async () => {
-    db.rpc.begin_coin_deposit = vi.fn(() => ({ data: { ok: false, reason: "open", reference: REF, status: "pending", checkout_url: "https://checkout.flutterwave.com/c" }, error: null }));
-    expect(await begin()).toMatchObject({ ok: true, url: "https://checkout.flutterwave.com/c", reference: REF, reused: true });
+    db.rpc.begin_coin_deposit = vi.fn(() => ({ data: { ok: false, reason: "open", reference: REF, status: "pending", checkout_url: "https://checkout.korapay.com/c" }, error: null }));
+    expect(await begin()).toMatchObject({ ok: true, url: "https://checkout.korapay.com/c", reference: REF, reused: true });
     db.rpc.begin_coin_deposit = vi.fn(() => ({ data: { ok: false, reason: "existing", reference: REF, status: "verification_required", checkout_url: null }, error: null }));
     expect(await begin()).toMatchObject({ ok: false, status: 409, reason: "in_progress" });
-    expect(checkouts).toHaveLength(0);
+    expect(kpCheckouts).toHaveLength(0);
   });
   it("0280 not applied: 'not available', and no checkout", async () => {
     db.rpc.begin_coin_deposit = vi.fn(() => ({ data: null, error: { message: "Could not find the function public.begin_coin_deposit in the schema cache" } }));
     expect(await begin()).toMatchObject({ ok: false, status: 503, reason: "not_available" });
-    expect(checkouts).toHaveLength(0);
+    expect(kpCheckouts).toHaveLength(0);
   });
-  it("Flutterwave refuses the checkout: the attempt is closed; an unknown outcome is held for verification", async () => {
-    checkout = async () => {
-      throw new FlutterwaveHttpError("bad", 400);
+  it("Korapay refuses the checkout: the attempt is closed; an unknown outcome is held for verification — never a second rail", async () => {
+    kpCheckout = async () => {
+      throw new KorapayHttpError("bad", 400);
     };
     expect(await begin()).toMatchObject({ ok: false, reason: "checkout_refused" });
     expect(db.tables.ai_topup_attempts![0]!.status).toBe("failed");
-    checkout = async () => {
+    kpCheckout = async () => {
       throw new Error("socket hang up");
     };
     expect(await begin({ idempotencyKey: "dep_another_1" })).toMatchObject({ ok: false, reason: "checkout_unknown" });
     expect(db.tables.ai_topup_attempts![1]!.status).toBe("verification_required");
+    expect(checkouts).toHaveLength(0);
+    expect(psCheckouts).toHaveLength(0);
   });
 });
 
@@ -261,91 +278,6 @@ describe("recordAdminCoinDepositReversal", () => {
 */
 const PS_REF = "frenz_coin_dep_2b1c8f8e-2222-4222-8222-222222222222";
 const psAttempt = (over: Record<string, unknown> = {}) => attempt({ id: PS_REF, reference: PS_REF, provider: "paystack", provider_amount: 8_000_000, provider_currency: "NGN", checkout_url: "https://checkout.paystack.com/c", ...over });
-const beginArgs = (i = 0) => (db.rpc.begin_coin_deposit as ReturnType<typeof vi.fn>).mock.calls[i]![0] as Record<string, unknown>;
-
-describe("deposit methods switched off by the admin (owner, 2026-11-29)", () => {
-  beforeEach(() => {
-    paystackOn = true;
-    methods = { flutterwave: true, paystack: true };
-  });
-  it("both on: Nigeria lists both", async () => {
-    expect(await dep.coinDepositOptions("NG", "NG")).toEqual(["paystack", "flutterwave"]);
-  });
-  it("🔴 Paystack off: not on the deposit list, and the deposit goes through Flutterwave even when asked for Paystack", async () => {
-    methods = { flutterwave: true, paystack: false };
-    expect(await dep.coinDepositOptions("NG", "NG")).toEqual(["flutterwave"]);
-    expect(await begin({ market: "NG", country: "NG", provider: "paystack" })).toMatchObject({ ok: true, url: "https://checkout.flutterwave.com/new" });
-    expect(psCheckouts).toHaveLength(0);
-  });
-  it("🔴 Flutterwave off: not on the list anywhere; outside Nigeria nothing is left, so the deposit is refused", async () => {
-    methods = { flutterwave: false, paystack: true };
-    expect(await dep.coinDepositOptions("NG", "NG")).toEqual(["paystack"]);
-    expect(await dep.coinDepositOptions("other", "GH")).toEqual([]);
-    expect(await begin({ market: "other", country: "GH" })).toMatchObject({ ok: false, reason: "rail_unavailable" });
-    expect(checkouts).toHaveLength(0);
-  });
-});
-
-describe("beginCoinDeposit — which provider (0299)", () => {
-  beforeEach(() => {
-    paystackOn = true;
-    methods = { flutterwave: true, paystack: true };
-  });
-  it("Nigeria: Paystack first — naira at the live rate ($50.00 at ₦1,600 = ₦80,000) pinned on the attempt BEFORE the checkout", async () => {
-    const out = await begin({ market: "NG", country: "NG" });
-    expect(out).toMatchObject({ ok: true, url: "https://checkout.paystack.com/new", amountCents: 5_000 });
-    expect(beginArgs()).toMatchObject({ p_provider: "paystack", p_amount_cents: 5_000, p_provider_amount: 8_000_000, p_provider_currency: "NGN", p_idempotency: "dep_0123456789" });
-    expect(String(beginArgs().p_reference)).toMatch(/^frenz_coin_dep_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-    expect(dep.isCoinDepositReference(beginArgs().p_reference)).toBe(true);
-    expect(dep.coinDepositProviderOf(beginArgs().p_reference)).toBe("paystack");
-    expect(psCheckouts[0]).toMatchObject({ amount: 8_000_000, currency: "NGN", reference: beginArgs().p_reference });
-    expect(checkouts).toHaveLength(0);
-  });
-  it("Nigeria, the member switches to Flutterwave: a Flutterwave naira checkout instead", async () => {
-    expect(await begin({ market: "NG", country: "NG", provider: "flutterwave" })).toMatchObject({ ok: true, url: "https://checkout.flutterwave.com/new" });
-    expect(beginArgs()).toMatchObject({ p_provider: "flutterwave" });
-    expect(psCheckouts).toHaveLength(0);
-  });
-  // owner, 2026-11-03 (reverses "a member who switches gets Paystack" outside Nigeria): Paystack only in the admin's
-  // Paystack countries (default Nigeria) — lib/payments/paystack-countries.test.ts
-  it("outside the Paystack countries: Flutterwave only, and switching to Paystack is ignored", async () => {
-    expect(await begin({ market: "other", country: "GH" })).toMatchObject({ ok: true, url: "https://checkout.flutterwave.com/new" });
-    expect(await begin({ market: "other", country: "GH", provider: "paystack", idempotencyKey: "dep_9999999999" })).toMatchObject({ ok: true, url: "https://checkout.flutterwave.com/new" });
-    expect(psCheckouts).toHaveLength(0);
-  });
-  it("when the admin turns member choice off, the switch is ignored", async () => {
-    memberChoice = false;
-    await begin({ market: "NG", country: "NG", provider: "flutterwave" });
-    expect(beginArgs()).toMatchObject({ p_provider: "paystack" });
-  });
-  it("a name that isn't a rail never adds one", async () => {
-    await begin({ market: "NG", country: "NG", provider: "bachs" });
-    expect(beginArgs()).toMatchObject({ p_provider: "paystack" });
-  });
-  it("Paystack not configured: Nigeria's deposit goes through Flutterwave", async () => {
-    paystackOn = false;
-    expect(await begin({ market: "NG", country: "NG" })).toMatchObject({ ok: true, url: "https://checkout.flutterwave.com/new" });
-  });
-  it("Paystack DEFINITELY refused: closed, then Flutterwave under its own key; an UNKNOWN outcome never opens a second checkout", async () => {
-    const { PaystackHttpError } = await import("@/lib/paystack/paystack");
-    psInit = async () => {
-      throw new PaystackHttpError("Invalid key", 400);
-    };
-    expect(await begin({ market: "NG", country: "NG" })).toMatchObject({ ok: true, url: "https://checkout.flutterwave.com/new" });
-    expect(db.tables.ai_topup_attempts!.find((a) => a.reference === beginArgs(0).p_reference)).toMatchObject({ status: "failed" });
-    expect(beginArgs(1)).toMatchObject({ p_provider: "flutterwave", p_idempotency: "dep_0123456789-alt1" });
-
-    db.tables.ai_topup_attempts = [];
-    (db.rpc.begin_coin_deposit as ReturnType<typeof vi.fn>).mockClear();
-    checkouts.length = 0;
-    psInit = async () => {
-      throw new TypeError("fetch failed");
-    };
-    expect(await begin({ market: "NG", country: "NG", idempotencyKey: "dep_unknown_01" })).toMatchObject({ ok: false, reason: "checkout_unknown" });
-    expect(db.tables.ai_topup_attempts![0]).toMatchObject({ status: "verification_required" });
-    expect(checkouts).toHaveLength(0);
-  });
-});
 
 describe("settleCoinDeposit — a Paystack deposit (0299)", () => {
   beforeEach(() => {

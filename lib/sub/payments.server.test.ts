@@ -147,7 +147,7 @@ describe("identifiers are validated inside the helpers (audit R5)", () => {
   });
   it("startSubCheckout and settleOwnPendingSub refuse malformed ids before any read", async () => {
     db.failOn.profiles = "should not be read";
-    const out = await startSubCheckout({ subscriberId: S, email: "a@b.co", creatorId: evil, returnPath: "/" });
+    const out = await startSubCheckout({ subscriberId: S, email: "a@b.co", creatorId: evil, returnPath: "/", africaCountry: "NG" });
     expect(out).toMatchObject({ ok: false, status: 400 });
     expect(await settleOwnPendingSub("x", C)).toBe(false);
     expect(verify).not.toHaveBeenCalled();
@@ -161,7 +161,7 @@ describe("Part 5 — no accidental second purchase (startSubCheckout)", () => {
     db.tables.blocks = [];
   };
   const member = (days: number, over: Record<string, unknown> = {}) => [{ id: "m1", creator_id: C, member_id: S, status: "active", billing: "sub", period_end: new Date(Date.now() + days * 86_400_000).toISOString(), ...over }];
-  const start = () => startSubCheckout({ subscriberId: S, email: "a@b.co", creatorId: C, returnPath: "/account/subscriptions" });
+  const start = () => startSubCheckout({ subscriberId: S, email: "a@b.co", creatorId: C, returnPath: "/account/subscriptions", africaCountry: "NG" });
 
   it("a subscriber paid up beyond the renewal window is refused, and no purchase row is created", async () => {
     live();

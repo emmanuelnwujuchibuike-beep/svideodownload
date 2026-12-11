@@ -74,17 +74,13 @@ const setEnv = (on: boolean) => {
   }
 };
 
-const { POST } = await import("@/app/api/ai/subscriptions/checkout/route");
 const { POST: MANAGE } = await import("@/app/api/ai/subscriptions/manage/route");
-const { reconcilePendingPlanAttempts } = await import("./plan-attempts");
 const { handleFlutterwaveRenewal, handleFlutterwaveSubscriptionCancelled, activateFlutterwavePlan, reconcileFlutterwaveRenewals, applyReviewedRenewal } = await import("./flutterwave-plans");
 const { subscriptionIsActive } = await import("./subscription");
 const { scriptPlanBillingRpcs } = await import("@/lib/testing/plan-billing-model");
 const { getLandingSettings } = await import("@/lib/landing/settings");
 const { FlutterwaveHttpError } = await import("@/lib/flutterwave/client");
 
-const checkout = (body: Record<string, unknown> = { plan: "ai_pro" }, country?: string) => POST(new Request("https://frenzsave.com/api/ai/subscriptions/checkout", { method: "POST", headers: { "content-type": "application/json", "cf-ipcountry": country ?? "GH" }, body: JSON.stringify(body) }));
-const attempts = () => (db.tables.ai_topup_attempts ?? []).filter((r) => r.purpose === "ai_subscription");
 const subs = () => db.tables.ai_subscriptions ?? [];
 const config = async () => (await getLandingSettings()).frenzAiPlans as never;
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
@@ -115,128 +111,7 @@ beforeEach(() => {
   vi.spyOn(console, "info").mockImplementation(() => {});
 });
 
-describe("plan checkout — Flutterwave first, Paystack the backup", () => {
-  it("Flutterwave usable: the USD payment plan, the plan's own price, the attempt written FIRST; Paystack untouched", async () => {
-    const res = await checkout();
-    expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ provider: "flutterwave" });
-    expect(calls).toEqual(["fw:plan", "fw:checkout:123:1000:USD:row-first"]);
-    expect(attempts()[0]).toMatchObject({ provider: "flutterwave", item_id: "ai_pro", provider_amount: 1000, provider_currency: "USD", reference: expect.stringMatching(/^frenz_ai_plan_fw_/) });
-  });
-
-  it("Flutterwave not available (its gate closed) → Paystack, exactly as before", async () => {
-    setEnv(false);
-    expect(await (await checkout()).json()).toMatchObject({ provider: "paystack" });
-    expect(calls).toEqual(["paystack:init:row-first"]);
-  });
-
-  it("a plan with no Flutterwave plan id → Paystack", async () => {
-    expect(await (await checkout({ plan: "ai_max" })).json()).toMatchObject({ provider: "paystack" });
-    expect(calls.some((c) => c.startsWith("fw:"))).toBe(false);
-  });
-
-  it("the member picked Paystack (bank transfer / USSD — what Flutterwave plans can't take) → Paystack", async () => {
-    expect(await (await checkout({ plan: "ai_pro", provider: "paystack" })).json()).toMatchObject({ provider: "paystack" });
-    expect(calls.some((c) => c.startsWith("fw:checkout"))).toBe(false);
-  });
-
-  it("Flutterwave DEFINITELY refused → its attempt closed, then Paystack opens", async () => {
-    fwCheckout = async () => {
-      throw new FlutterwaveHttpError("Invalid plan", 400);
-    };
-    expect(await (await checkout()).json()).toMatchObject({ provider: "paystack" });
-    expect(attempts().map((a) => [a.provider, a.status]).sort()).toEqual([["flutterwave", "failed"], ["paystack", "pending"]]);
-  });
-
-  it("🔴 Flutterwave outcome UNKNOWN (timeout) → held; Paystack is NOT opened, the next tap waits", async () => {
-    fwCheckout = async () => {
-      throw Object.assign(new Error("aborted"), { name: "TimeoutError" });
-    };
-    const res = await checkout();
-    expect(res.status).toBe(503);
-    expect(await res.json()).toMatchObject({ code: "PAYMENT_CONFIRMING" });
-    expect(calls.some((c) => c.startsWith("paystack"))).toBe(false);
-    expect(attempts()[0]).toMatchObject({ provider: "flutterwave", status: "verification_required" });
-    fwVerify = (ref) => fwCharge(ref, { status: "pending" });
-    expect((await checkout()).status).toBe(409);
-    expect(calls.filter((c) => c.startsWith("fw:checkout"))).toHaveLength(1);
-  });
-
-  it("a Flutterwave plan that isn't USD (misconfigured) is never charged → Paystack", async () => {
-    fwPlan = { ...fwPlan, currency: "NGN" };
-    expect(await (await checkout()).json()).toMatchObject({ provider: "paystack" });
-    expect(calls.some((c) => c.startsWith("fw:checkout"))).toBe(false);
-  });
-
-  it("🔴 Part 6: a USD plan whose amount differs from the AI plan's shown price ($10.00) is never charged — Paystack's plan takes it", async () => {
-    for (const amountMinor of [999, 1001, 2000, 199]) {
-      calls.length = 0;
-      // each try starts clean (an open Paystack attempt from the previous try would be handed back instead)
-      db.tables.ai_topup_attempts = [];
-      fwPlan = { ...fwPlan, amountMinor };
-      expect(await (await checkout()).json(), String(amountMinor)).toMatchObject({ provider: "paystack" });
-      expect(calls.some((c) => c.startsWith("fw:checkout"))).toBe(false);
-    }
-  });
-
-  it("Part 6: a yearly Flutterwave plan is never sold as the monthly AI plan", async () => {
-    fwPlan = { ...fwPlan, interval: "yearly" };
-    expect(await (await checkout()).json()).toMatchObject({ provider: "paystack" });
-  });
-});
-
 describe("activation — the subscription is PROVEN and its contract stored (Part 3.3, H1)", () => {
-  const settle = async () => {
-    for (const r of attempts()) {
-      r.created_at = ago(20 * 60_000);
-      r.updated_at = ago(20 * 60_000);
-    }
-    return reconcilePendingPlanAttempts(await config());
-  };
-
-  it("a paid first charge activates the plan for one interval WITH the Flutterwave subscription id and the contract — once", async () => {
-    await checkout();
-    expect(await settle()).toMatchObject({ settled: 1 });
-    expect(subs()[0]).toMatchObject({ user_id: USER, plan: "ai_pro", status: "active", provider: "flutterwave", plan_code: "123", subscription_ref: "55", customer_ref: "a@b.co", contract_amount_minor: 1000, contract_currency: "USD", contract_interval: "monthly", current_period_start: "2026-10-23T10:00:00.000Z", current_period_end: "2026-11-23T10:00:00.000Z" });
-    expect(attempts()[0]).toMatchObject({ status: "success", charge_id: "901" });
-    expect(await settle()).toMatchObject({ examined: 0 });
-  });
-
-  it("paid, but Flutterwave shows no subscription for that charge yet → NO plan, the attempt stays open, a review says why; then it settles", async () => {
-    fwSubs = [];
-    await checkout();
-    expect(await settle()).toMatchObject({ settled: 0 });
-    expect(subs()).toHaveLength(0);
-    expect(attempts()[0]!.status).not.toBe("success");
-    expect(db.tables.plan_billing_reviews).toEqual([expect.objectContaining({ kind: "activation", status: "open", transaction_id: "901" })]);
-    fwSubs = [{ id: "55", status: "active", plan: "123", email: "a@b.co", amount: 10, tx: "901" }];
-    expect(await settle()).toMatchObject({ settled: 1 });
-    expect(subs()[0]).toMatchObject({ subscription_ref: "55" });
-  });
-
-  it("a subscription on ANOTHER plan, for another customer, or at another amount → no plan, a review (never a guess)", async () => {
-    for (const bad of [{ plan: "999" }, { email: "someone@else.co" }, { amount: 20 }]) {
-      db.tables.ai_topup_attempts = [];
-      db.tables.ai_subscriptions = [];
-      db.tables.plan_billing_reviews = [];
-      fwSubs = [{ id: "55", status: "active", plan: "123", email: "a@b.co", amount: 10, tx: "901", ...bad }];
-      await checkout();
-      expect(await settle()).toMatchObject({ mismatched: 1 });
-      expect(subs()).toHaveLength(0);
-      expect(db.tables.plan_billing_reviews).toHaveLength(1);
-    }
-  });
-
-  it("an overpaid or underpaid first charge activates nothing — held as a mismatch", async () => {
-    for (const amount of [1001, 999]) {
-      db.tables.ai_topup_attempts = [];
-      await checkout();
-      fwVerify = (ref) => fwCharge(ref, { amountMinor: amount });
-      expect(await settle()).toMatchObject({ mismatched: 1 });
-      expect(subs()).toHaveLength(0);
-    }
-  });
-
   it("AI Pro → AI Max on Flutterwave: the OLD subscription is cancelled by its stored id only AFTER the new one is active", async () => {
     subs().push({ user_id: USER, plan: "ai_pro", status: "active", provider: "flutterwave", plan_code: "123", subscription_ref: "44", customer_ref: "a@b.co", contract_amount_minor: 1000, contract_currency: "USD", contract_interval: "monthly", current_period_end: new Date(Date.now() + 9 * 86_400_000).toISOString(), cancel_at_period_end: false, activated_at: ago(86_400_000) });
     fwSubs = [
@@ -603,102 +478,3 @@ describe("Part 3.3.2 — admin Apply needs Flutterwave's proof AT APPLY TIME (H1
   });
 });
 
-describe("Part 3.3.2 — activation hardening (L1, L2, M1) and the trusted contract source", () => {
-  const settle = async () => {
-    for (const r of attempts()) {
-      r.created_at = ago(20 * 60_000);
-      r.updated_at = ago(20 * 60_000);
-    }
-    return reconcilePendingPlanAttempts(await config());
-  };
-
-  it("the checkout stores the SERVER-chosen Flutterwave plan id with the attempt", async () => {
-    await checkout();
-    expect(attempts()[0]!.metadata).toEqual({ provider_plan_id: "123" });
-  });
-
-  it("L2 — the admin changes the plan id after checkout: activation is held to the STORED id (123), not today's (999)", async () => {
-    await checkout();
-    mockAiProPlanId = "999";
-    expect(await settle()).toMatchObject({ settled: 1 });
-    expect(subs()[0]).toMatchObject({ plan_code: "123", subscription_ref: "55" });
-  });
-
-  it("L2 — an attempt with NO stored plan id (from before 3.3.2) fails closed into review; never guessed from config", async () => {
-    await checkout();
-    delete attempts()[0]!.metadata;
-    expect(await settle()).toMatchObject({ mismatched: 1 });
-    expect(subs()).toHaveLength(0);
-    expect(db.tables.plan_billing_reviews).toEqual([expect.objectContaining({ kind: "activation", reason: expect.stringMatching(/no stored Flutterwave plan id/) })]);
-  });
-
-  it("L1 — a missing charge email, or a missing subscription email, fails closed (mismatch + review)", async () => {
-    for (const mutate of [() => (fwVerify = (ref: string) => fwCharge(ref, { customerEmail: null })), () => (fwSubs[0]!.email = "")]) {
-      db.tables.ai_topup_attempts = [];
-      db.tables.plan_billing_reviews = [];
-      fwSubs = [{ id: "55", status: "active", plan: "123", email: "a@b.co", amount: 10, tx: "901" }];
-      fwVerify = (ref) => fwCharge(ref);
-      await checkout();
-      mutate();
-      expect(await settle()).toMatchObject({ mismatched: 1 });
-      expect(subs()).toHaveLength(0);
-      expect(db.tables.plan_billing_reviews).toHaveLength(1);
-    }
-  });
-
-  it("several subscriptions for one first charge, or an unknown interval → fail closed", async () => {
-    fwSubs = [{ id: "55", status: "active", plan: "123", email: "a@b.co", amount: 10, tx: "901" }, { id: "56", status: "active", plan: "123", email: "a@b.co", amount: 10, tx: "901" }];
-    await checkout();
-    expect(await settle()).toMatchObject({ mismatched: 1 });
-    db.tables.ai_topup_attempts = [];
-    fwSubs = [{ id: "55", status: "active", plan: "123", email: "a@b.co", amount: 10, tx: "901" }];
-    await checkout();
-    fwPlan = { ...fwPlan, interval: "every-3-weeks" };
-    expect(await settle()).toMatchObject({ mismatched: 1 });
-    expect(subs()).toHaveLength(0);
-  });
-
-  it("the subscription lookup errors → retryable: no plan, the attempt stays open; it settles once Flutterwave answers", async () => {
-    await checkout();
-    const real = fwSubs;
-    fwSubs = new Proxy(real, { get: () => { throw new Error("network"); } }) as never;
-    expect(await settle()).toMatchObject({ settled: 0, mismatched: 0 });
-    expect(subs()).toHaveLength(0);
-    expect(attempts()[0]!.status).not.toBe("mismatch");
-    fwSubs = real;
-    expect(await settle()).toMatchObject({ settled: 1 });
-  });
-
-  it("no amount on the subscription record → the contract is the VERIFIED first charge (matched exactly to the attempt, read from the plan's fixed amount)", async () => {
-    fwSubs[0]!.amount = null;
-    await checkout();
-    expect(await settle()).toMatchObject({ settled: 1 });
-    expect(subs()[0]).toMatchObject({ contract_amount_minor: 1000, contract_currency: "USD", contract_interval: "monthly" });
-  });
-
-  it("M1 — an AI plan whose Flutterwave plan has NO fixed amount never opens a Flutterwave checkout (no attempt); Paystack may follow", async () => {
-    fwPlan = { ...fwPlan, amountMinor: null };
-    expect(await (await checkout()).json()).toMatchObject({ provider: "paystack" });
-    expect(calls.some((c) => c.startsWith("fw:checkout"))).toBe(false);
-    expect(attempts().some((a) => a.provider === "flutterwave")).toBe(false);
-  });
-});
-
-describe("Nigeria (2026-10-24) — AI plans: a one-off naira month, or a card subscription", () => {
-  beforeEach(() => {
-    process.env.FLUTTERWAVE_VERIFIED_CURRENCIES = "USD,NGN";
-  });
-  it("the default button: ONE month in naira ($10.00 at ₦1,600 = ₦16,000), no payment plan — every naira method shows", async () => {
-    expect(await (await checkout({ plan: "ai_pro", provider: "flutterwave" }, "NG")).json()).toMatchObject({ provider: "flutterwave" });
-    expect(calls).toEqual(["fw:checkout:undefined:1600000:NGN:row-first"]);
-    expect(attempts()[0]).toMatchObject({ provider_currency: "NGN", provider_amount: 1_600_000, metadata: { one_off_period: "monthly" } });
-  });
-  it("the card button (no naira plan set): the USD payment plan, as everywhere else", async () => {
-    expect(await (await checkout({ plan: "ai_pro", billing: "renew", provider: "flutterwave" }, "NG")).json()).toMatchObject({ provider: "flutterwave" });
-    expect(calls).toEqual(["fw:plan", "fw:checkout:123:1000:USD:row-first"]);
-  });
-  it("outside Nigeria the body cannot ask for a naira month", async () => {
-    await checkout({ plan: "ai_pro", billing: "once" }, "US");
-    expect(calls).toEqual(["fw:plan", "fw:checkout:123:1000:USD:row-first"]);
-  });
-});

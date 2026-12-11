@@ -11,8 +11,9 @@ import { Badge, Card, Message, Toggle } from "./coin-admin-ui";
 type SensitiveFetch = (input: RequestInfo, init?: RequestInit) => Promise<Response>;
 
 const METHODS: { id: keyof CoinDepositMethods; label: string; hint: string }[] = [
-  { id: "flutterwave", label: "Flutterwave", hint: "Card and bank checkout through Flutterwave." },
-  { id: "paystack", label: "Paystack", hint: "Card, bank transfer and USSD through Paystack." },
+  // 2026-12-11: Korapay is the one card / bank deposit (members in Africa). Paystack and Flutterwave take no new payments,
+  // so their switches are gone from here; the rest of the world deposits crypto (its own tab).
+  { id: "korapay", label: "Korapay (Africa)", hint: "Card, bank transfer and mobile money through Korapay, for members in Africa." },
 ];
 
 /**

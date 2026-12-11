@@ -118,7 +118,7 @@ export function SubPayoutSettings({ feePercent: feeProp, className, variant = "c
           </div>
         ) : (
           <div className="rounded-[20px] border border-frenz-line bg-frenz-card p-3.5 shadow-frenz-card">
-            <p className="m-0 mb-2 text-[13px] text-frenz-muted">Save your bank once. Paystack confirms who it belongs to.</p>
+            <p className="m-0 mb-2 text-[13px] text-frenz-muted">Save your bank once. Korapay confirms who it belongs to.</p>
             <AccountForm
               initialAuto={account?.autoWithdraw ?? true}
               canCancel={!!account}
@@ -149,7 +149,7 @@ export function SubPayoutSettings({ feePercent: feeProp, className, variant = "c
               {account.bankName} ••••{account.last4} · {account.accountName}
             </p>
           ) : (
-            <p className="text-[12.5px] text-muted-foreground">Save your bank once. Paystack confirms who it belongs to.</p>
+            <p className="text-[12.5px] text-muted-foreground">Save your bank once. Korapay confirms who it belongs to.</p>
           )}
         </div>
       </div>

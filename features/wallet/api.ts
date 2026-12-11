@@ -164,7 +164,7 @@ export const walletApi = {
   lookup: (number: string, signal?: AbortSignal) => get<{ ok: true; name: string; handle: string | null; avatarUrl: string | null }>(`/api/ai/wallet/transfer/lookup?number=${encodeURIComponent(number)}`, signal),
   transfer: (b: { accountNumber: string; amountCents: number; idempotencyKey: string; note: string | null; pin: string; storyId?: string }) =>
     post<{ ok: true; transferId: string; amountCents: number; feeCents: number; totalCents: number; duplicate: boolean }>("/api/coin/transfers", b),
-  deposit: (b: { amountCents: number; idempotencyKey: string; provider?: "flutterwave" | "paystack" }) => post<{ ok: true; url: string; reference: string; amountCents: number; holdHours: number; reused: boolean }>("/api/coin/deposits", b),
+  deposit: (b: { amountCents: number; idempotencyKey: string; region: "africa" }) => post<{ ok: true; url: string; reference: string; amountCents: number; holdHours: number; reused: boolean }>("/api/coin/deposits", b),
   cryptoDeposit: (b: { amountCents: number; idempotencyKey: string; rail: string }) => post<{ ok: true; deposit: CryptoDeposit; reused: boolean }>("/api/coin/crypto-deposits", b),
   myCryptoDeposit: (signal?: AbortSignal) => get<{ ok: true; deposit: CryptoDeposit | null }>("/api/coin/crypto-deposits", signal),
   submitCryptoTx: (reference: string, txHash: string) => post<{ ok: true; deposit: CryptoDeposit }>("/api/coin/crypto-deposits/tx", { reference, txHash }),

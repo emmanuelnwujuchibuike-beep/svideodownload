@@ -110,15 +110,16 @@ describe("the capability gate decides, never the table", () => {
     expect(routePayment({ ...PAYSTACK_HERE,  purpose: "wallet_topup", market: "NG", routing, usable: gate("wallet_topup") })).toEqual(["paystack", "flutterwave"]);
     expect(routePayment({ ...PAYSTACK_HERE,  purpose: "ad_campaign", market: "NG", routing, usable: gate("ad_campaign"), preferred: "flutterwave" })).toEqual(["paystack"]);
   });
-  it("AI plans (2026-10-23): Flutterwave only through its gate AND a plan id, Paystack the backup — the table never decides alone", () => {
-    const src = readFileSync(join(process.cwd(), "app/api/ai/subscriptions/checkout/route.ts"), "utf8");
-    expect(src).toContain('usable: (p) => (p === "flutterwave" ? flutterwaveOk : p === "paystack" && paystackOk)');
-    expect(src).toContain('const flutterwaveOk = sameRail !== "paystack" && flutterwaveUsableFor("ai_subscription", await getFlutterwaveConfig()) && !!plan.flutterwavePlanId;');
-    // Part 3.3: an upgrade stays on the rail billing the current plan (neither provider can cancel the other's subscription)
-    expect(src).toContain('const paystackOk = sameRail !== "flutterwave" && (await paystackEnabled()) && !!plan.paystackPlanCode;');
-    const site = readFileSync(join(process.cwd(), "app/api/checkout/route.ts"), "utf8");
-    expect(site).toContain('const flutterwaveOk = sameRail !== "paystack" && flutterwaveUsableFor("site_subscription", fw) && !!fwPlanId;');
-    expect(site).toContain('const paystackPlanCode = sameRail !== "flutterwave" && (await paystackEnabled()) ? await planCodeForPlan(planId) : null;');
+  it("plans (owner 2026-12-11): Africa pays ONE month through Korapay after the server's region check — no Paystack or Flutterwave plan opens", () => {
+    for (const [f, purpose] of [["app/api/ai/subscriptions/checkout/route.ts", "ai_subscription"], ["app/api/checkout/route.ts", "site_subscription"]] as const) {
+      const src = readFileSync(join(process.cwd(), f), "utf8");
+      expect(src, f).toContain("africaCheckout(request.headers, parsed.data.region)");
+      expect(src, f).toContain("openKorapayPlanMonth({");
+      expect(src, f).toContain(`purpose: "${purpose}"`);
+      expect(src, f).toContain("africaCountry: where.country,");
+      // teeth: none of the retired plan checkouts can be reached from here
+      expect(src, f).not.toMatch(/initializeSitePlanCharge|openFlutterwavePlan|paystackPlanCode|flutterwavePlanId|routePayment\(/);
+    }
   });
   it("the admin save accepts the table it is shown (Flutterwave, the new purposes, the version) — it used to reject it", () => {
     const route = readFileSync(join(process.cwd(), "app/api/admin/landing/route.ts"), "utf8");

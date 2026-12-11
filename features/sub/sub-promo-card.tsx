@@ -108,7 +108,7 @@ export function SubPromoCard({ handle, live, onOpen, onClose }: { handle: string
       ) : (
         <>
           <h2 className="relative mt-[26px] text-[30px] font-extrabold leading-[1.08] tracking-[-0.8px]">Get paid for your content</h2>
-          <p className="relative mt-2.5 text-[16px] leading-[1.5] text-white/[.86]">Set a monthly price, post subscriber-only photos and videos, and withdraw your earnings through Paystack or Flutterwave.</p>
+          <p className="relative mt-2.5 text-[16px] leading-[1.5] text-white/[.86]">Set a monthly price, post subscriber-only photos and videos, and withdraw your earnings to your bank.</p>
           <button type="button" onClick={onOpen} className="relative mt-5 flex h-[58px] w-full items-center justify-center gap-2.5 rounded-full bg-white text-[18px] font-extrabold text-[rgb(75,63,224)] shadow-[0_10px_24px_-12px_rgba(20,10,80,.55)] transition active:scale-[0.97]">
             Set up in 4 steps
             <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">

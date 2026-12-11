@@ -27,25 +27,29 @@ export const PAYSTACK_PAYOUT_COUNTRIES: readonly string[] = ["NG", "GH", "ZA", "
  * Before 2026-10-29 "flutterwave" silently meant the third row, which is how a payout the admin routed to Flutterwave
  * could leave through Paystack. A saved "flutterwave" now means exactly what it says.
  */
-export const PAYOUT_ROUTES = ["flutterwave", "paystack", "flutterwave_paystack_backup"] as const;
+/*
+  🔴 2026-12-11 (owner): "withdrawals off Paystack / Flutterwave" — bank withdrawals leave through KORAPAY only (the
+  African banks it pays: Nigeria, Kenya, South Africa); everyone else withdraws in crypto. Korapay is the one route left:
+  a stored "flutterwave" / "paystack" / backup choice now reads as Korapay. A payout already sent on an old rail still
+  settles through THAT rail (its reference prefix says which, lib/rewards/payout-refs.ts).
+*/
+export const PAYOUT_ROUTES = ["korapay"] as const;
 export type PayoutRoute = (typeof PAYOUT_ROUTES)[number];
-export const DEFAULT_PAYOUT_ROUTE: PayoutRoute = "flutterwave";
+export const DEFAULT_PAYOUT_ROUTE: PayoutRoute = "korapay";
 
 /** What the admin reads for each route. */
 export const PAYOUT_ROUTE_LABELS: Record<PayoutRoute, string> = {
-  flutterwave: "Flutterwave only (default)",
-  paystack: "Paystack only",
-  flutterwave_paystack_backup: "Flutterwave, with Paystack as backup",
+  korapay: "Korapay (African banks)",
 };
 
-/** A stored value → a route; anything unknown is the default, Flutterwave only. */
+/** A stored value → a route; anything unknown (including the retired Paystack / Flutterwave routes) is Korapay. */
 export function normalizePayoutRoute(v: unknown): PayoutRoute {
   return (PAYOUT_ROUTES as readonly unknown[]).includes(v) ? (v as PayoutRoute) : DEFAULT_PAYOUT_ROUTE;
 }
 
-/** The rail for a coin payout into a bank in `country` (two letters). Unknown → Flutterwave, the rail that reaches most countries. */
-export function coinPayoutRail(country: string | null | undefined): "paystack" | "flutterwave" {
-  return PAYSTACK_PAYOUT_COUNTRIES.includes((country ?? "").trim().toUpperCase()) ? "paystack" : "flutterwave";
+/** The rail for a coin payout into a bank in `country` (two letters): Korapay since 2026-12-11, wherever the bank is. */
+export function coinPayoutRail(_country: string | null | undefined): PayoutRoute {
+  return "korapay";
 }
 
 /**

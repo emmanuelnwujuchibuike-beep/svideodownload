@@ -12,6 +12,7 @@ import type { SubState, TxState } from "@/lib/sub/lifecycle";
 import type { SubscriptionItem, TxPage } from "@/lib/sub/subscriptions";
 import { cn } from "@/lib/utils";
 import { profilePath } from "@/lib/social/profile-url";
+import { postForCheckoutUrl, postWalletPay, usePaymentRegion } from "@/features/payments/use-payment-region";
 
 /**
  * Subscriptions (Frenz Exclusive Part 5) — the member's own paid subscriptions and payments.
@@ -86,22 +87,23 @@ export function SubscriptionsManager({ initial, initialTx }: { initial: Subscrip
     await reload();
   };
 
-  const renew = async (item: SubscriptionItem) => {
+  // owner 2026-12-11: Renew opens the region page — Africa pays with Korapay, the rest of the world from the wallet
+  const region = usePaymentRegion();
+  const renew = (item: SubscriptionItem) => {
     haptic("selection");
-    setBusy(`renew:${item.id}`);
     setNote(null);
-    const res = await fetch("/api/sub/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ creatorId: item.creator.id, returnPath: RETURN_PATH }) }).catch(() => null);
-    const j = await json<{ url?: string; error?: string }>(res);
-    if (res?.ok && j?.url) {
-      window.location.assign(j.url);
-      return;
-    }
-    setBusy(null);
-    setNote(j?.error ?? "Couldn't open the payment. Nothing was charged. Try again.");
+    region.open({
+      title: `Renew ${item.creator.displayName}`,
+      priceUsdCents: null,
+      africa: () => postForCheckoutUrl("/api/sub/checkout", { creatorId: item.creator.id, returnPath: RETURN_PATH }),
+      world: () => postWalletPay("/api/sub/wallet-pay", { creatorId: item.creator.id }, "Renewed."),
+      onWorldPaid: () => void reload(),
+    });
   };
 
   return (
     <div>
+      {region.gate}
       <div aria-live="polite">{note ? <p className={cn("mb-4 rounded-2xl px-3.5 py-2.5 text-[13.5px]", EX_CARD)}>{note}</p> : null}</div>
 
       <section className="mb-7" aria-labelledby="subs-list">

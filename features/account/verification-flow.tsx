@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 // Types come from `verification-shared`, NOT `verification` — the latter is `server-only`.
 import { VERIFICATION_CATEGORIES, type VerificationCategory, type VerificationState } from "@/lib/social/verification-shared";
 import { cn } from "@/lib/utils";
+import { postForCheckoutUrl, postWalletPay, usePaymentRegion } from "@/features/payments/use-payment-region";
 
 /**
  * Verification — the member's side, as design/frenz-verification.html (owner, 2026-10-28).
@@ -188,6 +189,7 @@ function Apply({ handle, avatarUrl, offer, rejected }: { handle: string | null; 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [shake, setShake] = useState(0);
+  const region = usePaymentRegion();
   const headingRef = useRef<HTMLDivElement>(null);
   const paid = offer.enabled;
   const lastStep: Step = paid ? 4 : 3;
@@ -277,16 +279,17 @@ function Apply({ handle, avatarUrl, offer, rejected }: { handle: string | null; 
     }
     if (step === 4) {
       setBusy(true);
-      // the details first (saved as a draft until the payment is confirmed), then the existing secure checkout
+      // the details first (saved as a draft until the payment is confirmed), then the region page (owner 2026-12-11):
+      // Africa → Korapay, the rest of the world → paid from the Frenz Coin wallet
       if (!(await save())) return setBusy(false);
-      const res = await fetch("/api/verification/paid", { method: "POST" }).catch(() => null);
-      const json = (await res?.json().catch(() => null)) as { ok?: boolean; url?: string; error?: string } | null;
-      if (json?.ok && json.url) {
-        window.location.href = json.url;
-        return;
-      }
-      setProblem(json?.error ?? "Couldn't open the checkout. Try again.");
       setBusy(false);
+      region.open({
+        title: "Get verified",
+        priceUsdCents: offer.priceCents,
+        africa: () => postForCheckoutUrl("/api/verification/paid", {}),
+        world: () => postWalletPay("/api/verification/paid/wallet", {}, "You're verified."),
+        onWorldPaid: () => router.refresh(),
+      });
       return;
     }
     go((step + 1) as Step);
@@ -302,6 +305,8 @@ function Apply({ handle, avatarUrl, offer, rejected }: { handle: string | null; 
   const stepName = ["Get the blue tick", "Identity", "Selfie", "Review", "Payment"][step]!;
 
   return (
+    <>
+    {region.gate}
     <Frame
       title="Verification"
       sub={stepName}
@@ -514,6 +519,7 @@ function Apply({ handle, avatarUrl, offer, rejected }: { handle: string | null; 
         ) : null}
       </div>
     </Frame>
+    </>
   );
 }
 

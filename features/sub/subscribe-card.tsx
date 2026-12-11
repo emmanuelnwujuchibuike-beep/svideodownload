@@ -3,10 +3,10 @@
 import { BadgeCheck, Check, Loader2, Lock, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { EX_CARD, exPrimary } from "@/features/sub/ui";
-import { WalletPayButton } from "@/features/sub/wallet-pay-button";
+import { postForCheckoutUrl, postWalletPay, usePaymentRegion } from "@/features/payments/use-payment-region";
 import { usd } from "@/lib/creator/membership/engine";
 import { withXrefParam, xrefFromSearch } from "@/lib/exclusive-affiliate/link";
 import { haptic } from "@/lib/motion/haptics";
@@ -97,35 +97,32 @@ export function CreatorSubscribeCard({
   const [selected, setSelected] = useState(() => Math.max(0, options.findIndex((o) => o.months === 1)));
   const chosen = pickable ? (options[selected] ?? null) : null;
   const choiceLine = chosen ? `${usd(chosen.totalCents)} for ${chosen.periodDays} days` : v.priceLine;
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const note: string | null = null;
   const router = useRouter();
-  // 0320: paid from the Frenz Coin wallet — access is already open, so the page re-reads the membership
-  const walletLabel = `Pay from wallet${choiceLine ? ` · ${choiceLine}` : ""}`;
-  const onWalletPaid = () => router.refresh();
-  // Part 4: a synchronous latch — two taps in the same frame (before "busy" re-renders the button) start ONE checkout
-  const starting = useRef(false);
+  const region = usePaymentRegion();
+  // the buttons hold still while the region page is open
+  const busy = region.gate !== null;
   // 0318: an Exclusive affiliate click this visit arrived through (/x/<code> adds ?xref=<click id>). It goes to checkout,
   // which attributes it on the server before the payment opens, and rides through "Sign in to subscribe" — so an app or
   // browser that doesn't share the click's cookie keeps it. It never changes the price; the server validates it.
   const [xref, setXref] = useState<string | null>(null);
   useEffect(() => setXref(xrefFromSearch(window.location.search)), []);
 
-  const checkout = async () => {
-    if (starting.current) return;
-    starting.current = true;
+  /*
+    Owner 2026-12-11: Subscribe / Renew opens the region page. Africa → Korapay (the server checks the pick against the
+    device's own location). Rest of the world → paid from the Frenz Coin wallet (funded with crypto); access is open at
+    once, so the page re-reads the membership. The option and the affiliate click go with either.
+  */
+  const checkout = () => {
     haptic("selection");
-    setBusy(true);
-    setNote(null);
-    const res = await fetch("/api/sub/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ creatorId, returnPath, ...(chosen ? { months: chosen.months, promotionId: chosen.promotion?.id ?? null } : {}), ...(xref ? { xref } : {}) }) }).catch(() => null);
-    const j = (await res?.json().catch(() => null)) as { url?: string; error?: string } | null;
-    if (res?.ok && j?.url) {
-      window.location.assign(j.url);
-      return;
-    }
-    starting.current = false;
-    setBusy(false);
-    setNote(res?.status === 401 ? "Sign in again to subscribe." : (j?.error ?? "Couldn't open the payment. Nothing was charged. Try again."));
+    const option = chosen ? { months: chosen.months, promotionId: chosen.promotion?.id ?? null } : {};
+    region.open({
+      title: `Subscribe to ${creatorName}`,
+      priceUsdCents: chosen?.totalCents ?? quote?.totalCents ?? null,
+      africa: () => postForCheckoutUrl("/api/sub/checkout", { creatorId, returnPath, ...option, ...(xref ? { xref } : {}) }),
+      world: () => postWalletPay("/api/sub/wallet-pay", { creatorId, ...option, autoRenew: true, ...(xref ? { xref } : {}) }, "You're subscribed."),
+      onWorldPaid: () => router.refresh(),
+    });
   };
 
   if (v.tone === "active") {
@@ -143,21 +140,21 @@ export function CreatorSubscribeCard({
         {v.action === "renew" && pickable ? <OptionPicker options={options} selected={selected} onSelect={setSelected} /> : null}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {v.action === "renew" ? (
-            <button type="button" onClick={() => void checkout()} disabled={busy} className={exPrimary}>
+            <button type="button" onClick={checkout} disabled={busy} className={exPrimary}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RotateCcw className="h-4 w-4" aria-hidden />}
-              {busy ? "Opening secure payment…" : `${v.actionLabel}${choiceLine ? ` · ${choiceLine}` : ""}`}
+              {`${v.actionLabel}${choiceLine ? ` · ${choiceLine}` : ""}`}
             </button>
           ) : null}
           <Link href="/account/subscriptions" prefetch={false} className="text-[13px] font-semibold text-primary">
             Manage subscription
           </Link>
         </div>
-        {v.action === "renew" ? <WalletPayButton creatorId={creatorId} months={chosen?.months} promotionId={chosen ? (chosen.promotion?.id ?? null) : undefined} label={walletLabel} onPaid={onWalletPaid} /> : null}
         {note ? (
           <p role="alert" className="mt-1.5 text-[12.5px] font-medium text-rose-600 dark:text-rose-400">
             {note}
           </p>
         ) : null}
+        {region.gate}
       </section>
     );
   }
@@ -206,20 +203,19 @@ export function CreatorSubscribeCard({
             {v.actionLabel}
           </Link>
         ) : (
-          <button type="button" onClick={() => void checkout()} disabled={busy} className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-frenz-gradient text-[15px] font-bold text-white transition active:scale-[0.99] disabled:opacity-60">
+          <button type="button" onClick={checkout} disabled={busy} className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-frenz-gradient text-[15px] font-bold text-white transition active:scale-[0.99] disabled:opacity-60">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-            {busy ? "Opening secure payment…" : `${v.actionLabel}${choiceLine ? ` · ${choiceLine}` : ""}`}
+            {`${v.actionLabel}${choiceLine ? ` · ${choiceLine}` : ""}`}
           </button>
         )}
-        {v.action !== "sign_in" ? <WalletPayButton creatorId={creatorId} months={chosen?.months} promotionId={chosen ? (chosen.promotion?.id ?? null) : undefined} label={walletLabel} onPaid={onWalletPaid} /> : null}
         {chosen ? (
           <p className="mt-2 text-center text-xs text-frenz-muted">{chosen.feeCents > 0 ? `${usd(chosen.priceCents)} to ${creatorName} + ${usd(chosen.feeCents)} service fee` : `All of it goes to ${creatorName}`}</p>
         ) : v.feeLine ? (
           <p className="mt-2 text-center text-xs text-frenz-muted">{v.feeLine}</p>
         ) : null}
-        <p className="mt-1 text-center text-xs font-semibold text-frenz-ink">A card payment is paid once and doesn&apos;t renew. From your wallet, it can renew automatically.</p>
+        <p className="mt-1 text-center text-xs font-semibold text-frenz-ink">In Africa, paid once with Korapay and it doesn&apos;t renew. Elsewhere, paid from your wallet with crypto and it can renew automatically.</p>
         <p className="mt-1 text-center text-xs text-frenz-muted">
-          {(chosen?.periodDays ?? period) ? `One payment for ${chosen?.periodDays ?? period} days — you renew when you choose. ` : ""}Paid on a secure checkout; unlocks once the payment is confirmed.
+          {(chosen?.periodDays ?? period) ? `One payment for ${chosen?.periodDays ?? period} days. ` : ""}Unlocks once the payment is confirmed.
         </p>
         {note ? (
           <p role="alert" className="mt-1.5 text-center text-[12.5px] font-medium text-rose-600 dark:text-rose-400">
@@ -227,6 +223,7 @@ export function CreatorSubscribeCard({
           </p>
         ) : null}
       </div>
+      {region.gate}
     </section>
   );
 }

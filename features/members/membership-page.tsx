@@ -12,6 +12,7 @@ import { FEEDBACK_ASPECTS, MEMBER_ROLES, RECOGNITIONS, SPONSOR_KINDS, usd, type 
 import type { CreatorPage, Membership } from "@/lib/creator/membership/server";
 import { cn } from "@/lib/utils";
 import { profilePath } from "@/lib/social/profile-url";
+import { postForCheckoutUrl, postWalletPay, usePaymentRegion } from "@/features/payments/use-payment-region";
 
 /**
  * A creator's membership page (Feature 19 · Part 13).
@@ -69,23 +70,24 @@ export function MembershipPage({ data }: { data: CreatorPage }) {
     }
   };
 
-  const subscribe = async () => {
+  // owner 2026-12-11: Subscribe opens the region page — Africa pays with Korapay, the rest of the world from the wallet
+  const region = usePaymentRegion();
+  const subscribe = () => {
     haptic("selection");
-    setBusy("sub");
     setNote(null);
-    const res = await fetch("/api/sub/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ creatorId: c.id, returnPath: subTab }) }).catch(() => null);
-    const j = (await res?.json().catch(() => null)) as { url?: string; error?: string } | null;
-    if (res?.ok && j?.url) {
-      window.location.assign(j.url);
-      return;
-    }
-    setBusy(null);
-    setNote(j?.error ?? "Couldn't open the payment. Try again.");
+    region.open({
+      title: `Subscribe to ${c.displayName}`,
+      priceUsdCents: null,
+      africa: () => postForCheckoutUrl("/api/sub/checkout", { creatorId: c.id, returnPath: subTab }),
+      world: () => postWalletPay("/api/sub/wallet-pay", { creatorId: c.id, autoRenew: true }, "You're subscribed."),
+      onWorldPaid: () => window.location.reload(),
+    });
   };
 
   return (
     <div className="relative isolate">
       <AmbientWash />
+      {region.gate}
       <header className="mb-5 flex items-start gap-2 pt-1">
         <Link href={`${profilePath(c.handle)}`} aria-label="Back to profile" className="-ml-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition hover:bg-black/[0.04] active:bg-black/[0.08]">
           <ArrowLeft className="h-5 w-5" aria-hidden />
@@ -205,7 +207,7 @@ export function MembershipPage({ data }: { data: CreatorPage }) {
                 <p className="mt-2 text-[13.5px] text-foreground/80">
                   {c.displayName}&apos;s subscriber-only photos and videos. Private: they can&apos;t be shared, linked or downloaded.
                 </p>
-                <p className="mt-1.5 text-[12.5px] text-muted-foreground">Paid securely through Flutterwave or Paystack. No automatic renewal.</p>
+                <p className="mt-1.5 text-[12.5px] text-muted-foreground">Africa pays with Korapay, the rest of the world with crypto from your wallet. No automatic renewal.</p>
                 <div className="mt-3.5">
                   {data.viewer.isCreator ? null : !data.viewer.signedIn ? (
                     <Link href={`/login?next=${encodeURIComponent(`${profilePath(c.handle)}/membership`)}`} prefetch={false} className={exPrimary}>
@@ -218,7 +220,7 @@ export function MembershipPage({ data }: { data: CreatorPage }) {
                   ) : (
                     <button type="button" className={exPrimary} disabled={!!busy} onClick={() => void subscribe()}>
                       {busy === "sub" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-                      {busy === "sub" ? "Opening Paystack…" : "Subscribe"}
+                      {busy === "sub" ? "Opening…" : "Subscribe"}
                     </button>
                   )}
                 </div>

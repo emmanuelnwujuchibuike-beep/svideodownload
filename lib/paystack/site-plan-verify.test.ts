@@ -88,10 +88,8 @@ describe("a paid Pro / Business plan on Paystack always activates", () => {
     expect(synced).toHaveLength(0);
   });
 
-  it("wired in: the checkout names the plan, the webhook and the /account return both confirm with Paystack", () => {
-    const checkout = readFileSync("app/api/checkout/route.ts", "utf8");
-    // owner 12-01: no plan attached (every payment method) — the plan named in OUR metadata, at the plan's own price
-    expect(checkout).toContain("initializeSitePlanCharge({ email: c.email, userId: c.userId, amount: facts.amount, currency: facts.currency, callbackUrl: c.callbackUrl, plan: c.planId })");
+  it("wired in: a Paystack plan payment still in flight is confirmed by the webhook and the /account return (no NEW Paystack checkout opens since 2026-12-11)", () => {
+    expect(readFileSync("app/api/checkout/route.ts", "utf8")).not.toContain("initializeSitePlanCharge(");
     expect(readFileSync("lib/paystack/paystack.ts", "utf8")).toContain("metadata: { user_id: opts.userId, purpose: SITE_PLAN_PURPOSE, site_plan: opts.plan },");
     const hook = readFileSync("app/api/paystack/webhook/route.ts", "utf8");
     const verifyAt = hook.indexOf("activateSitePlanFromReference(event.data.reference, null)");

@@ -77,7 +77,7 @@ describe("🔴 an unknown provider never grants Pro (Phase 1 audit: it used to g
     }
   });
   it("teeth: every provider the resolver knows is listed, and each one CAN be current", () => {
-    expect([...KNOWN_PLAN_PROVIDERS].sort()).toEqual(["flutterwave", "manual", "paystack", "paystack_trial", "wallet"]);
+    expect([...KNOWN_PLAN_PROVIDERS].sort()).toEqual(["flutterwave", "korapay", "manual", "paystack", "paystack_trial", "wallet"]);
     for (const provider of KNOWN_PLAN_PROVIDERS) {
       expect(live({ provider, status: provider === "paystack_trial" ? "trialing" : "active", current_period_end: at(D), cancel_at_period_end: false }), provider).toBe(true);
     }

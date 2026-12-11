@@ -127,6 +127,9 @@ export interface FrenzCoinConfig {
 }
 
 export interface CoinDepositMethods {
+  /** 2026-12-11: the card / bank deposit for members in Africa — the switch that decides the deposit page today */
+  korapay: boolean;
+  /** retired rails (no new payments since 2026-12-11) — kept so a stored choice still reads */
   flutterwave: boolean;
   paystack: boolean;
 }
@@ -135,7 +138,7 @@ export type CoinAdminAlerts = "both" | "push" | "email" | "off";
 export const COIN_ADMIN_ALERTS: readonly CoinAdminAlerts[] = ["both", "push", "email", "off"];
 
 export type CoinPayoutProvider = PayoutRoute | "by_country";
-export const COIN_PAYOUT_PROVIDERS: readonly CoinPayoutProvider[] = [...PAYOUT_ROUTES, "by_country"];
+export const COIN_PAYOUT_PROVIDERS: readonly CoinPayoutProvider[] = [...PAYOUT_ROUTES];
 
 export const COIN_DEFAULTS: FrenzCoinConfig = {
   enabled: false,
@@ -146,9 +149,9 @@ export const COIN_DEFAULTS: FrenzCoinConfig = {
   deposits: { enabled: false, holdHours: 1, minCents: 100, maxCents: 500_000 },
   pin: { maxAttempts: 5, lockMinutes: 15, resetTtlMinutes: 10, resetMaxPerHour: 3, resetCodeMaxAttempts: 5 },
   adminAlerts: "both",
-  payoutProvider: "flutterwave",
+  payoutProvider: "korapay",
   crypto: CRYPTO_DEFAULTS,
-  depositMethods: { flutterwave: true, paystack: true },
+  depositMethods: { korapay: true, flutterwave: true, paystack: true },
   version: 1,
   updatedAt: null,
 };
@@ -218,9 +221,11 @@ export function normalizeCoinConfig(raw: unknown): FrenzCoinConfig {
       resetCodeMaxAttempts: int(pin.resetCodeMaxAttempts, d.pin.resetCodeMaxAttempts, 3, 10),
     },
     adminAlerts: (COIN_ADMIN_ALERTS as readonly unknown[]).includes(r.adminAlerts) ? (r.adminAlerts as CoinAdminAlerts) : d.adminAlerts,
-    payoutProvider: (COIN_PAYOUT_PROVIDERS as readonly unknown[]).includes(r.payoutProvider) ? (r.payoutProvider as CoinPayoutProvider) : d.payoutProvider,
+    // 2026-12-11: Korapay is the one bank payout route — a stored Paystack / Flutterwave / by-country choice reads as it
+    payoutProvider: d.payoutProvider,
     crypto: normalizeCryptoConfig(r.crypto),
     depositMethods: {
+      korapay: bool(isRecord(r.depositMethods) ? r.depositMethods.korapay : undefined, d.depositMethods.korapay),
       flutterwave: bool(isRecord(r.depositMethods) ? r.depositMethods.flutterwave : undefined, d.depositMethods.flutterwave),
       paystack: bool(isRecord(r.depositMethods) ? r.depositMethods.paystack : undefined, d.depositMethods.paystack),
     },

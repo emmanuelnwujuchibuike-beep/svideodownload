@@ -2,12 +2,12 @@
 
 import { Check } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { formatCredits } from "@/lib/ai/credits/units";
 import { formatCents } from "@/lib/ai/economy";
-import { defaultProvider, PaymentProviderPicker, usePaymentOptions, type PaymentProvider } from "@/features/ai/wallet/payment-provider-picker";
-import { beginAiWalletTopup, type AiWalletBalance } from "@/lib/ai/wallet/client";
+import { postForCheckoutUrl, postWalletPay, usePaymentRegion } from "@/features/payments/use-payment-region";
+import type { AiWalletBalance } from "@/lib/ai/wallet/client";
 import { haptic } from "@/lib/motion/haptics";
 import { cn } from "@/lib/utils";
 
@@ -68,17 +68,12 @@ export function AiWalletRechargeSheet({
   returnTo: string;
   suggestedCredits?: number | null;
 }) {
-  const [busy, setBusy] = useState(false);
-  // Part 4: a synchronous latch — two taps in the same frame (before "busy" disables the button) start ONE checkout
-  const starting = useRef(false);
+  // the region page owns the payment now (2026-12-11): this sheet chooses the pack, and holds still while it is open
+  const region = usePaymentRegion();
+  const busy = region.gate !== null;
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [custom, setCustom] = useState("");
-  // a provider choice, only when the admin lets members choose and two providers are live here (Paystack alone today)
-  const options = usePaymentOptions(open);
-  const providers = options?.walletTopup ?? [];
-  const [provider, setProvider] = useState<PaymentProvider | null>(null);
-  const chosen = provider && providers.includes(provider) ? provider : defaultProvider(providers);
   const offer = balance.offer;
   const packs = offer.packs;
 
@@ -106,22 +101,25 @@ export function AiWalletRechargeSheet({
   const priceUsdCents = pack ? pack.priceUsdCents : customValid && customCredits !== null ? customCredits * offer.centsPerCredit : null;
   const ready = pack !== null || customValid;
 
-  const confirm = useCallback(async () => {
-    if (!ready || starting.current) return;
-    starting.current = true;
+  /*
+    Owner 2026-12-11: Pay opens the region page. Africa → Korapay (the server checks the pick against the device's own
+    location). Rest of the world → the credits are paid from the Frenz Coin wallet (funded with crypto) — one key per
+    opening, so a double tap pays once.
+  */
+  const confirm = useCallback(() => {
+    if (!ready) return;
     haptic("selection");
-    setBusy(true);
     setError(null);
-    const res = await beginAiWalletTopup(pack ? { packId: pack.id } : { credits: customCredits ?? 0 }, returnTo, providers.length > 1 ? chosen : null);
-    if (!res.ok) {
-      setError(res.error);
-      starting.current = false;
-      setBusy(false);
-      return;
-    }
-    // A full navigation to the hosted payment page — never a popup.
-    window.location.assign(res.url);
-  }, [ready, pack, customCredits, returnTo, providers.length, chosen]);
+    const choice = pack ? { packId: pack.id } : { credits: customCredits ?? 0 };
+    const idempotencyKey = `aicr_${crypto.randomUUID().replace(/-/g, "")}`;
+    region.open({
+      title: "Top up credits",
+      priceUsdCents,
+      africa: () => postForCheckoutUrl("/api/ai/wallet/topup", { ...choice, returnTo }),
+      world: () => postWalletPay("/api/ai/balance/wallet-pay", { ...choice, idempotencyKey }, "Your credits are on their way."),
+      onWorldPaid: () => window.location.reload(),
+    });
+  }, [ready, pack, customCredits, returnTo, priceUsdCents, region]);
 
   return (
     <GlassSheetShell open={open} onClose={onClose} title="Top up credits" fitContent defaultHeightVh={78}>
@@ -206,19 +204,17 @@ export function AiWalletRechargeSheet({
           </p>
         ) : null}
 
-        <PaymentProviderPicker providers={providers} value={chosen} onChange={setProvider} disabled={busy} className="mt-4" />
-
         <button
           type="button"
           disabled={busy || !ready}
-          onClick={() => void confirm()}
+          onClick={confirm}
           className={cn(
             "mt-4 inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full px-6 text-[15px] font-bold text-white",
             "bg-gradient-to-r from-blue-600 via-indigo-500 to-fuchsia-500 shadow-[0_14px_34px_-14px_rgb(99_102_241/0.9)]",
             "transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none",
           )}
         >
-          {busy ? "Opening secure payment…" : ready && priceUsdCents !== null ? `Pay ${formatCents(priceUsdCents, "$")}` : "Choose a pack"}
+          {ready && priceUsdCents !== null ? `Pay ${formatCents(priceUsdCents, "$")}` : "Choose a pack"}
         </button>
 
         {error ? (
@@ -227,6 +223,7 @@ export function AiWalletRechargeSheet({
           </p>
         ) : null}
       </div>
+      {region.gate}
     </GlassSheetShell>
   );
 }

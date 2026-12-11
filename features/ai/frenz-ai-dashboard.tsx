@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, History, Loader2, Plus, Wallet } from "lucide-react";
+import { ChevronRight, History, Plus, Wallet } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -11,6 +11,7 @@ import { formatCents } from "@/lib/ai/economy";
 import { topupReturnLine } from "@/lib/ai/wallet/topup-return";
 import { majorInputToMinor } from "@/lib/money/units";
 import { haptic } from "@/lib/motion/haptics";
+import { postForCheckoutUrl, postWalletPay, usePaymentRegion } from "@/features/payments/use-payment-region";
 import { cn } from "@/lib/utils";
 
 /**
@@ -371,46 +372,30 @@ function DashboardPanel({
   reload: () => void;
   notice: string | null;
 }) {
-  const [busy, setBusy] = useState(false);
   const [showTopup, setShowTopup] = useState(false);
   const [custom, setCustom] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const topup = async (amountCents: number) => {
-    setBusy(true);
+  // owner 2026-12-11: the amount opens the region page — Africa pays with Korapay, the rest of the world from the wallet
+  const region = usePaymentRegion();
+  // the amounts hold still while the region page is open
+  const busy = region.gate !== null;
+  const topup = (amountCents: number) => {
     setError(null);
     haptic("selection");
-    try {
-      const res = await fetch("/api/ai/balance/topup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          amountCents,
-          /*
-            So Paystack sends them back HERE. The server accepts only a fixed
-            set of AI paths for this — anything else is the default — so the
-            value is a hint the route may decline, never a redirect it obeys.
-          */
-          returnTo: window.location.pathname,
-        }),
-      });
-      const json = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !json.url) {
-        setError(json.error ?? "We couldn't start that payment. Try again.");
-        setBusy(false);
-        return;
-      }
+    const idempotencyKey = `aicr_${crypto.randomUUID().replace(/-/g, "")}`;
+    region.open({
+      title: "Add balance",
+      priceUsdCents: amountCents,
       /*
-        🔴 A full navigation to Paystack's hosted page, not a popup or an
-        iframe. Card entry belongs on the payment provider's own origin — it is
-        their PCI scope, their fraud tooling, and the only place a member can
-        check the padlock against a name they recognise.
+        returnTo: so Korapay sends them back HERE. The server accepts only a fixed set of AI paths for this — anything
+        else is the default — so the value is a hint the route may decline, never a redirect it obeys. The checkout is a
+        full navigation to the provider's own page, never a popup or an iframe.
       */
-      window.location.href = json.url;
-    } catch {
-      setError("We couldn't start that payment. Try again.");
-      setBusy(false);
-    }
+      africa: () => postForCheckoutUrl("/api/ai/balance/topup", { amountCents, returnTo: window.location.pathname }),
+      world: () => postWalletPay("/api/ai/balance/wallet-pay", { amountCents, idempotencyKey }, "Your balance is on its way."),
+      onWorldPaid: reload,
+    });
   };
 
   /*
@@ -532,7 +517,7 @@ function DashboardPanel({
                 key={cents}
                 type="button"
                 disabled={busy}
-                onClick={() => void topup(cents)}
+                onClick={() => topup(cents)}
                 className={cn(
                   "rounded-xl border border-border/70 bg-background px-2 py-2.5 text-[13px] font-bold tabular-nums",
                   "transition hover:border-foreground/25 active:scale-[0.97] disabled:opacity-60",
@@ -592,9 +577,7 @@ function DashboardPanel({
             </button>
           </form>
           <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-            {busy
-              ? "Opening secure checkout…"
-              : `Any amount from ${formatCents(state.minTopupCents, state.symbol)} to ${formatCents(state.maxTopupCents, state.symbol)}. Paid securely through Flutterwave or Paystack.`}
+            {`Any amount from ${formatCents(state.minTopupCents, state.symbol)} to ${formatCents(state.maxTopupCents, state.symbol)}. Africa pays with Korapay, the rest of the world with crypto from your wallet.`}
           </p>
           {error ? (
             <p role="alert" className="mt-1.5 text-[12px] font-medium text-amber-600 dark:text-amber-400">
@@ -648,11 +631,7 @@ function DashboardPanel({
         </button>
       </div>
 
-      {busy ? (
-        <span className="sr-only" role="status">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Opening checkout
-        </span>
-      ) : null}
+      {region.gate}
     </div>
   );
 }

@@ -331,7 +331,7 @@ function GetPaidSetup({ settings, bounds, onChange }: { settings: SubOwnerSettin
             <>
               <h3 className="text-[17px] font-bold tracking-[-0.015em]">How you earn</h3>
               <ul className="mt-3 space-y-3">
-                <Feature icon={Users} title="Subscribers unlock you" body="People subscribe from your profile and pay through Paystack." />
+                <Feature icon={Users} title="Subscribers unlock you" body="People subscribe from your profile: Korapay in Africa, crypto everywhere else." />
                 <Feature icon={Percent} title="You keep your full price" body={`The subscriber pays a ${bounds.purchaseFeePercent}% purchase fee on top.`} />
                 <Feature icon={Wallet} title="A balance of its own" body="Your earnings go to a private post balance, separate from AI credits." />
                 <Feature icon={Lock} title="Private by design" body="Photos and videos only subscribers can open: no sharing, links, reposts or downloads." />
@@ -342,8 +342,8 @@ function GetPaidSetup({ settings, bounds, onChange }: { settings: SubOwnerSettin
             <>
               <h3 className="text-[17px] font-bold tracking-[-0.015em]">Getting paid</h3>
               <ul className="mt-3 space-y-3">
-                <Feature icon={Landmark} title="Straight to your bank" body="Withdraw your private post balance through Paystack or Flutterwave." />
-                <Feature icon={BadgeCheck} title="Name-checked first" body="Paystack confirms the account holder's name before anything is sent." />
+                <Feature icon={Landmark} title="Straight to your bank" body="Withdraw your private post balance through Korapay." />
+                <Feature icon={BadgeCheck} title="Name-checked first" body="Korapay confirms the account holder's name before anything is sent." />
                 <Feature icon={Receipt} title="No surprises" body={`A ${bounds.withdrawalFeePercent}% withdrawal fee applies. You see exactly what reaches your bank before you confirm.`} />
                 <Feature icon={Undo2} title="Refunds are fair" body="If a payment is refunded or disputed, that subscription ends and the amount comes off your balance." />
               </ul>

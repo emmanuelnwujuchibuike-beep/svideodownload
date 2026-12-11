@@ -2,56 +2,53 @@
 
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { postForCheckoutUrl, postWalletPay, usePaymentRegion } from "@/features/payments/use-payment-region";
 
 /**
- * Starts the plan's checkout the moment the page opens and goes straight to the provider's page (POST /api/checkout — the
- * same call the Upgrade button makes). Nothing to press: the visitor already said "upgrade" on the ad. If the checkout cannot
- * start, the reason is shown with a way on (pricing) and a retry, never a blank page. The server decides the rail and the price.
+ * The visitor already said "upgrade" on the ad, so the page opens the payment at once — since 2026-12-11 that is the
+ * region page (owner: every paid button opens it first): Africa goes on to Korapay (POST /api/checkout, the same call
+ * the Upgrade button makes), the rest of the world pays from the Frenz Coin wallet. Closing it leaves a way on (choose
+ * again, or see the plans) — never a blank page. The server decides the price.
  */
 export function UpgradeStart({ plan }: { plan: "pro" | "business" }) {
-  const started = useRef(false);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const region = usePaymentRegion();
+  const opened = useRef(false);
+  const [asked, setAsked] = useState(false);
+
+  const ask = useCallback(() => {
+    const label = plan === "business" ? "Business" : "Pro";
+    setAsked(true);
+    region.open({
+      title: `Get ${label}`,
+      priceUsdCents: null,
+      africa: async () => {
+        const r = await postForCheckoutUrl("/api/checkout", { plan });
+        if (!r.ok && r.error === "Please sign in first.") window.location.href = `/login?signup=1&next=${encodeURIComponent("/account/upgrade")}`;
+        return r;
+      },
+      world: () => postWalletPay("/api/plans/wallet-pay", { target: "site_plan", plan, autoRenew: true }, `${label} is on.`),
+      onWorldPaid: () => {
+        window.location.href = "/account?upgraded=1";
+      },
+    });
+  }, [plan, region]);
 
   useEffect(() => {
-    if (started.current && attempt === 0) return;
-    started.current = true;
-    let live = true;
-    setError(null);
-    void (async () => {
-      try {
-        const res = await fetch("/api/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan }) });
-        const json = (await res.json().catch(() => ({}))) as { url?: string; error?: string; login?: boolean };
-        if (!live) return;
-        if (res.status === 401 && json.login) {
-          window.location.href = `/login?signup=1&next=${encodeURIComponent("/account/upgrade")}`;
-          return;
-        }
-        if (json.url) {
-          window.location.href = json.url;
-          return;
-        }
-        setError(json.error ?? "Couldn't start checkout.");
-      } catch {
-        if (live) setError("Network error. Please try again.");
-      }
-    })();
-    return () => {
-      live = false;
-    };
-  }, [plan, attempt]);
+    if (opened.current) return;
+    opened.current = true;
+    ask();
+  }, [ask]);
 
   return (
     <div className="mx-auto flex min-h-[60dvh] w-full max-w-sm flex-col items-center justify-center gap-4 px-6 text-center">
-      {error ? (
+      {asked && region.gate === null ? (
         <>
-          <p role="alert" className="text-[15px] font-semibold">
-            {error}
-          </p>
+          <p className="text-[15px] font-semibold">Choose where you&apos;re paying from to continue.</p>
           <div className="flex flex-wrap justify-center gap-2">
-            <button type="button" onClick={() => setAttempt((n) => n + 1)} className="inline-flex min-h-11 items-center rounded-full bg-foreground px-5 text-sm font-semibold text-background">
-              Try again
+            <button type="button" onClick={ask} className="inline-flex min-h-11 items-center rounded-full bg-foreground px-5 text-sm font-semibold text-background">
+              Continue
             </button>
             <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-full bg-secondary px-5 text-sm font-semibold">
               See plans
@@ -62,10 +59,11 @@ export function UpgradeStart({ plan }: { plan: "pro" | "business" }) {
         <>
           <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" aria-hidden />
           <p role="status" className="text-[15px] font-semibold">
-            Opening checkout…
+            Opening payment…
           </p>
         </>
       )}
+      {region.gate}
     </div>
   );
 }

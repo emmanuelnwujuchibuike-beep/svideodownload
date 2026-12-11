@@ -317,6 +317,7 @@ export const OWNER_COLUMN: Record<string, string> = {
   coin_deposit_reversals: "user_id",
   coin_autorenewals: "user_id", // 0320: your "renew from my wallet" switches
   crypto_deposit_claims: "user_id", // 0319: your crypto deposits — the address you sent to, your transaction hash, the decision
+  coin_purchases: "user_id", // 0347: what you paid for from your wallet (AI credits, the blue tick, ads) and whether it was delivered
   // 0283: corrections an administrator made to a transfer you sent
   coin_transfer_corrections: "sender_id",
   // 0301: a manual Frenz Coin funding of your wallet by an administrator (the amount, the reason and when)

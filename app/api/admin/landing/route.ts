@@ -463,9 +463,9 @@ const schema = z.object({
       // Part 5: how admins hear about each coin transfer / withdrawal and its fee
       adminAlerts: z.enum(["both", "push", "email", "off"]).optional(),
       // which rail pays a coin withdrawal — one clean path (2026-10-29, lib/rewards/payout-rail.ts): Flutterwave only by default
-      payoutProvider: z.enum(["flutterwave", "paystack", "flutterwave_paystack_backup", "by_country"]).optional(),
+      payoutProvider: z.enum(["korapay", "flutterwave", "paystack", "flutterwave_paystack_backup", "by_country"]).optional(),
       // 2026-11-29: which card / bank deposit methods members are offered (Admin → Frenz Coin → Deposit methods)
-      depositMethods: z.object({ flutterwave: z.boolean().optional(), paystack: z.boolean().optional() }).strict().optional(),
+      depositMethods: z.object({ korapay: z.boolean().optional(), flutterwave: z.boolean().optional(), paystack: z.boolean().optional() }).strict().optional(),
       // 0319 (2026-11-03): stablecoin deposits / withdrawals — the rails and OUR receiving addresses (lib/crypto/rails.ts
       // validates each address for its chain again and blanks a wrong one)
       crypto: z

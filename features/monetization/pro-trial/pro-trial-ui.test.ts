@@ -83,12 +83,9 @@ describe("the small Start free trial button (owner 2026-11-30: beside Go Pro on 
   it("the upgrade button wraps its main button in the trial row, and only when there is an offer", () => {
     const s = src("features/monetization/upgrade-button.tsx");
     expect(s).toContain("(trialOffer && TrialRow ? <TrialRow offer={trialOffer}>{main}</TrialRow> : main)");
-    // 🔴 card only (owner, 2026-11-30): beside the plain card checkout and Nigeria's card ("renews monthly") button — never
-    // beside the bank transfer / USSD one-month button
-    expect((s.match(/beside\(/g) ?? []).length).toBe(2);
-    expect(s).toMatch(/beside\(\s*<button type="button" onClick=\{\(\) => go\(undefined, "renew"\)\}/);
-    expect(s).not.toMatch(/beside\(\s*<button type="button" onClick=\{\(\) => go\(undefined, "once"\)\}/);
-    expect(s).not.toMatch(/beside\(\s*<button type="button" onClick=\{\(\) => go\(undefined, "quarter"\)\}/);
+    // 2026-12-11: ONE button (it opens the region page), so the trial sits beside exactly that one
+    expect((s.match(/beside\(/g) ?? []).length).toBe(1);
+    expect(s).toMatch(/beside\(\s*<button type="button" onClick=\{go\}/);
     // Phase 3: the row's layout lives in the trial chunk, not on every page the upgrade button is on
     expect(s).not.toMatch(/min-w-0|flex gap-2|cloneElement/);
   });

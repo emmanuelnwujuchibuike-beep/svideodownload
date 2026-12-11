@@ -44,6 +44,7 @@ import {
 } from "./dashboard-data";
 import { TestModeNote } from "./test-mode-note";
 import { refreshAdDashboard, useDash } from "./use-dash";
+import { usePaymentRegion } from "@/features/payments/use-payment-region";
 
 /**
  * One campaign: its creative, link and settings, its performance, its
@@ -452,25 +453,42 @@ function Extend({ c }: { c: CampaignRow }) {
     setQuote(r.data);
   };
 
-  const pay = async () => {
+  /*
+    Owner 2026-12-11: the extension opens the region page — Africa → Korapay, the rest of the world → paid from the
+    Frenz Coin wallet. The provider (or the wallet's settle) confirms the payment — never this page.
+  */
+  const region = usePaymentRegion();
+  const pay = () => {
     if (!quote) return;
-    setBusy("pay");
-    try {
-      const res = await fetch("/api/ads/payment/create", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ campaignId: c.id, quoteId: quote.quoteId, extension: true }) });
-      const d = (await res.json().catch(() => null)) as { url?: string; reference?: string; message?: string } | null;
-      if (!res.ok || !d) throw new Error(d?.message ?? adMessage("server"));
-      // the provider confirms the payment — never this page
-      window.location.href = d.url ?? `/advertise/payment?reference=${encodeURIComponent(d.reference ?? "")}`;
-    } catch (e) {
-      setBusy(null);
-      setErr(e instanceof Error ? e.message : adMessage("server"));
-    }
+    setErr(null);
+    const send = async (r: "africa" | "world") => {
+      const res = await fetch("/api/ads/payment/create", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ campaignId: c.id, quoteId: quote.quoteId, extension: true, region: r }) }).catch(() => null);
+      const d = (await res?.json().catch(() => null)) as { url?: string; reference?: string; message?: string; error?: string; facts?: { neededCents?: number; availableCents?: number } } | null;
+      return { res, d };
+    };
+    const statusPage = (reference: string | undefined) => `/advertise/payment?reference=${encodeURIComponent(reference ?? "")}`;
+    region.open({
+      title: "Extend your campaign",
+      priceUsdCents: null,
+      africa: async () => {
+        const { res, d } = await send("africa");
+        if (!res?.ok || !d) return { ok: false, error: d?.message ?? adMessage("server") };
+        return { ok: true, url: d.url ?? statusPage(d.reference) };
+      },
+      world: async () => {
+        const { res, d } = await send("world");
+        if (!res?.ok || !d) return { ok: false, error: d?.message ?? adMessage("server"), neededCents: d?.error === "wallet_insufficient" ? d.facts?.neededCents : undefined, availableCents: d?.facts?.availableCents };
+        window.location.href = statusPage(d.reference);
+        return { ok: true, message: "Paid from your wallet." };
+      },
+    });
   };
 
   if (!durations) return <div className="mt-4"><Skeleton /></div>;
   if (durations.length === 0) return <p className="mt-4 text-[13px] text-muted-foreground">Extensions aren&apos;t available for this placement right now.</p>;
   return (
     <div className="mt-4 space-y-3">
+      {region.gate}
       <label className="block text-[13px] font-semibold">
         Add
         <select value={choice} onChange={(e) => { setChoice(e.target.value); setQuote(null); }} className={input}>

@@ -2,13 +2,12 @@ import "server-only";
 
 import { createFlutterwaveTransfer, flutterwaveFailureIsDefinite, resolveFlutterwaveAccount } from "@/lib/flutterwave/client";
 import { getFlutterwaveConfig } from "@/lib/flutterwave/config";
-import { getLandingSettings } from "@/lib/landing/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { FLUTTERWAVE_REF } from "./payout-refs";
-import { PAYSTACK_METHOD, payWithdrawalViaPaystack } from "./paystack-payouts";
+import { payWithdrawalViaKorapay } from "./korapay-payouts";
+import { PAYSTACK_METHOD } from "./paystack-payouts";
 import { payoutQuote } from "./payout-quote";
-import { coinPayoutRail, DEFAULT_PAYOUT_ROUTE, normalizePayoutRoute, payoutDestinationCountry, type PayoutRoute } from "./payout-rail";
 import { resolveWithdrawal } from "./withdrawals";
 
 /**
@@ -34,41 +33,11 @@ import { resolveWithdrawal } from "./withdrawals";
 
 
 type Row = Record<string, unknown>;
-type PayResult = { ok: true; status: string; provider: "flutterwave" | "paystack" } | { ok: false; error: string };
+type PayResult = { ok: true; status: string; provider: "korapay" } | { ok: false; error: string };
 
-/** Token-wise name match, order and case ignored: every word of the shorter name must appear in the other. */
-export function sameAccountHolder(a: string, b: string): boolean {
-  const words = (s: string) => s.toUpperCase().replace(/[^A-Z0-9 ]+/g, " ").split(/\s+/).filter((w) => w.length > 1);
-  const x = words(a);
-  const y = words(b);
-  if (!x.length || !y.length) return false;
-  const [short, long] = x.length <= y.length ? [x, new Set(y)] : [y, new Set(x)];
-  return short.every((w) => long.has(w));
-}
+import { sameAccountHolder } from "./account-holder";
 
-/** The admin's route for Exclusive withdrawals (Admin → SUB → Payout provider) — Flutterwave only when unreadable. */
-export async function subPayoutRoute(): Promise<PayoutRoute> {
-  try {
-    return normalizePayoutRoute((await getLandingSettings()).frenzRewards.sub.payoutProvider);
-  } catch {
-    return DEFAULT_PAYOUT_ROUTE;
-  }
-}
-
-/**
- * The route for a Frenz Coin withdrawal (Admin → Frenz Coin → Payout provider) — Flutterwave only when unreadable.
- * `by_country` resolves to the ONE rail of the bank's country (Nigeria, Ghana, South Africa, Kenya by Paystack, beyond by
- * Flutterwave — the 2026-10-27 rule), never to a backup pair.
- */
-async function coinPayoutRoute(w: Row): Promise<PayoutRoute> {
-  let choice: unknown = DEFAULT_PAYOUT_ROUTE;
-  try {
-    choice = (await getLandingSettings()).frenzCoin.payoutProvider;
-  } catch {
-    /* the default route */
-  }
-  return choice === "by_country" ? coinPayoutRail(payoutDestinationCountry(w)) : normalizePayoutRoute(choice);
-}
+export { sameAccountHolder };
 
 /**
  * Pay one withdrawal through the admin's route — the only door every payout uses (the instant auto-payout and the
@@ -85,17 +54,13 @@ export async function payWithdrawal(withdrawalId: string, adminId: string | null
   const w = head as Row | null;
   // 2026-11-03: a crypto withdrawal is sent by hand and recorded with its transaction (lib/crypto/withdrawals.ts) — never a bank transfer
   if (w?.payout_method === "crypto") return { ok: false, error: "This is a crypto withdrawal: send it from the Frenz wallet, then record the transaction hash." };
-  const route = w?.source === "coin" ? await coinPayoutRoute(w) : await subPayoutRoute();
-  if (route === "paystack") {
-    const p = await payWithdrawalViaPaystack(withdrawalId, adminId);
-    return p.ok ? { ...p, provider: "paystack" } : p;
-  }
-  const fw = await payWithdrawalViaFlutterwave(withdrawalId, adminId);
-  if (fw.ok) return { ok: true, status: fw.status, provider: "flutterwave" };
-  if (route !== "flutterwave_paystack_backup" || !fw.fallback) return { ok: false, error: fw.error };
-  console.warn("[rewards/payout] fallback_triggered", { from: "flutterwave", to: "paystack", withdrawal: withdrawalId, why: fw.error });
-  const p = await payWithdrawalViaPaystack(withdrawalId, adminId);
-  return p.ok ? { ...p, provider: "paystack" } : p;
+  /*
+    🔴 2026-12-11 (owner): "withdrawals off Paystack / Flutterwave". Every bank withdrawal leaves through Korapay, the
+    one route left (lib/rewards/payout-rail.ts). The Paystack and Flutterwave senders below stay only so a payout already
+    sent on them settles through that rail (its reference prefix), never to send a new one.
+  */
+  const kp = await payWithdrawalViaKorapay(withdrawalId, adminId);
+  return kp.ok ? { ok: true, status: kp.status, provider: "korapay" } : kp;
 }
 
 /** `fallback: true` = Flutterwave definitely sent nothing, so the Paystack rail may be tried. */

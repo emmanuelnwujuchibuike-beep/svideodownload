@@ -125,8 +125,11 @@ describe('"Skip forever with Pro" opens checkout — a guest signs up first', ()
   });
   it("/account/upgrade starts the Pro checkout by itself and sends a signed-out visitor back through sign-up", () => {
     expect(page).toContain('<UpgradeStart plan="pro" />');
-    expect(start).toContain('fetch("/api/checkout", { method: "POST"');
-    expect(start).toContain("window.location.href = json.url;");
+    // 2026-12-11: it opens the region page by itself — Africa goes on to the Pro checkout (Korapay), the rest of the
+    // world pays from the wallet; the page's own Africa button follows the checkout link
+    expect(start).toContain('const r = await postForCheckoutUrl("/api/checkout", { plan });');
+    expect(start).toMatch(/useEffect\(\(\) => \{\s*if \(opened\.current\) return;\s*opened\.current = true;\s*ask\(\);/);
+    expect(read("features/payments/region-gate.tsx")).toContain("window.location.assign(");
     expect(start).toContain('/login?signup=1&next=${encodeURIComponent("/account/upgrade")}');
     // the page sits under /account, which the middleware keeps for signed-in members (a guest is sent to sign in with it as the way back)
     expect(read("lib/auth/app-only-paths.ts")).toContain('"/account"');

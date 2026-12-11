@@ -138,9 +138,10 @@ describe("Bachs removed (2026-10-17): its historical rows are held, never touche
   it("never re-asked, released or settled by code: resolve, askProvider and the reconcile sweep all stop at it", () => {
     expect(pay).toMatch(/export async function resolveUncertainAttempt\(db: Db, a: Attempt\): Promise<PaymentStart> \{\s*if \(legacyProvider\(a\)\) return \{ kind: "verifying", reference: a\.reference \};/);
     expect(pay).toMatch(/async function askProvider\(db: Db, a: Attempt\): Promise<void> \{\s*\/\/[^\n]*\n\s*if \(legacyProvider\(a\)\) return;/);
-    // the sweep asks only the LIVE rails (Paystack, Flutterwave since Part 2) — never a removed provider's rows
-    expect(pay).toMatch(/\.eq\("purpose", "ad_campaign"\)\s*\.in\("provider", \["paystack", "flutterwave"\]\)\s*\.in\("status", \["pending", "verification_required"\]\)/);
-    expect(pay).toContain('const legacyProvider = (a: { provider: string }) => a.provider !== "paystack" && a.provider !== "flutterwave";');
+    // the sweep asks only the rails that can hold a payment — Paystack and Flutterwave (attempts still open from before
+    // 2026-12-11), Korapay and the wallet (since) — never a removed provider's rows
+    expect(pay).toMatch(/\.eq\("purpose", "ad_campaign"\)\s*\.in\("provider", \["paystack", "flutterwave", "korapay", "wallet"\]\)\s*\.in\("status", \["pending", "verification_required"\]\)/);
+    expect(pay).toContain('const legacyProvider = (a: { provider: string }) => a.provider !== "paystack" && a.provider !== "flutterwave" && a.provider !== "korapay" && a.provider !== "wallet";');
   });
   it("no Bachs code is left to call", () => {
     expect(pay).not.toMatch(/postBachsCheckout|getBachsCheckout|handleBachsAd|beginBachs|@\/lib\/payments\/bachs/);
@@ -207,10 +208,13 @@ describe("the advertiser sees the server's truth", () => {
   });
   it("T19/T21 the browser sends a campaign and a quote - never an amount, currency, duration or status", () => {
     const wiz = src("features/ads-platform/advertise-wizard.tsx");
-    expect(wiz).toContain('api<{ url?: string; verifying?: boolean; reference: string; free?: boolean; campaignId?: string }>("/api/ads/payment/create", "POST", { campaignId: form.campaignId, quoteId: quote.quoteId });');
+    // every pay call sends the campaign, the quote and (from the region page) the region — nothing priced by the page
+    const bodies = [...wiz.matchAll(/api<[^>]*>\("\/api\/ads\/payment\/create", "POST", (\{[^}]*\})\)/g)].map((m) => m[1]);
+    expect(bodies).toHaveLength(3);
+    for (const b of bodies) expect(b).toMatch(/^\{ campaignId(: form\.campaignId)?, quoteId(: quote\.quoteId)?(, region: "(africa|world)")? \}$/);
     const route = src("app/api/ads/payment/create/route.ts");
     expect(route).not.toMatch(/body\.(amount|price|total|currency|duration|status|promotion|days)/);
-    expect(route).toContain("market: paymentMarket(request.headers)");
+    expect(route).toContain("parsePaymentRegion(body.region)");
   });
   it("T18 the pay button is disabled from the first tap until the page leaves", () => {
     const wiz = src("features/ads-platform/advertise-wizard.tsx");
@@ -308,10 +312,13 @@ describe("2026-10-09: pending ad payments are confirmed with nobody watching", (
 });
 
 describe("2026-10-09: ad payments go through Paystack alone; a paid campaign goes live by itself", () => {
-  it("the ad checkout router chooses only the live rails, each through its own begin (Part 2)", () => {
+  it("2026-12-11: something to pay needs a region — the wallet for the rest of the world, Korapay for Africa, nothing else", () => {
     const pay = src("lib/ads-platform/payment-server.ts");
-    expect(pay).toContain('const usable = await usableRails("ad_campaign");');
-    expect(pay).toContain('return provider === "flutterwave" ? beginFlutterwave(db, input, applicationId, input.quoteId, totalUsd) : beginPaystack(db, input, applicationId, input.quoteId, totalUsd, landing);');
+    expect(pay).toContain('if (!input.rail) return { kind: "refused", code: "REGION_REQUIRED", status: 400 };');
+    expect(pay).toContain("return beginWallet(db, input, applicationId, input.quoteId, totalUsd);");
+    expect(pay).toContain("return beginKorapay(db, { ...input, africaCountry: input.africaCountry }, applicationId, input.quoteId, totalUsd);");
+    // no new Paystack or Flutterwave checkout can start
+    expect(pay).not.toMatch(/beginPaystack\(|beginFlutterwave\(/);
   });
   it("0210: only HARD reasons hold activation — a pending link or a safety review does not", () => {
     const m = src("supabase/migrations/0210_ad_auto_activation.sql");

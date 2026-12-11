@@ -216,18 +216,12 @@ describe("the money order at /start — complimentary → included credits → t
     expect(quote).toContain("walletFallback: plans.walletFallback");
     const checkout = code("app/api/ai/subscriptions/checkout/route.ts");
     expect(checkout).toContain('plan: z.enum(["ai_pro", "ai_max"])');
-    expect(checkout).toContain("planCode: c.plan.paystackPlanCode");
-    expect(checkout).toContain("metadata: { purpose: AI_PLAN_PURPOSE, ai_plan: c.planId }");
-    // Part 3: the only amount is the one READ FROM PAYSTACK for the plan (stored on the attempt) — the body has none
-    // 2026-10-24: + billing — the pressed button in Nigeria ("renew" | "once"), never a price; still strict (no amount can be added)
-    expect(checkout).toContain('const schema = z.object({ plan: z.enum(["ai_pro", "ai_max"]), returnTo: z.string().max(200).optional(), provider: z.string().max(20).optional(), billing: z.enum(["renew", "once"]).optional() }).strict();');
-    // the amounts are READ FROM THE PROVIDERS for the configured plan (Paystack's PLN_ code; Flutterwave's plan id)
-    expect(checkout).toContain("facts = await readPaystackPlan(c.plan.paystackPlanCode);");
-    // the Flutterwave plan read is one of the CONFIGURED ids (the naira card plan in Nigeria, else the USD plan)
-    expect(checkout).toContain("const fwPlanId = ngnPlan || c.plan.flutterwavePlanId;");
-    expect(checkout).toContain("const ngnPlan = c.market === \"NG\" && c.billing === \"renew\" ? c.plan.flutterwavePlanIdNgn : \"\";");
-    expect(checkout).toContain("facts = await readFlutterwavePlan(fwPlanId);");
-    expect(checkout).not.toMatch(/parsed\.data\.amount|body\.amount/);
+    // 2026-12-11: the body names a plan and the region — never a price; still strict (no amount can be added). The
+    // old provider / billing fields are still accepted (older pages send them) and ignored.
+    expect(checkout).toContain('const schema = z.object({ plan: z.enum(["ai_pro", "ai_max"]), returnTo: z.string().max(200).optional(), region: z.string().max(10).optional(), provider: z.string().max(20).optional(), billing: z.string().max(10).optional() }).strict();');
+    // the only amount is the SERVER's shown price for the plan, charged by Korapay for one month
+    expect(checkout).toContain("shownUsdCents: aiPlanShownUsdCents(plan.priceCents, settings.frenzAiCurrency),");
+    expect(checkout).not.toMatch(/parsed\.data\.(amount|price)|body\.amount/);
     const verify = code("app/api/ai/subscriptions/verify/route.ts");
     expect(verify).toContain("const charge = await verifyTransaction(reference);");
     expect(verify).toContain("activateAiPlanFromVerifiedCharge(user.id, charge, settings.frenzAiPlans)");
@@ -292,8 +286,9 @@ describe("the plan code is a PLN_ code or nothing (2026-09-21)", () => {
   });
   it("the checkout route names a plan Paystack does not know and never answers 502 (Cloudflare replaces an origin 502 with its own page)", () => {
     const route = readFileSync(join(process.cwd(), "app/api/ai/subscriptions/checkout/route.ts"), "utf8");
-    expect(route).toContain("isPaystackPlanNotFound(e)");
-    expect(route).toContain('"PLAN_NOT_CONFIGURED"');
+    // 2026-12-11: a plan with no price is refused as PLAN_NOT_CONFIGURED by the Korapay month (lib/ai/credits/plan-oneoff.ts)
+    expect(readFileSync(join(process.cwd(), "lib/ai/credits/plan-oneoff.ts"), "utf8")).toContain('code: "PLAN_NOT_CONFIGURED"');
+    expect(route).toContain("{ status: out.status }");
     expect(route).not.toMatch(/status: 502/);
   });
 });

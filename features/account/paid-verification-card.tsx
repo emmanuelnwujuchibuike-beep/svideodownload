@@ -3,6 +3,7 @@
 import { BadgeCheck, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { postForCheckoutUrl, postWalletPay, usePaymentRegion } from "@/features/payments/use-payment-region";
 
 /**
  * Paying for the blue tick (0268, owner 2026-10-22). The offer — price and period — is the admin's; the
@@ -23,7 +24,6 @@ export function PaidVerificationCard({
   paidUntil: string | null;
 }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Part 4: "unchecked" = the confirm request itself failed (offline, server busy) — unknown, never shown as a failure
   const [confirming, setConfirming] = useState<"idle" | "checking" | "pending" | "unchecked" | "failed">("idle");
@@ -78,28 +78,22 @@ export function PaidVerificationCard({
     void confirmPaid(6);
   }, [confirmPaid]);
 
-  // Part 4: a synchronous latch — two taps in the same frame (before "busy" re-renders) start ONE checkout
-  const starting = useRef(false);
-  const pay = async () => {
-    if (starting.current) return;
-    starting.current = true;
-    setBusy(true);
+  /*
+    Owner 2026-12-11: Pay opens the region page. Africa → Korapay (the server checks the pick against the device's own
+    location). Rest of the world → the tick is paid from the Frenz Coin wallet (funded with crypto) and granted at once.
+  */
+  const region = usePaymentRegion();
+  // the page is open (or loading): Pay stays pressed until it closes
+  const busy = region.gate !== null;
+  const pay = () => {
     setProblem(null);
-    try {
-      const res = await fetch("/api/verification/paid", { method: "POST" });
-      const json = (await res.json().catch(() => null)) as { url?: string; error?: string } | null;
-      if (!res.ok || !json?.url) {
-        setProblem(json?.error ?? "Couldn't open the payment. Try again.");
-        starting.current = false;
-        setBusy(false);
-        return;
-      }
-      window.location.href = json.url;
-    } catch {
-      setProblem("Couldn't reach the server. Check your connection.");
-      starting.current = false;
-      setBusy(false);
-    }
+    region.open({
+      title: "Get verified",
+      priceUsdCents: priceCents,
+      africa: () => postForCheckoutUrl("/api/verification/paid", {}),
+      world: () => postWalletPay("/api/verification/paid/wallet", {}, "You're verified."),
+      onWorldPaid: () => window.location.reload(),
+    });
   };
 
   const price = `$${(priceCents / 100).toFixed(2)}`;
@@ -153,6 +147,7 @@ export function PaidVerificationCard({
           ) : null}
         </div>
       </div>
+      {region.gate}
     </div>
   );
 }

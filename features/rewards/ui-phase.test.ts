@@ -90,12 +90,44 @@ describe("one share link for every surface", () => {
   });
 });
 
-describe("a provider choice — the member picks only among what the route allows (Paystack alone today)", () => {
-  it("no picker unless there are two providers", () => {
-    expect(code("features/ai/wallet/payment-provider-picker.tsx")).toContain("if (providers.length < 2) return null;");
+describe("every paid button opens the region page (owner 2026-12-11): Africa → Korapay, the rest of the world → crypto from the wallet", () => {
+  it("the old \"Pay with Paystack / Flutterwave\" picker is gone — only the options read is left", () => {
+    const picker = code("features/ai/wallet/payment-provider-picker.tsx");
+    expect(picker).not.toContain("export function PaymentProviderPicker");
+    expect(picker).toContain("export function usePaymentOptions");
   });
-  it("both checkouts pass the pick as a PREFERENCE, honoured only when the admin allows a choice", () => {
-    expect(code("lib/ai/character-replace/topup-server.ts")).toContain("preferred: plans.wallet.memberChoice ? opts.provider : undefined");
-    expect(code("app/api/ai/subscriptions/checkout/route.ts")).toContain("preferred: plans.wallet.memberChoice ? parsed.data.provider : undefined");
+  it("each paid surface opens the region page AND draws it (a hook that is opened but never rendered shows nothing)", () => {
+    const surfaces = [
+      "features/ai/wallet/recharge-sheet.tsx",
+      "features/ai/frenz-ai-dashboard.tsx",
+      "features/ai/credits/ai-plans-sheet.tsx",
+      "features/monetization/upgrade-button.tsx",
+      "features/monetization/upgrade-start.tsx",
+      "features/sub/subscribe-card.tsx",
+      "features/members/membership-page.tsx",
+      "features/sub/subscriptions-manager.tsx",
+      "features/account/paid-verification-card.tsx",
+      "features/account/verification-flow.tsx",
+      "features/ads-platform/advertise-wizard.tsx",
+      "features/ads-platform/dashboard/campaign-detail.tsx",
+    ];
+    for (const f of surfaces) {
+      const src = code(f);
+      expect(src, f).toContain("usePaymentRegion()");
+      expect(src, f).toContain("region.open(");
+      expect(src, f).toContain("{region.gate}");
+    }
+    // the Exclusive hook hands its page to the card that renders it
+    expect(code("features/sub/subscribe-checkout.tsx")).toContain("sheet: region.gate");
+  });
+  it("every Korapay checkout route checks the pick on the SERVER (device time zone, then IP) — never the page's word alone", () => {
+    for (const f of ["app/api/ai/balance/topup/route.ts", "app/api/ai/character-replace/topup/route.ts", "app/api/ai/subscriptions/checkout/route.ts", "app/api/checkout/route.ts", "app/api/coin/deposits/route.ts", "app/api/sub/checkout/route.ts", "app/api/verification/paid/route.ts", "app/api/ads/payment/create/route.ts"]) {
+      expect(code(f), f).toContain("africaCheckout(");
+    }
+  });
+  it("the region page is loaded by a plain import() on the first tap — never next/dynamic, never on first paint", () => {
+    const hook = code("features/payments/use-payment-region.tsx");
+    expect(hook).toContain('import("./region-gate")');
+    expect(hook).not.toMatch(/from "next\/dynamic"|import\(\s*"next\/dynamic"/);
   });
 });

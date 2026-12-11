@@ -239,7 +239,7 @@ export function normalizeFlatFees(raw: unknown): WithdrawalFlatFees {
   };
 }
 
-export const SUB_DEFAULTS: SubConfig = { purchasesEnabled: true, withdrawalsEnabled: true, purchaseFeePercent: 10, withdrawalFeePercent: 10, minPriceCents: 100, maxPriceCents: 100_000, minWithdrawalCents: 500, holdDays: 0, holdWorkingHours: 24, periodDays: 30, autoPayout: true, requireQualification: false, watermark: true, flatFees: FLAT_FEE_DEFAULTS, payoutProvider: "flutterwave", autoPayoutMaxCents: 50_000, autoPayoutDailyMaxCents: 100_000, newAccountHoldHours: 24 };
+export const SUB_DEFAULTS: SubConfig = { purchasesEnabled: true, withdrawalsEnabled: true, purchaseFeePercent: 10, withdrawalFeePercent: 10, minPriceCents: 100, maxPriceCents: 100_000, minWithdrawalCents: 500, holdDays: 0, holdWorkingHours: 24, periodDays: 30, autoPayout: true, requireQualification: false, watermark: true, flatFees: FLAT_FEE_DEFAULTS, payoutProvider: "korapay", autoPayoutMaxCents: 50_000, autoPayoutDailyMaxCents: 100_000, newAccountHoldHours: 24 };
 
 export function normalizeSubConfig(raw: unknown): SubConfig {
   const d = SUB_DEFAULTS;

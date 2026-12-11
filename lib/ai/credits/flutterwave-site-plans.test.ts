@@ -20,7 +20,7 @@ let fwPlan: { id: string; amountMinor: number | null; currency: string; interval
 let fwCheckout: (o: { reference: string }) => Promise<string>;
 let fwVerify: (ref: string) => VerifiedCharge;
 let fwSubs: { id: string; status: string; plan: string; email: string; amount: number | null; tx?: string; renewalTxs?: string[] }[];
-let ghsRate: number | null = 1221;
+const ghsRate: number | null = 1221;
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
@@ -77,19 +77,15 @@ const setEnv = (on: boolean) => {
 
 const { POST: CHECKOUT } = await import("@/app/api/checkout/route");
 const { POST: PORTAL } = await import("@/app/api/billing/portal/route");
-const { reconcilePendingPlanAttempts } = await import("./plan-attempts");
 const { handleFlutterwaveRenewal, handleFlutterwaveSubscriptionCancelled, expireFlutterwaveSitePlans } = await import("./flutterwave-plans");
 const { getUserPlan, flutterwaveSitePlanCurrent } = await import("@/lib/monetization/plan");
-const { getLandingSettings } = await import("@/lib/landing/settings");
 const { scriptPlanBillingRpcs } = await import("@/lib/testing/plan-billing-model");
-const { FlutterwaveHttpError } = await import("@/lib/flutterwave/client");
 
 const checkout = (body: Record<string, unknown> = { plan: "pro" }, country?: string) => CHECKOUT(new Request("https://frenzsave.com/api/checkout", { method: "POST", headers: { "content-type": "application/json", "cf-ipcountry": country ?? "GH" }, body: JSON.stringify(body) }));
 const portal = (body?: Record<string, unknown>) => PORTAL(new Request("https://frenzsave.com/api/billing/portal", { method: "POST", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined }));
 const attempts = () => (db.tables.ai_topup_attempts ?? []).filter((r) => r.purpose === "site_subscription");
 const sub = () => (db.tables.subscriptions ?? [])[0];
 const role = () => (db.tables.profiles ?? [])[0]?.role;
-const config = async () => (await getLandingSettings()).frenzAiPlans as never;
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 const DAY = 86_400_000;
 const fwCharge = (ref: string | null, over: Partial<VerifiedCharge> = {}): VerifiedCharge => ({ provider: "flutterwave", reference: ref, externalId: "901", status: "success", amountMinor: 900, currency: "USD", channel: "card", paidAt: new Date().toISOString(), reason: null, customerEmail: "a@b.co", ...over });
@@ -114,119 +110,7 @@ beforeEach(() => {
   vi.spyOn(console, "info").mockImplementation(() => {});
 });
 
-describe("Pro / Business checkout — Flutterwave first, Paystack the backup", () => {
-  it("Flutterwave usable: the USD payment plan at its own price, the attempt written FIRST; Paystack untouched", async () => {
-    const res = await checkout();
-    expect(await res.json()).toMatchObject({ provider: "flutterwave" });
-    expect(calls).toEqual(["fw:plan:501", "fw:checkout:501:900:USD:row-first"]);
-    expect(attempts()[0]).toMatchObject({ provider: "flutterwave", item_id: "pro", provider_amount: 900, provider_currency: "USD", reference: expect.stringMatching(/^frenz_site_fw_/) });
-  });
-
-  it("Business uses its own Flutterwave plan id", async () => {
-    await checkout({ plan: "business" });
-    expect(calls[0]).toBe("fw:plan:502");
-  });
-
-  it("Flutterwave switched off → Paystack, exactly as before (Paystack's reference, no attempt row)", async () => {
-    setEnv(false);
-    expect(await (await checkout()).json()).toMatchObject({ provider: "paystack" });
-    expect(calls).toEqual(["paystack:init:PLN_pro:paystack-ref"]);
-    expect(attempts()).toHaveLength(0);
-  });
-
-  it("the member picked bank transfer / USSD → Paystack", async () => {
-    expect(await (await checkout({ plan: "pro", provider: "paystack" })).json()).toMatchObject({ provider: "paystack" });
-    expect(calls.some((c) => c.startsWith("fw:checkout"))).toBe(false);
-  });
-
-  it("🔴 Part 6: a Flutterwave plan whose amount differs from the price members are SHOWN is never charged — Paystack's plan takes it", async () => {
-    for (const price of ["$4.99", "$9.99", "₦2,500", "Free"]) {
-      calls.length = 0;
-      shown = { pro: price, business: price };
-      expect(await (await checkout()).json(), price).toMatchObject({ provider: "paystack" });
-      expect(calls.some((c) => c.startsWith("fw:checkout")), price).toBe(false);
-    }
-    expect(attempts()).toHaveLength(0);
-  });
-
-  it("Part 6: the shown price written without its symbol ('9.00', shown as $9.00) still matches", async () => {
-    shown = { pro: "9.00", business: "9.00" };
-    expect(await (await checkout()).json()).toMatchObject({ provider: "flutterwave" });
-  });
-
-  it("Part 6: a plan on another interval (yearly) is never sold as a monthly plan", async () => {
-    fwPlan = { ...fwPlan, interval: "yearly" };
-    expect(await (await checkout()).json()).toMatchObject({ provider: "paystack" });
-  });
-
-  it("a plan that isn't USD, isn't active, or has no fixed amount is never sold on Flutterwave", async () => {
-    for (const bad of [{ currency: "NGN" }, { active: false }, { amountMinor: null }]) {
-      calls.length = 0;
-      fwPlan = { id: "501", amountMinor: 900, currency: "USD", interval: "monthly", active: true, ...bad };
-      expect(await (await checkout()).json()).toMatchObject({ provider: "paystack" });
-      expect(calls.some((c) => c.startsWith("fw:checkout"))).toBe(false);
-    }
-  });
-
-  it("Flutterwave DEFINITELY refused → attempt closed, Paystack opens", async () => {
-    fwCheckout = async () => {
-      throw new FlutterwaveHttpError("bad plan", 400);
-    };
-    expect(await (await checkout()).json()).toMatchObject({ provider: "paystack" });
-    expect(attempts()[0]!.status).not.toBe("pending");
-  });
-
-  it("an UNKNOWN Flutterwave outcome is held — never sent to Paystack (no double subscription)", async () => {
-    fwCheckout = async () => {
-      throw new Error("timeout");
-    };
-    const res = await checkout();
-    expect(res.status).toBe(503);
-    expect(await res.json()).toMatchObject({ code: "PAYMENT_CONFIRMING" });
-    expect(calls.some((c) => c.startsWith("paystack:"))).toBe(false);
-  });
-
-  it("a member already on Pro has nothing to buy", async () => {
-    db.tables.subscriptions!.push(fwRow());
-    expect((await checkout()).status).toBe(409);
-    expect(calls).toEqual([]);
-  });
-});
-
-describe("activation — verified exactly, once", () => {
-  it("the cron settles a paid attempt: Pro on Flutterwave for one interval, role pro; a second run changes nothing", async () => {
-    await checkout();
-    attempts()[0]!.created_at = ago(10 * 60_000);
-    attempts()[0]!.updated_at = ago(10 * 60_000);
-    expect(await reconcilePendingPlanAttempts(await config())).toMatchObject({ settled: 1 });
-    expect(sub()).toMatchObject({ plan: "pro", status: "active", provider: "flutterwave", customer_ref: "a@b.co", cancel_at_period_end: false });
-    expect(Date.parse(String(sub()!.current_period_end)) - Date.now()).toBeGreaterThan(27 * DAY);
-    expect(role()).toBe("pro");
-    const end = sub()!.current_period_end;
-    expect(await reconcilePendingPlanAttempts(await config())).toMatchObject({ examined: 0 });
-    expect(sub()!.current_period_end).toBe(end);
-  });
-
-  it("an underpaid first charge activates nothing", async () => {
-    await checkout();
-    attempts()[0]!.created_at = ago(10 * 60_000);
-    attempts()[0]!.updated_at = ago(10 * 60_000);
-    fwVerify = (ref) => fwCharge(ref, { amountMinor: 899 });
-    expect(await reconcilePendingPlanAttempts(await config())).toMatchObject({ mismatched: 1 });
-    expect(sub()).toBeUndefined();
-    expect(role()).toBe("user");
-  });
-});
-
 describe("renewals, cancellation and expiry (Part 3.3)", () => {
-  it("activation stored the PROVEN subscription and the contract", async () => {
-    await checkout();
-    attempts()[0]!.created_at = ago(10 * 60_000);
-    attempts()[0]!.updated_at = ago(10 * 60_000);
-    await reconcilePendingPlanAttempts(await config());
-    expect(sub()).toMatchObject({ subscription_ref: "55", plan_code: "501", contract_amount_minor: 900, contract_currency: "USD", contract_interval: "monthly" });
-  });
-
   it("by default a subscriber's charge is held for review — no time added; proven ones are extended once", async () => {
     db.tables.subscriptions!.push(fwRow({ current_period_end: new Date(Date.now() + DAY).toISOString() }));
     const before = Date.parse(String(sub()!.current_period_end));
@@ -331,127 +215,14 @@ describe("renewals, cancellation and expiry (Part 3.3)", () => {
   });
 });
 
-describe("upgrades stay on the rail that bills the current plan (Part 3.3, M2 — no orphaned subscription)", () => {
-  it("a Paystack Pro member buying Business is sent to Paystack — never a second, Flutterwave subscription", async () => {
-    db.tables.subscriptions!.push(fwRow({ provider: "paystack", subscription_ref: "SUB_x", plan_code: null }));
-    expect(await (await checkout({ plan: "business" })).json()).toMatchObject({ provider: "paystack" });
-    expect(calls.some((c) => c.startsWith("fw:"))).toBe(false);
-  });
-
-  it("a Flutterwave Pro member buying Business stays on Flutterwave, even when asking for Paystack", async () => {
-    db.tables.subscriptions!.push(fwRow());
-    expect(await (await checkout({ plan: "business", provider: "paystack" })).json()).toMatchObject({ provider: "flutterwave" });
-    expect(calls.some((c) => c.startsWith("paystack:"))).toBe(false);
-  });
-});
-
-/**
- * 2026-10-26 — the first Pro purchase from outside Nigeria: a Visa issued in GHANA, refused by its bank on the dollar plan
- * ("Restricted Card … bank restrictions"). Ghana, Kenya and South Africa now get Nigeria's shape in their own currency.
- */
-describe("Ghana — a one-off cedi month (mobile money / local card), or the dollar card subscription", () => {
-  const CEDI_MONTH = Math.round((900 * 1221) / 100); // the shown $9.00 at GH₵12.21/$ = GH₵109.89 = 10,989 pesewas
-  beforeEach(() => {
-    process.env.FLUTTERWAVE_VERIFIED_CURRENCIES = "USD,NGN,GHS";
-    ghsRate = 1221;
-  });
-
-  it("the default button in Ghana opens a CEDI one-off checkout — no payment plan, so mobile money shows", async () => {
-    expect(await (await checkout({ plan: "pro" }, "GH")).json()).toMatchObject({ provider: "flutterwave" });
-    expect(calls).toEqual([`fw:checkout:undefined:${CEDI_MONTH}:GHS:row-first`]);
-    expect(attempts()[0]).toMatchObject({ provider_amount: CEDI_MONTH, provider_currency: "GHS", amount_cents: 900, currency: "USD", fx_minor_per_usd: 1221, metadata: { one_off_period: "monthly" } });
-  });
-
-  it("a verified cedi payment grants one month; a short one grants nothing", async () => {
-    await checkout({ plan: "pro" }, "GH");
-    for (const r of attempts()) r.created_at = r.updated_at = ago(10 * 60_000);
-    fwVerify = (ref) => fwCharge(ref, { amountMinor: CEDI_MONTH - 1, currency: "GHS", channel: "mobilemoneygh" });
-    expect(await reconcilePendingPlanAttempts(await config())).toMatchObject({ mismatched: 1 });
-    expect(sub()).toBeUndefined();
-    db.tables.ai_topup_attempts = [];
-    calls.length = 0;
-    await checkout({ plan: "pro" }, "GH");
-    for (const r of attempts()) r.created_at = r.updated_at = ago(10 * 60_000);
-    fwVerify = (ref) => fwCharge(ref, { amountMinor: CEDI_MONTH, currency: "GHS", channel: "mobilemoneygh" });
-    expect(await reconcilePendingPlanAttempts(await config())).toMatchObject({ settled: 1 });
-    expect(sub()).toMatchObject({ plan: "pro", status: "active", provider: "flutterwave", subscription_ref: null });
-  });
-
-  it("'Card — renews monthly' in Ghana is the dollar subscription, as before", async () => {
-    await checkout({ plan: "pro", billing: "renew" }, "GH");
-    expect(calls).toEqual(["fw:plan:501", "fw:checkout:501:900:USD:row-first"]);
-  });
-
-  it("🔴 Flutterwave refuses to open a cedi checkout: the dollar subscription opens instead — never a dead end", async () => {
-    let n = 0;
-    fwCheckout = async (o) => {
-      if (n++ === 0) throw new FlutterwaveHttpError("currency not enabled", 400);
-      return `https://checkout.flutterwave.com/pay/${o.reference}`;
-    };
-    expect(await (await checkout({ plan: "pro" }, "GH")).json()).toMatchObject({ provider: "flutterwave", url: expect.stringContaining("checkout.flutterwave.com") });
-    expect(calls).toEqual([`fw:checkout:undefined:${CEDI_MONTH}:GHS:row-first`, "fw:plan:501", "fw:checkout:501:900:USD:row-first"]);
-  });
-
-  it("no rate from Flutterwave, or GHS not allowed: the dollar subscription — never a guessed rate", async () => {
-    ghsRate = null;
-    await checkout({ plan: "pro" }, "GH");
-    expect(calls).toEqual(["fw:plan:501", "fw:checkout:501:900:USD:row-first"]);
-    calls.length = 0;
-    db.tables.ai_topup_attempts = [];
-    ghsRate = 1221;
-    process.env.FLUTTERWAVE_VERIFIED_CURRENCIES = "USD,NGN";
-    await checkout({ plan: "pro" }, "GH");
-    expect(calls).toEqual(["fw:plan:501", "fw:checkout:501:900:USD:row-first"]);
-  });
-
-  it("a country with no local currency here (the US) is unchanged: the dollar subscription", async () => {
-    await checkout({ plan: "pro" }, "US");
-    expect(calls).toEqual(["fw:plan:501", "fw:checkout:501:900:USD:row-first"]);
-  });
-});
-
 /**
  * Nigeria, two buttons (owner, 2026-10-24): "Bank transfer / USSD — 1 month" is ONE month paid once in naira (every naira
  * method — no payment plan); "Card — renews monthly" is a real Flutterwave subscription, on the naira plan when one is set.
  */
 describe("Nigeria — a one-off naira month, or a card subscription", () => {
   const NAIRA_MONTH = 900 * 1600; // the shown $9.00 at ₦1,600/$ = ₦14,400 = 1,440,000 kobo
-  const settle = async () => {
-    for (const r of attempts()) {
-      r.created_at = ago(10 * 60_000);
-      r.updated_at = ago(10 * 60_000);
-    }
-    return reconcilePendingPlanAttempts(await config());
-  };
   beforeEach(() => {
     process.env.FLUTTERWAVE_VERIFIED_CURRENCIES = "USD,NGN";
-  });
-
-  it("the default button in Nigeria opens a NAIRA one-off checkout — no payment plan, so bank transfer / USSD show", async () => {
-    expect(await (await checkout({ plan: "pro", provider: "flutterwave" }, "NG")).json()).toMatchObject({ provider: "flutterwave" });
-    expect(calls).toEqual([`fw:checkout:undefined:${NAIRA_MONTH}:NGN:row-first`]);
-    expect(attempts()[0]).toMatchObject({ provider: "flutterwave", item_id: "pro", provider_amount: NAIRA_MONTH, provider_currency: "NGN", amount_cents: 900, currency: "USD", fx_minor_per_usd: 160_000, metadata: { one_off_period: "monthly" } });
-  });
-
-  it("a verified naira payment grants ONE month that ends on its own (no subscription, no renewal grace); a second run changes nothing", async () => {
-    await checkout({ plan: "pro", billing: "once", provider: "flutterwave" }, "NG");
-    fwVerify = (ref) => fwCharge(ref, { amountMinor: NAIRA_MONTH, currency: "NGN", channel: "bank_transfer" });
-    expect(await settle()).toMatchObject({ settled: 1 });
-    expect(sub()).toMatchObject({ plan: "pro", status: "active", provider: "flutterwave", subscription_ref: null, cancel_at_period_end: true, contract_amount_minor: null });
-    const end = Date.parse(String(sub()!.current_period_end));
-    expect(end - Date.now()).toBeGreaterThan(27 * DAY);
-    expect(end - Date.now()).toBeLessThan(32 * DAY);
-    expect(role()).toBe("pro");
-    expect(flutterwaveSitePlanCurrent({ ...sub()!, current_period_end: new Date(Date.now() - 60_000).toISOString() })).toBe(false);
-    expect(await settle()).toMatchObject({ examined: 0 });
-  });
-
-  it("a short naira payment, or one in dollars, grants nothing", async () => {
-    await checkout({ plan: "pro", provider: "flutterwave" }, "NG");
-    fwVerify = (ref) => fwCharge(ref, { amountMinor: NAIRA_MONTH - 10_000, currency: "NGN" });
-    expect(await settle()).toMatchObject({ mismatched: 1 });
-    expect(sub()).toBeUndefined();
-    expect(role()).toBe("user");
   });
 
   it("paying again for the SAME plan while it runs adds a month from its current end", async () => {
@@ -476,28 +247,6 @@ describe("Nigeria — a one-off naira month, or a card subscription", () => {
     expect(db.tables.plan_billing_reviews!.some((r) => String(r.reason).includes("one-off month was paid while an auto-renewing subscription"))).toBe(true);
   });
 
-  it("'Card — renews monthly' without a naira plan: the USD subscription, exactly as outside Nigeria", async () => {
-    expect(await (await checkout({ plan: "pro", billing: "renew", provider: "flutterwave" }, "NG")).json()).toMatchObject({ provider: "flutterwave" });
-    expect(calls).toEqual(["fw:plan:501", "fw:checkout:501:900:USD:row-first"]);
-  });
-
-  it("'Card — renews monthly' with a naira plan set: that NGN subscription, at its own amount", async () => {
-    process.env.FLUTTERWAVE_PLAN_PRO_NGN = "601";
-    fwPlan = { id: "601", amountMinor: 1_450_000, currency: "NGN", interval: "monthly", active: true };
-    try {
-      expect(await (await checkout({ plan: "pro", billing: "renew", provider: "flutterwave" }, "NG")).json()).toMatchObject({ provider: "flutterwave" });
-      expect(calls).toEqual(["fw:plan:601", "fw:checkout:601:1450000:NGN:row-first"]);
-      expect(attempts()[0]).toMatchObject({ provider_currency: "NGN", provider_amount: 1_450_000, metadata: { provider_plan_id: "601" } });
-    } finally {
-      delete process.env.FLUTTERWAVE_PLAN_PRO_NGN;
-    }
-  });
-
-  it("outside Nigeria nothing changes: the USD subscription, whatever the body says", async () => {
-    expect(await (await checkout({ plan: "pro", billing: "once" }, "GB")).json()).toMatchObject({ provider: "flutterwave" });
-    expect(calls).toEqual(["fw:plan:501", "fw:checkout:501:900:USD:row-first"]);
-  });
-
   it("the body can only name a button — a price or an unknown billing value is refused", async () => {
     expect((await checkout({ plan: "pro", billing: "free" }, "NG")).status).toBe(400);
     expect(calls).toEqual([]);
@@ -508,30 +257,6 @@ describe("Nigeria — the 3-month bundles (Pro $4.99, Business $12.99), paid onc
   beforeEach(() => {
     process.env.FLUTTERWAVE_VERIFIED_CURRENCIES = "USD,NGN";
     quarterPrices = { pro: "$4.99", business: "$12.99" };
-  });
-  const settle = async () => {
-    for (const r of attempts()) {
-      r.created_at = ago(10 * 60_000);
-      r.updated_at = ago(10 * 60_000);
-    }
-    return reconcilePendingPlanAttempts(await config());
-  };
-
-  it("Pro 3 months: ONE naira checkout at $4.99 × ₦1,600 = ₦7,984 — no payment plan, every naira method", async () => {
-    expect(await (await checkout({ plan: "pro", billing: "quarter" }, "NG")).json()).toMatchObject({ provider: "flutterwave" });
-    expect(calls).toEqual(["fw:checkout:undefined:798400:NGN:row-first"]);
-    expect(attempts()[0]).toMatchObject({ provider_amount: 798_400, provider_currency: "NGN", amount_cents: 499, metadata: { one_off_period: "quarterly" } });
-  });
-
-  it("Business 3 months at $12.99; a verified payment grants THREE months that end on their own", async () => {
-    await checkout({ plan: "business", billing: "quarter" }, "NG");
-    expect(calls).toEqual(["fw:checkout:undefined:2078400:NGN:row-first"]);
-    fwVerify = (ref) => fwCharge(ref, { amountMinor: 2_078_400, currency: "NGN", channel: "ussd" });
-    expect(await settle()).toMatchObject({ settled: 1 });
-    expect(sub()).toMatchObject({ plan: "business", provider: "flutterwave", subscription_ref: null, cancel_at_period_end: true });
-    const days = (Date.parse(String(sub()!.current_period_end)) - Date.now()) / DAY;
-    expect(days).toBeGreaterThan(88);
-    expect(days).toBeLessThan(93);
   });
 
   it("outside Nigeria, or with no bundle price set, it is refused — and never falls back to a Paystack monthly plan", async () => {

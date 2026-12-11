@@ -5,10 +5,11 @@ import { randomUUID } from "node:crypto";
 import type { AiPlanId, AiPlansConfig } from "@/lib/ai/credits/config";
 import { activateFlutterwavePlan, activateFlutterwaveSitePlan, activateOneOffAiPlan, activateOneOffSitePlan } from "@/lib/ai/credits/flutterwave-plans";
 import { activateAiPlanFromVerifiedCharge, AI_PLAN_PURPOSE, isAiPlanId } from "@/lib/ai/credits/paystack";
-import { verifyFlutterwaveByReference } from "@/lib/flutterwave/client";
 import { flutterwaveConfigured, getFlutterwaveConfig } from "@/lib/flutterwave/config";
 import { chargeMatches, type VerifiedCharge } from "@/lib/payments/charge";
-import { flutterwaveReferencePurpose, isFlutterwaveReference } from "@/lib/payments/references";
+import { hostedReference, hostedReferencePurpose } from "@/lib/payments/references";
+import { verifyHostedByReference } from "@/lib/payments/hosted";
+import { korapayEnabled } from "@/lib/korapay/config";
 import { paystackEnabled, paystackRefusedForSure, verifyTransaction } from "@/lib/paystack/paystack";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -36,8 +37,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const AI_PLAN_REFERENCE_PREFIX = "frenz_ai_plan_";
 export const newPlanReference = (): string => `${AI_PLAN_REFERENCE_PREFIX}${randomUUID()}`;
-/** Ours, on either rail: frenz_ai_plan_<uuid> (Paystack) or frenz_ai_plan_fw_<uuid> (Flutterwave, 2026-10-23). */
-export const isPlanReference = (r: unknown): r is string => typeof r === "string" && /^frenz_ai_plan_(fw_)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(r);
+/** Ours, on any rail: frenz_ai_plan_<uuid> (Paystack), frenz_ai_plan_fw_<uuid> (Flutterwave, 2026-10-23), frenz_ai_plan_kp_<uuid> (Korapay, 2026-12-11). */
+export const isPlanReference = (r: unknown): r is string => typeof r === "string" && /^frenz_ai_plan_(fw_|kp_)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(r);
 
 const OPEN = ["pending", "verification_required"] as const;
 /** The plan purposes this module settles: AI plans, and (2026-10-23, Flutterwave only) the Pro / Business site plans. */
@@ -94,7 +95,7 @@ export function attemptOneOffPeriod(row: Pick<PlanAttemptRow, "metadata">): OneO
 }
 
 /** Write the attempt BEFORE Paystack is called. False = not written → the checkout must not open. */
-export async function recordPlanAttempt(a: { reference: string; userId: string; plan: AiPlanId | SitePlanId; listCents: number; listCurrency: string; providerAmount: number; providerCurrency: string; provider?: "paystack" | "flutterwave"; purpose?: "ai_subscription" | "site_subscription"; providerPlanId?: string; oneOffPeriod?: OneOffPeriod; fxMinorPerUsd?: number | null }): Promise<boolean> {
+export async function recordPlanAttempt(a: { reference: string; userId: string; plan: AiPlanId | SitePlanId; listCents: number; listCurrency: string; providerAmount: number; providerCurrency: string; provider?: "paystack" | "flutterwave" | "korapay"; purpose?: "ai_subscription" | "site_subscription"; providerPlanId?: string; oneOffPeriod?: OneOffPeriod; fxMinorPerUsd?: number | null }): Promise<boolean> {
   const { error } = await createAdminClient()
     .from("ai_topup_attempts")
     .insert({
@@ -159,13 +160,13 @@ export type PlanReconcileOutcome = "settled" | "pending" | "failed" | "mismatche
 
 /** Settle ONE open plan attempt from Paystack's record. Never throws. */
 export async function reconcilePlanAttempt(row: PlanAttemptRow, config: AiPlansConfig, opts: { claimed?: boolean; flutterwaveCharge?: VerifiedCharge } = {}): Promise<PlanReconcileOutcome> {
-  const site = flutterwaveReferencePurpose(row.reference) === "site_subscription";
+  const site = hostedReferencePurpose(row.reference) === "site_subscription";
   if (!(OPEN as readonly string[]).includes(row.status) || (!isPlanReference(row.reference) && !site)) return "skipped";
-  // the provider is the ROW's, and the reference shape must agree with it — never re-chosen
-  const fw = isFlutterwaveReference(row.reference);
-  if ((row.provider === "flutterwave") !== fw || (row.provider !== "paystack" && row.provider !== "flutterwave")) return "skipped";
+  // the provider is the ROW's, and the reference shape must agree with it — never re-chosen (Korapay: `_kp_`, 2026-12-11)
+  const rail = hostedReference(row.reference)?.rail ?? null;
+  if ((rail ?? "paystack") !== row.provider) return "skipped";
   if (!opts.claimed && !(await claim(row))) return "skipped";
-  if (fw) return reconcileFlutterwavePlanAttempt(row, config, opts.flutterwaveCharge);
+  if (rail) return reconcileHostedPlanAttempt(row, rail, config, opts.flutterwaveCharge);
   try {
     if (!(await paystackEnabled())) return "skipped";
     let charge;
@@ -228,7 +229,7 @@ export async function reconcilePendingPlanAttempts(config: AiPlansConfig, opts: 
     .from("ai_topup_attempts")
     .select(COLUMNS)
     .in("purpose", [...PLAN_PURPOSES])
-    .in("provider", ["paystack", "flutterwave"])
+    .in("provider", ["paystack", "flutterwave", "korapay"])
     .in("status", [...OPEN])
     .lte("created_at", new Date(now - 2 * 60_000).toISOString())
     .gte("created_at", new Date(now - WINDOW_MS).toISOString())
@@ -281,8 +282,10 @@ export async function resolvePlanCheckout(userId: string, plan: AiPlanId | SiteP
  * "settled" with no provider call; someone else's reference is "unknown".
  */
 export async function settleOwnPlanAttempt(userId: string, reference: string, config: AiPlansConfig): Promise<PlanReconcileOutcome | "unknown"> {
-  if (!isPlanReference(reference)) return "unknown";
-  const { data, error } = await createAdminClient().from("ai_topup_attempts").select(COLUMNS).eq("reference", reference).eq("purpose", "ai_subscription").maybeSingle();
+  // an AI plan on any rail, or (2026-12-11) a Pro / Business month on a hosted rail (Korapay / Flutterwave)
+  const purpose = isPlanReference(reference) ? "ai_subscription" : hostedReferencePurpose(reference) === "site_subscription" ? "site_subscription" : null;
+  if (!purpose) return "unknown";
+  const { data, error } = await createAdminClient().from("ai_topup_attempts").select(COLUMNS).eq("reference", reference).eq("purpose", purpose).maybeSingle();
   if (error) return "verification_failed";
   const row = data as PlanAttemptRow | null;
   if (!row || row.user_id !== userId) return "unknown";
@@ -299,20 +302,21 @@ export async function settleOwnPlanAttempt(userId: string, reference: string, co
  * currency (chargeMatches — the Part 2.1 rule). The plan is the ROW's (item_id); Flutterwave's metadata is not read.
  * Already leased by the caller.
  */
-async function reconcileFlutterwavePlanAttempt(row: PlanAttemptRow, config: AiPlansConfig, given?: VerifiedCharge): Promise<PlanReconcileOutcome> {
+async function reconcileHostedPlanAttempt(row: PlanAttemptRow, rail: "flutterwave" | "korapay", config: AiPlansConfig, given?: VerifiedCharge): Promise<PlanReconcileOutcome> {
   try {
-    if (!flutterwaveConfigured(await getFlutterwaveConfig())) return "skipped";
-    const charge = given ?? (await verifyFlutterwaveByReference(row.reference));
+    if (rail === "flutterwave" ? !flutterwaveConfigured(await getFlutterwaveConfig()) : !korapayEnabled()) return "skipped";
+    // a charge handed in must be the same rail's (the Flutterwave webhook only ever hands in a Flutterwave charge)
+    const charge = given && given.provider === rail ? given : await verifyHostedByReference(row.reference);
     if (charge.status === "not_found" && row.status === "verification_required" && !row.checkout_url) {
-      await setStatus(row.reference, { status: "failed", status_reason: "flutterwave checkout never created" });
+      await setStatus(row.reference, { status: "failed", status_reason: `${rail} checkout never created` });
       return "failed";
     }
     if (charge.status === "success") {
-      const match = chargeMatches(charge, { provider: "flutterwave", reference: row.reference, amountMinor: Number(row.provider_amount), currency: row.provider_currency ?? "" });
+      const match = chargeMatches(charge, { provider: rail, reference: row.reference, amountMinor: Number(row.provider_amount), currency: row.provider_currency ?? "" });
       const site = row.purpose === "site_subscription";
       const plan = site ? (isSitePlanId(row.item_id) ? row.item_id : null) : isAiPlanId(row.item_id) ? row.item_id : null;
       if (!match.ok || !plan) {
-        await setStatus(row.reference, { status: "mismatch", status_reason: `flutterwave ${match.ok ? "plan" : match.mismatch}`, paid_amount: charge.amountMinor, paid_currency: charge.currency, charge_id: charge.externalId });
+        await setStatus(row.reference, { status: "mismatch", status_reason: `${rail} ${match.ok ? "plan" : match.mismatch}`, paid_amount: charge.amountMinor, paid_currency: charge.currency, charge_id: charge.externalId });
         return "mismatched";
       }
       // a one-off naira month (2026-10-24): no subscription to prove — the exact verified charge grants one period
@@ -325,6 +329,11 @@ async function reconcileFlutterwavePlanAttempt(row: PlanAttemptRow, config: AiPl
         }
         await setStatus(row.reference, { status: "success", verified_at: new Date().toISOString(), charge_id: charge.externalId, external_id: charge.externalId, paid_amount: charge.amountMinor, paid_currency: charge.currency });
         return "settled";
+      }
+      // Korapay sells one-off months only: a Korapay attempt that is not one is never activated
+      if (rail === "korapay") {
+        await setStatus(row.reference, { status: "mismatch", status_reason: "korapay attempt without a one-off period", charge_id: charge.externalId });
+        return "mismatched";
       }
       const planId = attemptPlanId(row);
       const activated = site ? await activateFlutterwaveSitePlan({ userId: row.user_id, plan: plan as SitePlanId, reference: row.reference, charge, planId }) : await activateFlutterwavePlan({ userId: row.user_id, plan: plan as AiPlanId, reference: row.reference, charge, config, planId });
@@ -345,7 +354,7 @@ async function reconcileFlutterwavePlanAttempt(row: PlanAttemptRow, config: AiPl
     }
     return "pending";
   } catch (e) {
-    console.warn("[ai/plans/reconcile] flutterwave check failed", { reference: row.reference, error: e instanceof Error ? e.name : "unknown" });
+    console.warn("[ai/plans/reconcile] hosted check failed", { rail, reference: row.reference, error: e instanceof Error ? e.name : "unknown" });
     return "verification_failed";
   }
 }

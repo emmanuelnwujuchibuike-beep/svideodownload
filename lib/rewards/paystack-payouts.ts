@@ -4,7 +4,8 @@ import { verifyFlutterwaveTransfer } from "@/lib/flutterwave/client";
 import { PaystackHttpError, paystackRefusedForSure, paystackRequest } from "@/lib/paystack/paystack";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { isFlutterwavePayoutRef, isPayoutRef, PAYSTACK_REF } from "./payout-refs";
+import { isFlutterwavePayoutRef, isKorapayPayoutRef, isPayoutRef, PAYSTACK_REF } from "./payout-refs";
+import { verifyKorapayPayout } from "@/lib/korapay/client";
 import { payoutQuote } from "./payout-quote";
 import { resolveWithdrawal } from "./withdrawals";
 
@@ -42,7 +43,7 @@ import { resolveWithdrawal } from "./withdrawals";
 
 export const PAYSTACK_METHOD = "paystack";
 const REF = PAYSTACK_REF;
-const railName = (reference: string) => (isFlutterwavePayoutRef(reference) ? "Flutterwave" : "Paystack");
+const railName = (reference: string) => (isKorapayPayoutRef(reference) ? "Korapay" : isFlutterwavePayoutRef(reference) ? "Flutterwave" : "Paystack");
 
 type Row = Record<string, unknown>;
 
@@ -123,6 +124,7 @@ type TransferVerdict = { kind: "success" } | { kind: "failed"; status: string } 
  * Flutterwave transfer). Only success / failed / reversed / not found are verdicts.
  */
 export async function verifyTransferReference(reference: string): Promise<TransferVerdict> {
+  if (isKorapayPayoutRef(reference)) return verifyKorapayPayout(reference);
   if (isFlutterwavePayoutRef(reference)) return verifyFlutterwaveTransfer(reference);
   try {
     const r = await paystackRequest<{ data: { status: string } }>(`/transfer/verify/${encodeURIComponent(reference)}`);

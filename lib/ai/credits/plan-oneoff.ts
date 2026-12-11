@@ -117,7 +117,7 @@ export async function openKorapayPlanMonth(i: { purpose: "ai_subscription" | "si
   } catch (e) {
     const definite = korapayFailureIsDefinite(e);
     await markPlanCheckout(reference, { refused: definite });
-    console.error("[plans] korapay month checkout failed", { purpose: i.purpose, definite, error: e instanceof Error ? e.name : "unknown" });
+    console.error("[plans] korapay month checkout failed", { purpose: i.purpose, definite, error: e instanceof Error ? e.name : "unknown", message: e instanceof Error ? e.message.slice(0, 200) : null });
     return definite ? { ok: false, status: 503, error: NOT_STARTED } : { ok: false, status: 503, error: NOT_CONFIRMED, code: "PAYMENT_CONFIRMING" };
   }
 }

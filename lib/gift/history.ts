@@ -1,6 +1,7 @@
 import "server-only";
 
 import { decodeSubCursor, encodeSubCursor, isUuid } from "@/lib/sub/guards";
+import { stickerArtUrl } from "@/lib/gift/sticker-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -88,7 +89,7 @@ export async function giftHistory(userId: string, box: GiftBox, opts: { cursor?:
         id: r.id,
         at: r.created_at,
         conversationId: r.conversation_id,
-        sticker: { name: typeof s.name === "string" ? s.name : "Sticker", imageUrl: typeof s.image_url === "string" ? s.image_url : null, rarity: typeof s.rarity === "string" ? s.rarity : "common" },
+        sticker: { name: typeof s.name === "string" ? s.name : "Sticker", imageUrl: stickerArtUrl(typeof s.image_url === "string" ? s.image_url : null), rarity: typeof s.rarity === "string" ? s.rarity : "common" },
         amountFgc: Number(box === "received" ? r.recipient_share : r.price_fgc),
         status,
         holdUntil: box === "received" && status === "pending" ? r.hold_until : null,

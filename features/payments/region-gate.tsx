@@ -57,6 +57,7 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
   const [short, setShort] = useState<{ neededCents: number; availableCents: number } | null>(null);
   const [paid, setPaid] = useState<string | null>(null);
   const latch = useRef(false);
+  const handedOff = useRef(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -71,6 +72,32 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
     };
   }, [busy, onClose]);
 
+  /*
+    Cancelled on Korapay (owner 2026-12-11: "when i cancel a payment in process it gets stuck"): the back button / the
+    iOS PWA brings this page back from the back-forward cache with the sheet still "Opening Korapay…" and Close disabled.
+    Coming back to the page (restored, or visible again after the hand-off) frees the sheet so the member can close it or
+    pick again. Nothing was charged on our side; the open attempt is abandoned by the reconcile job.
+  */
+  useEffect(() => {
+    const free = () => {
+      if (!latch.current) return;
+      latch.current = false;
+      setBusy(false);
+    };
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) free();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && handedOff.current) free();
+    };
+    window.addEventListener("pageshow", onShow);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("pageshow", onShow);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+
   const go = async () => {
     if (!region || latch.current) return;
     latch.current = true;
@@ -81,7 +108,9 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
     if (region === "africa") {
       const r = await request.africa().catch((): AfricaResult => ({ ok: false, error: "Couldn't open the payment. Check your connection and try again." }));
       if (r.ok) {
-        // a full navigation to Korapay's page — never a popup. The button stays busy until the page leaves.
+        // a full navigation to Korapay's page — never a popup. The button stays busy until the page leaves (and is
+        // freed if the member comes back without paying — the pageshow / visibility effect above).
+        handedOff.current = true;
         window.location.assign(r.url);
         return;
       }

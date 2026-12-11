@@ -176,7 +176,7 @@ async function openKorapayDeposit(opts: { userId: string; email: string; africaC
     const definite = korapayFailureIsDefinite(e);
     await closeAttempt(reference, "korapay", definite);
     // never the provider's message: it can carry the request back
-    console.error("[coin/deposit] korapay initialize failed", { userId: opts.userId, reference, definite, error: e instanceof Error ? e.name : "unknown" });
+    console.error("[coin/deposit] korapay initialize failed", { userId: opts.userId, reference, definite, error: e instanceof Error ? e.name : "unknown", message: e instanceof Error ? e.message.slice(0, 200) : null });
     return { out: refusedOut(definite), next: definite, wrote: true };
   }
 }

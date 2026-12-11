@@ -209,7 +209,8 @@ function cleanMetadata(m: Record<string, string> | undefined): Record<string, st
  * Throws; classify with `korapayFailureIsDefinite`.
  */
 export async function createKorapayCheckout(input: KorapayCheckoutInput, deps: Deps = {}): Promise<{ url: string; paymentCurrency: string }> {
-  if (!REFERENCE_RE.test(input.reference)) throw new KorapayLocalRefusal("bad reference");
+  // Korapay refuses a reference over 50 characters (lib/payments/references.ts KORAPAY_REFERENCE_MAX)
+  if (!REFERENCE_RE.test(input.reference) || input.reference.length > 50) throw new KorapayLocalRefusal("bad reference");
   const cfg = deps.cfg ?? getKorapayConfig();
   const currency = input.charge.currency.toUpperCase();
   const amount = korapayMajor(input.charge.amountMinor, currency);

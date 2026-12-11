@@ -185,7 +185,7 @@ async function openKorapayVerification(input: { userId: string; email: string; a
   } catch (e) {
     const definite = korapayFailureIsDefinite(e);
     if (definite) await db.from("verification_purchases").update({ status: "failed", failure_source: "initialize_refused", updated_at: new Date().toISOString() }).eq("reference", reference);
-    console.error("[verification] korapay initialize failed", { reference, definite, error: e instanceof Error ? e.name : "unknown" });
+    console.error("[verification] korapay initialize failed", { reference, definite, error: e instanceof Error ? e.name : "unknown", message: e instanceof Error ? e.message.slice(0, 200) : null });
     return { ok: false, refusal: definite ? "definite" : "unknown", status: 503, error: definite ? "Couldn't open the payment. Try again." : "We couldn't confirm the payment page opened. Try again in a few minutes." };
   }
 }

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { isCoinTransferAuthorized, type CoinTransferAuthorization } from "@/lib/coin/authorization";
+import { stickerArtUrl } from "@/lib/gift/sticker-url";
 import type { FrenzCoinConfig } from "@/lib/coin/config";
 import { pinPolicy } from "@/lib/coin/pin";
 import { isGiftQuantity, normalizeGiftNote } from "@/lib/gift/batch";
@@ -83,8 +84,8 @@ export async function giftGallery(userId: string): Promise<GalleryResult> {
       category: typeof r.category === "string" ? r.category : null,
       featured: r.featured === true,
       priceFgc: Number(r.price_fgc),
-      imageUrl: typeof r.image_url === "string" ? r.image_url : null,
-      animationUrl: typeof r.animation_url === "string" ? r.animation_url : null,
+      imageUrl: stickerArtUrl(typeof r.image_url === "string" ? r.image_url : null),
+      animationUrl: stickerArtUrl(typeof r.animation_url === "string" ? r.animation_url : null),
     })),
     wallet: { available: Number(w.available ?? 0), pending: Number(w.pending ?? 0), nextReleaseAt: w.next_release_at ?? null },
     giftingReady: rules.ok,
@@ -384,8 +385,8 @@ async function postGiftMessage(input: {
       stickerId: g.sticker_id,
       revision: g.revision,
       name,
-      imageUrl: g.sticker?.image_url ?? null,
-      animationUrl: g.sticker?.animation_url ?? null,
+      imageUrl: stickerArtUrl(g.sticker?.image_url),
+      animationUrl: stickerArtUrl(g.sticker?.animation_url),
       rarity: g.sticker?.rarity ?? "common",
       priceFgc: g.price,
       // the note is in the chat (the sender's words to the recipient), never in the body the inbox and push previews read

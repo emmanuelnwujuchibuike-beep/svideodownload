@@ -71,15 +71,21 @@ export const KORAPAY_REFERENCE_PREFIX = {
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const dashless = (p: FlutterwaveReferencePurpose) => p === "sub_purchase" || p === "verification";
 
+/**
+ * 🔴 Korapay refuses a reference longer than 50 characters (2026-12-11: every coin deposit, wallet top-up and AI plan
+ * failed — `frenz_coin_dep_kp_` + a dashed uuid is 54 — while the 50-character site-plan reference opened). Every new
+ * Korapay reference is therefore the prefix + 32 hex (no dashes): at most 50. Dashed ones already recorded still parse.
+ */
+export const KORAPAY_REFERENCE_MAX = 50;
+
 export function newKorapayReference(purpose: FlutterwaveReferencePurpose): string {
-  const id = randomUUID();
-  return `${KORAPAY_REFERENCE_PREFIX[purpose]}${dashless(purpose) ? id.replace(/-/g, "") : id}`;
+  return `${KORAPAY_REFERENCE_PREFIX[purpose]}${randomUUID().replace(/-/g, "")}`;
 }
 
 /** Which purpose a Korapay reference we minted is for — null for anything else. */
 export function korapayReferencePurpose(reference: unknown): FlutterwaveReferencePurpose | null {
   if (typeof reference !== "string") return null;
-  for (const p of Object.keys(KORAPAY_REFERENCE_PREFIX) as FlutterwaveReferencePurpose[]) if (new RegExp(`^${KORAPAY_REFERENCE_PREFIX[p]}${dashless(p) ? "[0-9a-f]{32}" : UUID}$`).test(reference)) return p;
+  for (const p of Object.keys(KORAPAY_REFERENCE_PREFIX) as FlutterwaveReferencePurpose[]) if (new RegExp(`^${KORAPAY_REFERENCE_PREFIX[p]}(?:[0-9a-f]{32}${dashless(p) ? "" : `|${UUID}`})$`).test(reference)) return p;
   return null;
 }
 

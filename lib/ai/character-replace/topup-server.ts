@@ -89,7 +89,7 @@ async function beginKorapayTopup(opts: { userId: string; email: string; returnTo
       .update(definite ? { status: "failed", status_reason: "korapay refused the checkout", updated_at: new Date().toISOString() } : { status: "verification_required", status_reason: "korapay checkout outcome unknown", updated_at: new Date().toISOString() })
       .eq("reference", reference);
     // never the provider's message: it can carry the request back
-    console.error("[ai/topup] korapay initialize failed", { userId: opts.userId, reference, definite, error: e instanceof Error ? e.name : "unknown" });
+    console.error("[ai/topup] korapay initialize failed", { userId: opts.userId, reference, definite, error: e instanceof Error ? e.name : "unknown", message: e instanceof Error ? e.message.slice(0, 200) : null });
     // 503, never 502: Cloudflare replaces an origin 502 with its own HTML page
     return definite ? { ok: false, status: 503, error: "We couldn't start that payment. Try again." } : { ok: false, status: 503, error: "We couldn't confirm the payment page opened. Nothing more will be charged — try again in a few minutes." };
   }

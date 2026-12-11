@@ -442,7 +442,7 @@ async function openKorapaySub(p: SubPair): Promise<RailAttempt<string>> {
     const definite = korapayFailureIsDefinite(e);
     // definite: nothing exists at Korapay. Unknown: the row stays `initiated` with no link, resolved by reference before any new checkout
     if (definite) await markPurchaseFailed(reference, "init_refused");
-    console.error("[sub] korapay initialize failed", { reference, definite, error: e instanceof Error ? e.name : "unknown" });
+    console.error("[sub] korapay initialize failed", { reference, definite, error: e instanceof Error ? e.name : "unknown", message: e instanceof Error ? e.message.slice(0, 200) : null });
     return { ok: false, refusal: definite ? "definite" : "unknown", status: 503, error: definite ? "Couldn't open the payment. Try again." : "We couldn't confirm the payment page opened. Try again in a few minutes." };
   }
 }

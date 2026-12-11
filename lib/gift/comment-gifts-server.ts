@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import { stickerArtUrl } from "@/lib/gift/sticker-url";
 
 import { giftCommentId, giftCommentUuid, type CommentGift } from "./comment-gifts";
 
@@ -30,8 +31,8 @@ export async function loadCommentGifts(stickerIds: Iterable<string | null | unde
       out.set(giftCommentId(r.id), {
         giftId: r.id,
         name: s.name ?? "A gift",
-        imageUrl: s.image_url ?? null,
-        animationUrl: s.animation_url ?? null,
+        imageUrl: stickerArtUrl(s.image_url),
+        animationUrl: stickerArtUrl(s.animation_url),
         rarity: s.rarity ?? "common",
         priceFgc: Number(r.price_fgc),
         quantity: Math.max(1, Number(r.batch_size ?? 1)),

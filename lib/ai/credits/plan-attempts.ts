@@ -37,8 +37,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const AI_PLAN_REFERENCE_PREFIX = "frenz_ai_plan_";
 export const newPlanReference = (): string => `${AI_PLAN_REFERENCE_PREFIX}${randomUUID()}`;
-/** Ours, on any rail: frenz_ai_plan_<uuid> (Paystack), frenz_ai_plan_fw_<uuid> (Flutterwave, 2026-10-23), frenz_ai_plan_kp_<uuid> (Korapay, 2026-12-11). */
-export const isPlanReference = (r: unknown): r is string => typeof r === "string" && /^frenz_ai_plan_(fw_|kp_)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(r);
+/** Ours, on any rail: frenz_ai_plan_<uuid> (Paystack), frenz_ai_plan_fw_<uuid> (Flutterwave, 2026-10-23), frenz_ai_plan_kp_<32 hex> (Korapay, 2026-12-11; dashed uuid before the 50-character fix). */
+export const isPlanReference = (r: unknown): r is string => typeof r === "string" && (/^frenz_ai_plan_(fw_|kp_)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(r) || /^frenz_ai_plan_kp_[0-9a-f]{32}$/.test(r));
 
 const OPEN = ["pending", "verification_required"] as const;
 /** The plan purposes this module settles: AI plans, and (2026-10-23, Flutterwave only) the Pro / Business site plans. */

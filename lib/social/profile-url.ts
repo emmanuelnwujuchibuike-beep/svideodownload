@@ -43,7 +43,7 @@ export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   // category hubs (served by the downloader route)
   ...CATEGORIES,
   // public/ folders and special files
-  "brand", "splash", "sw", "launch", "robots", "sitemap", "manifest", "favicon", "icon", "apple_icon",
+  "brand", "splash", "sw", "monetag", "launch", "robots", "sitemap", "manifest", "favicon", "icon", "apple_icon",
   // the old static landing's scripts folder (public/landing/, gone 2026-10-28 — kept reserved), the sticker artwork (public/stickers/)
   "landing", "stickers",
   // reserved before 2026-10-17 (lib/social/profile.ts), kept

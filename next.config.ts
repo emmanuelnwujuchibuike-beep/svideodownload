@@ -340,6 +340,11 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }],
       },
       {
+        // Monetag push's own worker (public/monetag/sw.js, owner 2026-12-11) — a worker file, so never HTTP-cached either
+        source: "/monetag/:path*",
+        headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }],
+      },
+      {
         /*
           Long-lived, revalidation-free caching for assets that ship with the
           build and never change in place.

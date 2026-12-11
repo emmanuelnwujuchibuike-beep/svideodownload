@@ -100,6 +100,7 @@ importScripts(
   ownership crawler check on /sw.js still matches. To re-enable Monetag push, restore
   the guarded importScripts call below — but it WILL take the app's own push down again.
 */
+// 2026-12-11 (owner chose "B"): Monetag push now runs in ITS OWN worker, public/monetag/sw.js (the tag's sw= option) — still never here.
 self.options = { "domain": "5gvci.com", "zoneId": 11391266 };
 self.lary = "";
 // importScripts('https://5gvci.com/act/files/service-worker.min.js?r=sw'); // DISABLED — hijacks the app's push subscription (see above)

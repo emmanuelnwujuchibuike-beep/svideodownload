@@ -135,7 +135,8 @@ describe("resolveMonetagTags — combine, validate, de-dup, gate", () => {
     const tags = resolveMonetagTags({ ...base, monetagSnippet: TAG });
     expect(tags).toHaveLength(1);
     expect(tags[0]!.type).toBe("multitag");
-    expect(tags[0]!.src).toBe("https://foo.monetag.com/tag.min.js");
+    // the Multitag can serve push, so it is told to use Monetag's own worker (monetag-push-sw.test.ts, owner 2026-12-11)
+    expect(tags[0]!.src).toBe("https://foo.monetag.com/tag.min.js?sw=%2Fmonetag%2Fsw.js");
   });
 
   it("emits one tag per configured unit and keeps their types", () => {

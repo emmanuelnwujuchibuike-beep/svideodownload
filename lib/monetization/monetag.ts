@@ -46,7 +46,7 @@ export const MONETAG_AD_TYPES = [
     id: "push_notification",
     label: "Push Notifications",
     description:
-      "Browser / OS push subscriptions. Monetag may also verify this via the service worker (already merged into /sw.js).",
+      "Browser / OS push subscriptions. Runs in its own service worker (/monetag/sw.js), so the app's own notifications keep working.",
   },
   {
     id: "vignette_banner",
@@ -202,6 +202,30 @@ export function monetagAllowedOnPath(
   if (scope.monetagAllPages) return true;
   const surface = resolveMonetagSurface(pathname);
   return surface !== null && (scope.monetagSurfaces ?? []).includes(surface);
+}
+
+/*
+  🔴 MONETAG PUSH GETS ITS OWN SERVICE WORKER (owner, 2026-12-11, option "B": keep the app's own pushes AND Monetag push).
+  A service-worker registration holds ONE push subscription; Monetag's push inside /sw.js took the app's (07-27, likes
+  and messages stopped). Monetag's tag reads an `sw` option from its own URL (`getOptionsFromUrl`: ["sw","swName",
+  decodeURIComponent] in tag.min.js) — the worker file it registers. Pointing it at /monetag/sw.js gives Monetag a
+  registration of its own, scoped to /monetag/ (no page lives there), with its own subscription. Added to the Push
+  Notifications tag AND the Multitag (which can serve push too); an `sw` the operator pasted is kept as it is.
+*/
+export const MONETAG_PUSH_SW_PATH = "/monetag/sw.js";
+const SW_TYPES = new Set<MonetagAdType>(["push_notification", "multitag"]);
+
+/** The tag's src with Monetag's `sw` option set to its own worker (push-capable tags only). */
+export function withMonetagSw(type: MonetagAdType, src: string): string {
+  if (!SW_TYPES.has(type)) return src;
+  try {
+    const u = new URL(src);
+    if (u.searchParams.has("sw")) return src;
+    u.searchParams.set("sw", MONETAG_PUSH_SW_PATH);
+    return u.toString();
+  } catch {
+    return src;
+  }
 }
 
 /** A resolved, renderable Monetag tag. */
@@ -367,7 +391,7 @@ export function resolveMonetagTags(input: {
     const key = `${parsed.src}|${parsed.zone ?? ""}`;
     if (seen.has(key)) return;
     seen.add(key);
-    out.push({ type, ...parsed });
+    out.push({ type, ...parsed, src: withMonetagSw(type, parsed.src) });
   };
 
   // The primary Multitag stays in its own field for back-compat.

@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { MONETAG_PUSH_SW_PATH, resolveMonetagTags, withMonetagSw } from "./monetag";
+import { MONETAG_PUSH_SW_OPTION, MONETAG_PUSH_SW_PATH, resolveMonetagTags, withMonetagSw } from "./monetag";
 
 /**
  * Monetag push in its OWN service worker (owner, 2026-12-11, option "B"): the app's /sw.js keeps the app's push
@@ -23,10 +23,13 @@ describe("Monetag push runs in its own service worker", () => {
       ],
     });
     const byType = Object.fromEntries(tags.map((t) => [t.type, new URL(t.src)]));
-    expect(byType.push_notification!.searchParams.get("sw")).toBe(MONETAG_PUSH_SW_PATH);
+    expect(byType.push_notification!.searchParams.get("sw")).toBe("monetag/sw.js");
     expect(byType.push_notification!.searchParams.get("z")).toBe("11414717");
-    expect(byType.multitag!.searchParams.get("sw")).toBe(MONETAG_PUSH_SW_PATH);
+    expect(byType.multitag!.searchParams.get("sw")).toBe("monetag/sw.js");
     expect(byType.vignette_banner!.searchParams.has("sw")).toBe(false);
+    // Teeth: Monetag prefixes "/" itself, so a leading slash = "//monetag/sw.js" = another origin, no registration.
+    expect(MONETAG_PUSH_SW_OPTION.startsWith("/")).toBe(false);
+    expect("/" + MONETAG_PUSH_SW_OPTION).toBe(MONETAG_PUSH_SW_PATH);
   });
 
   it("an sw the operator pasted is kept; a bad URL is passed through untouched", () => {

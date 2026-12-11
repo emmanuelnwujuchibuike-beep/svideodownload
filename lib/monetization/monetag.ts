@@ -213,6 +213,13 @@ export function monetagAllowedOnPath(
   Notifications tag AND the Multitag (which can serve push too); an `sw` the operator pasted is kept as it is.
 */
 export const MONETAG_PUSH_SW_PATH = "/monetag/sw.js";
+/*
+  What goes in the tag's `sw` option: the same file WITHOUT the leading slash. Monetag puts a "/" in front of
+  it itself, so "/monetag/sw.js" became "//monetag/sw.js" = a different origin (https://monetag) and every
+  registration failed (its own error event, measured live 2026-12-11: "The origin of the provided scriptURL
+  ('https://monetag') does not match"). Without the slash it registers at /monetag/ (measured).
+*/
+export const MONETAG_PUSH_SW_OPTION = MONETAG_PUSH_SW_PATH.replace(/^\/+/, "");
 const SW_TYPES = new Set<MonetagAdType>(["push_notification", "multitag"]);
 
 /** The tag's src with Monetag's `sw` option set to its own worker (push-capable tags only). */
@@ -221,7 +228,7 @@ export function withMonetagSw(type: MonetagAdType, src: string): string {
   try {
     const u = new URL(src);
     if (u.searchParams.has("sw")) return src;
-    u.searchParams.set("sw", MONETAG_PUSH_SW_PATH);
+    u.searchParams.set("sw", MONETAG_PUSH_SW_OPTION);
     return u.toString();
   } catch {
     return src;

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Check, ChevronLeft, Download, ExternalLink, Gift, Globe2, Heart, Link2, Loader2, MessageCircle, MoreVertical, Play, Share2, Trash2 } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, Download, ExternalLink, Gift, Globe2, Heart, Link2, Loader2, MessageCircle, MoreVertical, Play, Share2, Trash2, User } from "lucide-react";
 import { allowWindowOpen } from "@/lib/monetization/popunder-guard";
 import { AnimatePresence, motion } from "framer-motion";
 import dynamic from "next/dynamic";
@@ -203,6 +203,21 @@ function useViewerAvatar(): string | null {
     };
   }, []);
   return url;
+}
+
+/** The poster's picture from the link, or a person icon (none given, or it no longer loads). */
+function CreatorAvatar({ src }: { src: string | null }) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [src]);
+  if (!src || broken) {
+    return (
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 text-white ring-1 ring-white/30">
+        <User className="h-5 w-5" aria-hidden />
+      </span>
+    );
+  }
+  // eslint-disable-next-line @next/next/no-img-element -- a platform's profile picture URL, not a known-size asset
+  return <img src={src} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/30" />;
 }
 
 /** "2 days ago" — when this clip was saved, in the words a history row uses. */
@@ -1264,10 +1279,14 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
               </span>
             )}
           </a>
-        ) : viewerAvatar ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a signed URL from the member's own profile, not a known-size asset
-          <img src={viewerAvatar} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/30" />
-        ) : null}
+        ) : (
+          /*
+            🔴 THE LINK'S PROFILE, NOT THE MEMBER'S (owner, 2026-12-10: "make this user ring avatar the avatar thumbnail from the
+            link profile; if there's no profile picture from the link, just show a Person icon"). The poster's picture the
+            platform gave when it was saved (rec.creator.avatar); none, or one that no longer loads, = a person icon.
+          */
+          <CreatorAvatar src={rec.creator?.avatar ?? null} />
+        )}
         <button
           type="button"
           onClick={() => setCaptionOpen((v) => !v)}

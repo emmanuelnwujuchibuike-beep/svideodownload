@@ -26,9 +26,9 @@ name: Cron - Story cleanup
 #    "cdn":{"configured":false,"purged":0,"errors":0},"retried":0,"errors":0,"more":false,"ms":140}
 # `errors` is what matters. `cdn.configured:false` means deleted files may still be
 # served from Cloudflare's cache — see docs/STORIES_SECURITY.md.
+# 2026-12-10: the SCHEDULE moved to Vercel Cron (vercel.json). GitHub ran these hours late (a 01:00 digest at 15:08, the
+# 10-minute reconcile 3-4 times a day) and sent failure emails for a cold start. This workflow is now a MANUAL run only.
 on:
-  schedule:
-    - cron: "45 4 * * *" # daily, 04:45 UTC, clear of the other crons
   workflow_dispatch: {}
 
 concurrency:

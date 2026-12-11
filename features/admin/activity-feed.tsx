@@ -146,8 +146,9 @@ function displayAdMeta(kind: string): KindMeta | null {
     rows were briefly labelled "Banner no-fill".
   */
   if (kind.startsWith("monetag_")) {
-    if (kind === "monetag_interaction") return { label: "Interaction", ...CLICK };
-    if (kind === "monetag_rendered") return { label: "Impression", ...IMPRESSION };
+    // owner 2026-12-10: "see monetag as view and click"
+    if (kind === "monetag_interaction") return { label: "Click", ...CLICK };
+    if (kind === "monetag_rendered") return { label: "View", ...IMPRESSION };
     return { label: "Tag requested", ...QUIET };
   }
   if (!kind.startsWith("banner_") && !kind.startsWith("interstitial_")) return null;

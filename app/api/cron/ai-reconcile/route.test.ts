@@ -90,12 +90,12 @@ describe("ai-reconcile cron — wallet top-ups and AI plan purchases", () => {
     expect(JSON.stringify(body)).not.toMatch(/frenz_|@|reference/);
   });
 
-  it("the clock is the existing GitHub Actions workflow (every 10 minutes, CRON_SECRET bearer, one run at a time) — no new cron", () => {
+  it("the clock is Vercel Cron, every 10 minutes (2026-12-10: GitHub ran it 3-4 times a day) — the workflow is manual only", () => {
     const wf = readFileSync(join(process.cwd(), ".github/workflows/cron-ai-reconcile.yml"), "utf8");
-    expect(wf).toContain('- cron: "*/10 * * * *"');
+    expect(wf).not.toMatch(/^\s*- cron:/m);
     expect(wf).toContain('-H "Authorization: Bearer $CRON_SECRET"');
-    expect(wf).toContain("group: cron-ai-reconcile");
-    expect(readFileSync(join(process.cwd(), "vercel.json"), "utf8")).not.toContain("ai-reconcile");
+    const crons = (JSON.parse(readFileSync(join(process.cwd(), "vercel.json"), "utf8")) as { crons: { path: string; schedule: string }[] }).crons;
+    expect(crons).toContainEqual({ path: "/api/cron/ai-reconcile", schedule: "*/10 * * * *" });
   });
 
   it("Phase 4C.1 · Pro trials past their end are swept every run — one bounded call (200), its count reported", async () => {

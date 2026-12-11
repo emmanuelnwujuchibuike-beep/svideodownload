@@ -58,9 +58,10 @@ export async function tellTrialChargeFailed(userId: string, trialId: string, nee
     heading: "Your Pro trial has ended",
     intro: needsMember
       ? "Your bank asked you to approve the Pro payment, so it could not go through on its own."
-      : "Your card was declined when your free trial ended, so Pro did not continue.",
-    body: "You can subscribe to Pro anytime from the Pricing page.",
-    push: needsMember ? "Your bank needs you to approve the Pro payment. Subscribe again from Pricing." : "Your card was declined, so Pro did not continue. Subscribe again from Pricing.",
+      : "Your card was declined when your free trial ended, so you are on the Free plan for now.",
+    // 0345: a declined card is tried again every 6 hours for 7 days — paid, and Pro comes back by itself
+    body: needsMember ? "You can subscribe to Pro anytime from the Pricing page." : "We'll try your card again over the next 7 days. Once it goes through, Pro comes back by itself. You can also subscribe from the Pricing page.",
+    push: needsMember ? "Your bank needs you to approve the Pro payment. Subscribe again from Pricing." : "Your card was declined, so you're on Free. We'll try it again over the next 7 days.",
     tag: `pro-trial-failed:${trialId}`,
     priority: "medium",
   }).catch(() => undefined);

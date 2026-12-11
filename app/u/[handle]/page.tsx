@@ -1,4 +1,5 @@
 import { ProfileHighlightsLoader } from "@/features/profile/profile-highlights-loader";
+import { visibleLocation } from "@/lib/profile/location-server";
 import { UnavailableScreen } from "@/features/social/unavailable-screen";
 import { redirect } from "next/navigation";
 import {
@@ -225,6 +226,7 @@ async function ProfileData({
     credentials,
     offerings,
     directChatId,
+    location,
   ] = await Promise.all([
     getUserPlan(profile.id),
     isViewer ? friendshipState(me!, profile.id) : Promise.resolve("none" as const),
@@ -253,6 +255,8 @@ async function ProfileData({
     listOfferings(profile.id),
     // Message opens an existing chat directly (owner, 2026-10-08) — no get-or-create redirect
     isViewer ? existingDirectConversationId(me!, profile.id) : Promise.resolve(null),
+    // 0344 (owner, 2026-12-10): the member's country and city, only to whom they allow
+    visibleLocation(profile.id, { isSelf: profile.isOwner, follows: profile.isFollowing }),
   ]);
   /*
     ── The Layout Studio theme now reaches the profile ─────────────────────
@@ -512,6 +516,7 @@ async function ProfileData({
                   }
                   bio={profile.bio}
                   website={profile.website}
+                  location={location}
                   joined={joined}
                 />
 
@@ -649,6 +654,7 @@ async function ProfileData({
               }
               bio={profile.restricted ? null : profile.bio}
               website={profile.restricted ? null : profile.website}
+              location={profile.restricted ? null : location}
               joined={joined}
             />
 

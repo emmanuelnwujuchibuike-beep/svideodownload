@@ -374,9 +374,12 @@ export function SelfAdCreative({
       document.removeEventListener("visibilitychange", onHidden);
       v.pause();
       releasePlayback(v);
-      // give the decoder and the buffered bytes back (the error this fires is ignored, see above)
-      v.removeAttribute("src");
-      v.load();
+      // give the decoder and the buffered bytes back (the error this fires is ignored, see above) — only when the element is gone:
+      // the Download-complete pair keeps the SAME element for its second ad, whose src React has already set (self-interstitial.tsx)
+      if (!v.isConnected) {
+        v.removeAttribute("src");
+        v.load();
+      }
     };
   }, [view, ownsSurface, autoSound, alwaysPlay, inFeed]);
 

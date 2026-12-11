@@ -58,6 +58,7 @@ export function SelfInterstitial({
   placement,
   page,
   reward = false,
+  rewardEvents = reward,
   rewardText,
   onRewardComplete,
   slot,
@@ -92,6 +93,8 @@ export function SelfInterstitial({
   placement: string;
   page: string;
   reward?: boolean;
+  /** 2026-12-10: which view events this ad's own campaign accepts (reward_video_* or interstitial_view); defaults to `reward` */
+  rewardEvents?: boolean;
   /** 0203: a download reward gate's own line, in place of the AI save's */
   rewardText?: string;
   /** 0203: the reward video was watched to the end */
@@ -237,6 +240,17 @@ export function SelfInterstitial({
     };
   }, []);
 
+  /*
+    🔴 THE SECOND AD COUNTS ONLY ONCE IT PLAYS (owner, 2026-12-10: "second video ad should start counting when the video showed and
+    starting playing"). When the pair hands over, the countdown holds until the second video (or slideshow) sends `playing` — the
+    seconds it spends loading are not counted.
+  */
+  const moving = ad.mediaType !== "image" && ad.mediaType !== "link";
+  const segIndex = segment?.index ?? 0;
+  useEffect(() => {
+    if (segIndex > 0 && moving) setHeld(true);
+  }, [ad.cr, segIndex, moving]);
+
   useEffect(() => {
     if (left <= 0 || held) return;
     const t = window.setTimeout(() => setLeft((n) => n - 1), 1000);
@@ -308,7 +322,7 @@ export function SelfInterstitial({
 
   // the one place a reward completes — only on the video's real end, never on close or skip
   const handleEnded = () => {
-    if (reward && view.current) trackAdEvent(view.current, "reward_video_complete");
+    if (rewardEvents && view.current) trackAdEvent(view.current, "reward_video_complete");
     if (reward) onRewardComplete?.();
     // played to the end — watched, whatever the countdown said
     if (!watchedSent.current) {
@@ -425,7 +439,13 @@ export function SelfInterstitial({
       style={swipeNext ? { touchAction: "none" } : undefined}
     >
       <FullscreenAd
-        key={ad.cr}
+        /*
+          🔴 THE PAIR SHARES ONE <video> (owner, 2026-12-10: "the second video on Download complete starts muted but the first starts
+          with sound"). An iPhone lets an element play WITH sound only when it was started close to a tap: the first ad has the
+          Download tap, a fresh element for the second has none, so it was held muted. Both ads of a pair now play in the SAME
+          element (its src is swapped), which keeps the sound it was allowed — the way every iOS video-ad player chains its ads.
+        */
+        key={segment ? "pair" : ad.cr}
         ad={ad}
         placement={placement}
         page={page}
@@ -459,7 +479,7 @@ export function SelfInterstitial({
         }
         onView={(v) => {
           view.current = v;
-          trackAdEvent(v, reward ? "reward_video_start" : "interstitial_view");
+          trackAdEvent(v, rewardEvents ? "reward_video_start" : "interstitial_view");
         }}
         onEnded={handleEnded}
         onFail={onClose}

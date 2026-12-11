@@ -86,6 +86,7 @@ export function DownloadPageCore({
   notice = null,
   studio = null,
   adDiscount = null,
+  wallpaperTimes = [],
   downloadCount = null,
   videoHero = false,
 }: {
@@ -97,6 +98,8 @@ export function DownloadPageCore({
   studio?: React.ReactNode;
   /** The live ad promotion's percentage for the "Advertise on Frenz" tag — null: no tag (lib/ads-platform/public-summary.ts). */
   adDiscount?: AdDiscount | null;
+  /** owner 2026-12-10: the newest wallpapers' publish times (lib/wallpapers-new.ts) — the Wallpapers cube's "+N new" */
+  wallpaperTimes?: number[];
   /** The service-status warning, drawn right above the paste box (features/downloads/service-notice.tsx). */
   notice?: React.ReactNode;
   /** the Cloud storage row — off on the landing, where a guest has none (owner, 2026-10-28) */
@@ -154,7 +157,7 @@ export function DownloadPageCore({
       {/* the hero row: Studio, AI, Wallpapers, Advertise — cubes with one word each (owner, 2026-12-01, like the Aurum dashboard's quick actions) */}
       <HeroTiles className="mt-4">
         {studio}
-        {showFrenzAi ? <ToolRows /> : null}
+        {showFrenzAi ? <ToolRows wallpaperTimes={wallpaperTimes} /> : null}
         <PromoteButton discount={adDiscount} />
       </HeroTiles>
       <MultiLinkButton config={multiLink} surface="frenz" className="mt-3" />

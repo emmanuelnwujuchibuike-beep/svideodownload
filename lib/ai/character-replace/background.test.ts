@@ -154,15 +154,15 @@ describe("the recovery sweep — the same functions the live paths use, and noth
     expect(give).toContain("notifyAiJobFailed({");
   });
 
-  it("the cron route is authorised like every other cron and is NOT in vercel.json", () => {
+  it("the cron route is authorised like every other cron and runs every 10 minutes on Vercel Cron", () => {
     const route = src("app/api/cron/ai-reconcile/route.ts");
     expect(route).toContain("cronAuthorized(request)");
     expect(route).toContain("sweepAiJobs()");
-    expect(src("vercel.json")).not.toContain("ai-reconcile");
+    expect(src("vercel.json")).toContain('"path": "/api/cron/ai-reconcile"');
+    expect(src("vercel.json")).toMatch(/"schedule": "\*\/10 \* \* \* \*"/);
     const wf = src(".github/workflows/cron-ai-reconcile.yml");
     expect(wf).toContain("/api/cron/ai-reconcile");
     expect(wf).toContain("secrets.CRON_SECRET");
-    expect(wf).toMatch(/cron: "\*\/10 \* \* \* \*"/);
   });
 
   it("the member's poll AND the history list run the same step, throttled, for Character Replace only", () => {

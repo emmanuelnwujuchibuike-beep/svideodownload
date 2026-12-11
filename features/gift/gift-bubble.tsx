@@ -6,6 +6,8 @@ import { useState } from "react";
 import { haptic } from "@/lib/motion/haptics";
 import { cn } from "@/lib/utils";
 
+import { SpinSticker } from "./spin-sticker";
+import { GiftCoinIcon } from "./gift-coin-icon";
 import { fgcText, RARITY_TAG, type Rarity } from "./gift-format";
 
 /*
@@ -74,7 +76,9 @@ export function GiftBubble({ meta, mine, viewerIsRecipient, senderName, recipien
         <span className="relative">
           {art ? (
             // eslint-disable-next-line @next/next/no-img-element -- the sticker artwork, already a sized WebP
-            <img key={bounce} src={art} alt="" className={cn("h-28 w-28 object-contain", bounce > 0 ? "motion-safe:animate-[gift-bounce_0.45s_ease-out]" : "origin-bottom motion-safe:animate-sticker")} />
+            <SpinSticker>
+              <img key={bounce} src={art} alt="" className={cn("h-28 w-28 object-contain", bounce > 0 && "motion-safe:animate-[gift-bounce_0.45s_ease-out]")} />
+            </SpinSticker>
           ) : (
             <span className="flex h-20 w-20 items-center justify-center rounded-full bg-amber-400/20 text-2xl" aria-hidden>
               🎁
@@ -88,7 +92,7 @@ export function GiftBubble({ meta, mine, viewerIsRecipient, senderName, recipien
         {meta.note ? <span className="w-full break-words rounded-xl bg-neutral-900/5 px-2.5 py-1.5 text-[13px] leading-snug text-neutral-800">&ldquo;{meta.note}&rdquo;</span> : null}
         <span className="flex items-center gap-1.5">
           {tag ? <span className={cn("rounded-full px-1.5 text-[10px] font-semibold", tag.className)}>{tag.label}</span> : null}
-          {typeof meta.priceFgc === "number" ? <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] font-bold text-amber-900">{fgcText(meta.priceFgc * count)} FGC</span> : null}
+          {typeof meta.priceFgc === "number" ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] font-bold tabular-nums text-amber-900">{fgcText(meta.priceFgc * count)}<GiftCoinIcon /></span> : null}
         </span>
         <style>{"@keyframes gift-bounce{0%{transform:scale(1)}45%{transform:scale(1.15)}100%{transform:scale(1)}}"}</style>
       </button>

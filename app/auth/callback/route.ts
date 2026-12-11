@@ -17,6 +17,19 @@ export const dynamic = "force-dynamic";
  *   - PKCE:        ?code=...            → exchangeCodeForSession
  *   - token_hash:  ?token_hash=&type=   → verifyOtp (works across devices)
  */
+/** Whether the signed-in member has picked a username. A failed read counts as yes — never block sign-in on it. */
+async function hasHandle(supabase: Awaited<ReturnType<typeof createClient>>): Promise<boolean> {
+  try {
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return true;
+    const { data, error } = await supabase.from("profiles").select("handle").eq("id", u.user.id).maybeSingle();
+    if (error) return true;
+    return !!(data as { handle?: string | null } | null)?.handle;
+  } catch {
+    return true;
+  }
+}
+
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
@@ -43,7 +56,12 @@ export async function GET(request: Request) {
       if (await needsMfaStepUp(supabase)) {
         return NextResponse.redirect(`${origin}/login/mfa-challenge?next=${encodeURIComponent(next)}`);
       }
-      const res = NextResponse.redirect(`${origin}${next}`);
+      /*
+        🔴 NO ACCOUNT WITHOUT A USERNAME (owner, 2026-12-10: "make users set up username before signup — I don't want to see
+        anything like member after sign up without username"). A member with no handle yet goes to /welcome first, whatever
+        `next` says; the app's pages send them back there too (WelcomeGuard in app/(app)/layout.tsx).
+      */
+      const res = NextResponse.redirect(`${origin}${(await hasHandle(supabase)) ? next : "/welcome"}`);
       // Read once by boot-splash.tsx's inline script, then cleared — forces
       // the colored boot logo to show on this one load even if this browser
       // session already booted once (e.g. sign-out then sign back in).

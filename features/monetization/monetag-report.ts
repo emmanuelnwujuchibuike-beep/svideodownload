@@ -54,8 +54,14 @@ function send(body: Beacon): void {
 }
 
 /** We injected a format's loader. Activity, deliberately NOT an impression. */
+/*
+  🔴 A REQUESTED TAG IS NO LONGER SENT (owner, 2026-12-10: "make me see monetag as view and click and not as requested in admin
+  live activity"). It was the loader being injected — not a view — and it was two thirds of every event written (1,489 of
+  2,249 in a day), each one a /api/track request. Only the view (rendered) and the click (interaction) are reported now.
+  The two functions stay so their callers need no change.
+*/
 export function reportMonetagFormatRequested(type: MonetagAdType | string): void {
-  send({ slot: monetagFormatSlot(type), filled: false });
+  void type;
 }
 
 /** The network drew something for this format — the observed impression. */
@@ -70,5 +76,5 @@ export function reportMonetagFormatInteraction(type: MonetagAdType | string): vo
 
 /** A moment fired and we injected its tag. Activity, not an impression. */
 export function reportMonetagMomentRequested(moment: MonetagPlacementId | string): void {
-  send({ slot: monetagMomentSlot(moment), filled: false });
+  void moment;
 }

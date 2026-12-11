@@ -240,6 +240,7 @@ export function HeroFx({ video }: { video?: ReactNode } = {}) {
   }, []);
 
   return (
+    <>
     <div ref={ref} className={videos ? "fz-fx is-video" : "fz-fx"} aria-hidden="true">
       {video ?? (
         /* the robot's lilac ground and its three soft lights (shown while the robot has the turn) */
@@ -250,5 +251,8 @@ export function HeroFx({ video }: { video?: ReactNode } = {}) {
         </i>
       )}
     </div>
+    {/* owner 2026-12-10: a soft brand glow with thin rings BELOW the hero video (globals.css .fz-glow) — static, video pages only */}
+    {videos ? <i className="fz-glow" aria-hidden="true" /> : null}
+    </>
   );
 }

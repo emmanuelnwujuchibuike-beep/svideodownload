@@ -30,7 +30,7 @@ interface TwMedia {
 interface TwResult {
   __typename?: string;
   text?: string;
-  user?: { name?: string; screen_name?: string };
+  user?: { name?: string; screen_name?: string; profile_image_url_https?: string };
   mediaDetails?: TwMedia[];
   // Reposts / quote tweets nest the original tweet (with its video) here.
   quoted_tweet?: TwResult;
@@ -194,6 +194,9 @@ export const twitterExtractor: Extractor = {
       thumbnail: media.find((m) => m.media_url_https)?.media_url_https ?? null,
       durationSeconds: durationMs ? Math.round(durationMs / 1000) : null,
       creator: data.user?.name || data.user?.screen_name || null,
+      creatorHandle: data.user?.screen_name ?? null,
+      // the 48 px "_normal" picture → the 200 px one
+      creatorAvatar: data.user?.profile_image_url_https ? data.user.profile_image_url_https.replace("_normal.", "_200x200.") : null,
       uploadDate: null,
       viewCount: null,
       likeCount: null,

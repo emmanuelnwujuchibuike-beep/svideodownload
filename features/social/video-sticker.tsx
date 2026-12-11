@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { useStickerTurn } from "@/features/gift/sticker-turn";
 import { cn } from "@/lib/utils";
 
 /*
@@ -51,6 +52,8 @@ if (typeof document !== "undefined") {
 
 export function VideoSticker({ videoUrl, posterUrl, size = 96, className, label = "Sticker" }: { videoUrl: string; posterUrl: string; size?: number; className?: string; label?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
+  // 2026-12-10: every sticker takes its turn in the page's one-at-a-time 3D spin (features/gift/sticker-turn.ts)
+  const turnRef = useStickerTurn<HTMLVideoElement>();
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
@@ -59,7 +62,10 @@ export function VideoSticker({ videoUrl, posterUrl, size = 96, className, label 
   }, []);
   return (
     <video
-      ref={ref}
+      ref={(el) => {
+        ref.current = el;
+        turnRef(el);
+      }}
       src={videoUrl}
       poster={posterUrl}
       muted
@@ -72,7 +78,7 @@ export function VideoSticker({ videoUrl, posterUrl, size = 96, className, label 
       width={size}
       height={size}
       style={{ width: size, height: size }}
-      className={cn("pointer-events-none select-none rounded-2xl bg-black/5 object-cover", className)}
+      className={cn("fz-sticker3d pointer-events-none select-none rounded-2xl bg-black/5 object-cover", className)}
     />
   );
 }

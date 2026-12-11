@@ -8,6 +8,7 @@ import { PageRefresh } from "@/features/app-shell/page-refresh";
 import { StatusBarScrim } from "@/features/app-shell/status-bar-scrim";
 import { DeferredAnnouncement } from "@/features/announcements/deferred-announcement";
 import { AppSidebar } from "@/features/app-shell/app-sidebar";
+import { WelcomeGuard } from "@/features/downloads/welcome-guard";
 import { AppTopbar } from "@/features/app-shell/app-topbar";
 import { MobileNav } from "@/features/app-shell/mobile-nav";
 import { DownloadTopAd } from "@/features/monetization/download-top-ad";
@@ -69,6 +70,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               transition template) so its sticky pin is reliable. */}
           <DownloadTopAd />
           <PageRefresh>{children}</PageRefresh>
+          {/* No member without a username (owner, 2026-12-10): any signed-in page sends a handle-less member to /welcome.
+              Rides the /api/me read the chrome already makes — no request of its own. */}
+          <WelcomeGuard />
         </div>
       </div>
       {/*

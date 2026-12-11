@@ -8,9 +8,9 @@ name: Cron - ad housekeeping
 #
 # Hourly at :35 (off the hour, apart from the other crons). Uses the same
 # CRON_SECRET Actions secret as the others (mint with `npm run cron:token`).
+# 2026-12-10: the SCHEDULE moved to Vercel Cron (vercel.json). GitHub ran these hours late (a 01:00 digest at 15:08, the
+# 10-minute reconcile 3-4 times a day) and sent failure emails for a cold start. This workflow is now a MANUAL run only.
 on:
-  schedule:
-    - cron: "35 * * * *"
   workflow_dispatch: {}
 
 concurrency:

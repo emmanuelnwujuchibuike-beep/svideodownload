@@ -2,6 +2,7 @@
 
 import { Heart, Images, Layers, MessageCircle, Pin, Play, Repeat2 } from "lucide-react";
 import Link from "next/link";
+import type React from "react";
 
 import { PostCover } from "@/components/social/post-grid";
 import { FeedVideo } from "@/features/media/feed-video";
@@ -40,12 +41,15 @@ export function ProfileMediaGrid({
   layout = "card",
   view = "grid",
   emptyText = "Nothing here yet.",
+  emptyAction = null,
 }: {
   posts: PostCard[];
   layout?: "reel" | "card";
   /** "grid" = seamless tile grid; "list" = X-style single-column full-size feed. */
   view?: "grid" | "list";
   emptyText?: string;
+  /** Under the empty text — e.g. the owner's "Share your moment" plus button on their Posts (2026-12-10) */
+  emptyAction?: React.ReactNode;
 }) {
   /*
     🔴 EVERY media tile now opens the real viewer, not just videos. Photos used
@@ -64,6 +68,7 @@ export function ProfileMediaGrid({
     return (
       <div className="rounded-3xl border border-dashed border-border/70 bg-card/40 p-12 text-center text-sm text-muted-foreground">
         {emptyText}
+        {emptyAction}
       </div>
     );
   }

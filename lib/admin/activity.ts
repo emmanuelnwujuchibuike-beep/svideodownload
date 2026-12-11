@@ -277,7 +277,9 @@ export async function fetchRecentActivity(
       .eq("event_type", "page_view")
       .eq("is_bot", false)
       .or(`path.like.${SITE_FOLDERS.download}*,path.like.${SITE_FOLDERS.ad}*`)
-      .order("occurred_at", { ascending: false })
+      // 🔴 received_at, not occurred_at (2026-12-10: the live activity took seconds to load): only received_at is indexed with
+      // event_type (analytics_events_type_time_idx) — ordered on occurred_at this read took ~1.9 s, on received_at ~0.24 s
+      .order("received_at", { ascending: false })
       .limit(take);
     let enquiriesQ = db
       .from("ad_enquiries")
@@ -290,7 +292,7 @@ export async function fetchRecentActivity(
       // harmless — but silently skipping a distinct same-millisecond row is not.
       eventsQ = eventsQ.gte("created_at", since);
       dlQ = dlQ.gte("created_at", since);
-      visitsQ = visitsQ.gte("occurred_at", since);
+      visitsQ = visitsQ.gte("received_at", since);
       enquiriesQ = enquiriesQ.gte("created_at", since);
     }
     /*
@@ -493,8 +495,9 @@ async function labelDownloadSites(
           .select("path, occurred_at, url:properties->>sourceUrl")
           .eq("event_type", "download_requested")
           .in("properties->>sourceUrl", urls)
-          .gte("occurred_at", from)
-          .order("occurred_at", { ascending: true })
+          // 🔴 received_at (indexed with event_type): on occurred_at this read took ~5 s and hit the 8 s statement timeout
+          .gte("received_at", from)
+          .order("received_at", { ascending: true })
           .range(lo, hi) as unknown as PromiseLike<{ data: { path: string | null; occurred_at: string; url: string | null }[] | null; error: { message: string } | null }>,
       5000,
     );

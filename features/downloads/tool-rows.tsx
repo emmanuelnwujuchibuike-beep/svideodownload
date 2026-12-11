@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { CUBE_CELL, CUBE_ICON, CubeFace } from "@/features/downloads/hero-tiles";
 import { TapOnceLink } from "@/features/ui/tap-once-link";
+import { WallpaperNewBadge } from "@/features/downloads/wallpaper-new-badge";
 
 /**
  * Frenz AI and Wallpapers — two of the four cubes in the hero row (features/downloads/hero-tiles.tsx).
@@ -18,16 +19,19 @@ import { TapOnceLink } from "@/features/ui/tap-once-link";
  * (owner, 2026-11-29: "sometimes the Frenz AI button doesn't tap on pwa"). The icons are a clapperboard and a picture,
  * never a sparkle (owner rule — lib/platform/no-sparkles-icon.test.ts).
  */
-export function ToolRows() {
+export function ToolRows({ wallpaperTimes = [] }: { wallpaperTimes?: number[] }) {
   return (
     <>
       <ToolCube href="/ai" track="ai_clicked" name="Frenz AI" label="AI" primary icon={<Clapperboard {...CUBE_ICON} aria-hidden />} />
-      <ToolCube href="/wallpapers" track="wallpapers_clicked" name="Wallpapers" label="Wallpapers" icon={<ImageIcon {...CUBE_ICON} aria-hidden />} />
+      <ToolCube href="/wallpapers" track="wallpapers_clicked" name="Wallpapers" label="Wallpapers" icon={<ImageIcon {...CUBE_ICON} aria-hidden />}>
+        {/* owner 2026-12-10: "+N new" — real wallpapers newer than this device's last visit; entering /wallpapers clears it (WallpapersSeen) */}
+        {wallpaperTimes.length ? <WallpaperNewBadge times={wallpaperTimes} /> : null}
+      </ToolCube>
     </>
   );
 }
 
-function ToolCube({ href, track, name, label, icon, primary = false }: { href: string; track: string; name: string; label: string; icon: ReactNode; primary?: boolean }) {
+function ToolCube({ href, track, name, label, icon, primary = false, children }: { href: string; track: string; name: string; label: string; icon: ReactNode; primary?: boolean; children?: ReactNode }) {
   return (
     <TapOnceLink
       href={href}
@@ -40,7 +44,9 @@ function ToolCube({ href, track, name, label, icon, primary = false }: { href: s
       aria-label={name}
       className={CUBE_CELL}
     >
-      <CubeFace primary={primary} label={label} icon={icon} />
+      <CubeFace primary={primary} label={label} icon={icon}>
+        {children}
+      </CubeFace>
     </TapOnceLink>
   );
 }

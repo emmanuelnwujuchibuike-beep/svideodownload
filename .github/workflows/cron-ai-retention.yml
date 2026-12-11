@@ -33,9 +33,9 @@ name: Cron - AI retention
 #   {"expired":0,"sourcesReclaimed":0,"objectsDeleted":0,"errors":0,"ms":120}
 # All zeros is CORRECT on a project with nothing yet past its window — it is the
 # `errors` count that matters, not the deletions.
+# 2026-12-10: the SCHEDULE moved to Vercel Cron (vercel.json). GitHub ran these hours late (a 01:00 digest at 15:08, the
+# 10-minute reconcile 3-4 times a day) and sent failure emails for a cold start. This workflow is now a MANUAL run only.
 on:
-  schedule:
-    - cron: "20 * * * *" # hourly, offset off the hour so it never lands with the others
   workflow_dispatch: {}
 
 concurrency:

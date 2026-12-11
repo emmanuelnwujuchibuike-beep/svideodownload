@@ -12,8 +12,8 @@ describe("date of birth on the username step", () => {
     expect(w).toContain("const valid = cleanHandle.length >= 3 && cleanHandle.length <= 20 && dobValid;");
     expect(w).toContain("const dobValid = !!dobChecked?.ok && (!dobAdult || adultConfirmed);");
   });
-  it("goes through the existing age check after the profile is saved — the date itself is never stored", () => {
+  it("goes through the existing age check after the profile is saved — only the month and day are kept (0341), never the year", () => {
     expect(w.indexOf('fetch("/api/age"')).toBeGreaterThan(w.indexOf('fetch("/api/profile"'));
-    expect(readFileSync(join(process.cwd(), "app/api/age/route.ts"), "utf8")).toContain("keeps\n  only the outcome — never the date");
+    expect(readFileSync(join(process.cwd(), "app/api/age/route.ts"), "utf8")).toContain("keeps\n  only the outcome — never the full date");
   });
 });

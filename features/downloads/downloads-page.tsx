@@ -40,6 +40,7 @@ export function DownloadsPage({
   notice = null,
   studio = null,
   adDiscount = null,
+  wallpaperTimes = [],
   downloadCount = null,
   heroVideo = null,
 }: {
@@ -51,6 +52,8 @@ export function DownloadsPage({
   studio?: React.ReactNode;
   /** The live ad promotion's percentage for the "Advertise on Frenz" tag — null: no tag (lib/ads-platform/public-summary.ts). */
   adDiscount?: AdDiscount | null;
+  /** owner 2026-12-10: the newest wallpapers' publish times (lib/wallpapers-new.ts) — the Wallpapers cube's "+N new" */
+  wallpaperTimes?: number[];
   /** The service-status warning, drawn right above the paste box (features/downloads/service-notice.tsx). */
   notice?: React.ReactNode;
   platformStatus?: PlatformStatusMap;
@@ -92,7 +95,7 @@ export function DownloadsPage({
       {/* the hero row: Studio, AI, Wallpapers, Advertise — cubes with one word each (owner, 2026-12-01, like the Aurum dashboard's quick actions) */}
       <HeroTiles className="mt-4">
         {studio}
-        <ToolRows />
+        <ToolRows wallpaperTimes={wallpaperTimes} />
         <PromoteButton discount={adDiscount} />
       </HeroTiles>
 

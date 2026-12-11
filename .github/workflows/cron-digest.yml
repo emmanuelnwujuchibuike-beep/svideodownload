@@ -22,8 +22,7 @@ on:
   # This needs ONE thing to keep working: the Actions secret CRON_SECRET must
   # hold the token minted by `npm run cron:token`. If it does not, every run
   # fails loudly with a named error rather than sending nothing quietly.
-  schedule:
-    - cron: "0 1 * * *" # 1am UTC daily
+  # 2026-12-10: the schedule moved to Vercel Cron (vercel.json) — GitHub ran it hours late. Manual run only now.
   workflow_dispatch: {} # manual "Run workflow" button
 
 concurrency:

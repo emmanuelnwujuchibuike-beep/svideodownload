@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { HERO_BOOT_JS } from "@/features/downloads/hero-rotation";
+import { AUDIO_SESSION_BOOT_JS } from "@/lib/media/audio-session";
 import { Bricolage_Grotesque, Hanken_Grotesk, Inter, Outfit, Sora } from "next/font/google";
 import type { ReactNode } from "react";
 
@@ -461,6 +462,9 @@ export default function RootLayout({
             who saw one opens with the other next time) — read before the first paint, so the words and the ground are
             already the right ones and nothing moves when the scene arrives. features/downloads/hero-rotation.ts */}
         <script dangerouslySetInnerHTML={{ __html: HERO_BOOT_JS }} />
+        {/* The page's audio MIXES with the phone's music until something on it actually makes sound (owner, 2026-12-10) —
+            set before any video can start. lib/media/audio-session.ts */}
+        <script dangerouslySetInnerHTML={{ __html: AUDIO_SESSION_BOOT_JS }} />
         {/* Language + text DIRECTION, same reasoning as the theme above: the
             landing is statically prerendered so the server cannot know the
             locale, and Arabic rendered inside an LTR document is worse than

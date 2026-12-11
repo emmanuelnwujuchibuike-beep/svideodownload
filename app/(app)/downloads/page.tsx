@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { getAdDiscount } from "@/lib/ads-platform/public-summary";
+import { getRecentWallpaperTimes } from "@/lib/wallpapers-new";
 import { Suspense } from "react";
 
 import { AppContent } from "@/features/app-shell/app-content";
@@ -169,7 +170,7 @@ async function DownloadsData() {
     Three cached global reads, nothing per-member (owner, 2026-11-01: "the plan is to reduce the landing and Download
     weight"), baked into the static document — the same three the landing hero reads (components/landing/hero.tsx).
   */
-  const [platformStatus, multiLink, landing, studio, adDiscount, downloadCount, heroVideos] = await Promise.all([
+  const [platformStatus, multiLink, landing, studio, adDiscount, downloadCount, heroVideos, wallpaperTimes] = await Promise.all([
     // the supported-platforms strip lives inside a client component, so its status arrives as a prop from here
     getPlatformStatus(),
     // the batch downloader's admin visibility switch
@@ -184,6 +185,8 @@ async function DownloadsData() {
     getPublicDownloadCount(),
     // owner 2026-12-04: the two hero videos (cached; none ⇒ the hero as before)
     getHeroVideos(),
+    // owner 2026-12-10: the newest wallpapers' publish times, for the Wallpapers cube's "+N new"
+    getRecentWallpaperTimes(),
   ]);
   const videoSlides = await withPlaceholder(publicHeroVideos(heroVideos));
   const videos = videoSlides.length > 0;
@@ -204,6 +207,7 @@ async function DownloadsData() {
         notice={landing.serviceNoticeEnabled ? <ServiceNotice /> : null}
         studio={<StudioMore links={visibleStudioLinks(studio)} />}
         adDiscount={adDiscount}
+        wallpaperTimes={wallpaperTimes}
         downloadCount={downloadCount}
         platformStatus={platformStatus}
         multiLink={publicMultiLinkConfig(multiLink)}

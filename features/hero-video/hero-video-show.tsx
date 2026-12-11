@@ -33,7 +33,7 @@ import { heroLive, heroPool } from "./pool";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 /** The guard, inline right after Video 1 — runs while the HTML is parsed (a client render does not run it: the engine checks). */
-const GUARD = `(function(){try{var v=document.currentScript.previousElementSibling;var n=navigator,c=n.connection||{};var s=c.saveData||c.effectiveType==="2g"||c.effectiveType==="slow-2g"||matchMedia("(prefers-reduced-motion: reduce)").matches||(n.deviceMemory&&n.deviceMemory<2)||(n.hardwareConcurrency||4)<=2;try{s=s||sessionStorage.getItem("frenz:hero-video-tired")==="1"}catch(e){}if(s){v.removeAttribute("autoplay");v.removeAttribute("src");v.setAttribute("data-still","1");v.load()}}catch(e){}})()`;
+const GUARD = `(function(){try{var v=document.currentScript.previousElementSibling;var n=navigator,c=n.connection||{};var s=c.saveData||c.effectiveType==="2g"||c.effectiveType==="slow-2g"||matchMedia("(prefers-reduced-motion: reduce)").matches||(n.deviceMemory&&n.deviceMemory<2)||(n.hardwareConcurrency||4)<=2;try{s=s||sessionStorage.getItem("frenz:hero-video-tired")==="1"}catch(e){}if(s){v.removeAttribute("autoplay");v.removeAttribute("src");v.setAttribute("data-still","1");v.load()}else{try{if(localStorage.getItem("frenz:hero-video-paused")==="1"){v.removeAttribute("autoplay");v.autoplay=false;v.pause()}}catch(e){}}}catch(e){}})()`;
 
 function stageHtml(slides: HeroVideoSlide[], withVideo: boolean): string {
   const s = slides[0]!;

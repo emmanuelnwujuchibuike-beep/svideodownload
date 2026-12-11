@@ -9,6 +9,7 @@ import type { AdPageContext } from "@/lib/ads-platform/catalog";
 import { HISTORY_STORY_AD_EVENT, type HistoryStoryAdRequest } from "@/lib/ads-platform/history-story-event";
 import { AI_VIDEO_SAVE_EVENT } from "@/lib/ads-platform/moment-events";
 import { PAID_REWARD_EVENT, type PaidRewardRequest } from "@/lib/ads-platform/paid-reward-event";
+import { bundledPool, REWARD_EVENT_PLACEMENTS } from "@/lib/ads-platform/reward-bundle";
 import { pickNextNoRepeat } from "@/lib/ads-platform/rotation";
 import { claimMoment, lastShownCr, mayShowAgain, nextFromPool, pageForPath, poolFor, recordShown } from "@/lib/ads-platform/serving-state";
 import { MOMENT_SLOTS } from "@/lib/ads-platform/slot-moments";
@@ -63,6 +64,8 @@ interface Showing {
   placement: string;
   page: string;
   reward: boolean;
+  /** 2026-12-10: the view events this ad's OWN campaign takes (reward_video_* or interstitial_view) — a bundled moment can show either */
+  rewardEvents: boolean;
   slot: string | undefined;
   /** 0243: told when the ad closes (the History viewer completes its advance) */
   after?: () => void;
@@ -71,7 +74,7 @@ interface Showing {
   /** 2026-11-27: the download-complete ad played while a download prepares — cut short, it stops that download */
   prep?: { stop: DownloadPreparingDetail["stop"]; watched: boolean };
   /** 2026-12-01: this ad is one 15 s segment of the Download-complete pair; `next` is the second video, absent on the second itself */
-  sequence?: { next: EligibleAd | null; index: number; total: number };
+  sequence?: { next: EligibleAd | null; nextRewardEvents?: boolean; index: number; total: number };
 }
 
 const REWARD_PLACEMENTS = new Set(["ai_video_save_reward", "hd_download_reward", "batch_download_reward"]);
@@ -106,7 +109,8 @@ export function SelfMoments() {
     if (noSelfMoment(p)) return null;
     const page = at.page ?? pageForPath(p, t);
     const payload = peekSelfAds();
-    const pool = poolFor(payload, placement, page);
+    // 2026-12-10: Download complete and the HD / Batch unlocks share one pool — the Download reward video (lib/ads-platform/reward-bundle.ts)
+    const { pool, source } = bundledPool(placement, (p) => poolFor(payload, p, page));
     if (!pool.ads.length || (at.gap !== false && !mayShowAgain(placement, pool.rules))) return null;
     /*
       The moment is a canonical slot too (lib/ads-platform/slot-registry.ts):
@@ -121,7 +125,7 @@ export function SelfMoments() {
       const network = slot.networkZone ? inv === null || mayServeSlot(inv, slot.networkZone) || inv.vast.length > 0 : slot.order.includes("network");
       if (resolveSlotProvider(providerOrder(slot, payload?.order), { frenzsave: true, network }) !== "frenzsave") return null;
     }
-    return { pool, slot, page };
+    return { pool, slot, page, source };
   }, []);
 
   /** Pick and claim. Returns what to show, or null — all synchronous. */
@@ -134,7 +138,7 @@ export function SelfMoments() {
     const ad = takeWarmed(placement, e.pool.ads, lastShownCr(placement)) ?? nextFromPool(placement, e.pool.ads);
     if (!ad) return null;
     if (moment) claimMoment(moment);
-    return { ad, placement, page: e.page ?? "all_pages", reward: REWARD_PLACEMENTS.has(placement), slot: e.slot?.id };
+    return { ad, placement, page: e.page ?? "all_pages", reward: REWARD_PLACEMENTS.has(placement), rewardEvents: REWARD_EVENT_PLACEMENTS.has(e.source.get(ad.cr) ?? placement), slot: e.slot?.id };
   }, [eligible]);
 
   /** Part 10: choose this placement's next ad now and fetch its still image — once, from memory, never a video. */
@@ -241,7 +245,7 @@ export function SelfMoments() {
       if (moving(picked.ad)) {
         const pool = eligible("download_completed_interstitial", onWallpapers ? { page: "download" } : {});
         const second = pool ? pickNextNoRepeat(pool.pool.ads.filter((a) => moving(a) && a.cr !== picked.ad.cr), picked.ad.cr) : null;
-        if (second) sequence = { next: second, index: 0, total: 2 };
+        if (second) sequence = { next: second, nextRewardEvents: REWARD_EVENT_PLACEMENTS.has(pool?.source.get(second.cr) ?? "download_completed_interstitial"), index: 0, total: 2 };
       }
       const withSequence: Showing = sequence ? { ...picked, sequence } : picked;
       const s: Showing = detail ? { ...withSequence, prep: { stop: detail.stop, watched: false } } : withSequence;
@@ -334,7 +338,7 @@ export function SelfMoments() {
     const next = cur.sequence.next;
     if (next) {
       recordShown(cur.placement, next.cr);
-      setShowing({ ...cur, ad: next, sequence: { next: null, index: cur.sequence.index + 1, total: cur.sequence.total } });
+      setShowing({ ...cur, ad: next, rewardEvents: cur.sequence.nextRewardEvents ?? cur.rewardEvents, sequence: { next: null, index: cur.sequence.index + 1, total: cur.sequence.total } });
       return;
     }
     if (cur.prep) cur.prep.watched = true;
@@ -353,6 +357,7 @@ export function SelfMoments() {
       placement={showing.placement}
       page={showing.page}
       reward={showing.reward}
+      rewardEvents={showing.rewardEvents}
       rewardText={showing.gate?.text}
       onRewardComplete={
         showing.gate

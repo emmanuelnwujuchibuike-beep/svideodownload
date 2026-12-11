@@ -95,7 +95,7 @@ export function AgeGateSheet({ onClose, onVerified, purpose = "view" }: { onClos
           ) : (
             <form onSubmit={(e) => void submit(e)} noValidate>
               <p className="mt-3 text-[15px] leading-relaxed text-frenz-muted">
-                {purpose === "post" ? "Only people 18 or older can post Mature (18+) content." : "This post is marked Mature (18+)."} Enter your date of birth once. We keep only whether you&apos;re 18 or older, never the date.
+                {purpose === "post" ? "Only people 18 or older can post Mature (18+) content." : "This post is marked Mature (18+)."} Enter your date of birth once. We keep only whether you&apos;re 18 or older and your birthday&apos;s day and month (for a birthday email), never the year.
               </p>
               <label htmlFor={dateId} className="mt-4 block text-[13px] font-semibold">
                 Date of birth

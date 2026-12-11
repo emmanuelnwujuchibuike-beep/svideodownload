@@ -68,7 +68,7 @@ interface TikTokItem {
   id?: string;
   desc?: string;
   createTime?: number | string;
-  author?: { uniqueId?: string; nickname?: string };
+  author?: { uniqueId?: string; nickname?: string; avatarThumb?: string; avatarMedium?: string };
   music?: { title?: string; playUrl?: string };
   stats?: { playCount?: number; diggCount?: number };
   video?: {
@@ -465,7 +465,7 @@ interface TikWmData {
    * Measured on the owner's own link, 2026-09-09.
    */
   live_images?: (string | null)[];
-  author?: { nickname?: string; unique_id?: string };
+  author?: { nickname?: string; unique_id?: string; avatar?: string };
 }
 function abs(u: string): string {
   return u.startsWith("http") ? u : `https://www.tikwm.com${u}`;
@@ -836,6 +836,8 @@ async function tikwmExtract(
       thumbnail: d.cover ? abs(d.cover) : null,
       durationSeconds: d.duration ?? null,
       creator: d.author?.nickname || d.author?.unique_id || null,
+      creatorHandle: d.author?.unique_id || null,
+      creatorAvatar: d.author?.avatar ? abs(d.author.avatar) : null,
       uploadDate: null,
       viewCount: null,
       likeCount: null,
@@ -1018,6 +1020,8 @@ async function nativeExtract(
       thumbnail: video?.cover || video?.originCover || firstImage,
       durationSeconds: video?.duration ?? null,
       creator: item.author?.nickname || item.author?.uniqueId || null,
+      creatorHandle: item.author?.uniqueId || null,
+      creatorAvatar: item.author?.avatarMedium || item.author?.avatarThumb || null,
       uploadDate:
         createTime && Number.isFinite(createTime)
           ? new Date(createTime * 1000).toISOString().slice(0, 10)

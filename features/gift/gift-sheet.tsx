@@ -11,6 +11,7 @@ import { GIFT_BATCH_MAX, GIFT_NOTE_MAX, giftTotal, normalizeGiftNote, noteLength
 import { haptic } from "@/lib/motion/haptics";
 import { cn } from "@/lib/utils";
 
+import { SpinSticker } from "./spin-sticker";
 import { categoriesOf, fgcText, giftFailureText, giftKey, RARITY_TAG, type Rarity } from "./gift-format";
 import { confirmSkipped, dismissCoach, rememberGiftReturn, skipConfirmForAWeek } from "./gift-prefs";
 
@@ -115,12 +116,7 @@ export function GiftSheet({ conversationId = null, place = null, recipients, req
     The grid's play (owner, 2026-10-28: "animated one at a time starting from the first to the last, or any one the user
     hovers"): the turn moves every 3 s — the length of one play — and a hovered or focused sticker takes over.
   */
-  const [turn, setTurn] = useState(0);
-  const [hovered, setHovered] = useState<string | null>(null);
-  useEffect(() => {
-    const t = window.setInterval(() => setTurn((n) => n + 1), 3000);
-    return () => window.clearInterval(t);
-  }, []);
+  // 2026-12-10: the one-at-a-time play is now the page-wide 3D turn (sticker-turn.ts) — first sticker first, one at a time
   const shown = useMemo(() => (data?.stickers ?? []).filter((s) => !category || s.category === category), [data, category]);
   const featured = useMemo(() => (data?.stickers ?? []).find((s) => s.featured) ?? null, [data]);
   const available = data?.wallet.available ?? 0;
@@ -378,7 +374,7 @@ export function GiftSheet({ conversationId = null, place = null, recipients, req
             {featured && !category ? (
               <button type="button" onClick={() => pick(featured)} className="frenz-nav-glass frenz-nav-glass--static flex items-center gap-3 rounded-[22px] p-4 text-left text-frenz-ink transition active:scale-[0.98]">
                 {/* eslint-disable-next-line @next/next/no-img-element -- uploaded sticker artwork */}
-                {featured.imageUrl ? <img src={featured.imageUrl} alt="" className="h-16 w-16 object-contain origin-bottom motion-safe:animate-sticker" /> : null}
+                {featured.imageUrl ? <SpinSticker><img src={featured.imageUrl} alt="" className="h-16 w-16 object-contain" /></SpinSticker> : null}
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs text-frenz-muted">Featured</span>
                   <span className="block truncate text-base font-bold">{featured.name}</span>
@@ -390,15 +386,13 @@ export function GiftSheet({ conversationId = null, place = null, recipients, req
               <p className="rounded-2xl bg-frenz-fill p-4 text-sm text-frenz-muted">No stickers in this category.</p>
             ) : (
               <div className="grid grid-cols-3 gap-3">
-                {shown.map((s, i) => {
+                {shown.map((s) => {
                   const locked = s.priceFgc > available;
                   const tag = RARITY_TAG[s.rarity];
-                  // one plays at a time, first to last — or the one under the finger / pointer
-                  const playing = hovered === null ? turn % shown.length === i : hovered === s.id;
                   return (
-                    <button key={s.id} type="button" onClick={() => pick(s)} onPointerEnter={() => setHovered(s.id)} onPointerLeave={() => setHovered(null)} onFocus={() => setHovered(s.id)} onBlur={() => setHovered(null)} aria-label={`${s.name}, ${fgcText(s.priceFgc)} Gift Coins${locked ? ", more Gift Coins needed" : ""}`} className="flex min-h-[44px] flex-col items-center gap-1 rounded-[22px] bg-white/70 p-2 text-center shadow-frenz-card transition active:scale-[0.96] dark:bg-white/5">
+                    <button key={s.id} type="button" onClick={() => pick(s)} aria-label={`${s.name}, ${fgcText(s.priceFgc)} Gift Coins${locked ? ", more Gift Coins needed" : ""}`} className="flex min-h-[44px] flex-col items-center gap-1 rounded-[22px] bg-white/70 p-2 text-center shadow-frenz-card transition active:scale-[0.96] dark:bg-white/5">
                       {/* eslint-disable-next-line @next/next/no-img-element -- uploaded sticker artwork */}
-                      {s.imageUrl ? <img key={playing ? `p${turn}-${hovered ?? ""}` : "still"} src={s.imageUrl} alt="" loading="lazy" className={cn("h-16 w-16 origin-bottom object-contain", playing && "motion-safe:animate-sticker-once")} /> : <span className="h-16 w-16" />}
+                      {s.imageUrl ? <SpinSticker><img src={s.imageUrl} alt="" loading="lazy" className="h-16 w-16 object-contain" /></SpinSticker> : <span className="h-16 w-16" />}
                       <span className="line-clamp-1 text-xs font-semibold">{s.name}</span>
                       <span className={cn("text-[13px] font-bold", locked && "text-frenz-muted")}>{fgcText(s.priceFgc)}</span>
                       {tag ? <span className={cn("rounded-full px-1.5 text-[10px] font-semibold", tag.className)}>{tag.label}</span> : null}
@@ -435,7 +429,7 @@ function TopUp({ back, sticker, quantity, available, needed }: { back: string; s
       <div className="flex items-center gap-3">
         <span className="flex h-14 w-14 flex-none items-center justify-center rounded-2xl bg-amber-400/15">
           {/* eslint-disable-next-line @next/next/no-img-element -- uploaded sticker artwork */}
-          {sticker.imageUrl ? <img src={sticker.imageUrl} alt="" className="h-11 w-11 object-contain origin-bottom motion-safe:animate-sticker" /> : <span aria-hidden>🎁</span>}
+          {sticker.imageUrl ? <SpinSticker><img src={sticker.imageUrl} alt="" className="h-11 w-11 object-contain" /></SpinSticker> : <span aria-hidden>🎁</span>}
         </span>
         <div className="min-w-0 flex-1">
           <h4 id="gift-topup-title" className="text-[15px] font-bold">

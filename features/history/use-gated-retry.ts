@@ -67,6 +67,7 @@ export function useGatedRetry(): {
       thumbnail: record.thumbnail,
       platform: record.platform,
       platformName: record.platformName,
+      creator: record.creator ?? null,
       qualityLabel: record.qualityLabel,
       durationSeconds: record.durationSeconds ?? null,
       // Preserved so a wallpaper (relative /api/wallpaper URL) retries against

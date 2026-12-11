@@ -1,6 +1,7 @@
 "use client";
 
-import { LayoutGrid, Lock } from "lucide-react";
+import { LayoutGrid, Lock, Plus } from "lucide-react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -130,7 +131,8 @@ export function ProfileTabs({
   };
 
   const empty: Record<string, string> = {
-    posts: isOwner ? "You haven't posted anything yet — tap + to create." : "No public posts yet.",
+    // owner 2026-12-10: "tap + to create" pointed at the highlights' + — the Posts tab has its own plus now
+    posts: isOwner ? "Share your moment" : "No public posts yet.",
     reels: "No reels yet.",
     downloads: isOwner
       ? "Videos you download will appear here — even ones you grabbed before signing up."
@@ -243,6 +245,13 @@ export function ProfileTabs({
         layout={active === "reels" ? "reel" : "card"}
         view={view}
         emptyText={empty[active] ?? "Nothing here yet."}
+        emptyAction={
+          isOwner && active === "posts" ? (
+            <Link href="/create/post" aria-label="Create a post" className="mx-auto mt-4 flex h-14 w-14 items-center justify-center rounded-full bg-frenz-gradient-x text-white shadow-frenz-card transition active:scale-95">
+              <Plus className="h-7 w-7" strokeWidth={2.4} aria-hidden />
+            </Link>
+          ) : null
+        }
       />
     );
   };

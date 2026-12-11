@@ -1,5 +1,6 @@
 import { DownloadPageCore } from "@/features/downloads/download-page-core";
 import { getAdDiscount } from "@/lib/ads-platform/public-summary";
+import { getRecentWallpaperTimes } from "@/lib/wallpapers-new";
 import { ServiceNotice } from "@/features/downloads/service-notice";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { getMultiLinkSettings, publicMultiLinkConfig } from "@/lib/downloads/multi-link";
@@ -48,7 +49,7 @@ export async function Hero() {
     weight" — the Wallpapers card is static, and Frenz AI is a plain glass row between the paste card and Batch
     download, features/downloads/frenz-ai-row.tsx).
   */
-  const [platformStatus, multiLink, landing, studio, adDiscount, downloadCount, heroVideos] = await Promise.all([
+  const [platformStatus, multiLink, landing, studio, adDiscount, downloadCount, heroVideos, wallpaperTimes] = await Promise.all([
     getPlatformStatus(),
     // a cached settings read, so it adds no measurable time to the hero
     getMultiLinkSettings(),
@@ -62,6 +63,8 @@ export async function Hero() {
     getPublicDownloadCount(),
     // owner 2026-12-04: the two hero videos (cached; none ⇒ the hero as before)
     getHeroVideos(),
+    // owner 2026-12-10: the newest wallpapers' publish times, for the Wallpapers cube's "+N new"
+    getRecentWallpaperTimes(),
   ]);
 
   return (
@@ -70,6 +73,7 @@ export async function Hero() {
         notice={landing.serviceNoticeEnabled ? <ServiceNotice /> : null}
         studio={<StudioMore links={visibleStudioLinks(studio)} />}
         adDiscount={adDiscount}
+        wallpaperTimes={wallpaperTimes}
         downloadCount={downloadCount}
         platformStatus={platformStatus}
         showDisclaimer

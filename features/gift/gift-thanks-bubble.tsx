@@ -1,5 +1,7 @@
 "use client";
 
+import { SpinSticker } from "./spin-sticker";
+
 /*
   The recipient's "Say thanks" on a gift, as the chat shows it (owner, 2026-10-28: "when a user clicks Say thanks, the
   sender sees a decorated thank you message"). A real message row (metadata.kind "gift_thanks": the gift's id, name and
@@ -45,7 +47,7 @@ export function GiftThanksBubble({ meta, mine, art, senderName, otherName }: { m
       <span className="relative flex h-24 w-24 items-center justify-center rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.4),transparent_68%)]">
         {art ? (
           // eslint-disable-next-line @next/next/no-img-element -- the gifted sticker, from the gift message in this thread
-          <img src={art} alt="" className="h-20 w-20 object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.3)] motion-safe:animate-in motion-safe:zoom-in-75 motion-safe:duration-500" />
+          <SpinSticker><img src={art} alt="" className="h-20 w-20 object-contain motion-safe:animate-in motion-safe:zoom-in-75 motion-safe:duration-500" /></SpinSticker>
         ) : (
           <svg width="44" height="44" viewBox="0 0 24 24" fill="#FF6C8C" aria-hidden>
             <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.4h2c.7-1.2 2.2-2.4 4.3-2.4 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z" />

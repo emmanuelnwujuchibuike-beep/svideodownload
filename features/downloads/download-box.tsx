@@ -1,5 +1,6 @@
 "use client";
 
+import { creatorOf } from "@/lib/history/creator";
 import { ClipboardPaste, Loader2, Search, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -231,6 +232,7 @@ export function DownloadBox({
       thumbnail: metadata.thumbnail,
       platform: metadata.platform,
       platformName: metadata.platformName,
+      creator: creatorOf(metadata),
       qualityLabel: fmt?.label ?? (kind === "audio" ? "Audio" : kind === "image" ? "Image" : "Video"),
     });
     setJustQueued(true);

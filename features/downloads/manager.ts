@@ -19,7 +19,7 @@ import { rememberDeviceZone } from "@/lib/geo/remember-device-zone";
 import { limitSheetRequired, markLimitReached } from "@/features/downloads/limit-state";
 import { clampTitle } from "@/lib/downloads/title";
 import { beginCriticalActivity } from "@/lib/pwa/activity-lock";
-import type { MediaKind, PlatformId } from "@/types";
+import type { DownloadRecord, MediaKind, PlatformId } from "@/types";
 
 /**
  * In-app download manager: streams `/api/download` so we can show real progress,
@@ -80,6 +80,8 @@ export interface DownloadTask {
   linkKey?: string;
   /** Clip length in seconds when the extractor reported one — shown in history. */
   durationSeconds?: number | null;
+  /** 2026-12-10: who posted it (name, @username, profile picture) — History's avatar and search */
+  creator?: DownloadRecord["creator"];
 }
 
 let tasks: DownloadTask[] = [];
@@ -718,6 +720,7 @@ async function run(id: string) {
       size: received, // exact downloaded bytes
       durationSeconds: task.durationSeconds ?? null,
       directUrl: task.directUrl ?? null,
+      creator: task.creator ?? null,
     });
     // a guest's first download is counted — the next one asks them to sign up (lib/downloads/guest-gate.ts)
     recordGuestDownload(task.batchId);
@@ -793,6 +796,7 @@ async function run(id: string) {
       status: "failed",
       failureReason: reason,
       directUrl: task.directUrl ?? null,
+      creator: task.creator ?? null,
     });
 
     /*
@@ -1012,6 +1016,8 @@ export function startDownload(input: {
   qualityLabel: string;
   directUrl?: string;
   durationSeconds?: number | null;
+  /** 2026-12-10: who posted it on the platform (VideoMetadata.creator*) — kept on the History record */
+  creator?: DownloadRecord["creator"];
   /** Shared across one batch so the daily cap is charged once. See DownloadTask. */
   batchId?: string;
   /** Which source link inside the batch — groups admin alerts. See DownloadTask. */
@@ -1200,6 +1206,7 @@ export function cancelDownload(id: string) {
       status: "cancelled",
       failureReason: null,
       directUrl: task.directUrl ?? null,
+      creator: task.creator ?? null,
     });
   }
   controllers.get(id)?.abort();

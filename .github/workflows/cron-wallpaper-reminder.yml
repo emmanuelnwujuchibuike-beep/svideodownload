@@ -8,8 +8,7 @@ on:
   # depends on a Vercel environment variable (lib/cron/auth.ts), and the route
   # was verified against production ("email sent") before this was uncommented.
   # Requires the Actions secret CRON_SECRET to hold `npm run cron:token`'s output.
-  schedule:
-    - cron: "0 10 * * *" # 10am UTC daily
+  # 2026-12-10: the schedule moved to Vercel Cron (vercel.json) — GitHub ran it hours late. Manual run only now.
   workflow_dispatch: {}
 
 concurrency:

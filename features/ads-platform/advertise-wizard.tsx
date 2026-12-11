@@ -843,7 +843,7 @@ export function AdvertiseWizard() {
           {form.placementCodes[0] && form.durationId ? <PromoLine cat={cat} placement={form.placementCodes[0]} durationId={form.durationId} /> : null}
           </>
           )}
-          <LocationPicker targets={form.targets} placementCodes={form.placementCodes} onChange={(targets) => update({ targets, targetsTouched: true })} />
+          <LocationPicker targets={form.targets} onChange={(targets) => update({ targets, targetsTouched: true })} />
           {user ? <TrialNotice cat={cat} placementCodes={form.placementCodes} viewsBased={form.pricingModel === "views_based"} /> : null}
           {!userLoading && !user ? (
             <div className="mt-4">

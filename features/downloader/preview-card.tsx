@@ -1,5 +1,6 @@
 "use client";
 
+import { creatorOf } from "@/lib/history/creator";
 import { canPlayHevc } from "@/lib/media/hevc-support";
 import { playableVideoFormats } from "@/lib/media/playable-formats";
 
@@ -359,6 +360,7 @@ export function PreviewCard({ metadata, phase, onDownload }: PreviewCardProps) {
         thumbnail: f.thumbnail ?? (f.kind === "image" ? f.directUrl : null) ?? metadata.thumbnail,
         platform: metadata.platform,
         platformName: metadata.platformName,
+        creator: creatorOf(metadata),
         qualityLabel: f.label,
         durationSeconds: metadata.durationSeconds,
         batchId,

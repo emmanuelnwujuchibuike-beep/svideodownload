@@ -1,5 +1,6 @@
 import "server-only";
 
+import { saveBirthday } from "@/lib/birthday/birthday-emails";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { type AgeStatus, checkBirthDate, evaluateBirthDate, parseIsoDate, todayUtc } from "./age";
@@ -7,7 +8,8 @@ import { type AgeStatus, checkBirthDate, evaluateBirthDate, parseIsoDate, todayU
 /**
  * Age checks (0261). Only the outcome is stored — 'adult', or 'minor' with the day they turn 18
  * (eligible_on) — never the date of birth. Read with the service role; a browser can only ever
- * read its own row, and no browser can write one.
+ * read its own row, and no browser can write one. (0341: the birthday's month and day are kept apart from
+ * this, in member_birthdays, for the birthday email — never the year.)
  *
  * Fails CLOSED: a read that errors, a missing table (before 0261 runs) or a signed-out viewer is
  * "none", and "none" never opens a Mature post.
@@ -49,10 +51,12 @@ export type RecordFail = { ok: false; error: string; status: number };
  * they turn 18 — another date before then changes nothing (the existing answer is returned).
  */
 export async function recordAgeCheck(userId: string, birthDate: unknown, confirmed: unknown): Promise<({ ok: true } & AgeState) | RecordFail> {
-  const current = await readAgeState(userId);
-  if (current.status !== "none") return { ok: true, ...current };
   const today = todayUtc();
   const checked = checkBirthDate(birthDate, today);
+  // 0341: the birthday email — the month and day only, kept whenever a real date is given (lib/birthday/birthday-emails.ts)
+  if (checked.ok) await saveBirthday(userId, checked.dob);
+  const current = await readAgeState(userId);
+  if (current.status !== "none") return { ok: true, ...current };
   if (!checked.ok) return { ok: false, error: "Enter a real date of birth.", status: 400 };
   const outcome = evaluateBirthDate(checked.dob, today);
   // the confirmation is the second half of the check: an adult date without it is not an answer

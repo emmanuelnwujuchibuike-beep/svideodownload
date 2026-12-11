@@ -4649,6 +4649,38 @@ html[data-hero="robot"] .fz-fx__robo {
   top: calc(-1 * (8rem + var(--frenz-safe-top, 0px) + var(--frenz-announce-h, 0px) + var(--frenz-topbanner-h, 0px)));
   height: calc(560px + 3rem + var(--frenz-safe-top, 0px));
 }
+/* 🔴 THE GLOW BELOW THE HERO VIDEO (owner, 2026-12-10, a reference screenshot: "I need this kind of background gradient below
+   the hero video" — an owner-approved exception to the plain-white ground, like the cover wash; below the video only). A soft
+   violet/blue light with a few thin rings, starting where the video dissolves into the page and fading out by ~520 px. Pure
+   gradients on a static box: painted once, no filter, no blur, no animation — nothing per frame. */
+.fz-glow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(560px + var(--frenz-safe-top, 0px) - 120px);
+  height: 560px;
+  z-index: -1;
+  pointer-events: none;
+  contain: strict;
+  background:
+    repeating-radial-gradient(circle at 82% 8%, transparent 0 58px, rgb(108 77 255 / 0.1) 59px, transparent 60.5px 112px),
+    radial-gradient(60% 46% at 50% 30%, rgb(108 77 255 / 0.16), rgb(108 77 255 / 0) 100%),
+    radial-gradient(48% 40% at 86% 12%, rgb(10 132 255 / 0.12), rgb(10 132 255 / 0) 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 55%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 55%, transparent 100%);
+}
+/* /downloads: the video layer starts 8 rem above the page box and is 3 rem taller (below) — the glow follows its bottom */
+.fz-cover-page > .fz-glow {
+  left: 50%;
+  right: auto;
+  width: 100vw;
+  transform: translateX(-50%);
+  top: calc(560px - 5rem - var(--frenz-announce-h, 0px) - var(--frenz-topbanner-h, 0px) - 120px);
+}
+.dark .fz-glow {
+  opacity: 0.7;
+}
+
 /* the shade over the video: a little darker under the header, clear through the middle, then deepening into the night's
    violet under the words so white text always reads, whatever the frame */
 .fz-hv__shade {
@@ -6989,4 +7021,26 @@ html[data-reels-open] .frenz-mobile-nav-wrap {
 }
 .frenz-mobile-nav-wrap.frenz-nav-on-dark .nav-ink svg {
   filter: drop-shadow(0 0 1.5px #000);
+}
+
+/*
+  Stickers in 3D (owner, 2026-12-10): a slow 360° turn about the vertical axis, one sticker at a time
+  (features/gift/sticker-turn.ts). Transform only, so it runs on the compositor. The soft shadow gives the depth.
+*/
+.fz-sticker3d {
+  transform: perspective(700px) rotateY(0deg);
+  transform-style: preserve-3d;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.16));
+  will-change: auto;
+}
+.fz-sticker3d.fz-sticker-spin {
+  animation: fz-sticker-spin 3.2s cubic-bezier(0.45, 0.05, 0.4, 1) 1;
+}
+@keyframes fz-sticker-spin {
+  0% { transform: perspective(700px) rotateY(0deg) scale(1); }
+  50% { transform: perspective(700px) rotateY(180deg) scale(1.06); }
+  100% { transform: perspective(700px) rotateY(360deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fz-sticker3d.fz-sticker-spin { animation: none; }
 }

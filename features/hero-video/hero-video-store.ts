@@ -19,6 +19,8 @@ export interface HeroVideoState {
   /** How many videos take turns (the dots), and which is on screen. */
   count: number;
   index: number;
+  /** The visitor tapped the hero to pause it (kept on the device — hero-video-engine.ts PAUSED_KEY). */
+  paused: boolean;
 }
 
 export interface HeroVideoActions {
@@ -29,9 +31,11 @@ export interface HeroVideoActions {
   release(dx: number, vx: number): void;
   /** A dot: slide to video `i`. */
   goTo(i: number): void;
+  /** A tap on the hero: pause it (kept until they tap play or clear the site's data), or play it again. */
+  togglePause(): void;
 }
 
-const INITIAL: HeroVideoState = { available: false, sound: false, note: "", count: 0, index: 0 };
+const INITIAL: HeroVideoState = { available: false, sound: false, note: "", count: 0, index: 0, paused: false };
 let state: HeroVideoState = INITIAL;
 const listeners = new Set<() => void>();
 let actions: HeroVideoActions | null = null;
@@ -58,4 +62,5 @@ export const heroVideoStore = {
   drag: (dx: number) => actions?.drag(dx),
   release: (dx: number, vx: number) => actions?.release(dx, vx),
   goTo: (i: number) => actions?.goTo(i),
+  togglePause: () => actions?.togglePause(),
 };

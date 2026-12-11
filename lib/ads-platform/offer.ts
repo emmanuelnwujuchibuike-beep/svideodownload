@@ -129,6 +129,11 @@ const n = (v: unknown): number => (typeof v === "number" ? v : Number(v));
  */
 export const ADMIN_ONLY_FORMATS: readonly string[] = ["TOP_BANNER"];
 export const ADMIN_ONLY_PLACEMENTS: readonly string[] = ["global_top_banner"];
+/**
+ * Sold only as part of the Download reward video (owner, 2026-12-10 — lib/ads-platform/reward-bundle.ts): one product plays at
+ * Download complete and at the HD and Batch unlocks, so these two are never offered on their own. Campaigns already bought still serve.
+ */
+export const BUNDLED_PLACEMENTS: readonly string[] = ["batch_download_reward", "download_completed_interstitial"];
 
 export function parseCatalog(raw: unknown): AdCatalog | null {
   if (!raw || typeof raw !== "object") return null;
@@ -148,7 +153,7 @@ export function parseCatalog(raw: unknown): AdCatalog | null {
       image_quality: f.image_quality == null ? SPEC_DEFAULTS.imageQuality : n(f.image_quality),
       max_upload_bytes: uploadBytesOf(f),
     })),
-    placements: (r.placements as CatalogPlacement[]).filter((p) => !ADMIN_ONLY_PLACEMENTS.includes(p.code) && !ADMIN_ONLY_FORMATS.includes(p.format_code)),
+    placements: (r.placements as CatalogPlacement[]).filter((p) => !ADMIN_ONLY_PLACEMENTS.includes(p.code) && !BUNDLED_PLACEMENTS.includes(p.code) && !ADMIN_ONLY_FORMATS.includes(p.format_code)),
     durations: (r.durations as CatalogDuration[]).map((d) => ({ ...d, days: n(d.days) })),
     prices: (r.prices as CatalogPrice[]).map((p) => ({ ...p, price_minor: n(p.price_minor) })),
     promotions: (r.promotions as CatalogPromotion[]).map((p) => ({ ...p, extra_days: n(p.extra_days), discount_percent: n(p.discount_percent) })),

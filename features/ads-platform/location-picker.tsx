@@ -3,7 +3,7 @@
 import { MapPin, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import { compactCount, estimateMonthlyReach, publicAudience, type PublicAudience } from "@/lib/ads-platform/public-offer";
+import { publicAudience, type PublicAudience } from "@/lib/ads-platform/public-offer";
 import { COUNTRY_CODES, countryName } from "@/lib/geo/countries";
 import { MAX_TARGETS, type TargetLocation } from "@/lib/ads-platform/targeting";
 
@@ -17,10 +17,9 @@ const byName = (codes: readonly string[]) => codes.map((code) => ({ code, name: 
 const ALL_COUNTRIES = byName(COUNTRY_CODES);
 
 /**
- * Where the ad may show (migration 0325). All locations is the default. Reach is an estimate from measured traffic, and
- * when the numbers for a choice aren't there yet it says so rather than guessing.
+ * Where the ad may show (migration 0325). All locations is the default. No reach estimate under it (owner, 2026-12-10).
  */
-export function LocationPicker({ targets, placementCodes, onChange }: { targets: TargetLocation[]; placementCodes: string[]; onChange: (t: TargetLocation[]) => void }) {
+export function LocationPicker({ targets, onChange }: { targets: TargetLocation[]; onChange: (t: TargetLocation[]) => void }) {
   const [reach, setReach] = useState<Reach | null>(null);
   const [country, setCountry] = useState(EVERYWHERE);
   const [city, setCity] = useState("");
@@ -32,11 +31,6 @@ export function LocationPicker({ targets, placementCodes, onChange }: { targets:
   const popular = useMemo(() => byName([...new Set([...COMMON_COUNTRIES, ...audience.countries.map((c) => c.code)])]), [audience.countries]);
   const everywhere = country === EVERYWHERE;
   const cities = everywhere ? [] : audience.cities.filter((c) => c.country === country);
-  const slotReach = placementCodes.reduce<number | null>((max, code) => {
-    const pct = reach?.placements?.[code];
-    return typeof pct === "number" ? Math.max(max ?? 0, pct) : max;
-  }, null);
-  const estimate = estimateMonthlyReach({ audience, slotReachPercent: slotReach, targets });
 
   const add = () => {
     // "All countries" with places already chosen: this tap clears them, so the ad shows to everyone
@@ -101,17 +95,6 @@ export function LocationPicker({ targets, placementCodes, onChange }: { targets:
           {everywhere ? (targets.length ? "Show to everyone" : "Showing to everyone") : "Add"}
         </button>
       </div>
-
-      <p className="mt-3 text-[13px] leading-snug" aria-live="polite">
-        {estimate !== null && estimate > 0 ? (
-          <>
-            Estimated reach: <strong className="font-semibold tabular-nums">about {compactCount(estimate)} views a month</strong>
-            <span className="text-muted-foreground"> across every ad on this slot, from recent traffic. Not a promise.</span>
-          </>
-        ) : (
-          <span className="text-muted-foreground">We don&apos;t have enough data to estimate reach for this choice yet.</span>
-        )}
-      </p>
     </section>
   );
 }

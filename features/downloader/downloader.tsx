@@ -1,5 +1,6 @@
 "use client";
 
+import { creatorOf } from "@/lib/history/creator";
 import {
   AlertCircle,
   ChevronDown,
@@ -218,6 +219,7 @@ export function Downloader({
       thumbnail: metadata.thumbnail,
       platform: metadata.platform,
       platformName: metadata.platformName,
+      creator: creatorOf(metadata),
       qualityLabel: fmt?.label ?? (kind === "audio" ? "Audio" : kind === "image" ? "Image" : "Video"),
       // Carried into history so a tile can show "0:14" the way the reference
       // does — for the links whose metadata actually reported a length. Absent

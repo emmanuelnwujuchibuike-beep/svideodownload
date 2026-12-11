@@ -29,7 +29,8 @@ export function attachSwipe(el: HTMLElement): () => void {
     if (id !== -1 || (e.pointerType === "mouse" && e.button !== 0)) return;
     if ((e.target as Element | null)?.closest("button, a, input, textarea, select, [role=button]")) return;
     const s = heroVideoStore.get();
-    if (!s.available || s.count < 2) return;
+    // a tap pauses / plays any hero video; sliding needs two
+    if (!s.available) return;
     id = e.pointerId;
     x0 = lastX = e.clientX;
     y0 = e.clientY;
@@ -46,7 +47,7 @@ export function attachSwipe(el: HTMLElement): () => void {
       mode = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
       if (mode === "x") el.setPointerCapture?.(e.pointerId);
     }
-    if (mode !== "x") return;
+    if (mode !== "x" || heroVideoStore.get().count < 2) return;
     const dt = e.timeStamp - lastT;
     if (dt > 0) vx = 0.8 * ((e.clientX - lastX) / dt) + 0.2 * vx;
     lastX = e.clientX;
@@ -55,7 +56,9 @@ export function attachSwipe(el: HTMLElement): () => void {
   };
   const up = (e: PointerEvent) => {
     if (e.pointerId !== id) return;
-    if (mode === "x") heroVideoStore.release(e.clientX - x0, e.timeStamp - t0 > 0 ? vx : 0);
+    if (mode === "x" && heroVideoStore.get().count >= 2) heroVideoStore.release(e.clientX - x0, e.timeStamp - t0 > 0 ? vx : 0);
+    // 🔴 a TAP (no slide, no scroll, under half a second) pauses the hero or plays it again (owner, 2026-12-10)
+    else if (!mode && e.timeStamp - t0 < 500) heroVideoStore.togglePause();
     id = -1;
     mode = "";
   };

@@ -4,7 +4,9 @@ import { ArrowRight, Check, Loader2, Hand } from "lucide-react";
 import { useState } from "react";
 
 import { ImageUpload } from "@/components/social/image-upload";
+import { EMPTY_LOCATION, LocationFields, saveLocation } from "@/features/profile/location-editor";
 import { BIRTH_DATE_PROBLEM_TEXT, checkBirthDate, evaluateBirthDate } from "@/lib/age/age";
+import type { MemberLocation } from "@/lib/profile/location";
 import { SHOWCASE_PLATFORMS } from "@/lib/platforms";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +52,8 @@ export function WelcomeSetup({
     date needs the "I'm 18 or older" confirmation, as everywhere else the check is asked.
   */
   const [dob, setDob] = useState("");
+  // 0344: country and city — optional; left empty, nothing is saved
+  const [loc, setLoc] = useState<MemberLocation>(EMPTY_LOCATION);
   const [adultConfirmed, setAdultConfirmed] = useState(false);
   const dobChecked = dob ? checkBirthDate(dob) : null;
   const dobAdult = dobChecked?.ok ? evaluateBirthDate(dobChecked.dob).result === "adult" : false;
@@ -88,6 +92,8 @@ export function WelcomeSetup({
         setErr(a?.error ?? "Couldn't save your date of birth. Check it and try again.");
         return;
       }
+      // 0344: the location, when one was chosen — a failure here never stops them getting in (they can set it in Privacy)
+      if (loc.countryCode || loc.city) await saveLocation(loc);
       // Hard navigation guarantees /home re-renders with the fresh handle (no
       // stale-profile bounce back to /welcome).
       // owner 2026-12-01: a new member lands on their own profile (/me), not the feed
@@ -166,7 +172,7 @@ export function WelcomeSetup({
           {dob && dobChecked && !dobChecked.ok ? (
             <p className="mt-1 text-[11px] text-red-400">{BIRTH_DATE_PROBLEM_TEXT[dobChecked.problem]}</p>
           ) : (
-            <p className="mt-1 text-[11px] text-muted-foreground">Only used to check your age — the date itself is never kept or shown.</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Used to check your age and to wish you a happy birthday — the year is never kept or shown.</p>
           )}
           {dobAdult ? (
             <label className="mt-2 flex items-center gap-2 text-[13px]">
@@ -174,6 +180,12 @@ export function WelcomeSetup({
               I confirm I&apos;m 18 or older
             </label>
           ) : null}
+
+          {/* Location — optional (owner, 2026-12-10: "set it up on sign up or skip … set it up later on profile") */}
+          <p className="mb-1.5 mt-4 block text-xs font-medium text-muted-foreground">
+            Location <span className="font-normal">(optional — skip it and add it later in Privacy)</span>
+          </p>
+          <LocationFields value={loc} onChange={setLoc} />
 
           {/* Display name */}
           <label className="mb-1.5 mt-4 block text-xs font-medium text-muted-foreground">Display name</label>

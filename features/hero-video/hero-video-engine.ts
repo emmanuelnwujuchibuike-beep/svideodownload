@@ -32,6 +32,14 @@ const READY_TIMEOUT_MS = 8000;
 const DROP_LIMIT = 0.18;
 const QUALITY_EVERY_MS = 3000;
 export const TIRED_KEY = "frenz:hero-video-tired";
+/*
+  🔴 TAP TO PAUSE, AND IT STAYS PAUSED (owner, 2026-12-10: "make users able to pause the hero video by tapping on it, and it
+  stays paused until a new refresh and a cleared previous cache"). A tap on the hero pauses it and shows a play button in the
+  middle; the choice is kept on this device (localStorage) — every later visit opens with the video paused on its first
+  frame — until the visitor taps play again or clears the site's data. The page's inline guard reads the same key, so a
+  paused hero never even starts (hero-video-show.tsx).
+*/
+export const PAUSED_KEY = "frenz:hero-video-paused";
 /** Less of the hero than this in view = scrolled away: paused and muted at once. */
 const ON_SCREEN_RATIO = 0.75;
 
@@ -130,7 +138,8 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
       if (heroVideoStore.get().note === text) heroVideoStore.set({ note: "" });
     }, 3500);
   };
-  const looking = () => onScreen && !document.hidden;
+  let held = heldByVisitor();
+  const looking = () => onScreen && !document.hidden && !held;
   const otherOf = (i: number) => (i + 1) % n;
 
   /** The classes the CSS follows: the one on screen on top; the one that just finished held under it for the fade. */
@@ -157,6 +166,11 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
   };
 
   const playOne = async (v: HTMLVideoElement): Promise<boolean> => {
+    // paused by the visitor: nothing starts until they tap play
+    if (held) {
+      v.pause();
+      return false;
+    }
     v.muted = !soundOn;
     try {
       await v.play();
@@ -443,9 +457,42 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
     }
   };
 
+  // the play button in the middle while paused — drawn by the engine over the stage (the stage takes no pointer: the tap
+  // lands on the swipe surface above it, which calls togglePause)
+  const playMark = document.createElement("span");
+  playMark.className = "fz-hv__play";
+  playMark.setAttribute("aria-hidden", "true");
+  playMark.style.cssText =
+    "position:absolute;left:50%;top:50%;z-index:3;display:none;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:9999px;background:rgba(0,0,0,.42);align-items:center;justify-content:center;pointer-events:none";
+  playMark.innerHTML = '<svg width="28" height="28" viewBox="0 0 24 24" fill="#fff" style="margin-left:3px"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>';
+  stage.appendChild(playMark);
+  const drawHeld = () => {
+    playMark.style.display = held ? "flex" : "none";
+    heroVideoStore.set({ paused: held });
+  };
+  const togglePause = () => {
+    held = !held;
+    try {
+      if (held) localStorage.setItem(PAUSED_KEY, "1");
+      else localStorage.removeItem(PAUSED_KEY);
+    } catch {
+      /* private mode: paused for this page only */
+    }
+    drawHeld();
+    if (held) {
+      pauseAll();
+      return;
+    }
+    const v = list[cur];
+    if (v && !v.getAttribute("src")) give(cur);
+    resumeVisible();
+  };
+
   installOneAudible();
   heroVideoStore.set({ available: true });
-  heroVideoStore.register({ toggleSound: () => void toggleSound(), drag, release, goTo });
+  heroVideoStore.register({ toggleSound: () => void toggleSound(), drag, release, goTo, togglePause });
+  drawHeld();
+  if (held) pauseAll();
 
   // the video on screen plays now — Video 1 from the HTML usually already is; a kept one carries on from its frame
   if (!list[cur]?.getAttribute("src")) give(cur);
@@ -481,6 +528,7 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
     io.disconnect();
     document.removeEventListener("visibilitychange", onVis);
     unswipe?.();
+    playMark.remove();
     for (const off of offs) off();
     // kept for the way back: paused, silent, out of the page — with what they have downloaded
     const keep = list.filter((v): v is HTMLVideoElement => !!v && failed.size === 0);
@@ -513,6 +561,14 @@ function quietDevice(): boolean {
       (!!n.deviceMemory && n.deviceMemory < 2) ||
       (n.hardwareConcurrency || 4) <= 2
     );
+  } catch {
+    return false;
+  }
+}
+
+function heldByVisitor(): boolean {
+  try {
+    return localStorage.getItem(PAUSED_KEY) === "1";
   } catch {
     return false;
   }

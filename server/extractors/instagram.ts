@@ -53,7 +53,7 @@ interface IgMedia {
 interface IgItem extends IgMedia {
   code?: string;
   caption?: { text?: string } | null;
-  user?: { username?: string };
+  user?: { username?: string; full_name?: string; profile_pic_url?: string };
 }
 
 function bestImage(m: IgMedia): IgImageCandidate | null {
@@ -172,7 +172,9 @@ export const instagramExtractor: Extractor = {
       description: item.caption?.text?.trim() || null,
       thumbnail: thumb,
       durationSeconds: null,
-      creator: item.user?.username ?? null,
+      creator: item.user?.full_name || item.user?.username || null,
+      creatorHandle: item.user?.username ?? null,
+      creatorAvatar: item.user?.profile_pic_url ?? null,
       uploadDate: null,
       viewCount: null,
       likeCount: null,

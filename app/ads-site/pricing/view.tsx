@@ -2,13 +2,14 @@ import Link from "@/features/subsite/link";
 
 import { CpmTable, Faq, PackageTable, faqLd, servicesLd, type FaqItem } from "@/features/ads-site/blocks";
 import { ClosingCta, JsonLd, PageIntro, Section } from "@/features/ads-site/chrome";
+import { MAX_TARGETS } from "@/lib/ads-platform/targeting";
 import { getAdsSiteData, longDate, usd } from "@/lib/ads-site/data";
 import { adsPageMetadata, pageGraph } from "@/lib/ads-site/seo";
 
 
 const TITLE = "Advertising prices — fixed campaigns and CPM";
 const DESCRIPTION =
-  "Frenzsave Ads pricing in US dollars: fixed prices per placement for 2 to 30 days, CPM per 1,000 views with volume discounts, live offers and a first-campaign credit. No hidden fees.";
+  "Frenzsave Ads pricing in US dollars: fixed prices per placement for 2 to 30 days, CPM per 1,000 views with volume discounts, live offers, a first-campaign credit and regional ad selection by country and city. No hidden fees.";
 
 export const metadata = adsPageMetadata({ path: "/pricing", title: TITLE, description: DESCRIPTION });
 
@@ -18,6 +19,7 @@ const FAQ: FaqItem[] = [
   { q: "What is the difference between fixed pricing and CPM?", a: "A fixed campaign runs for a set number of days at one price, however many views it gets. A CPM campaign buys a number of views at a price per 1,000, and runs until they are delivered." },
   { q: "What happens if a CPM campaign doesn't reach its views in time?", a: "When automatic extension is on, the campaign is extended at no extra cost until the views are delivered, up to a set number of extensions." },
   { q: "Do offers add together?", a: "No. When more than one offer applies to a campaign, the largest discount is used." },
+  { q: "Can I show my ad only in my country or city?", a: `Yes. Frenzsave offers regional ad selection: when you create a campaign, keep All countries or choose up to ${MAX_TARGETS} countries and cities. Only people in those places see your ad, at the same price.` },
   { q: "Can I extend a live campaign?", a: "Yes. You pay only for the extra days at the price shown, and the end date moves once the payment is confirmed." },
 ];
 
@@ -67,6 +69,23 @@ export default async function PricingPage() {
           New bookings are paused right now. <Link href="/contact" className="font-semibold text-frenz-violet">Contact the team</Link> and we will let you know when they reopen.
         </p>
       ) : null}
+
+      {/* owner, 2026-12-10: "make a clear ad description in the pricing page that shows that frenzsave offers regional ad selections" */}
+      <Section id="regions" title="Regional ad selection" lead="Frenzsave lets you choose where your ad is seen. Show it to everyone, or only to people in the countries and cities you pick.">
+        <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {[
+            ["Every country, or only yours", `All countries is the default. Choose one country or several — up to ${MAX_TARGETS} places in one campaign.`],
+            ["Down to the city", "Narrow a country to a single city where we have city traffic, so a local business reaches its own customers."],
+            ["No extra fee", "Choosing regions costs nothing extra. The prices on this page are the same with or without it."],
+            ["Views only where you chose", "Someone whose location can't be confirmed never sees a regional ad, so you never pay for a view outside your places."],
+          ].map(([t, b]) => (
+            <li key={t} className="rounded-[22px] border border-frenz-line p-6">
+              <p className="text-[16px] font-semibold">{t}</p>
+              <p className="mt-1.5 text-[14px] leading-relaxed text-muted-foreground">{b}</p>
+            </li>
+          ))}
+        </ul>
+      </Section>
 
       {data.placements.some((p) => p.packages.length) ? (
         <Section id="fixed" title="Fixed-price campaigns" lead="One price per placement and length. Your ad runs for the whole period, rotating with the other ads booked in the same place.">

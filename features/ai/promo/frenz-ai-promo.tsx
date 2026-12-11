@@ -13,7 +13,8 @@ import { KLING_VIDEO_MODELS } from "@/lib/ai/kling/features/capabilities";
  * also a maybe later. It should have a very convincing and easy understandable UI, that feels like a native app and
  * don't look like another ad. It should show model Kling 4.0 available".
  *
- * A native sheet: white, rounded, rising from the bottom on a phone and centred on a wide screen, with what Frenz AI
+ * A native sheet: white (the dark card in dark mode — on bg-white the theme-following text went invisible,
+ * owner screenshot 2026-12-10), rounded, rising from the bottom on a phone and centred on a wide screen, with what Frenz AI
  * does in three plain rows and two buttons. No gradient, no countdown, no flashing — nothing an ad would do.
  * When and how often it opens is lib/ai/promo.ts; this file is a dynamic import, fetched only when it shows.
  *
@@ -71,7 +72,7 @@ export function FrenzAiPromo({ onClose }: { onClose: () => void }) {
           aria-modal="true"
           aria-labelledby="frenz-ai-promo-title"
           aria-describedby="frenz-ai-promo-body"
-          className={`frenz-ui relative w-full max-w-[420px] rounded-t-[28px] bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 text-frenz-ink shadow-frenz-float transition duration-200 ease-out motion-reduce:transition-none sm:rounded-[28px] sm:pb-5 ${
+          className={`frenz-ui relative w-full max-w-[420px] rounded-t-[28px] bg-frenz-card px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 text-frenz-ink shadow-frenz-float transition duration-200 ease-out motion-reduce:transition-none sm:rounded-[28px] sm:pb-5 ${
             shown ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
           }`}
         >
@@ -125,7 +126,7 @@ export function FrenzAiPromo({ onClose }: { onClose: () => void }) {
             ref={tryRef}
             href="/ai"
             onClick={onClose}
-            className="relative mt-5 flex min-h-[50px] w-full items-center justify-center rounded-full bg-frenz-ink text-[16px] font-semibold text-white no-underline active:scale-[0.99]"
+            className="relative mt-5 flex min-h-[50px] w-full items-center justify-center rounded-full bg-frenz-ink text-[16px] font-semibold text-frenz-card no-underline active:scale-[0.99]"
           >
             Try Frenz AI
             <LinkPendingStripe />

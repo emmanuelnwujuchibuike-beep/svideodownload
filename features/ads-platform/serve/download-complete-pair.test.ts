@@ -24,9 +24,9 @@ describe("Download complete plays a PAIR of 15 s video ads", () => {
     m.includes("moving(a) && a.cr !== picked.ad.cr") &&
     m.includes("pickNextNoRepeat(") &&
     // the first hands over to the second at once; after the second the ad closes
-    m.includes("setShowing({ ...cur, ad: next, sequence: { next: null, index: cur.sequence.index + 1, total: cur.sequence.total } });") &&
+    m.includes("setShowing({ ...cur, ad: next, rewardEvents: cur.sequence.nextRewardEvents ?? cur.rewardEvents, sequence: { next: null, index: cur.sequence.index + 1, total: cur.sequence.total } });") &&
     // 1/2 then 2/2, and the pair stays ONE dialog (the skip countdown carries on)
-    m.includes("sequence = { next: second, index: 0, total: 2 };") &&
+    m.includes("sequence = { next: second, nextRewardEvents: REWARD_EVENT_PLACEMENTS.has(pool?.source.get(second.cr) ?? \"download_completed_interstitial\"), index: 0, total: 2 };") &&
     m.includes("key={showing.sequence ? `${showing.placement}:pair` : showing.ad.cr}") &&
     m.includes("segment={showing.sequence ? { seconds: SEGMENT_SECONDS, onEnd: advance, index: showing.sequence.index, total: showing.sequence.total } : undefined}") &&
     // a segment is cut at its own length and does not loop

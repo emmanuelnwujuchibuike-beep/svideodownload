@@ -214,6 +214,7 @@ describe("scripts/cron-token.mjs", () => {
 describe("every cron route delegates to the shared check", () => {
   const routes = [
     "abandoned-downloads",
+    "birthday-emails",
     "daily-digest",
     "digest",
     "disappearing-messages",

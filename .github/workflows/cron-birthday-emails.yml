@@ -1,0 +1,37 @@
+name: Cron - Birthday emails
+
+# The clock for app/api/cron/birthday-emails/route.ts — the automatic birthday email (owner, 2026-12-10).
+# Requires the Actions secret CRON_SECRET (the same one every cron workflow uses).
+# 2026-12-10: the SCHEDULE moved to Vercel Cron (vercel.json). GitHub ran these hours late (a 01:00 digest at 15:08, the
+# 10-minute reconcile 3-4 times a day) and sent failure emails for a cold start. This workflow is now a MANUAL run only.
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: cron-birthday-emails
+  cancel-in-progress: false
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call /api/cron/birthday-emails
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          set -euo pipefail
+          url="${SITE_URL:-https://www.frenzsave.com}/api/cron/birthday-emails"
+          if [ -z "${CRON_SECRET:-}" ]; then
+            echo "::error::CRON_SECRET repo secret is not set — see the digest memory for setup steps."
+            exit 1
+          fi
+          status=$(curl -sS -L --location-trusted -o /tmp/response.json -w "%{http_code}" -X POST "$url" \
+            -H "Authorization: Bearer $CRON_SECRET")
+          echo "HTTP $status"
+          cat /tmp/response.json
+          echo
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Birthday-emails cron returned HTTP $status"
+            exit 1
+          fi

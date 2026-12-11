@@ -243,6 +243,8 @@ export const OWNER_COLUMN: Record<string, string> = {
   trusted_devices: "user_id",
   privacy_settings: "user_id",
   age_checks: "user_id", // 0261: your age check — adult or minor and when, never your date of birth
+  member_locations: "user_id", // 0344: your country and city, and who may see them
+  member_birthdays: "user_id", // 0341: your birthday's month and day (never the year), for the birthday email
 
   /* Frenz AI — the member own record of what they asked for and what happened. */
   ai_jobs: "user_id",

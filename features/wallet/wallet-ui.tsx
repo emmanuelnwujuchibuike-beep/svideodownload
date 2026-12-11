@@ -1,3 +1,4 @@
+import { Coins } from "lucide-react";
 import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
@@ -58,11 +59,13 @@ export function HeroCard({ children, className, label }: { children: ReactNode; 
   );
 }
 
-/** The Frenz Coin mark: the brand-gradient ring around a white "F". */
+/** The Frenz Coin mark: the brand-gradient ring around a white coin icon (owner, 2026-12-10: "change this F in this Frenz coin to coin icon"). */
 export function CoinMark({ size = 30 }: { size?: number }) {
   return (
     <span aria-hidden className="flex shrink-0 rounded-full bg-frenz-gradient p-[2px]" style={{ width: size, height: size }}>
-      <span className="flex flex-1 items-center justify-center rounded-full border-[1.5px] border-white/90 font-heading text-[13px] font-extrabold text-white">F</span>
+      <span className="flex flex-1 items-center justify-center rounded-full border-[1.5px] border-white/90 text-white">
+        <Coins strokeWidth={2.25} style={{ width: Math.round(size * 0.5), height: Math.round(size * 0.5) }} />
+      </span>
     </span>
   );
 }

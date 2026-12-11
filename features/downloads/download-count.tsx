@@ -41,13 +41,19 @@ export function DownloadCount({ initial }: { initial: { value: number; sample: b
     — and the server is asked again a few seconds later; the figure shown is never lower than either.
   */
   const [floor, setFloor] = useState(0);
+  const [failed, setFailed] = useState(false);
   const timers = useRef<number[]>([]);
 
   useEffect(() => {
     alive.current = true;
     const pending = timers.current;
     const refresh = () => void loadStats().then((s) => alive.current && s && setStats(s));
-    refresh();
+    // the first read: on failure it is asked once more, then the figure is left out (never a stale one) — 2026-12-10
+    void loadStats().then((s) => {
+      if (!alive.current) return;
+      if (s) setStats(s);
+      else void loadStats().then((s2) => alive.current && (s2 ? setStats(s2) : setFailed(true)));
+    });
     const onCompleted = () => {
       setFloor((f) => Math.max(f, shownRef.current) + (sampleRef.current ? SAMPLE_MULTIPLIER : 1));
       // the member's row lands with the history sync — ask again once it has had time to
@@ -61,7 +67,13 @@ export function DownloadCount({ initial }: { initial: { value: number; sample: b
     };
   }, []);
 
-  const day = Math.max(stats?.last24h ?? initial.value, floor);
+  /*
+    🔴 NEVER A WRONG NUMBER (owner, 2026-12-10: "it always shows a wrong lower number after landing before the main number
+    ... rather it should use a spinner"). The figure baked into the page is days old (the landing is static), so it is NOT
+    shown: a spinner holds the place until the live figure arrives. `initial` only keeps the sample flag.
+  */
+  const live = stats !== null;
+  const day = Math.max(stats?.last24h ?? 0, floor);
   const sample = stats?.sample ?? initial.sample;
   const shownRef = useRef(day);
   shownRef.current = day;
@@ -87,10 +99,17 @@ export function DownloadCount({ initial }: { initial: { value: number; sample: b
         onClick={tap}
         onPointerDown={() => void loadSheet().catch(() => undefined)}
         aria-haspopup="dialog"
-        aria-label={`Downloads on Frenzsave in the last 24 hours: ${day.toLocaleString()}. Open the details.`}
+        aria-label={live ? `Downloads on Frenzsave in the last 24 hours: ${day.toLocaleString()}. Open the details.` : "Downloads on Frenzsave in the last 24 hours. Open the details."}
         className="relative m-0 shrink-0 rounded-xl px-1.5 py-1 text-right leading-none transition active:scale-[0.96] active:bg-black/[0.04] dark:active:bg-white/[0.06]"
       >
-        <span className={`block text-[15px] font-bold tabular-nums text-emerald-600 dark:text-emerald-400 ${opening ? "opacity-0" : ""}`}>+{formatCompactNumber(day)}</span>
+        {live ? (
+          <span className={`block text-[15px] font-bold tabular-nums text-emerald-600 dark:text-emerald-400 ${opening ? "opacity-0" : ""}`}>+{formatCompactNumber(day)}</span>
+        ) : (
+          // the same 15px line box, so nothing moves when the figure lands
+          <span className="flex h-[15px] items-center justify-end" aria-hidden>
+            {failed ? null : <LoaderCircle className="h-3.5 w-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />}
+          </span>
+        )}
         <span className={`mt-1 block text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#8f8f9f] dark:text-frenz-muted ${opening ? "opacity-0" : ""}`}>
           Downloads · 24h
         </span>

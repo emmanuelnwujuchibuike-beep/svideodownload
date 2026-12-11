@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { CommentGift } from "@/lib/gift/comment-gifts";
 import { cn } from "@/lib/utils";
 
+import { SpinSticker } from "./spin-sticker";
 import { fgcText } from "./gift-format";
 
 /*
@@ -28,12 +29,9 @@ export function CommentGiftCard({ gift }: { gift: CommentGift }) {
     >
       {art ? (
         // eslint-disable-next-line @next/next/no-img-element -- the gifted sticker, from the gift's own snapshot
-        <img
-          key={bounce}
-          src={art}
-          alt=""
-          className={cn("h-24 w-24 object-contain drop-shadow-[0_8px_14px_rgba(0,0,0,0.18)]", bounce > 0 ? "motion-safe:animate-[gift-bounce_0.45s_ease-out]" : "origin-bottom motion-safe:animate-sticker")}
-        />
+        <SpinSticker>
+          <img key={bounce} src={art} alt="" className={cn("h-24 w-24 object-contain", bounce > 0 && "motion-safe:animate-[gift-bounce_0.45s_ease-out]")} />
+        </SpinSticker>
       ) : (
         <span className="flex h-24 w-24 items-center justify-center text-5xl" aria-hidden>
           🎁

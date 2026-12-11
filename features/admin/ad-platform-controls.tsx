@@ -159,7 +159,7 @@ export function AdPlatformControls() {
             ))}
           </ul>
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
-            <NumberField label="Slots per placement (default)" min={1} max={50} value={p.settings.default_slot_count} disabled={busy} onSave={(v) => void saveSettings({ default_slot_count: v }, "slot count")} />
+            <NumberField label="Slots per placement (every slot but Apps Studio)" min={1} max={50} value={p.settings.default_slot_count} disabled={busy} onSave={(v) => void saveSettings({ default_slot_count: v }, "slot count")} />
             <NumberField label="A price quote lasts (minutes)" min={5} max={1440} value={p.settings.quote_ttl_minutes} disabled={busy} onSave={(v) => void saveSettings({ quote_ttl_minutes: v }, "quote lifetime")} />
             <NumberField label="Honour a late checkout for (hours)" min={1} max={168} value={p.settings.checkout_honour_hours} disabled={busy} onSave={(v) => void saveSettings({ checkout_honour_hours: v }, "checkout window")} />
             <label className="text-[11.5px] text-muted-foreground">

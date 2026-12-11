@@ -53,8 +53,34 @@ function openDb(): Promise<IDBDatabase | null> {
   });
 }
 
+/*
+  🔴 KEPT FOR GOOD, NOT "BEST EFFORT" (owner, 2026-12-10: "history old videos and images require a re-download … no video or
+  image should be deleted … never ever have to re-download to watch after 5 years, as long as the user didn't clear the
+  browser"). A site's IndexedDB is "best-effort" storage unless the site asks otherwise: the browser may clear it on its own
+  under storage pressure (and Safari after 7 days without a visit). navigator.storage.persist() asks for PERSISTENT storage —
+  then only the person clearing the site's data removes it. Asked once per page life, from every save and from the History
+  pages (requestPersistentMedia). Browsers decide: Chrome grants it to installed / regularly used sites, Safari and Firefox to
+  the installed app or after asking. Nothing in the app ever deletes a downloaded file (deleteMedia is the member's own Remove).
+*/
+let persistAsked: Promise<boolean> | null = null;
+export function requestPersistentMedia(): Promise<boolean> {
+  if (persistAsked) return persistAsked;
+  persistAsked = (async () => {
+    try {
+      const st = typeof navigator !== "undefined" ? navigator.storage : undefined;
+      if (!st?.persist) return false;
+      if (st.persisted && (await st.persisted())) return true;
+      return await st.persist();
+    } catch {
+      return false;
+    }
+  })();
+  return persistAsked;
+}
+
 export async function saveMedia(key: string, blob: Blob): Promise<void> {
   warmMemory(key, blob); // instant replay for the just-downloaded file
+  void requestPersistentMedia();
   const db = await openDb();
   if (!db) return;
   await new Promise<void>((resolve) => {
@@ -109,8 +135,9 @@ export async function hasMedia(key: string): Promise<boolean> {
 export async function warmMediaCache(payload: { id?: string; url: string; formatId: string; kind: MediaKind; title?: string }): Promise<void> {
   const key = mediaKey(payload.url, payload.formatId, payload.kind);
   if (await hasMedia(key)) return;
-  const { saveData, effectiveType } = getSyncConditions();
-  if (saveData || effectiveType === "slow-2g" || effectiveType === "2g" || effectiveType === "3g") return;
+  // 2026-12-10 (owner: every download kept on the device): only Data Saver — the visitor's own choice — skips it now
+  const { saveData } = getSyncConditions();
+  if (saveData) return;
   try {
     // the worker, like every download — never a Vercel GET (fetch-download.ts, 2026-11-27). Loaded on demand.
     const { fetchRecordMedia } = await import("./fetch-download");

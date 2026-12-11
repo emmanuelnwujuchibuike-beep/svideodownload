@@ -147,7 +147,7 @@ describe("ads in one slot rotate equally", () => {
   it("a video ad is not banned by its own cleanup", () => {
     const c = code("features/ads-platform/serve/self-ad-creative.tsx");
     expect(c).toContain("if (unmounting.current) return;");
-    expect(c).toMatch(/unmounting\.current = true;[\s\S]{0,300}v\.removeAttribute\("src"\);/);
+    expect(c).toMatch(/unmounting\.current = true;[\s\S]{0,600}v\.removeAttribute\("src"\);/);
     expect(c).toContain("unmounting.current = false;");
   });
 });

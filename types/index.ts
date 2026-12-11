@@ -181,6 +181,13 @@ export interface VideoMetadata {
    */
   width?: number | null;
   height?: number | null;
+  /**
+   * 2026-12-10 (owner: History's avatar is the LINK's profile picture, and History searches by username and name): the
+   * poster's @username and profile picture, where the platform's own data carries them. Optional — absent = unknown; the
+   * History viewer then shows a person icon.
+   */
+  creatorHandle?: string | null;
+  creatorAvatar?: string | null;
 }
 
 /** A locally-persisted record of a download the user performed. */
@@ -240,6 +247,12 @@ export interface DownloadRecord {
   directUrl?: string | null;
   createdAt: number;
   favorite: boolean;
+  /**
+   * 2026-12-10: who posted it on the platform — name, @username and profile picture (VideoMetadata.creator*). Shown as the
+   * History viewer's avatar (a person icon when there is no picture) and searched by History's search. Absent on records
+   * saved before this field existed.
+   */
+  creator?: { name: string | null; handle: string | null; avatar: string | null } | null;
   /** 2026-10-07: a Frenz AI result opened from AI history — its job id, so the viewer can offer "Share to AI Reels" instead of a plain publish. */
   aiJobId?: string | null;
   /**

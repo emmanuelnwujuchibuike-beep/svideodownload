@@ -36,8 +36,8 @@ export const NOTABLE = new Set([
   "banner_filled",
   "banner_empty",
   "banner_click",
-  // Monetag's own three — deliberately NOT the banner events; see events-registry.
-  "monetag_requested",
+  // Monetag — deliberately NOT the banner events; see events-registry. Only a VIEW and a CLICK (owner, 2026-12-10: "see
+  // monetag as view and click and not as requested"): a tag being requested is no longer recorded (monetag-report.ts).
   "monetag_rendered",
   "monetag_interaction",
   "interstitial_filled",

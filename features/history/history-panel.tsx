@@ -33,6 +33,7 @@ import { COLS_KEY, COLUMN_CHOICES, MediaGallery, readPref, SORTS, SORT_KEY, VIEW
 
 const UsageDashboard = dynamic(() => import("@/features/downloads/usage-dashboard").then((m) => m.UsageDashboard), { ssr: false });
 import { useHistory } from "./use-history";
+import { requestPersistentMedia } from "@/features/downloads/local-media";
 
 /** Premium tactile feedback on every history-page control (owner). */
 function tap() {
@@ -115,6 +116,10 @@ export function HistoryPanel({
     taking searchParams in the page would make /history dynamic, and this page
     is deliberately static so it opens instantly (see the note on its route).
   */
+  // 2026-12-10: History's files are kept for good — ask the browser for persistent storage (features/downloads/local-media.ts)
+  useEffect(() => {
+    void requestPersistentMedia();
+  }, []);
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("filter") === "favorites") setTab("favorites");
   }, []);
@@ -162,7 +167,15 @@ export function HistoryPanel({
     if (tab === "recent" && kind !== "all") base = base.filter((i) => i.kind === kind);
     const q = query.trim().toLowerCase();
     if (!q) return base;
-    return base.filter((i) => i.title.toLowerCase().includes(q) || i.platformName.toLowerCase().includes(q));
+    // 2026-12-10 (owner): also by the poster's username and name, as the link gave them (DownloadRecord.creator)
+    const h = q.replace(/^@/, "");
+    return base.filter(
+      (i) =>
+        i.title.toLowerCase().includes(q) ||
+        i.platformName.toLowerCase().includes(q) ||
+        !!i.creator?.name?.toLowerCase().includes(q) ||
+        !!(h && i.creator?.handle?.toLowerCase().includes(h)),
+    );
   }, [items, tab, kind, query]);
 
   const toggleSelected = (id: string) =>
@@ -206,6 +219,7 @@ export function HistoryPanel({
         thumbnail: item.thumbnail,
         platform: item.platform,
         platformName: item.platformName,
+        creator: item.creator ?? null,
         qualityLabel: item.qualityLabel,
         directUrl: item.directUrl ?? undefined,
       });

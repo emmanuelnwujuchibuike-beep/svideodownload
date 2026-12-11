@@ -58,6 +58,10 @@ export const DATA_DOMAINS: DataDomain[] = [
       "privacy_settings",
       // 0261: the age check — the outcome only (adult, or minor until the day they turn 18), never the date of birth
       "age_checks",
+      // 0341: the month and day of a birthday (never the year), for the birthday email
+      "member_birthdays",
+      // 0344: a member's country and city, and who may see them
+      "member_locations",
     ],
     storage: ["relational"],
   },

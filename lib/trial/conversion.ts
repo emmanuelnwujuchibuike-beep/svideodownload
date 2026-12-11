@@ -132,8 +132,10 @@ interface TrialRow {
   card_last4: string | null;
   card_brand: string | null;
   ends_at: string | null;
+  /** 0345: how many retries of a declined charge have been made (0 = the first charge) */
+  retry_count?: number | null;
 }
-const ROW = "id, user_id, status, conversion_reference, conversion_attempted_at, customer_email, customer_code, authorization_code, card_last4, card_brand, ends_at";
+const ROW = "id, user_id, status, conversion_reference, conversion_attempted_at, customer_email, customer_code, authorization_code, card_last4, card_brand, ends_at, retry_count";
 
 async function charge(plan: ConversionPlan, t: TrialRow, reference: string): Promise<ChargeResult> {
   if (!t.authorization_code || !t.customer_email) return { kind: "failed", reason: "no_saved_card" };
@@ -175,7 +177,8 @@ async function settle(plan: ConversionPlan, t: TrialRow, reference: string, res:
   if (res.kind === "failed" || res.kind === "action_required") {
     const { data, error } = await db.rpc("finish_trial_conversion", { p_trial: t.id, p_outcome: res.kind, p_amount_minor: null, p_currency: null, p_paid_at: null, p_period_end: null, p_reason: res.reason });
     if (error) return "pending";
-    if ((data as { ok?: boolean } | null)?.ok) {
+    // 0345: the member and admins are told on the FIRST decline only — the 6-hourly retries are silent until one pays
+    if ((data as { ok?: boolean } | null)?.ok && !(t.retry_count ?? 0)) {
       scheduleTrialAlert("conversion_failed", { trialId: t.id, userId: t.user_id, amount: plan.price, reference, reason: res.kind === "failed" ? `Card charge failed: ${res.reason}` : "The bank asked the member to confirm (OTP / 3-D Secure) — they must subscribe themselves", cardLast4: t.card_last4, cardBrand: t.card_brand });
       void tellTrialChargeFailed(t.user_id, t.id, res.kind === "action_required");
     }
@@ -227,6 +230,18 @@ async function lookupSettled(plan: ConversionPlan, t: TrialRow, reference: strin
   return r.kind === "not_found" || r.kind === "duplicate" ? { kind: "unknown" } : r;
 }
 
+/** 0345: a declined card, charged again (every 6 h for 7 days after the trial's end) under a fresh reference. */
+async function retryOne(plan: ConversionPlan, t: TrialRow): Promise<Settled> {
+  const { data, error } = await createAdminClient().rpc("claim_trial_retry", { p_trial: t.id });
+  if (error) return "pending";
+  const c = (data ?? {}) as { ok?: boolean; reference?: string; retry?: number };
+  if (!c.ok || !c.reference) return "skipped";
+  const tr = { ...t, retry_count: c.retry ?? 1, conversion_reference: c.reference };
+  const res = await charge(plan, tr, c.reference);
+  if (res.kind === "duplicate") return settle(plan, tr, c.reference, await lookupSettled(plan, tr, c.reference));
+  return settle(plan, tr, c.reference, res);
+}
+
 /** A trial left "converting" by an unanswered charge: ask Paystack about the SAME reference; charge only if it never existed. */
 async function resolveOne(plan: ConversionPlan, t: TrialRow): Promise<Settled> {
   const reference = t.conversion_reference;
@@ -255,12 +270,18 @@ export async function convertDueTrials(o: { limit?: number; budgetMs?: number; n
   const started = Date.now();
   const now = o.now ?? Date.now();
   const db = createAdminClient();
-  const [due, stuck] = await Promise.all([
+  const [due, stuck, retries] = await Promise.all([
     db.from("pro_trials").select(ROW).eq("status", "active").lte("ends_at", new Date(now).toISOString()).order("ends_at").limit(o.limit ?? 10),
     db.from("pro_trials").select(ROW).eq("status", "converting").lte("conversion_attempted_at", new Date(now - RESOLVE_AFTER_MS).toISOString()).order("conversion_attempted_at").limit(o.limit ?? 10),
+    // 0345: declined cards due their next retry (before 0345 is applied the column is missing: no retries, never an error)
+    db.from("pro_trials").select(ROW).eq("status", "conversion_failed").lte("next_retry_at", new Date(now).toISOString()).order("next_retry_at").limit(o.limit ?? 10),
   ]);
   if (due.error || stuck.error) return { ...out, error: "trial conversion read failed" };
-  const work = [...((stuck.data ?? []) as TrialRow[]).map((t) => ["resolve", t] as const), ...((due.data ?? []) as TrialRow[]).map((t) => ["convert", t] as const)];
+  const work = [
+    ...((stuck.data ?? []) as TrialRow[]).map((t) => ["resolve", t] as const),
+    ...((due.data ?? []) as TrialRow[]).map((t) => ["convert", t] as const),
+    ...(retries.error ? [] : ((retries.data ?? []) as TrialRow[]).map((t) => ["retry", t] as const)),
+  ];
   out.due = work.length;
   if (!work.length) return out; // nothing due: no Paystack call at all
   const plan = await conversionPlan();
@@ -270,7 +291,7 @@ export async function convertDueTrials(o: { limit?: number; budgetMs?: number; n
       out.pending += 1;
       continue;
     }
-    const r = what === "resolve" ? await resolveOne(plan, t) : await convertOne(plan, t);
+    const r = what === "resolve" ? await resolveOne(plan, t) : what === "retry" ? await retryOne(plan, t) : await convertOne(plan, t);
     if (r === "converted") out.converted += 1;
     else if (r === "failed") out.failed += 1;
     else if (r === "action_required") out.actionRequired += 1;
@@ -284,7 +305,7 @@ export async function convertDueTrials(o: { limit?: number; budgetMs?: number; n
  * reference — never from the event body. "retry" = the caller answers 500 so Paystack redelivers.
  */
 export async function settleConversionFromWebhook(reference: string): Promise<"converted" | "failed" | "action_required" | "ignored" | "retry"> {
-  if (!/^frenz_trialconv_[0-9a-f]{32}$/.test(reference)) return "ignored";
+  if (!/^frenz_trialconv_[0-9a-f]{32}(_r\d{1,3})?$/.test(reference)) return "ignored";
   const { data, error } = await createAdminClient().from("pro_trials").select(ROW).eq("conversion_reference", reference).maybeSingle();
   if (error) return "retry";
   const t = data as TrialRow | null;

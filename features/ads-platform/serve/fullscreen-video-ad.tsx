@@ -159,6 +159,16 @@ export function FullscreenVideoAd({
   const isVideo = ad.mediaType === "video" || isSlides;
   const slideCtl = useRef<SlideControl | null>(null);
   const [slide, setSlide] = useState(0);
+  // the Download-complete pair swaps its second ad into this same player (self-interstitial.tsx): it starts fresh
+  const [shownCr, setShownCr] = useState(ad.cr);
+  if (shownCr !== ad.cr) {
+    setShownCr(ad.cr);
+    setProgress(0);
+    setPaused(false);
+    setExpanded(false);
+    setSlide(0);
+    setCtaLit(false);
+  }
   const swipeFrom = useRef<{ x: number; y: number } | null>(null);
   const endedRef = useRef(onEnded);
   endedRef.current = onEnded;

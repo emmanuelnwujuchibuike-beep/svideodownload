@@ -162,6 +162,7 @@ interface RawInfo {
   thumbnail?: string;
   duration?: number;
   uploader?: string;
+  uploader_id?: string;
   channel?: string;
   creator?: string;
   upload_date?: string;
@@ -608,6 +609,8 @@ function mapInfo(info: RawInfo, sourceUrl: string): VideoMetadata {
     thumbnail: info.thumbnail || (isPlaylist ? (entries!.find((e) => e.thumbnail)?.thumbnail ?? null) : null),
     durationSeconds: isPlaylist ? null : (info.duration ?? null),
     creator: info.uploader || info.channel || info.creator || null,
+    // 2026-12-10: History searches by @username too (yt-dlp names no profile picture: the viewer shows a person icon)
+    creatorHandle: typeof info.uploader_id === "string" && !/^\d+$/.test(info.uploader_id) ? info.uploader_id.replace(/^@/, "") : null,
     uploadDate: info.upload_date
       ? `${info.upload_date.slice(0, 4)}-${info.upload_date.slice(4, 6)}-${info.upload_date.slice(6, 8)}`
       : null,

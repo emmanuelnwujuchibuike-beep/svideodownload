@@ -423,6 +423,12 @@ export async function preferCleanSnapMedia(mediaUrl: string): Promise<string> {
   }
 }
 
+/** The first capture of `re` in the page, with JSON's escaped slashes undone — or null. */
+function firstJson(html: string, re: RegExp): string | null {
+  const m = re.exec(html);
+  return m?.[1] ? m[1].replace(/\\u002F/gi, "/").replace(/\\\//g, "/") : null;
+}
+
 function creatorName(c: unknown): string | null {
   if (typeof c === "string") return c;
   if (c && typeof c === "object") {
@@ -787,6 +793,12 @@ export const snapchatExtractor: Extractor = {
         (vm?.thumbnailUrl ? cleanUrl(vm.thumbnailUrl) : metaContent(html, "og:image")),
       durationSeconds: vm?.durationMs ? Math.round(vm.durationMs / 1000) : null,
       creator: creatorName(vm?.creator),
+      // 2026-12-10: the poster's @username and picture, where the page carries them (History's avatar and search)
+      creatorHandle: firstJson(html, /\\?"username\\?":\\?"([A-Za-z0-9._-]{2,40})/),
+      creatorAvatar: (() => {
+        const p = firstJson(html, /\\?"profilePictureUrl\\?":\\?"(https:[^"\\]+(?:\\u002F[^"\\]+)*)/) ?? firstJson(html, /\\?"bitmojiAvatarUrl\\?":\\?"(https:[^"\\]+(?:\\u002F[^"\\]+)*)/);
+        return p ? cleanUrl(p) : null;
+      })(),
       uploadDate: null,
       viewCount: vm?.viewCount != null ? Number(vm.viewCount) || null : null,
       likeCount: null,

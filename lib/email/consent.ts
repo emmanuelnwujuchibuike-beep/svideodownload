@@ -96,6 +96,9 @@ export const MEMBER_EMAIL_KINDS = {
   // 2026-11-05 (owner): someone you recently chatted or interacted with posted / added a story. Social, not marketing,
   // and NOT in the campaigns' 3-a-day cap — only their own email switch and the unsubscribe link stop it.
   friend_activity: "optional",
+  // 0341 (owner, 2026-12-10): "happy birthday" once a year to a member who gave their date of birth. A greeting, not a sale —
+  // optional, so the global switch and the unsubscribe link stop it (lib/birthday/birthday-emails.ts).
+  birthday: "optional",
   // 0322: the engagement engine's marketing emails — an explicit no always blocks (D1), confirmed adults only (D2), see above
   welcome: "marketing",
   feature_tip: "marketing",

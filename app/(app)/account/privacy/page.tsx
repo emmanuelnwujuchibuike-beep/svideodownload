@@ -6,6 +6,7 @@ import { DataControls } from "@/features/account/data-controls";
 import { SettingsGroup } from "@/features/account/settings-ui";
 import { SettingsPage } from "@/features/account/settings-page";
 import { VisibilitySummary } from "@/features/account/visibility-summary";
+import { LocationSettings } from "@/features/profile/location-editor";
 import { PrivacyEditor } from "@/features/social/privacy-editor";
 import { visibilitySummary } from "@/lib/privacy/visibility";
 import { getDiscoverySettings } from "@/lib/social/discovery-settings";
@@ -73,6 +74,9 @@ export default async function AccountPrivacyPage() {
       <VisibilitySummary lines={summary} />
 
       <PrivacyEditor settings={privacy} />
+
+      {/* 0344 (owner, 2026-12-10): country and city on the profile, and who can see them */}
+      <LocationSettings />
 
       <SettingsGroup label="BLOCKED ACCOUNTS">
         <div className="p-3.5">

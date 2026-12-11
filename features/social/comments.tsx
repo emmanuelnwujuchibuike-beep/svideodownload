@@ -32,6 +32,7 @@ import {
   ArrowDownWideNarrow,
   AlignLeft,
 } from "lucide-react";
+import { SpinSticker } from "@/features/gift/spin-sticker";
 import { VerifiedTick } from "@/components/badges/identity-badges";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -1590,7 +1591,7 @@ function CommentItemImpl({
                   </span>
                 </button>
               ) : null}
-              {node.gift ? <CommentGiftCard gift={node.gift} /> : node.stickerMedia ? <CommentVideoSticker id={node.sticker!} media={node.stickerMedia} /> : glyph ? <p className="mt-1 text-5xl leading-tight">{glyph}</p> : null}
+              {node.gift ? <CommentGiftCard gift={node.gift} /> : node.stickerMedia ? <CommentVideoSticker id={node.sticker!} media={node.stickerMedia} /> : glyph ? <p className="mt-1 text-5xl leading-tight"><SpinSticker>{glyph}</SpinSticker></p> : null}
               {node.body ? <p className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-relaxed"><RichText text={node.body} /></p> : null}
             </>
           )}

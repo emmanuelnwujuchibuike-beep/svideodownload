@@ -26,11 +26,11 @@ export async function getUserPlan(userId: string | null | undefined): Promise<Bi
  * grace (lib/ai/credits/flutterwave-plans.ts). A Paystack row is driven by its own lifecycle events, as before.
  */
 /**
- * Pro free trial (0332, Phase 4B): after the trial's end a not-cancelled trial keeps Pro for this long while its
- * conversion charge runs (the clock is a sweep that can lag — owner D4). A cancelled trial, or one whose conversion
- * failed, gets no grace at all.
+ * Pro free trial: NO grace after the trial's end (owner, 2026-12-10: "I never told you to give any day grace ... not even
+ * for 1 minute"). The card is charged the minute the trial ends (per-minute cron, app/api/cron/pro-trial-charge): paid →
+ * an ordinary Paystack Pro row; declined → Free at once, the card retried for 7 days (0345).
  */
-export const TRIAL_CONVERSION_GRACE_MS = 6 * 3_600_000;
+export const TRIAL_CONVERSION_GRACE_MS = 0;
 
 /** The providers this resolver knows. Any other value never grants Pro (Phase 1 audit: it used to grant it forever). */
 export const KNOWN_PLAN_PROVIDERS = ["paystack", "manual", "flutterwave", "wallet", "paystack_trial"] as const;

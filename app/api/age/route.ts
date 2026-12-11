@@ -11,7 +11,8 @@ export const dynamic = "force-dynamic";
 /*
   The age check (0261, owner 2026-10-18: date of birth + an 18+ confirmation, for Mature
   exclusive posts). The browser sends the date it was given; the server decides from it and keeps
-  only the outcome — never the date. Per viewer, never cached.
+  only the outcome — never the full date. 0341 (owner, 2026-12-10): the birthday's month and day are kept apart, for
+  the birthday email — never the year. Per viewer, never cached.
 */
 const NO_STORE = { "Cache-Control": "private, no-store" };
 

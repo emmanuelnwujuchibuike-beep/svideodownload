@@ -28,9 +28,9 @@ name: Cron - AI reconcile
 #
 # A healthy run answers 200 with a body like
 #   {"scanned":0,"actions":{"none":0,...},"notifiedPending":0,"ms":80}
+# 2026-12-10: the SCHEDULE moved to Vercel Cron (vercel.json). GitHub ran these hours late (a 01:00 digest at 15:08, the
+# 10-minute reconcile 3-4 times a day) and sent failure emails for a cold start. This workflow is now a MANUAL run only.
 on:
-  schedule:
-    - cron: "*/10 * * * *"
   workflow_dispatch: {}
 
 concurrency:

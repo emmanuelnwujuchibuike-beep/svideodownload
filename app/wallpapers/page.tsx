@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { SiteFooter } from "@/components/layout/site-footer";
 import { WallpaperSeoContent } from "@/components/wallpapers/wallpaper-seo-content";
+import { WallpapersSeen } from "@/features/downloads/wallpaper-new-badge";
 import { WallpaperExplore } from "@/features/wallpapers/wallpaper-explore";
 import { WallpaperExploreSkeleton } from "@/features/wallpapers/wallpaper-explore-skeleton";
 import { jsonLd } from "@/lib/seo/json-ld";
@@ -89,6 +90,8 @@ export default function WallpapersPage(props: { searchParams: Promise<{ reels?: 
   // the redesigned page's own skeleton (2026-10-22) — the generic loader showed the old chrome on a cold load
   return (
     <Suspense fallback={<WallpaperExploreSkeleton />}>
+      {/* owner 2026-12-10: being here clears the "+N new" on the Wallpapers cube */}
+      <WallpapersSeen />
       <WallpapersData {...props} />
     </Suspense>
   );

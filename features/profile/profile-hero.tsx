@@ -1,3 +1,4 @@
+import { MapPin } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -58,6 +59,7 @@ export function ProfileIdentity({
   extras,
   bio,
   website,
+  location = null,
   joined,
 }: {
   avatar: ReactNode;
@@ -73,6 +75,8 @@ export function ProfileIdentity({
   extras?: ReactNode;
   bio?: string | null;
   website?: string | null;
+  /** 0344: "City, Country" — only when the member lets this viewer see it (lib/profile/location-server.ts) */
+  location?: string | null;
   joined: string;
 }) {
   /*
@@ -114,6 +118,12 @@ export function ProfileIdentity({
               <a href={website} target="_blank" rel="nofollow noopener" className="font-semibold text-frenz-blue hover:underline">
                 {website.replace(/^https?:\/\//, "")}
               </a>
+            ) : null}
+            {location ? (
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5" aria-hidden />
+                {location}
+              </span>
             ) : null}
             <span className="inline-flex items-center gap-1.5">
               <CalendarIcon size={14} />

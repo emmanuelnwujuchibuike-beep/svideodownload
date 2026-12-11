@@ -54,10 +54,10 @@ describe("🔴 the Pro free trial is date-bound (paystack_trial)", () => {
   it("entitles to its end", () => {
     expect(live({ provider: "paystack_trial", status: "trialing", current_period_end: at(D), cancel_at_period_end: false })).toBe(true);
   });
-  it("a not-cancelled trial keeps a 6-hour conversion grace after its end, never more", () => {
-    expect(TRIAL_CONVERSION_GRACE_MS).toBe(6 * H);
-    expect(live({ provider: "paystack_trial", status: "trialing", current_period_end: at(-5 * H), cancel_at_period_end: false })).toBe(true);
-    expect(live({ provider: "paystack_trial", status: "trialing", current_period_end: at(-7 * H), cancel_at_period_end: false })).toBe(false);
+  it("🔴 NO grace after the end — not even a minute (owner, 2026-12-10)", () => {
+    expect(TRIAL_CONVERSION_GRACE_MS).toBe(0);
+    expect(live({ provider: "paystack_trial", status: "trialing", current_period_end: at(-60_000), cancel_at_period_end: false })).toBe(false);
+    expect(live({ provider: "paystack_trial", status: "trialing", current_period_end: at(-5 * H), cancel_at_period_end: false })).toBe(false);
   });
   it("a cancelled trial keeps Pro until its end — and not a second longer", () => {
     expect(live({ provider: "paystack_trial", status: "trialing", current_period_end: at(H), cancel_at_period_end: true })).toBe(true);

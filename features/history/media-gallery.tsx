@@ -742,6 +742,7 @@ function GalleryTile({
       thumbnail: item.thumbnail,
       platform: item.platform,
       platformName: item.platformName,
+      creator: item.creator ?? null,
       qualityLabel: item.qualityLabel,
       durationSeconds: item.durationSeconds ?? null,
       directUrl: item.directUrl ?? undefined,
@@ -1084,6 +1085,7 @@ function ListRow({ item, onOpen, onToggleFavorite, onRemove, onPublishSound, onR
       thumbnail: item.thumbnail,
       platform: item.platform,
       platformName: item.platformName,
+      creator: item.creator ?? null,
       qualityLabel: item.qualityLabel,
       directUrl: item.directUrl ?? undefined,
     });

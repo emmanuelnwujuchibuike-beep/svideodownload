@@ -100,6 +100,8 @@ interface IgMedia {
 interface IgItem extends IgMedia {
   caption?: string;
   ownerUsername?: string;
+  ownerFullName?: string;
+  ownerProfilePicUrl?: string;
   shortCode?: string;
   videoDuration?: number;
   error?: string;
@@ -377,7 +379,9 @@ export async function apifyExtract(url: string): Promise<VideoMetadata | null> {
     description: item.caption?.trim() || null,
     thumbnail: thumb,
     durationSeconds: item.videoDuration ?? null,
-    creator: item.ownerUsername ?? null,
+    creator: item.ownerFullName || item.ownerUsername || null,
+    creatorHandle: item.ownerUsername ?? null,
+    creatorAvatar: item.ownerProfilePicUrl ?? null,
     uploadDate: null,
     viewCount: null,
     likeCount: null,

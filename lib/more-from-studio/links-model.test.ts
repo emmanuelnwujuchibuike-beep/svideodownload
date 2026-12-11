@@ -81,7 +81,9 @@ describe("More from Frenz Studio stays off the landing / Download JS budget (own
 
   it("is placed under the paste card on the landing and the Download page", () => {
     expect(src("components/landing/hero.tsx")).toContain("studio={<StudioMore links={visibleStudioLinks(studio)} />}");
-    expect(src("app/(app)/downloads/page.tsx")).toContain("studio={<StudioMore links={visibleStudioLinks(studio)} />}");
+    // the Download page renders the sheet only — its door is in the top bar (owner, 2026-12-11)
+    expect(src("app/(app)/downloads/page.tsx")).toContain("studio={<StudioMore links={visibleStudioLinks(studio)} trigger={false} />}");
+    expect(src("features/app-shell/app-topbar.tsx")).toContain("popoverTarget={STUDIO_SHEET_ID}");
     for (const f of ["features/downloads/download-page-core.tsx", "features/downloads/downloads-page.tsx"]) {
       const s = src(f);
       expect(s.indexOf("{studio}")).toBeGreaterThan(s.indexOf("</Card>"));

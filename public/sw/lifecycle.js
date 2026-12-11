@@ -47,6 +47,11 @@ self.addEventListener("message", (event) => {
   // (strategies.js warmAppShellCss). waitUntil keeps it going after /launch.html has navigated away.
   // 2026-10-31: it ANSWERS on the port /launch.html hands over once the stylesheet is cached, so the launch screen can
   // stay up until the app can paint (no white between them on the first launch after a deploy).
+  // /launch.html opening for a member: start the page it will open NOW, beside the wordmark animation (strategies.js
+  // launchPrefetch; owner 2026-12-11 "the pwa takes too long to open")
+  if (event.data && event.data.type === "frenz-launch-prefetch" && typeof SWX.launchPrefetch === "function") {
+    event.waitUntil(SWX.launchPrefetch(event.data.url));
+  }
   if (event.data && event.data.type === "frenz-warm-app-shell" && typeof SWX.warmAppShellCss === "function") {
     event.waitUntil(SWX.warmAppShellCss().then(() => {
       try {

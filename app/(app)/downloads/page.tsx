@@ -205,7 +205,7 @@ async function DownloadsData() {
       <DownloadsPage
         heroVideo={videos ? <HeroVideoShow slides={videoSlides} fill /> : null}
         notice={landing.serviceNoticeEnabled ? <ServiceNotice /> : null}
-        studio={<StudioMore links={visibleStudioLinks(studio)} />}
+        studio={<StudioMore links={visibleStudioLinks(studio)} trigger={false} />}
         adDiscount={adDiscount}
         wallpaperTimes={wallpaperTimes}
         downloadCount={downloadCount}

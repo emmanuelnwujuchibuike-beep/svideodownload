@@ -20,8 +20,24 @@
 
 export const HERO_VIDEO_KEY = "hero_videos";
 
-/** Exactly two slides take turns (owner: "only 2 video slide for the hero"). One working slide simply loops. */
-export const HERO_VIDEO_SLIDES = 2;
+/**
+ * FOUR slides take turns (owner, 2026-12-11: "make the hero to be able to use image as well, to make 4 slides, two for
+ * image, two for videos" — was two videos, 2026-12-04). Each slot has a fixed kind, in play order: Video 1, Picture 1,
+ * Video 2, Picture 2. Empty slots are skipped; one working slide simply loops.
+ */
+export type HeroSlideKind = "video" | "image";
+export const HERO_SLIDE_KINDS: readonly HeroSlideKind[] = ["video", "image", "video", "image"];
+export const HERO_VIDEO_SLIDES = HERO_SLIDE_KINDS.length;
+/** How long a picture stays before the next slide (seconds), unless the admin set another, within MIN–MAX. */
+export const HERO_IMAGE_SECONDS = 6;
+export const HERO_IMAGE_MIN_SECONDS = 3;
+export const HERO_IMAGE_MAX_SECONDS = 15;
+/** The admin's name for slot i: "Video 1", "Picture 1", "Video 2", "Picture 2". */
+export function heroSlotLabel(i: number): string {
+  const kind = HERO_SLIDE_KINDS[i] ?? "video";
+  const n = HERO_SLIDE_KINDS.slice(0, i + 1).filter((k) => k === kind).length;
+  return `${kind === "image" ? "Picture" : "Video"} ${n}`;
+}
 /** The longest a slide may run (owner: "some videos can be up to 30 seconds"); half a second of encoder slack. */
 export const HERO_VIDEO_MAX_SECONDS = 30;
 export const HERO_VIDEO_MAX_SECONDS_SLACK = 0.5;
@@ -62,9 +78,11 @@ export const HERO_RATIO_MIN = 4 / 5;
 export const HERO_RATIO_MAX = 2.5;
 
 export interface HeroVideoSlide {
+  /** "image" = a picture slide: `poster` IS the picture, `video` is always "" and `duration` is how long it stays. */
+  kind?: HeroSlideKind;
   /** A DIRECT video file (MP4 H.264 or WebM) — never a YouTube/TikTok page or an embed player. */
   video: string;
-  /** A light still shown until the video plays (and for Reduce Motion / Data Saver). */
+  /** A light still shown until the video plays (and for Reduce Motion / Data Saver) — or the picture of a picture slide. */
   poster: string;
   /** The video's own pixels and length, measured when it was added (0 = unknown). */
   width: number;
@@ -85,6 +103,7 @@ export interface HeroVideoSettings {
 }
 
 const EMPTY_SLIDE: HeroVideoSlide = { video: "", poster: "", width: 0, height: 0, duration: 0 };
+const emptySlot = (i: number): HeroVideoSlide => ({ ...EMPTY_SLIDE, kind: HERO_SLIDE_KINDS[i] ?? "video" });
 
 /**
  * 🔵 THE CENTRAL CONFIG. Replace the two slots to change the videos in code (the admin's saved row wins when there is
@@ -94,10 +113,7 @@ const EMPTY_SLIDE: HeroVideoSlide = { video: "", poster: "", width: 0, height: 0
  */
 export const HERO_VIDEO_DEFAULTS: HeroVideoSettings = {
   enabled: false,
-  slides: [
-    { ...EMPTY_SLIDE }, // Video 1 / Poster 1
-    { ...EMPTY_SLIDE }, // Video 2 / Poster 2
-  ],
+  slides: HERO_SLIDE_KINDS.map((_, i) => emptySlot(i)), // Video 1, Picture 1, Video 2, Picture 2
 };
 
 const URL_MAX = 2048;
@@ -120,27 +136,42 @@ const num = (v: unknown, max: number) => {
   return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0;
 };
 
-export function normalizeSlide(raw: unknown): HeroVideoSlide {
+export function normalizeSlide(raw: unknown, kind: HeroSlideKind = "video"): HeroVideoSlide {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  return {
-    video: cleanMediaUrl(r.video),
+  const base = {
     poster: cleanMediaUrl(r.poster),
     width: Math.round(num(r.width, 16384)),
     height: Math.round(num(r.height, 16384)),
-    duration: Math.round(num(r.duration, 3600) * 100) / 100,
   };
+  if (kind === "image") {
+    const d = num(r.duration, 3600);
+    const hold = d ? Math.min(HERO_IMAGE_MAX_SECONDS, Math.max(HERO_IMAGE_MIN_SECONDS, Math.round(d))) : HERO_IMAGE_SECONDS;
+    return { kind, video: "", ...base, duration: hold };
+  }
+  return { kind, video: cleanMediaUrl(r.video), ...base, duration: Math.round(num(r.duration, 3600) * 100) / 100 };
 }
 
-/** Any stored value → exactly HERO_VIDEO_SLIDES slots (missing ones empty), never more. */
+/**
+ * Any stored value → exactly HERO_VIDEO_SLIDES slots in their fixed kinds (missing ones empty), never more. A row saved
+ * before pictures existed (two video slides, no `kind`) keeps its videos — they move to Video 1 and Video 2.
+ */
 export function normalizeHeroVideos(raw: unknown): HeroVideoSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const list = Array.isArray(r.slides) ? r.slides : [];
-  const slides = Array.from({ length: HERO_VIDEO_SLIDES }, (_, i) => normalizeSlide(list[i]));
+  let list: unknown[] = Array.isArray(r.slides) ? r.slides : [];
+  const legacy = list.length > 0 && list.every((s) => !(s && typeof s === "object" && "kind" in (s as object)));
+  if (legacy) {
+    const videos = HERO_SLIDE_KINDS.flatMap((k, i) => (k === "video" ? [i] : []));
+    const placed: unknown[] = [];
+    list.slice(0, videos.length).forEach((s, j) => (placed[videos[j]!] = s));
+    list = placed;
+  }
+  const slides = HERO_SLIDE_KINDS.map((kind, i) => normalizeSlide(list[i], kind));
   return { enabled: r.enabled === true, slides };
 }
 
-/** A slide that can be shown: a video, a poster, and not over the length limit when its length is known. */
+/** A slide that can be shown: a picture with its image; a video with its file, a poster, and within the length limit. */
 export function isPlayableSlide(s: HeroVideoSlide): boolean {
+  if (s.kind === "image") return !!s.poster;
   return !!s.video && !!s.poster && (s.duration === 0 || s.duration <= HERO_VIDEO_MAX_SECONDS + HERO_VIDEO_MAX_SECONDS_SLACK);
 }
 
@@ -223,12 +254,13 @@ export function measuredVideoProblem(m: { width: number; height: number; duratio
 /** Both slides with their media, for the "Save" check. */
 export function settingsProblem(s: HeroVideoSettings): string | null {
   for (const [i, slide] of s.slides.entries()) {
-    const n = i + 1;
+    const name = heroSlotLabel(i);
+    if (slide.kind === "image") continue; // a picture slot is either filled or empty — nothing half-made to catch
     if (!slide.video && !slide.poster) continue;
-    if (!slide.video) return `Video ${n} has a poster but no video.`;
-    if (!slide.poster) return `Video ${n} needs a poster image.`;
-    if (slide.duration > HERO_VIDEO_MAX_SECONDS + HERO_VIDEO_MAX_SECONDS_SLACK) return `Video ${n} is longer than ${HERO_VIDEO_MAX_SECONDS} s.`;
+    if (!slide.video) return `${name} has a poster but no video.`;
+    if (!slide.poster) return `${name} needs a poster image.`;
+    if (slide.duration > HERO_VIDEO_MAX_SECONDS + HERO_VIDEO_MAX_SECONDS_SLACK) return `${name} is longer than ${HERO_VIDEO_MAX_SECONDS} s.`;
   }
-  if (s.enabled && publicHeroVideos(s).length === 0) return "Add at least one video before switching the hero videos on.";
+  if (s.enabled && publicHeroVideos(s).length === 0) return "Add at least one video or picture before switching the hero on.";
   return null;
 }

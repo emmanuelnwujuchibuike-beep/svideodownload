@@ -509,3 +509,47 @@ SWX.networkFirst = async function networkFirst(request, { cacheName, preload, of
     return cached && !isFlightPayload(cached) ? cached : offlineFallback();
   }
 };
+
+/*
+  🔴 THE LAUNCH PREFETCH (owner, 2026-12-11: "the pwa takes too long to open … on browser the download page opens faster
+  than on pwa"). A member's launch ran in a line: the wordmark assembly on /launch.html (ASM_MS, 1.56 s), and only THEN
+  the request for /downloads — its whole server render waited behind the animation, so the app opened ~1.6 s later than
+  the same page in the browser. /launch.html now posts "frenz-launch-prefetch" the moment it opens: the worker starts that
+  page's request at once, holds the answer for one use, and the navigation the hand-off makes takes it — the animation
+  and the server render run side by side (routes.js, takeLaunchDoc).
+
+  Personal page, so it is never CACHED: held in this worker's memory only, for LAUNCH_DOC_TTL_MS, for the one navigation
+  to the same path. A redirect, an error or anything not HTML is not used — that navigation then goes to the network as
+  it always did, so this can only make a launch faster, never wrong.
+*/
+const LAUNCH_DOC_TTL_MS = 15000;
+SWX.__launchDoc = null;
+SWX.launchPrefetch = function launchPrefetch(raw) {
+  let url;
+  try {
+    url = new URL(String(raw || ""), self.location.origin);
+  } catch {
+    return Promise.resolve();
+  }
+  if (url.origin !== self.location.origin) return Promise.resolve();
+  const res = fetch(url.href, { credentials: "include", cache: "no-store", headers: { Accept: "text/html" } }).catch(() => null);
+  SWX.__launchDoc = { path: url.pathname + url.search, at: Date.now(), res };
+  return res.then(() => undefined);
+};
+/** The held launch answer for this navigation (taken once), or null. */
+SWX.takeLaunchDoc = function takeLaunchDoc(request) {
+  const held = SWX.__launchDoc;
+  if (!held) return null;
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return null;
+  }
+  if (url.origin !== self.location.origin || url.pathname + url.search !== held.path) return null;
+  SWX.__launchDoc = null;
+  if (Date.now() - held.at > LAUNCH_DOC_TTL_MS) return null;
+  return held.res.then((res) =>
+    res && res.ok && !res.redirected && (res.headers.get("content-type") || "").includes("text/html") && !isFlightPayload(res) ? res : null,
+  );
+};

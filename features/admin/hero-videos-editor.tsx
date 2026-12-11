@@ -4,11 +4,16 @@ import { Clapperboard, Film, ImageIcon, Link2, Loader2, Trash2, Upload } from "l
 import { useRef, useState } from "react";
 
 import {
+  HERO_IMAGE_MAX_SECONDS,
+  HERO_IMAGE_MIN_SECONDS,
+  HERO_IMAGE_SECONDS,
   HERO_POSTER_MAX_BYTES,
+  HERO_SLIDE_KINDS,
   HERO_VIDEO_MAX_SECONDS,
   HERO_VIDEO_SLIDES,
   cleanMediaUrl,
   embedOnlyProblem,
+  heroSlotLabel,
   measuredVideoProblem,
   normalizeHeroVideos,
   settingsProblem,
@@ -30,7 +35,8 @@ import { cn } from "@/lib/utils";
  * goes to Supabase Storage instead — owner: "supabase as fallback incase r2 is full") or a pasted DIRECT link. Before
  * anything is stored the video is measured here, in a real <video>: its picture must decode in this browser (an HEVC
  * file does not in most), and it may run up to 30 s. A poster is cut from the video's first second automatically
- * (~1280 px WebP); another image can replace it. Nothing is live until Save, and Save has the server check every link
+ * (~1280 px WebP); another image can replace it. The two PICTURE slots (owner, 2026-12-11: "4 slides, two for image, two
+ * for videos") take an image upload or a direct image link, and how many seconds it stays. Nothing is live until Save, and Save has the server check every link
  * again (app/api/admin/hero-videos/route.ts).
  */
 
@@ -160,7 +166,7 @@ const storeLabel: Record<Store, string> = { r2: "Cloudflare R2", supabase: "Supa
 
 export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
   const [enabled, setEnabled] = useState(initial.enabled);
-  const [slots, setSlots] = useState<Slot[]>(() => normalizeHeroVideos(initial).slides.map((s) => ({ ...s, store: storeOf(s.video) })));
+  const [slots, setSlots] = useState<Slot[]>(() => normalizeHeroVideos(initial).slides.map((s) => ({ ...s, store: storeOf(s.video || s.poster) })));
   const [busySlot, setBusySlot] = useState<number | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   /** What the busy slot is doing, when it is not a plain upload ("Converting…") */
@@ -209,7 +215,7 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
         const video = await store("video", file, (f) => setProgress(Math.round(f * 100)));
         const poster = await store("poster", posterBlob);
         patch(i, { video: video.url, poster: poster.url, width: m.width, height: m.height, duration: Math.round(m.duration * 100) / 100, store: video.backend });
-        return `Video ${i + 1} uploaded to ${storeLabel[video.backend]} — ${m.width}×${m.height}, ${m.duration.toFixed(1)} s, ${(file.size / 1048576).toFixed(1)} MB. Press Save to publish.`;
+        return `${heroSlotLabel(i)} uploaded to ${storeLabel[video.backend]} — ${m.width}×${m.height}, ${m.duration.toFixed(1)} s, ${(file.size / 1048576).toFixed(1)} MB. Press Save to publish.`;
       } finally {
         URL.revokeObjectURL(local);
       }
@@ -238,7 +244,7 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
       if (job.state === "done" && job.result) {
         const r = job.result;
         patch(i, { ...r, store: original.backend });
-        return `Video ${i + 1} converted for every browser and saved to ${storeLabel[original.backend]} — ${r.width}×${r.height}, ${r.duration.toFixed(1)} s. Press Save to publish.`;
+        return `${heroSlotLabel(i)} converted for every browser and saved to ${storeLabel[original.backend]} — ${r.width}×${r.height}, ${r.duration.toFixed(1)} s. Press Save to publish.`;
       }
     }
     throw new Error("The conversion is taking too long. Try again, or export the video as MP4 (H.264).");
@@ -252,7 +258,37 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
       bmp.close();
       const poster = await store("poster", blob);
       patch(i, { poster: poster.url });
-      return `Poster ${i + 1} replaced (${Math.round(blob.size / 1024)} kB). Press Save to publish.`;
+      return `${heroSlotLabel(i)} poster replaced (${Math.round(blob.size / 1024)} kB). Press Save to publish.`;
+    });
+
+  /** A picture slot: the picture made ≤1280 px WebP (the poster pipeline) and stored like a poster. */
+  const uploadPicture = (i: number, file: File) =>
+    run(i, async () => {
+      if (!file.type.startsWith("image/")) throw new Error("Pick an image (JPEG, PNG or WebP).");
+      const bmp = await createImageBitmap(file);
+      const { width, height } = bmp;
+      const blob = await toPoster(bmp, width, height);
+      bmp.close();
+      const scale = Math.min(1, 1280 / Math.max(1, width));
+      const picture = await store("poster", blob);
+      patch(i, { poster: picture.url, width: Math.round(width * scale), height: Math.round(height * scale), store: picture.backend });
+      return `${heroSlotLabel(i)} uploaded to ${storeLabel[picture.backend]} (${Math.round(blob.size / 1024)} kB). Press Save to publish.`;
+    });
+
+  const applyPictureLink = (i: number) =>
+    run(i, async () => {
+      const url = cleanMediaUrl(links[i]?.poster);
+      if (!url) throw new Error("Paste the picture's direct https:// link.");
+      const page = embedOnlyProblem(url);
+      if (page) throw new Error(page);
+      const size = await new Promise<{ width: number; height: number }>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+        img.onerror = () => reject(new Error("That link didn't open as an image here."));
+        img.src = url;
+      });
+      patch(i, { poster: url, ...size, store: "link" });
+      return `${heroSlotLabel(i)} shows here — ${size.width}×${size.height}. Save checks the link from the server too.`;
     });
 
   const applyLinks = (i: number) =>
@@ -267,7 +303,7 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
       const bad = measuredVideoProblem(m);
       if (bad) throw new Error(bad);
       patch(i, { video, poster, width: m.width, height: m.height, duration: Math.round(m.duration * 100) / 100, store: "link" });
-      return `Video ${i + 1} plays here — ${m.width}×${m.height}, ${m.duration.toFixed(1)} s. Save checks both links from the server too.`;
+      return `${heroSlotLabel(i)} plays here — ${m.width}×${m.height}, ${m.duration.toFixed(1)} s. Save checks both links from the server too.`;
     });
 
   const save = async () => {
@@ -285,7 +321,7 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
       if (!res.ok || !json.ok || !json.settings) throw new Error(json.error ?? "Couldn't save.");
       setEnabled(json.settings.enabled);
       setDirty(false);
-      setMsg({ ok: true, text: json.settings.enabled ? "Saved. The landing, Download page and Frenz AI hero show these videos now." : "Saved. The hero videos are off — the pages keep their usual hero." });
+      setMsg({ ok: true, text: json.settings.enabled ? "Saved. The landing, Download page and Frenz AI hero show these slides now." : "Saved. The hero slides are off — the pages keep their usual hero." });
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : "Couldn't save." });
     } finally {
@@ -293,16 +329,17 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
     }
   };
 
-  const ratios = slots.filter((s) => s.width && s.height).map((s) => s.width / s.height);
-  const mismatch = ratios.length === 2 && Math.abs(ratios[0]! / ratios[1]! - 1) > 0.08;
+  const ratios = slots.filter((s) => (s.video || s.poster) && s.width && s.height).map((s) => s.width / s.height);
+  const mismatch = ratios.length >= 2 && ratios.some((r) => Math.abs(r / ratios[0]! - 1) > 0.08);
 
   return (
     <section className="mt-8 rounded-2xl border border-border p-4">
       <h3 className="flex items-center gap-2 font-semibold">
-        <Clapperboard className="h-4 w-4" aria-hidden /> Hero videos
+        <Clapperboard className="h-4 w-4" aria-hidden /> Hero videos and pictures
       </h3>
       <p className="mt-1 text-xs text-muted-foreground">
-        Two videos take turns at the top of the landing, the Download page and the Frenz AI page — each plays to its end, then the other. Always muted
+        Four slides take turns at the top of the landing, the Download page and the Frenz AI page, in this order: Video 1, Picture 1, Video 2,
+        Picture 2. A video plays to its end, a picture stays for the seconds you pick, then the next one. Empty slots are skipped. Always muted
         until a visitor taps the speaker. Up to {HERO_VIDEO_MAX_SECONDS} s each. Any phone video works — an iPhone&apos;s MOV/HEVC is converted
         for every browser automatically (about a minute). Best: 1080×1920 vertical. Uploads go to Cloudflare R2, or to Supabase Storage if R2
         refuses.
@@ -318,14 +355,90 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
             setDirty(true);
           }}
         />
-        Show the hero videos (off = the pages keep the wave / robot hero)
+        Show the hero slides (off = the pages keep the wave / robot hero)
       </label>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
-        {slots.map((s, i) => (
+        {slots.map((s, i) =>
+          HERO_SLIDE_KINDS[i] === "image" ? (
+            <div key={i} className="rounded-xl border border-border p-3">
+              <p className="flex items-center gap-2 text-sm font-semibold">
+                <ImageIcon className="h-4 w-4" aria-hidden /> {heroSlotLabel(i)}
+                {s.store && s.poster ? <span className="text-xs font-normal text-muted-foreground">· {storeLabel[s.store]}</span> : null}
+              </p>
+              <div className="mt-2 overflow-hidden rounded-lg bg-black" style={{ aspectRatio: s.width && s.height ? `${s.width} / ${s.height}` : "16 / 9" }}>
+                {s.poster ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- an admin preview of an uploaded file
+                  <img src={s.poster} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-xs text-white/60">No picture</div>
+                )}
+              </div>
+              {s.poster ? (
+                <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+                  Shows for
+                  <select
+                    value={s.duration || HERO_IMAGE_SECONDS}
+                    onChange={(e) => patch(i, { duration: Number(e.target.value) })}
+                    className="min-h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+                    aria-label={`${heroSlotLabel(i)} seconds on screen`}
+                  >
+                    {Array.from({ length: HERO_IMAGE_MAX_SECONDS - HERO_IMAGE_MIN_SECONDS + 1 }, (_, k) => HERO_IMAGE_MIN_SECONDS + k).map((sec) => (
+                      <option key={sec} value={sec}>
+                        {sec} s
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <input
+                  ref={(el) => {
+                    posterInputs.current[i] = el;
+                  }}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (f) void uploadPicture(i, f);
+                  }}
+                />
+                <button type="button" disabled={busySlot !== null} onClick={() => posterInputs.current[i]?.click()} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+                  {busySlot === i ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}
+                  {s.poster ? "Replace picture" : "Upload picture"}
+                </button>
+                {s.poster ? (
+                  <button type="button" disabled={busySlot !== null} onClick={() => patch(i, { ...EMPTY, store: undefined })} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-semibold text-rose-500 disabled:opacity-50">
+                    <Trash2 className="h-4 w-4" aria-hidden /> Remove
+                  </button>
+                ) : null}
+              </div>
+              <details className="mt-3">
+                <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                  <Link2 className="h-3.5 w-3.5" aria-hidden /> Or use a direct link
+                </summary>
+                <div className="mt-2 grid gap-2">
+                  <input
+                    type="url"
+                    inputMode="url"
+                    placeholder="https://…/picture.webp"
+                    value={links[i]?.poster ?? ""}
+                    onChange={(e) => setLinks((l) => l.map((x, j) => (j === i ? { ...x, poster: e.target.value } : x)))}
+                    className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm"
+                    aria-label={`${heroSlotLabel(i)} image link`}
+                  />
+                  <button type="button" disabled={busySlot !== null} onClick={() => void applyPictureLink(i)} className="inline-flex min-h-10 w-fit items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-semibold disabled:opacity-50">
+                    Check and use this link
+                  </button>
+                </div>
+              </details>
+            </div>
+          ) : (
           <div key={i} className="rounded-xl border border-border p-3">
             <p className="flex items-center gap-2 text-sm font-semibold">
-              <Film className="h-4 w-4" aria-hidden /> Video {i + 1}
+              <Film className="h-4 w-4" aria-hidden /> {heroSlotLabel(i)}
               {s.store ? <span className="text-xs font-normal text-muted-foreground">· {storeLabel[s.store]}</span> : null}
             </p>
             <div className="mt-2 overflow-hidden rounded-lg bg-black" style={{ aspectRatio: s.width && s.height ? `${s.width} / ${s.height}` : "16 / 9" }}>
@@ -394,7 +507,7 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
                   value={links[i]?.video ?? ""}
                   onChange={(e) => setLinks((l) => l.map((x, j) => (j === i ? { ...x, video: e.target.value } : x)))}
                   className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm"
-                  aria-label={`Video ${i + 1} direct link`}
+                  aria-label={`${heroSlotLabel(i)} direct link`}
                 />
                 <input
                   type="url"
@@ -403,7 +516,7 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
                   value={links[i]?.poster ?? ""}
                   onChange={(e) => setLinks((l) => l.map((x, j) => (j === i ? { ...x, poster: e.target.value } : x)))}
                   className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm"
-                  aria-label={`Poster ${i + 1} image link`}
+                  aria-label={`${heroSlotLabel(i)} poster image link`}
                 />
                 <button type="button" disabled={busySlot !== null} onClick={() => void applyLinks(i)} className="inline-flex min-h-10 w-fit items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-semibold disabled:opacity-50">
                   Check and use these links
@@ -412,10 +525,11 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
               </div>
             </details>
           </div>
-        ))}
+          ),
+        )}
       </div>
 
-      {mismatch ? <p className="mt-3 text-xs text-amber-600 dark:text-amber-400">The two videos have different shapes. The frame takes Video 1&apos;s shape, so Video 2 is cropped to fill it (never stretched).</p> : null}
+      {mismatch ? <p className="mt-3 text-xs text-amber-600 dark:text-amber-400">The slides have different shapes. The frame takes the first slide&apos;s shape, so the others are cropped to fill it (never stretched).</p> : null}
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" onClick={() => void save()} disabled={saving || busySlot !== null || !dirty} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">

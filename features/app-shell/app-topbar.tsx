@@ -18,7 +18,7 @@ import { useTopbarCenter } from "@/features/app-shell/topbar-slot";
 import { useCoverScrolled } from "@/features/app-shell/use-cover-scrolled";
 import { useEntitlements } from "@/features/auth/use-entitlements";
 import { UserMenu } from "@/features/auth/user-menu";
-import { CoinHeaderPillLazy as CoinHeaderPill } from "@/features/wallet/coin-entry-lazy";
+import { STUDIO_SHEET_ID } from "@/features/more-from-studio/sheet-id";
 import { haptic } from "@/lib/motion/haptics";
 import { playSound } from "@/lib/notifications/sound-fx";
 import { useTopAdPresent } from "@/lib/dom/top-ad-present";
@@ -505,16 +505,36 @@ export function AppTopbar() {
           app is installed or running standalone, so it can never be a dead
           control, and it hides while the search field has the row.
         */}
-        {/* one row at every phone width (owner, 2026-10-25: "arrange and organise both buttons"): Install, then three equal 44 px icons — My ads, Wallet, the bell */}
+        {/* one row at every phone width (owner, 2026-10-25: "arrange and organise both buttons"): Install, then three equal 44 px icons — My ads, Studio (was Wallet, 2026-12-11), the bell */}
         {pathname === "/downloads" && !searchActive ? <InstallHeaderCta className="h-9 px-3 text-[13px] max-[374px]:hidden sm:px-3.5" label="Install" glass /> : null}
         {/* No Earn or Add friend in the top bar on /downloads (owner, 2026-10-16); Friends is in the bottom nav. */}
         {/* The ad button left this bar for the row under the paste box, beside "More from Frenz Studio" (owner, 2026-11-29). */}
 
         {/*
-          Frenz Coin Part 5 ("Where the wallet lives", Entry 1, owner 2026-10-25): the balance pill beside the bell on
-          /downloads — renders nothing until the member's real balance is known, and nothing at all while Frenz Coin is off.
+          The Apps Studio door, where the wallet button was (owner, 2026-12-11: "replace studio button and slot with the
+          wallet button, and take the studio button upwards where the wallet was") — the wallet is now the first cube under
+          the paste box (features/downloads/wallet-cube.tsx). It opens the Studio sheet the page renders (the browser's own
+          popover, features/more-from-studio/studio-more.tsx); no popover support = no button, never a dead one.
         */}
-        {pathname === "/downloads" && !searchActive ? <CoinHeaderPill /> : null}
+        {pathname === "/downloads" && !searchActive ? (
+          <button
+            type="button"
+            popoverTarget={STUDIO_SHEET_ID}
+            data-studio-trigger=""
+            data-track="studio_more_opened"
+            aria-label="Apps Studio"
+            className="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full outline-none transition active:scale-90 focus-visible:ring-2 focus-visible:ring-frenz-blue motion-reduce:transition-none [.no-popover_&]:hidden"
+          >
+            <IconTile>
+              <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="text-frenz-ink">
+                <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" />
+                <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" />
+                <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" />
+                <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" />
+              </svg>
+            </IconTile>
+          </button>
+        ) : null}
 
         <span className={searchActive ? "hidden" : "lg:hidden"}>
           {searchActive ? null : <NotificationBell glass={glassBar} />}

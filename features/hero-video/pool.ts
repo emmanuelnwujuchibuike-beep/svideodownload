@@ -1,3 +1,5 @@
+import type { HeroVideoSlide } from "@/lib/hero-video/model";
+
 /**
  * The hero videos kept while the visitor is on another page (owner, 2026-12-04: "when I navigate out of the landing or
  * download page and return the hero start from afresh to load which is very bad"). Leaving takes the <video> elements out
@@ -16,3 +18,8 @@ export const heroPool = new Map<string, { videos: HTMLVideoElement[]; index: num
  * playing — and its engine takes the kept videos a moment later.
  */
 export const heroLive = new Set<string>();
+
+/** One hero's identity (the pool and the live set): its slides' files — a picture slide's picture. */
+export function heroKey(slides: HeroVideoSlide[]): string {
+  return slides.map((s) => s.video || s.poster).join("|");
+}

@@ -274,6 +274,18 @@ self.addEventListener("fetch", (event) => {
       sameOrigin &&
       (SWX.PAGE_CACHE_ALLOWLIST_EXACT.includes(url.pathname) ||
         SWX.PAGE_CACHE_ALLOWLIST_PREFIXES.some((p) => url.pathname.startsWith(p)));
+    // the page /launch.html already asked for while its wordmark assembled (strategies.js launchPrefetch) — taken once;
+    // anything unusable (a redirect, an error) falls through to the network exactly as before
+    const early = sameOrigin && typeof SWX.takeLaunchDoc === "function" ? SWX.takeLaunchDoc(req) : null;
+    if (early) {
+      if (event.preloadResponse) event.waitUntil(event.preloadResponse.catch(() => undefined));
+      event.respondWith(
+        early.then(
+          (res) => res || SWX.networkFirst(req, { cacheName: cacheable ? SWX.PAGE_CACHE : null, preload: event.preloadResponse, offlineFallback }),
+        ),
+      );
+      return;
+    }
     event.respondWith(
       SWX.networkFirst(req, {
         cacheName: cacheable ? SWX.PAGE_CACHE : null,

@@ -12,6 +12,9 @@
  * file, bump BOTH the version number in this comment AND SWX.VERSION in
  * config.js, so this entry file's bytes always change too.
  *
+ * rev 2026-12-11 (v31 kept, same reason): launch.html (precached) asks the worker to start the member's page while the
+ * wordmark assembles; strategies.js launchPrefetch holds it for that one navigation (routes.js). No cache renamed.
+ *
  * rev 2026-12-04 (v31 kept, same reason): launch.html (precached) plays the wordmark assembly for a member too and hands
  * off once it is whole — the app's cover no longer plays it ("it could use the time the first brand loader takes").
  * rev 2026-12-03 (v31 kept, same reason): launch.html (precached) shows the finished wordmark while a member's launch

@@ -4,9 +4,12 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  HERO_IMAGE_SECONDS,
+  HERO_SLIDE_KINDS,
   HERO_VIDEO_DEFAULTS,
   HERO_VIDEO_MAX_SECONDS,
   embedOnlyProblem,
+  heroSlotLabel,
   heroVideoRatio,
   measuredVideoProblem,
   normalizeHeroVideos,
@@ -21,22 +24,45 @@ const ok = { video: "https://cdn.example.com/a.mp4", poster: "https://cdn.exampl
 const ROOT = path.resolve(__dirname, "../..");
 
 describe("hero videos — the config", () => {
-  it("ships OFF with two empty slots, so the pages keep their hero until someone fills them", () => {
+  it("ships OFF with four empty slots, so the pages keep their hero until someone fills them", () => {
     expect(HERO_VIDEO_DEFAULTS.enabled).toBe(false);
-    expect(HERO_VIDEO_DEFAULTS.slides).toHaveLength(2);
+    expect(HERO_VIDEO_DEFAULTS.slides).toHaveLength(4);
     expect(publicHeroVideos(HERO_VIDEO_DEFAULTS)).toEqual([]);
   });
 
-  it("never holds more than two slides (owner: only 2 video slides)", () => {
-    const s = normalizeHeroVideos({ enabled: true, slides: [ok, ok, ok, ok] });
-    expect(s.slides).toHaveLength(2);
+  it("four slots, two videos and two pictures, in play order (owner, 2026-12-11)", () => {
+    expect(HERO_SLIDE_KINDS).toEqual(["video", "image", "video", "image"]);
+    expect([0, 1, 2, 3].map(heroSlotLabel)).toEqual(["Video 1", "Picture 1", "Video 2", "Picture 2"]);
+  });
+
+  it("a row saved before pictures existed keeps its two videos — as Video 1 and Video 2", () => {
+    const s = normalizeHeroVideos({ enabled: true, slides: [ok, { ...ok, video: "https://cdn.example.com/b.mp4" }, ok, ok] });
+    expect(s.slides).toHaveLength(4);
+    expect(s.slides.map((x) => x.kind)).toEqual(["video", "image", "video", "image"]);
+    expect(s.slides[0]!.video).toBe(ok.video);
+    expect(s.slides[2]!.video).toBe("https://cdn.example.com/b.mp4");
     expect(publicHeroVideos(s)).toHaveLength(2);
+  });
+
+  it("a picture slide shows its image for its own time (default 6 s, kept within 3–15 s) and never carries a video", () => {
+    const pic = { kind: "image", video: "https://cdn.example.com/x.mp4", poster: "https://cdn.example.com/p.webp", width: 1080, height: 1920, duration: 0 };
+    const s = normalizeHeroVideos({ enabled: true, slides: [{ ...ok, kind: "video" }, pic, { kind: "video" }, { ...pic, duration: 99 }] });
+    expect(s.slides[1]).toMatchObject({ kind: "image", video: "", duration: HERO_IMAGE_SECONDS });
+    expect(s.slides[3]!.duration).toBe(15);
+    expect(publicHeroVideos(s).map((x) => x.kind)).toEqual(["video", "image", "image"]);
+    expect(settingsProblem(s)).toBeNull();
+  });
+
+  it("🔴 teeth: a picture slot without its image is not shown", () => {
+    const s = normalizeHeroVideos({ enabled: true, slides: [{ kind: "video" }, { kind: "image", poster: "" }, { kind: "video" }, { kind: "image" }] });
+    expect(publicHeroVideos(s)).toEqual([]);
+    expect(settingsProblem(s)).toMatch(/at least one/);
   });
 
   it("stores only https links — anything else becomes empty", () => {
     const s = normalizeHeroVideos({ enabled: true, slides: [{ ...ok, video: "http://x.com/a.mp4" }, { ...ok, poster: "javascript:alert(1)" }] });
     expect(s.slides[0]!.video).toBe("");
-    expect(s.slides[1]!.poster).toBe("");
+    expect(s.slides[2]!.poster).toBe("");
     expect(publicHeroVideos(s)).toEqual([]);
   });
 

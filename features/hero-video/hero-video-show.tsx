@@ -6,7 +6,7 @@ import { preload } from "react-dom";
 import type { HeroVideoSlide } from "@/lib/hero-video/model";
 import { cn } from "@/lib/utils";
 
-import { heroLive, heroPool } from "./pool";
+import { heroKey, heroLive, heroPool } from "./pool";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -41,7 +41,8 @@ function stageHtml(slides: HeroVideoSlide[], withVideo: boolean): string {
   // the instant placeholder (a ~1 kB blurred poster, data URL) under the poster — never the purple ground
   const blur = s.blur && /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(s.blur) ? `<div class="fz-hv__blur" style="background-image:url(${s.blur})"></div>` : "";
   const img = `${blur}<img class="fz-hv__v is-poster" src="${esc(s.poster)}" alt="" aria-hidden="true" fetchpriority="high" decoding="async" draggable="false"${size(s)}>`;
-  if (!withVideo) return img;
+  // a picture slide first (owner, 2026-12-11: two pictures and two videos): the picture IS its poster — no <video> at all
+  if (!withVideo || s.kind === "image") return img;
   const video = `<video class="fz-hv__v is-on" src="${esc(s.video)}" muted autoplay playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"${size(s)}></video>`;
   return `${img}${video}<script>${GUARD}</script>`;
 }
@@ -55,7 +56,7 @@ export function HeroVideoShow({
   controls,
   label = "Frenz showreel",
 }: {
-  /** 1–2 playable slides (lib/hero-video/model.ts publicHeroVideos). */
+  /** 1–4 playable slides (videos and pictures) (lib/hero-video/model.ts publicHeroVideos). */
   slides: HeroVideoSlide[];
   /** The frame's shape (heroVideoRatio) when not `fill` — fixed in the first paint, so nothing moves. */
   ratio?: number;
@@ -69,7 +70,7 @@ export function HeroVideoShow({
   label?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const key = slides.map((s) => s.video).join("|");
+  const key = heroKey(slides);
   // decided once per mount: a hero whose videos are kept — or still playing on the page being left (a tap from the landing
   // or /downloads to the Frenz AI page) — writes only the poster: no second download, the engine brings the same videos
   const [html] = useState(() => stageHtml(slides, !(typeof window !== "undefined" && (heroPool.has(key) || heroLive.has(key)))));

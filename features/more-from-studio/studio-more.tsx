@@ -6,6 +6,8 @@ import { STUDIO_ADS_SCRIPT, STUDIO_ADS_LIST_ID, STUDIO_ADS_SECTION_ID } from "@/
 import { CUBE_CELL, CUBE_ICON, CubeFace } from "@/features/downloads/hero-tiles";
 import { cn } from "@/lib/utils";
 
+import { STUDIO_SHEET_ID } from "./sheet-id";
+
 /**
  * Apps Studio — a button under the paste card that opens a sheet of apps: the paid Apps Studio ads first (0337, up to 5:
  * the slot's own buyers, then All-slots campaigns aimed at every page), then the team's own projects from Admin → Landing
@@ -32,7 +34,7 @@ import { cn } from "@/lib/utils";
  * Browsers without `popover` (iOS < 17) get no button rather than a dead one.
  */
 
-export const STUDIO_SHEET_ID = "frenz-studio";
+export { STUDIO_SHEET_ID } from "./sheet-id";
 
 const SCRIPT = minifyInline(`
 (function () {
@@ -100,21 +102,27 @@ const SCRIPT = minifyInline(`
 const INGEST = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const INGEST_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 
-export function StudioMore({ links, className }: { links: StudioLink[]; className?: string }) {
+/**
+ * `trigger={false}`: the sheet only — its button lives elsewhere (the Download page's top bar, owner 2026-12-11: "take the
+ * studio button upwards where the wallet was"); any `popovertarget` naming STUDIO_SHEET_ID opens it.
+ */
+export function StudioMore({ links, className, trigger = true }: { links: StudioLink[]; className?: string; trigger?: boolean }) {
   return (
     <>
       {/* the first cube of the hero row (owner, 2026-12-01: "in cubes … all buttons' descriptions shortened to one word") —
           the word under it is just "Studio". Still the browser's own popover. */}
-      <button
-        type="button"
-        popoverTarget={STUDIO_SHEET_ID}
-        data-studio-trigger=""
-        data-track="studio_more_opened"
-        aria-label="Apps Studio"
-        className={cn(CUBE_CELL, "[.no-popover_&]:hidden", className)}
-      >
-        <CubeFace label="Studio" icon={<LayoutGrid {...CUBE_ICON} aria-hidden />} />
-      </button>
+      {trigger ? (
+        <button
+          type="button"
+          popoverTarget={STUDIO_SHEET_ID}
+          data-studio-trigger=""
+          data-track="studio_more_opened"
+          aria-label="Apps Studio"
+          className={cn(CUBE_CELL, "[.no-popover_&]:hidden", className)}
+        >
+          <CubeFace label="Studio" icon={<LayoutGrid {...CUBE_ICON} aria-hidden />} />
+        </button>
+      ) : null}
 
       <div
         id={STUDIO_SHEET_ID}

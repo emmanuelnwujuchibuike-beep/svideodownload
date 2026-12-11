@@ -360,6 +360,17 @@ try{if(navigator.standalone===true&&screen.height>0)document.documentElement.sty
     // The Supabase session cookie is readable (not httpOnly) — the same test the landing and middleware use.
     if (!next) next = /(^|;\s*)sb-[^=]*-auth-token/.test(document.cookie) ? "/downloads" : "/";
     /*
+      🔴 START THE PAGE NOW, BESIDE THE ANIMATION (owner, 2026-12-11: "the pwa takes too long to open … on browser the
+      download page opens faster"). The hand-off below waits for the wordmark (ASM_MS); the page's server render used to
+      start only after it, so the two ran in a line. The worker fetches it now and the hand-off's navigation takes that
+      answer (public/sw/strategies.js launchPrefetch) — they run side by side. A guest's "/" is instant already.
+    */
+    try {
+      if (next !== "/" && navigator.serviceWorker && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: "frenz-launch-prefetch", url: next });
+      }
+    } catch (e) {}
+    /*
       🔴 THE WORDMARK ASSEMBLES HERE, AND THE HAND-OFF WAITS FOR IT (owner, 2026-12-04: "the pwa loader shows a first brand
       frenzsave for a bit too long then immediately opens without the animation — it could use the time the first brand
       loader takes for the animation"). Reverses 2026-11-29, when a member's launch held the opening frame and the app's

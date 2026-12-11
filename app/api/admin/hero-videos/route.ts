@@ -12,8 +12,10 @@ import {
   HERO_SOURCE_TYPES,
   HERO_VIDEO_MAX_BYTES,
   HERO_VIDEO_PREFIX,
+  HERO_VIDEO_SLIDES,
   HERO_VIDEO_TYPES,
   getHeroVideos,
+  heroSlotLabel,
   normalizeHeroVideos,
   probeMedia,
   setHeroVideos,
@@ -55,13 +57,14 @@ const presignSchema = z.object({
 });
 
 const slideSchema = z.object({
+  kind: z.enum(["video", "image"]).optional(),
   video: z.string().max(2048),
   poster: z.string().max(2048),
   width: z.number().min(0).max(16384),
   height: z.number().min(0).max(16384),
   duration: z.number().min(0).max(3600),
 });
-const saveSchema = z.object({ enabled: z.boolean(), slides: z.array(slideSchema).max(2) });
+const saveSchema = z.object({ enabled: z.boolean(), slides: z.array(slideSchema).max(HERO_VIDEO_SLIDES) });
 
 const bad = (error: string, status = 400) => NextResponse.json({ ok: false, error }, { status });
 
@@ -136,8 +139,8 @@ export async function PUT(request: Request) {
 
   // Every link a visitor would load, checked for real — in parallel, so a save takes one round of checks.
   const checks = next.slides.flatMap((s, i) => [
-    ...(s.video ? [probeMedia(s.video, "video").then((r) => (r.ok ? null : `Video ${i + 1}: ${r.error}`))] : []),
-    ...(s.poster ? [probeMedia(s.poster, "poster").then((r) => (r.ok ? null : `Poster ${i + 1}: ${r.error}`))] : []),
+    ...(s.video ? [probeMedia(s.video, "video").then((r) => (r.ok ? null : `${heroSlotLabel(i)}: ${r.error}`))] : []),
+    ...(s.poster ? [probeMedia(s.poster, "poster").then((r) => (r.ok ? null : `${heroSlotLabel(i)}${s.kind === "image" ? "" : " poster"}: ${r.error}`))] : []),
   ]);
   const failed = (await Promise.all(checks)).find((e) => e !== null);
   if (failed) return bad(failed, 422);

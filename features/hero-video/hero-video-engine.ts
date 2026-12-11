@@ -3,7 +3,8 @@ import type { HeroVideoSlide } from "@/lib/hero-video/model";
 import { installOneAudible } from "@/lib/media/one-audible";
 
 import { heroVideoStore } from "./hero-video-store";
-import { heroLive, heroPool } from "./pool";
+import { makeImageClip } from "./image-clip";
+import { heroKey, heroLive, heroPool } from "./pool";
 import { attachSwipe } from "./use-hero-swipe";
 
 /**
@@ -53,7 +54,7 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
   const stage = root.querySelector<HTMLElement>(".fz-hv__stage");
   const n = slides.length;
   if (!stage || n === 0) return () => undefined;
-  const key = slides.map((s) => s.video).join("|");
+  const key = heroKey(slides);
   const poster = stage.querySelector<HTMLImageElement>("img.is-poster");
 
   // ── the videos: the ones kept from the last visit to this hero, or the one the HTML wrote (+ Video 2, made later) ──
@@ -92,9 +93,17 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
   }
   heroLive.add(key);
 
-  /** Video i's element, made on first need (Video 2 is never in the HTML). */
+  /** Slide i's element, made on first need (only Slide 1 is ever in the HTML). A picture slide is an image clip. */
   const videoAt = (i: number): HTMLVideoElement => {
     let v = list[i];
+    if (!v && slides[i]?.kind === "image") {
+      v = makeImageClip(slides[i]!.duration);
+      v.className = "fz-hv__v";
+      v.setAttribute("aria-hidden", "true");
+      stage.appendChild(v);
+      list[i] = v;
+      wire(v, i);
+    }
     if (!v) {
       v = document.createElement("video");
       v.className = "fz-hv__v";
@@ -159,9 +168,15 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
     if (failed.has(i)) return;
     const v = videoAt(i);
     if (v.getAttribute("src")) return;
-    if (!v.poster && i !== 0) v.poster = slides[i]!.poster;
+    const s = slides[i]!;
+    if (s.kind === "image") {
+      // a picture slide: its picture is its file
+      v.src = s.poster;
+      return;
+    }
+    if (!v.poster && i !== 0) v.poster = s.poster;
     v.preload = "auto";
-    v.src = slides[i]!.video;
+    v.src = s.video;
     v.load();
   };
 

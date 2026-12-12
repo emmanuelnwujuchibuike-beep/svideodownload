@@ -64,6 +64,8 @@ export const BookmarkIcon = ({ filled = false, ...p }: GlyphProps & { filled?: b
 );
 export const MutedIcon = (p: GlyphProps) => <Glyph {...p}><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M17 9l4 6" /><path d="M21 9l-4 6" /></Glyph>;
 export const SoundIcon = (p: GlyphProps) => <Glyph {...p}><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M17 9a4 4 0 0 1 0 6" /></Glyph>;
+/** The bottom nav's Profile tab (owner 2026-12-12: "the same type of icon … as the other buttons"): head and shoulders, line. */
+export const ProfileIcon = (p: GlyphProps) => <Glyph {...p}><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" /></Glyph>;
 export const UserPlusIcon = (p: GlyphProps) => <Glyph {...p}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M19 8v6" /><path d="M16 11h6" /></Glyph>;
 export const PencilIcon = (p: GlyphProps) => <Glyph {...p}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></Glyph>;
 export const PinIcon = (p: GlyphProps) => <Glyph {...p}><path d="M9 3h6l-1 6 4 4H6l4-4z" /><path d="M12 13v8" /></Glyph>;

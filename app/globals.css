@@ -1379,21 +1379,13 @@
   .dark .fz-nav-pill {
     background: rgb(160 138 255 / 0.18);
   }
-  .fz-nav-pill[data-ring] {
-    background: transparent;
-    box-shadow: 0 0 0 2px #5b3fd6;
-  }
-  .dark .fz-nav-pill[data-ring] {
-    box-shadow: 0 0 0 2px #c4b5ff;
-  }
   .fz-nav-pill[data-off] {
     opacity: 0;
   }
   .frenz-nav-glass--immersive .fz-nav-pill {
     background: rgb(255 255 255 / 0.16);
   }
-  .fz-nav-tab,
-  .fz-nav-profile {
+  .fz-nav-tab {
     -webkit-tap-highlight-color: transparent;
     transition:
       color 0.3s ease,
@@ -1403,8 +1395,7 @@
   .fz-nav-tab[aria-current="page"] {
     padding-right: 18px;
   }
-  .fz-nav-tab:active,
-  .fz-nav-profile:active {
+  .fz-nav-tab:active {
     transform: scale(0.9);
   }
   .fz-nav-label {
@@ -1461,35 +1452,9 @@
   .frenz-nav-glass--immersive .fz-nav-divider {
     background: rgb(255 255 255 / 0.1);
   }
-  .fz-nav-avatar {
-    display: flex;
-    width: 42px;
-    height: 42px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 21px;
-    background: linear-gradient(135deg, #8b6cf6, #5b3fd6);
-    color: #fff;
-    font-size: 15px;
-    font-weight: 700;
-  }
-  .fz-nav-online {
-    position: absolute;
-    right: 4px;
-    bottom: 4px;
-    width: 12px;
-    height: 12px;
-    border: 2px solid #fff;
-    border-radius: 6px;
-    background: #2fbf71;
-  }
-  .dark .fz-nav-online {
-    border-color: #1d1b26;
-  }
   @media (prefers-reduced-motion: reduce) {
     .fz-nav-pill,
     .fz-nav-tab,
-    .fz-nav-profile,
     .fz-nav-label,
     .fz-nav-badge {
       transition: none;

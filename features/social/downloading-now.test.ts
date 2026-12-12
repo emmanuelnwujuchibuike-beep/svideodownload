@@ -71,4 +71,15 @@ describe("owner 2026-12-12: the last 24 hours, people in your location first, a 
     expect(route.indexOf("getOrCreateConversation(user.id")).toBeLessThan(route.indexOf('sendMessage(user.id, conv.id, "Hi")'));
     expect(route).toContain('{ status: 401 }');
   });
+  it("a Hi to someone who only takes messages from people they follow goes as a MESSAGE REQUEST, not a failure (owner 2026-12-12)", () => {
+    const route = read("app/api/social/say-hi/route.ts");
+    expect(route).toContain("getOrCreateConversation(user.id, to, { allowRequest: true })");
+    expect(route).toContain("notifyMessageRequest(db");
+    const gate = read("lib/social/messages.ts");
+    // only the followers policy gives way; "off" and blocks still refuse
+    expect(gate).toContain('if ((count ?? 0) === 0 && !opts.allowRequest) return { ok: false, reason: "followers" };');
+    expect(gate).toContain('if (policy === "off") return { ok: false, reason: "off" };');
+    // teeth: the old route without the request option would fail this
+    expect("getOrCreateConversation(user.id, parsed.data.to)").not.toContain("allowRequest");
+  });
 });

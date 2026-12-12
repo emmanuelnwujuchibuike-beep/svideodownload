@@ -5,12 +5,13 @@ const nav = readFileSync("features/app-shell/mobile-nav.tsx", "utf8");
 
 // Owner, 2026-10-31: no profile picture on the nav's profile button — every page with the bar stays lighter.
 function light(src: string): boolean {
-  const button = src.slice(src.indexOf('aria-label="Profile"'), src.indexOf("</Link>", src.indexOf('aria-label="Profile"')));
+  // since 2026-12-12 Profile is a tab like the others (owner): the line ProfileIcon, never a photo
+  const button = src.match(/<NavTab label="Me"[^>]*\/>/)?.[0] ?? "";
   return (
     button.length > 0 &&
-    !/<img\b/.test(button) &&
+    !/<img\b|avatarUrl/.test(button) &&
     !/avatarUrl/.test(src.match(/const \{[^}]*\} = useEntitlements\(\);/)?.[0] ?? "avatarUrl") &&
-    /<MemberGlyph \/>/.test(button)
+    /icon=\{ProfileIcon\}/.test(button)
   );
 }
 
@@ -20,6 +21,6 @@ describe("the nav's profile button carries no photo", () => {
   });
   it("has teeth", () => {
     expect(light(nav.replace("const { handle, ready } = useEntitlements();", "const { handle, ready, avatarUrl } = useEntitlements();"))).toBe(false);
-    expect(light(nav.replace("<MemberGlyph ", '<img src={x} alt="" /><MemberGlyph '))).toBe(false);
+    expect(light(nav.replace("icon={ProfileIcon} activeIcon", "icon={ProfileIcon} avatarUrl={avatarUrl} activeIcon"))).toBe(false);
   });
 });

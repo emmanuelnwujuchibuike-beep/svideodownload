@@ -5,8 +5,6 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 
 import { ImageUpload } from "@/components/social/image-upload";
 import { BirthDatePicker } from "@/features/onboarding/birth-date-picker";
-import lampDay from "@/features/onboarding/notebook/lamp-day.webp";
-import lampNight from "@/features/onboarding/notebook/lamp-night.webp";
 import notebookDay from "@/features/onboarding/notebook/notebook-day.webp";
 import notebookNight from "@/features/onboarding/notebook/notebook-night.webp";
 import { EMPTY_LOCATION, LocationFields, saveLocation } from "@/features/profile/location-editor";
@@ -40,34 +38,26 @@ const PERKS = [
   lighting up the page … the lamp should be like it's on the roof … when an incorrect username or anything is entered,
   the lamp light should flash", and the whole page "ultra professional, premium, less cluttered … cleaner".
 
-  On a phone the form is written on a Blender-rendered spiral notebook (scripts/art/welcome-notebook.py) lit by a
-  pendant lamp hanging from the top of the screen (scripts/art/welcome-lamp.py). Both are CSS backgrounds, so only the
-  day OR the night pictures load. The form starts right of the page's red margin, as you would write on it.
+  Same day, the lamp drawn at the top was removed (owner: "the lamp is too awkward — remove the lamp at the top"); its
+  warm light stays in the notebook render.
 
-  The flash: a wrong entry makes the lamp flicker like a bulb catching — the bulb dims, the light on the page drops and
-  comes back twice. Opacity and a small image's brightness only, for 0.9 s, and only when something is wrong.
-  Computers keep the two-column layout with the same clean form.
+  On a phone the form is written on a Blender-rendered spiral notebook (scripts/art/welcome-notebook.py), a CSS
+  background, so only the day OR the night picture loads. The form starts under the spiral, right of the page's red
+  margin, as you would write on it.
+
+  The flash: a wrong entry makes the light on the page dip and come back twice, like a bulb catching. One overlay's
+  opacity, for 0.9 s, and only when something is wrong. Computers keep the two-column layout with the same clean form.
 */
 const ART = {
   "--wn-day": `url(${notebookDay.src})`,
   "--wn-night": `url(${notebookNight.src})`,
-  "--wn-lamp-day": `url(${lampDay.src})`,
-  "--wn-lamp-night": `url(${lampNight.src})`,
-  "--wn-lamp-ratio": `${lampDay.width} / ${lampDay.height}`,
 } as CSSProperties;
 
-/** The lamp's width on a phone (vw), and its height from the picture: the writing starts under it. */
-const LAMP_VW = 38;
-const LAMP_H = (LAMP_VW * lampDay.height) / lampDay.width;
 
 const FLASH_CSS = `
-@keyframes wn-bulb{0%,100%{filter:none}8%{filter:brightness(.35)}16%{filter:none}30%{filter:brightness(.45)}44%,100%{filter:none}}
 @keyframes wn-dark{0%,100%{opacity:0}8%{opacity:.5}16%{opacity:.05}30%{opacity:.4}44%{opacity:0}}
-@keyframes wn-halo{0%,100%{opacity:1}8%{opacity:.1}16%{opacity:.9}30%{opacity:.2}44%{opacity:1}}
-.wn-flash .wn-lamp{animation:wn-bulb .9s steps(1,end) both}
 .wn-flash .wn-dim{animation:wn-dark .9s ease-out both}
-.wn-flash .wn-halo{animation:wn-halo .9s steps(1,end) both}
-@media (prefers-reduced-motion:reduce){.wn-flash .wn-lamp,.wn-flash .wn-dim,.wn-flash .wn-halo{animation-duration:.3s}}
+@media (prefers-reduced-motion:reduce){.wn-flash .wn-dim{animation-duration:.3s}}
 `;
 
 /** A field on the paper: a clean white insert on a phone, the usual field on a computer. */
@@ -109,9 +99,9 @@ export function WelcomeSetup({
   const [err, setErr] = useState<string | null>(null);
   /** set once "Enter Frenz" is tapped: every unfinished field then says what it needs */
   const [tried, setTried] = useState(false);
-  /** bumps on every wrong entry: the lamp flickers once per bump */
+  /** bumps on every wrong entry: the page light flickers once per bump */
   const [flash, setFlash] = useState(0);
-  const lampFlash = () => setFlash((n) => n + 1);
+  const lightFlash = () => setFlash((n) => n + 1);
   /** the flicker class is on for one play — off for a frame first, so a second wrong entry replays it */
   const [flashing, setFlashing] = useState(false);
   useEffect(() => {
@@ -159,20 +149,20 @@ export function WelcomeSetup({
   const dobProblem = dob && dobChecked && !dobChecked.ok ? BIRTH_DATE_PROBLEM_TEXT[dobChecked.problem] : tried && !dob ? "Choose your day, month and year." : null;
   const adultProblem = tried && dobAdult && !adultConfirmed ? "Confirm you're 18 or older to continue." : null;
 
-  // the lamp flickers the moment a new problem appears
+  // the light flickers the moment a new problem appears
   const problemKey = [handleProblem, dobProblem, err].filter(Boolean).join("|");
   const lastProblem = useRef("");
   useEffect(() => {
-    if (problemKey && problemKey !== lastProblem.current) lampFlash();
+    if (problemKey && problemKey !== lastProblem.current) lightFlash();
     lastProblem.current = problemKey;
   }, [problemKey]);
 
   const submit = async () => {
     if (busy) return;
     if (!valid) {
-      // every tap answers: the unfinished fields say what they need, and the lamp flickers
+      // every tap answers: the unfinished fields say what they need, and the light flickers
       setTried(true);
-      lampFlash();
+      lightFlash();
       return;
     }
     setBusy(true);
@@ -223,27 +213,14 @@ export function WelcomeSetup({
       </style>
 
       {/*
-        ── phones: the notebook and the lamp's light on it — FIXED, so the page fills any phone and the writing scrolls
+        ── phones: the notebook — FIXED, so the page fills any phone and the writing scrolls
         over it (one still layer: nothing repaints on scroll). Cover + top: the full width of the page on every phone.
       */}
       <div aria-hidden className="pointer-events-none fixed inset-0 z-0 lg:hidden">
         <div className="absolute inset-0 bg-[image:var(--wn-day)] bg-cover bg-top bg-no-repeat dark:bg-[image:var(--wn-night)]" />
-        {/* the room going dark for a moment when the bulb flickers */}
+        {/* the light on the page dipping for a moment on a wrong entry */}
         <div className="wn-dim absolute inset-0 bg-black opacity-0" />
-        {/* the glow around the bulb */}
-        <div
-          className="wn-halo absolute left-1/2 -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,214,150,0.55),rgba(255,190,120,0.18)_55%,transparent)] dark:bg-[radial-gradient(closest-side,rgba(255,200,130,0.5),rgba(255,170,100,0.14)_55%,transparent)]"
-          style={{ width: `${LAMP_VW * 1.5}vw`, height: `${LAMP_VW * 0.8}vw`, top: `${LAMP_H - LAMP_VW * 0.48}vw` }}
-        />
       </div>
-      {/* the lamp, hanging from the ceiling in front of the page: the writing passes under it as you scroll */}
-      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-20 lg:hidden">
-        <div
-          className="wn-lamp absolute left-1/2 top-0 -translate-x-1/2 bg-[image:var(--wn-lamp-day)] bg-contain bg-top bg-no-repeat dark:bg-[image:var(--wn-lamp-night)]"
-          style={{ width: `${LAMP_VW}vw`, aspectRatio: "var(--wn-lamp-ratio)" }}
-        />
-      </div>
-
       {/* ── computers: the brand panel ── */}
       <aside className="relative hidden overflow-hidden bg-gradient-to-br from-blue-600 via-violet-600 to-purple-700 p-12 text-white lg:flex lg:flex-col lg:justify-center">
         <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-72 w-72 rounded-full bg-white/15 blur-3xl motion-safe:animate-drift" />
@@ -264,10 +241,10 @@ export function WelcomeSetup({
         </ul>
       </aside>
 
-      {/* ── the form: on a phone written on the page, right of its red margin, under the lamp ── */}
+      {/* ── the form: on a phone written on the page, right of its red margin, under the spiral ── */}
       <section
         className="relative z-10 flex flex-col items-center pb-16 pl-[calc(12vw+6px)] pr-[7vw] pt-[var(--wn-top)] sm:px-8 lg:justify-center lg:py-14"
-        style={{ "--wn-top": `calc(${LAMP_H}vw + 1.25rem)` } as CSSProperties}
+        style={{ "--wn-top": "calc(env(safe-area-inset-top) + 24vw)" } as CSSProperties}
       >
         <form
           className="w-full max-w-[24rem]"

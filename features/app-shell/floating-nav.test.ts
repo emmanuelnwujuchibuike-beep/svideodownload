@@ -30,11 +30,11 @@ function floats(src: string): boolean {
     /\bbottom-\[var\(--frenz-nav-gap\)\]/.test(wrapper) &&
     // the bar: 72 px (the shared height every page reserves), fully rounded, the design's skin (globals.css .fz-nav-bar)
     /"fz-nav-bar frenz-ui pointer-events-auto relative flex h-\[var\(--frenz-nav-height\)\][^"]*rounded-\[36px\]/.test(src) &&
-    // ONE shared pill behind the active tab, a ring on Profile, hidden on any other page
-    /<span aria-hidden ref=\{pillRef\} className="fz-nav-pill" data-ring=\{profileActive && pendingTab < 0 \? "" : undefined\} data-off=\{pillOff \|\| undefined\} \/>/.test(src) &&
-    (src.match(/onGo=\{tap\}/g) ?? []).length >= 4 &&
-    // Profile sits INSIDE the capsule, after the divider
-    /<span aria-hidden className="fz-nav-divider" \/>[\s\S]{0,400}<Link[\s\S]{0,600}aria-label="Profile"[\s\S]{0,1200}<\/Link>\s*<\/nav>/.test(src) &&
+    // ONE shared pill behind the active tab — Profile's too (owner 2026-12-12) — hidden on any other page
+    /<span aria-hidden ref=\{pillRef\} className="fz-nav-pill" data-off=\{pillOff \|\| undefined\} \/>/.test(src) &&
+    (src.match(/onGo=\{tap\}/g) ?? []).length >= 5 &&
+    // Profile sits INSIDE the capsule, after the divider, as a tab like the others: the line glyph, the same active style
+    /<span aria-hidden className="fz-nav-divider" \/>[\s\S]{0,800}<NavTab label="Me" href=\{profileHref\} icon=\{ProfileIcon\} activeIcon=\{ProfileIcon\} active=\{profileTabActive\}[^>]*\/>\s*<\/nav>/.test(src) &&
     // no opaque full-width slab left behind
     !/border-t border-border bg-background/.test(src) &&
     !/attract-loop|attract=/.test(src)
@@ -66,14 +66,14 @@ describe("the floating glass bottom nav", () => {
     // a constrained device: no live blur; over a playing reel: no blur at all (dark, clear)
     expect(css).toMatch(/html\[data-glass="reduced"\] \.fz-nav-bar,\s*html\[data-glass="solid"\] \.fz-nav-bar \{\s*-webkit-backdrop-filter: none;/);
     expect(css).toMatch(/\.fz-nav-bar\.frenz-nav-glass--immersive \{\s*-webkit-backdrop-filter: none;\s*backdrop-filter: none;/);
-    // the pill: accent at 10 %, a 2 px ring on Profile, the CSS spring curve until nav-pill.ts takes over
+    // the pill: accent at 10 %, the CSS spring curve until nav-pill.ts takes over; no ring (Profile wears the pill since 2026-12-12)
     const pill = css.match(/\.fz-nav-pill \{[\s\S]*?\n {2}\}/)?.[0] ?? "";
     expect(pill).toContain("background: rgb(91 63 214 / 0.1);");
     expect(pill).toContain("transform 0.45s cubic-bezier(0.3, 1.35, 0.5, 1)");
-    expect(css).toMatch(/\.fz-nav-pill\[data-ring\] \{\s*background: transparent;\s*box-shadow: 0 0 0 2px #5b3fd6;/);
+    expect(css).not.toMatch(/fz-nav-pill\[data-ring\]/);
     // only the active tab's label shows, sliding open; a tap scales to 0.9; reduced motion: no transitions
     expect(css).toMatch(/\.fz-nav-tab\[aria-current="page"\] \.fz-nav-label \{\s*max-width: 90px;/);
-    expect(css).toMatch(/\.fz-nav-tab:active,\s*\.fz-nav-profile:active \{\s*transform: scale\(0\.9\);/);
+    expect(css).toMatch(/\.fz-nav-tab:active \{\s*transform: scale\(0\.9\);/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.fz-nav-pill,\s*\.fz-nav-tab,/);
     // the liquid spring: 260 / 22, the stretch from speed, reduced motion jumps, loaded only when the page is idle
     const spring = code("features/app-shell/nav-pill.ts");

@@ -227,7 +227,13 @@ export async function typingPushTarget(senderId: string, conversationId: string)
 }
 
 /** Can `senderId` start/continue a DIRECT conversation with `recipientId`? */
-export async function canMessage(senderId: string, recipientId: string): Promise<MessageGate> {
+/**
+ * `allowRequest` (the "Hi" on the people-who-recently-saved page, owner 2026-12-12: "the hi should go as a message
+ * request rather than failing"): when the ONLY thing in the way is the recipient's "followers" policy, the chat opens
+ * as a MESSAGE REQUEST — the recipient gets the request notice (lib/social/message-request.ts: the sender's name, never
+ * the words) instead of the message. Blocks, a hidden account and messages switched "off" still refuse.
+ */
+export async function canMessage(senderId: string, recipientId: string, opts: { allowRequest?: boolean } = {}): Promise<MessageGate> {
   if (!hasSupabase) return { ok: false, reason: "unavailable" };
   if (senderId === recipientId) return { ok: false, reason: "self" };
   try {
@@ -278,7 +284,7 @@ export async function canMessage(senderId: string, recipientId: string): Promise
         .or(
           `and(follower_id.eq.${senderId},following_id.eq.${recipientId}),and(follower_id.eq.${recipientId},following_id.eq.${senderId})`,
         );
-      if ((count ?? 0) === 0) return { ok: false, reason: "followers" };
+      if ((count ?? 0) === 0 && !opts.allowRequest) return { ok: false, reason: "followers" };
     }
     return { ok: true };
   } catch {
@@ -290,8 +296,9 @@ export async function canMessage(senderId: string, recipientId: string): Promise
 export async function getOrCreateConversation(
   senderId: string,
   recipientId: string,
+  opts: { allowRequest?: boolean } = {},
 ): Promise<{ ok: true; id: string } | { ok: false; reason: string }> {
-  const gate = await canMessage(senderId, recipientId);
+  const gate = await canMessage(senderId, recipientId, opts);
   if (!gate.ok) return { ok: false, reason: gate.reason };
   const db = createAdminClient();
   const [low, high] = pair(senderId, recipientId);

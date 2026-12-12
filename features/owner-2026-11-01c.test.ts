@@ -30,12 +30,12 @@ describe("the profile button follows the nav's Reels rule", () => {
     // the immersive class over a reel, and that bar has no backdrop blur there
     const ok = (src: string, sheet: string) =>
       /immersive && "liquid-glass--dark frenz-nav-glass--immersive \[&_\.nav-ink\]:!text-white\/85",/.test(src) &&
-      /<span aria-hidden className="fz-nav-divider" \/>[\s\S]{0,1600}aria-label="Profile"[\s\S]{0,1200}<\/Link>\s*<\/nav>/.test(src) &&
+      /<span aria-hidden className="fz-nav-divider" \/>[\s\S]{0,1600}<NavTab label="Me" href=\{profileHref\}[^>]*\/>\s*<\/nav>/.test(src) &&
       /\.fz-nav-bar\.frenz-nav-glass--immersive \{\s*-webkit-backdrop-filter: none;\s*backdrop-filter: none;/.test(sheet);
     expect(ok(nav, css)).toBe(true);
     // teeth: the bar losing its Reels class, Profile moved outside the bar, or the blur back over the reel all fail
     expect(ok(nav.replace(`immersive && "liquid-glass--dark frenz-nav-glass--immersive [&_.nav-ink]:!text-white/85",`, ""), css)).toBe(false);
-    expect(ok(nav.replace("</Link>\n      </nav>", "</Link>\n      </nav>\n      <span />").replace(/<\/Link>\s*<\/nav>/, "</nav></Link>"), css)).toBe(false);
+    expect(ok(nav.replace(/(<NavTab label="Me"[^>]*\/>)\s*<\/nav>/, '</nav>$1'), css)).toBe(false);
     expect(ok(nav, css.replace(".fz-nav-bar.frenz-nav-glass--immersive {\n    -webkit-backdrop-filter: none;", ".fz-nav-bar.frenz-nav-glass--immersive {\n    -webkit-backdrop-filter: blur(22px);"))).toBe(false);
   });
 });

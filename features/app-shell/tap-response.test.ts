@@ -18,7 +18,8 @@ describe("a nav tap answers at once", () => {
     // `tap` is `go` — the stripe starts on the tap (the pill springs from aria-current, 2026-12-11)
     for (const t of tabs) expect(t).toContain("onGo={tap}");
     expect(nav).toContain("const tap = (href: string) => go(href);");
-    expect(nav).toMatch(/onPointerDown=\{\(\) => router\.prefetch\(profileHref\)\}[\s\S]{0,160}go\(profileHref\)/);
+    // Profile is a tab like the others since 2026-12-12: warmed on the press, the stripe on the tap
+    expect(nav).toMatch(/<NavTab label="Me" href=\{profileHref\}[^>]*onWarm=\{router\.prefetch\} onGo=\{tap\}/);
     // 2026-11-02: Home on its own page scrolls to the top instead (onHere) — every other tap still starts the stripe
     expect(nav).toMatch(/onClick=\{\(e\) => \{[\s\S]{0,300}onGo\?\.\(href\)/);
   });

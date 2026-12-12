@@ -10,8 +10,7 @@ import { warmAvatars } from "@/components/ui/stable-avatar";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useAiGlassTier } from "@/features/ai/design/glass-tier";
-import { FrenzPersonSolid } from "@/components/icons/frenz-icons";
-import { ChatsIcon, FeedIcon, HistoryIcon, HomeIcon } from "@/features/frenz-ui/icons";
+import { ChatsIcon, FeedIcon, HistoryIcon, HomeIcon, ProfileIcon } from "@/features/frenz-ui/icons";
 import { FIRST_WARM_ROUTE, GUEST_WARM_ROUTES, afterPageLoad } from "@/features/app-shell/warm-routes";
 import { useEntitlements } from "@/features/auth/use-entitlements";
 import { useQuery } from "@/features/data";
@@ -398,7 +397,7 @@ export function MobileNav({
     the finger. While a tab's page is on its way (`pendingHref`), that tab is already the active one — the lens springs
     to it and its colour turns on the tap. The pending state clears on arrival (or its timeout), so it can never stick.
   */
-  const tabHrefs = [handle ? "/downloads" : "/", handle ? "/home" : "/feed", "/history", "/messages"];
+  const tabHrefs = [handle ? "/downloads" : "/", handle ? "/home" : "/feed", "/history", "/messages", profileHref];
   const pendingTab = pendingHref ? tabHrefs.indexOf(pendingHref.split("?")[0] ?? "") : -1;
   const routeActive = [
     pathname === "/downloads" || (!handle && pathname === "/"),
@@ -406,14 +405,16 @@ export function MobileNav({
     pathname === "/home" || pathname.startsWith("/feed") || pathname.startsWith("/reels"),
     pathname.startsWith("/history"),
     pathname.startsWith("/messages"),
+    profileActive,
   ];
   const tabActive = (i: number) => (pendingTab >= 0 ? i === pendingTab : routeActive[i] === true);
   const homeActive = tabActive(0);
   const secondActive = tabActive(1);
   const historyActive = tabActive(2);
   const chatsActive = tabActive(3);
-  // the pill sits behind the current tab, or rings Profile; on any other page it hides
-  const pillOff = pendingTab < 0 && routeActive.indexOf(true) < 0 && !profileActive;
+  const profileTabActive = tabActive(4);
+  // the pill sits behind the current tab (Profile included); on any other page it hides
+  const pillOff = pendingTab < 0 && routeActive.indexOf(true) < 0;
 
   /*
     THE PILL (owner 2026-12-11, "BOTTOM NAV UPGRADE"): one shared pill behind the active tab. Placed here on every change
@@ -506,8 +507,8 @@ export function MobileNav({
         )}
         style={{ touchAction: "pan-y" }}
       >
-        {/* the ONE shared pill behind the active tab; a ring around Profile (globals.css .fz-nav-pill, nav-pill.ts) */}
-        <span aria-hidden ref={pillRef} className="fz-nav-pill" data-ring={profileActive && pendingTab < 0 ? "" : undefined} data-off={pillOff || undefined} />
+        {/* the ONE shared pill behind the active tab — Profile's too, like every other tab (globals.css .fz-nav-pill, nav-pill.ts) */}
+        <span aria-hidden ref={pillRef} className="fz-nav-pill" data-off={pillOff || undefined} />
         {/*
           🔴 ONE EXPERIENCE (owner, 2026-10-09: "remove the full bleed features … let
           there be only one experience which is the Download experience … the former
@@ -561,50 +562,17 @@ export function MobileNav({
         <NavTab label="Chats" href="/messages" icon={ChatsIcon} activeIcon={ChatsIcon} active={chatsActive} badge={handle ? unread : 0} prefetch={false} onWarm={router.prefetch} onGo={tap} />
 
         <span aria-hidden className="fz-nav-divider" />
-        {/* Profile — inside the capsule after the divider (owner 2026-12-11): the brand-gradient disc with the member's
-            initials and the online dot; a guest gets the person figure. Still no network photo (owner, 2026-10-31). */}
-        <Link
-          href={profileHref}
-          prefetch={false}
-          onPointerDown={() => router.prefetch(profileHref)}
-          onClick={() => {
-            haptic("light");
-            playSound("tap");
-            go(profileHref);
-          }}
-          aria-label="Profile"
-          aria-current={profileActive ? "page" : undefined}
-          className="fz-nav-profile relative flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[26px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD6]"
-        >
-          <span aria-hidden className="fz-nav-avatar">
-            {handle ? handle.replace(/[^a-z0-9]/gi, "").slice(0, 2).toUpperCase() || <MemberGlyph /> : <FrenzPersonSolid className="h-[24px] w-[24px] text-white" />}
-          </span>
-          {handle ? <span aria-hidden className="fz-nav-online" /> : null}
-        </Link>
+        {/*
+          Profile — inside the capsule after the divider (owner 2026-12-11), and since 2026-12-12 a tab like the others
+          (owner: "use same type of icon and active style as the other button on the bottom NAV"): the line person
+          glyph, the shared pill behind it and its label — "Me" (owner: "should show me when active") — sliding open when
+          it is the page. Still no photo (owner,
+          2026-10-31) — nothing fetched for the bar.
+        */}
+        <NavTab label="Me" href={profileHref} icon={ProfileIcon} activeIcon={ProfileIcon} active={profileTabActive} prefetch={false} onWarm={router.prefetch} onGo={tap} />
       </nav>
     </div>
     </>
-  );
-}
-
-/**
- * The signed-in member's profile glyph (owner, 2026-10-31: "don't use persons icon that has a white circle, use
- * something more better"): a filled head and shoulders in the brand gradient — no ring around it, and not the guest's
- * plain solid figure. Inline SVG: no icon library, nothing fetched.
- */
-function MemberGlyph() {
-  return (
-    <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden className="frenz-member-glyph">
-      <defs>
-        <linearGradient id="frenz-member-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#5B5BF0" />
-          <stop offset="0.55" stopColor="#7B5CF0" />
-          <stop offset="1" stopColor="#B86CF2" />
-        </linearGradient>
-      </defs>
-      <circle cx="12" cy="7.6" r="4.1" fill="url(#frenz-member-g)" />
-      <path d="M3.6 20.2c.5-4.3 4-7 8.4-7s7.9 2.7 8.4 7a.9.9 0 0 1-.9 1H4.5a.9.9 0 0 1-.9-1Z" fill="url(#frenz-member-g)" />
-    </svg>
   );
 }
 

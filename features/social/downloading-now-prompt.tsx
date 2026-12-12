@@ -27,7 +27,7 @@ export interface DownloadingNowPerson {
  */
 export function DownloadingNowPrompt({ people, onClose }: { people: DownloadingNowPerson[]; onClose: () => void }) {
   const [state, setState] = useState<Record<string, "sending" | "sent" | "error">>({});
-  const [hi, setHi] = useState<Record<string, "sending" | "sent" | "error">>({});
+  const [hi, setHi] = useState<Record<string, "sending" | "sent" | "request" | "error">>({});
   const router = useRouter();
   // the heading says "in your location" only when it is true for someone shown (truth rule)
   const anyNear = people.some((p) => p.near);
@@ -37,8 +37,9 @@ export function DownloadingNowPrompt({ people, onClose }: { people: DownloadingN
     haptic("selection");
     setHi((s) => ({ ...s, [id]: "sending" }));
     const res = await fetch("/api/social/say-hi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to: id }) }).catch(() => null);
-    const j = (res?.ok ? await res.json().catch(() => null) : null) as { conversationId?: string } | null;
-    setHi((s) => ({ ...s, [id]: j?.conversationId ? "sent" : "error" }));
+    const j = (res?.ok ? await res.json().catch(() => null) : null) as { conversationId?: string; request?: boolean } | null;
+    // someone who doesn't follow you back gets the Hi as a MESSAGE REQUEST (owner 2026-12-12) — it went, so it says "Sent"
+    setHi((s) => ({ ...s, [id]: j?.conversationId ? (j.request ? "request" : "sent") : "error" }));
     if (j?.conversationId) {
       haptic("medium");
       convs.current[id] = j.conversationId;
@@ -106,11 +107,11 @@ export function DownloadingNowPrompt({ people, onClose }: { people: DownloadingN
                       } else void sayHi(p.id);
                     }}
                     disabled={hi[p.id] === "sending"}
-                    aria-label={hi[p.id] === "sent" ? `Open your chat with ${p.name}` : `Say Hi to ${p.name}`}
+                    aria-label={hi[p.id] === "sent" || hi[p.id] === "request" ? `Open your chat with ${p.name}` : `Say Hi to ${p.name}`}
                     className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-[13.5px] font-bold transition active:scale-95"
                   >
-                    {hi[p.id] === "sending" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : hi[p.id] === "sent" ? <MessageCircle className="size-4" aria-hidden /> : <Hand className="size-4" aria-hidden />}
-                    {hi[p.id] === "sent" ? "Chat" : hi[p.id] === "error" ? "Retry" : "Hi"}
+                    {hi[p.id] === "sending" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : hi[p.id] === "sent" ? <MessageCircle className="size-4" aria-hidden /> : hi[p.id] === "request" ? <Check className="size-4" aria-hidden /> : <Hand className="size-4" aria-hidden />}
+                    {hi[p.id] === "sent" ? "Chat" : hi[p.id] === "request" ? "Sent" : hi[p.id] === "error" ? "Retry" : "Hi"}
                   </button>
                   <button
                     type="button"

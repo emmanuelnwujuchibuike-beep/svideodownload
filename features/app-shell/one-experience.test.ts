@@ -24,8 +24,8 @@ function oneTabSet(src: string): boolean {
     /label="Feed"\s+href="\/feed"\s+icon=\{FeedIcon\}/.test(src) &&
     // every tab carries its label (the active one slides open — owner's design, 2026-12-11)
     src.includes('<span className={cn("fz-nav-label", active ? GLYPH_ACTIVE : GLYPH_INACTIVE)}>{label}</span>') &&
-    // Profile, inside the capsule, labelled for screen readers
-    src.includes('aria-label="Profile"')
+    // Profile, inside the capsule, a labelled tab ("Me", owner 2026-12-12) like the others
+    src.includes('<NavTab label="Me" href={profileHref}')
   );
 }
 

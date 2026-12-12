@@ -80,9 +80,14 @@ const displaySans = Inter({ subsets: ["latin"], variable: "--font-sans" });
  *    wordmark is small and already legible in the fallback, so it can wait.
  *    This is the same trade the landing perf work made for the ad scripts.
  */
+/*
+ * 2026-12-12: + 300. The download site's headlines and the welcome notebook set their second line light, emmanuelstudio's
+ * two-weight headline (owner: "same design style"). A separate file, fetched only by a page that draws light Outfit text —
+ * no other page pays for it; `swap` and no preload, as above.
+ */
 const brandDisplay = Outfit({
   subsets: ["latin"],
-  weight: ["700"],
+  weight: ["300", "700"],
   variable: "--font-brand",
   display: "swap",
   preload: false,

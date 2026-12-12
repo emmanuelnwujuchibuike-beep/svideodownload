@@ -19,7 +19,13 @@ export function ImageUpload({
   className,
   aspect,
   outputLongEdge,
+  tone = "brand",
 }: {
+  /**
+   * The empty avatar's look. `brand` (default): the blue disc. `paper`: the welcome notebook's (owner, 2026-12-12: "a
+   * colour that matches the background with a gold ring round") — the page's paper colour inside a brushed-gold ring.
+   */
+  tone?: "brand" | "paper";
   kind: "avatar" | "banner";
   value: string | null;
   onChange: (url: string) => void;
@@ -118,11 +124,19 @@ export function ImageUpload({
           onClick={open}
           disabled={busy}
           aria-label="Change profile photo"
-          className="group relative h-20 w-20 shrink-0 overflow-hidden rounded-full ring-2 ring-border"
+          className={
+            tone === "paper"
+              ? "group relative h-20 w-20 shrink-0 overflow-hidden rounded-full bg-[linear-gradient(145deg,#f6e3a4,#b98a2f_38%,#f1d488_62%,#9a6f22)] p-[3px] shadow-[0_6px_16px_-8px_rgba(90,60,10,0.55)]"
+              : "group relative h-20 w-20 shrink-0 overflow-hidden rounded-full ring-2 ring-border"
+          }
         >
           {value ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={value} alt="" className="h-full w-full object-cover" />
+            <img src={value} alt="" className={tone === "paper" ? "h-full w-full rounded-full object-cover" : "h-full w-full object-cover"} />
+          ) : tone === "paper" ? (
+            <span className="flex h-full w-full items-center justify-center rounded-full bg-[#efe7da] text-[#8a6a2c] shadow-[inset_0_2px_6px_rgba(90,60,20,0.18)] dark:bg-[#2b221c] dark:text-[#d9b465]">
+              <ImagePlus className="h-6 w-6" />
+            </span>
           ) : (
             <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-blue-600 to-cyan-400 text-white">
               <ImagePlus className="h-6 w-6" />

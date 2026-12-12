@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { HERO_BOOT_JS } from "@/features/downloads/hero-rotation";
+import { FOUNDER } from "@/config/about";
 import { AUDIO_SESSION_BOOT_JS } from "@/lib/media/audio-session";
 import { Bricolage_Grotesque, Hanken_Grotesk, Inter, Outfit, Sora } from "next/font/google";
 import type { ReactNode } from "react";
@@ -372,6 +373,19 @@ const organizationLd = {
   name: "FrenzSave",
   url: siteUrl,
   logo: `${siteUrl}/icon-512.png`,
+  // the founder and CEO (owner, 2026-12-12 — config/about.ts FOUNDER, in the owner's own words)
+  founder: {
+    "@type": "Person",
+    "@id": `${siteUrl}/about#founder`,
+    name: FOUNDER.name,
+    alternateName: [...FOUNDER.alternateName],
+    jobTitle: FOUNDER.jobTitle,
+    nationality: { "@type": "Country", name: FOUNDER.nationality },
+    homeLocation: { "@type": "Place", name: FOUNDER.homeLocation },
+    url: `${siteUrl}/about`,
+    worksFor: { "@id": `${siteUrl}/#organization` },
+    ...(FOUNDER.sameAs.length ? { sameAs: [...FOUNDER.sameAs] } : {}),
+  },
 };
 
 const websiteLd = {

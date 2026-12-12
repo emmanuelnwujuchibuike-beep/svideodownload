@@ -48,7 +48,8 @@ describe("About — who runs Frenzsave", () => {
   });
 
   it("partly filled: only the parts that are real, never a dangling placeholder", () => {
-    const placeholders = SITE_OWNER;
+    // a blank owner (SITE_OWNER itself is filled in since 2026-12-12)
+    const placeholders = { company: "[Company/owner name]", location: "[Country/city]", founded: "[Year founded]", founder: "[Founder name]", founderBio: "[Short founder bio]" };
     expect(aboutOwnerLines({ ...placeholders, company: "Acme Media Ltd" }).runBy).toBe("Frenzsave is run by Acme Media Ltd.");
     expect(aboutOwnerLines({ ...placeholders, founded: "2025" }).runBy).toBe("Frenzsave has been building since 2025.");
     expect(aboutOwnerLines({ ...placeholders, location: "Lagos" }).runBy).toBe("Frenzsave is based in Lagos.");

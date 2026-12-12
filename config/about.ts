@@ -25,13 +25,27 @@ export interface SiteOwner {
   founderBio: string;
 }
 
+// Filled in by the owner, 2026-12-12. The founding year is not given yet: it stays a placeholder (not shown).
 export const SITE_OWNER: SiteOwner = {
-  company: "[Company/owner name]",
-  location: "[Country/city]",
+  company: "Emmanuel Chibuike Nwuju",
+  location: "Rivers State, Nigeria",
   founded: "[Year founded]",
-  founder: "[Founder name]",
-  founderBio: "[Short founder bio — one or two sentences about who they are and why they built Frenzsave.]",
+  founder: "Emmanuel Chibuike Nwuju",
+  founderBio: "Founder and CEO of Frenzsave, also known as Emmanuel Chris (EC), from Rivers State, Nigeria.",
 };
+
+/**
+ * The founder, as search engines read it (owner, 2026-12-12: "put the founder and CEO name and origin on Google").
+ * Every value is the owner's own words; `sameAs` holds only profile links the owner gave.
+ */
+export const FOUNDER = {
+  name: "Emmanuel Chibuike Nwuju",
+  alternateName: ["Emmanuel Chris", "EC"],
+  jobTitle: "Founder and CEO",
+  nationality: "Nigeria",
+  homeLocation: "Rivers State, Nigeria",
+  sameAs: ["https://www.tiktok.com/@emmanuelsoftwarestudio"] as string[],
+} as const;
 
 /** A real value: not empty, and not still its [placeholder]. */
 export function isFilledIn(value: string): boolean {

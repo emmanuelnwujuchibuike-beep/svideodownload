@@ -516,7 +516,7 @@
      ~9px above the bar), and 8px up on phones with no inset. */
   :root {
     --frenz-nav-height: 4.5rem; /* 72 px — the floating capsule (owner 2026-12-11, "BOTTOM NAV UPGRADE") */
-    --frenz-nav-gap: calc(26px + env(safe-area-inset-bottom)); /* 26 px above the bottom, plus the safe area (same design) */
+    --frenz-nav-gap: max(0.5rem, calc(env(safe-area-inset-bottom) - 0.75rem)); /* low, as before (owner 2026-12-12: "too upwards") */
     --frenz-nav-clearance: calc(var(--frenz-nav-height) + var(--frenz-nav-gap));
   }
   /* Top safe-area inset, used by every top chrome (app topbar, marketing header,

@@ -157,10 +157,10 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
   const price = request.priceUsdCents !== null ? ` · ${usd(request.priceUsdCents)}` : "";
   const label = busy
     ? region === "africa"
-      ? "Opening Korapay…"
+      ? "Opening checkout…"
       : "Paying from your wallet…"
     : region === "africa"
-      ? `Continue to Korapay${price}`
+      ? `Continue to checkout${price}`
       : region === "world"
         ? `Pay from wallet${price}`
         : "Choose where you're paying from";

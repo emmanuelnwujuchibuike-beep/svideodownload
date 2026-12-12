@@ -119,8 +119,8 @@ describe("the floating glass bottom nav", () => {
 
   it("every surface reserves the same clearance the pill is built from", () => {
     expect(css).toMatch(/--frenz-nav-clearance: calc\(var\(--frenz-nav-height\) \+ var\(--frenz-nav-gap\)\);/);
-    // 26 px above the bottom plus the safe area (owner's design, 2026-12-11)
-    expect(css).toMatch(/--frenz-nav-gap: calc\(26px \+ env\(safe-area-inset-bottom\)\);/);
+    // low, just clear of the home indicator (owner 2026-12-12: "too upwards … sit bottom below as the former one")
+    expect(css).toMatch(/--frenz-nav-gap: max\(0\.5rem, calc\(env\(safe-area-inset-bottom\) - 0\.75rem\)\);/);
     expect(code("features/app-shell/app-content.tsx")).toContain("pb-[calc(var(--frenz-nav-clearance)+1.5rem)]");
     expect(code("app/(app)/messages/layout.tsx")).toContain("h-[calc(100dvh-var(--frenz-nav-clearance))]");
     // the nav is on every marketing page again, for every visitor (owner, 2026-10-30), so its spacer is back in the layout

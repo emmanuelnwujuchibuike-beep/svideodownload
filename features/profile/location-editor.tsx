@@ -76,7 +76,7 @@ export function LocationSettings() {
       <h2 id="loc-h" className="flex items-center gap-1.5 text-[15px] font-semibold">
         <MapPin className="h-4 w-4 text-frenz-violet" aria-hidden /> Location
       </h2>
-      <p className="mb-3 mt-1 text-[13px] text-muted-foreground">Your country and city show on your profile to the people you choose.</p>
+      <p className="mb-3 mt-1 text-[13px] text-muted-foreground">Optional. Your country and city show under your bio, only to the people you choose: Only me, Friends or Everyone.</p>
       {loc ? (
         <>
           <LocationFields value={loc} onChange={(v) => { setLoc(v); setMsg(null); }} />

@@ -16,6 +16,7 @@ import { redirect } from "next/navigation";
 
 import { SettingsGroup, SettingsRow } from "@/features/account/settings-ui";
 import { SettingsPage } from "@/features/account/settings-page";
+import { LocationSettings } from "@/features/profile/location-editor";
 import { IDENTITY_FIELDS, type IdentityFieldSpec } from "@/features/social/identity-fields";
 import { IdentityHero } from "@/features/social/identity-hero";
 import type { BillingPlan } from "@/lib/monetization/types";
@@ -127,6 +128,10 @@ export default async function IdentitySettingsPage() {
       <SettingsGroup label="DIGITAL IDENTITY" description="Customize the elements that define you.">
         {group("identity")}
       </SettingsGroup>
+
+      {/* the location, right under the username (owner 2026-12-12: "it should be where username is") — country, city and
+          who can see it: Only me, Friends, Everyone (0344/0350) */}
+      <LocationSettings />
 
       <SettingsGroup label="DETAILS">{group("details")}</SettingsGroup>
     </SettingsPage>

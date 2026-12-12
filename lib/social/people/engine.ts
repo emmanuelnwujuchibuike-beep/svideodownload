@@ -142,7 +142,7 @@ export async function rankForViewer(db: Db, viewer: string, filter: SuggestionFi
     db.from("follows").select("follower_id").eq("following_id", viewer).order("created_at", { ascending: false }).limit(300),
     db.from("friend_requests").select("sender_id, receiver_id").eq("status", "pending").or(`sender_id.eq.${viewer},receiver_id.eq.${viewer}`).limit(500),
     db.from("people_suggestion_feedback").select("subject_id, action, snooze_until").eq("viewer_id", viewer).limit(5000),
-    db.from("profiles").select("location").eq("id", viewer).maybeSingle(),
+    db.from("member_locations").select("country_code, city").eq("user_id", viewer).maybeSingle(),
     userClient ? userClient.rpc("my_contact_matches") : Promise.resolve({ data: [] as unknown[], error: null }),
   ]);
   const friends = new Set(((friendsRes.data ?? []) as { user_low: string; user_high: string }[]).map((f) => (f.user_low === viewer ? f.user_high : f.user_low)));
@@ -156,7 +156,10 @@ export async function rankForViewer(db: Db, viewer: string, filter: SuggestionFi
   for (const f of (feedbackRes.error ? [] : feedbackRes.data ?? []) as { subject_id: string; action: string; snooze_until: string | null }[]) {
     if (f.action !== "later" || (f.snooze_until && Date.parse(f.snooze_until) > now)) dismissed.add(f.subject_id);
   }
-  const myLocation = ((meRes.data as { location?: string | null } | null)?.location ?? "").trim().toLowerCase();
+  // 0344/0350 (owner 2026-12-12: "location can be used for people you may know"): the viewer's own country and city
+  const me = meRes.error ? null : (meRes.data as { country_code: string | null; city: string | null } | null);
+  const myCountry = me?.country_code ?? null;
+  const myCity = (me?.city ?? "").trim().toLowerCase() || null;
   const contacts = new Set(
     contactsRes.error ? [] : ((contactsRes.data ?? []) as (string | { my_contact_matches: string })[]).map((r) => (typeof r === "string" ? r : r.my_contact_matches)),
   );
@@ -166,13 +169,21 @@ export async function rankForViewer(db: Db, viewer: string, filter: SuggestionFi
   const mutualFollows = new Map<string, Set<string>>();
   const friendIds = [...friends].slice(0, 300);
   const followIds = [...following].slice(0, 300);
-  const [fofRes, mfRes, popularRes] = await Promise.all([
+  const nearbyQuery = myCountry
+    ? (myCity
+        ? db.from("member_locations").select("user_id").eq("visibility", "public").eq("country_code", myCountry).ilike("city", myCity.replace(/[%_\\]/g, "\\$&"))
+        : db.from("member_locations").select("user_id").eq("visibility", "public").eq("country_code", myCountry)
+      ).limit(wide ? 200 : 60)
+    : Promise.resolve({ data: [] as Row[], error: null });
+  const [fofRes, mfRes, popularRes, nearbyRes] = await Promise.all([
     friendIds.length
       ? db.from("friendships").select("user_low, user_high").or(`user_low.in.(${friendIds.join(",")}),user_high.in.(${friendIds.join(",")})`).limit(5000)
       : Promise.resolve({ data: [] as Row[] }),
     followIds.length ? db.from("follows").select("follower_id, following_id").in("follower_id", followIds).limit(5000) : Promise.resolve({ data: [] as Row[] }),
     db.from("profiles").select("id").not("handle", "is", null).eq("is_suspended", false).order("followers_count", { ascending: false }).limit(wide ? 300 : 60),
+    nearbyQuery,
   ]);
+  const nearby = new Set(nearbyRes.error ? [] : ids(nearbyRes.data, "user_id"));
   for (const f of (fofRes.data ?? []) as { user_low: string; user_high: string }[]) {
     // an edge friend–X where friend is mine: X is a friend of a friend, through that friend
     for (const [mine, other] of [[f.user_low, f.user_high], [f.user_high, f.user_low]] as const) {
@@ -186,10 +197,10 @@ export async function rankForViewer(db: Db, viewer: string, filter: SuggestionFi
     if (!mutualFollows.has(f.following_id)) mutualFollows.set(f.following_id, new Set());
     mutualFollows.get(f.following_id)!.add(f.follower_id);
   }
-  const pool = new Set<string>([...mutualFriends.keys(), ...mutualFollows.keys(), ...followers, ...contacts, ...ids(popularRes.data, "id")]);
+  const pool = new Set<string>([...mutualFriends.keys(), ...mutualFollows.keys(), ...followers, ...contacts, ...nearby, ...ids(popularRes.data, "id")]);
   for (const x of [viewer, ...friends, ...pending, ...dismissed]) pool.delete(x);
   // a cheap pre-rank keeps hydration bounded however large the graph is
-  const pre = (id: string) => (mutualFriends.get(id)?.size ?? 0) * 3 + (mutualFollows.get(id)?.size ?? 0) + (contacts.has(id) ? 10 : 0) + (followers.has(id) ? 5 : 0);
+  const pre = (id: string) => (mutualFriends.get(id)?.size ?? 0) * 3 + (mutualFollows.get(id)?.size ?? 0) + (contacts.has(id) ? 10 : 0) + (followers.has(id) ? 5 : 0) + (nearby.has(id) ? 4 : 0);
   const candidateIds = [...pool].sort((a, b) => pre(b) - pre(a)).slice(0, 300);
   if (!candidateIds.length) return [];
 
@@ -237,7 +248,7 @@ export async function rankForViewer(db: Db, viewer: string, filter: SuggestionFi
       alreadyFriend: friends.has(id),
       alreadyFollowing: following.has(id),
       requestPending: pending.has(id),
-      sameLocation: !!myLocation && p.location === myLocation,
+      sameLocation: nearby.has(id),
       sharedCircles: circleCount.get(id) ?? 0,
       followers: p.followers_count,
       accountAgeDays: p.created_at ? Math.floor((now - Date.parse(p.created_at)) / 86_400_000) : null,

@@ -256,7 +256,8 @@ async function ProfileData({
     // Message opens an existing chat directly (owner, 2026-10-08) — no get-or-create redirect
     isViewer ? existingDirectConversationId(me!, profile.id) : Promise.resolve(null),
     // 0344 (owner, 2026-12-10): the member's country and city, only to whom they allow
-    visibleLocation(profile.id, { isSelf: profile.isOwner, follows: profile.isFollowing }),
+    // 0350: Friends means friends (checked by the server only when the member chose Friends)
+    visibleLocation(profile.id, { isSelf: profile.isOwner, viewerId: me ?? null }),
   ]);
   /*
     ── The Layout Studio theme now reaches the profile ─────────────────────

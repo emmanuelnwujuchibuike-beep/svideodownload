@@ -70,7 +70,7 @@ export function DownloadingNowPrompt({ people, onClose }: { people: DownloadingN
         {/* the boy and the girl chatting on their phones (Blender, 2026-12-12) */}
         <div className="px-4">
           {/* eslint-disable-next-line @next/next/no-img-element -- a fixed decorative render, loaded only when this opens */}
-          <img src="/brand/chat-pair-art.webp" alt="" width={900} height={1055} decoding="async" className="mx-auto h-auto w-full max-w-[300px] rounded-3xl" />
+          <img src="/brand/chat-pair-art.webp" alt="" width={600} height={703} decoding="async" className="mx-auto h-auto w-full max-w-[300px] rounded-3xl" />
         </div>
         <div className="px-5 pt-2">
           <h2 id="dl-now-title" className="text-center font-heading text-[21px] font-extrabold leading-tight tracking-[-0.3px]">

@@ -1237,13 +1237,9 @@
   .fz-paste-glow__core {
     stroke-width: 1.6px;
   }
-  html:not(.dark) .fz-paste-glow__halo {
-    stroke-width: 4px;
-    opacity: 0.8;
-    filter: url(#fz-paste-glow-blur-thin);
-  }
-  html:not(.dark) .fz-paste-glow__core {
-    stroke-width: 1.2px;
+  /* dark mode only (owner 2026-12-12): in light mode the paste box is the plain white card, no stripe */
+  html:not(.dark) .fz-paste-glow {
+    display: none;
   }
   .dark .fz-glass-well {
     background: rgb(255 255 255 / 0.04);

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 
 import { SpinSticker } from "./spin-sticker";
 import { fgcText } from "./gift-format";
+import { stickerStillUrl } from "@/lib/gift/sticker-url";
 
 /*
   A sticker gift in a post's comments (0304 — owner, 2026-10-28: "make gift sent from comment show in comment, not
@@ -18,7 +19,7 @@ import { fgcText } from "./gift-format";
 */
 export function CommentGiftCard({ gift }: { gift: CommentGift }) {
   const [bounce, setBounce] = useState(0);
-  const art = gift.animationUrl ?? gift.imageUrl;
+  const art = stickerStillUrl(gift);
   const count = Math.max(1, gift.quantity);
   return (
     <button

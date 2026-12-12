@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 import type { GiftMeta } from "./gift-bubble";
 import { fgcText, RARITY_TAG, type Rarity } from "./gift-format";
+import { stickerArtUrl } from "@/lib/gift/sticker-url";
 
 /*
   Frenz Gift Coin Part 6 — the recipient reveal (design/sticker-gifts.html screen 5): who sent it, the sticker in a
@@ -41,7 +42,8 @@ export function GiftReveal({ meta, senderName, onClose, onSayThanks, onSendBack 
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const art = meta.animationUrl ?? meta.imageUrl ?? null;
+  // the one big moment: the looping 3D turn plays here (only this sticker is on screen)
+  const art = stickerArtUrl(meta.animationUrl ?? meta.imageUrl ?? null);
   const rarity = (["rare", "epic", "legendary"].includes(String(meta.rarity)) ? meta.rarity : "common") as Rarity;
   const tag = RARITY_TAG[rarity];
   const count = Math.max(1, Math.trunc(meta.quantity ?? 1));

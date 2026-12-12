@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { SpinSticker } from "./spin-sticker";
 import { GiftCoinIcon } from "./gift-coin-icon";
 import { fgcText, RARITY_TAG, type Rarity } from "./gift-format";
+import { stickerStillUrl } from "@/lib/gift/sticker-url";
 
 /*
   Frenz Gift Coin Part 4 — a sticker gift in the chat (design/sticker-gifts.html screen 4: glass card, the sticker, the
@@ -52,7 +53,7 @@ export function giftLine(meta: Pick<GiftMeta, "name" | "quantity">, mine: boolea
 export function GiftBubble({ meta, mine, viewerIsRecipient, senderName, recipientName, onSayThanks, onSendBack }: { meta: GiftMeta; mine: boolean; viewerIsRecipient: boolean; senderName: string; recipientName: string; onSayThanks?: () => void; onSendBack?: (stickerId: string | null) => void }) {
   const [bounce, setBounce] = useState(0);
   const [reveal, setReveal] = useState(false);
-  const art = meta.animationUrl ?? meta.imageUrl ?? null;
+  const art = stickerStillUrl(meta);
   const rarity = (["rare", "epic", "legendary"].includes(String(meta.rarity)) ? meta.rarity : "common") as Rarity;
   const tag = RARITY_TAG[rarity];
   const line = giftLine(meta, mine, viewerIsRecipient, senderName, recipientName);

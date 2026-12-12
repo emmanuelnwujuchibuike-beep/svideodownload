@@ -105,6 +105,7 @@ import { toast } from "@/features/ui/toast";
 import { profilePath } from "@/lib/social/profile-url";
 import { requestTypingPush, roomTypingTopic, TYPING_REVOKED_EVENT, type TypingRevokedDetail } from "@/features/social/typing-privacy";
 import { isOnlineNow } from "@/features/friends/use-presence";
+import { stickerStillUrl } from "@/lib/gift/sticker-url";
 
 /**
  * Layout effect on the client, plain effect during SSR (where layout effects
@@ -1457,7 +1458,7 @@ export function ConversationRoom({
     const map = new Map<string, string>();
     for (const x of messages) {
       const g = x.metadata?.kind === "gift" ? (x.metadata as GiftMeta) : null;
-      const art = g ? (g.animationUrl ?? g.imageUrl) : null;
+      const art = g ? stickerStillUrl(g) : null;
       if (g?.giftId && art) map.set(g.giftId, art);
     }
     return map;

@@ -3,6 +3,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { type AnalyticsPeriod, changePct, FEATURE_LABEL, PERIOD_DAYS } from "./format";
+import { stickerArtUrl } from "@/lib/gift/sticker-url";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -463,7 +464,7 @@ export async function getGifting(creator: string, period: AnalyticsPeriod): Prom
   const people = new Map<string, { gifts: number; fgc: number }>();
   for (const g of cur) {
     const name = stickerName(g);
-    const s = stickers.get(g.sticker_id) ?? { name, imageUrl: typeof g.sticker_snapshot?.image_url === "string" ? (g.sticker_snapshot.image_url as string) : null, gifts: 0, fgc: 0 };
+    const s = stickers.get(g.sticker_id) ?? { name, imageUrl: stickerArtUrl(typeof g.sticker_snapshot?.image_url === "string" ? (g.sticker_snapshot.image_url as string) : null), gifts: 0, fgc: 0 };
     s.gifts++;
     s.fgc += num(g.recipient_share);
     stickers.set(g.sticker_id, s);

@@ -4,6 +4,7 @@ import { Lock, Repeat } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { SpinSticker } from "@/features/gift/spin-sticker";
 import { TapPending } from "@/features/wallet/tap-pending";
 import { coins, compact, type AnalyticsPeriod, PERIOD_CAPTION, pct, usd } from "@/lib/creator-analytics/format";
 import type { Exclusive, Gifting } from "@/lib/creator-analytics/server";
@@ -167,7 +168,7 @@ export function GiftingScreen() {
                     <div key={s.name} className="flex items-center gap-3 border-t border-[var(--ca-line)] py-2.5 first:border-t-0">
                       <span className="flex h-12 w-12 flex-none items-center justify-center rounded-[14px] bg-[#FFF4DB]">
                         {/* eslint-disable-next-line @next/next/no-img-element -- the sticker as it was when gifted (snapshot) */}
-                        {s.imageUrl ? <img src={s.imageUrl} alt="" className="h-10 w-10 object-contain" /> : null}
+                        {s.imageUrl ? <SpinSticker><img src={s.imageUrl} alt="" className="h-10 w-10 object-contain" /></SpinSticker> : null}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[15px] font-semibold">{s.name}</span>

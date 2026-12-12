@@ -238,7 +238,7 @@ async function release(db: Db, reference: string, status: "failed" | "abandoned"
  */
 async function beginKorapay(db: Db, input: { userId: string; email: string; africaCountry: string }, applicationId: string, quoteId: string, totalUsd: number): Promise<PaymentStart> {
   // what Korapay charges (naira at the live rate while the account has no USD collections, or the dollars) — pinned first
-  const charge = await korapayChargeFor(totalUsd);
+  const charge = await korapayChargeFor(totalUsd, input.africaCountry);
   if (!charge.ok) return { kind: "refused", code: "payments_unavailable", status: 503 };
   const reference = newKorapayReference("ad_campaign");
   let stop: PaymentStart | null;

@@ -88,6 +88,52 @@ const PEOPLE_LINKS: { href: string; title: string; sub: string; icon: LucideIcon
 ];
 
 /*
+  Your people as ONE drop-down button (owner 2026-12-11: "make this card section to be a one drop down button"): the
+  card is a single row until tapped, then the eight ways into the rest of Connect open beneath it. Closed by default.
+*/
+function PeopleLinksDropdown() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mb-1 mt-[26px] overflow-hidden rounded-[24px] border border-frenz-line">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls="friends-people-links"
+        className="flex min-h-16 w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors active:bg-frenz-fill"
+      >
+        <span aria-hidden className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-frenz-violet/10 text-frenz-violet">
+          <Users className="h-[19px] w-[19px]" strokeWidth={2.1} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-px">
+          <span className="font-heading text-[17px] font-bold tracking-[-0.3px]">Your people</span>
+          <span className="truncate text-[13px] text-frenz-muted">Connections, circles, network, memories and more</span>
+        </span>
+        <ChevronRightIcon size={16} strokeWidth={2.4} className={cn("shrink-0 text-frenz-muted/70 transition-transform duration-200", open && "rotate-90")} />
+      </button>
+      {open ? (
+        <ul id="friends-people-links" className="border-t border-frenz-line/70" aria-label="Your people">
+          {PEOPLE_LINKS.map((l, i) => (
+            <li key={l.href} className={cn(i > 0 && "border-t border-frenz-line/70")}>
+              <PendingLink href={l.href} prefetch={false} inner="flex min-h-16 w-full items-center gap-3 px-3.5 py-2.5" className="block transition-colors active:bg-frenz-fill">
+                <span aria-hidden className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-frenz-violet/10 text-frenz-violet">
+                  <l.icon className="h-[19px] w-[19px]" strokeWidth={2.1} />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-px text-left">
+                  <span className="text-[15px] font-bold">{l.title}</span>
+                  <span className="truncate text-[13px] text-frenz-muted">{l.sub}</span>
+                </span>
+                <ChevronRightIcon size={15} strokeWidth={2.4} className="shrink-0 text-frenz-muted/70" />
+              </PendingLink>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/*
   The lower sections (favourites, requests, all friends, sent) are not drawn in the design; they take
   the same system as the drawn ones — a solid white card with the frenz-line border (glass only over
   images, owner rule) and the Sora 19px heading Catch up uses.
@@ -378,23 +424,7 @@ export function FriendsHub({
         ) : null}
       </div>
 
-      <h2 className="px-1 pb-2.5 pt-[26px] font-heading text-[19px] font-bold tracking-[-0.4px]">Your people</h2>
-      <ul className="mb-1 overflow-hidden rounded-[24px] border border-frenz-line" aria-label="Your people">
-        {PEOPLE_LINKS.map((l, i) => (
-          <li key={l.href} className={cn(i > 0 && "border-t border-frenz-line/70")}>
-            <PendingLink href={l.href} prefetch={false} inner="flex min-h-16 w-full items-center gap-3 px-3.5 py-2.5" className="block transition-colors active:bg-frenz-fill">
-              <span aria-hidden className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-frenz-violet/10 text-frenz-violet">
-                <l.icon className="h-[19px] w-[19px]" strokeWidth={2.1} />
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col gap-px text-left">
-                <span className="text-[15px] font-bold">{l.title}</span>
-                <span className="truncate text-[13px] text-frenz-muted">{l.sub}</span>
-              </span>
-              <ChevronRightIcon size={15} strokeWidth={2.4} className="shrink-0 text-frenz-muted/70" />
-            </PendingLink>
-          </li>
-        ))}
-      </ul>
+      <PeopleLinksDropdown />
 
       {catchUp.length > 0 ? (
         <section className="mb-5" aria-labelledby="friends-catchup">

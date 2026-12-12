@@ -134,10 +134,10 @@ describe("AI credit top-up — Korapay (Africa)", () => {
     expect(order).toEqual([]);
   });
 
-  it("naira (the default, owner 2026-12-11): the row pins the NAIRA amount and the rate, the checkout charges exactly that, the credits stay the dollar pack", async () => {
+  it("naira for a Nigerian member (the default, owner 2026-12-11): the row pins the NAIRA amount and the rate, the checkout charges exactly that, the credits stay the dollar pack", async () => {
     process.env.KORAPAY_CURRENCY = "NGN";
     try {
-      const r = await start();
+      const r = await start({ africaCountry: "NG" });
       expect(r).toMatchObject({ ok: true });
       const [row] = rows();
       expect(row).toMatchObject({ provider: "korapay", currency: "USD", provider_currency: "NGN", fx_minor_per_usd: 160_000 });

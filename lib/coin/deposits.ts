@@ -161,7 +161,7 @@ const refusedOut = (definite: boolean) => (definite ? fail(503, "checkout_refuse
 /** The Korapay rail: the dollar amount, converted by Korapay into the member's currency (DCC). The row pins USD. */
 async function openKorapayDeposit(opts: { userId: string; email: string; africaCountry: string }, amount: number, key: string, c: FrenzCoinConfig): Promise<Opened> {
   // what Korapay charges (naira at the live rate, or the dollars); the coins credited are always the dollar amount
-  const charge = await korapayChargeFor(amount);
+  const charge = await korapayChargeFor(amount, opts.africaCountry);
   if (!charge.ok) return { out: fail(503, "checkout_refused", "Deposits by card aren't available right now. Try again shortly."), next: false, wrote: false };
   const reference = newKorapayReference("coin_deposit");
   // 🔴 written BEFORE the provider is called: a checkout never exists without its attempt row

@@ -104,7 +104,7 @@ export async function openKorapayPlanMonth(i: { purpose: "ai_subscription" | "si
     return { ok: false, status: 409, error: "Your current plan still renews automatically. Cancel its renewal first — you keep it to the end of the period you paid for.", code: "RENEWING_ELSEWHERE" };
   }
   // what Korapay charges (naira at the live rate, or the dollars): the attempt pins it and a verified charge must match it
-  const charge = await korapayChargeFor(i.shownUsdCents);
+  const charge = await korapayChargeFor(i.shownUsdCents, i.africaCountry);
   if (!charge.ok) return { ok: false, status: 503, error: "Payments aren't available right now." };
   const reference = newKorapayReference(i.purpose);
   const recorded = await recordPlanAttempt({ reference, userId: i.userId, plan: i.plan, listCents: i.shownUsdCents, listCurrency: "USD", providerAmount: charge.amountMinor, providerCurrency: charge.currency, provider: "korapay", purpose: i.purpose, oneOffPeriod: "monthly", fxMinorPerUsd: charge.fxMinorPerUsd });

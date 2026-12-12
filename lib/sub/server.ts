@@ -428,7 +428,7 @@ async function openKorapaySub(p: SubPair): Promise<RailAttempt<string>> {
   }
   const total = p.charge.totalCents;
   // what Korapay charges (naira at the live rate, or the dollars): the row pins it and a verified charge must match it exactly
-  const charge = await korapayChargeFor(total);
+  const charge = await korapayChargeFor(total, p.input.africaCountry);
   if (!charge.ok) return { ok: false, refusal: "definite", status: 503, error: "Payments are unavailable right now. Try again shortly." };
   const reference = newKorapayReference("sub_purchase");
   const row = await insertPurchase(p, { reference, provider: "korapay", currency: charge.currency, minor: charge.amountMinor, fx: charge.fxMinorPerUsd });

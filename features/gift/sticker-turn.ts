@@ -13,6 +13,8 @@ import { useCallback, useRef } from "react";
  * hidden, with no sticker on screen, or under reduced motion.
  */
 const SPIN_CLASS = "fz-sticker-spin";
+/** Fired on a sticker just before its turn starts: a 3D-rendered sticker fetches its frame strip then (spin-sticker.tsx). */
+export const STICKER_TURN_EVENT = "fz-sticker-turn";
 const SPIN_MS = 3200; // must match the animation in globals.css
 const GAP_MS = 700;
 
@@ -52,6 +54,7 @@ function step(): void {
   const next = after ?? visible[0]!;
   current = next;
   idle = false;
+  next.dispatchEvent(new Event(STICKER_TURN_EVENT));
   void next.offsetWidth; // restart the animation even when the same sticker turns again
   next.classList.add(SPIN_CLASS);
   schedule(SPIN_MS + GAP_MS);

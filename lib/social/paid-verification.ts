@@ -172,7 +172,7 @@ async function openKorapayVerification(input: { userId: string; email: string; a
     if (r !== "failed") return { ok: false, refusal: "unknown", status: 409, error: r === "paid" ? "Your payment went through — you're verified." : "Your last payment is still being confirmed. Try again in a few minutes." };
   }
   // what Korapay charges (naira at the live rate, or the dollars): the row pins it and a verified charge must match it exactly
-  const charge = await korapayChargeFor(cfg.priceCents);
+  const charge = await korapayChargeFor(cfg.priceCents, input.africaCountry);
   if (!charge.ok) return { ok: false, refusal: "definite", status: 503, error: "Payments are unavailable right now. Try again shortly." };
   const reference = newKorapayReference("verification");
   const refused = await insertVerificationPurchase({ user_id: input.userId, reference, provider: "korapay", price_cents: cfg.priceCents, charged_currency: charge.currency, charged_minor: charge.amountMinor, fx_minor_per_usd: charge.fxMinorPerUsd, period_days: cfg.periodDays });

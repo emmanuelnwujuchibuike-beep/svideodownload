@@ -72,7 +72,7 @@ async function insertAttempt(row: Record<string, unknown>): Promise<boolean> {
 async function beginKorapayTopup(opts: { userId: string; email: string; returnTo: unknown; africaCountry: string }, purchase: Purchase): Promise<TopupStart> {
   const amount = purchase.priceUsdCents;
   // what Korapay charges (naira at the live rate, or the dollars): the row pins it and a verified charge must match it exactly
-  const charge = await korapayChargeFor(amount);
+  const charge = await korapayChargeFor(amount, opts.africaCountry);
   if (!charge.ok) return { ok: false, status: 503, error: "Payments aren't available right now." };
   const reference = newKorapayReference("wallet_topup");
   const recorded = await insertAttempt({ reference, user_id: opts.userId, provider: "korapay", amount_cents: amount, currency: "USD", provider_amount: charge.amountMinor, provider_currency: charge.currency, fx_minor_per_usd: charge.fxMinorPerUsd, credits: purchase.credits, item_id: purchase.packId });

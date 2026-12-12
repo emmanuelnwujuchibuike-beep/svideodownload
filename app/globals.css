@@ -7044,3 +7044,35 @@ html[data-reels-open] .frenz-mobile-nav-wrap {
 @media (prefers-reduced-motion: reduce) {
   .fz-sticker3d.fz-sticker-spin { animation: none; }
 }
+/*
+  A Blender-rendered sticker's turn (features/gift/spin-sticker.tsx, 2026-12-11): its 48-frame strip, loaded on its first
+  turn, is stepped through behind a clip — transform only, one sticker at a time. The still is frame 1, so nothing jumps.
+*/
+.fz-turn {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.fz-turn-strip {
+  display: block;
+  height: 100%;
+  width: 4800%;
+  max-width: none;
+}
+.fz-sticker3d[data-turn="ready"].fz-sticker-spin { animation: none; }
+.fz-sticker3d[data-turn="ready"].fz-sticker-spin > .fz-turn { visibility: visible; }
+.fz-sticker3d[data-turn="ready"].fz-sticker-spin > :not(.fz-turn) { visibility: hidden; }
+.fz-sticker3d[data-turn="ready"].fz-sticker-spin .fz-turn-strip {
+  animation: fz-turn-strip 3.2s steps(48, jump-end) 1;
+}
+@keyframes fz-turn-strip {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fz-sticker3d.fz-sticker-spin .fz-turn-strip { animation: none; }
+  .fz-sticker3d.fz-sticker-spin > .fz-turn { visibility: hidden; }
+  .fz-sticker3d.fz-sticker-spin > :not(.fz-turn) { visibility: visible; }
+}

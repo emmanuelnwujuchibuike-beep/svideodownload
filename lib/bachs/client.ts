@@ -107,7 +107,7 @@ async function request<T>(path: string, init: { method: "GET" | "POST"; body?: u
 
 export interface BachsCheckoutInput {
   reference: string;
-  /** What the checkout charges: the dollar price in cents (Bachs converts it on its page) — the pair the attempt pins. */
+  /** What the checkout charges — naira for Nigeria (settles to the naira balance), dollars elsewhere — the pair the attempt pins. */
   charge: { currency: string; amountMinor: number };
   email: string;
   successUrl: string;

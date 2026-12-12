@@ -8,6 +8,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/landing/settings", () => ({ getLandingSettings: async () => ({ frenzAiCharacterReplace: { recharge: { checkoutCurrency: "USD", fxMarkupPercent: 0 }, localMinorUnitsPerUsd: 0 } }) }));
+let rate: unknown = { minorPerUsd: 160_000 };
+vi.mock("@/lib/ai/character-replace/fx-rate-server", () => ({ resolveCheckoutRate: async () => rate }));
 let stored: { reference: string; checkout_id: string }[] = [];
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -27,6 +30,7 @@ const cfg = resolveBachsConfig({ BACHS_SECRET_KEY: "sk_sandbox_0123456789abcdef"
 
 beforeEach(() => {
   stored = [];
+  rate = { minorPerUsd: 160_000 };
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -129,11 +133,16 @@ describe("checkout and verify", () => {
   });
 });
 
-describe("what a checkout charges (owner 2026-12-12: the dollars — Bachs converts on its own page)", () => {
-  it("the dollar price exactly, for Nigeria and the rest of Africa alike — no conversion on our side", async () => {
-    for (const c of ["NG", "GH", "KE", "ZA", "SN", null]) expect(await bachsChargeFor(140, c), String(c)).toEqual({ ok: true, currency: "USD", amountMinor: 140, fxMinorPerUsd: null });
+describe("what a checkout charges (owner 2026-12-12: naira for Nigeria into the naira balance, dollars elsewhere)", () => {
+  it("Nigeria: a NAIRA checkout — the dollar price at the live rate, the rate pinned", async () => {
+    expect(await bachsChargeFor(140, "NG")).toEqual({ ok: true, currency: "NGN", amountMinor: 224_000, fxMinorPerUsd: 160_000 });
   });
-  it("teeth: a bad price = no checkout", async () => {
-    for (const c of [0, -5, 1.5]) expect(await bachsChargeFor(c, "NG")).toEqual({ ok: false });
+  it("the rest of Africa: the dollar price exactly — Bachs converts it on its page", async () => {
+    for (const c of ["GH", "KE", "ZA", "SN", null]) expect(await bachsChargeFor(140, c), String(c)).toEqual({ ok: true, currency: "USD", amountMinor: 140, fxMinorPerUsd: null });
+  });
+  it("teeth: no naira rate = no Nigerian checkout (never a guessed rate); a bad price = no checkout", async () => {
+    rate = { error: "rate-missing" };
+    expect(await bachsChargeFor(140, "NG")).toEqual({ ok: false });
+    for (const c of [0, -5, 1.5]) expect(await bachsChargeFor(c, "GH")).toEqual({ ok: false });
   });
 });

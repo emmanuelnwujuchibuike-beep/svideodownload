@@ -46,7 +46,20 @@ const appBuild = (process.env.VERCEL_GIT_COMMIT_SHA || "").slice(0, 12) || `dev-
  * directives that are cheap to lock down now (object-src, base-uri, frame-src,
  * frame-ancestors, form-action) already are.
  */
-export function buildCsp(mode: "enforce" | "report"): string {
+/**
+ * Sites allowed to show the home page (and only the home page) inside a frame.
+ * Owner, 2026-12-11: "open frenzsave site for embedding" — for the live preview
+ * on the owner's portfolio case study. Every other route keeps
+ * `frame-ancestors 'self'`, so sign-in, wallet and payment pages can never be
+ * framed (clickjacking). Add an origin here only for a site the owner controls.
+ */
+export const HOME_EMBED_ORIGINS: readonly string[] = [
+  "https://www.emmanuelstudio.dev",
+  "https://emmanuelstudio.dev",
+  "https://emmanuelstudio-one.vercel.app",
+];
+
+export function buildCsp(mode: "enforce" | "report", extraFrameAncestors: readonly string[] = []): string {
   const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseHost = supabase ? new URL(supabase).host : null;
   const r2 = process.env.R2_PUBLIC_BASE_URL;
@@ -64,7 +77,7 @@ export function buildCsp(mode: "enforce" | "report"): string {
     "default-src": ["'self'"],
     "base-uri": ["'self'"],
     "object-src": ["'none'"],
-    "frame-ancestors": ["'self'"],
+    "frame-ancestors": ["'self'", ...extraFrameAncestors],
     // Inline boot/theme scripts + JSON-LD use dangerouslySetInnerHTML, not nonces yet.
     "script-src": ["'self'", "'unsafe-inline'", turnstile],
     "style-src": ["'self'", "'unsafe-inline'"],
@@ -509,6 +522,14 @@ const nextConfig: NextConfig = {
             ? [{ key: "Content-Security-Policy-Report-Only", value: buildCsp("report") }]
             : []),
         ],
+      },
+      {
+        // The home page alone may be framed by HOME_EMBED_ORIGINS (owner's portfolio preview).
+        // Must stay AFTER "/(.*)": for the same key, the last matching rule wins. Browsers ignore
+        // X-Frame-Options when CSP frame-ancestors is present, so SAMEORIGIN above stays as the
+        // fallback for very old browsers (which then simply don't embed).
+        source: "/",
+        headers: [{ key: "Content-Security-Policy", value: buildCsp("enforce", HOME_EMBED_ORIGINS) }],
       },
     ];
   },

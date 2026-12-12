@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildCsp } from "../../next.config";
+import nextConfig, { buildCsp, HOME_EMBED_ORIGINS } from "../../next.config";
 
 /**
  * Ad revenue is the platform's key income (owner, 2026-07-16: "make sure the
@@ -179,5 +179,23 @@ describe("report-only CSP — off unless somebody is reading it", () => {
       expect(await cspHeaderKeys()).toContain("Content-Security-Policy");
     }
     delete process.env.CSP_REPORT_URI;
+  });
+});
+
+describe("framing — only the home page, only the owner's portfolio", () => {
+  it("every page keeps frame-ancestors 'self' by default", () => {
+    expect(directive(buildCsp("enforce"), "frame-ancestors")).toBe("frame-ancestors 'self'");
+  });
+  it("the home-page policy adds exactly the listed origins, all https", () => {
+    expect(HOME_EMBED_ORIGINS.length).toBeGreaterThan(0);
+    for (const o of HOME_EMBED_ORIGINS) expect(o).toMatch(/^https:\/\/[a-z0-9.-]+$/);
+    expect(directive(buildCsp("enforce", HOME_EMBED_ORIGINS), "frame-ancestors")).toBe(`frame-ancestors 'self' ${HOME_EMBED_ORIGINS.join(" ")}`);
+  });
+  it("the wider policy is attached to '/' alone, after the catch-all", async () => {
+    const rules = (await nextConfig.headers!()) as { source: string; headers: { key: string; value: string }[] }[];
+    const widened = rules.filter((r) => r.headers.some((h) => h.key === "Content-Security-Policy" && h.value.includes(HOME_EMBED_ORIGINS[0]!)));
+    expect(widened.map((r) => r.source)).toEqual(["/"]);
+    const all = rules.findIndex((r) => r.source === "/(.*)");
+    expect(rules.indexOf(widened[0]!)).toBeGreaterThan(all);
   });
 });

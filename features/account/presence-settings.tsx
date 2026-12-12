@@ -1,5 +1,6 @@
 "use client";
 
+import { announceSaved } from "@/features/app-shell/use-refresh-after-save";
 import {
   BookOpen,
   Briefcase,
@@ -104,7 +105,10 @@ const localTz = () => {
 
 async function patchPresence(body: Record<string, unknown>): Promise<string | null> {
   const res = await fetch("/api/presence-status", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-  if (res?.ok) return null;
+  if (res?.ok) {
+    announceSaved();
+    return null;
+  }
   const j = (await res?.json().catch(() => null)) as { error?: string } | null;
   return j?.error ?? "Couldn't save that.";
 }
@@ -210,6 +214,7 @@ export function PresenceSettings({ initial, userId }: { initial: OwnPresence; us
     setLastSeen(v);
     setBusy("seen");
     const res = await fetch("/api/privacy", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ last_seen_visibility: v }) }).catch(() => null);
+    if (res?.ok) announceSaved();
     setBusy(null);
     if (!res?.ok) {
       setLastSeen(prev);

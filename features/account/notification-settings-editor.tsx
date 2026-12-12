@@ -1,5 +1,6 @@
 "use client";
 
+import { announceSaved } from "@/features/app-shell/use-refresh-after-save";
 import { Bell, BellOff, Download, EyeOff, Heart, Inbox, Loader2, Mail, MessageCircle, Moon, Newspaper, ShieldCheck, Users2, Wrench, CreditCard } from "lucide-react";
 import { useState } from "react";
 
@@ -95,6 +96,7 @@ export function NotificationSettingsEditor({ initial }: { initial: NotificationS
         body: JSON.stringify({ ...editable, quietHoursTz: settings.quietHoursTz ?? browserZone() }),
       });
       const j = (await res.json().catch(() => ({}))) as { error?: string };
+      if (res.ok) announceSaved();
       setMsg(res.ok ? { ok: true, text: "Notification settings saved." } : { ok: false, text: j.error ?? "Couldn't save." });
     } catch {
       setMsg({ ok: false, text: "Network error." });

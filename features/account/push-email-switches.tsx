@@ -1,5 +1,6 @@
 "use client";
 
+import { announceSaved } from "@/features/app-shell/use-refresh-after-save";
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -36,6 +37,7 @@ export function PushEmailSwitches({ id, title, blurb, initial, keys, labels }: P
     setMessage(null);
     const res = await fetch("/api/notification-settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [keys[ch]]: next }) }).catch(() => null);
     if (res?.ok) {
+      announceSaved();
       setState((s) => ({ ...s, [ch]: "saved" }));
       return;
     }

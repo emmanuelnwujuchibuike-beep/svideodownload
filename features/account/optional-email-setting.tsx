@@ -1,5 +1,6 @@
 "use client";
 
+import { announceSaved } from "@/features/app-shell/use-refresh-after-save";
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -24,6 +25,7 @@ export function OptionalEmailSetting({ initial }: { initial: { on: boolean; read
     setMessage(null);
     const res = await fetch("/api/notification-settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ optionalEmail: next }) }).catch(() => null);
     if (res?.ok) {
+      announceSaved();
       setState("saved");
       return;
     }

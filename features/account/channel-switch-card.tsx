@@ -1,5 +1,6 @@
 "use client";
 
+import { announceSaved } from "@/features/app-shell/use-refresh-after-save";
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -53,6 +54,7 @@ export function ChannelSwitchCard({ id, title, blurb, rows, notes = [], ready = 
     const res = await fetch("/api/notification-settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bodyFor(s.target, next)) }).catch(() => null);
     setSaving((x) => ({ ...x, [s.id]: false }));
     if (res?.ok) {
+      announceSaved();
       setStatus({ error: false, text: `Saved. ${rowTitle} — ${s.label.toLowerCase()} ${next ? "on" : "off"}.` });
       return;
     }

@@ -28,3 +28,13 @@ export function useRefreshAfterSave(delayMs = 500): () => void {
     }, delayMs);
   }, [router, delayMs]);
 }
+
+/**
+ * "A setting was saved" (owner 2026-12-12: "saved location settings doesn't show until I leave the app and come back,
+ * and some other save buttons on the settings do the same"). A save that lives in a plain function (no hook to hand)
+ * calls this; <SavedRefresher/>, mounted once by the Account section's layout, hears it and clears the cached pages.
+ */
+export const SAVED_EVENT = "frenz:setting-saved";
+export function announceSaved(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(SAVED_EVENT));
+}

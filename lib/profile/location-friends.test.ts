@@ -46,6 +46,6 @@ describe("where it lives in the app", () => {
   it("set right under the username (Identity), shown in its own section under the bio", () => {
     expect(read("app/(app)/account/identity/page.tsx")).toMatch(/\{group\("identity"\)\}\s*<\/SettingsGroup>[\s\S]{0,300}<LocationSettings \/>/);
     const hero = read("features/profile/profile-hero.tsx");
-    expect(hero).toMatch(/\{bio \? <p[\s\S]{0,400}\{location \? \(\s*<div className="mt-2 mb-1 flex items-center gap-3 rounded-2xl border/);
+    expect(hero).toMatch(/\{bio \? <p[\s\S]{0,400}\{location \? \(\s*<p className="m-0 mt-1\.5[^"]*"[^>]*>\s*<MapPin/);
   });
 });

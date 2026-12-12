@@ -116,15 +116,10 @@ export function ProfileIdentity({
           {/* the location in its OWN section under the bio (owner 2026-12-12: "so users don't confuse it with other write up
               on profile") — a pin, a label, the place; only when this viewer may see it (0344/0350) */}
           {location ? (
-            <div className="mt-2 mb-1 flex items-center gap-3 rounded-2xl border border-frenz-line bg-frenz-card px-3.5 py-2.5" aria-label={`Location: ${location}`}>
-              <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-frenz-violet/10 text-frenz-violet">
-                <MapPin className="h-[18px] w-[18px]" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-frenz-muted">Location</span>
-                <span className="block truncate text-[15px] font-semibold text-frenz-ink">{location}</span>
-              </span>
-            </div>
+            <p className="m-0 mt-1.5 mb-0.5 flex items-center gap-1.5 text-[15px] font-semibold text-frenz-ink" aria-label={`Location: ${location}`}>
+              <MapPin className="h-[17px] w-[17px] shrink-0 text-frenz-violet" aria-hidden />
+              <span className="min-w-0 truncate">{location}</span>
+            </p>
           ) : null}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-frenz-muted">
             {website ? (

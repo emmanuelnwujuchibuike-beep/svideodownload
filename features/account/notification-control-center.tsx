@@ -1,5 +1,6 @@
 "use client";
 
+import { announceSaved } from "@/features/app-shell/use-refresh-after-save";
 import { ArrowDown, ArrowUp, Download, Loader2, Moon, Plus, RotateCcw, SlidersHorizontal, Upload, X, ListChecks } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -33,7 +34,10 @@ const newId = () => `r${Date.now().toString(36)}${Math.random().toString(36).sli
 async function patch(body: unknown): Promise<string | null> {
   try {
     const res = await fetch("/api/notification-settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    if (res.ok) return null;
+    if (res.ok) {
+      announceSaved();
+      return null;
+    }
     return ((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Couldn't save.";
   } catch {
     return "Network error.";

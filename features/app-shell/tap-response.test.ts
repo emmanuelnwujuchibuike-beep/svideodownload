@@ -15,9 +15,9 @@ describe("a nav tap answers at once", () => {
   it("every tab and the profile button start the pending stripe on the tap", () => {
     const tabs = nav.match(/<NavTab[\s\S]*?\/>/g) ?? [];
     expect(tabs.length).toBeGreaterThanOrEqual(4);
-    // `tap` squishes the lens (liquid glass, 2026-11-01) and then calls `go` — the stripe still starts on the tap
+    // `tap` is `go` — the stripe starts on the tap (the pill springs from aria-current, 2026-12-11)
     for (const t of tabs) expect(t).toContain("onGo={tap}");
-    expect(nav).toMatch(/const tap = \(href: string\) => \{\s*squish\(\);\s*go\(href\);\s*\};/);
+    expect(nav).toContain("const tap = (href: string) => go(href);");
     expect(nav).toMatch(/onPointerDown=\{\(\) => router\.prefetch\(profileHref\)\}[\s\S]{0,160}go\(profileHref\)/);
     // 2026-11-02: Home on its own page scrolls to the top instead (onHere) — every other tap still starts the stripe
     expect(nav).toMatch(/onClick=\{\(e\) => \{[\s\S]{0,300}onGo\?\.\(href\)/);
@@ -38,8 +38,8 @@ describe("a nav tap answers at once", () => {
     expect(nav).not.toMatch(/document\.addEventListener\(\s*["']click/);
   });
 
-  it("the tab glyphs are 22 px (were 26)", () => {
-    expect(nav).toContain('className={cn("h-[22px] w-[22px] transition-colors"');
+  it("the tab glyphs are 23 px (the owner's design, 2026-12-11; were 22, before that 26)", () => {
+    expect(nav).toContain('className={cn("h-[23px] w-[23px] shrink-0 transition-colors"');
     expect(nav).not.toContain("h-[26px] w-[26px]");
   });
 });

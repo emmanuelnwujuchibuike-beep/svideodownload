@@ -1,15 +1,14 @@
 "use client";
 
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 import { useScrollDirection } from "@/lib/dom/use-scroll-direction";
 import { useResumeViewportRepair } from "@/lib/pwa/resume-viewport";
 import { warmAvatars } from "@/components/ui/stable-avatar";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { PressIcon } from "@/components/motion/press-icon";
 import { useAiGlassTier } from "@/features/ai/design/glass-tier";
 import { FrenzPersonSolid } from "@/components/icons/frenz-icons";
 import { ChatsIcon, FeedIcon, HistoryIcon, HomeIcon } from "@/features/frenz-ui/icons";
@@ -85,12 +84,12 @@ import { isProfilePath, profilePath } from "@/lib/social/profile-url";
   colour one it left behind.
 */
 // The design's active ink (design/*.dc.html, 2026-10-18): the violet stop, 4.95:1 on the active capsule.
-const GLYPH_ACTIVE = "text-[#7B5CF0]";
+const GLYPH_ACTIVE = "text-[#5B3FD6] dark:text-[#C4B5FF]";
 // Inactive glyphs and labels are `text-foreground` (near-black, white in dark mode). The
 // immersive Reels variant re-tints them white via a selector keyed on that literal class
 // name (`[&_.nav-ink]:!text-white/85`) — rename the class and that selector stops
 // matching.
-const GLYPH_INACTIVE = "nav-ink text-frenz-ink/80";
+const GLYPH_INACTIVE = "nav-ink text-[#5F5E6B] dark:text-[#A19FAD]";
 
 /*
   🔴 THE EXACT SHAPE OF THE OWNER'S REFERENCE (2026-10-15, with a screenshot of
@@ -111,7 +110,7 @@ const GLYPH_INACTIVE = "nav-ink text-frenz-ink/80";
   ring inside the pill's curve.
 */
 const TAB_CLASS =
-  "relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-2xl px-0.5 min-[380px]:px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary";
+  "fz-nav-tab relative flex h-[52px] min-w-[48px] shrink-0 items-center overflow-hidden rounded-[26px] pl-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD6]";
 
 /**
  * `marketing` is still accepted from the marketing layout but no longer changes the
@@ -377,22 +376,7 @@ export function MobileNav({
   const go = (href: string) => {
     if (href.split("?")[0] !== pathname) setPendingHref(href);
   };
-  /*
-    The tap's squish (liquid glass, owner 2026-11-01: "on tap, add a brief squish (scale 1.15 × 0.9) … no JS animation
-    loop"). One attribute restarts a CSS keyframe on the lens; the lens clears it when the keyframe ends.
-  */
-  const lensRef = useRef<HTMLSpanElement | null>(null);
-  const squish = () => {
-    const lens = lensRef.current;
-    if (!lens) return;
-    lens.removeAttribute("data-squish");
-    void lens.offsetWidth; // restart the keyframe on a second quick tap
-    lens.setAttribute("data-squish", "");
-  };
-  const tap = (href: string) => {
-    squish();
-    go(href);
-  };
+  const tap = (href: string) => go(href);
   /*
     HOME ON HOME → BACK TO THE TOP (owner, 2026-11-01: "the Home (Download) / landing (Home) button should take the user
     to the top section when they click it while on the same page"). A Link to the page you're on doesn't scroll; this
@@ -428,22 +412,35 @@ export function MobileNav({
   const secondActive = tabActive(1);
   const historyActive = tabActive(2);
   const chatsActive = tabActive(3);
-  // the lens sits under the current tab; -1 (Profile, any other page) hides it
-  const lensAt = pendingTab >= 0 ? pendingTab : routeActive.indexOf(true);
+  // the pill sits behind the current tab, or rings Profile; on any other page it hides
+  const pillOff = pendingTab < 0 && routeActive.indexOf(true) < 0 && !profileActive;
 
   /*
-    Press & drag on the glass (nav-drag.ts) — imported only when the browser is idle after load, so it never weighs on
-    a cold entry or the LCP. Until then (and without it) a tap is the tab's own link, exactly as before.
+    THE PILL (owner 2026-12-11, "BOTTOM NAV UPGRADE"): one shared pill behind the active tab. Placed here on every change
+    — on its CSS spring curve (globals.css .fz-nav-pill) until the liquid spring (nav-pill.ts) is loaded when the
+    browser is idle after load; from then the spring moves it, stretching as it travels. Nothing runs at rest.
   */
-  useEffect(() => {
-    const el = navRef.current;
+  const pillRef = useRef<HTMLSpanElement | null>(null);
+  const springRef = useRef<{ update: () => void; detach: () => void } | null>(null);
+  useLayoutEffect(() => {
+    if (springRef.current) return springRef.current.update();
+    const nav = navRef.current;
+    const pill = pillRef.current;
+    if (!nav || !pill) return;
+    const el = [...nav.querySelectorAll<HTMLElement>('[aria-current="page"]')].find((e) => e.offsetWidth > 0);
     if (!el) return;
-    let off: (() => void) | undefined;
+    pill.style.width = `${el.offsetWidth}px`;
+    pill.style.transform = `translateX(${el.offsetLeft}px)`;
+  });
+  useEffect(() => {
+    const nav = navRef.current;
+    const pill = pillRef.current;
+    if (!nav || !pill) return;
     let dead = false;
     const load = () =>
-      void import("@/features/app-shell/nav-drag").then(
+      void import("@/features/app-shell/nav-pill").then(
         (m) => {
-          if (!dead) off = m.attachNavDrag(el);
+          if (!dead) springRef.current = m.attachNavPill(nav, pill);
         },
         () => undefined,
       );
@@ -454,7 +451,8 @@ export function MobileNav({
     return () => {
       dead = true;
       window.removeEventListener("load", start);
-      off?.();
+      springRef.current?.detach();
+      springRef.current = null;
     };
   }, []);
 
@@ -479,7 +477,7 @@ export function MobileNav({
       // off-screen on a creation screen: out of the tab order too
       inert={creationScreen || undefined}
       className={cn(
-        "frenz-mobile-nav-wrap pointer-events-none fixed inset-x-0 bottom-[var(--frenz-nav-gap)] z-40 mx-auto flex w-[calc(100%-1.25rem)] max-w-[560px] items-center gap-1.5 min-[380px]:w-[calc(100%-1.5rem)] min-[380px]:gap-2.5 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:hidden motion-reduce:transition-none",
+        "frenz-mobile-nav-wrap pointer-events-none fixed inset-x-0 bottom-[var(--frenz-nav-gap)] z-40 mx-auto flex w-max max-w-[calc(100%-1rem)] items-center transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:hidden motion-reduce:transition-none",
         hideForScroll && "translate-y-[calc(100%+var(--frenz-nav-gap)+0.5rem)]",
       )}
     >
@@ -501,15 +499,15 @@ export function MobileNav({
           check the other.
         */
         className={cn(
-          // solid white, not glass (owner, 2026-11-27) — `liquid-glass-bar` keeps only the capsule shape and the press
-          // 2026-12-01 (owner): PURE WHITE with the landing cubes' skin and corners (globals.css .fz-soft-nav = .fz-cube's hairline + lift,
-          // radius 22 px) — still opaque, so the ink never changes
-          "frenz-nav-solid fz-soft-nav liquid-glass-bar frenz-ui pointer-events-auto relative flex h-[var(--frenz-nav-height)] min-w-0 flex-1 items-center gap-0.5 rounded-[22px] bg-white p-1.5 dark:bg-card",
+          // 2026-12-11 (owner, "BOTTOM NAV UPGRADE"): one floating capsule, only as wide as its buttons — white at 88% with
+          // a 22 px blur, a lilac hairline and a soft purple shadow (globals.css .fz-nav-bar); 72 px tall, fully rounded
+          "fz-nav-bar frenz-ui pointer-events-auto relative flex h-[var(--frenz-nav-height)] min-w-0 items-center gap-1 rounded-[36px] px-2.5",
           immersive && "liquid-glass--dark frenz-nav-glass--immersive [&_.nav-ink]:!text-white/85",
         )}
-        style={{ touchAction: "pan-y", ["--i" as string]: Math.max(lensAt, 0) }}
+        style={{ touchAction: "pan-y" }}
       >
-        <span aria-hidden ref={lensRef} className="frenz-nav-lens liquid-glass-lens" data-off={lensAt < 0 || undefined} onAnimationEnd={(e) => e.currentTarget.removeAttribute("data-squish")} />
+        {/* the ONE shared pill behind the active tab; a ring around Profile (globals.css .fz-nav-pill, nav-pill.ts) */}
+        <span aria-hidden ref={pillRef} className="fz-nav-pill" data-ring={profileActive && pendingTab < 0 ? "" : undefined} data-off={pillOff || undefined} />
         {/*
           🔴 ONE EXPERIENCE (owner, 2026-10-09: "remove the full bleed features … let
           there be only one experience which is the Download experience … the former
@@ -562,46 +560,28 @@ export function MobileNav({
             inbox and a sign-in modal (features/social/guest-chat.tsx); Support stays in the menu. */}
         <NavTab label="Chats" href="/messages" icon={ChatsIcon} activeIcon={ChatsIcon} active={chatsActive} badge={handle ? unread : 0} prefetch={false} onWarm={router.prefetch} onGo={tap} />
 
-      </nav>
-      {/* Profile — the round button beside the bar, in the SAME clear glass as the bar (owner, 2026-10-31: "remove the
-          purple background from the profile button on the bottom NAV") — no gradient frame, no violet drop. */}
-      <Link
-        href={profileHref}
-        prefetch={false}
-        onPointerDown={() => router.prefetch(profileHref)}
-        onClick={() => {
-          haptic("light");
-          playSound("tap");
-          go(profileHref);
-        }}
-        aria-label="Profile"
-        aria-current={profileActive ? "page" : undefined}
-        className={cn(
-          // the same pure white, skin and 22 px corner as the bar (owner, 2026-12-01)
-          "frenz-nav-solid fz-soft-nav liquid-glass-circle pointer-events-auto relative flex h-[58px] w-[58px] shrink-0 self-center rounded-[22px] bg-white dark:bg-card min-[380px]:h-[66px] min-[380px]:w-[66px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2",
-          // the bar's Reels rule on this button too (owner, 2026-11-01: it "was exempt from the bottom NAV blur ban") —
-          // the same dark glass with no live blur over the playing reel
-          immersive && "liquid-glass--dark frenz-nav-glass--immersive",
-          profileActive && "ring-[3px] ring-frenz-violet/25",
-        )}
-      >
-        <PressIcon active={profileActive} className="flex flex-1">
-          {/* the glass is the button itself — the face inside is clear (owner, 2026-10-31) */}
-          <span className="flex flex-1 items-center justify-center overflow-hidden rounded-[16px]">
-            {/*
-              🔴 NO PROFILE PICTURE HERE (owner, 2026-10-31: "remove users profile picture from the profile button … so
-              it makes the pages lighter" — on every page with the bar). The photo was a network image on every page
-              and waited on /api/me. A member gets the profile glyph (a person in a ring — their profile, not the
-              landing's guest figure); a guest keeps the solid person.
-            */}
-            {handle ? (
-              <MemberGlyph />
-            ) : (
-              <FrenzPersonSolid className="h-[30px] w-[30px] text-[#5B3FE6] dark:text-white [.frenz-nav-on-dark_&]:text-white" />
-            )}
+        <span aria-hidden className="fz-nav-divider" />
+        {/* Profile — inside the capsule after the divider (owner 2026-12-11): the brand-gradient disc with the member's
+            initials and the online dot; a guest gets the person figure. Still no network photo (owner, 2026-10-31). */}
+        <Link
+          href={profileHref}
+          prefetch={false}
+          onPointerDown={() => router.prefetch(profileHref)}
+          onClick={() => {
+            haptic("light");
+            playSound("tap");
+            go(profileHref);
+          }}
+          aria-label="Profile"
+          aria-current={profileActive ? "page" : undefined}
+          className="fz-nav-profile relative flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[26px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B3FD6]"
+        >
+          <span aria-hidden className="fz-nav-avatar">
+            {handle ? handle.replace(/[^a-z0-9]/gi, "").slice(0, 2).toUpperCase() || <MemberGlyph /> : <FrenzPersonSolid className="h-[24px] w-[24px] text-white" />}
           </span>
-        </PressIcon>
-      </Link>
+          {handle ? <span aria-hidden className="fz-nav-online" /> : null}
+        </Link>
+      </nav>
     </div>
     </>
   );
@@ -663,18 +643,6 @@ function MemberGlyph() {
   descendants, which is documented at length on the page-transition classes in
   globals.css. A 2px transform does not need the hint.
 */
-function NavLift({ children }: { active?: boolean; children: ReactNode }) {
-  return (
-    <span
-      className={cn(
-        "relative flex h-6 w-6 items-center justify-center",
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
 function NavTab({
   only,
   label,
@@ -709,7 +677,7 @@ function NavTab({
     <Link
       href={href}
       prefetch={prefetch}
-      aria-label={label}
+      aria-label={badge > 0 ? `${label}, ${badge} unread` : label}
       aria-current={active ? "page" : undefined}
       onPointerDown={() => onWarm?.(href)}
       onClick={(e) => {
@@ -725,39 +693,15 @@ function NavTab({
       }}
       className={cn(TAB_CLASS, only === "member" && "frenz-only-member", only === "guest" && "frenz-only-guest")}
     >
-      <NavLift active={active}>
-        <PressIcon active={active} className="relative">
-          {/*
-            🔴 THE BLUE HALO IS GONE (owner, 2026-08-30: "the bottom nav still
-            glows, especially when the page just open").
-
-            This was a `from-blue-500/60 to-violet-500/60 blur-md` disc pulsing
-            behind the glyph on the `attract-loop` cycle — whose first beat lands
-            about two seconds after mount, which is precisely why it read as
-            "when the page just opens". Removing the active glyph's drop-shadow
-            earlier the same day left this one behind, so the bar still glowed.
-
-            The `attract-loop` pulse on the glyph went too (2026-10-09: "avoid
-            … bouncing icons"): a 15 s loop that never stopped while the Feed tab
-            was inactive, on a bar that is on screen on every page.
-          */}
-          <Glyph strokeWidth={2.2} className={cn("h-[22px] w-[22px] transition-colors", active ? GLYPH_ACTIVE : GLYPH_INACTIVE)} />
-          {badge > 0 ? (
-            <span className="absolute -right-3.5 -top-2.5 flex h-[19px] min-w-[19px] items-center justify-center rounded-full border-2 border-frenz-card bg-frenz-magenta px-1 text-[10px] font-extrabold leading-none text-white">
-              {badge > 99 ? "99+" : badge}
-            </span>
-          ) : null}
-        </PressIcon>
-      </NavLift>
-      <NavLabel active={active}>{label}</NavLabel>
+      {/* the icon, then the label — only the active tab's label slides open (globals.css .fz-nav-label) */}
+      <Glyph strokeWidth={2} className={cn("h-[23px] w-[23px] shrink-0 transition-colors", active ? GLYPH_ACTIVE : GLYPH_INACTIVE)} />
+      <span className={cn("fz-nav-label", active ? GLYPH_ACTIVE : GLYPH_INACTIVE)}>{label}</span>
+      {badge > 0 ? <span aria-hidden className="fz-nav-badge">{badge > 99 ? "99+" : badge}</span> : null}
     </Link>
   );
 }
 
-/** The tab's description under its glyph (owner, 2026-10-09: "add description to the landing bottom NAVs"). */
-function NavLabel({ active, children }: { active: boolean; children: ReactNode }) {
-  return <span className={cn("text-[11px] leading-none min-[380px]:text-xs", active ? "font-bold" : "font-semibold", active ? GLYPH_ACTIVE : GLYPH_INACTIVE)}>{children}</span>;
-}
+
 
 /** A tap that never resolves (offline, a refused route) stops showing as pending after this. */
 const NAV_PENDING_MAX_MS = 10_000;

@@ -22,8 +22,9 @@ function oneTabSet(src: string): boolean {
     /label="Feed"\s+href="\/home"\s+icon=\{FeedIcon\}/.test(src) &&
     // 2026-12-01 (owner): the guest's second tab is Feed (/feed), in Friends' place
     /label="Feed"\s+href="\/feed"\s+icon=\{FeedIcon\}/.test(src) &&
-    src.includes("<NavLabel active={active}>{label}</NavLabel>") &&
-    // Profile is the round button beside the pill, labelled for screen readers
+    // every tab carries its label (the active one slides open — owner's design, 2026-12-11)
+    src.includes('<span className={cn("fz-nav-label", active ? GLYPH_ACTIVE : GLYPH_INACTIVE)}>{label}</span>') &&
+    // Profile, inside the capsule, labelled for screen readers
     src.includes('aria-label="Profile"')
   );
 }

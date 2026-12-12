@@ -6,6 +6,7 @@ import { PromoteButton } from "@/features/downloads/promote-button";
 import { RightsNotice } from "@/components/legal/rights-notice";
 import { LazyAdSurface } from "@/features/monetization/lazy-ad-surface";
 import { DownloadBox } from "@/features/downloads/download-box";
+import { PasteGlow } from "@/features/downloads/paste-glow";
 import { HeroTiles } from "@/features/downloads/hero-tiles";
 import { ToolRows } from "@/features/downloads/tool-rows";
 import { HomeHero, LiveDownloads, StorageRow } from "@/features/downloads/home-screen";
@@ -150,8 +151,9 @@ export function DownloadPageCore({
         <HomeHero />
       )}
       {notice ? <div className="mt-5">{notice}</div> : null}
-      {/* the paste box is plain white (owner, 2026-11-27) — no gradient on it or inside it */}
-      <Card as="section" raised id="download" aria-label="Download a link" className="mt-5 scroll-mt-20 rounded-[22px] border-[rgba(139,125,255,0.2)] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_14px_34px_-22px_rgba(60,40,140,0.4)] dark:border-frenz-line dark:shadow-[0_24px_50px_-20px_rgba(0,0,0,0.7)]">
+      {/* the paste box is plain white (owner, 2026-11-27), with an electric blue-to-lilac glow on its lower half (2026-12-11, paste-glow.tsx) */}
+      <Card as="section" raised id="download" aria-label="Download a link" className="fz-paste-stripe mt-5 scroll-mt-20 rounded-[22px] border-[rgba(139,125,255,0.2)] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_14px_34px_-22px_rgba(60,40,140,0.4)] dark:border-frenz-line dark:shadow-[0_24px_50px_-20px_rgba(0,0,0,0.7)]">
+        <PasteGlow />
         <DownloadBox surface="frenz" platformStatus={platformStatus} multiLink={multiLink} downloadCount={downloadCount} afterForm={installBanner ? <InstallHeroBanner /> : null} />
       </Card>
       {/* the hero row: Studio, AI, Wallpapers, Advertise — cubes with one word each (owner, 2026-12-01, like the Aurum dashboard's quick actions) */}

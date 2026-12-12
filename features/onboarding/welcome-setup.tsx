@@ -217,7 +217,7 @@ export function WelcomeSetup({
   };
 
   return (
-    <main className={cn("relative isolate grid min-h-screen bg-[#cfc8bd] dark:bg-[#0b0908] lg:grid-cols-2 lg:bg-background lg:dark:bg-background", flashing && "wn-flash")} style={ART}>
+    <main className={cn("frenz-ui relative isolate grid min-h-screen bg-[#cfc8bd] dark:bg-[#0b0908] lg:grid-cols-2 lg:bg-background lg:dark:bg-background", flashing && "wn-flash")} style={ART}>
       <style href="wn-flash" precedence="default">
         {FLASH_CSS}
       </style>
@@ -278,7 +278,7 @@ export function WelcomeSetup({
           }}
         >
           <p className="text-[11.5px] font-semibold uppercase tracking-[0.18em] text-foreground/55">Welcome to Frenz</p>
-          <h2 className="mt-2 font-brand text-[2.15rem] font-bold leading-[1.02] tracking-[-0.04em]">
+          <h2 className="mt-2 font-heading text-[2.1rem] font-bold leading-[1.05] tracking-[-0.035em]">
             Create your <span className="font-light">profile</span>
           </h2>
           <p className="mt-2 text-[15px] text-foreground/65">This takes less than a minute.</p>

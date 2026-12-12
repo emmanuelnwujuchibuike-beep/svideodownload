@@ -76,6 +76,12 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
     v.muted = true;
     v.defaultMuted = true;
   }
+  // every video carries its own cover as its poster: paused on load (tap to pause is kept on the device), a phone never
+  // draws a frame of a video that was not started, and the video sits above Poster 1 (owner 2026-12-11: "blank dark blue")
+  list.forEach((v, i) => {
+    const s = slides[i];
+    if (v && s && s.kind !== "image" && s.poster && !v.getAttribute("poster")) v.poster = s.poster;
+  });
   let soundOn = false;
   let cur = kept ? kept.index : 0;
   heroVideoStore.set({ sound: false, note: "", count: n, index: cur });
@@ -174,7 +180,7 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
       v.src = s.poster;
       return;
     }
-    if (!v.poster && i !== 0) v.poster = s.poster;
+    if (!v.poster) v.poster = s.poster;
     v.preload = "auto";
     v.src = s.video;
     v.load();

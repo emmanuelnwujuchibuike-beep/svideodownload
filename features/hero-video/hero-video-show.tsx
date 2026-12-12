@@ -43,7 +43,9 @@ function stageHtml(slides: HeroVideoSlide[], withVideo: boolean): string {
   const img = `${blur}<img class="fz-hv__v is-poster" src="${esc(s.poster)}" alt="" aria-hidden="true" fetchpriority="high" decoding="async" draggable="false"${size(s)}>`;
   // a picture slide first (owner, 2026-12-11: two pictures and two videos): the picture IS its poster — no <video> at all
   if (!withVideo || s.kind === "image") return img;
-  const video = `<video class="fz-hv__v is-on" src="${esc(s.video)}" muted autoplay playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"${size(s)}></video>`;
+  // its own cover as its poster (owner 2026-12-11: paused + reload showed "blank dark blue"): a video that is never
+  // started draws no frame on a phone, and it sits ABOVE Poster 1 — with the poster attribute it shows the same picture
+  const video = `<video class="fz-hv__v is-on" src="${esc(s.video)}" poster="${esc(s.poster)}" muted autoplay playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"${size(s)}></video>`;
   return `${img}${video}<script>${GUARD}</script>`;
 }
 

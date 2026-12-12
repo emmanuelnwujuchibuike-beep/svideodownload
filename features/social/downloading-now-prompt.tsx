@@ -21,7 +21,7 @@ export interface DownloadingNowPerson {
 
 /**
  * "People in your location who recently saved — add them and send a Hi" (owner 2026-12-12) — a 2D cartoon boy and girl waving, real cartoon faces
- * (public/brand/chat-pair-2d.webp, drawn in scripts/art/chat-pair-2d.svg), and REAL members who saved in the last 24 hours, the
+ * (public/brand/chat-pair-art.webp — the owner's illustration, 2026-12-12), and REAL members who saved in the last 24 hours, the
  * ones near the viewer first, each with Hi (a direct "Hi", then Chat opens it) and Add friend. Shown by downloading-now-mount.tsx (10 s after a download,
  * 3 a day, 5 a week). Portaled: a fixed sheet inside blurred chrome would be pinned to it.
  */
@@ -70,7 +70,7 @@ export function DownloadingNowPrompt({ people, onClose }: { people: DownloadingN
         {/* the boy and the girl chatting on their phones (Blender, 2026-12-12) */}
         <div className="px-4">
           {/* eslint-disable-next-line @next/next/no-img-element -- a fixed decorative render, loaded only when this opens */}
-          <img src="/brand/chat-pair-2d.webp" alt="" width={960} height={747} decoding="async" className="mx-auto h-auto w-full max-w-[320px]" />
+          <img src="/brand/chat-pair-art.webp" alt="" width={960} height={768} decoding="async" className="mx-auto h-auto w-full max-w-[400px] rounded-3xl" />
         </div>
         <div className="px-5 pt-2">
           <h2 id="dl-now-title" className="text-center font-heading text-[21px] font-extrabold leading-tight tracking-[-0.3px]">

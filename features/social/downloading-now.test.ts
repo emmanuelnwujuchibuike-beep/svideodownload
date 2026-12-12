@@ -63,8 +63,8 @@ describe("owner 2026-12-12: the last 24 hours, people in your location first, a 
     expect(ui).toContain('{anyNear ? "People in your location who recently saved" : "People who recently saved on Frenz"}');
     expect(ui).toContain("Add them and send a Hi.");
     expect(ui).toContain('fetch("/api/social/say-hi"');
-    expect(ui).toContain('src="/brand/chat-pair-2d.webp"');
-    expect(existsSync(join(process.cwd(), "public/brand/chat-pair-2d.webp"))).toBe(true);
+    expect(ui).toContain('src="/brand/chat-pair-art.webp"');
+    expect(existsSync(join(process.cwd(), "public/brand/chat-pair-art.webp"))).toBe(true);
   });
   it("Hi goes through the message gate first (blocks, their privacy) and sends only Hi", () => {
     const route = read("app/api/social/say-hi/route.ts");

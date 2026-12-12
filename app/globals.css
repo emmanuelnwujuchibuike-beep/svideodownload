@@ -519,6 +519,15 @@
     --frenz-nav-gap: max(0.5rem, calc(env(safe-area-inset-bottom) - 0.75rem)); /* low, as before (owner 2026-12-12: "too upwards") */
     --frenz-nav-clearance: calc(var(--frenz-nav-height) + var(--frenz-nav-gap));
   }
+  /*
+    In the BROWSER (not the installed app) Safari's own toolbar already keeps a fixed bar clear of the home indicator, so
+    the safe-area room above would be counted twice and float the nav high (owner 2026-12-12, iPhone Safari screenshot:
+    "the browser bottom nav sits too above"). The installed app (html.pwa-standalone) keeps the safe-area rule above.
+  */
+  /* the installed app is marked by the head script's .pwa-standalone (iOS does not report display-mode reliably) */
+  html:not(.pwa-standalone) {
+    --frenz-nav-gap: 0.5rem;
+  }
   /* Top safe-area inset, used by every top chrome (app topbar, marketing header,
      inbox chrome, buttons/icons/logos, reel controls) via var(--frenz-safe-top).
      With viewport-fit=cover the content is edge-to-edge, so the CHROME is what

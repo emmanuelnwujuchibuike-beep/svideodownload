@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { RegionChoice, type PaymentRegion } from "@/features/payments/region-choice";
 import { useStickyState } from "@/features/ui/use-sticky-state";
 
 import { type CryptoDeposit, type CryptoRailOption, type WalletSummary, walletApi } from "./api";
@@ -33,8 +32,10 @@ export function WalletDeposit({ summary, korapay = false, cryptoRails = [], cryp
   const [error, setError] = useState<{ msg: string; expired: boolean } | null>(null);
   const [touched, setTouched] = useState(false);
   // the member's region, picked by hand (arriving from Subscribe's "Crypto" choice = the rest of the world, already picked)
-  const [region, setRegion] = useState<PaymentRegion | null>(initialPick === "crypto" ? "world" : null);
-  const pick: Pick | null = region === "africa" ? "korapay" : region === "world" ? "crypto" : null;
+  // one route for everyone (owner 2026-12-12: "no differentiating africa and rest of the world — Bachs takes crypto and
+  // card"): the Bachs checkout, where the member pays by card, bank or crypto. A pending crypto deposit still shows below.
+  void initialPick;
+  const pick = "korapay" as Pick;
   const [rail, setRail] = useState<string | null>(cryptoRails[0]?.id ?? null);
   // an open crypto deposit (0319) takes the screen until it is decided — one at a time
   const [crypto, setCrypto] = useState<CryptoDeposit | null>(cryptoDeposit && (cryptoDeposit.status === "awaiting_payment" || cryptoDeposit.status === "submitted") ? cryptoDeposit : null);
@@ -115,17 +116,6 @@ export function WalletDeposit({ summary, korapay = false, cryptoRails = [], cryp
         ) : null}
       </section>
 
-      <RegionChoice
-        className="mx-4 mt-5"
-        value={region}
-        onChange={(r) => {
-          setRegion(r);
-          setError(null);
-        }}
-        disabled={busy}
-        africaAvailable={korapay}
-        worldAvailable={cryptoRails.length > 0}
-      />
 
       {pick === "crypto" && cryptoRails.length ? (
         <>
@@ -169,7 +159,7 @@ export function WalletDeposit({ summary, korapay = false, cryptoRails = [], cryp
       <ActionBar
         hint={
           <>
-            <LockIcon size={13} /> {pick === "crypto" ? "You'll get our address for this network next. Nothing is charged here." : pick === "korapay" ? <>Paid securely through Bachs. You&apos;ll come back here when it&apos;s done.</> : <>Choose where you&apos;re paying from to continue.</>}
+            <LockIcon size={13} /> {pick === "crypto" ? "You'll get our address for this network next. Nothing is charged here." : pick === "korapay" ? <>Pay by card, bank transfer or crypto, securely through Bachs. You&apos;ll come back here when it&apos;s done.</> : <>Choose where you&apos;re paying from to continue.</>}
           </>
         }
       >

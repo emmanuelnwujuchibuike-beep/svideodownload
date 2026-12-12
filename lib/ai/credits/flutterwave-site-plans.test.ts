@@ -247,8 +247,9 @@ describe("Nigeria — a one-off naira month, or a card subscription", () => {
     expect(db.tables.plan_billing_reviews!.some((r) => String(r.reason).includes("one-off month was paid while an auto-renewing subscription"))).toBe(true);
   });
 
-  it("the body can only name a button — a price or an unknown billing value is refused", async () => {
-    expect((await checkout({ plan: "pro", billing: "free" }, "NG")).status).toBe(400);
+  it("the body can only name a button — an unknown plan is refused (a billing value is never read)", async () => {
+    expect((await checkout({ plan: "free" }, "NG")).status).toBe(400);
+    expect((await checkout({ plan: "pro", price: 1 } as Record<string, unknown>, "NG")).status).not.toBe(200);
     expect(calls).toEqual([]);
   });
 });

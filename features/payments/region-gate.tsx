@@ -1,11 +1,11 @@
 "use client";
 
-import { CheckCircle2, Coins, Loader2, X } from "lucide-react";
+import { CheckCircle2, Coins, Loader2, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { CryptoWalletHint, RegionChoice, type PaymentRegion } from "@/features/payments/region-choice";
+import type { PaymentRegion } from "@/features/payments/region-choice";
 import { haptic } from "@/lib/motion/haptics";
 import { cn } from "@/lib/utils";
 
@@ -51,7 +51,8 @@ export function cryptoDepositHref(neededCents: number, availableCents: number): 
 }
 
 export function RegionGate({ request, onClose }: { request: RegionGateRequest; onClose: () => void }) {
-  const [region, setRegion] = useState<PaymentRegion | null>(null);
+  // one button, one route: the Bachs checkout for everyone (owner 2026-12-12) — card, bank or crypto on Bachs' page
+  const region: PaymentRegion = "africa";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [short, setShort] = useState<{ neededCents: number; availableCents: number } | null>(null);
@@ -139,15 +140,8 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
   };
 
   const price = request.priceUsdCents !== null ? ` · ${usd(request.priceUsdCents)}` : "";
-  const label = busy
-    ? region === "africa"
-      ? "Opening checkout…"
-      : "Paying from your wallet…"
-    : region === "africa"
-      ? `Continue to checkout${price}`
-      : region === "world"
-        ? `Pay from wallet${price}`
-        : "Choose where you're paying from";
+  // the button says only this (owner 2026-12-12)
+  const label = busy ? "Opening checkout…" : `Pay with wallet${price}`;
 
   return createPortal(
     <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={request.title}>
@@ -170,19 +164,17 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
           </div>
         ) : (
           <>
-            <RegionChoice className="mt-3" value={region} onChange={(r) => { setRegion(r); setError(null); setShort(null); }} disabled={busy} />
-            {region === "world" ? <CryptoWalletHint className="mt-3" /> : null}
 
             <button
               type="button"
-              disabled={busy || !region}
+              disabled={busy}
               onClick={() => void go()}
               className={cn(
                 "mt-4 inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full bg-foreground px-6 text-[15px] font-bold text-background",
                 "transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45",
               )}
             >
-              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : region === "world" ? <Coins className="size-4" aria-hidden /> : null}
+              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Wallet className="size-4" aria-hidden />}
               {label}
             </button>
 

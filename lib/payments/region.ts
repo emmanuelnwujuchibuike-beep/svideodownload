@@ -47,13 +47,10 @@ export { REGION_COPY };
  * server's own reading (device zone first, then IP) — the body never says where the member is.
  */
 export function africaCheckout(headers: Headers, region: unknown): AfricaCheckout {
-  const pick = parsePaymentRegion(region);
-  if (!pick) return { ok: false, status: 400, code: "REGION_REQUIRED", error: REGION_COPY.required };
-  if (pick === "world") return { ok: false, status: 409, code: "CRYPTO_ONLY", error: REGION_COPY.cryptoOnly };
+  // One button for everyone (owner 2026-12-12: "no differentiating africa and rest of the world, because Bachs can also
+  // take crypto and card"): every member, anywhere, opens the Bachs checkout. The country is still read — only to
+  // charge Nigeria in naira (lib/bachs/charge.ts) — and never refuses anyone. `region` is accepted and ignored.
+  void region;
   const where = limitRegion(headers);
-  if (!isAfricanCountry(where.country)) {
-    console.warn("[payments] africa pick refused", { source: where.source, country: where.country || "unknown", ip: where.ipCountry || "unknown", vpnSuspected: where.vpnSuspected });
-    return { ok: false, status: 403, code: "REGION_BLOCKED", error: REGION_COPY.blocked };
-  }
-  return { ok: true, country: where.country };
+  return { ok: true, country: (where.country ?? "").toUpperCase() };
 }

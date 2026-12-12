@@ -91,19 +91,11 @@ beforeEach(() => {
 });
 
 describe("the region check comes first (owner 2026-12-11)", () => {
-  it("no region, or the rest of the world, opens nothing here — the wallet is that member's way to pay", async () => {
-    expect((await checkout("ai_pro", null)).status).toBe(400);
-    expect((await checkout("ai_pro", "world")).status).toBe(409);
-    expect(order).toEqual([]);
-    expect(attempts()).toHaveLength(0);
-  });
-  it("🔴 Africa picked from outside Africa (a VPN or a wrong pick): refused, nothing written or opened", async () => {
+  // owner 2026-12-12: one button, the checkout for everyone — no region pick needed, nobody outside Africa refused
+  it("no region, the rest of the world, or outside Africa: the checkout still opens (USD), with the attempt written first", async () => {
     ip = "US";
-    const res = await checkout();
-    expect(res.status).toBe(403);
-    expect(await res.json()).toMatchObject({ code: "REGION_BLOCKED" });
-    expect(order).toEqual([]);
-    expect(attempts()).toHaveLength(0);
+    for (const r of [null, "world", "africa"] as const) expect((await checkout("ai_pro", r)).status).toBe(200);
+    expect(attempts().length).toBeGreaterThan(0);
   });
 });
 

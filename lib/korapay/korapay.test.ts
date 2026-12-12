@@ -138,18 +138,16 @@ describe("checkout in naira (owner 2026-12-11: the currency the account allows t
 
 describe("the region check — the device's clock zone first, then the IP (a VPN can't fool it)", () => {
   const h = (o: { ip?: string; tz?: string }) => new Headers({ ...(o.ip ? { "cf-ipcountry": o.ip } : {}), ...(o.tz ? { cookie: `frenz_tz=${encodeURIComponent(o.tz)}` } : {}) });
-  it("no pick → 400; 'world' → crypto only (409); Africa from Africa → ok with the country", () => {
-    expect(africaCheckout(h({ ip: "NG" }), undefined)).toMatchObject({ ok: false, status: 400, code: "REGION_REQUIRED" });
-    expect(africaCheckout(h({ ip: "NG" }), "europe")).toMatchObject({ ok: false, status: 400 });
-    expect(africaCheckout(h({ ip: "NG" }), "world")).toMatchObject({ ok: false, status: 409, code: "CRYPTO_ONLY" });
+  // owner 2026-12-12: one "Pay with wallet" button, Bachs for everyone — no region pick, nobody refused
+  it("everyone gets the checkout, whatever they picked (or didn't), with their country for the currency", () => {
+    expect(africaCheckout(h({ ip: "NG" }), undefined)).toEqual({ ok: true, country: "NG" });
+    expect(africaCheckout(h({ ip: "US" }), "world")).toEqual({ ok: true, country: "US" });
     expect(africaCheckout(h({ ip: "KE" }), "africa")).toEqual({ ok: true, country: "KE" });
+    expect(africaCheckout(h({}), "africa")).toMatchObject({ ok: true });
   });
-  it("🔴 a member in Lagos on a US VPN still gets Korapay; a member in London on a Nigerian VPN is blocked", () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("🔴 the device's zone still decides the country (naira only for Nigeria): Lagos on a US VPN is NG, London on a Nigerian VPN is not", () => {
     expect(africaCheckout(h({ ip: "US", tz: "Africa/Lagos" }), "africa")).toMatchObject({ ok: true, country: "NG" });
-    expect(africaCheckout(h({ ip: "NG", tz: "Europe/London" }), "africa")).toMatchObject({ ok: false, status: 403, code: "REGION_BLOCKED" });
-    expect(africaCheckout(h({ ip: "US" }), "africa")).toMatchObject({ ok: false, status: 403 });
-    expect(africaCheckout(h({}), "africa")).toMatchObject({ ok: false, status: 403 });
+    expect(africaCheckout(h({ ip: "NG", tz: "Europe/London" }), "africa")).toMatchObject({ ok: true, country: "GB" });
   });
   it("Africa is the 54 states (plus its territories), nothing else", () => {
     for (const c of ["NG", "gh", "ZA", "EG", "MA", "KE", "CI"]) expect(isAfricanCountry(c), c).toBe(true);

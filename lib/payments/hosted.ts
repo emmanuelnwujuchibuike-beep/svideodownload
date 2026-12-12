@@ -1,5 +1,6 @@
 import "server-only";
 
+import { verifyBachsByReference } from "@/lib/bachs/client";
 import { verifyFlutterwaveByReference } from "@/lib/flutterwave/client";
 import { verifyKorapayByReference } from "@/lib/korapay/client";
 import type { VerifiedCharge } from "@/lib/payments/charge";
@@ -13,7 +14,7 @@ import { hostedReference, type HostedRail } from "@/lib/payments/references";
 export async function verifyHostedByReference(reference: string): Promise<VerifiedCharge> {
   const ref = hostedReference(reference);
   if (!ref) throw new Error("not a hosted-checkout reference");
-  return ref.rail === "korapay" ? verifyKorapayByReference(reference) : verifyFlutterwaveByReference(reference);
+  return ref.rail === "bachs" ? verifyBachsByReference(reference) : ref.rail === "korapay" ? verifyKorapayByReference(reference) : verifyFlutterwaveByReference(reference);
 }
 
 /** The rail of one of our hosted references (null: Paystack, crypto, a forgery). */

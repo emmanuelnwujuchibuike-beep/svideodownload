@@ -129,7 +129,7 @@ describe("what counts as a refusal (Paystack's own message)", () => {
   });
 });
 
-describe("Bachs removed (2026-10-17): its historical rows are held, never touched", () => {
+describe("the 2026-10 Bachs integration's rows are held, never touched (Bachs is back only as the 2026-12-11 Africa rail)", () => {
   const pay = src("lib/ads-platform/payment-server.ts");
   it("a removed provider's open checkout is never handed back (that would send the advertiser to Bachs)", () => {
     expect(pay).toMatch(/if \(legacyProvider\(open\)\) return \{ kind: "verifying", reference: open\.reference \};\s*if \(open\.status === "pending" && open\.checkout_url\)/);
@@ -139,12 +139,13 @@ describe("Bachs removed (2026-10-17): its historical rows are held, never touche
     expect(pay).toMatch(/export async function resolveUncertainAttempt\(db: Db, a: Attempt\): Promise<PaymentStart> \{\s*if \(legacyProvider\(a\)\) return \{ kind: "verifying", reference: a\.reference \};/);
     expect(pay).toMatch(/async function askProvider\(db: Db, a: Attempt\): Promise<void> \{\s*\/\/[^\n]*\n\s*if \(legacyProvider\(a\)\) return;/);
     // the sweep asks only the rails that can hold a payment — Paystack and Flutterwave (attempts still open from before
-    // 2026-12-11), Korapay and the wallet (since) — never a removed provider's rows
-    expect(pay).toMatch(/\.eq\("purpose", "ad_campaign"\)\s*\.in\("provider", \["paystack", "flutterwave", "korapay", "wallet"\]\)\s*\.in\("status", \["pending", "verification_required"\]\)/);
-    expect(pay).toContain('const legacyProvider = (a: { provider: string }) => a.provider !== "paystack" && a.provider !== "flutterwave" && a.provider !== "korapay" && a.provider !== "wallet";');
+    // 2026-12-11), Korapay (open attempts), Bachs (the Africa rail since 2026-12-11) and the wallet
+    expect(pay).toMatch(/\.eq\("purpose", "ad_campaign"\)\s*\.in\("provider", \["paystack", "flutterwave", "korapay", "bachs", "wallet"\]\)\s*\.in\("status", \["pending", "verification_required"\]\)/);
+    // a "bachs" row is live only with today's `_bx_` reference; one of the 2026-10 integration (frenz_bachs_…) stays held
+    expect(pay).toContain('(a.provider === "bachs" ? !isBachsReference(a.reference) :');
   });
-  it("no Bachs code is left to call", () => {
-    expect(pay).not.toMatch(/postBachsCheckout|getBachsCheckout|handleBachsAd|beginBachs|@\/lib\/payments\/bachs/);
+  it("none of the 2026-10 Bachs code is left to call (today's rail is lib/bachs)", () => {
+    expect(pay).not.toMatch(/postBachsCheckout|getBachsCheckout|handleBachsAd|@\/lib\/payments\/bachs/);
   });
 });
 
@@ -228,8 +229,11 @@ describe("the advertiser sees the server's truth", () => {
 });
 
 describe("webhooks: the existing endpoints, an ad branch BEFORE every wallet line", () => {
-  it("there is no Bachs webhook any more — the route is gone, so a late Bachs delivery can credit or settle nothing", () => {
-    expect(() => src("app/api/bachs/webhook/route.ts")).toThrow();
+  it("the Bachs webhook (2026-12-11) handles only today's `_bx_` references — a 2026-10 delivery settles nothing", () => {
+    const w = src("app/api/bachs/webhook/route.ts");
+    expect(w).toContain("const purpose = bachsReferencePurpose(ref);");
+    expect(w).toContain('if (!purpose) return ACK({ ignored: "not a Frenz reference" });');
+    expect(w).toContain("case \"ad_campaign\":");
   });
   it("Paystack: the ad branch comes after the signature and before the top-up and plan branches", () => {
     const w = src("app/api/paystack/webhook/route.ts");
@@ -312,11 +316,11 @@ describe("2026-10-09: pending ad payments are confirmed with nobody watching", (
 });
 
 describe("2026-10-09: ad payments go through Paystack alone; a paid campaign goes live by itself", () => {
-  it("2026-12-11: something to pay needs a region — the wallet for the rest of the world, Korapay for Africa, nothing else", () => {
+  it("2026-12-11: something to pay needs a region — the wallet for the rest of the world, Bachs for Africa, nothing else", () => {
     const pay = src("lib/ads-platform/payment-server.ts");
     expect(pay).toContain('if (!input.rail) return { kind: "refused", code: "REGION_REQUIRED", status: 400 };');
     expect(pay).toContain("return beginWallet(db, input, applicationId, input.quoteId, totalUsd);");
-    expect(pay).toContain("return beginKorapay(db, { ...input, africaCountry: input.africaCountry }, applicationId, input.quoteId, totalUsd);");
+    expect(pay).toContain("return beginBachs(db, { ...input, africaCountry: input.africaCountry }, applicationId, input.quoteId, totalUsd);");
     // no new Paystack or Flutterwave checkout can start
     expect(pay).not.toMatch(/beginPaystack\(|beginFlutterwave\(/);
   });

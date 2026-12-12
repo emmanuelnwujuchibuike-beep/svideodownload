@@ -13,7 +13,7 @@ type SensitiveFetch = (input: RequestInfo, init?: RequestInit) => Promise<Respon
 const METHODS: { id: keyof CoinDepositMethods; label: string; hint: string }[] = [
   // 2026-12-11: Korapay is the one card / bank deposit (members in Africa). Paystack and Flutterwave take no new payments,
   // so their switches are gone from here; the rest of the world deposits crypto (its own tab).
-  { id: "korapay", label: "Korapay (Africa)", hint: "Card, bank transfer and mobile money through Korapay, for members in Africa." },
+  { id: "korapay", label: "Card and bank (Africa)", hint: "Bachs: naira by card or bank transfer in Nigeria, dollars by card elsewhere in Africa." },
 ];
 
 /**

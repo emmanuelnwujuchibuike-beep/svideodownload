@@ -114,7 +114,7 @@ describe("the capability gate decides, never the table", () => {
     for (const [f, purpose] of [["app/api/ai/subscriptions/checkout/route.ts", "ai_subscription"], ["app/api/checkout/route.ts", "site_subscription"]] as const) {
       const src = readFileSync(join(process.cwd(), f), "utf8");
       expect(src, f).toContain("africaCheckout(request.headers, parsed.data.region)");
-      expect(src, f).toContain("openKorapayPlanMonth({");
+      expect(src, f).toContain("openAfricaPlanMonth({");
       expect(src, f).toContain(`purpose: "${purpose}"`);
       expect(src, f).toContain("africaCountry: where.country,");
       // teeth: none of the retired plan checkouts can be reached from here

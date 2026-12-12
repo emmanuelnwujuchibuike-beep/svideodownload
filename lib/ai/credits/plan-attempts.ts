@@ -7,8 +7,9 @@ import { activateFlutterwavePlan, activateFlutterwaveSitePlan, activateOneOffAiP
 import { activateAiPlanFromVerifiedCharge, AI_PLAN_PURPOSE, isAiPlanId } from "@/lib/ai/credits/paystack";
 import { flutterwaveConfigured, getFlutterwaveConfig } from "@/lib/flutterwave/config";
 import { chargeMatches, type VerifiedCharge } from "@/lib/payments/charge";
-import { hostedReference, hostedReferencePurpose } from "@/lib/payments/references";
+import { hostedReference, hostedReferencePurpose, type HostedRail } from "@/lib/payments/references";
 import { verifyHostedByReference } from "@/lib/payments/hosted";
+import { bachsEnabled } from "@/lib/bachs/config";
 import { korapayEnabled } from "@/lib/korapay/config";
 import { paystackEnabled, paystackRefusedForSure, verifyTransaction } from "@/lib/paystack/paystack";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -38,7 +39,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const AI_PLAN_REFERENCE_PREFIX = "frenz_ai_plan_";
 export const newPlanReference = (): string => `${AI_PLAN_REFERENCE_PREFIX}${randomUUID()}`;
 /** Ours, on any rail: frenz_ai_plan_<uuid> (Paystack), frenz_ai_plan_fw_<uuid> (Flutterwave, 2026-10-23), frenz_ai_plan_kp_<32 hex> (Korapay, 2026-12-11; dashed uuid before the 50-character fix). */
-export const isPlanReference = (r: unknown): r is string => typeof r === "string" && (/^frenz_ai_plan_(fw_|kp_)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(r) || /^frenz_ai_plan_kp_[0-9a-f]{32}$/.test(r));
+export const isPlanReference = (r: unknown): r is string => typeof r === "string" && (/^frenz_ai_plan_(fw_|kp_)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(r) || /^frenz_ai_plan_(kp|bx)_[0-9a-f]{32}$/.test(r));
 
 const OPEN = ["pending", "verification_required"] as const;
 /** The plan purposes this module settles: AI plans, and (2026-10-23, Flutterwave only) the Pro / Business site plans. */
@@ -95,7 +96,7 @@ export function attemptOneOffPeriod(row: Pick<PlanAttemptRow, "metadata">): OneO
 }
 
 /** Write the attempt BEFORE Paystack is called. False = not written → the checkout must not open. */
-export async function recordPlanAttempt(a: { reference: string; userId: string; plan: AiPlanId | SitePlanId; listCents: number; listCurrency: string; providerAmount: number; providerCurrency: string; provider?: "paystack" | "flutterwave" | "korapay"; purpose?: "ai_subscription" | "site_subscription"; providerPlanId?: string; oneOffPeriod?: OneOffPeriod; fxMinorPerUsd?: number | null }): Promise<boolean> {
+export async function recordPlanAttempt(a: { reference: string; userId: string; plan: AiPlanId | SitePlanId; listCents: number; listCurrency: string; providerAmount: number; providerCurrency: string; provider?: "paystack" | "flutterwave" | "korapay" | "bachs"; purpose?: "ai_subscription" | "site_subscription"; providerPlanId?: string; oneOffPeriod?: OneOffPeriod; fxMinorPerUsd?: number | null }): Promise<boolean> {
   const { error } = await createAdminClient()
     .from("ai_topup_attempts")
     .insert({
@@ -229,7 +230,7 @@ export async function reconcilePendingPlanAttempts(config: AiPlansConfig, opts: 
     .from("ai_topup_attempts")
     .select(COLUMNS)
     .in("purpose", [...PLAN_PURPOSES])
-    .in("provider", ["paystack", "flutterwave", "korapay"])
+    .in("provider", ["paystack", "flutterwave", "korapay", "bachs"])
     .in("status", [...OPEN])
     .lte("created_at", new Date(now - 2 * 60_000).toISOString())
     .gte("created_at", new Date(now - WINDOW_MS).toISOString())
@@ -302,9 +303,9 @@ export async function settleOwnPlanAttempt(userId: string, reference: string, co
  * currency (chargeMatches — the Part 2.1 rule). The plan is the ROW's (item_id); Flutterwave's metadata is not read.
  * Already leased by the caller.
  */
-async function reconcileHostedPlanAttempt(row: PlanAttemptRow, rail: "flutterwave" | "korapay", config: AiPlansConfig, given?: VerifiedCharge): Promise<PlanReconcileOutcome> {
+async function reconcileHostedPlanAttempt(row: PlanAttemptRow, rail: HostedRail, config: AiPlansConfig, given?: VerifiedCharge): Promise<PlanReconcileOutcome> {
   try {
-    if (rail === "flutterwave" ? !flutterwaveConfigured(await getFlutterwaveConfig()) : !korapayEnabled()) return "skipped";
+    if (rail === "flutterwave" ? !flutterwaveConfigured(await getFlutterwaveConfig()) : rail === "bachs" ? !bachsEnabled() : !korapayEnabled()) return "skipped";
     // a charge handed in must be the same rail's (the Flutterwave webhook only ever hands in a Flutterwave charge)
     const charge = given && given.provider === rail ? given : await verifyHostedByReference(row.reference);
     if (charge.status === "not_found" && row.status === "verification_required" && !row.checkout_url) {
@@ -330,9 +331,9 @@ async function reconcileHostedPlanAttempt(row: PlanAttemptRow, rail: "flutterwav
         await setStatus(row.reference, { status: "success", verified_at: new Date().toISOString(), charge_id: charge.externalId, external_id: charge.externalId, paid_amount: charge.amountMinor, paid_currency: charge.currency });
         return "settled";
       }
-      // Korapay sells one-off months only: a Korapay attempt that is not one is never activated
-      if (rail === "korapay") {
-        await setStatus(row.reference, { status: "mismatch", status_reason: "korapay attempt without a one-off period", charge_id: charge.externalId });
+      // Korapay and Bachs sell one-off months only: an attempt there that is not one is never activated
+      if (rail === "korapay" || rail === "bachs") {
+        await setStatus(row.reference, { status: "mismatch", status_reason: `${rail} attempt without a one-off period`, charge_id: charge.externalId });
         return "mismatched";
       }
       const planId = attemptPlanId(row);

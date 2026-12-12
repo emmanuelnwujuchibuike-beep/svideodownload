@@ -2,11 +2,12 @@ import "server-only";
 
 import { resolvePurchase, type Purchase } from "@/lib/ai/credits/wallet-config";
 import { resolveHeldTopups } from "@/lib/ai/wallet/reconcile-topups";
-import { korapayChargeFor } from "@/lib/korapay/charge";
-import { createKorapayCheckout, korapayFailureIsDefinite, korapayReturnUrl } from "@/lib/korapay/client";
-import { korapayEnabled } from "@/lib/korapay/config";
+import { bachsChargeFor } from "@/lib/bachs/charge";
+import { bachsFailureIsDefinite, createBachsCheckout } from "@/lib/bachs/client";
+import { bachsEnabled } from "@/lib/bachs/config";
+import { korapayReturnUrl } from "@/lib/korapay/client";
 import { getLandingSettings } from "@/lib/landing/settings";
-import { newKorapayReference } from "@/lib/payments/references";
+import { newBachsReference } from "@/lib/payments/references";
 import { SITE_URL } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -23,10 +24,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * the verify-on-return route confirms the payment, idempotently on the reference.
  *
  * ── WHICH RAIL (owner 2026-12-11) ──────────────────────────────────────────
- * Korapay only, for a member the route has already confirmed is in Africa (lib/payments/region.ts `africaCheckout`).
+ * Bachs only (Korapay before 2026-12-11), for a member the route has already confirmed is in Africa (lib/payments/region.ts `africaCheckout`).
  * Paystack and Flutterwave take no new top-ups; the rest of the world pays in crypto through the Frenz Coin wallet.
  */
-export type TopupStart = { ok: true; url: string; credits: number; bonusCredits: number; priceUsdCents: number; provider: "korapay" } | { ok: false; status: number; error: string };
+export type TopupStart = { ok: true; url: string; credits: number; bonusCredits: number; priceUsdCents: number; provider: "bachs" } | { ok: false; status: number; error: string };
 
 export async function beginCharacterReplaceTopup(opts: {
   userId: string;
@@ -49,13 +50,13 @@ export async function beginCharacterReplaceTopup(opts: {
   if ("error" in purchase) return { ok: false, status: 400, error: purchase.error };
   // the credit is the USD price on the row: a wallet priced in another currency has no dollar price to charge
   if (settings.frenzAiCurrency.toUpperCase() !== "USD") return { ok: false, status: 503, error: "Payments aren't available right now." };
-  if (!korapayEnabled()) return { ok: false, status: 503, error: "Payments aren't available right now." };
+  if (!bachsEnabled()) return { ok: false, status: 503, error: "Payments aren't available right now." };
 
   // Part 3: an earlier checkout whose creation outcome was unknown is resolved first — never two at once
   const held = await resolveHeldTopups(opts.userId);
   if (held === "unavailable") return { ok: false, status: 503, error: "Payments aren't available right now." };
   if (held === "held") return { ok: false, status: 409, error: "Your last payment is still being confirmed. Try again in a few minutes." };
-  return beginKorapayTopup(opts, purchase);
+  return beginBachsTopup(opts, purchase);
 }
 
 /**
@@ -68,28 +69,29 @@ async function insertAttempt(row: Record<string, unknown>): Promise<boolean> {
   return !error;
 }
 
-/** The Korapay rail: the dollar list price, converted by Korapay into the member's currency (DCC). */
-async function beginKorapayTopup(opts: { userId: string; email: string; returnTo: unknown; africaCountry: string }, purchase: Purchase): Promise<TopupStart> {
+/** The Bachs rail (2026-12-11): naira at the live rate in Nigeria, the dollar list price elsewhere in Africa. */
+async function beginBachsTopup(opts: { userId: string; email: string; returnTo: unknown; africaCountry: string }, purchase: Purchase): Promise<TopupStart> {
   const amount = purchase.priceUsdCents;
-  // what Korapay charges (naira at the live rate, or the dollars): the row pins it and a verified charge must match it exactly
-  const charge = await korapayChargeFor(amount, opts.africaCountry);
+  // what Bachs charges (naira at the live rate, or the dollars): the row pins it and a verified charge must match it exactly
+  const charge = await bachsChargeFor(amount, opts.africaCountry);
   if (!charge.ok) return { ok: false, status: 503, error: "Payments aren't available right now." };
-  const reference = newKorapayReference("wallet_topup");
-  const recorded = await insertAttempt({ reference, user_id: opts.userId, provider: "korapay", amount_cents: amount, currency: "USD", provider_amount: charge.amountMinor, provider_currency: charge.currency, fx_minor_per_usd: charge.fxMinorPerUsd, credits: purchase.credits, item_id: purchase.packId });
+  const reference = newBachsReference("wallet_topup");
+  const recorded = await insertAttempt({ reference, user_id: opts.userId, provider: "bachs", amount_cents: amount, currency: "USD", provider_amount: charge.amountMinor, provider_currency: charge.currency, fx_minor_per_usd: charge.fxMinorPerUsd, credits: purchase.credits, item_id: purchase.packId });
   if (!recorded) return { ok: false, status: 503, error: "Payments aren't available right now." };
   try {
-    const { url, paymentCurrency } = await createKorapayCheckout({ reference, charge, email: opts.email, redirectUrl: korapayReturnUrl(`${SITE_URL}${safeReturnTo(opts.returnTo)}`, reference), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz AI credits", country: opts.africaCountry, metadata: { credits: String(purchase.credits) } });
+    const back = korapayReturnUrl(`${SITE_URL}${safeReturnTo(opts.returnTo)}`, reference);
+    const { url, paymentCurrency } = await createBachsCheckout({ reference, charge, email: opts.email, successUrl: back, cancelUrl: back, narration: "Frenz AI credits", metadata: { credits: String(purchase.credits) } });
     await createAdminClient().from("ai_topup_attempts").update({ checkout_url: url, updated_at: new Date().toISOString() }).eq("reference", reference);
-    console.info("[payments] checkout_created", { provider: "korapay", purpose: "wallet_topup", userId: opts.userId, reference, paymentCurrency });
-    return { ok: true, url, credits: purchase.credits, bonusCredits: purchase.bonusCredits, priceUsdCents: amount, provider: "korapay" };
+    console.info("[payments] checkout_created", { provider: "bachs", purpose: "wallet_topup", userId: opts.userId, reference, paymentCurrency });
+    return { ok: true, url, credits: purchase.credits, bonusCredits: purchase.bonusCredits, priceUsdCents: amount, provider: "bachs" };
   } catch (e) {
-    const definite = korapayFailureIsDefinite(e);
+    const definite = bachsFailureIsDefinite(e);
     await createAdminClient()
       .from("ai_topup_attempts")
-      .update(definite ? { status: "failed", status_reason: "korapay refused the checkout", updated_at: new Date().toISOString() } : { status: "verification_required", status_reason: "korapay checkout outcome unknown", updated_at: new Date().toISOString() })
+      .update(definite ? { status: "failed", status_reason: "bachs refused the checkout", updated_at: new Date().toISOString() } : { status: "verification_required", status_reason: "bachs checkout outcome unknown", updated_at: new Date().toISOString() })
       .eq("reference", reference);
     // never the provider's message: it can carry the request back
-    console.error("[ai/topup] korapay initialize failed", { userId: opts.userId, reference, definite, error: e instanceof Error ? e.name : "unknown", message: e instanceof Error ? e.message.slice(0, 200) : null });
+    console.error("[ai/topup] bachs checkout failed", { userId: opts.userId, reference, definite, error: e instanceof Error ? e.name : "unknown", message: e instanceof Error ? e.message.slice(0, 200) : null });
     // 503, never 502: Cloudflare replaces an origin 502 with its own HTML page
     return definite ? { ok: false, status: 503, error: "We couldn't start that payment. Try again." } : { ok: false, status: 503, error: "We couldn't confirm the payment page opened. Nothing more will be charged — try again in a few minutes." };
   }

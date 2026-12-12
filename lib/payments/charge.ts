@@ -13,7 +13,7 @@
 import type { TopupProviderId } from "@/lib/ai/credits/wallet-config";
 
 /** Every rail that can report a charge: the routed card rails, and Korapay (Africa, 2026-12-11). */
-export type ChargeProvider = TopupProviderId | "korapay";
+export type ChargeProvider = TopupProviderId | "korapay" | "bachs";
 
 /**
  * The outcome in one vocabulary for every provider:

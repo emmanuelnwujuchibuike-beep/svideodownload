@@ -5,11 +5,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { type TopupProviderId } from "@/lib/ai/credits/wallet-config";
 import { chargeMatches, type ChargeProvider, type VerifiedCharge } from "@/lib/payments/charge";
-import { newKorapayReference, type HostedRail } from "@/lib/payments/references";
+import { isBachsReference, newBachsReference, type HostedRail } from "@/lib/payments/references";
 import { verifyHostedByReference } from "@/lib/payments/hosted";
-import { korapayChargeFor } from "@/lib/korapay/charge";
-import { createKorapayCheckout, korapayFailureIsDefinite } from "@/lib/korapay/client";
-import { korapayEnabled } from "@/lib/korapay/config";
+import { bachsChargeFor } from "@/lib/bachs/charge";
+import { bachsFailureIsDefinite, createBachsCheckout } from "@/lib/bachs/client";
+import { bachsEnabled } from "@/lib/bachs/config";
 import { coinPurchaseByIdem, grantCoinPurchase, payWithCoins, type CoinPurchaseRow } from "@/lib/coin/pay-with-coins";
 import { paystackRefusedForSure, verifyTransaction } from "@/lib/paystack/paystack";
 import { SITE_URL } from "@/lib/site";
@@ -58,12 +58,13 @@ export const AD_PAYSTACK_PREFIX = "frenz_ad_";
 const PROVIDER_CHECK_MIN_AGE_MS = 5_000;
 
 /** A row written by a removed provider (Bachs): held as it is, for manual reconciliation. Paystack and Flutterwave (Part 2) are live rails. */
-const legacyProvider = (a: { provider: string }) => a.provider !== "paystack" && a.provider !== "flutterwave" && a.provider !== "korapay" && a.provider !== "wallet";
-const liveProvider = (a: { provider: string }): AdProvider => (a.provider === "flutterwave" || a.provider === "korapay" || a.provider === "wallet" ? a.provider : "paystack");
+// a row of the REMOVED 2026-10 Bachs integration (not a `_bx_` reference of today's Africa rail) is history: held, never touched
+const legacyProvider = (a: { provider: string; reference?: string }) => (a.provider === "bachs" ? !isBachsReference(a.reference) : a.provider !== "paystack" && a.provider !== "flutterwave" && a.provider !== "korapay" && a.provider !== "wallet");
+const liveProvider = (a: { provider: string }): AdProvider => (a.provider === "flutterwave" || a.provider === "korapay" || a.provider === "bachs" || a.provider === "wallet" ? a.provider : "paystack");
 /** 2026-12-11: `wallet` = paid from the Frenz Coin wallet (0347), the rail for advertisers outside Africa */
 type AdProvider = ChargeProvider | "wallet";
 /** 2026-12-11: Korapay and Flutterwave are the hosted rails — our reference, asked about by reference, matched exactly */
-const hostedRail = (a: { provider: string }): HostedRail | null => (a.provider === "flutterwave" || a.provider === "korapay" ? a.provider : null);
+const hostedRail = (a: { provider: string }): HostedRail | null => (a.provider === "flutterwave" || a.provider === "korapay" || a.provider === "bachs" ? a.provider : null);
 
 const log = (event: string, fields: Record<string, unknown>) => console.info(`[ads-pay] ${event}`, fields);
 
@@ -130,7 +131,7 @@ const returnUrl = (reference: string) => `${SITE_URL}/advertise/payment?referenc
  */
 export async function createAdCampaignPayment(
   db: Db,
-  input: { userId: string; email: string; campaignId: string; quoteId: string; /** 2026-12-11: korapay (Africa, `africaCountry` confirmed by africaCheckout) or the Frenz Coin wallet (everywhere) */ rail: "korapay" | "wallet" | null; africaCountry?: string; extension?: boolean },
+  input: { userId: string; email: string; campaignId: string; quoteId: string; /** 2026-12-11: korapay (Africa, `africaCountry` confirmed by africaCheckout) or the Frenz Coin wallet (everywhere) */ rail: "bachs" | "wallet" | null; africaCountry?: string; extension?: boolean },
 ): Promise<PaymentStart> {
   const { data: settings } = await db.from("ad_platform_settings").select("payments_enabled").limit(1);
   if (settings?.[0]?.payments_enabled !== true) return { kind: "refused", code: "payments_disabled", status: 503 };
@@ -183,9 +184,9 @@ export async function createAdCampaignPayment(
     log("payment_provider_selected", { applicationId, provider: "wallet", attempt: 1 });
     return beginWallet(db, input, applicationId, input.quoteId, totalUsd);
   }
-  if (!korapayEnabled() || !input.africaCountry) return { kind: "refused", code: "payments_unavailable", status: 503 };
-  log("payment_provider_selected", { applicationId, provider: "korapay", attempt: 1, country: input.africaCountry });
-  return beginKorapay(db, { ...input, africaCountry: input.africaCountry }, applicationId, input.quoteId, totalUsd);
+  if (!bachsEnabled() || !input.africaCountry) return { kind: "refused", code: "payments_unavailable", status: 503 };
+  log("payment_provider_selected", { applicationId, provider: "bachs", attempt: 1, country: input.africaCountry });
+  return beginBachs(db, { ...input, africaCountry: input.africaCountry }, applicationId, input.quoteId, totalUsd);
 }
 
 /**
@@ -236,32 +237,32 @@ async function release(db: Db, reference: string, status: "failed" | "abandoned"
  * The Korapay rail (2026-12-11): the quote's dollars as they are — Korapay converts them into the advertiser's
  * currency (DCC). The attempt pins USD and the quote's cents; the verified charge must match them exactly.
  */
-async function beginKorapay(db: Db, input: { userId: string; email: string; africaCountry: string }, applicationId: string, quoteId: string, totalUsd: number): Promise<PaymentStart> {
+async function beginBachs(db: Db, input: { userId: string; email: string; africaCountry: string }, applicationId: string, quoteId: string, totalUsd: number): Promise<PaymentStart> {
   // what Korapay charges (naira at the live rate while the account has no USD collections, or the dollars) — pinned first
-  const charge = await korapayChargeFor(totalUsd, input.africaCountry);
+  const charge = await bachsChargeFor(totalUsd, input.africaCountry);
   if (!charge.ok) return { kind: "refused", code: "payments_unavailable", status: 503 };
-  const reference = newKorapayReference("ad_campaign");
+  const reference = newBachsReference("ad_campaign");
   let stop: PaymentStart | null;
   try {
-    stop = await begin(db, input, applicationId, quoteId, reference, "korapay", totalUsd, charge.currency, charge.amountMinor, charge.fxMinorPerUsd, { quoted_usd_cents: totalUsd });
+    stop = await begin(db, input, applicationId, quoteId, reference, "bachs", totalUsd, charge.currency, charge.amountMinor, charge.fxMinorPerUsd, { quoted_usd_cents: totalUsd });
   } catch (e) {
-    console.warn("[ads-pay] korapay attempt not recorded", { reference, error: String(e).slice(0, 200) });
+    console.warn("[ads-pay] bachs attempt not recorded", { reference, error: String(e).slice(0, 200) });
     return { kind: "refused", code: "payments_unavailable", status: 503 };
   }
   if (stop) return stop;
   try {
-    const { url, paymentCurrency } = await createKorapayCheckout({ reference, charge, email: input.email, redirectUrl: returnUrl(reference), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz ad campaign", country: input.africaCountry });
+    const { url, paymentCurrency } = await createBachsCheckout({ reference, charge, email: input.email, successUrl: returnUrl(reference), cancelUrl: returnUrl(reference), narration: "Frenz ad campaign" });
     await db.from("ai_topup_attempts").update({ checkout_url: url, updated_at: new Date().toISOString() }).eq("reference", reference);
-    log("payment_session_created", { provider: "korapay", reference, applicationId, currency: charge.currency, amount: charge.amountMinor, paymentCurrency });
-    return { kind: "redirect", url, reference, provider: "korapay" };
+    log("payment_session_created", { provider: "bachs", reference, applicationId, currency: charge.currency, amount: charge.amountMinor, paymentCurrency });
+    return { kind: "redirect", url, reference, provider: "bachs" };
   } catch (e) {
-    if (korapayFailureIsDefinite(e)) {
+    if (bachsFailureIsDefinite(e)) {
       await release(db, reference, "failed", "checkout refused by provider");
-      console.warn("[ads-pay] provider refused checkout", { provider: "korapay", reference, error: e instanceof Error ? e.name : "unknown" });
+      console.warn("[ads-pay] provider refused checkout", { provider: "bachs", reference, error: e instanceof Error ? e.name : "unknown" });
       return { kind: "refused", code: "provider_refused", status: 503 };
     }
     await release(db, reference, "verification_required", "checkout outcome unknown");
-    console.warn("[ads-pay] checkout outcome unknown — held for verification", { provider: "korapay", reference, error: e instanceof Error ? e.name : "unknown" });
+    console.warn("[ads-pay] checkout outcome unknown — held for verification", { provider: "bachs", reference, error: e instanceof Error ? e.name : "unknown" });
     return { kind: "verifying", reference };
   }
 }
@@ -673,7 +674,7 @@ export async function reconcilePendingAdPayments(db: Db, now: number = Date.now(
     .from("ai_topup_attempts")
     .select(ATTEMPT_COLUMNS)
     .eq("purpose", "ad_campaign")
-    .in("provider", ["paystack", "flutterwave", "korapay", "wallet"])
+    .in("provider", ["paystack", "flutterwave", "korapay", "bachs", "wallet"])
     .in("status", ["pending", "verification_required"])
     .lt("created_at", new Date(now - 2 * 60_000).toISOString())
     .gt("created_at", new Date(now - 48 * 3_600_000).toISOString())

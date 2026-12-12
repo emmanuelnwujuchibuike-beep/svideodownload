@@ -8,6 +8,7 @@ import { settleFlutterwaveTopup } from "@/lib/ai/wallet/flutterwave-settle";
 import { settleCharacterReplaceCharge, settleUnpaidTopup } from "@/lib/ai/wallet/paystack-settle";
 import { flutterwaveConfigured, getFlutterwaveConfig } from "@/lib/flutterwave/config";
 import { hostedReference } from "@/lib/payments/references";
+import { bachsEnabled } from "@/lib/bachs/config";
 import { korapayEnabled } from "@/lib/korapay/config";
 import { isRemovedProviderReference } from "@/lib/payments/removed-providers";
 import { AI_TOPUP_PURPOSE, CHARACTER_REPLACE_TOPUP_PURPOSE, paystackEnabled, verifyTransaction } from "@/lib/paystack/paystack";
@@ -111,7 +112,7 @@ export async function POST(request: Request) {
   const hosted = hostedReference(reference);
   if (hosted) {
     if (hosted.purpose !== "wallet_topup") return NextResponse.json({ credited: false });
-    if (hosted.rail === "flutterwave" ? !flutterwaveConfigured(await getFlutterwaveConfig()) : !korapayEnabled()) return NextResponse.json({ credited: false, pending: true });
+    if (hosted.rail === "flutterwave" ? !flutterwaveConfigured(await getFlutterwaveConfig()) : hosted.rail === "bachs" ? !bachsEnabled() : !korapayEnabled()) return NextResponse.json({ credited: false, pending: true });
     try {
       const settled = await settleFlutterwaveTopup(reference, { userId: user.id });
       if (settled.kind === "credited") {

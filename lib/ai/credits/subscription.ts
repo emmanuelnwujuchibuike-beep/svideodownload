@@ -58,7 +58,7 @@ export interface AiSubscription {
    * Which rail bills it — Paystack (a manage link) or credits (one period, never renews — 0192).
    * Bachs was removed on 2026-10-17; production held no Bachs-billed subscription rows then.
    */
-  provider: "paystack" | "credits" | "flutterwave" | "wallet" | "korapay";
+  provider: "paystack" | "credits" | "flutterwave" | "wallet" | "korapay" | "bachs";
 }
 
 /** A period end more than this far in the past means the renewal is not coming (Paystack retries for a few days). */
@@ -74,7 +74,7 @@ export function subscriptionIsActive(row: Pick<AiSubscriptionRow, "status" | "cu
   // 0321: a plan paid from the Frenz Coin wallet is one period too — renewed only by the wallet sweep buying the next one
   if (row.provider === "wallet") return now <= end;
   // 2026-12-11: a Korapay month (Africa) is one paid period, never renewed — it ends when it ends
-  if (row.provider === "korapay") return now <= end;
+  if (row.provider === "korapay" || row.provider === "bachs") return now <= end;
   // Part 3.3: a Flutterwave plan the member (or Flutterwave) CANCELLED has no renewal coming — it ends at its paid-through time
   if (row.provider === "flutterwave" && row.cancel_at_period_end) return now <= end;
   // active/trialing: honoured until the period end plus a grace for the renewal charge; past_due: only inside the paid period
@@ -84,7 +84,7 @@ export function subscriptionIsActive(row: Pick<AiSubscriptionRow, "status" | "cu
 /** Which rail bills a row: credits, Flutterwave (2026-10-23, payment plans) or — every older row — Paystack. */
 function providerOf(row: AiSubscriptionRow): AiSubscription["provider"] {
   const p = (row as { provider?: string }).provider;
-  return p === "credits" || p === "flutterwave" || p === "wallet" || p === "korapay" ? p : "paystack";
+  return p === "credits" || p === "flutterwave" || p === "wallet" || p === "korapay" || p === "bachs" ? p : "paystack";
 }
 
 export function toAiSubscription(row: AiSubscriptionRow | null, now: number = Date.now()): AiSubscription | null {
@@ -138,7 +138,7 @@ export async function upsertAiSubscription(input: {
   currentPeriodEnd?: string | null;
   cancelAtPeriodEnd?: boolean;
   /** Which rail billed it (0186). Absent = Paystack. Flutterwave since 2026-10-23 (payment plans). */
-  provider?: "paystack" | "flutterwave" | "korapay";
+  provider?: "paystack" | "flutterwave" | "korapay" | "bachs";
 }): Promise<{ written: boolean; plan: AiPlanId | null }> {
   const admin = createAdminClient();
   const { data: existing } = await admin.from("ai_subscriptions").select("*").eq("user_id", input.userId).maybeSingle();

@@ -35,10 +35,10 @@ vi.mock("@/lib/landing/settings", async () => {
   return { getLandingSettings: async () => ({ frenzRewards: { sub: SUB_DEFAULTS }, frenzAiPlans: { wallet: normalizeAiWalletConfig(null) }, frenzAiCharacterReplace: { recharge: { checkoutCurrency: "NGN" } } }) };
 });
 vi.mock("@/lib/ai/character-replace/fx-rate-server", () => ({ resolveCheckoutRate: async () => ({ minorPerUsd: 160_000 }) }));
-vi.mock("@/lib/korapay/client", async (orig) => ({
-  ...(await orig<typeof import("@/lib/korapay/client")>()),
-  createKorapayCheckout: (o: { reference: string }) => (kpCalls.push(o.reference), kpCreate(o)),
-  verifyKorapayByReference: (ref: string) => kpVerify(ref),
+vi.mock("@/lib/bachs/client", async (orig) => ({
+  ...(await orig<typeof import("@/lib/bachs/client")>()),
+  createBachsCheckout: (o: { reference: string }) => (kpCalls.push(o.reference), kpCreate(o)),
+  verifyBachsByReference: (ref: string) => kpVerify(ref),
 }));
 // the retired rails: any NEW checkout on them is a failure of this test (psCalls); their verify still answers old rows
 vi.mock("@/lib/paystack/paystack", async (orig) => {
@@ -47,13 +47,14 @@ vi.mock("@/lib/paystack/paystack", async (orig) => {
 });
 vi.mock("@/lib/sub/notify", () => ({ notifySubscribed: vi.fn() }));
 vi.mock("@/lib/sub/payout-account", () => ({ autoWithdrawSub: vi.fn() }));
-process.env.KORAPAY_SECRET_KEY = "sk_test_0123456789abcdef";
+process.env.BACHS_SECRET_KEY = "sk_test_0123456789abcdef";
+process.env.BACHS_WEBHOOK_SECRET = "whsec_test_0123456789";
 // the dollar rail (KORAPAY_CURRENCY=USD); the naira default is covered in lib/korapay/korapay.test.ts and topup-korapay.test.ts
 process.env.KORAPAY_CURRENCY = "USD";
 
 const { startSubCheckout } = await import("@/lib/sub/server");
 const { startVerificationCheckout } = await import("@/lib/social/paid-verification");
-const { KorapayHttpError } = await import("@/lib/korapay/client");
+const { BachsHttpError } = await import("@/lib/bachs/client");
 const { PaystackHttpError, PaystackNotConfiguredError } = await import("@/lib/paystack/paystack");
 const { resolveUncertainAttempt } = await import("@/lib/ads-platform/payment-server");
 
@@ -65,8 +66,8 @@ const STILL = { ok: false, status: 409, error: "Your last payment is still being
 const KP = /^https:\/\/checkout\.korapay\.com\//;
 
 const flows = [
-  { name: "SUB", table: "sub_purchases", start: () => startSubCheckout({ subscriberId: S, email: "a@b.co", creatorId: C, returnPath: "/account/subscriptions", africaCountry: "NG" }) },
-  { name: "paid verification", table: "verification_purchases", start: () => startVerificationCheckout({ userId: S, email: "a@b.co", africaCountry: "NG" }) },
+  { name: "SUB", table: "sub_purchases", start: () => startSubCheckout({ subscriberId: S, email: "a@b.co", creatorId: C, returnPath: "/account/subscriptions", africaCountry: "GH" }) },
+  { name: "paid verification", table: "verification_purchases", start: () => startVerificationCheckout({ userId: S, email: "a@b.co", africaCountry: "GH" }) },
 ] as const;
 
 beforeEach(() => {
@@ -105,22 +106,22 @@ describe.each(flows)("$name — checkout start statuses (Korapay)", ({ table, st
 
   it("a checkout that opens: the Korapay link, not reused; the row pins the DOLLAR price and the rail", async () => {
     expect(await start()).toMatchObject({ ok: true, url: expect.stringMatching(KP), reused: false });
-    expect(rows()[0]).toMatchObject({ provider: "korapay", charged_currency: "USD", status: "initiated" });
-    expect(String(rows()[0]!.reference)).toMatch(/_kp_/);
+    expect(rows()[0]).toMatchObject({ provider: "bachs", charged_currency: "USD", status: "initiated" });
+    expect(String(rows()[0]!.reference)).toMatch(/_bx_/);
     expect(kpCalls).toEqual([rows()[0]!.reference]);
     expect(psCalls).toEqual([]);
   });
 
   it("a DEFINITE Korapay refusal (4xx) answers 503 (not 502) with a safe message; the purchase is closed", async () => {
     kpCreate = async () => {
-      throw new KorapayHttpError("Invalid key", 401);
+      throw new BachsHttpError("Invalid key", 401);
     };
     expect(await start()).toEqual({ ok: false, status: 503, error: expect.stringMatching(/couldn't open the payment/i) });
     expect(rows()[0]).toMatchObject({ status: "failed" });
   });
 
   it("🔴 an UNKNOWN Korapay outcome (timeout, 5xx, a page that isn't JSON) answers 503, says it couldn't confirm, and stays initiated", async () => {
-    for (const e of [timeout(), new KorapayHttpError("upstream", 502), new SyntaxError("Unexpected token <")]) {
+    for (const e of [timeout(), new BachsHttpError("upstream", 502), new SyntaxError("Unexpected token <")]) {
       db.tables[table] = [];
       kpCreate = async () => {
         throw e;
@@ -143,12 +144,12 @@ describe.each(flows)("$name — checkout start statuses (Korapay)", ({ table, st
   });
 
   it("Korapay not configured: 503 and nothing is created", async () => {
-    const key = process.env.KORAPAY_SECRET_KEY;
-    delete process.env.KORAPAY_SECRET_KEY;
+    const key = process.env.BACHS_SECRET_KEY;
+    delete process.env.BACHS_SECRET_KEY;
     try {
       expect(await start()).toMatchObject({ ok: false, status: 503 });
     } finally {
-      process.env.KORAPAY_SECRET_KEY = key;
+      process.env.BACHS_SECRET_KEY = key;
     }
     expect(rows()).toHaveLength(0);
     expect(kpCalls).toEqual([]);

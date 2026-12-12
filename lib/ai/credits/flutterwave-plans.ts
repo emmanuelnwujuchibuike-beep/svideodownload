@@ -348,7 +348,7 @@ export async function activateOneOffAiPlan(i: OneOffInput & { plan: AiPlanId; co
     plan: i.plan,
     status: "active",
     // the rail that collected the one-off month: Flutterwave, or Korapay (Africa, 2026-12-11)
-    provider: i.charge.provider === "korapay" ? "korapay" : "flutterwave",
+    provider: i.charge.provider === "korapay" || i.charge.provider === "bachs" ? i.charge.provider : "flutterwave",
     planCode: null,
     customerRef: i.charge.customerEmail ?? null,
     subscriptionRef: null,
@@ -376,7 +376,7 @@ export async function activateOneOffSitePlan(i: OneOffInput & { plan: SitePlanId
       user_id: i.userId,
       plan: i.plan,
       status: "active",
-      provider: i.charge.provider === "korapay" ? "korapay" : "flutterwave",
+      provider: i.charge.provider === "korapay" || i.charge.provider === "bachs" ? i.charge.provider : "flutterwave",
       customer_ref: i.charge.customerEmail ?? null,
       subscription_ref: null,
       plan_code: null,

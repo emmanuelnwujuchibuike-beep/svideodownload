@@ -169,7 +169,7 @@ export function WalletDeposit({ summary, korapay = false, cryptoRails = [], cryp
       <ActionBar
         hint={
           <>
-            <LockIcon size={13} /> {pick === "crypto" ? "You'll get our address for this network next. Nothing is charged here." : pick === "korapay" ? <>Paid securely through Korapay. You&apos;ll come back here when it&apos;s done.</> : <>Choose where you&apos;re paying from to continue.</>}
+            <LockIcon size={13} /> {pick === "crypto" ? "You'll get our address for this network next. Nothing is charged here." : pick === "korapay" ? <>Paid securely through Bachs. You&apos;ll come back here when it&apos;s done.</> : <>Choose where you&apos;re paying from to continue.</>}
           </>
         }
       >

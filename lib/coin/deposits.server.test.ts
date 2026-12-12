@@ -45,11 +45,12 @@ vi.mock("@/lib/ai/character-replace/fx-rate-server", () => ({ resolveCheckoutRat
 // 2026-12-11: Korapay is the deposit checkout for members in Africa — scripted, no network
 let kpCheckout: (input: Record<string, unknown>) => Promise<{ url: string; paymentCurrency: string }>;
 const kpCheckouts: Record<string, unknown>[] = [];
-vi.mock("@/lib/korapay/client", async (orig) => ({
-  ...(await orig<typeof import("@/lib/korapay/client")>()),
-  createKorapayCheckout: async (input: Record<string, unknown>) => (kpCheckouts.push(input), kpCheckout(input)),
+vi.mock("@/lib/bachs/client", async (orig) => ({
+  ...(await orig<typeof import("@/lib/bachs/client")>()),
+  createBachsCheckout: async (input: Record<string, unknown>) => (kpCheckouts.push(input), kpCheckout(input)),
 }));
-process.env.KORAPAY_SECRET_KEY = "sk_test_0123456789abcdef";
+process.env.BACHS_SECRET_KEY = "sk_test_0123456789abcdef";
+process.env.BACHS_WEBHOOK_SECRET = "whsec_test_0123456789";
 // the dollar rail (KORAPAY_CURRENCY=USD); the naira default is covered in lib/korapay/korapay.test.ts and topup-korapay.test.ts
 process.env.KORAPAY_CURRENCY = "USD";
 process.env.FLUTTERWAVE_SECRET_HASH = "the-secret-hash";
@@ -57,7 +58,7 @@ process.env.FLUTTERWAVE_SECRET_KEY = "FLWSECK_TEST-k";
 
 const { COIN_DEFAULTS } = await import("./config");
 const dep = await import("./deposits");
-const { KorapayHttpError } = await import("@/lib/korapay/client");
+const { BachsHttpError } = await import("@/lib/bachs/client");
 
 const USER = "11111111-1111-4111-8111-111111111111";
 const on = { ...COIN_DEFAULTS, enabled: true, version: 7, deposits: { ...COIN_DEFAULTS.deposits, enabled: true } };
@@ -103,12 +104,12 @@ describe("beginCoinDeposit — Korapay (Africa)", () => {
     const out = await begin({ africaCountry: "GH" });
     expect(out).toMatchObject({ ok: true, url: KP_URL, amountCents: 5_000, holdHours: 72, reused: false });
     const args = (db.rpc.begin_coin_deposit as ReturnType<typeof vi.fn>).mock.calls[0]![0] as Record<string, unknown>;
-    expect(args).toMatchObject({ p_user: USER, p_amount_cents: 5_000, p_provider: "korapay", p_provider_amount: 5_000, p_provider_currency: "USD", p_idempotency: "dep_0123456789" });
+    expect(args).toMatchObject({ p_user: USER, p_amount_cents: 5_000, p_provider: "bachs", p_provider_amount: 5_000, p_provider_currency: "USD", p_idempotency: "dep_0123456789" });
     expect(args.p_rules).toMatchObject({ enabled: true, version: 7, holdHours: 1, minCents: 100, maxCents: 500_000 });
-    expect(String(args.p_reference)).toMatch(/^frenz_coin_dep_kp_/);
-    expect(dep.coinDepositProviderOf(args.p_reference)).toBe("korapay");
+    expect(String(args.p_reference)).toMatch(/^frenz_coin_dep_bx_/);
+    expect(dep.coinDepositProviderOf(args.p_reference)).toBe("bachs");
     // the member's country goes to Korapay (it converts into that currency); the amount is the server's
-    expect(kpCheckouts[0]).toMatchObject({ reference: args.p_reference, charge: { currency: "USD", amountMinor: 5_000 }, country: "GH" });
+    expect(kpCheckouts[0]).toMatchObject({ reference: args.p_reference, charge: { currency: "USD", amountMinor: 5_000 } });
     expect(db.tables.ai_topup_attempts![0]!.checkout_url).toBe(KP_URL);
     // no retired rail is ever asked
     expect(checkouts).toHaveLength(0);
@@ -137,12 +138,12 @@ describe("beginCoinDeposit", () => {
     expect(kpCheckouts).toHaveLength(0);
   });
   it("Korapay not configured: no attempt, no checkout", async () => {
-    const key = process.env.KORAPAY_SECRET_KEY;
-    delete process.env.KORAPAY_SECRET_KEY;
+    const key = process.env.BACHS_SECRET_KEY;
+    delete process.env.BACHS_SECRET_KEY;
     try {
       expect(await begin()).toMatchObject({ ok: false, reason: "rail_unavailable" });
     } finally {
-      process.env.KORAPAY_SECRET_KEY = key;
+      process.env.BACHS_SECRET_KEY = key;
     }
     expect(db.rpc.begin_coin_deposit).not.toHaveBeenCalled();
     expect(kpCheckouts).toHaveLength(0);
@@ -176,7 +177,7 @@ describe("beginCoinDeposit", () => {
   });
   it("Korapay refuses the checkout: the attempt is closed; an unknown outcome is held for verification — never a second rail", async () => {
     kpCheckout = async () => {
-      throw new KorapayHttpError("bad", 400);
+      throw new BachsHttpError("bad", 400);
     };
     expect(await begin()).toMatchObject({ ok: false, reason: "checkout_refused" });
     expect(db.tables.ai_topup_attempts![0]!.status).toBe("failed");

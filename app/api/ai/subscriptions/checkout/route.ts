@@ -5,7 +5,7 @@ import { aiPlanRank } from "@/lib/ai/credits/config";
 import { getAiSubscription } from "@/lib/ai/credits/subscription";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { resolvePlanCheckout } from "@/lib/ai/credits/plan-attempts";
-import { openKorapayPlanMonth } from "@/lib/ai/credits/plan-oneoff";
+import { openAfricaPlanMonth } from "@/lib/ai/credits/plan-oneoff";
 import { aiPlanShownUsdCents } from "@/lib/payments/plan-compat";
 import { africaCheckout } from "@/lib/payments/region";
 import { aiJobCreateLimiter } from "@/lib/rate-limit";
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
   // a member on a HIGHER plan has nothing to buy here; the SAME plan paid by the month (Korapay or the wallet) may be paid
   // again — the new month starts when the current one ends
   const current = await getAiSubscription(user.id);
-  const monthly = current?.provider === "korapay" || current?.provider === "wallet";
+  const monthly = current?.provider === "korapay" || current?.provider === "bachs" || current?.provider === "wallet";
   if (current?.active && (aiPlanRank(current.plan) > aiPlanRank(parsed.data.plan) || (aiPlanRank(current.plan) === aiPlanRank(parsed.data.plan) && !monthly))) {
     return NextResponse.json({ error: `You're already on ${plans.plans[current.plan].label}.`, alreadyOn: current.plan }, { status: 409 });
   }
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
   if (open.kind === "activated") return NextResponse.json({ error: `You're already on ${plan.label}.`, alreadyOn: parsed.data.plan }, { status: 409 });
   if (open.kind === "held") return NextResponse.json({ error: "Your last payment is still being confirmed. Try again in a few minutes.", code: "PAYMENT_CONFIRMING" }, { status: 409 });
 
-  const out = await openKorapayPlanMonth({
+  const out = await openAfricaPlanMonth({
     purpose: "ai_subscription",
     userId: user.id,
     email: user.email,

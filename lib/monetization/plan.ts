@@ -33,7 +33,7 @@ export async function getUserPlan(userId: string | null | undefined): Promise<Bi
 export const TRIAL_CONVERSION_GRACE_MS = 0;
 
 /** The providers this resolver knows. Any other value never grants Pro (Phase 1 audit: it used to grant it forever). */
-export const KNOWN_PLAN_PROVIDERS = ["paystack", "manual", "flutterwave", "wallet", "paystack_trial", "korapay"] as const;
+export const KNOWN_PLAN_PROVIDERS = ["paystack", "manual", "flutterwave", "wallet", "paystack_trial", "korapay", "bachs"] as const;
 
 export function flutterwaveSitePlanCurrent(row: { provider?: string | null; current_period_end?: string | null; cancel_at_period_end?: boolean | null }, now = Date.now()): boolean {
   /*
@@ -71,13 +71,13 @@ export function flutterwaveSitePlanCurrent(row: { provider?: string | null; curr
     i.e. Pro forever, for any provider value nobody handles). Checked live 2026-11-30: every subscriptions row is paystack,
     manual or wallet, so no paying member is affected. A new rail must be added to KNOWN_PLAN_PROVIDERS with its own rule.
   */
-  if (row.provider !== "flutterwave" && row.provider !== "wallet" && row.provider !== "korapay") return false;
+  if (row.provider !== "flutterwave" && row.provider !== "wallet" && row.provider !== "korapay" && row.provider !== "bachs") return false;
   const end = row.current_period_end ? Date.parse(row.current_period_end) : NaN;
   if (!Number.isFinite(end)) return false;
   // 0321: a Frenz Coin wallet plan is one paid period, exactly — the wallet sweep buys the next one, or it ends
   if (row.provider === "wallet") return now <= end;
-  // 2026-12-11: a Korapay month (Africa) is one paid period, exactly — it never renews (expire_wallet_plans closes it, 0346)
-  if (row.provider === "korapay") return now <= end;
+  // 2026-12-11: a Korapay or Bachs month (Africa) is one paid period, exactly — it never renews (expire_wallet_plans closes it, 0346/0349)
+  if (row.provider === "korapay" || row.provider === "bachs") return now <= end;
   // Part 3.3: cancelled → paid access to the paid-through time exactly (no renewal is coming, so no renewal grace)
   return now <= end + (row.cancel_at_period_end ? 0 : 3 * 86_400_000);
 }

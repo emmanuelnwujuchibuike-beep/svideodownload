@@ -1,11 +1,11 @@
 import "server-only";
 
 import { chargeMatches, type VerifiedCharge } from "@/lib/payments/charge";
-import { hostedReference, newKorapayReference, type HostedRail } from "@/lib/payments/references";
+import { hostedReference, newBachsReference, type HostedRail } from "@/lib/payments/references";
 import { verifyHostedByReference } from "@/lib/payments/hosted";
-import { korapayChargeFor } from "@/lib/korapay/charge";
-import { createKorapayCheckout, korapayFailureIsDefinite } from "@/lib/korapay/client";
-import { korapayEnabled } from "@/lib/korapay/config";
+import { bachsChargeFor } from "@/lib/bachs/charge";
+import { bachsFailureIsDefinite, createBachsCheckout } from "@/lib/bachs/client";
+import { bachsEnabled } from "@/lib/bachs/config";
 import { type RailAttempt } from "@/lib/payments/router";
 import { paystackRefusedForSure, VERIFICATION_PURPOSE, verifyTransaction } from "@/lib/paystack/paystack";
 import { SITE_URL } from "@/lib/site";
@@ -95,8 +95,8 @@ export async function startVerificationCheckout(input: { userId: string; email: 
     Korapay only, for a member the route confirmed is in Africa: the admin's dollar price, converted by Korapay into
     the member's currency. Paystack and Flutterwave take no new payments; the rest of the world pays from the wallet.
   */
-  if (!korapayEnabled()) return { ok: false, error: "Payments are unavailable right now. Try again shortly.", status: 503 };
-  const out = await openKorapayVerification(input, cfg);
+  if (!bachsEnabled()) return { ok: false, error: "Payments are unavailable right now. Try again shortly.", status: 503 };
+  const out = await openBachsVerification(input, cfg);
   return out.ok ? { ok: true, url: out.value, reused: false } : { ok: false, error: out.error, status: out.status };
 }
 
@@ -161,31 +161,31 @@ async function insertVerificationPurchase(row: Record<string, unknown>): Promise
   return { ok: false, refusal: "definite", status: MISSING(error.message) ? 503 : 500, error: MISSING(error.message) ? "Paid verification arrives with the next update." : "Couldn't start the payment." };
 }
 
-/** The Korapay rail (2026-12-11): the dollar price; Korapay converts it into the member's currency (DCC). */
-async function openKorapayVerification(input: { userId: string; email: string; africaCountry: string }, cfg: PaidVerificationConfig): Promise<RailAttempt<string>> {
+/** The Bachs rail (2026-12-11): naira at the live rate in Nigeria, the dollar price elsewhere in Africa. */
+async function openBachsVerification(input: { userId: string; email: string; africaCountry: string }, cfg: PaidVerificationConfig): Promise<RailAttempt<string>> {
   const db = createAdminClient();
   // an earlier hosted checkout whose creation outcome was unknown is resolved first — never two at once
-  const { data: held, error: heldError } = await db.from("verification_purchases").select("reference").eq("user_id", input.userId).eq("status", "initiated").in("provider", ["korapay", "flutterwave"]).is("checkout_url", null).limit(3);
+  const { data: held, error: heldError } = await db.from("verification_purchases").select("reference").eq("user_id", input.userId).eq("status", "initiated").in("provider", ["bachs", "korapay", "flutterwave"]).is("checkout_url", null).limit(3);
   if (heldError) return { ok: false, refusal: "definite", status: 503, error: "Payments are unavailable right now. Try again shortly." };
   for (const h of (held ?? []) as Row[]) {
     const r = await confirmVerificationPayment(h.reference as string).catch(() => "pending" as const);
     if (r !== "failed") return { ok: false, refusal: "unknown", status: 409, error: r === "paid" ? "Your payment went through — you're verified." : "Your last payment is still being confirmed. Try again in a few minutes." };
   }
-  // what Korapay charges (naira at the live rate, or the dollars): the row pins it and a verified charge must match it exactly
-  const charge = await korapayChargeFor(cfg.priceCents, input.africaCountry);
+  // what Bachs charges (naira at the live rate, or the dollars): the row pins it and a verified charge must match it exactly
+  const charge = await bachsChargeFor(cfg.priceCents, input.africaCountry);
   if (!charge.ok) return { ok: false, refusal: "definite", status: 503, error: "Payments are unavailable right now. Try again shortly." };
-  const reference = newKorapayReference("verification");
-  const refused = await insertVerificationPurchase({ user_id: input.userId, reference, provider: "korapay", price_cents: cfg.priceCents, charged_currency: charge.currency, charged_minor: charge.amountMinor, fx_minor_per_usd: charge.fxMinorPerUsd, period_days: cfg.periodDays });
+  const reference = newBachsReference("verification");
+  const refused = await insertVerificationPurchase({ user_id: input.userId, reference, provider: "bachs", price_cents: cfg.priceCents, charged_currency: charge.currency, charged_minor: charge.amountMinor, fx_minor_per_usd: charge.fxMinorPerUsd, period_days: cfg.periodDays });
   if (refused) return refused;
   try {
-    const { url, paymentCurrency } = await createKorapayCheckout({ reference, charge, email: input.email, redirectUrl: verificationCallback(reference), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz verification", country: input.africaCountry });
+    const { url, paymentCurrency } = await createBachsCheckout({ reference, charge, email: input.email, successUrl: verificationCallback(reference), cancelUrl: verificationCallback(reference), narration: "Frenz verification" });
     await db.from("verification_purchases").update({ checkout_url: url, updated_at: new Date().toISOString() }).eq("reference", reference);
-    console.info("[payments] checkout_created", { provider: "korapay", purpose: "verification", reference, paymentCurrency });
+    console.info("[payments] checkout_created", { provider: "bachs", purpose: "verification", reference, paymentCurrency });
     return { ok: true, value: url };
   } catch (e) {
-    const definite = korapayFailureIsDefinite(e);
+    const definite = bachsFailureIsDefinite(e);
     if (definite) await db.from("verification_purchases").update({ status: "failed", failure_source: "initialize_refused", updated_at: new Date().toISOString() }).eq("reference", reference);
-    console.error("[verification] korapay initialize failed", { reference, definite, error: e instanceof Error ? e.name : "unknown", message: e instanceof Error ? e.message.slice(0, 200) : null });
+    console.error("[verification] bachs checkout failed", { reference, definite, error: e instanceof Error ? e.name : "unknown", message: e instanceof Error ? e.message.slice(0, 200) : null });
     return { ok: false, refusal: definite ? "definite" : "unknown", status: 503, error: definite ? "Couldn't open the payment. Try again." : "We couldn't confirm the payment page opened. Try again in a few minutes." };
   }
 }

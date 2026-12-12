@@ -63,7 +63,7 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
   useEffect(() => {
     if (region !== "africa" || request.priceUsdCents === null) return;
     let live = true;
-    fetch(`/api/payments/korapay-quote?usd=${request.priceUsdCents}`, { cache: "no-store" })
+    fetch(`/api/payments/africa-quote?usd=${request.priceUsdCents}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { ok?: boolean; currency?: string; amountMinor?: number; methods?: string } | null) => {
         if (live && j?.ok && typeof j.currency === "string" && typeof j.amountMinor === "number" && typeof j.methods === "string") setQuote({ currency: j.currency, amountMinor: j.amountMinor, methods: j.methods });

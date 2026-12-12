@@ -1,7 +1,8 @@
 import "server-only";
 
 import { verifyFlutterwaveByReference } from "@/lib/flutterwave/client";
-import { flutterwaveReferencePurpose, korapayReferencePurpose } from "@/lib/payments/references";
+import { bachsReferencePurpose, flutterwaveReferencePurpose, korapayReferencePurpose } from "@/lib/payments/references";
+import { verifyBachsByReference } from "@/lib/bachs/client";
 import { verifyKorapayByReference } from "@/lib/korapay/client";
 import { CHARACTER_REPLACE_TOPUP_PURPOSE, verifyTransaction } from "@/lib/paystack/paystack";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -33,14 +34,15 @@ import { createAdminClient } from "@/lib/supabase/admin";
  */
 
 export type ReversalKind = "refund" | "dispute";
-export type ReversalProvider = "paystack" | "flutterwave" | "korapay";
+export type ReversalProvider = "paystack" | "flutterwave" | "korapay" | "bachs";
 
 /** Our Paystack wallet top-up reference (`frenz_cr_topup_<uuid>`), never the Flutterwave one (`frenz_cr_topup_fw_…`). */
 const PAYSTACK_TOPUP_REF = new RegExp(`^${CHARACTER_REPLACE_TOPUP_PURPOSE}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`);
 export const isPaystackTopupReference = (r: unknown): r is string => typeof r === "string" && PAYSTACK_TOPUP_REF.test(r);
 export const isFlutterwaveTopupReference = (r: unknown): r is string => flutterwaveReferencePurpose(r) === "wallet_topup";
 export const isKorapayTopupReference = (r: unknown): r is string => korapayReferencePurpose(r) === "wallet_topup";
-export const topupProvider = (r: unknown): ReversalProvider | null => (isFlutterwaveTopupReference(r) ? "flutterwave" : isKorapayTopupReference(r) ? "korapay" : isPaystackTopupReference(r) ? "paystack" : null);
+export const isBachsTopupReference = (r: unknown): r is string => bachsReferencePurpose(r) === "wallet_topup";
+export const topupProvider = (r: unknown): ReversalProvider | null => (isFlutterwaveTopupReference(r) ? "flutterwave" : isKorapayTopupReference(r) ? "korapay" : isBachsTopupReference(r) ? "bachs" : isPaystackTopupReference(r) ? "paystack" : null);
 
 export type ReversalOutcome =
   | { ok: true; id: string; state: string; due: number; recovered: number; shortfall: number; duplicate: boolean }
@@ -155,8 +157,8 @@ export async function recordAdminTopupReversal(input: { reference: string; kind:
   let paidMinor: number | null = null;
   let paidCurrency: string | null = null;
   try {
-    if (provider === "flutterwave" || provider === "korapay") {
-      const c = provider === "korapay" ? await verifyKorapayByReference(input.reference) : await verifyFlutterwaveByReference(input.reference);
+    if (provider === "flutterwave" || provider === "korapay" || provider === "bachs") {
+      const c = provider === "bachs" ? await verifyBachsByReference(input.reference) : provider === "korapay" ? await verifyKorapayByReference(input.reference) : await verifyFlutterwaveByReference(input.reference);
       if (c.reference !== input.reference || c.status !== "success") return { ok: false, reason: "not_paid" };
       paidMinor = c.amountMinor;
       paidCurrency = c.currency;

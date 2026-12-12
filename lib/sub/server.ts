@@ -6,11 +6,11 @@ import { trackEvent } from "@/lib/analytics/events";
 import { subscriptionCharge, usd, validatePrice, withdrawalSplit } from "@/lib/creator/membership/engine";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { chargeMatches, type VerifiedCharge } from "@/lib/payments/charge";
-import { hostedReference, newKorapayReference, type HostedRail } from "@/lib/payments/references";
+import { hostedReference, newBachsReference, type HostedRail } from "@/lib/payments/references";
 import { verifyHostedByReference } from "@/lib/payments/hosted";
-import { korapayChargeFor } from "@/lib/korapay/charge";
-import { createKorapayCheckout, korapayFailureIsDefinite } from "@/lib/korapay/client";
-import { korapayEnabled } from "@/lib/korapay/config";
+import { bachsChargeFor } from "@/lib/bachs/charge";
+import { bachsFailureIsDefinite, createBachsCheckout } from "@/lib/bachs/client";
+import { bachsEnabled } from "@/lib/bachs/config";
 import { type RailAttempt } from "@/lib/payments/router";
 import { paystackRefusedForSure, SUB_PURPOSE, verifyTransaction } from "@/lib/paystack/paystack";
 import { withdrawalFlatFeeCents, type SubConfig } from "@/lib/rewards/config";
@@ -322,8 +322,8 @@ export async function startSubCheckout(input: { subscriberId: string; email: str
     member's currency. Paystack and Flutterwave take no new subscriptions; the rest of the world pays from the Frenz
     Coin wallet (crypto, /api/sub/wallet-pay).
   */
-  if (!korapayEnabled()) return fail("Payments are unavailable right now. Try again shortly.", 503);
-  const out = await openKorapaySub(pair);
+  if (!bachsEnabled()) return fail("Payments are unavailable right now. Try again shortly.", 503);
+  const out = await openBachsSub(pair);
   return out.ok ? { ok: true, url: out.value, reused: false } : fail(out.error, out.status);
 }
 
@@ -349,7 +349,7 @@ const BEGIN_REFUSALS: Record<string, string> = {
  * that one's link is handed back, or the member is told it is being confirmed. Never a second checkout.
  * Before 0276 is applied: the plain insert, as before (no protection against simultaneous requests).
  */
-async function insertPurchase(p: SubPair, row: { reference: string; provider: "paystack" | "flutterwave" | "korapay"; currency: string; minor: number; fx: number | null }): Promise<{ id: string } | { stop: RailAttempt<string> }> {
+async function insertPurchase(p: SubPair, row: { reference: string; provider: "paystack" | "flutterwave" | "korapay" | "bachs"; currency: string; minor: number; fx: number | null }): Promise<{ id: string } | { stop: RailAttempt<string> }> {
   const args = {
     p_subscriber: p.input.subscriberId, p_creator: p.input.creatorId, p_reference: row.reference, p_provider: row.provider,
     p_price_cents: p.charge.priceCents, p_fee_cents: p.charge.feeCents, p_total_cents: p.charge.totalCents, p_fee_bp: p.charge.feeBp,
@@ -417,32 +417,33 @@ async function resolveHeldPaystackSub(db: ReturnType<typeof createAdminClient>, 
   return null;
 }
 
-/** The Korapay rail (2026-12-11): the dollar total; Korapay converts it into the member's currency (DCC). */
-async function openKorapaySub(p: SubPair): Promise<RailAttempt<string>> {
+/** The Bachs rail (2026-12-11): naira at the live rate in Nigeria, the dollar total elsewhere in Africa. */
+async function openBachsSub(p: SubPair): Promise<RailAttempt<string>> {
   // a hosted checkout for this pair whose creation outcome was unknown is resolved first — never two at once
-  const { data: held } = await p.db.from("sub_purchases").select("reference").eq("subscriber_id", p.input.subscriberId).eq("creator_id", p.input.creatorId).eq("status", "initiated").in("provider", ["korapay", "flutterwave"]).is("checkout_url", null).limit(3);
+  const { data: held } = await p.db.from("sub_purchases").select("reference").eq("subscriber_id", p.input.subscriberId).eq("creator_id", p.input.creatorId).eq("status", "initiated").in("provider", ["bachs", "korapay", "flutterwave"]).is("checkout_url", null).limit(3);
   for (const h of (held ?? []) as Row[]) {
     const r = await confirmSubPayment(h.reference as string).catch(() => null);
     if (r?.status === "paid") return { ok: false, refusal: "unknown", status: 409, error: "Your payment went through — your subscription is active." };
     if (r?.status !== "failed") return { ok: false, refusal: "unknown", status: 409, error: "Your last payment is still being confirmed. Try again in a few minutes." };
   }
   const total = p.charge.totalCents;
-  // what Korapay charges (naira at the live rate, or the dollars): the row pins it and a verified charge must match it exactly
-  const charge = await korapayChargeFor(total, p.input.africaCountry);
+  // what Bachs charges (naira at the live rate, or the dollars): the row pins it and a verified charge must match it exactly
+  const charge = await bachsChargeFor(total, p.input.africaCountry);
   if (!charge.ok) return { ok: false, refusal: "definite", status: 503, error: "Payments are unavailable right now. Try again shortly." };
-  const reference = newKorapayReference("sub_purchase");
-  const row = await insertPurchase(p, { reference, provider: "korapay", currency: charge.currency, minor: charge.amountMinor, fx: charge.fxMinorPerUsd });
+  const reference = newBachsReference("sub_purchase");
+  const row = await insertPurchase(p, { reference, provider: "bachs", currency: charge.currency, minor: charge.amountMinor, fx: charge.fxMinorPerUsd });
   if ("stop" in row) return row.stop;
   try {
-    const { url, paymentCurrency } = await createKorapayCheckout({ reference, charge, email: p.input.email, redirectUrl: subCallback(reference, p.safeReturn), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz subscription", country: p.input.africaCountry, metadata: { months: String(p.choice.months) } });
+    const back = subCallback(reference, p.safeReturn);
+    const { url, paymentCurrency } = await createBachsCheckout({ reference, charge, email: p.input.email, successUrl: back, cancelUrl: back, narration: "Frenz subscription", metadata: { months: String(p.choice.months) } });
     await p.db.from("sub_purchases").update({ checkout_url: url, updated_at: new Date().toISOString() }).eq("reference", reference);
-    console.info("[payments] checkout_created", { provider: "korapay", purpose: "sub_purchase", reference, paymentCurrency });
+    console.info("[payments] checkout_created", { provider: "bachs", purpose: "sub_purchase", reference, paymentCurrency });
     return { ok: true, value: url };
   } catch (e) {
-    const definite = korapayFailureIsDefinite(e);
-    // definite: nothing exists at Korapay. Unknown: the row stays `initiated` with no link, resolved by reference before any new checkout
+    const definite = bachsFailureIsDefinite(e);
+    // definite: nothing exists at Bachs. Unknown: the row stays `initiated` with no link, resolved by reference before any new checkout
     if (definite) await markPurchaseFailed(reference, "init_refused");
-    console.error("[sub] korapay initialize failed", { reference, definite, error: e instanceof Error ? e.name : "unknown", message: e instanceof Error ? e.message.slice(0, 200) : null });
+    console.error("[sub] bachs checkout failed", { reference, definite, error: e instanceof Error ? e.name : "unknown", message: e instanceof Error ? e.message.slice(0, 200) : null });
     return { ok: false, refusal: definite ? "definite" : "unknown", status: 503, error: definite ? "Couldn't open the payment. Try again." : "We couldn't confirm the payment page opened. Try again in a few minutes." };
   }
 }

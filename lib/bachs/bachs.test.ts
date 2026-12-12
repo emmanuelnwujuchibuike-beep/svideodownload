@@ -1,0 +1,145 @@
+import { createHmac } from "node:crypto";
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Bachs, the Africa rail (owner 2026-12-11: naira in Nigeria, dollars elsewhere in Africa; Korapay keeps payouts).
+ * The pure parts: money both ways, the webhook signature, what a session / event means, and what a checkout charges.
+ */
+
+vi.mock("server-only", () => ({}));
+let stored: { reference: string; checkout_id: string }[] = [];
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({
+    from: () => ({
+      upsert: async (row: { reference: string; checkout_id: string }) => (stored.push(row), { error: null }),
+      select: () => ({ eq: (_c: string, ref: string) => ({ maybeSingle: async () => ({ data: stored.find((r) => r.reference === ref) ?? null, error: null }) }) }),
+    }),
+  }),
+}));
+vi.mock("@/lib/landing/settings", () => ({ getLandingSettings: async () => ({ frenzAiCharacterReplace: { recharge: { checkoutCurrency: "USD", fxMarkupPercent: 0 }, localMinorUnitsPerUsd: 0 } }) }));
+let rate: unknown = { minorPerUsd: 160_000 };
+vi.mock("@/lib/ai/character-replace/fx-rate-server", () => ({ resolveCheckoutRate: async () => rate }));
+
+const { bachsDecimal, bachsMinor, verifyBachsSignature, toBachsCharge, createBachsCheckout, verifyBachsByReference, bachsFailureIsDefinite, BachsHttpError, BachsLocalRefusal } = await import("./client");
+const { resolveBachsConfig, bachsEnabled } = await import("./config");
+const { bachsChargeFor } = await import("./charge");
+const { newBachsReference, bachsReferencePurpose, hostedReference, BACHS_REFERENCE_PREFIX } = await import("@/lib/payments/references");
+
+const cfg = resolveBachsConfig({ BACHS_SECRET_KEY: "sk_sandbox_0123456789abcdef", BACHS_WEBHOOK_SECRET: "whsec_0123456789" });
+
+beforeEach(() => {
+  stored = [];
+  rate = { minorPerUsd: 160_000 };
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("config", () => {
+  it("needs BOTH the key and the webhook secret; the key's prefix picks the host", () => {
+    expect(bachsEnabled(cfg)).toBe(true);
+    expect(cfg.apiBase).toBe("https://sandbox-api.bachs.io");
+    expect(resolveBachsConfig({ BACHS_SECRET_KEY: "sk_live_0123456789abcdef", BACHS_WEBHOOK_SECRET: "x" }).apiBase).toBe("https://api.bachs.io");
+    expect(bachsEnabled(resolveBachsConfig({ BACHS_SECRET_KEY: "sk_sandbox_0123456789abcdef" }))).toBe(false);
+    expect(bachsEnabled(resolveBachsConfig({}))).toBe(false);
+  });
+});
+
+describe("money, exactly both ways", () => {
+  it("minor units → a two-place decimal string, and back", () => {
+    expect(bachsDecimal(193_822)).toBe("1938.22");
+    expect(bachsDecimal(140)).toBe("1.40");
+    expect(bachsMinor("1938.22")).toBe(193_822);
+    expect(bachsMinor("75000.00")).toBe(7_500_000);
+    expect(bachsMinor(10)).toBe(1_000);
+  });
+  it("teeth: anything inexact is refused or unreadable", () => {
+    expect(() => bachsDecimal(1.5)).toThrow();
+    expect(() => bachsDecimal(0)).toThrow();
+    for (const v of ["1.234", "abc", "", null, -1]) expect(bachsMinor(v), String(v)).toBeNull();
+  });
+});
+
+describe("references fit Bachs and say which rail and purpose they are", () => {
+  it.each(Object.keys(BACHS_REFERENCE_PREFIX) as (keyof typeof BACHS_REFERENCE_PREFIX)[])("%s", (p) => {
+    const r = newBachsReference(p);
+    expect(r.length).toBeLessThanOrEqual(50);
+    expect(bachsReferencePurpose(r)).toBe(p);
+    expect(hostedReference(r)).toEqual({ rail: "bachs", purpose: p });
+  });
+  it("teeth: a 2026-10 Bachs reference (frenz_bachs_…) is NOT today's rail", () => {
+    expect(bachsReferencePurpose("frenz_bachs_topup_1")).toBeNull();
+    expect(hostedReference("frenz_bachs_topup_1")).toBeNull();
+  });
+});
+
+describe("the webhook signature", () => {
+  const body = JSON.stringify({ id: "evt_1", type: "collection.succeeded", data: { reference: "x" } });
+  const now = 1_765_500_000_000;
+  const sign = (secret: string, t = Math.floor(now / 1000), payload = body) => `t=${t},v1=${createHmac("sha256", secret).update(`${t}.${payload}`).digest("hex")}`;
+  it("accepts our secret over the raw body, within 300 s", () => {
+    expect(verifyBachsSignature(body, sign("whsec_0123456789"), "whsec_0123456789", now)).toBe(true);
+    // a rotation sends two v1 values: either may match
+    expect(verifyBachsSignature(body, `${sign("old_secret_xx")},v1=${sign("whsec_0123456789").split("v1=")[1]}`, "whsec_0123456789", now)).toBe(true);
+  });
+  it("teeth: another secret, an edited body, a replay or a missing header is refused", () => {
+    expect(verifyBachsSignature(body, sign("attacker_secret"), "whsec_0123456789", now)).toBe(false);
+    expect(verifyBachsSignature(body.replace("x", "y"), sign("whsec_0123456789"), "whsec_0123456789", now)).toBe(false);
+    expect(verifyBachsSignature(body, sign("whsec_0123456789", Math.floor(now / 1000) - 301), "whsec_0123456789", now)).toBe(false);
+    expect(verifyBachsSignature(body, null, "whsec_0123456789", now)).toBe(false);
+    expect(verifyBachsSignature(body, "garbage", "whsec_0123456789", now)).toBe(false);
+  });
+});
+
+describe("what a session or an event means", () => {
+  it("🔴 a paid session says completed / succeeded, never SUCCEEDED in status (seen live 2026-10-09)", () => {
+    expect(toBachsCharge({ status: "completed", reference: "r", pricing: { amount: "10.00", currency: "USD" } }, "r")).toMatchObject({ status: "success", amountMinor: 1000, currency: "USD", provider: "bachs" });
+    expect(toBachsCharge({ status: "open", payment_status: "succeeded", charge: { amount: "1938.22", currency: "NGN", status: "succeeded" } }, "r")).toMatchObject({ status: "success", amountMinor: 193_822, currency: "NGN" });
+    // the webhook's collection.succeeded data
+    expect(toBachsCharge({ reference: "r", status: "SUCCEEDED", amount: "75000.00", currency: "NGN", customer: { email: "A@B.co" } }, null)).toMatchObject({ status: "success", amountMinor: 7_500_000, reference: "r", customerEmail: "a@b.co" });
+  });
+  it("teeth: open is pending, expired / cancelled is abandoned — never paid", () => {
+    expect(toBachsCharge({ status: "open" }, "r").status).toBe("pending");
+    expect(toBachsCharge({ status: "expired" }, "r").status).toBe("abandoned");
+    expect(toBachsCharge({ status: "cancelled" }, "r").status).toBe("abandoned");
+  });
+});
+
+describe("checkout and verify", () => {
+  it("opens exactly the pinned charge (naira: card + bank transfer), keeps the checkout id, and verifies by our reference", async () => {
+    const calls: { url: string; body: Record<string, unknown>; headers: Record<string, string> }[] = [];
+    const fetchMock = (async (url: string, init: { body?: string; headers: Record<string, string>; method: string }) => {
+      if (init.method === "POST") {
+        calls.push({ url, body: JSON.parse(init.body!), headers: init.headers });
+        return new Response(JSON.stringify({ checkout_id: "chk_1", checkout_url: "https://checkout.bachs.io/c/abc", status: "open" }), { status: 201 });
+      }
+      return new Response(JSON.stringify({ checkout_id: "chk_1", status: "completed", reference: "frenz_coin_dep_bx_" + "a".repeat(32), pricing: { currency: "NGN", amount: "1938.22" } }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const reference = "frenz_coin_dep_bx_" + "a".repeat(32);
+    const out = await createBachsCheckout({ reference, charge: { currency: "NGN", amountMinor: 193_822 }, email: "a@b.co", successUrl: "https://www.frenzsave.com/wallet?deposit=x", cancelUrl: "https://www.frenzsave.com/wallet?deposit=x", narration: "Frenz Coin deposit" }, { cfg, fetch: fetchMock });
+    expect(out).toEqual({ url: "https://checkout.bachs.io/c/abc", checkoutId: "chk_1", paymentCurrency: "NGN" });
+    expect(calls[0]!.body).toMatchObject({ pricing: { currency: "NGN", amount: "1938.22" }, payment_method_types: ["NGN_CARD", "NGN_BANK_TRANSFER"], reference });
+    expect(calls[0]!.headers["Idempotency-Key"]).toBe(reference);
+    expect(stored).toEqual([{ reference, checkout_id: "chk_1" }]);
+    expect(await verifyBachsByReference(reference, { cfg, fetch: fetchMock })).toMatchObject({ status: "success", amountMinor: 193_822, currency: "NGN", reference });
+  });
+  it("teeth: no stored id = not found (never a guess); a 4xx is a definite refusal, a 5xx / 409 / timeout is not", async () => {
+    expect((await verifyBachsByReference("frenz_coin_dep_bx_" + "b".repeat(32), { cfg })).status).toBe("not_found");
+    expect(bachsFailureIsDefinite(new BachsHttpError("bad", 400))).toBe(true);
+    expect(bachsFailureIsDefinite(new BachsLocalRefusal("x"))).toBe(true);
+    for (const e of [new BachsHttpError("x", 500), new BachsHttpError("x", 409), new BachsHttpError("x", 429), new Error("timeout")]) expect(bachsFailureIsDefinite(e)).toBe(false);
+  });
+});
+
+describe("what a checkout charges (owner: naira for Nigeria alone, USD for the rest of Africa)", () => {
+  it("Nigeria: the dollar price at the live naira rate, the rate pinned", async () => {
+    expect(await bachsChargeFor(140, "NG")).toEqual({ ok: true, currency: "NGN", amountMinor: 224_000, fxMinorPerUsd: 160_000 });
+  });
+  it("elsewhere in Africa: the dollars exactly as they are — no conversion on our side", async () => {
+    for (const c of ["GH", "KE", "ZA", "SN", null]) expect(await bachsChargeFor(140, c), String(c)).toEqual({ ok: true, currency: "USD", amountMinor: 140, fxMinorPerUsd: null });
+  });
+  it("teeth: no naira rate = no Nigerian checkout; a bad price = no checkout", async () => {
+    rate = { error: "rate-missing" };
+    expect(await bachsChargeFor(140, "NG")).toEqual({ ok: false });
+    for (const c of [0, -5, 1.5]) expect(await bachsChargeFor(c, "GH")).toEqual({ ok: false });
+  });
+});

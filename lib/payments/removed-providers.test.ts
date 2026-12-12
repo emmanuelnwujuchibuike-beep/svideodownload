@@ -12,9 +12,10 @@ import { isRemovedProviderReference } from "./removed-providers";
 const PAYSTACK_HERE = { country: "NG", paystackCountries: ["NG"] };
 
 /**
- * Bachs (bachs.io) was REMOVED on 2026-10-17 (owner). No code path may start, verify, settle or
- * refund a Bachs payment; its historical rows are kept and never touched by code; a saved setting
- * can't bring it back. docs/PAYMENTS.md → "Bachs removed".
+ * Bachs (bachs.io) was REMOVED on 2026-10-17 (owner) and came BACK on 2026-12-11 (owner: "replace kora with bachs")
+ * as ONE thing only: the hosted checkout for members in Africa (lib/bachs, the webhook, the payment-sheet quote). The
+ * 2026-10 integration (its routing provider, plan subscriptions, admin product check) stays gone, its references stay
+ * history, and no other file may reach Bachs's keys or API around lib/bachs.
  */
 
 const ROOT = process.cwd();
@@ -29,30 +30,38 @@ function sources(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-describe("Bachs is gone from the code", () => {
-  it("no Bachs route exists: the webhook, the admin product check, the Bachs plan cancel", () => {
-    for (const r of ["app/api/bachs/webhook/route.ts", "app/api/admin/ai/plans/verify-bachs/route.ts", "app/api/ai/subscriptions/cancel/route.ts"]) expect(existsSync(join(ROOT, r)), r).toBe(false);
+/** The only files that may talk to Bachs directly (keys, host): the rail itself and its webhook. */
+const BACHS_HOME = ["lib/bachs/client.ts", "lib/bachs/config.ts", "lib/bachs/charge.ts", "app/api/bachs/webhook/route.ts"];
+
+describe("Bachs is the Africa rail, and only that (2026-12-11)", () => {
+  it("the 2026-10 Bachs integration stays gone: its admin product check, its plan cancel, its modules", () => {
+    for (const r of ["app/api/admin/ai/plans/verify-bachs/route.ts", "app/api/ai/subscriptions/cancel/route.ts"]) expect(existsSync(join(ROOT, r)), r).toBe(false);
     for (const m of ["lib/payments/bachs.ts", "lib/ai/wallet/bachs-topup.ts", "lib/ai/credits/bachs-plans.ts"]) expect(existsSync(join(ROOT, m)), m).toBe(false);
+    for (const m of BACHS_HOME) expect(existsSync(join(ROOT, m)), m).toBe(true);
   });
 
-  /** what would mean a Bachs integration is back in a source file */
-  const integration = (src: string) => /@\/lib\/payments\/bachs\b|bachs-topup|bachs-plans|BACHS_(SECRET_KEY|WEBHOOK_SECRET|API_BASE)|api\.bachs\.io|\/api\/bachs\//.test(src);
+  /** what would mean a file reaches Bachs around lib/bachs (its keys, its host, the removed modules) */
+  const bypass = (src: string) => /@\/lib\/payments\/bachs\b|bachs-topup|bachs-plans|BACHS_(SECRET_KEY|WEBHOOK_SECRET|API_BASE)|api\.bachs\.io/.test(src);
 
-  it("no source file imports it, reads its keys or calls its API", () => {
-    const offenders = ["app", "lib", "features", "components"].flatMap((d) => sources(join(ROOT, d))).filter((f) => integration(readFileSync(f, "utf8")));
-    expect(offenders.map((f) => f.slice(ROOT.length + 1))).toEqual([]);
+  it("no file outside lib/bachs and its webhook reads Bachs's keys or calls its API", () => {
+    const offenders = ["app", "lib", "features", "components"]
+      .flatMap((d) => sources(join(ROOT, d)))
+      .map((f) => f.slice(ROOT.length + 1).replace(/\\/g, "/"))
+      .filter((f) => !BACHS_HOME.includes(f) && bypass(read(f)));
+    expect(offenders).toEqual([]);
     // reads every source file: ~5 s on a busy machine, so the default 5 s timeout made it flaky (2026-10-19)
   }, 30_000);
 
-  it("teeth: each way back in is caught", () => {
-    expect(integration(`import { createBachsCheckout } from "@/lib/payments/bachs";`)).toBe(true);
-    expect(integration(`const k = process.env.BACHS_SECRET_KEY;`)).toBe(true);
-    expect(integration(`fetch("https://api.bachs.io/v1/checkout-sessions")`)).toBe(true);
-    expect(integration(`// a removed provider's reference (Bachs, 2026-10-17)`)).toBe(false);
+  it("teeth: each way around lib/bachs is caught", () => {
+    expect(bypass(`import { createBachsCheckout } from "@/lib/payments/bachs";`)).toBe(true);
+    expect(bypass(`const k = process.env.BACHS_SECRET_KEY;`)).toBe(true);
+    expect(bypass(`fetch("https://api.bachs.io/v1/checkout-sessions")`)).toBe(true);
+    expect(bypass(`import { createBachsCheckout } from "@/lib/bachs/client";`)).toBe(false);
   });
 
-  it("the env template names no Bachs variable", () => {
-    expect(read(".env.example")).not.toMatch(/BACHS_/);
+  it("the env template names the Bachs keys the rail needs", () => {
+    expect(read(".env.example")).toMatch(/BACHS_SECRET_KEY=/);
+    expect(read(".env.example")).toMatch(/BACHS_WEBHOOK_SECRET=/);
   });
 });
 

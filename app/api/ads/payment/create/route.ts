@@ -32,7 +32,7 @@ export function POST(request: Request) {
       email,
       campaignId: str(body.campaignId, 64),
       quoteId: str(body.quoteId, 64),
-      rail: region === "world" ? "wallet" : region === "africa" ? "korapay" : null,
+      rail: region === "world" ? "wallet" : region === "africa" ? "bachs" : null,
       africaCountry: where?.ok ? where.country : undefined,
       // Part 6: an extension of a running campaign - the quote says so and the database re-checks it
       extension: body.extension === true,

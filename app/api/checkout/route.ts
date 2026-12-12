@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { resolvePlanCheckout } from "@/lib/ai/credits/plan-attempts";
-import { openKorapayPlanMonth } from "@/lib/ai/credits/plan-oneoff";
+import { openAfricaPlanMonth } from "@/lib/ai/credits/plan-oneoff";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { getUserPlan, planRank } from "@/lib/monetization/plan";
 import { getPricing } from "@/lib/monetization/pricing";
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
 
   // a member on a higher plan has nothing to buy; the SAME plan paid by the month (Korapay or the wallet) may be paid again
   const { data: currentRow } = await createAdminClient().from("subscriptions").select("provider").eq("user_id", user.id).maybeSingle();
-  const monthly = (currentRow as { provider?: string | null } | null)?.provider === "korapay" || (currentRow as { provider?: string | null } | null)?.provider === "wallet";
+  const monthly = ["korapay", "bachs", "wallet"].includes(String((currentRow as { provider?: string | null } | null)?.provider));
   const rank = planRank(await getUserPlan(user.id));
   if (rank > planRank(planId) || (rank === planRank(planId) && !monthly)) {
     return NextResponse.json({ error: "You're already on this plan.", alreadyOn: planId }, { status: 409 });
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
   const base = SITE_URL || new URL(request.url).origin;
   // the price members are SHOWN on /pricing (a plain $ amount) — the only amount ever charged
   const pricing = await getPricing();
-  const out = await openKorapayPlanMonth({
+  const out = await openAfricaPlanMonth({
     purpose: "site_subscription",
     userId: user.id,
     email: user.email,

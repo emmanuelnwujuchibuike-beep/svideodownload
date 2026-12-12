@@ -3,11 +3,13 @@ import "server-only";
 import { depositRulesForDb, type FrenzCoinConfig } from "@/lib/coin/config";
 import { verifyFlutterwaveByReference } from "@/lib/flutterwave/client";
 import { FLUTTERWAVE_CHECKOUT_CURRENCY, flutterwaveConfigured, getFlutterwaveConfig } from "@/lib/flutterwave/config";
-import { korapayChargeFor } from "@/lib/korapay/charge";
-import { createKorapayCheckout, korapayFailureIsDefinite, verifyKorapayByReference } from "@/lib/korapay/client";
+import { bachsChargeFor } from "@/lib/bachs/charge";
+import { bachsFailureIsDefinite, createBachsCheckout, verifyBachsByReference } from "@/lib/bachs/client";
+import { bachsEnabled } from "@/lib/bachs/config";
+import { verifyKorapayByReference } from "@/lib/korapay/client";
 import { korapayEnabled } from "@/lib/korapay/config";
 import { chargeMatches, type ChargeProvider, type VerifiedCharge } from "@/lib/payments/charge";
-import { flutterwaveReferencePurpose, korapayReferencePurpose, newKorapayReference } from "@/lib/payments/references";
+import { bachsReferencePurpose, flutterwaveReferencePurpose, korapayReferencePurpose, newBachsReference } from "@/lib/payments/references";
 import { paystackEnabled, paystackRefusedForSure, verifyTransaction } from "@/lib/paystack/paystack";
 import { SITE_URL } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -62,16 +64,16 @@ export const isPaystackCoinDepositReference = (r: unknown): r is string => typeo
 export const isCoinDepositReference = (r: unknown): r is string => coinDepositProviderOf(r) !== null;
 /** The rail a coin deposit reference was minted for — never guessed from anything else (2026-12-11: Korapay's `_kp_`). */
 export const coinDepositProviderOf = (r: unknown): ChargeProvider | null =>
-  isPaystackCoinDepositReference(r) ? "paystack" : flutterwaveReferencePurpose(r) === "coin_deposit" ? "flutterwave" : korapayReferencePurpose(r) === "coin_deposit" ? "korapay" : null;
+  isPaystackCoinDepositReference(r) ? "paystack" : flutterwaveReferencePurpose(r) === "coin_deposit" ? "flutterwave" : korapayReferencePurpose(r) === "coin_deposit" ? "korapay" : bachsReferencePurpose(r) === "coin_deposit" ? "bachs" : null;
 
 /** Ask the rail that collected a coin deposit about it — the reference's own rail, never another. */
 function verifyCoinCharge(provider: ChargeProvider, reference: string): Promise<VerifiedCharge> {
-  return provider === "paystack" ? verifyPaystackCoinCharge(reference) : provider === "korapay" ? verifyKorapayByReference(reference) : verifyFlutterwaveByReference(reference);
+  return provider === "paystack" ? verifyPaystackCoinCharge(reference) : provider === "bachs" ? verifyBachsByReference(reference) : provider === "korapay" ? verifyKorapayByReference(reference) : verifyFlutterwaveByReference(reference);
 }
 
 /** Can the rail be asked at all (its key is set)? An attempt on a rail that can't be asked stays open, asked again later. */
 async function railAskable(provider: ChargeProvider): Promise<boolean> {
-  return provider === "flutterwave" ? flutterwaveConfigured(await getFlutterwaveConfig()) : provider === "korapay" ? korapayEnabled() : paystackEnabled();
+  return provider === "flutterwave" ? flutterwaveConfigured(await getFlutterwaveConfig()) : provider === "bachs" ? bachsEnabled() : provider === "korapay" ? korapayEnabled() : paystackEnabled();
 }
 
 type Fail = { ok: false; status: number; reason: string; error: string };
@@ -87,7 +89,8 @@ export const coinDepositReturnUrl = (reference: string) => `${SITE_URL}/wallet?d
  * Frenz Coin → Deposit methods; the rest of the world deposits crypto.
  */
 export function coinDepositCardAvailable(config: Pick<FrenzCoinConfig, "depositMethods">): boolean {
-  return korapayEnabled() && config.depositMethods.korapay;
+  // the Africa card switch (Admin → Frenz Coin; stored under its old name) now opens Bachs (2026-12-11)
+  return bachsEnabled() && config.depositMethods.korapay;
 }
 
 /**
@@ -104,7 +107,7 @@ export async function beginCoinDeposit(opts: { userId: string; email: string; am
   if (typeof amount !== "number" || !Number.isSafeInteger(amount) || amount <= 0 || typeof key !== "string" || !KEY.test(key)) return fail(400, "invalid", "That request isn't valid.");
   if (amount < c.deposits.minCents || amount > c.deposits.maxCents) return fail(400, "amount_out_of_range", `Deposit between ${usd(c.deposits.minCents)} and ${usd(c.deposits.maxCents)}.`);
   if (!coinDepositCardAvailable(c)) return fail(503, "rail_unavailable", "Deposits aren't available right now.");
-  return (await openKorapayDeposit(opts, amount, key, c)).out;
+  return (await openBachsDeposit(opts, amount, key, c)).out;
 }
 
 /** `next`: the rail DEFINITELY created nothing, so the next one may be tried. `wrote`: an attempt row now holds the key. */
@@ -158,25 +161,25 @@ async function closeAttempt(reference: string, provider: ChargeProvider, definit
 
 const refusedOut = (definite: boolean) => (definite ? fail(503, "checkout_refused", "We couldn't start that payment. Try again.") : fail(503, "checkout_unknown", "We couldn't confirm the payment page opened. Nothing more will be charged — try again in a few minutes."));
 
-/** The Korapay rail: the dollar amount, converted by Korapay into the member's currency (DCC). The row pins USD. */
-async function openKorapayDeposit(opts: { userId: string; email: string; africaCountry: string }, amount: number, key: string, c: FrenzCoinConfig): Promise<Opened> {
-  // what Korapay charges (naira at the live rate, or the dollars); the coins credited are always the dollar amount
-  const charge = await korapayChargeFor(amount, opts.africaCountry);
+/** The Bachs rail (2026-12-11): naira in Nigeria at the live rate, the dollar amount elsewhere in Africa. */
+async function openBachsDeposit(opts: { userId: string; email: string; africaCountry: string }, amount: number, key: string, c: FrenzCoinConfig): Promise<Opened> {
+  // what Bachs charges (naira at the live rate, or the dollars); the coins credited are always the dollar amount
+  const charge = await bachsChargeFor(amount, opts.africaCountry);
   if (!charge.ok) return { out: fail(503, "checkout_refused", "Deposits by card aren't available right now. Try again shortly."), next: false, wrote: false };
-  const reference = newKorapayReference("coin_deposit");
+  const reference = newBachsReference("coin_deposit");
   // 🔴 written BEFORE the provider is called: a checkout never exists without its attempt row
-  const begun = await beginAttempt(opts, "korapay", reference, amount, { amountMinor: charge.amountMinor, currency: charge.currency }, key, c);
+  const begun = await beginAttempt(opts, "bachs", reference, amount, { amountMinor: charge.amountMinor, currency: charge.currency }, key, c);
   if (!begun.ok) return { out: begun.out, next: false, wrote: false };
   try {
-    const { url, paymentCurrency } = await createKorapayCheckout({ reference, charge, email: opts.email, redirectUrl: coinDepositReturnUrl(reference), notificationUrl: `${SITE_URL}/api/korapay/webhook`, narration: "Frenz Coin deposit", country: opts.africaCountry, metadata: { purpose: "coin-deposit" } });
+    const { url, paymentCurrency } = await createBachsCheckout({ reference, charge, email: opts.email, successUrl: coinDepositReturnUrl(reference), cancelUrl: coinDepositReturnUrl(reference), narration: "Frenz Coin deposit", metadata: { purpose: "coin-deposit" } });
     await createAdminClient().from("ai_topup_attempts").update({ checkout_url: url, updated_at: new Date().toISOString() }).eq("reference", reference);
-    console.info("[payments] checkout_created", { provider: "korapay", purpose: "coin_deposit", userId: opts.userId, reference, paymentCurrency });
+    console.info("[payments] checkout_created", { provider: "bachs", purpose: "coin_deposit", userId: opts.userId, reference, paymentCurrency });
     return { out: { ok: true, url, reference, amountCents: amount, holdHours: begun.holdHours, reused: false }, next: false, wrote: true };
   } catch (e) {
-    const definite = korapayFailureIsDefinite(e);
-    await closeAttempt(reference, "korapay", definite);
+    const definite = bachsFailureIsDefinite(e);
+    await closeAttempt(reference, "bachs", definite);
     // never the provider's message: it can carry the request back
-    console.error("[coin/deposit] korapay initialize failed", { userId: opts.userId, reference, definite, error: e instanceof Error ? e.name : "unknown", message: e instanceof Error ? e.message.slice(0, 200) : null });
+    console.error("[coin/deposit] bachs checkout failed", { userId: opts.userId, reference, definite, error: e instanceof Error ? e.name : "unknown", message: e instanceof Error ? e.message.slice(0, 200) : null });
     return { out: refusedOut(definite), next: definite, wrote: true };
   }
 }
@@ -289,7 +292,7 @@ export async function settleCoinDeposit(reference: string, opts: { userId?: stri
 
   // the provider no longer says "paid" about a deposit we settled (a refund?): logged for a person, nothing changes here
   if (row.status === "success") {
-    await audit("coin_deposit_provider_status_review", reference, { provider_status: charge.status, review: `A settled coin deposit is no longer shown as paid. Check the ${provider === "paystack" ? "Paystack" : provider === "korapay" ? "Korapay" : "Flutterwave"} dashboard; record any refund in Admin.` });
+    await audit("coin_deposit_provider_status_review", reference, { provider_status: charge.status, review: `A settled coin deposit is no longer shown as paid. Check the ${provider === "paystack" ? "Paystack" : provider === "bachs" ? "Bachs" : provider === "korapay" ? "Korapay" : "Flutterwave"} dashboard; record any refund in Admin.` });
     return { kind: "review" };
   }
   const age = Date.now() - Date.parse(row.created_at);

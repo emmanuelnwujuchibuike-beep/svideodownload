@@ -43,15 +43,16 @@ vi.mock("@/lib/landing/settings", async () => {
     }),
   };
 });
-vi.mock("@/lib/korapay/client", async (orig) => ({
-  ...(await orig<typeof import("@/lib/korapay/client")>()),
-  createKorapayCheckout: async (o: { reference: string }) => {
+vi.mock("@/lib/bachs/client", async (orig) => ({
+  ...(await orig<typeof import("@/lib/bachs/client")>()),
+  createBachsCheckout: async (o: { reference: string }) => {
     order.push(`init:${db.tables.ai_topup_attempts?.some((r) => r.reference === o.reference) ? "row-first" : "NO-ROW"}`);
     return initAnswer(o);
   },
-  verifyKorapayByReference: async (ref: string) => verifyAnswer(ref),
+  verifyBachsByReference: async (ref: string) => verifyAnswer(ref),
 }));
-process.env.KORAPAY_SECRET_KEY = "sk_test_0123456789abcdef";
+process.env.BACHS_SECRET_KEY = "sk_test_0123456789abcdef";
+process.env.BACHS_WEBHOOK_SECRET = "whsec_test_0123456789";
 // the dollar rail (KORAPAY_CURRENCY=USD); the naira default is covered in lib/korapay/korapay.test.ts and topup-korapay.test.ts
 process.env.KORAPAY_CURRENCY = "USD";
 
@@ -59,13 +60,13 @@ const USER = "11111111-1111-4111-8111-111111111111";
 const { POST } = await import("@/app/api/ai/subscriptions/checkout/route");
 const { reconcilePendingPlanAttempts, isPlanReference } = await import("./plan-attempts");
 const { getLandingSettings } = await import("@/lib/landing/settings");
-const { KorapayHttpError } = await import("@/lib/korapay/client");
+const { BachsHttpError } = await import("@/lib/bachs/client");
 
 const checkout = (plan = "ai_pro", region: string | null = "africa") =>
   POST(new Request("https://frenzsave.com/api/ai/subscriptions/checkout", { method: "POST", headers: { "content-type": "application/json", "cf-ipcountry": ip }, body: JSON.stringify(region === null ? { plan } : { plan, region }) }));
 const attempts = () => (db.tables.ai_topup_attempts ?? []).filter((r) => r.purpose === "ai_subscription");
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
-const charge = (ref: string, over: Partial<VerifiedCharge> = {}): VerifiedCharge => ({ provider: "korapay", reference: ref, externalId: "KPY-77", status: "success", amountMinor: 1000, currency: "USD", channel: "card", paidAt: new Date().toISOString(), reason: null, ...over });
+const charge = (ref: string, over: Partial<VerifiedCharge> = {}): VerifiedCharge => ({ provider: "bachs", reference: ref, externalId: "KPY-77", status: "success", amountMinor: 1000, currency: "USD", channel: "card", paidAt: new Date().toISOString(), reason: null, ...over });
 async function sweep() {
   // let every attempt be due (older than the 2-minute floor and the 5-minute recheck)
   for (const r of attempts()) {
@@ -113,8 +114,8 @@ describe("AI plan checkout — the attempt is written first", () => {
     expect(order).toEqual(["init:row-first"]);
     const [a] = attempts();
     expect(isPlanReference(a!.reference)).toBe(true);
-    expect(String(a!.reference)).toMatch(/^frenz_ai_plan_kp_/);
-    expect(a).toMatchObject({ user_id: USER, provider: "korapay", purpose: "ai_subscription", item_id: "ai_pro", provider_amount: 1000, provider_currency: "USD", checkout_url: expect.stringContaining("checkout.korapay.com") });
+    expect(String(a!.reference)).toMatch(/^frenz_ai_plan_bx_/);
+    expect(a).toMatchObject({ user_id: USER, provider: "bachs", purpose: "ai_subscription", item_id: "ai_pro", provider_amount: 1000, provider_currency: "USD", checkout_url: expect.stringContaining("checkout.korapay.com") });
   });
 
   it("a second tap reuses the open checkout — one intent, one checkout", async () => {
@@ -140,7 +141,7 @@ describe("AI plan checkout — the attempt is written first", () => {
 
   it("a held attempt Korapay never created is released, and a new checkout may open", async () => {
     initAnswer = async () => {
-      throw new KorapayHttpError("upstream", 502);
+      throw new BachsHttpError("upstream", 502);
     };
     await checkout();
     verifyAnswer = (ref) => charge(ref, { status: "not_found", amountMinor: null, currency: null });
@@ -151,7 +152,7 @@ describe("AI plan checkout — the attempt is written first", () => {
 
   it("a definite refusal (4xx) closes the attempt as failed", async () => {
     initAnswer = async () => {
-      throw new KorapayHttpError("Invalid currency", 400);
+      throw new BachsHttpError("Invalid currency", 400);
     };
     expect((await checkout()).status).toBe(503);
     expect(attempts()[0]).toMatchObject({ status: "failed" });
@@ -164,7 +165,7 @@ describe("AI plan recovery — activated once, only on an exact verified charge"
     const s1 = await sweep();
     expect(s1).toMatchObject({ settled: 1 });
     expect(db.tables.ai_subscriptions).toHaveLength(1);
-    expect(db.tables.ai_subscriptions![0]).toMatchObject({ user_id: USER, plan: "ai_pro", status: "active", provider: "korapay" });
+    expect(db.tables.ai_subscriptions![0]).toMatchObject({ user_id: USER, plan: "ai_pro", status: "active", provider: "bachs" });
     expect(attempts()[0]).toMatchObject({ status: "success", charge_id: "KPY-77" });
     const s2 = await sweep();
     expect(s2.examined).toBe(0);
@@ -172,7 +173,7 @@ describe("AI plan recovery — activated once, only on an exact verified charge"
   });
 
   it("wrong amount, wrong currency, another reference or another rail → no plan, held as a mismatch", async () => {
-    for (const over of [{ amountMinor: 999 }, { amountMinor: 1001 }, { currency: "NGN" }, { reference: "frenz_ai_plan_kp_other" }, { provider: "paystack" as const }]) {
+    for (const over of [{ amountMinor: 999 }, { amountMinor: 1001 }, { currency: "NGN" }, { reference: "frenz_ai_plan_bx_other" }, { provider: "paystack" as const }]) {
       db = fakeDb({ ai_topup_attempts: [], ai_subscriptions: [] });
       db.unique.ai_topup_attempts = [["reference"]];
       await checkout();
@@ -201,6 +202,7 @@ describe("plans that still renew on Paystack run to their end", () => {
   it("the sweep touches only OUR references; Paystack's renewal events stay with Paystack's webhook", () => {
     expect(isPlanReference("frenz_ai_plan_2b1c8f8e-1111-4111-8111-111111111111")).toBe(true);
     expect(isPlanReference("frenz_ai_plan_kp_2b1c8f8e-1111-4111-8111-111111111111")).toBe(true);
+    expect(isPlanReference(`frenz_ai_plan_bx_${"a".repeat(32)}`)).toBe(true);
     for (const r of ["T123456789", "re4lyvq3s3", "frenz_cr_topup_2b1c8f8e-1111-4111-8111-111111111111", "frenz_bachs_plan_1"]) expect(isPlanReference(r), r).toBe(false);
     const hook = readFileSync(join(process.cwd(), "app/api/paystack/webhook/route.ts"), "utf8");
     for (const e of ["subscription.create", "subscription.disable", "subscription.not_renew", "invoice.update", "invoice.payment_failed"]) expect(hook).toContain(`"${e}"`);

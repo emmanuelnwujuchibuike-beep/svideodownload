@@ -167,7 +167,7 @@ export function korapayMinor(major: unknown, currency: string | null): number | 
 
 /* ─────────────────────────────── checkout ─────────────────────────────── */
 
-/** What a checkout charges: USD cents (Korapay may convert, DCC) or a local amount in minor units (`korapayChargeFor`). */
+/** What a checkout charges: USD cents (Korapay may convert, DCC) or a local amount in minor units (Bachs: `bachsChargeFor`). */
 export interface KorapayChargeAmount {
   currency: string;
   amountMinor: number;

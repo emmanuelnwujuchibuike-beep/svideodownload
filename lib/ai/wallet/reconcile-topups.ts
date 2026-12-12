@@ -5,7 +5,8 @@ import { after } from "next/server";
 import { settleFlutterwaveTopup } from "@/lib/ai/wallet/flutterwave-settle";
 import { settleCharacterReplaceCharge, settleUnpaidTopup } from "@/lib/ai/wallet/paystack-settle";
 import { flutterwaveConfigured, getFlutterwaveConfig } from "@/lib/flutterwave/config";
-import { isFlutterwaveReference, isKorapayReference } from "@/lib/payments/references";
+import { isBachsReference, isFlutterwaveReference, isKorapayReference } from "@/lib/payments/references";
+import { bachsEnabled } from "@/lib/bachs/config";
 import { korapayEnabled } from "@/lib/korapay/config";
 import { CHARACTER_REPLACE_TOPUP_PURPOSE, paystackEnabled, paystackRefusedForSure, verifyTransaction } from "@/lib/paystack/paystack";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -92,14 +93,14 @@ async function claim(row: TopupAttemptRow): Promise<boolean> {
  * off the money path. Never throws: an unreachable provider is `verification_failed` (the row stays open).
  */
 export async function reconcileTopupAttempt(row: TopupAttemptRow, opts: { claimed?: boolean } = {}): Promise<TopupReconcileOutcome> {
-  if (!(OPEN as readonly string[]).includes(row.status)) return "skipped";
+  if (!(OPEN as readonly string[]).includes(row.status) || !liveRow(row)) return "skipped";
   if (!opts.claimed && !(await claim(row))) return "skipped";
   try {
     // 2026-12-11: Korapay top-ups settle through the same attempt-row path as Flutterwave's
-    if (row.provider === "flutterwave" || row.provider === "korapay") {
-      if (row.provider === "flutterwave" ? !isFlutterwaveReference(row.reference) : !isKorapayReference(row.reference)) return "mismatched";
+    if (row.provider === "flutterwave" || row.provider === "korapay" || row.provider === "bachs") {
+      if (row.provider === "flutterwave" ? !isFlutterwaveReference(row.reference) : row.provider === "bachs" ? !isBachsReference(row.reference) : !isKorapayReference(row.reference)) return "mismatched";
       // the API can't be asked without a key: left open, asked again once it is set
-      if (row.provider === "flutterwave" ? !flutterwaveConfigured(await getFlutterwaveConfig()) : !korapayEnabled()) return "skipped";
+      if (row.provider === "flutterwave" ? !flutterwaveConfigured(await getFlutterwaveConfig()) : row.provider === "bachs" ? !bachsEnabled() : !korapayEnabled()) return "skipped";
       const out = await settleFlutterwaveTopup(row.reference, { userId: row.user_id });
       if (out.kind === "credited") {
         after(out.announce);
@@ -110,7 +111,7 @@ export async function reconcileTopupAttempt(row: TopupAttemptRow, opts: { claime
       return "mismatched";
     }
     if (row.provider === "paystack") {
-      if (!row.reference.startsWith(`${CHARACTER_REPLACE_TOPUP_PURPOSE}_`) || isFlutterwaveReference(row.reference) || isKorapayReference(row.reference)) return "mismatched";
+      if (!row.reference.startsWith(`${CHARACTER_REPLACE_TOPUP_PURPOSE}_`) || isFlutterwaveReference(row.reference) || isKorapayReference(row.reference) || isBachsReference(row.reference)) return "mismatched";
       if (!(await paystackEnabled())) return "skipped";
       let charge;
       try {
@@ -161,6 +162,12 @@ export interface ReconcileSummary {
   verificationFailed: number;
   skipped: number;
 }
+/**
+ * 🔴 A Bachs row from the 2026-10 integration (removed 2026-10-17, references `frenz_bachs_…`) is history: never
+ * selected, asked or settled. Only the Africa rail's own `_bx_` references (2026-12-11) are live.
+ */
+const liveRow = (r: TopupAttemptRow) => r.provider !== "bachs" || isBachsReference(r.reference);
+
 const empty = (): ReconcileSummary => ({ examined: 0, settled: 0, pending: 0, failed: 0, mismatched: 0, verificationFailed: 0, skipped: 0 });
 function tally(s: ReconcileSummary, o: TopupReconcileOutcome): void {
   s.examined += 1;
@@ -183,7 +190,7 @@ export async function reconcilePendingTopups(opts: { limit?: number; budgetMs?: 
     .from("ai_topup_attempts")
     .select(COLUMNS)
     .eq("purpose", "wallet_topup")
-    .in("provider", ["paystack", "flutterwave", "korapay"])
+    .in("provider", ["paystack", "flutterwave", "korapay", "bachs"])
     .in("status", [...OPEN])
     .lte("created_at", new Date(now - 2 * MIN_AGE_MS).toISOString())
     .gte("created_at", new Date(now - WINDOW_MS).toISOString())
@@ -191,7 +198,7 @@ export async function reconcilePendingTopups(opts: { limit?: number; budgetMs?: 
     .order("created_at", { ascending: true })
     .limit(limit);
   if (error) return out;
-  for (const row of (data ?? []) as TopupAttemptRow[]) {
+  for (const row of ((data ?? []) as TopupAttemptRow[]).filter(liveRow)) {
     if (Date.now() > deadline) break;
     tally(out, await reconcileTopupAttempt(row));
   }
@@ -206,7 +213,7 @@ export async function reconcileMemberTopups(userId: string): Promise<{ credited:
     .select(COLUMNS)
     .eq("user_id", userId)
     .eq("purpose", "wallet_topup")
-    .in("provider", ["paystack", "flutterwave", "korapay"])
+    .in("provider", ["paystack", "flutterwave", "korapay", "bachs"])
     .in("status", [...OPEN])
     .gte("created_at", new Date(now - WINDOW_MS).toISOString())
     .lte("created_at", new Date(now - MIN_AGE_MS).toISOString())
@@ -215,7 +222,7 @@ export async function reconcileMemberTopups(userId: string): Promise<{ credited:
     .limit(5);
   if (error || !data?.length) return { credited: 0 };
   let credited = 0;
-  for (const row of data as TopupAttemptRow[]) if ((await reconcileTopupAttempt(row)) === "settled") credited += 1;
+  for (const row of (data as TopupAttemptRow[]).filter(liveRow)) if ((await reconcileTopupAttempt(row)) === "settled") credited += 1;
   return { credited };
 }
 
@@ -238,13 +245,13 @@ export async function resolveHeldTopups(userId: string): Promise<"clear" | "held
     .select(COLUMNS)
     .eq("user_id", userId)
     .eq("purpose", "wallet_topup")
-    .in("provider", ["paystack", "flutterwave", "korapay"])
+    .in("provider", ["paystack", "flutterwave", "korapay", "bachs"])
     .eq("status", "verification_required")
     .gte("created_at", new Date(Date.now() - WINDOW_MS).toISOString())
     .limit(5);
   // the ledger can't be read: no checkout at all (nothing could be recorded either)
   if (error) return "unavailable";
-  for (const row of (data ?? []) as TopupAttemptRow[]) {
+  for (const row of ((data ?? []) as TopupAttemptRow[]).filter(liveRow)) {
     const o = await reconcileTopupAttempt(row, { claimed: true });
     if (o !== "settled" && o !== "failed") return "held";
   }

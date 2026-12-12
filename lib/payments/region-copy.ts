@@ -4,6 +4,6 @@
  */
 export const REGION_COPY = {
   required: "Choose where you're paying from first.",
-  blocked: "Korapay is only for members in Africa. Choose Rest of the world to pay with crypto.",
+  blocked: "Card and bank payments are only for members in Africa. Choose Rest of the world to pay with crypto.",
   cryptoOnly: "Outside Africa, payments are made in crypto through your wallet.",
 } as const;

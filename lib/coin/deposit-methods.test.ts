@@ -32,9 +32,9 @@ describe("Frenz Coin deposit methods", () => {
     expect(console).toContain('{ id: "methods", label: "Deposit methods" },');
     expect(console).toContain('{t.id === "methods" ? <CoinDepositMethodsPanel');
     expect(readFileSync("features/admin/frenz-coin/coin-deposit-methods.tsx", "utf8")).toContain('{ frenzCoin: { depositMethods: { [id]: v } } }');
-    // 2026-12-11: the switch that works is Korapay's — the deposit route AND the deposit page both obey it
+    // 2026-12-11: the Africa card switch (stored as korapay) now opens Bachs — the deposit route AND the deposit page both obey it
     const deposits = readFileSync("lib/coin/deposits.ts", "utf8");
-    expect(deposits).toContain("return korapayEnabled() && config.depositMethods.korapay;");
+    expect(deposits).toContain("return bachsEnabled() && config.depositMethods.korapay;");
     expect(deposits).toContain('if (!coinDepositCardAvailable(c)) return fail(503, "rail_unavailable"');
     expect(readFileSync("app/(app)/wallet/deposit/page.tsx", "utf8")).toContain("coinDepositCardAvailable(settings.frenzCoin)");
   });

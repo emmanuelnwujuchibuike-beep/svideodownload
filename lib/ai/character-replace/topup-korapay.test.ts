@@ -28,26 +28,27 @@ vi.mock("@/lib/landing/settings", async () => {
   const { normalizeAiWalletConfig } = await import("@/lib/ai/credits/wallet-config");
   return { getLandingSettings: async () => ({ frenzAiCurrency: walletCurrency, frenzAiPlans: { credits: { centsPerCredit: 10 }, wallet: normalizeAiWalletConfig(null) }, frenzAiCharacterReplace: { recharge: { checkoutCurrency: "NGN" } } }) };
 });
-vi.mock("@/lib/korapay/client", async (orig) => ({
-  ...(await orig<typeof import("@/lib/korapay/client")>()),
-  createKorapayCheckout: (o: { reference: string } & Record<string, unknown>) => {
+vi.mock("@/lib/bachs/client", async (orig) => ({
+  ...(await orig<typeof import("@/lib/bachs/client")>()),
+  createBachsCheckout: (o: { reference: string } & Record<string, unknown>) => {
     order.push(`korapay:${db.tables.ai_topup_attempts?.some((r) => r.reference === o.reference) ? "row-first" : "NO-ROW"}`);
     sent.push(o);
     return kpCreate(o);
   },
-  verifyKorapayByReference: (ref: string) => kpVerify(ref),
+  verifyBachsByReference: (ref: string) => kpVerify(ref),
 }));
 vi.mock("@/lib/paystack/paystack", async (orig) => ({ ...(await orig<typeof import("@/lib/paystack/paystack")>()), paystackEnabled: async () => true, initializeAiTopup: () => retired() }));
 vi.mock("@/lib/flutterwave/client", async (orig) => ({ ...(await orig<typeof import("@/lib/flutterwave/client")>()), createFlutterwaveCheckout: () => retired() }));
 vi.mock("@/lib/ai/character-replace/recharge-server", () => ({ creditVerifiedCharacterReplaceRecharge: vi.fn(async () => ({ balanceAfterCents: 0, credits: 0, bonusCredits: 0 })), announceCharacterReplaceRecharge: async () => {} }));
 vi.mock("@/lib/ai/wallet/paystack-settle", () => ({ settleUnpaidTopup: async () => {} }));
 vi.mock("@/lib/ai/character-replace/fx-rate-server", () => ({ resolveCheckoutRate: async () => ({ minorPerUsd: 160_000, marketPerUsd: 1600, markupPercent: 0, source: "live", fetchedAt: null, provider: "test" }) }));
-process.env.KORAPAY_SECRET_KEY = "sk_test_0123456789abcdef";
+process.env.BACHS_SECRET_KEY = "sk_test_0123456789abcdef";
+process.env.BACHS_WEBHOOK_SECRET = "whsec_test_0123456789";
 // the dollar rail (KORAPAY_CURRENCY=USD); the naira default is covered in lib/korapay/korapay.test.ts and topup-korapay.test.ts
 process.env.KORAPAY_CURRENCY = "USD";
 
 const { beginCharacterReplaceTopup } = await import("./topup-server");
-const { KorapayHttpError } = await import("@/lib/korapay/client");
+const { BachsHttpError } = await import("@/lib/bachs/client");
 
 const USER = "11111111-1111-4111-8111-111111111111";
 const start = (over: Partial<Parameters<typeof beginCharacterReplaceTopup>[0]> = {}) => beginCharacterReplaceTopup({ userId: USER, email: "a@b.co", packId: "pack_100", returnTo: "/ai/usage", africaCountry: "GH", ...over });
@@ -73,21 +74,21 @@ beforeEach(() => {
 describe("AI credit top-up — Korapay (Africa)", () => {
   it("the attempt row is written BEFORE Korapay is called, at the exact dollar price; our reference rides on the return URL", async () => {
     const r = await start();
-    expect(r).toMatchObject({ ok: true, url: expect.stringMatching(/^https:\/\/checkout\.korapay\.com\//), provider: "korapay" });
+    expect(r).toMatchObject({ ok: true, url: expect.stringMatching(/^https:\/\/checkout\.korapay\.com\//), provider: "bachs" });
     expect(order).toEqual(["korapay:row-first"]);
     const [row] = rows();
-    expect(String(row!.reference)).toMatch(/^frenz_cr_topup_kp_/);
-    expect(row).toMatchObject({ user_id: USER, provider: "korapay", currency: "USD", provider_currency: "USD", status: "pending", checkout_url: expect.stringContaining("checkout.korapay.com") });
+    expect(String(row!.reference)).toMatch(/^frenz_cr_topup_bx_/);
+    expect(row).toMatchObject({ user_id: USER, provider: "bachs", currency: "USD", provider_currency: "USD", status: "pending", checkout_url: expect.stringContaining("checkout.korapay.com") });
     expect(row!.provider_amount).toBe(row!.amount_cents);
-    expect(sent[0]).toMatchObject({ reference: row!.reference, charge: { currency: "USD", amountMinor: row!.amount_cents }, country: "GH" });
+    expect(sent[0]).toMatchObject({ reference: row!.reference, charge: { currency: "USD", amountMinor: row!.amount_cents } });
     // Korapay's docs don't promise to append the reference on return — so it is ours, in the URL we give
-    expect(String(sent[0]!.redirectUrl)).toContain(`reference=${row!.reference}`);
+    expect(String(sent[0]!.successUrl)).toContain(`reference=${row!.reference}`);
     expect(retired).not.toHaveBeenCalled();
   });
 
   it("a DEFINITE Korapay refusal (4xx): the attempt is closed as failed, 503 (never 502)", async () => {
     kpCreate = async () => {
-      throw new KorapayHttpError("Invalid currency", 400);
+      throw new BachsHttpError("Invalid currency", 400);
     };
     expect(await start()).toMatchObject({ ok: false, status: 503 });
     expect(rows()[0]).toMatchObject({ status: "failed" });
@@ -99,7 +100,7 @@ describe("AI credit top-up — Korapay (Africa)", () => {
     };
     expect(await start()).toMatchObject({ ok: false, status: 503 });
     expect(rows()[0]).toMatchObject({ status: "verification_required" });
-    kpVerify = async (ref) => ({ provider: "korapay", reference: ref, externalId: null, status: "pending", amountMinor: null, currency: null, channel: null, paidAt: null, reason: null });
+    kpVerify = async (ref) => ({ provider: "bachs", reference: ref, externalId: null, status: "pending", amountMinor: null, currency: null, channel: null, paidAt: null, reason: null });
     kpCreate = async (o) => ({ url: `https://checkout.korapay.com/${o.reference}`, paymentCurrency: "GHS" });
     expect(await start()).toMatchObject({ ok: false, status: 409 });
     expect(order).toHaveLength(1);
@@ -108,10 +109,10 @@ describe("AI credit top-up — Korapay (Africa)", () => {
 
   it("a held attempt Korapay has never heard of (no link was handed out) is released, then a new checkout opens", async () => {
     kpCreate = async () => {
-      throw new KorapayHttpError("upstream", 503);
+      throw new BachsHttpError("upstream", 503);
     };
     await start();
-    kpVerify = async (ref) => ({ provider: "korapay", reference: ref, externalId: null, status: "not_found", amountMinor: null, currency: null, channel: null, paidAt: null, reason: null });
+    kpVerify = async (ref) => ({ provider: "bachs", reference: ref, externalId: null, status: "not_found", amountMinor: null, currency: null, channel: null, paidAt: null, reason: null });
     kpCreate = async (o) => ({ url: `https://checkout.korapay.com/${o.reference}`, paymentCurrency: "GHS" });
     expect(await start()).toMatchObject({ ok: true });
     expect(rows().map((r) => r.status).sort()).toEqual(["failed", "pending"]);
@@ -140,7 +141,7 @@ describe("AI credit top-up — Korapay (Africa)", () => {
       const r = await start({ africaCountry: "NG" });
       expect(r).toMatchObject({ ok: true });
       const [row] = rows();
-      expect(row).toMatchObject({ provider: "korapay", currency: "USD", provider_currency: "NGN", fx_minor_per_usd: 160_000 });
+      expect(row).toMatchObject({ provider: "bachs", currency: "USD", provider_currency: "NGN", fx_minor_per_usd: 160_000 });
       expect(row!.provider_amount).toBe(Number(row!.amount_cents) * 1600);
       expect(sent[0]).toMatchObject({ charge: { currency: "NGN", amountMinor: row!.provider_amount } });
     } finally {
@@ -149,12 +150,12 @@ describe("AI credit top-up — Korapay (Africa)", () => {
   });
 
   it("Korapay not configured: refused, nothing written or opened", async () => {
-    const key = process.env.KORAPAY_SECRET_KEY;
-    delete process.env.KORAPAY_SECRET_KEY;
+    const key = process.env.BACHS_SECRET_KEY;
+    delete process.env.BACHS_SECRET_KEY;
     try {
       expect(await start()).toMatchObject({ ok: false, status: 503 });
     } finally {
-      process.env.KORAPAY_SECRET_KEY = key;
+      process.env.BACHS_SECRET_KEY = key;
     }
     expect(rows()).toHaveLength(0);
     expect(order).toEqual([]);

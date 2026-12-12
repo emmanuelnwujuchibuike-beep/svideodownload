@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
@@ -47,5 +47,28 @@ describe("who may appear — real people only, and only those who could be sugge
     expect(mount).toContain(`'[role="dialog"][aria-modal="true"], dialog[open]'`);
     expect(mount).not.toContain("usePathname");
     expect(read("features/app-shell/deferred-shell.tsx")).toContain('import("@/features/social/downloading-now-mount")');
+  });
+});
+
+describe("owner 2026-12-12: the last 24 hours, people in your location first, a Hi, the waving boy", () => {
+  it("24 hours; near = the viewer's place against PUBLIC locations only; near people first", async () => {
+    const { DOWNLOADING_NOW_WINDOW_MS } = await import("@/lib/social/downloading-now");
+    expect(DOWNLOADING_NOW_WINDOW_MS).toBe(24 * 60 * 60_000);
+    const src = read("lib/social/downloading-now.ts");
+    expect(src).toContain('db.from("member_locations").select("user_id, country_code, city").eq("visibility", "public").in("user_id", ids)');
+    expect(src).toContain("[...out.filter((p) => p.near), ...out.filter((p) => !p.near)].slice(0, limit)");
+  });
+  it("the heading claims 'in your location' only when someone shown is near; Hi and Add friend on each row", () => {
+    const ui = read("features/social/downloading-now-prompt.tsx");
+    expect(ui).toContain('{anyNear ? "People in your location who recently saved" : "People who recently saved on Frenz"}');
+    expect(ui).toContain("Add them and send a Hi.");
+    expect(ui).toContain('fetch("/api/social/say-hi"');
+    expect(ui).toContain('src="/brand/wave-boy.webp"');
+    expect(existsSync(join(process.cwd(), "public/brand/wave-boy.webp"))).toBe(true);
+  });
+  it("Hi goes through the message gate first (blocks, their privacy) and sends only Hi", () => {
+    const route = read("app/api/social/say-hi/route.ts");
+    expect(route.indexOf("getOrCreateConversation(user.id")).toBeLessThan(route.indexOf('sendMessage(user.id, conv.id, "Hi")'));
+    expect(route).toContain('{ status: 401 }');
   });
 });

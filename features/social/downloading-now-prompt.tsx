@@ -1,8 +1,9 @@
 "use client";
 
-import { Check, Loader2, UserPlus, X } from "lucide-react";
+import { Check, Hand, Loader2, MessageCircle, UserPlus, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { haptic } from "@/lib/motion/haptics";
@@ -14,16 +15,36 @@ export interface DownloadingNowPerson {
   handle: string;
   name: string;
   avatarUrl: string | null;
+  /** in the viewer's location — from a public location only (lib/social/downloading-now.ts) */
+  near?: boolean;
 }
 
 /**
- * "Chat and meet others downloading on Frenz at the moment" (owner 2026-12-12) — the Blender picture of a boy and a
- * girl chatting on their phones (public/brand/chat-pair.webp, scripts/stickers3d/chatpair.py), and REAL members who
- * downloaded in the last few minutes, each with Add friend. Shown by downloading-now-mount.tsx (10 s after a download,
+ * "People in your location who recently saved — add them and send a Hi" (owner 2026-12-12) — the Blender boy waving
+ * (public/brand/wave-boy.webp, scripts/stickers3d/waveboy.py), and REAL members who saved in the last 24 hours, the
+ * ones near the viewer first, each with Hi (a direct "Hi", then Chat opens it) and Add friend. Shown by downloading-now-mount.tsx (10 s after a download,
  * 3 a day, 5 a week). Portaled: a fixed sheet inside blurred chrome would be pinned to it.
  */
 export function DownloadingNowPrompt({ people, onClose }: { people: DownloadingNowPerson[]; onClose: () => void }) {
   const [state, setState] = useState<Record<string, "sending" | "sent" | "error">>({});
+  const [hi, setHi] = useState<Record<string, "sending" | "sent" | "error">>({});
+  const router = useRouter();
+  // the heading says "in your location" only when it is true for someone shown (truth rule)
+  const anyNear = people.some((p) => p.near);
+
+  /** "Hi" in a direct chat (app/api/social/say-hi): sent, then a second tap opens the chat */
+  const sayHi = async (id: string) => {
+    haptic("selection");
+    setHi((s) => ({ ...s, [id]: "sending" }));
+    const res = await fetch("/api/social/say-hi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to: id }) }).catch(() => null);
+    const j = (res?.ok ? await res.json().catch(() => null) : null) as { conversationId?: string } | null;
+    setHi((s) => ({ ...s, [id]: j?.conversationId ? "sent" : "error" }));
+    if (j?.conversationId) {
+      haptic("medium");
+      convs.current[id] = j.conversationId;
+    }
+  };
+  const convs = useRef<Record<string, string>>({});
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -49,12 +70,13 @@ export function DownloadingNowPrompt({ people, onClose }: { people: DownloadingN
         {/* the boy and the girl chatting on their phones (Blender, 2026-12-12) */}
         <div className="px-4">
           {/* eslint-disable-next-line @next/next/no-img-element -- a fixed decorative render, loaded only when this opens */}
-          <img src="/brand/chat-pair.webp" alt="" width={960} height={640} decoding="async" className="mx-auto h-auto w-full max-w-[340px]" />
+          <img src="/brand/wave-boy.webp" alt="" width={720} height={820} decoding="async" className="mx-auto h-auto w-full max-w-[230px]" />
         </div>
         <div className="px-5 pt-2">
           <h2 id="dl-now-title" className="text-center font-heading text-[21px] font-extrabold leading-tight tracking-[-0.3px]">
-            Chat and meet others downloading on Frenz at the moment
+            {anyNear ? "People in your location who recently saved" : "People who recently saved on Frenz"}
           </h2>
+          <p className="mt-1.5 text-center text-[14px] text-muted-foreground">Add them and send a Hi.</p>
           <ul className="mt-4 flex flex-col gap-2">
             {people.slice(0, 4).map((p) => {
               const st = state[p.id];
@@ -71,9 +93,25 @@ export function DownloadingNowPrompt({ people, onClose }: { people: DownloadingN
                     )}
                     <span className="min-w-0">
                       <span className="block truncate text-[15px] font-bold">{p.name}</span>
-                      <span className="block truncate text-[12.5px] text-muted-foreground">@{p.handle} · downloading now</span>
+                      <span className="block truncate text-[12.5px] text-muted-foreground">@{p.handle}{p.near ? " · near you" : ""}</span>
                     </span>
                   </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const c = convs.current[p.id];
+                      if (c) {
+                        onClose();
+                        router.push(`/messages/${c}`);
+                      } else void sayHi(p.id);
+                    }}
+                    disabled={hi[p.id] === "sending"}
+                    aria-label={hi[p.id] === "sent" ? `Open your chat with ${p.name}` : `Say Hi to ${p.name}`}
+                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-[13.5px] font-bold transition active:scale-95"
+                  >
+                    {hi[p.id] === "sending" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : hi[p.id] === "sent" ? <MessageCircle className="size-4" aria-hidden /> : <Hand className="size-4" aria-hidden />}
+                    {hi[p.id] === "sent" ? "Chat" : hi[p.id] === "error" ? "Retry" : "Hi"}
+                  </button>
                   <button
                     type="button"
                     onClick={() => void add(p.id)}

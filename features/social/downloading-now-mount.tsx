@@ -87,7 +87,7 @@ export function DownloadingNowMount() {
         new Promise<void>((res) => {
           const img = new Image();
           img.onload = img.onerror = () => res();
-          img.src = "/brand/chat-pair.webp";
+          img.src = "/brand/wave-boy.webp";
         }),
       ]);
       timer = window.setTimeout(async () => {

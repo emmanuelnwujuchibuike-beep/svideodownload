@@ -10,14 +10,16 @@ import { createAdminClient } from "@/lib/supabase/admin";
  *   · not the viewer, not already a friend, no request pending either way, no block either way
  * What they downloaded is never read or returned — only that they are here now.
  */
-// an hour (2026-12-12): 15 minutes found nobody on a quiet hour, so the owner never saw it
-export const DOWNLOADING_NOW_WINDOW_MS = 60 * 60_000;
+// the last 24 hours (owner 2026-12-12: "it should show people who downloaded in the last 24hr")
+export const DOWNLOADING_NOW_WINDOW_MS = 24 * 60 * 60_000;
 
 export interface DownloadingNowPerson {
   id: string;
   handle: string;
   name: string;
   avatarUrl: string | null;
+  /** in the viewer's location (same country, and same city when both set one) — from a PUBLIC location only (0344/0350) */
+  near?: boolean;
 }
 
 export async function downloadingNow(viewerId: string, limit = 6): Promise<DownloadingNowPerson[]> {
@@ -36,13 +38,25 @@ export async function downloadingNow(viewerId: string, limit = 6): Promise<Downl
   const ids = [...new Set((recent as { user_id: string }[]).map((r) => r.user_id))].slice(0, 60);
   if (!ids.length) return [];
 
-  const [profilesRes, privacyRes, friendsRes, requestsRes, blocksRes] = await Promise.all([
+  const [profilesRes, privacyRes, friendsRes, requestsRes, blocksRes, meLocRes, locsRes] = await Promise.all([
     db.from("profiles").select("id, handle, display_name, avatar_url, is_suspended, is_hidden, visibility, deletion_requested_at").in("id", ids),
     db.from("privacy_settings").select("user_id, show_in_recommendations").in("user_id", ids),
     db.from("friendships").select("user_low, user_high").or(`user_low.eq.${viewerId},user_high.eq.${viewerId}`).limit(2000),
     db.from("friend_requests").select("sender_id, receiver_id").eq("status", "pending").or(`sender_id.eq.${viewerId},receiver_id.eq.${viewerId}`).limit(1000),
     db.from("blocks").select("blocker_id, blocked_id").or(`blocker_id.eq.${viewerId},blocked_id.eq.${viewerId}`).limit(2000),
+    // "people in your location" (owner 2026-12-12): the viewer's own place, and the others' only where they made it public
+    db.from("member_locations").select("country_code, city").eq("user_id", viewerId).maybeSingle(),
+    db.from("member_locations").select("user_id, country_code, city").eq("visibility", "public").in("user_id", ids),
   ]);
+  const meLoc = meLocRes.error ? null : (meLocRes.data as { country_code: string | null; city: string | null } | null);
+  const near = new Set<string>();
+  if (meLoc?.country_code && !locsRes.error) {
+    const myCity = (meLoc.city ?? "").trim().toLowerCase();
+    for (const l of (locsRes.data ?? []) as { user_id: string; country_code: string | null; city: string | null }[]) {
+      const theirCity = (l.city ?? "").trim().toLowerCase();
+      if (l.country_code === meLoc.country_code && (!myCity || !theirCity || myCity === theirCity)) near.add(l.user_id);
+    }
+  }
   if (profilesRes.error) return [];
   const optedOut = new Set(((privacyRes.data ?? []) as { user_id: string; show_in_recommendations: boolean | null }[]).filter((p) => p.show_in_recommendations === false).map((p) => p.user_id));
   const exclude = new Set<string>();
@@ -58,8 +72,8 @@ export async function downloadingNow(viewerId: string, limit = 6): Promise<Downl
     const p = byId.get(id);
     if (!p || !p.handle || p.is_suspended || p.is_hidden || p.deletion_requested_at || (p.visibility ?? "public") !== "public") continue;
     if (optedOut.has(id) || exclude.has(id)) continue;
-    out.push({ id, handle: p.handle, name: (p.display_name ?? "").trim() || p.handle, avatarUrl: p.avatar_url });
-    if (out.length >= limit) break;
+    out.push({ id, handle: p.handle, name: (p.display_name ?? "").trim() || p.handle, avatarUrl: p.avatar_url, near: near.has(id) });
   }
-  return out;
+  // people in the viewer's location first, then the rest, each newest first
+  return [...out.filter((p) => p.near), ...out.filter((p) => !p.near)].slice(0, limit);
 }

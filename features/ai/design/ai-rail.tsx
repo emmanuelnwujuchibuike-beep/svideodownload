@@ -86,7 +86,9 @@ export function AiRail() {
     */
     <aside
       aria-label="Frenz AI"
-      className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col ai-glass ai-glass--rail border-r border-border/60 px-3 py-5 lg:flex xl:w-64"
+      // below the fixed 4rem site header, its own height, and it scrolls by itself (owner 2026-12-12: the bottom was cut off and
+      // scrolling it scrolled the page) — overscroll-contain keeps the wheel/touch inside the rail at its ends
+      className="sticky top-[calc(4rem+var(--frenz-announce-h,0px))] hidden h-[calc(100dvh-4rem-var(--frenz-announce-h,0px))] w-60 shrink-0 flex-col overflow-y-auto overscroll-contain ai-glass ai-glass--rail border-r border-border/60 px-3 py-5 lg:flex xl:w-64"
     >
       <Link href="/ai" className="mb-4 flex items-center gap-2.5 px-2">
         <FrenzLogo size={26} alt="" />
@@ -129,9 +131,9 @@ export function AiRail() {
         column, and the only thing here that is trying to sell — which is why
         nothing else competes with it.
       */}
-      <div className="mt-4 rounded-2xl bg-gradient-to-br from-violet-50 to-sky-50 p-3.5 ring-1 ring-inset ring-white">
+      <div className="mt-4 rounded-2xl bg-gradient-to-br from-violet-50 to-sky-50 p-3.5 ring-1 ring-inset ring-white dark:from-violet-500/15 dark:to-sky-500/10 dark:ring-white/10">
         <p className="flex items-center gap-1.5 text-[13px] font-bold">
-          <Crown className="h-3.5 w-3.5 text-violet-600" aria-hidden />
+          <Crown className="h-3.5 w-3.5 text-violet-600 dark:text-violet-300" aria-hidden />
           Go Pro
         </p>
         {/*
@@ -177,11 +179,11 @@ function RailItem({ item, active }: { item: NavItem; active: boolean }) {
           // is not the one place a trackpad has to be precise.
           "flex min-h-[44px] items-center gap-2.5 rounded-xl px-2.5 text-[13.5px] transition-colors",
           active
-            ? "bg-violet-50 font-semibold text-violet-700"
+            ? "bg-violet-50 font-semibold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300"
             : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground",
         )}
       >
-        <Icon className={cn("h-[17px] w-[17px] shrink-0", active && "text-violet-600")} aria-hidden />
+        <Icon className={cn("h-[17px] w-[17px] shrink-0", active && "text-violet-600 dark:text-violet-300")} aria-hidden />
         {label}
       </Link>
     </li>

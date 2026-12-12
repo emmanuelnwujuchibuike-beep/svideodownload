@@ -1008,6 +1008,8 @@
      them by source order. */
   .ai-glass--quiet { --ai-glass-fill: 0.28; }
   .ai-glass--rail { --ai-glass-fill: 0.3; }
+  /* dark mode: the rail is the page's own black (owner 2026-12-12: a white glass over black read as a different grey) */
+  .dark .ai-glass--rail { background-color: hsl(var(--background)); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .ai-glass--pill { --ai-glass-fill: 0.38; }
   .ai-glass--bar { --ai-glass-fill: 0.4; }
   /* Over a photo or video (the Frenz AI welcome hero, 2026-10-19): a DARK tint, so white words stay readable

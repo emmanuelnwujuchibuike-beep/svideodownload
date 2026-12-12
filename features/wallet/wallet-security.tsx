@@ -1,5 +1,6 @@
 "use client";
 
+import { haptic } from "@/lib/motion/haptics";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
@@ -43,10 +44,20 @@ export function WalletSecurity({ pin }: { pin: PinState }) {
     setAgain("");
     setCode("");
   };
-  const finish = async (r: ApiResult<unknown>, done: string) => {
+  const finish = async (r: ApiResult<unknown>, done: string, leave = false) => {
     setBusy(false);
     clear();
     if (!r.ok) return setError({ msg: failMessage(r, "pin"), expired: r.session === "expired" });
+    if (leave) {
+      // a NEW PIN takes the member out of this page (owner 2026-12-12): back where they came from in the wallet (a
+      // transfer or withdrawal waiting on the PIN), else the wallet. refresh() first drops the cached "no PIN" pages.
+      haptic("medium");
+      router.refresh();
+      const fromWallet = typeof document !== "undefined" && document.referrer.startsWith(`${location.origin}/wallet`) && !document.referrer.includes("/wallet/security");
+      if (fromWallet && window.history.length > 1) router.back();
+      else router.replace("/wallet");
+      return;
+    }
     setSuccess(done);
     setSentNote(null);
     setMode("change");
@@ -77,7 +88,7 @@ export function WalletSecurity({ pin }: { pin: PinState }) {
     if (next.length !== 6 || again.length !== 6 || (mode === "change" && current.length !== 6) || (mode === "reset-confirm" && code.length !== 8)) return setError({ msg: mode === "reset-confirm" && code.length !== 8 ? "Enter the 8-digit code from the email." : "A transaction PIN is exactly 6 digits.", expired: false });
     if (next !== again) return setError({ msg: "The two new PINs don't match.", expired: false });
     setBusy(true);
-    if (mode === "setup") return finish(await walletApi.setPin(next, again), "Your transaction PIN is set. You'll use it to confirm transfers and withdrawals.");
+    if (mode === "setup") return finish(await walletApi.setPin(next, again), "Your transaction PIN is set. You'll use it to confirm transfers and withdrawals.", true);
     if (mode === "change") return finish(await walletApi.changePin(current, next, again), "Your transaction PIN was changed.");
     return finish(await walletApi.confirmReset(code, next, again), "Your transaction PIN was reset.");
   };

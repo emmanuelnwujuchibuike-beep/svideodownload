@@ -25,12 +25,18 @@ describe("a clip opened from a profile never restarts when the rest of the set a
 describe("the profile button follows the nav's Reels rule", () => {
   it("no live blur over a playing reel on the profile circle either (teeth: without the class it keeps the blur)", () => {
     const nav = read("features/app-shell/mobile-nav.tsx");
-    // 58 px under 380 px wide, 66 px from there up (2026-11-01, "the bottom NAV feels a bit tight on small screen")
-    // liquid glass (2026-11-01): the dark, unblurred capsule over the reel is .liquid-glass--dark
-    // 2026-11-27: the circle is solid white (frenz-nav-solid fz-soft-nav), the Reels rule unchanged
-    const ok = (src: string) => /"frenz-nav-solid fz-soft-nav liquid-glass-circle pointer-events-auto relative flex h-\[58px\][\s\S]{0,600}immersive && "liquid-glass--dark frenz-nav-glass--immersive",/.test(src);
-    expect(ok(nav)).toBe(true);
-    expect(ok(nav.replace(`          immersive && "liquid-glass--dark frenz-nav-glass--immersive",\n          profileActive`, `          profileActive`))).toBe(false);
+    const css = read("app/globals.css");
+    // 2026-12-11 (owner's capsule design): Profile sits INSIDE the bar, so it takes the bar's Reels rule — the bar carries
+    // the immersive class over a reel, and that bar has no backdrop blur there
+    const ok = (src: string, sheet: string) =>
+      /immersive && "liquid-glass--dark frenz-nav-glass--immersive \[&_\.nav-ink\]:!text-white\/85",/.test(src) &&
+      /<span aria-hidden className="fz-nav-divider" \/>[\s\S]{0,1600}aria-label="Profile"[\s\S]{0,1200}<\/Link>\s*<\/nav>/.test(src) &&
+      /\.fz-nav-bar\.frenz-nav-glass--immersive \{\s*-webkit-backdrop-filter: none;\s*backdrop-filter: none;/.test(sheet);
+    expect(ok(nav, css)).toBe(true);
+    // teeth: the bar losing its Reels class, Profile moved outside the bar, or the blur back over the reel all fail
+    expect(ok(nav.replace(`immersive && "liquid-glass--dark frenz-nav-glass--immersive [&_.nav-ink]:!text-white/85",`, ""), css)).toBe(false);
+    expect(ok(nav.replace("</Link>\n      </nav>", "</Link>\n      </nav>\n      <span />").replace(/<\/Link>\s*<\/nav>/, "</nav></Link>"), css)).toBe(false);
+    expect(ok(nav, css.replace(".fz-nav-bar.frenz-nav-glass--immersive {\n    -webkit-backdrop-filter: none;", ".fz-nav-bar.frenz-nav-glass--immersive {\n    -webkit-backdrop-filter: blur(22px);"))).toBe(false);
   });
 });
 

@@ -13,6 +13,9 @@ import { VastDownloadCompleteTrigger } from "@/features/monetization/vast-inters
 import { ReferralBannerTrigger } from "@/features/rewards/referral-banner-trigger";
 import { StreakTracker } from "@/features/streaks/streak-tracker";
 
+// its own chunk: no page carries it at first paint (the cold-entry budget)
+const DownloadingNowMount = dynamic(() => import("@/features/social/downloading-now-mount").then((m) => m.DownloadingNowMount), { ssr: false });
+
 /**
  * The app-wide islands that do NOT need to exist during the first hydration
  * task — mounted one paint later.
@@ -183,6 +186,8 @@ export function DeferredShell() {
         for the ad to close rather than stacking on it.
       */}
       <ReferralBannerTrigger />
+      {/* "Chat and meet others downloading on Frenz" 10 s after a download, members only, on every page (2026-12-12) */}
+      <DownloadingNowMount />
       {/*
         The storage ceiling gate. Mounted globally because the download MANAGER
         is what refuses now, and it refuses from every surface — the batch panel

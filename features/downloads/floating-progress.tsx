@@ -23,6 +23,7 @@ import { requestGuestSignIn } from "@/lib/downloads/guest-gate";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 
 import { haptic } from "@/lib/motion/haptics";
 import { playSound } from "@/lib/notifications/sound-fx";
@@ -286,7 +287,19 @@ let layerClaimed = false;
  * that reliably lands a video in Photos/Files from a web app — needs a real
  * tap, so it waits for one here instead of navigating to a Quick Look page).
  */
-export function FloatingDownloadProgress({
+/**
+ * Portaled to <body> (owner 2026-12-12, screenshot: the card slid UNDER the Wallet / AI / Wallpapers / Advertise tiles).
+ * Rendered in place, a `fixed` card belongs to its page's stacking context, so raised or transformed tiles painted
+ * over it. On body it is above the page and still below every sheet (z 85 < 90).
+ */
+export function FloatingDownloadProgress(props: { layerClass?: string } = {}) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return null;
+  return createPortal(<FloatingDownloadProgressInPlace {...props} />, document.body);
+}
+
+function FloatingDownloadProgressInPlace({
   /**
    * Which layer to sit on. Defaults to the app-wide 85, which is above the page
    * and below every sheet and menu.

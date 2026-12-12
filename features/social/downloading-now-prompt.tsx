@@ -40,14 +40,14 @@ export function DownloadingNowPrompt({ people, onClose }: { people: DownloadingN
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-labelledby="dl-now-title">
-      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/40" />
-      <div className="relative w-full max-w-md overflow-hidden rounded-t-3xl bg-background pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl">
-        <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 grid size-9 place-items-center rounded-full bg-white/80 text-foreground backdrop-blur-sm hover:bg-white dark:bg-black/40">
+    // full page, no slide-in: it is there the instant the 10 s are up (owner 2026-12-12)
+    <div className="fixed inset-0 z-[140] flex flex-col overflow-y-auto overscroll-contain bg-background" role="dialog" aria-modal="true" aria-labelledby="dl-now-title">
+      <div className="relative mx-auto flex min-h-full w-full max-w-md flex-col justify-center pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(3.5rem,calc(env(safe-area-inset-top)+3rem))]">
+        <button type="button" onClick={onClose} aria-label="Close" className="absolute right-4 top-[max(0.75rem,env(safe-area-inset-top))] z-10 grid size-10 place-items-center rounded-full bg-muted text-foreground">
           <X className="size-[18px]" aria-hidden />
         </button>
         {/* the boy and the girl chatting on their phones (Blender, 2026-12-12) */}
-        <div className="bg-gradient-to-b from-[#EEF3FF] to-background px-4 pt-4 dark:from-[#1b1d2b]">
+        <div className="px-4">
           {/* eslint-disable-next-line @next/next/no-img-element -- a fixed decorative render, loaded only when this opens */}
           <img src="/brand/chat-pair.webp" alt="" width={960} height={640} decoding="async" className="mx-auto h-auto w-full max-w-[340px]" />
         </div>

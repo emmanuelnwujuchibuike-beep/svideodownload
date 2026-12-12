@@ -1,16 +1,15 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 
-import { onDownloadCompleted } from "@/features/downloads/manager";
 import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
+import { DOWNLOAD_COMPLETED_EVENT } from "@/lib/downloads/completion-event";
 
 import type { DownloadingNowPerson } from "./downloading-now-prompt";
 
 /**
- * When to ask (owner 2026-12-12): a member who STAYS 10 seconds after a download finishes — still on the same page,
- * the tab still in front — sees "Chat and meet others downloading on Frenz at the moment". At most 3 times a day and
+ * When to ask (owner 2026-12-12): 10 seconds sharp after a download finishes — saved to the device or not, on any page —
+ * a member sees "Chat and meet others downloading on Frenz at the moment". At most 3 times a day and
  * 5 times a week (this device). Guests never see it (a guest is only ever asked to sign in).
  *
  * Nothing runs until a download completes: then one timer; when it fires, one request for real people (no one = no
@@ -49,37 +48,87 @@ function remember(now: number) {
 
 type Prompt = ComponentType<{ people: DownloadingNowPerson[]; onClose: () => void }>;
 
+/**
+ * Something full-screen is up — the History viewer (a native <dialog> or an aria-modal), an ad, another sheet. The
+ * prompt waits for it to close and then opens; it never opens under one (owner 2026-12-12).
+ */
+function covered(): boolean {
+  for (const d of document.querySelectorAll('[role="dialog"][aria-modal="true"], dialog[open]')) {
+    if (d.getClientRects().length > 0) return true;
+  }
+  return false;
+}
+
+/**
+ * Mounted on EVERY page (DeferredShell, owner 2026-12-12: it never showed — it lived only in the signed-in app shell,
+ * so a download from Home or a downloader page, or a visit to History, never reached it). Weight: one window event and
+ * the auth-cookie check; the people, the sheet and its picture load the moment a download completes, so at 10 s sharp
+ * the sheet opens at once. Saving to the device is not needed, and leaving for History does not cancel it.
+ */
 export function DownloadingNowMount() {
-  const pathname = usePathname();
-  const pathRef = useRef(pathname);
-  pathRef.current = pathname;
   const [open, setOpen] = useState<{ Prompt: Prompt; people: DownloadingNowPerson[] } | null>(null);
+  const busy = useRef(false);
 
   useEffect(() => {
-    let timer: number | undefined;
     let dead = false;
-    const off = onDownloadCompleted(() => {
-      if (!hasAuthCookie() || !allowedToShow(shownTimes(), Date.now())) return;
-      const where = pathRef.current;
-      window.clearTimeout(timer);
+    let timer: number | undefined;
+    let wait: number | undefined;
+    const onCompleted = () => {
+      if (busy.current || !hasAuthCookie() || !allowedToShow(shownTimes(), Date.now())) return;
+      busy.current = true;
+      const due = Date.now() + STAY_MS;
+      // everything ready before the 10 s are up: the people, the sheet's code, the picture
+      const ready = Promise.all([
+        fetch("/api/social/downloading-now", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j: { people?: DownloadingNowPerson[] } | null) => j?.people ?? [])
+          .catch(() => [] as DownloadingNowPerson[]),
+        import("./downloading-now-prompt").catch(() => null),
+        new Promise<void>((res) => {
+          const img = new Image();
+          img.onload = img.onerror = () => res();
+          img.src = "/brand/chat-pair.webp";
+        }),
+      ]);
       timer = window.setTimeout(async () => {
-        // stayed: same page, tab in front
-        if (dead || document.hidden || pathRef.current !== where || !allowedToShow(shownTimes(), Date.now())) return;
-        const res = await fetch("/api/social/downloading-now", { cache: "no-store" }).catch(() => null);
-        const j = (res?.ok ? await res.json().catch(() => null) : null) as { people?: DownloadingNowPerson[] } | null;
-        const people = j?.people ?? [];
-        // truth rule: nobody real downloading now = no prompt (and nothing counted)
-        if (dead || !people.length) return;
-        const m = await import("./downloading-now-prompt").catch(() => null);
-        if (dead || !m) return;
-        remember(Date.now());
-        setOpen({ Prompt: m.DownloadingNowPrompt, people });
-      }, STAY_MS);
-    });
+        const [people, m] = await ready;
+        // truth rule: nobody real downloading = no prompt (and nothing counted)
+        if (dead || !m || !people.length) {
+          busy.current = false;
+          return;
+        }
+        const show = () => {
+          if (dead) return;
+          if (!allowedToShow(shownTimes(), Date.now())) {
+            busy.current = false;
+            return;
+          }
+          remember(Date.now());
+          busy.current = false;
+          setOpen({ Prompt: m.DownloadingNowPrompt, people });
+        };
+        if (!covered() && !document.hidden) return show();
+        // the History viewer (or anything full-screen) is open: open the moment it closes, for up to 30 minutes
+        const until = Date.now() + 30 * 60_000;
+        wait = window.setInterval(() => {
+          if (dead || Date.now() > until) {
+            window.clearInterval(wait);
+            busy.current = false;
+            return;
+          }
+          if (!covered() && !document.hidden) {
+            window.clearInterval(wait);
+            show();
+          }
+        }, 250);
+      }, Math.max(0, due - Date.now()));
+    };
+    window.addEventListener(DOWNLOAD_COMPLETED_EVENT, onCompleted);
     return () => {
       dead = true;
-      off();
+      window.removeEventListener(DOWNLOAD_COMPLETED_EVENT, onCompleted);
       window.clearTimeout(timer);
+      window.clearInterval(wait);
     };
   }, []);
 

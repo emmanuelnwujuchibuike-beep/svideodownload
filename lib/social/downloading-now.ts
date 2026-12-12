@@ -10,7 +10,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
  *   · not the viewer, not already a friend, no request pending either way, no block either way
  * What they downloaded is never read or returned — only that they are here now.
  */
-export const DOWNLOADING_NOW_WINDOW_MS = 15 * 60_000;
+// an hour (2026-12-12): 15 minutes found nobody on a quiet hour, so the owner never saw it
+export const DOWNLOADING_NOW_WINDOW_MS = 60 * 60_000;
 
 export interface DownloadingNowPerson {
   id: string;

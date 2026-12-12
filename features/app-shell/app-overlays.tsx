@@ -22,7 +22,6 @@ const IosInstallPrompt = dynamic(() => import("@/features/notifications/ios-inst
 const PushNudge = dynamic(() => import("@/features/notifications/push-nudge").then((m) => m.PushNudge), { ssr: false });
 const FloatingDownloadProgress = dynamic(() => import("@/features/downloads/floating-progress").then((m) => m.FloatingDownloadProgress), { ssr: false });
 // "Chat and meet others downloading on Frenz at the moment" — 10 s after a download, 3 a day, 5 a week (owner 2026-12-12)
-const DownloadingNowMount = dynamic(() => import("@/features/social/downloading-now-mount").then((m) => m.DownloadingNowMount), { ssr: false });
 
 export function AppOverlays() {
   return (
@@ -32,7 +31,6 @@ export function AppOverlays() {
       <IosInstallPrompt />
       <PushNudge />
       <FloatingDownloadProgress />
-      <DownloadingNowMount />
     </>
   );
 }

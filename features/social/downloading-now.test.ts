@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/downloads" }));
-vi.mock("@/features/downloads/manager", () => ({ onDownloadCompleted: () => () => undefined }));
+
 
 const { allowedToShow, PER_DAY, PER_WEEK, STAY_MS } = await import("./downloading-now-mount");
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
@@ -41,7 +41,11 @@ describe("who may appear — real people only, and only those who could be sugge
   it("members only: the route refuses a guest, and an empty list shows no prompt", () => {
     expect(read("app/api/social/downloading-now/route.ts")).toContain('if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });');
     const mount = read("features/social/downloading-now-mount.tsx");
-    expect(mount).toContain("if (!hasAuthCookie() ||");
-    expect(mount).toContain("if (dead || !people.length) return;");
+    expect(mount).toContain("if (busy.current || !hasAuthCookie() ||");
+    expect(mount).toContain("if (dead || !m || !people.length) {");
+    // waits for the History viewer (or any full-screen dialog) to close; never cancelled by leaving the page
+    expect(mount).toContain(`'[role="dialog"][aria-modal="true"], dialog[open]'`);
+    expect(mount).not.toContain("usePathname");
+    expect(read("features/app-shell/deferred-shell.tsx")).toContain('import("@/features/social/downloading-now-mount")');
   });
 });

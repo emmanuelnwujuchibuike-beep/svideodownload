@@ -17,9 +17,6 @@ vi.mock("@/lib/supabase/admin", () => ({
     }),
   }),
 }));
-vi.mock("@/lib/landing/settings", () => ({ getLandingSettings: async () => ({ frenzAiCharacterReplace: { recharge: { checkoutCurrency: "USD", fxMarkupPercent: 0 }, localMinorUnitsPerUsd: 0 } }) }));
-let rate: unknown = { minorPerUsd: 160_000 };
-vi.mock("@/lib/ai/character-replace/fx-rate-server", () => ({ resolveCheckoutRate: async () => rate }));
 
 const { bachsDecimal, bachsMinor, verifyBachsSignature, toBachsCharge, createBachsCheckout, verifyBachsByReference, bachsFailureIsDefinite, BachsHttpError, BachsLocalRefusal } = await import("./client");
 const { resolveBachsConfig, bachsEnabled } = await import("./config");
@@ -30,7 +27,6 @@ const cfg = resolveBachsConfig({ BACHS_SECRET_KEY: "sk_sandbox_0123456789abcdef"
 
 beforeEach(() => {
   stored = [];
-  rate = { minorPerUsd: 160_000 };
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -105,22 +101,25 @@ describe("what a session or an event means", () => {
 });
 
 describe("checkout and verify", () => {
-  it("opens exactly the pinned charge (naira: card + bank transfer), keeps the checkout id, and verifies by our reference", async () => {
+  it("opens exactly the pinned DOLLAR charge (Bachs converts on its page), keeps the checkout id, and verifies by our reference", async () => {
     const calls: { url: string; body: Record<string, unknown>; headers: Record<string, string> }[] = [];
     const fetchMock = (async (url: string, init: { body?: string; headers: Record<string, string>; method: string }) => {
       if (init.method === "POST") {
         calls.push({ url, body: JSON.parse(init.body!), headers: init.headers });
         return new Response(JSON.stringify({ checkout_id: "chk_1", checkout_url: "https://checkout.bachs.io/c/abc", status: "open" }), { status: 201 });
       }
-      return new Response(JSON.stringify({ checkout_id: "chk_1", status: "completed", reference: "frenz_coin_dep_bx_" + "a".repeat(32), pricing: { currency: "NGN", amount: "1938.22" } }), { status: 200 });
+      // paid in naira on Bachs's page, but the session reports the price we set
+      return new Response(JSON.stringify({ checkout_id: "chk_1", status: "completed", reference: "frenz_coin_dep_bx_" + "a".repeat(32), pricing: { currency: "USD", amount: "1.40" }, charge: { currency: "NGN", amount: "2240.00", status: "succeeded" } }), { status: 200 });
     }) as unknown as typeof fetch;
     const reference = "frenz_coin_dep_bx_" + "a".repeat(32);
-    const out = await createBachsCheckout({ reference, charge: { currency: "NGN", amountMinor: 193_822 }, email: "a@b.co", successUrl: "https://www.frenzsave.com/wallet?deposit=x", cancelUrl: "https://www.frenzsave.com/wallet?deposit=x", narration: "Frenz Coin deposit" }, { cfg, fetch: fetchMock });
-    expect(out).toEqual({ url: "https://checkout.bachs.io/c/abc", checkoutId: "chk_1", paymentCurrency: "NGN" });
-    expect(calls[0]!.body).toMatchObject({ pricing: { currency: "NGN", amount: "1938.22" }, payment_method_types: ["NGN_CARD", "NGN_BANK_TRANSFER"], reference });
+    const out = await createBachsCheckout({ reference, charge: { currency: "USD", amountMinor: 140 }, email: "a@b.co", successUrl: "https://www.frenzsave.com/wallet?deposit=x", cancelUrl: "https://www.frenzsave.com/wallet?deposit=x", narration: "Frenz Coin deposit" }, { cfg, fetch: fetchMock });
+    expect(out).toEqual({ url: "https://checkout.bachs.io/c/abc", checkoutId: "chk_1", paymentCurrency: "USD" });
+    expect(calls[0]!.body).toMatchObject({ pricing: { currency: "USD", amount: "1.40" }, reference });
+    // every method Bachs offers the member in their country — we never narrow it
+    expect(calls[0]!.body).not.toHaveProperty("payment_method_types");
     expect(calls[0]!.headers["Idempotency-Key"]).toBe(reference);
     expect(stored).toEqual([{ reference, checkout_id: "chk_1" }]);
-    expect(await verifyBachsByReference(reference, { cfg, fetch: fetchMock })).toMatchObject({ status: "success", amountMinor: 193_822, currency: "NGN", reference });
+    expect(await verifyBachsByReference(reference, { cfg, fetch: fetchMock })).toMatchObject({ status: "success", amountMinor: 140, currency: "USD", reference });
   });
   it("teeth: no stored id = not found (never a guess); a 4xx is a definite refusal, a 5xx / 409 / timeout is not", async () => {
     expect((await verifyBachsByReference("frenz_coin_dep_bx_" + "b".repeat(32), { cfg })).status).toBe("not_found");
@@ -130,16 +129,11 @@ describe("checkout and verify", () => {
   });
 });
 
-describe("what a checkout charges (owner: naira for Nigeria alone, USD for the rest of Africa)", () => {
-  it("Nigeria: the dollar price at the live naira rate, the rate pinned", async () => {
-    expect(await bachsChargeFor(140, "NG")).toEqual({ ok: true, currency: "NGN", amountMinor: 224_000, fxMinorPerUsd: 160_000 });
+describe("what a checkout charges (owner 2026-12-12: the dollars — Bachs converts on its own page)", () => {
+  it("the dollar price exactly, for Nigeria and the rest of Africa alike — no conversion on our side", async () => {
+    for (const c of ["NG", "GH", "KE", "ZA", "SN", null]) expect(await bachsChargeFor(140, c), String(c)).toEqual({ ok: true, currency: "USD", amountMinor: 140, fxMinorPerUsd: null });
   });
-  it("elsewhere in Africa: the dollars exactly as they are — no conversion on our side", async () => {
-    for (const c of ["GH", "KE", "ZA", "SN", null]) expect(await bachsChargeFor(140, c), String(c)).toEqual({ ok: true, currency: "USD", amountMinor: 140, fxMinorPerUsd: null });
-  });
-  it("teeth: no naira rate = no Nigerian checkout; a bad price = no checkout", async () => {
-    rate = { error: "rate-missing" };
-    expect(await bachsChargeFor(140, "NG")).toEqual({ ok: false });
-    for (const c of [0, -5, 1.5]) expect(await bachsChargeFor(c, "GH")).toEqual({ ok: false });
+  it("teeth: a bad price = no checkout", async () => {
+    for (const c of [0, -5, 1.5]) expect(await bachsChargeFor(c, "NG")).toEqual({ ok: false });
   });
 });

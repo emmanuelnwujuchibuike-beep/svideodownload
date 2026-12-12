@@ -107,7 +107,7 @@ async function request<T>(path: string, init: { method: "GET" | "POST"; body?: u
 
 export interface BachsCheckoutInput {
   reference: string;
-  /** What the checkout charges: NGN (Nigeria) or USD (the rest of Africa), in minor units — the pair the attempt pins. */
+  /** What the checkout charges: the dollar price in cents (Bachs converts it on its page) — the pair the attempt pins. */
   charge: { currency: string; amountMinor: number };
   email: string;
   successUrl: string;
@@ -115,16 +115,6 @@ export interface BachsCheckoutInput {
   narration: string;
   /** At most 20 keys. Informational only — settlement never reads it. */
   metadata?: Record<string, string>;
-}
-
-/** The ways a member can pay a charge in `currency` (docs: payment-method-support corridors). */
-export function bachsMethods(currency: string): string[] {
-  return currency.toUpperCase() === "NGN" ? ["NGN_CARD", "NGN_BANK_TRANSFER"] : ["USD_CARD"];
-}
-
-/** How the member can pay, in words for the payment sheet. */
-export function bachsMethodsLabel(currency: string): string {
-  return currency.toUpperCase() === "NGN" ? "Card or bank transfer" : "Card";
 }
 
 /** Keep the checkout's id against our reference: Bachs can only be asked about it by its id (0349). */
@@ -147,7 +137,6 @@ export async function createBachsCheckout(input: BachsCheckoutInput, deps: Deps 
       idempotencyKey: input.reference,
       body: {
         pricing: { currency, amount: bachsDecimal(input.charge.amountMinor) },
-        payment_method_types: bachsMethods(currency),
         customer: { email: input.email },
         reference: input.reference,
         metadata,
@@ -182,8 +171,10 @@ function mapStatus(raw: Record<string, unknown>): ChargeStatus {
 export function toBachsCharge(raw: Record<string, unknown>, reference: string | null): VerifiedCharge {
   const charge = raw.charge && typeof raw.charge === "object" ? (raw.charge as Record<string, unknown>) : null;
   const pricing = raw.pricing && typeof raw.pricing === "object" ? (raw.pricing as Record<string, unknown>) : null;
-  const amountRaw = charge?.amount ?? raw.amount ?? pricing?.amount;
-  const currencyRaw = charge?.currency ?? raw.currency ?? pricing?.currency;
+  // a checkout session reports the price WE set (USD) under pricing — matched exactly against the attempt; the charge
+  // itself may be in the member's own currency (Bachs converted it), so pricing comes first
+  const amountRaw = pricing?.amount ?? charge?.amount ?? raw.amount;
+  const currencyRaw = pricing?.currency ?? charge?.currency ?? raw.currency;
   const customer = raw.customer && typeof raw.customer === "object" ? (raw.customer as Record<string, unknown>) : null;
   const method = raw.payment_method_details && typeof raw.payment_method_details === "object" ? (raw.payment_method_details as Record<string, unknown>) : null;
   return {

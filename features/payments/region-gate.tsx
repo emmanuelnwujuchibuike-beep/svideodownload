@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Coins, CreditCard, Loader2, Smartphone, X } from "lucide-react";
+import { CheckCircle2, Coins, Loader2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -57,22 +57,6 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
   const [short, setShort] = useState<{ neededCents: number; availableCents: number } | null>(null);
   const [paid, setPaid] = useState<string | null>(null);
   const latch = useRef(false);
-  // Africa: what THIS member will be charged, in their own currency, and how they can pay (owner 2026-12-11) — asked of
-  // the server once Africa is picked; display only, the checkout decides again and pins what it charges
-  const [quote, setQuote] = useState<{ currency: string; amountMinor: number; methods: string } | null>(null);
-  useEffect(() => {
-    if (region !== "africa" || request.priceUsdCents === null) return;
-    let live = true;
-    fetch(`/api/payments/africa-quote?usd=${request.priceUsdCents}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j: { ok?: boolean; currency?: string; amountMinor?: number; methods?: string } | null) => {
-        if (live && j?.ok && typeof j.currency === "string" && typeof j.amountMinor === "number" && typeof j.methods === "string") setQuote({ currency: j.currency, amountMinor: j.amountMinor, methods: j.methods });
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [region, request.priceUsdCents]);
   const handedOff = useRef(false);
 
   useEffect(() => {
@@ -188,7 +172,6 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
           <>
             <RegionChoice className="mt-3" value={region} onChange={(r) => { setRegion(r); setError(null); setShort(null); }} disabled={busy} />
             {region === "world" ? <CryptoWalletHint className="mt-3" /> : null}
-            {region === "africa" && quote ? <LocalQuote quote={quote} /> : null}
 
             <button
               type="button"
@@ -226,24 +209,3 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
   );
 }
 
-/** The Africa charge in the member's own currency, and the ways they can pay it. */
-function LocalQuote({ quote }: { quote: { currency: string; amountMinor: number; methods: string } }) {
-  let amount: string;
-  try {
-    amount = new Intl.NumberFormat(undefined, { style: "currency", currency: quote.currency, currencyDisplay: "narrowSymbol" }).format(quote.amountMinor / 100);
-  } catch {
-    amount = `${quote.currency} ${(quote.amountMinor / 100).toFixed(2)}`;
-  }
-  const Icon = /mobile money/i.test(quote.methods) ? Smartphone : CreditCard;
-  return (
-    <div className="mt-3 flex items-center gap-3 rounded-2xl border border-border px-3.5 py-3">
-      <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-muted">
-        <Icon className="size-[18px]" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-bold tabular-nums">You pay {amount}</span>
-        <span className="block text-[12.5px] text-muted-foreground">{quote.methods}</span>
-      </span>
-    </div>
-  );
-}

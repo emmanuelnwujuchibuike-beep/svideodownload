@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 export type { PaymentRegion };
 
 const COPY: Record<PaymentRegion, { title: string; hint: string; Icon: typeof Earth }> = {
-  africa: { title: "Africa", hint: "Card or bank transfer · naira in Nigeria, dollars elsewhere", Icon: Earth },
+  africa: { title: "Africa", hint: "Card or bank transfer", Icon: Earth },
   world: { title: "Rest of the world", hint: "Crypto · USDT or USDC through your wallet", Icon: Globe2 },
 };
 

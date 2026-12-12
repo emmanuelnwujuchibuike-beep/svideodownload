@@ -135,18 +135,13 @@ describe("AI credit top-up — Korapay (Africa)", () => {
     expect(order).toEqual([]);
   });
 
-  it("naira for a Nigerian member (the default, owner 2026-12-11): the row pins the NAIRA amount and the rate, the checkout charges exactly that, the credits stay the dollar pack", async () => {
-    process.env.KORAPAY_CURRENCY = "NGN";
-    try {
-      const r = await start({ africaCountry: "NG" });
-      expect(r).toMatchObject({ ok: true });
-      const [row] = rows();
-      expect(row).toMatchObject({ provider: "bachs", currency: "USD", provider_currency: "NGN", fx_minor_per_usd: 160_000 });
-      expect(row!.provider_amount).toBe(Number(row!.amount_cents) * 1600);
-      expect(sent[0]).toMatchObject({ charge: { currency: "NGN", amountMinor: row!.provider_amount } });
-    } finally {
-      process.env.KORAPAY_CURRENCY = "USD";
-    }
+  it("a Nigerian member pays the DOLLAR price too (owner 2026-12-12): Bachs converts it on its page — nothing converted here", async () => {
+    const r = await start({ africaCountry: "NG" });
+    expect(r).toMatchObject({ ok: true });
+    const [row] = rows();
+    expect(row).toMatchObject({ provider: "bachs", currency: "USD", provider_currency: "USD", fx_minor_per_usd: null });
+    expect(row!.provider_amount).toBe(row!.amount_cents);
+    expect(sent[0]).toMatchObject({ charge: { currency: "USD", amountMinor: row!.amount_cents } });
   });
 
   it("Korapay not configured: refused, nothing written or opened", async () => {

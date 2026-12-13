@@ -110,7 +110,7 @@ async function request<T>(path: string, init: { method: "GET" | "POST"; body?: u
 export interface BachsCheckoutInput {
   reference: string;
   /** What the checkout charges — naira for Nigeria (settles to the naira balance), dollars elsewhere — the pair the attempt pins. */
-  charge: { currency: string; amountMinor: number };
+  charge: { currency: string; amountMinor: number; /** only these ways to pay (the sheet's "Pay by card in USD"); none = every way Bachs offers */ methods?: readonly string[] };
   email: string;
   successUrl: string;
   cancelUrl: string;
@@ -139,6 +139,7 @@ export async function createBachsCheckout(input: BachsCheckoutInput, deps: Deps 
       idempotencyKey: input.reference,
       body: {
         pricing: { currency, amount: bachsDecimal(input.charge.amountMinor) },
+        ...(input.charge.methods?.length ? { payment_method_types: [...input.charge.methods] } : {}),
         customer: { email: input.email },
         reference: input.reference,
         metadata,

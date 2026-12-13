@@ -3,6 +3,7 @@ import "server-only";
 import { resolveCheckoutRate } from "@/lib/ai/character-replace/fx-rate-server";
 import { quoteCheckout } from "@/lib/ai/character-replace/topup-fx";
 import { getLandingSettings } from "@/lib/landing/settings";
+import { CARD_USD_COOKIE, CARD_USD_METHODS, cardUsdPicked } from "@/lib/payments/pay-method-cookie";
 
 /**
  * What a Bachs checkout charges (owner 2026-12-12):
@@ -18,12 +19,24 @@ import { getLandingSettings } from "@/lib/landing/settings";
  * The result is what the attempt row pins BEFORE Bachs is called; the verified charge must match it exactly. No naira
  * rate known = no Nigerian checkout (never a guessed rate).
  */
-export type BachsCharge = { ok: true; currency: "NGN" | "USD"; amountMinor: number; fxMinorPerUsd: number | null } | { ok: false };
+export type BachsCharge = { ok: true; currency: "NGN" | "USD"; amountMinor: number; fxMinorPerUsd: number | null; methods?: readonly string[] } | { ok: false };
+
+/** Did the member tap "Pay by card in USD" on the sheet (lib/payments/pay-method-cookie.ts)? Outside a request: no. */
+async function cardUsdRequested(): Promise<boolean> {
+  try {
+    const { cookies } = await import("next/headers");
+    return cardUsdPicked((await cookies()).get(CARD_USD_COOKIE)?.value);
+  } catch {
+    return false;
+  }
+}
 
 export const bachsCurrencyFor = (country: string | null | undefined): "NGN" | "USD" => ((country ?? "").toUpperCase() === "NG" ? "NGN" : "USD");
 
-export async function bachsChargeFor(usdCents: number, country: string | null | undefined): Promise<BachsCharge> {
+export async function bachsChargeFor(usdCents: number, country: string | null | undefined, opts: { cardUsd?: boolean } = {}): Promise<BachsCharge> {
   if (!Number.isInteger(usdCents) || usdCents <= 0) return { ok: false };
+  // "Pay by card in USD" (owner 2026-12-13, for Ghana): a card-only dollar checkout, whatever the country
+  if (opts.cardUsd ?? (await cardUsdRequested())) return { ok: true, currency: "USD", amountMinor: usdCents, fxMinorPerUsd: null, methods: CARD_USD_METHODS };
   if (bachsCurrencyFor(country) === "USD") return { ok: true, currency: "USD", amountMinor: usdCents, fxMinorPerUsd: null };
   try {
     const cr = (await getLandingSettings()).frenzAiCharacterReplace;

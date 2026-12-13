@@ -158,6 +158,29 @@ describe("what a checkout charges (owner 2026-12-12: naira for Nigeria into the 
   });
 });
 
+describe("Pay by card in USD (owner 2026-12-13: Ghana's cedis mobile money failed — card and dollars too)", () => {
+  it("the card choice is a card-only DOLLAR checkout in any country, Nigeria included", async () => {
+    for (const c of ["GH", "NG", "KE", null]) expect(await bachsChargeFor(140, c, { cardUsd: true }), String(c)).toEqual({ ok: true, currency: "USD", amountMinor: 140, fxMinorPerUsd: null, methods: ["USD_CARD"] });
+    expect(await bachsChargeFor(0, "GH", { cardUsd: true })).toEqual({ ok: false });
+  });
+  it("the checkout asks Bachs for exactly those methods; without the choice it narrows nothing", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const fetchMock = (async (_url: string, init: { body?: string }) => {
+      bodies.push(JSON.parse(init.body!));
+      return new Response(JSON.stringify({ checkout_id: "chk_2", checkout_url: "https://checkout.bachs.io/c/x" }), { status: 201 });
+    }) as unknown as typeof fetch;
+    const base = { email: "a@b.co", successUrl: "https://www.frenzsave.com/a", cancelUrl: "https://www.frenzsave.com/a", narration: "Frenz" };
+    await createBachsCheckout({ ...base, reference: "frenz_site_bx_" + "c".repeat(32), charge: { currency: "USD", amountMinor: 140, methods: ["USD_CARD"] } }, { cfg, fetch: fetchMock });
+    await createBachsCheckout({ ...base, reference: "frenz_site_bx_" + "d".repeat(32), charge: { currency: "USD", amountMinor: 140 } }, { cfg, fetch: fetchMock });
+    expect(bodies[0]).toMatchObject({ pricing: { currency: "USD", amount: "1.40" }, payment_method_types: ["USD_CARD"] });
+    expect(bodies[1]).not.toHaveProperty("payment_method_types");
+  });
+  it("teeth: no choice (outside a request, or the other button) = the member's own ways to pay, never card-only", async () => {
+    expect(await bachsChargeFor(140, "GH")).not.toHaveProperty("methods");
+    expect(await bachsChargeFor(140, "GH", { cardUsd: false })).not.toHaveProperty("methods");
+  });
+});
+
 describe("a dollar checkout paid in naira (live incident 2026-12-13: a $1.40 Pro month paid as ₦2,146.37 was held)", () => {
   const REF = "frenz_site_bx_73e39757898a4c839b5d280d0ece8002";
   const paid = (amountMinor: number, currency = "NGN") => ({ provider: "bachs" as const, reference: REF, externalId: "chk_x", status: "success" as const, amountMinor, currency, channel: null, paidAt: null, reason: null });

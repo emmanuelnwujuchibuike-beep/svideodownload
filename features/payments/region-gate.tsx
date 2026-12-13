@@ -1,12 +1,13 @@
 "use client";
 
-import { CheckCircle2, Coins, Loader2, Wallet, X } from "lucide-react";
+import { CheckCircle2, Coins, CreditCard, Loader2, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type { PaymentRegion } from "@/features/payments/region-choice";
 import { haptic } from "@/lib/motion/haptics";
+import { setCardUsdChoice } from "@/lib/payments/pay-method-cookie";
 import { cn } from "@/lib/utils";
 
 /**
@@ -54,6 +55,8 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
   // one button, one route: the Bachs checkout for everyone (owner 2026-12-12) — card, bank or crypto on Bachs' page
   const region: PaymentRegion = "africa";
   const [busy, setBusy] = useState(false);
+  // which button opened the checkout: the member's own ways to pay, or card in dollars (owner 2026-12-13)
+  const [via, setVia] = useState<"any" | "card">("any");
   const [error, setError] = useState<string | null>(null);
   const [short, setShort] = useState<{ neededCents: number; availableCents: number } | null>(null);
   const [paid, setPaid] = useState<string | null>(null);
@@ -99,10 +102,13 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
     };
   }, []);
 
-  const go = async () => {
+  const go = async (method: "any" | "card" = "any") => {
     if (!region || latch.current) return;
     latch.current = true;
     haptic("selection");
+    setVia(method);
+    // read by the server's bachsChargeFor for this one checkout request (lib/payments/pay-method-cookie.ts)
+    setCardUsdChoice(method === "card");
     setBusy(true);
     setError(null);
     setShort(null);
@@ -141,7 +147,8 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
 
   const price = request.priceUsdCents !== null ? ` · ${usd(request.priceUsdCents)}` : "";
   // the button says only this (owner 2026-12-12)
-  const label = busy ? "Opening checkout…" : `Pay with wallet${price}`;
+  const label = busy && via === "any" ? "Opening checkout…" : `Pay with wallet${price}`;
+  const cardLabel = busy && via === "card" ? "Opening checkout…" : `Pay by card in USD${price}`;
 
   return createPortal(
     <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={request.title}>
@@ -168,14 +175,27 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
             <button
               type="button"
               disabled={busy}
-              onClick={() => void go()}
+              onClick={() => void go("any")}
               className={cn(
                 "mt-4 inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full bg-foreground px-6 text-[15px] font-bold text-background",
                 "transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45",
               )}
             >
-              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Wallet className="size-4" aria-hidden />}
+              {busy && via === "any" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Wallet className="size-4" aria-hidden />}
               {label}
+            </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void go("card")}
+              className={cn(
+                "mt-2.5 inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full border border-border px-6 text-[14px] font-bold",
+                "transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45",
+              )}
+            >
+              {busy && via === "card" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <CreditCard className="size-4" aria-hidden />}
+              {cardLabel}
             </button>
 
             {error ? (

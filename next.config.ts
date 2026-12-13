@@ -265,6 +265,13 @@ const nextConfig: NextConfig = {
   // "more modules must not bloat existing routes" guarantee (docs/ARCHITECTURE.md).
   // Restore scroll position on back/forward for a native-feeling history stack.
   experimental: {
+    /*
+      🔴 THE RAILWAY WORKER DIED OF MEMORY AT START (2026-12-13, measured): `next start` loads EVERY route of this app
+      into memory right after "Ready" (Next 15's default), 134 MB to over 1 GB in 40 s with no traffic, so a 512 MB
+      container ran out of heap and crash-looped while every download said "fail to fetch". Off, the worker sits at
+      ~110 MB and loads only the routes it is asked for (metadata, download, health). Vercel never runs `next start`.
+    */
+    preloadEntriesOnStart: false,
     optimizePackageImports: ["lucide-react", "react-icons", "framer-motion"],
     // Client Router Cache: Next 15 defaults dynamic pages to staleTime 0, so every
     // in-app navigation refetches from the server and flashes a loading skeleton.

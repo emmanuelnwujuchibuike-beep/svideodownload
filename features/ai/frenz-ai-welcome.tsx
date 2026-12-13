@@ -58,7 +58,8 @@ export async function FrenzAIWelcome({
     the videos are the hero and the showcase carousel moves under the words as cards — its slides are the doors to each
     tool, so they stay. Without them, the page is exactly as before. A cached read; this page is ISR / cached.
   */
-  const videoSlides = await withPlaceholder(publicHeroVideos(await getHeroVideos()));
+  // its OWN hero since 2026-12-13 (Admin → Landing → AI page hero) — the landing's until that is saved once
+  const videoSlides = await withPlaceholder(publicHeroVideos(await getHeroVideos("ai")));
   const videos = videoSlides.length > 0;
   const pills = (
     <>

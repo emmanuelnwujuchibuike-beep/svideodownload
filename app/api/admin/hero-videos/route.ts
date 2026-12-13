@@ -64,7 +64,8 @@ const slideSchema = z.object({
   height: z.number().min(0).max(16384),
   duration: z.number().min(0).max(3600),
 });
-const saveSchema = z.object({ enabled: z.boolean(), slides: z.array(slideSchema).max(HERO_VIDEO_SLIDES) });
+// `target` (2026-12-13): "landing" = the landing + /downloads hero, "ai" = the Frenz AI page's own
+const saveSchema = z.object({ enabled: z.boolean(), slides: z.array(slideSchema).max(HERO_VIDEO_SLIDES), target: z.enum(["landing", "ai"]).default("landing") });
 
 const bad = (error: string, status = 400) => NextResponse.json({ ok: false, error }, { status });
 
@@ -145,21 +146,24 @@ export async function PUT(request: Request) {
   const failed = (await Promise.all(checks)).find((e) => e !== null);
   if (failed) return bad(failed, 422);
 
-  const before = await getHeroVideos();
+  const target = parsed.data.target;
+  const other = target === "ai" ? "landing" : "ai";
+  const before = await getHeroVideos(target);
   let saved;
   try {
-    saved = await setHeroVideos(next);
+    saved = await setHeroVideos(next, target);
   } catch {
     return bad("Couldn't save. Try again.", 500);
   }
-  recordConfigChange({ actorId: admin.id, surface: "hero_videos", targetId: "settings", action: "settings.update", before, after: saved });
+  recordConfigChange({ actorId: admin.id, surface: target === "ai" ? "hero_videos_ai" : "hero_videos", targetId: "settings", action: "settings.update", before, after: saved });
 
   // the landing, /downloads and both Frenz AI doors, now (every page under the root layout — the landing settings' call)
   revalidatePath("/", "layout");
 
   // our own uploads nothing points at any more; best-effort and AFTER the save, so a failed delete never costs the save
   const urls = (s: typeof saved) => s.slides.flatMap((x) => [x.video, x.poster]).filter(Boolean);
-  const kept = new Set(urls(saved));
+  // a file the OTHER hero still shows is never deleted (the AI page may borrow the landing's, or reuse an upload)
+  const kept = new Set([...urls(saved), ...urls(await getHeroVideos(other))]);
   const dropped = urls(before).filter((u) => !kept.has(u));
   const goneR2 = dropped.map((u) => (hasR2 ? r2KeyOfPublicUrl(u) : null)).filter((k): k is string => !!k && k.startsWith(HERO_VIDEO_PREFIX));
   const goneSupabase = dropped.map(supabaseKeyOf).filter((k): k is string => !!k);

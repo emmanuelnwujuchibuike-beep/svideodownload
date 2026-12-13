@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { makeSizedWebp } from "@/lib/media/thumbnail";
 import { sourceUrlProblem } from "@/lib/source-url";
 
-import { embedOnlyProblem, HERO_VIDEO_DEFAULTS, HERO_VIDEO_KEY, normalizeHeroVideos, type HeroVideoSettings, type HeroVideoSlide } from "./model";
+import { embedOnlyProblem, HERO_VIDEO_DEFAULTS, heroKeyFor, normalizeHeroVideos, type HeroTarget, type HeroVideoSettings, type HeroVideoSlide } from "./model";
 
 export * from "./model";
 
@@ -21,34 +21,53 @@ export * from "./model";
 
 const hasSupabase = !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-let cache: { at: number; value: HeroVideoSettings } | null = null;
+const cache = new Map<HeroTarget, { at: number; value: HeroVideoSettings; own: boolean }>();
 
-/** The stored row merged over nothing: a saved row replaces the code defaults whole. */
-export async function getHeroVideos(): Promise<HeroVideoSettings> {
-  if (cache && Date.now() - cache.at < 60_000) return cache.value;
-  if (!hasSupabase) return HERO_VIDEO_DEFAULTS;
+/**
+ * The stored row merged over nothing: a saved row replaces the code defaults whole. `target`: the landing + /downloads
+ * hero (default) or the Frenz AI page's (owner 2026-12-13) — the AI page shows the landing's until its own is saved.
+ */
+export async function getHeroVideos(target: HeroTarget = "landing"): Promise<HeroVideoSettings> {
+  return (await readHero(target)).value;
+}
+
+/** Whether the target has its OWN saved hero (the AI page, before its first save, borrows the landing's). */
+export async function heroHasOwnRow(target: HeroTarget): Promise<boolean> {
+  return (await readHero(target)).own;
+}
+
+async function readHero(target: HeroTarget): Promise<{ value: HeroVideoSettings; own: boolean }> {
+  const hit = cache.get(target);
+  if (hit && Date.now() - hit.at < 60_000) return hit;
+  if (!hasSupabase) return { value: HERO_VIDEO_DEFAULTS, own: false };
   const WAITS = [400, 1200];
   for (let attempt = 0; attempt <= WAITS.length; attempt++) {
     try {
-      const { data, error } = await createAdminClient().from("settings").select("value").eq("key", HERO_VIDEO_KEY).maybeSingle();
+      const { data, error } = await createAdminClient().from("settings").select("value").eq("key", heroKeyFor(target)).maybeSingle();
       if (error) throw error;
-      const value = data?.value ? normalizeHeroVideos(data.value) : HERO_VIDEO_DEFAULTS;
-      cache = { at: Date.now(), value };
-      return value;
+      if (!data?.value && target === "ai") {
+        const borrowed = await readHero("landing");
+        const entry = { at: Date.now(), value: borrowed.value, own: false };
+        cache.set(target, entry);
+        return entry;
+      }
+      const entry = { at: Date.now(), value: data?.value ? normalizeHeroVideos(data.value) : HERO_VIDEO_DEFAULTS, own: !!data?.value };
+      cache.set(target, entry);
+      return entry;
     } catch {
       const wait = WAITS[attempt];
       if (wait !== undefined) await new Promise((r) => setTimeout(r, wait));
     }
   }
-  console.warn("[hero-videos] read failed after retries — rendering with the code defaults");
-  return HERO_VIDEO_DEFAULTS;
+  console.warn("[hero-videos] read failed after retries — rendering with the code defaults", { target });
+  return { value: HERO_VIDEO_DEFAULTS, own: false };
 }
 
-export async function setHeroVideos(next: HeroVideoSettings): Promise<HeroVideoSettings> {
+export async function setHeroVideos(next: HeroVideoSettings, target: HeroTarget = "landing"): Promise<HeroVideoSettings> {
   const value = normalizeHeroVideos(next);
-  const { error } = await createAdminClient().from("settings").upsert({ key: HERO_VIDEO_KEY, value }, { onConflict: "key" });
+  const { error } = await createAdminClient().from("settings").upsert({ key: heroKeyFor(target), value }, { onConflict: "key" });
   if (error) throw new Error(error.message);
-  cache = null;
+  cache.clear();
   return value;
 }
 

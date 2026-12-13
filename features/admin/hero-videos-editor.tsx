@@ -164,7 +164,13 @@ function storeOf(url: string): Store | undefined {
 
 const storeLabel: Record<Store, string> = { r2: "Cloudflare R2", supabase: "Supabase Storage (fallback — billed per view)", link: "external link" };
 
-export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
+/**
+ * `target` (owner 2026-12-13): "landing" edits the landing + Download page hero, "ai" the Frenz AI page's own — two
+ * tabs, two saved rows (lib/hero-video/model.ts HERO_TARGETS). `borrowed`: the AI hero has never been saved, so it is
+ * showing the landing's slides for now.
+ */
+export function HeroVideosEditor({ initial, target = "landing", borrowed = false }: { initial: HeroVideoSettings; target?: "landing" | "ai"; borrowed?: boolean }) {
+  const where = target === "ai" ? "the Frenz AI page" : "the landing and the Download page";
   const [enabled, setEnabled] = useState(initial.enabled);
   const [slots, setSlots] = useState<Slot[]>(() => normalizeHeroVideos(initial).slides.map((s) => ({ ...s, store: storeOf(s.video || s.poster) })));
   const [busySlot, setBusySlot] = useState<number | null>(null);
@@ -316,12 +322,12 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
     setSaving(true);
     setMsg(null);
     try {
-      const res = await fetch("/api/admin/hero-videos", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(next) });
+      const res = await fetch("/api/admin/hero-videos", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...next, target }) });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; settings?: HeroVideoSettings };
       if (!res.ok || !json.ok || !json.settings) throw new Error(json.error ?? "Couldn't save.");
       setEnabled(json.settings.enabled);
       setDirty(false);
-      setMsg({ ok: true, text: json.settings.enabled ? "Saved. The landing, Download page and Frenz AI hero show these slides now." : "Saved. The hero slides are off — the pages keep their usual hero." });
+      setMsg({ ok: true, text: json.settings.enabled ? `Saved. ${where[0]!.toUpperCase()}${where.slice(1)} show these slides now.` : `Saved. The hero slides are off on ${where} — it keeps its usual hero.` });
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : "Couldn't save." });
     } finally {
@@ -335,11 +341,17 @@ export function HeroVideosEditor({ initial }: { initial: HeroVideoSettings }) {
   return (
     <section className="mt-8 rounded-2xl border border-border p-4">
       <h3 className="flex items-center gap-2 font-semibold">
-        <Clapperboard className="h-4 w-4" aria-hidden /> Hero videos and pictures
+        <Clapperboard className="h-4 w-4" aria-hidden /> {target === "ai" ? "Frenz AI page hero" : "Landing & Download page hero"}
       </h3>
+      {borrowed ? (
+        <p className="mt-2 rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+          The AI page is showing the landing&apos;s slides until you save its own here.
+        </p>
+      ) : null}
       <p className="mt-1 text-xs text-muted-foreground">
-        Four slides take turns at the top of the landing, the Download page and the Frenz AI page, in this order: Video 1, Picture 1, Video 2,
-        Picture 2. A video plays to its end, a picture stays for the seconds you pick, then the next one. Empty slots are skipped. Always muted
+        Four slides take turns at the top of {where}, in this order: Video 1, Picture 1, Video 2, Picture 2. The other page has its own
+        tab, so one can play videos while the other shows only pictures — leave the video slots empty for a lighter, faster pictures-only
+        hero. A video plays to its end, a picture stays for the seconds you pick, then the next one. Empty slots are skipped. Always muted
         until a visitor taps the speaker. Up to {HERO_VIDEO_MAX_SECONDS} s each. Any phone video works — an iPhone&apos;s MOV/HEVC is converted
         for every browser automatically (about a minute). Best: 1080×1920 vertical. Uploads go to Cloudflare R2, or to Supabase Storage if R2
         refuses.

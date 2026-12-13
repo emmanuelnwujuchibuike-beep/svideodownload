@@ -20,6 +20,17 @@
 
 export const HERO_VIDEO_KEY = "hero_videos";
 
+/*
+  TWO HEROES (owner, 2026-12-13: "set the AI page hero and the landing/download page hero separately … leave video for the
+  AI page and the landing/download page to use image sometimes … also improve performance"): the landing and /downloads
+  read `hero_videos` (unchanged); the Frenz AI doors read `hero_videos_ai`. Until the AI hero is saved once, the AI page
+  shows the landing's (nothing changes on the day this ships).
+*/
+export type HeroTarget = "landing" | "ai";
+export const HERO_TARGETS: readonly HeroTarget[] = ["landing", "ai"];
+export const HERO_VIDEO_KEY_AI = "hero_videos_ai";
+export const heroKeyFor = (target: HeroTarget) => (target === "ai" ? HERO_VIDEO_KEY_AI : HERO_VIDEO_KEY);
+
 /**
  * FOUR slides take turns (owner, 2026-12-11: "make the hero to be able to use image as well, to make 4 slides, two for
  * image, two for videos" — was two videos, 2026-12-04). Each slot has a fixed kind, in play order: Video 1, Picture 1,

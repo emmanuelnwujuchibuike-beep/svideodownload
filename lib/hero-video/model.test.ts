@@ -237,3 +237,26 @@ describe("hero videos — the iPhone conversion (worker)", () => {
     expect(admin).toContain("if (!ourSource(source, backend))");
   });
 });
+
+describe("two heroes: the landing + Download page, and the Frenz AI page (owner 2026-12-13)", () => {
+  it("each target reads and saves its own settings row", async () => {
+    const { heroKeyFor, HERO_TARGETS, HERO_VIDEO_KEY, HERO_VIDEO_KEY_AI } = await import("./model");
+    expect(HERO_TARGETS).toEqual(["landing", "ai"]);
+    expect(heroKeyFor("landing")).toBe(HERO_VIDEO_KEY);
+    expect(heroKeyFor("ai")).toBe(HERO_VIDEO_KEY_AI);
+    // teeth: the two keys never collapse into one (that was the shared hero the owner asked to split)
+    expect(HERO_VIDEO_KEY_AI).not.toBe(HERO_VIDEO_KEY);
+  });
+
+  it("the AI page reads its own hero, the admin saves by target, and a save never deletes the other hero's files", async () => {
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync("features/ai/frenz-ai-welcome.tsx", "utf8")).toContain('getHeroVideos("ai")');
+    const route = readFileSync("app/api/admin/hero-videos/route.ts", "utf8");
+    expect(route).toContain('target: z.enum(["landing", "ai"]).default("landing")');
+    expect(route).toContain("saved = await setHeroVideos(next, target);");
+    expect(route).toContain("const kept = new Set([...urls(saved), ...urls(await getHeroVideos(other))]);");
+    const admin = readFileSync("app/admin/page.tsx", "utf8");
+    expect(admin).toContain('target="ai"');
+    expect(admin).toContain('id: "hero-videos-ai"');
+  });
+});

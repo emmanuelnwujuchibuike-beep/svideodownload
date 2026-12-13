@@ -3,7 +3,7 @@ import { after, NextResponse } from "next/server";
 import { handleFlutterwaveAdCharge } from "@/lib/ads-platform/payment-server";
 import { settleAttemptFromWebhook } from "@/lib/ai/credits/plan-webhook";
 import { settleFlutterwaveTopup } from "@/lib/ai/wallet/flutterwave-settle";
-import { toBachsCharge, verifyBachsByReference, verifyBachsSignature } from "@/lib/bachs/client";
+import { acceptConvertedBachsCharge, toBachsCharge, verifyBachsByReference, verifyBachsSignature } from "@/lib/bachs/client";
 import { bachsEnabled, getBachsConfig } from "@/lib/bachs/config";
 import { settleCoinDeposit } from "@/lib/coin/deposits";
 import { getLandingSettings } from "@/lib/landing/settings";
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
     const fromApi = await verifyBachsByReference(ref);
     const fromEvent = type === "collection.succeeded" ? toBachsCharge(data, ref) : null;
     let charge: VerifiedCharge = fromApi;
-    if (fromEvent && fromEvent.status === "success" && (fromApi.status === "not_found" || fromApi.amountMinor === null || fromApi.status !== "success")) charge = fromEvent;
+    if (fromEvent && fromEvent.status === "success" && (fromApi.status === "not_found" || fromApi.amountMinor === null || fromApi.status !== "success")) charge = await acceptConvertedBachsCharge(fromEvent);
     if (charge.status === "not_found") {
       await markProviderEvent("bachs", key, "ignored:not_found");
       return ACK({ ignored: "not found" });

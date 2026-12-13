@@ -10,18 +10,27 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/landing/settings", () => ({ getLandingSettings: async () => ({ frenzAiCharacterReplace: { recharge: { checkoutCurrency: "USD", fxMarkupPercent: 0 }, localMinorUnitsPerUsd: 0 } }) }));
 let rate: unknown = { minorPerUsd: 160_000 };
-vi.mock("@/lib/ai/character-replace/fx-rate-server", () => ({ resolveCheckoutRate: async () => rate }));
+let market: number | null = 1_386;
+vi.mock("@/lib/ai/character-replace/fx-rate-server", () => ({
+  resolveCheckoutRate: async () => rate,
+  marketRate: async () => (market === null ? null : { rate: { perUsd: market, provider: "test", fetchedAt: new Date().toISOString(), asOf: null }, source: "live" }),
+}));
 let stored: { reference: string; checkout_id: string }[] = [];
+let attempts: Record<string, unknown>[] = [];
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: () => ({
+    from: (table: string) => ({
       upsert: async (row: { reference: string; checkout_id: string }) => (stored.push(row), { error: null }),
-      select: () => ({ eq: (_c: string, ref: string) => ({ maybeSingle: async () => ({ data: stored.find((r) => r.reference === ref) ?? null, error: null }) }) }),
+      select: () => ({
+        eq: (_c: string, ref: string) => ({
+          maybeSingle: async () => ({ data: (table === "bachs_checkouts" ? stored : attempts).find((r) => r.reference === ref) ?? null, error: null }),
+        }),
+      }),
     }),
   }),
 }));
 
-const { bachsDecimal, bachsMinor, verifyBachsSignature, toBachsCharge, createBachsCheckout, verifyBachsByReference, bachsFailureIsDefinite, BachsHttpError, BachsLocalRefusal } = await import("./client");
+const { bachsDecimal, bachsMinor, verifyBachsSignature, toBachsCharge, createBachsCheckout, verifyBachsByReference, bachsFailureIsDefinite, BachsHttpError, BachsLocalRefusal, acceptConvertedBachsCharge } = await import("./client");
 const { resolveBachsConfig, bachsEnabled } = await import("./config");
 const { bachsChargeFor } = await import("./charge");
 const { newBachsReference, bachsReferencePurpose, hostedReference, BACHS_REFERENCE_PREFIX } = await import("@/lib/payments/references");
@@ -30,6 +39,8 @@ const cfg = resolveBachsConfig({ BACHS_SECRET_KEY: "sk_sandbox_0123456789abcdef"
 
 beforeEach(() => {
   stored = [];
+  attempts = [];
+  market = 1_386;
   rate = { minorPerUsd: 160_000 };
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -144,5 +155,45 @@ describe("what a checkout charges (owner 2026-12-12: naira for Nigeria into the 
     rate = { error: "rate-missing" };
     expect(await bachsChargeFor(140, "NG")).toEqual({ ok: false });
     for (const c of [0, -5, 1.5]) expect(await bachsChargeFor(c, "GH")).toEqual({ ok: false });
+  });
+});
+
+describe("a dollar checkout paid in naira (live incident 2026-12-13: a $1.40 Pro month paid as ₦2,146.37 was held)", () => {
+  const REF = "frenz_site_bx_73e39757898a4c839b5d280d0ece8002";
+  const paid = (amountMinor: number, currency = "NGN") => ({ provider: "bachs" as const, reference: REF, externalId: "chk_x", status: "success" as const, amountMinor, currency, channel: null, paidAt: null, reason: null });
+
+  it("is taken as the exact dollar price when the naira covers it at the market rate", async () => {
+    attempts = [{ reference: REF, provider_currency: "USD", provider_amount: 140 }];
+    const out = await acceptConvertedBachsCharge(paid(214_637));
+    expect(out.currency).toBe("USD");
+    expect(out.amountMinor).toBe(140);
+    expect(out.reason).toContain("NGN 214637");
+  });
+
+  it("teeth: too little naira, a naira checkout, no rate, or no attempt row leaves it exactly as Bachs said", async () => {
+    attempts = [{ reference: REF, provider_currency: "USD", provider_amount: 140 }];
+    // 140 × 1,386 × 0.95 = 184,338 kobo is the floor
+    expect((await acceptConvertedBachsCharge(paid(184_000))).currency).toBe("NGN");
+    market = null;
+    expect((await acceptConvertedBachsCharge(paid(214_637))).currency).toBe("NGN");
+    market = 1_386;
+    attempts = [{ reference: REF, provider_currency: "NGN", provider_amount: 194_166 }];
+    expect((await acceptConvertedBachsCharge(paid(214_637))).currency).toBe("NGN");
+    attempts = [];
+    expect((await acceptConvertedBachsCharge(paid(214_637))).currency).toBe("NGN");
+    // a USD payment is never touched
+    attempts = [{ reference: REF, provider_currency: "USD", provider_amount: 140 }];
+    expect(await acceptConvertedBachsCharge(paid(140, "USD"))).toEqual(paid(140, "USD"));
+  });
+});
+
+describe("the same for a creator subscription and paid verification (their price is charged_currency / charged_minor)", () => {
+  it("reads the purchase's own table by the reference's purpose", async () => {
+    const SUB = "frenz_sub_bx_" + "a".repeat(32);
+    expect(bachsReferencePurpose(SUB)).toBe("sub_purchase");
+    attempts = [{ reference: SUB, charged_currency: "USD", charged_minor: 500 }];
+    const out = await acceptConvertedBachsCharge({ provider: "bachs", reference: SUB, externalId: "chk_y", status: "success", amountMinor: 700_000, currency: "NGN", channel: null, paidAt: null, reason: null });
+    expect(out.currency).toBe("USD");
+    expect(out.amountMinor).toBe(500);
   });
 });

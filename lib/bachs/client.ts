@@ -2,8 +2,10 @@ import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+import { marketRate } from "@/lib/ai/character-replace/fx-rate-server";
 import { getBachsConfig, type BachsConfig } from "@/lib/bachs/config";
 import type { ChargeStatus, VerifiedCharge } from "@/lib/payments/charge";
+import { bachsReferencePurpose } from "@/lib/payments/references";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -193,6 +195,46 @@ export function toBachsCharge(raw: Record<string, unknown>, reference: string | 
 
 const notFound = (reference: string): VerifiedCharge => ({ provider: "bachs", reference, externalId: null, status: "not_found", amountMinor: null, currency: null, channel: null, paidAt: null, reason: null });
 
+/**
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  A DOLLAR CHECKOUT PAID IN ANOTHER CURRENCY (live incident 2026-12-13)
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * A Pro month priced at $1.40 (a USD checkout: the member was not placed in Nigeria) was paid on Bachs's page in NAIRA —
+ * Bachs converts a dollar checkout for the payer — and Bachs reported what it COLLECTED: ₦2,146.37. The exact match
+ * (chargeMatches: currency first) held it as "bachs currency" and the member stayed on Free.
+ *
+ * So: when our attempt row pinned a USD price and the verified Bachs payment is in another currency, the payment is
+ * taken as that exact USD price ONLY when it is worth at least 95 % of it at the market rate (marketRate — the same
+ * rate service the naira checkouts use; the 5 % absorbs Bachs's own rate and the hour between). Less is left as it was
+ * (a mismatch, for a person). No rate known → left as it was. The row's figures come from OUR database, never from Bachs.
+ * The paid currency and amount are kept on the charge's `reason` for the ledger.
+ */
+export async function acceptConvertedBachsCharge(charge: VerifiedCharge): Promise<VerifiedCharge> {
+  const cur = (charge.currency ?? "").toUpperCase();
+  if (charge.provider !== "bachs" || charge.status !== "success" || !charge.reference || !cur || cur === "USD") return charge;
+  if (typeof charge.amountMinor !== "number" || !Number.isSafeInteger(charge.amountMinor) || charge.amountMinor <= 0) return charge;
+  // the price WE pinned before the checkout, from the purchase's own table (never from Bachs)
+  const purpose = bachsReferencePurpose(charge.reference);
+  if (!purpose) return charge;
+  const [table, curCol, minorCol] =
+    purpose === "sub_purchase" ? ["sub_purchases", "charged_currency", "charged_minor"] : purpose === "verification" ? ["verification_purchases", "charged_currency", "charged_minor"] : ["ai_topup_attempts", "provider_currency", "provider_amount"];
+  const { data, error } = await createAdminClient().from(table).select(`${curCol}, ${minorCol}`).eq("reference", charge.reference).maybeSingle();
+  if (error) throw new Error(`purchase read failed (${error.code})`);
+  const row = data as Record<string, unknown> | null;
+  const pinnedCurrency = String(row?.[curCol] ?? "").toUpperCase();
+  const usdCents = Number(row?.[minorCol]);
+  if (!row || pinnedCurrency !== "USD" || !Number.isSafeInteger(usdCents) || usdCents <= 0) return charge;
+  const rate = await marketRate(cur).catch(() => null);
+  const perUsd = rate?.rate.perUsd;
+  if (!perUsd || !Number.isFinite(perUsd) || perUsd <= 0) return charge;
+  // minor units of `cur` per US cent = perUsd (₦1,386 per $1 → 1,386 kobo per cent)
+  const enough = Math.floor(usdCents * perUsd * 0.95);
+  if (charge.amountMinor < enough) return charge;
+  console.info("[bachs] a USD checkout paid in another currency — accepted at the market rate", { reference: charge.reference, paid: `${cur} ${charge.amountMinor}`, needed: enough, usdCents });
+  return { ...charge, currency: "USD", amountMinor: usdCents, reason: `paid ${cur} ${charge.amountMinor} for USD ${usdCents} (market ${perUsd})`.slice(0, 120) };
+}
+
 /** Verify by OUR reference — the return page, the sweeps. Looks the checkout id up (0349), then asks Bachs. */
 export async function verifyBachsByReference(reference: string, deps: Deps = {}): Promise<VerifiedCharge> {
   if (!REFERENCE_RE.test(reference)) throw new BachsLocalRefusal("bad reference");
@@ -205,7 +247,8 @@ export async function verifyBachsByReference(reference: string, deps: Deps = {})
     const out = toBachsCharge(raw, reference);
     // the session must be OURS: Bachs echoes our reference
     if (out.reference && out.reference !== reference) return notFound(reference);
-    return out;
+    // a dollar checkout the member paid in their own currency (2026-12-13)
+    return await acceptConvertedBachsCharge(out);
   } catch (e) {
     if (e instanceof BachsHttpError && e.httpStatus === 404) return notFound(reference);
     throw e;

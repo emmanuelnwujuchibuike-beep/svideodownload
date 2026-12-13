@@ -89,12 +89,33 @@ async function establishedSubscription(data: PaystackEventData, config: AiPlansC
 export async function settleAttemptFromWebhook(reference: string, config: AiPlansConfig, flutterwaveCharge?: VerifiedCharge): Promise<PlanWebhookResult> {
   const db = createAdminClient();
   const load = async () => (await db.from("ai_topup_attempts").select("reference, user_id, provider, status, purpose, item_id, provider_amount, provider_currency, checkout_url, created_at, updated_at").eq("reference", reference).in("purpose", ["ai_subscription", "site_subscription"]).maybeSingle()).data as PlanAttemptRow | null;
-  const row = await load();
+  let row = await load();
   if (!row) {
     await audit("ai_plan_payment_review", reference, { reason: "our reference with no attempt row", review: "no plan granted" });
     return { ack: true, outcome: "unknown_attempt" };
   }
   if (row.status === "success") return { ack: true, outcome: "already_settled" };
+  /*
+    🔴 A PAYMENT THAT LANDS AFTER WE GAVE UP ON IT (owner 2026-12-13, a Ghana mobile-money subscription). Mobile money
+    is approved on the payer's phone, sometimes after the hosted checkout's hour; by then the sweep has marked the
+    attempt abandoned (or failed), and this used to acknowledge the provider's PAID event as "final" — the member paid
+    and stayed on Free, silently. A verified, successful charge (the webhook checked its signature and asked the
+    provider) now reopens such an attempt, and it settles the ordinary way: the exact amount/currency check still
+    decides, so a wrong payment still ends as a mismatch. A mismatch is never reopened (a person reviews those).
+  */
+  if ((row.status === "abandoned" || row.status === "failed") && flutterwaveCharge?.status === "success") {
+    const { data: reopened } = await db
+      .from("ai_topup_attempts")
+      .update({ status: "pending", status_reason: `paid after it was marked ${row.status}`, updated_at: new Date().toISOString() })
+      .eq("reference", reference)
+      .eq("status", row.status)
+      .select("reference")
+      .maybeSingle();
+    if (reopened) {
+      console.info("[plans] a late payment reopened its attempt", { reference, was: row.status });
+      row = (await load()) ?? row;
+    }
+  }
   if (["mismatch", "failed", "abandoned"].includes(row.status)) return { ack: true, outcome: `final:${row.status}` };
   const o = await reconcilePlanAttempt(row, config, { flutterwaveCharge });
   if (o === "settled" || o === "mismatched" || o === "failed") return { ack: true, outcome: o };

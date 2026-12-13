@@ -148,7 +148,8 @@ export default async function DownloadSiteHome() {
           eyebrow="Free video downloader"
           icon={<Download aria-hidden />}
           title="Download videos, photos and audio from any link"
-          lead="TikTok, Instagram, Snapchat, Facebook, X, Pinterest, Telegram and more. Paste a link, choose the quality, save it. In your browser, on any phone or computer."
+          // owner 2026-12-13: short, so the paste box sits higher on a phone
+          lead="Paste a link from TikTok, Instagram, Snapchat and more, and save it in HD."
           notes={
             <>
               <p>Free · your first download needs no account · iPhone, Android &amp; PC</p>

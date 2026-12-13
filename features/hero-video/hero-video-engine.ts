@@ -84,7 +84,7 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
   });
   let soundOn = false;
   let cur = kept ? kept.index : 0;
-  heroVideoStore.set({ sound: false, note: "", count: n, index: cur });
+  heroVideoStore.set({ sound: false, note: "", count: n, index: cur, picture: slides[cur]?.kind === "image" });
   if (still) {
     // Poster 1 only — nothing downloaded, no speaker
     const v0 = list[0];
@@ -95,7 +95,7 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
         v0.load();
       }
     }
-    return () => heroVideoStore.set({ available: false, count: 0, index: 0 });
+    return () => heroVideoStore.set({ available: false, count: 0, index: 0, picture: false });
   }
   heroLive.add(key);
 
@@ -157,6 +157,8 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
   const looking = () => onScreen && !document.hidden && !held;
   const otherOf = (i: number) => (i + 1) % n;
 
+  /** The play mark follows the slide: a picture never shows one (set once the mark exists, below). */
+  let redrawMark = () => {};
   /** The classes the CSS follows: the one on screen on top; the one that just finished held under it for the fade. */
   const show = (i: number, under: number | null = null) => {
     cur = i;
@@ -165,7 +167,8 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
       v.classList.toggle("is-on", j === i);
       v.classList.toggle("is-under", j === under && j !== i);
     });
-    heroVideoStore.set({ index: i });
+    heroVideoStore.set({ index: i, picture: slides[i]?.kind === "image" });
+    redrawMark();
   };
   show(cur);
 
@@ -487,11 +490,16 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
     "position:absolute;left:50%;top:50%;z-index:3;display:none;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:9999px;background:rgba(0,0,0,.42);align-items:center;justify-content:center;pointer-events:none";
   playMark.innerHTML = '<svg width="28" height="28" viewBox="0 0 24 24" fill="#fff" style="margin-left:3px"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>';
   stage.appendChild(playMark);
+  // a PICTURE has no play or pause (owner, 2026-12-13: "pictures shouldn't be showing pause and play"): no mark on it,
+  // and a tap on it does nothing
+  const isPicture = () => slides[cur]?.kind === "image";
   const drawHeld = () => {
-    playMark.style.display = held ? "flex" : "none";
+    playMark.style.display = held && !isPicture() ? "flex" : "none";
     heroVideoStore.set({ paused: held });
   };
+  redrawMark = drawHeld;
   const togglePause = () => {
+    if (isPicture()) return;
     held = !held;
     try {
       if (held) localStorage.setItem(PAUSED_KEY, "1");
@@ -565,7 +573,7 @@ export function attachHeroEngine(root: HTMLElement, slides: HeroVideoSlide[], op
     if (keep.length === list.length && keep.length > 0) heroPool.set(key, { videos: keep, index: cur });
     heroLive.delete(key);
     heroVideoStore.register(null);
-    heroVideoStore.set({ available: false, sound: false, note: "", count: 0, index: 0 });
+    heroVideoStore.set({ available: false, sound: false, note: "", count: 0, index: 0, picture: false });
   };
 }
 

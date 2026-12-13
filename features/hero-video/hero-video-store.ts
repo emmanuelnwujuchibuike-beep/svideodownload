@@ -19,6 +19,9 @@ export interface HeroVideoState {
   /** How many videos take turns (the dots), and which is on screen. */
   count: number;
   index: number;
+  /** The slide on screen is a picture, not a video: no speaker, no Hide Text, no "Made with Frenz AI" emblem on it
+   *  (owner, 2026-12-13: those belong to the video hero only). */
+  picture: boolean;
   /** The visitor tapped the hero to pause it (kept on the device — hero-video-engine.ts PAUSED_KEY). */
   paused: boolean;
 }
@@ -35,7 +38,7 @@ export interface HeroVideoActions {
   togglePause(): void;
 }
 
-const INITIAL: HeroVideoState = { available: false, sound: false, note: "", count: 0, index: 0, paused: false };
+const INITIAL: HeroVideoState = { available: false, sound: false, note: "", count: 0, index: 0, picture: false, paused: false };
 let state: HeroVideoState = INITIAL;
 const listeners = new Set<() => void>();
 let actions: HeroVideoActions | null = null;

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronRight } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -37,7 +37,20 @@ const ProfileHubModal = dynamic(() => import("@/features/profile/profile-hub-mod
  * gradient tile in the section's own colour and a chevron, pressed with
  * the same haptic and scale the rest of the app uses.
  */
-export function ProfileHub({ handle, entries, owner = false, className }: { handle: string; entries: HubEntry[]; owner?: boolean; className?: string }) {
+export function ProfileHub({
+  handle,
+  entries,
+  owner = false,
+  joined = null,
+  className,
+}: {
+  handle: string;
+  entries: HubEntry[];
+  owner?: boolean;
+  /** "Joined June 2026" — a visitor's own button in this row (owner, 2026-12-13: out of the hero, under the media grid) */
+  joined?: string | null;
+  className?: string;
+}) {
   const [open, setOpen] = useState<HubKey | null>(null);
   const [mounted, setMounted] = useState(false);
   // the one group open under the row — none until a button is pressed
@@ -52,7 +65,7 @@ export function ProfileHub({ handle, entries, owner = false, className }: { hand
 
   const byKey = new Map(entries.map((e) => [e.key, e]));
   const groups = HUB_GROUPS.map((g) => ({ ...g, rows: g.keys.map((k) => byKey.get(k)).filter((e): e is HubEntry => !!e) })).filter((g) => g.rows.length > 0);
-  if (groups.length === 0) return null;
+  if (groups.length === 0 && !joined) return null;
 
   /*
     Three small buttons in one row (owner, 2026-10-29: "put all these cards in 3 buttons that show on click, just like
@@ -96,8 +109,33 @@ export function ProfileHub({ handle, entries, owner = false, className }: { hand
             </button>
           );
         })}
+        {joined ? (
+          <button
+            type="button"
+            aria-expanded={group === JOINED}
+            aria-controls="profile-hub-group"
+            onClick={() => {
+              haptic("selection");
+              setGroup(group === JOINED ? null : JOINED);
+            }}
+            className={cn(
+              "flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border px-2.5 text-[13px] font-bold transition active:scale-[0.97] motion-reduce:active:scale-100",
+              group === JOINED ? "border-frenz-ink bg-frenz-ink text-white dark:border-white dark:bg-white dark:text-frenz-ink" : "border-frenz-line bg-frenz-card text-frenz-ink hover:bg-frenz-fill",
+            )}
+          >
+            <CalendarDays className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="truncate">Joined</span>
+            <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform motion-reduce:transition-none", group === JOINED && "rotate-180")} aria-hidden />
+          </button>
+        ) : null}
       </div>
       <div id="profile-hub-group">
+        {joined && group === JOINED ? (
+          <p className="mt-3 flex min-h-[60px] items-center gap-3 rounded-[20px] border border-frenz-line bg-frenz-card px-4 text-[15px] font-bold text-frenz-ink">
+            <CalendarDays className="h-[18px] w-[18px] shrink-0 text-frenz-muted" aria-hidden />
+            {joined}
+          </p>
+        ) : null}
         {shownGroup ? (
           <div key={shownGroup.id} className="mt-3">
             {owner ? <p className="mb-2 px-1 text-xs text-frenz-muted">{shownGroup.ownerSub}</p> : null}
@@ -115,6 +153,9 @@ export function ProfileHub({ handle, entries, owner = false, className }: { hand
     </section>
   );
 }
+
+/** The "Joined" button's id in the one-open-at-a-time row (never a hub group id). */
+const JOINED = "joined";
 
 function HubButton({ handle, entry, onOpen }: { handle: string; entry: HubEntry; onOpen: (key: HubKey) => void }) {
   const meta = HUB_META[entry.key];

@@ -4,6 +4,7 @@ import { UnavailableScreen } from "@/features/social/unavailable-screen";
 import { redirect } from "next/navigation";
 import {
   BadgeCheck,
+  Briefcase,
   CalendarDays,
   Camera,
   Lock,
@@ -633,21 +634,36 @@ async function ProfileData({
               /* the plan badge stays behind the member's privacy switch, the seal never does */
               badges={<IdentityBadges verified={false} plan={plan} showPlan={privacy.show_plan_badge} accent={heroAccent} />}
               handle={profile.handle}
-              typeLabel={identity.type !== "personal" ? typeSpec.label : null}
-              extras={
-                details.headline || privacy.show_reputation || profileExtras.status || profileExtras.mood ? (
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm">
-                    {details.headline ? <span className="text-frenz-muted">{details.headline}</span> : null}
-                    {/* Public reputation rank (0102) — a small badge; the member can hide it from Privacy */}
+              /*
+                A calmer visitor hero (owner, 2026-12-13: "too crowded and clustered"): the profile type is a plain 2D
+                work icon, no word and no lilac pill; the reputation rank is a small pill on the same line as the handle,
+                so the line under it holds only the headline, mood and status.
+              */
+              handleExtras={
+                identity.type !== "personal" || privacy.show_reputation ? (
+                  <>
+                    {identity.type !== "personal" ? (
+                      <span role="img" aria-label={`${typeSpec.label} account`} title={`${typeSpec.label} account`} className="inline-flex items-center text-frenz-ink/70">
+                        <Briefcase className="h-[17px] w-[17px]" strokeWidth={2} aria-hidden />
+                      </span>
+                    ) : null}
+                    {/* Public reputation rank (0102) — the member can hide it from Privacy */}
                     {privacy.show_reputation ? (
                       <span
-                        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold text-white ring-1 ring-inset ring-white/20"
+                        className="inline-flex h-6 items-center gap-1 rounded-full pl-1.5 pr-2.5 text-[12px] font-bold leading-none text-white ring-1 ring-inset ring-white/20"
                         style={{ backgroundImage: `linear-gradient(135deg, ${reputation.rank.from}, ${reputation.rank.to})` }}
                         title={`Reputation score ${reputation.score.toLocaleString()}`}
                       >
-                        <RankCrown className="h-4 w-4" /> {reputation.rank.name}
+                        <RankCrown className="h-3.5 w-3.5" /> {reputation.rank.name}
                       </span>
                     ) : null}
+                  </>
+                ) : null
+              }
+              extras={
+                details.headline || profileExtras.status || profileExtras.mood ? (
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm">
+                    {details.headline ? <span className="text-frenz-muted">{details.headline}</span> : null}
                     {profileExtras.mood ? <span className="font-semibold text-frenz-violet" style={heroAccent ? { color: heroAccent } : undefined}>{profileExtras.mood}</span> : null}
                     {profileExtras.status ? <span className="text-frenz-muted">{profileExtras.status}</span> : null}
                   </div>
@@ -656,7 +672,7 @@ async function ProfileData({
               bio={profile.restricted ? null : profile.bio}
               website={profile.restricted ? null : profile.website}
               location={profile.restricted ? null : location}
-              joined={joined}
+              joined={null}
             />
 
             {profile.restricted ? (
@@ -683,12 +699,13 @@ async function ProfileData({
                         <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" /> Request sent
                       </span>
                     ) : null}
-                    {followsYou ? (
+                    {/* Friends already says it all; "Following" only while they have not followed back (owner, 2026-12-13) */}
+                    {followsYou && friendState !== "friends" ? (
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/10 px-2.5 py-1 text-xs font-semibold text-blue-600 dark:text-blue-300">
                         <span className="h-1.5 w-1.5 rounded-full bg-blue-500" /> Follows you
                       </span>
                     ) : null}
-                    {profile.isFollowing ? (
+                    {profile.isFollowing && !followsYou && friendState !== "friends" ? (
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-muted-foreground">
                         <BadgeCheck className="h-3.5 w-3.5" /> Following
                       </span>
@@ -797,6 +814,7 @@ async function ProfileData({
                     collectionsCount={collectionsN}
                       ownerViewing={profile.isOwner}
                       previewRole={previewRole}
+                    joined={joined}
                   />
                 </Suspense>
               </div>
@@ -838,6 +856,7 @@ async function ProfileSectionsLoader({
   collectionsCount,
   ownerViewing,
   previewRole,
+  joined = null,
 }: {
   profileId: string;
   handle: string;
@@ -857,6 +876,8 @@ async function ProfileSectionsLoader({
   collectionsCount: number;
   ownerViewing: boolean;
   previewRole: ViewerRole | null;
+  /** "Joined June 2026" — the visitor branch shows it under the media grid, not in the hero */
+  joined?: string | null;
 }) {
   const isOwner = role === "owner";
   // Only fetch a section's dataset when this viewer is allowed to see it — a
@@ -921,6 +942,7 @@ async function ProfileSectionsLoader({
       previewRole={previewRole}
       allowedGoverned={allowedGoverned}
       viewerCircles={viewerCircles}
+      joined={joined}
       sub={sub}
     />
   );

@@ -56,6 +56,7 @@ export function ProfileIdentity({
   badges,
   handle,
   typeLabel,
+  handleExtras,
   extras,
   bio,
   website,
@@ -71,13 +72,16 @@ export function ProfileIdentity({
   handle: string;
   /** "BUSINESS", "CREATOR"… — only for a declared profile type. */
   typeLabel?: string | null;
+  /** Small marks on the handle line after the handle (the visitor hero's type icon and reputation rank). */
+  handleExtras?: ReactNode;
   /** Headline, mood / status, reputation — under the handle when there is any. */
   extras?: ReactNode;
   bio?: string | null;
   website?: string | null;
   /** 0344: "City, Country" — only when the member lets this viewer see it (lib/profile/location-server.ts) */
   location?: string | null;
-  joined: string;
+  /** null = not in the hero (the visitor hero shows it under the media grid — owner, 2026-12-13) */
+  joined: string | null;
 }) {
   /*
     A long name never runs off the screen (owner, 2026-10-29, with a screenshot of "richmondodurokwarteng99" cut at the
@@ -106,6 +110,7 @@ export function ProfileIdentity({
               <span className="rounded-md bg-frenz-violet/10 px-2 py-0.5 text-xs font-bold uppercase tracking-[0.4px] text-frenz-violet">{typeLabel}</span>
             </>
           ) : null}
+          {handleExtras}
         </div>
         {extras}
       </div>
@@ -121,17 +126,21 @@ export function ProfileIdentity({
               <span className="min-w-0 truncate">{location}</span>
             </p>
           ) : null}
+          {website || joined ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-frenz-muted">
             {website ? (
               <a href={website} target="_blank" rel="nofollow noopener" className="font-semibold text-frenz-blue hover:underline">
                 {website.replace(/^https?:\/\//, "")}
               </a>
             ) : null}
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarIcon size={14} />
-              {joined}
-            </span>
+            {joined ? (
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarIcon size={14} />
+                {joined}
+              </span>
+            ) : null}
           </div>
+          ) : null}
         </div>
       ) : null}
     </section>

@@ -1374,7 +1374,7 @@
   /*
     THE BOTTOM NAV (owner 2026-12-11, "BOTTOM NAV UPGRADE" — features/app-shell/mobile-nav.tsx, nav-pill.ts). One floating
     capsule only as wide as its buttons: four tabs, a divider, Profile. White at 88% with a 22 px blur, the lilac
-    hairline, a soft purple shadow. ONE shared pill (the accent at 10%) behind the active tab, a 2 px accent ring on
+    hairline, no shadow (removed 2026-12-13). ONE shared pill (the accent at 10%) behind the active tab, a 2 px accent ring on
     Profile; it moves on a spring (nav-pill.ts once the page is idle, this curve until then). Only the active tab's label
     shows, sliding open. A tapped button scales to 0.9 and springs back. Nothing animates at rest.
   */
@@ -1383,14 +1383,11 @@
     background: rgb(255 255 255 / 0.88);
     -webkit-backdrop-filter: blur(22px);
     backdrop-filter: blur(22px);
-    box-shadow:
-      0 16px 40px rgb(60 40 140 / 0.16),
-      0 2px 6px rgb(60 40 140 / 0.06);
+    /* no shadow under the capsule (owner, 2026-12-13: "remove the shadow from the bottom nav") — the hairline edges it */
   }
   .dark .fz-nav-bar {
     border-color: rgb(255 255 255 / 0.08);
     background: rgb(29 27 38 / 0.92);
-    box-shadow: 0 16px 36px rgb(0 0 0 / 0.5);
   }
   /* a constrained device (useAiGlassTier) or reduced transparency: no live blur, a near-solid bar */
   html[data-glass="reduced"] .fz-nav-bar,

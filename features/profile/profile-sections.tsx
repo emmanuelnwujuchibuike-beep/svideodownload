@@ -55,6 +55,7 @@ export function ProfileSections({
   allowedGoverned,
   viewerCircles,
   sub = null,
+  joined = null,
 }: {
   handle: string;
   profileId: string;
@@ -83,6 +84,8 @@ export function ProfileSections({
   viewerCircles?: ReadonlySet<string>;
   /** The SUB POSTS tab, when this viewer should see one (owner briefs 2026-10-11). */
   sub?: SubTabData | null;
+  /** "Joined June 2026" for a visitor: a button in the row under the media grid (owner, 2026-12-13), not in the hero */
+  joined?: string | null;
 }) {
   const isOwner = role === "owner";
   const byKind = credentialsByKind(credentials);
@@ -170,7 +173,7 @@ export function ProfileSections({
     for (const key of HUB_OWNER_KEYS) entries.push({ key, sub: null });
   }
 
-  if (layout.modules.length === 0 && !sub) return null;
+  if (layout.modules.length === 0 && !sub && !joined) return null;
 
   // A ?tab= that this viewer can't see falls back to the resolved landing
   // section rather than showing an empty dock. Only media sections are tabs
@@ -198,7 +201,7 @@ export function ProfileSections({
           sub={sub}
         />
       ) : null}
-      <ProfileHub handle={handle} entries={entries} owner={isOwner && !previewRole} />
+      <ProfileHub handle={handle} entries={entries} owner={isOwner && !previewRole} joined={joined} />
     </>
   );
 }

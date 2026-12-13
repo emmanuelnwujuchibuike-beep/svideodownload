@@ -507,7 +507,7 @@ export function MobileNav({
         */
         className={cn(
           // 2026-12-11 (owner, "BOTTOM NAV UPGRADE"): one floating capsule, only as wide as its buttons — white at 88% with
-          // a 22 px blur, a lilac hairline and a soft purple shadow (globals.css .fz-nav-bar); 72 px tall, fully rounded
+          // a 22 px blur and a lilac hairline, no shadow (globals.css .fz-nav-bar); 72 px tall, fully rounded
           "fz-nav-bar frenz-ui pointer-events-auto relative flex h-[var(--frenz-nav-height)] min-w-0 items-center gap-1 rounded-[36px] px-2.5",
           immersive && "liquid-glass--dark frenz-nav-glass--immersive [&_.nav-ink]:!text-white/85",
         )}

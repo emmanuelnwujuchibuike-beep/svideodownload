@@ -129,3 +129,17 @@ describe("the middleware wiring", () => {
     expect((mw.match(/proceed\(\{ request \}\)/g) ?? []).length).toBeGreaterThanOrEqual(5);
   });
 });
+
+describe('"/index" is the root page, never a profile (live bug 2026-12-13: the landing\'s cached HTML marked "Me" current)', () => {
+  it("is reserved, so no path reads it as a member", () => {
+    expect(isProfilePath("/index")).toBe(false);
+    expect(RESERVED_HANDLES.has("index")).toBe(true);
+    // teeth: an unreserved single word IS read as a handle — exactly what "/index" was
+    expect(isProfilePath("/somebody")).toBe(true);
+  });
+  it("the bottom nav normalises it before deciding the current tab", async () => {
+    const { readFileSync } = await import("node:fs");
+    const nav = readFileSync("features/app-shell/mobile-nav.tsx", "utf8");
+    expect(nav).toContain('const pathname = rawPathname === "/index" ? "/" : rawPathname;');
+  });
+});

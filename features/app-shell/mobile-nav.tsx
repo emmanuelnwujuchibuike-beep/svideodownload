@@ -124,7 +124,13 @@ export function MobileNav({
 }: {
   marketing?: boolean;
 }) {
-  const pathname = usePathname();
+  /*
+    "/index" IS "/" (live bug 2026-12-13: "when I land on the landing page it shows active on Me instead of Home"): Next
+    can render the root page's cached HTML with its path as "/index", which read as a member's profile (/<handle>), so
+    the server sent "Me" as the current tab — and hydration keeps a server attribute. Normalised here, once, for the nav.
+  */
+  const rawPathname = usePathname();
+  const pathname = rawPathname === "/index" ? "/" : rawPathname;
   /*
     Scroll-away nav (owner, 2026-08-31: "i want the bottom nav in the landing
     pages and download page to hide when scrolling down").

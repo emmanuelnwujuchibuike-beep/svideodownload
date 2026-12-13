@@ -44,6 +44,11 @@ export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   ...CATEGORIES,
   // public/ folders and special files
   "brand", "splash", "sw", "monetag", "launch", "robots", "sitemap", "manifest", "favicon", "icon", "apple_icon",
+  // Next's own name for the root page: a background re-render of "/" can report its path as "/index" (2026-12-13 — the
+  // landing's cached HTML then marked the nav's "Me" tab as the current page, until the member moved on)
+  "index",
+  // public/media/ (the sign-in scene's logo loops, 2026-12-13)
+  "media",
   // the old static landing's scripts folder (public/landing/, gone 2026-10-28 — kept reserved), the sticker artwork (public/stickers/)
   "landing", "stickers",
   // reserved before 2026-10-17 (lib/social/profile.ts), kept

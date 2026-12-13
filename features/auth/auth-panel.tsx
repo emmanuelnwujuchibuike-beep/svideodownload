@@ -59,7 +59,13 @@ export function AuthPanel({
   next: nextRaw = "/me",
   initialError = null,
   showX = false,
+  look = "plain",
 }: {
+  /**
+   * `desk`: the sign-in page's desk scene (app/login, 2026-12-12) — round pill buttons that sit on the rendered desk,
+   * a deeper shadow; `plain` everywhere else (the guest sign-in sheet).
+   */
+  look?: "plain" | "desk";
   next?: string;
   initialError?: string | null;
   /** Only when Supabase can really start an X sign-in (lib/auth/oauth-providers.ts). */
@@ -67,6 +73,7 @@ export function AuthPanel({
 }) {
   // owner 2026-12-01: a sign-in lands on the member's profile (or back on the task that needed it) — never the feed
   const next = afterSignIn(nextRaw);
+  const choice = look === "desk" ? cn(CHOICE, "whitespace-nowrap rounded-full px-11 shadow-[0_10px_26px_-14px_rgba(30,18,6,0.6)]") : CHOICE;
   const [view, setView] = useState<View>("choices");
   const [email, setEmail] = useState("");
   const [suggestion, setSuggestion] = useState<string | null>(null);
@@ -318,7 +325,7 @@ export function AuthPanel({
             onClick={() => oauth("google")}
             disabled={oauthBusy !== null}
             aria-busy={oauthBusy === "google"}
-            className={cn(CHOICE, "border border-frenz-line bg-frenz-card text-frenz-ink hover:bg-frenz-fill")}
+            className={cn(choice, "border border-frenz-line bg-frenz-card text-frenz-ink hover:bg-frenz-fill")}
           >
             <span className={CHOICE_MARK} aria-hidden="true">
               {oauthBusy === "google" ? <Loader2 className="h-5 w-5 animate-spin text-frenz-muted" /> : <GoogleG />}
@@ -332,7 +339,7 @@ export function AuthPanel({
               onClick={() => oauth("x")}
               disabled={oauthBusy !== null}
               aria-busy={oauthBusy === "x"}
-              className={cn(CHOICE, "bg-frenz-ink text-frenz-page hover:bg-frenz-ink/90")}
+              className={cn(choice, "bg-frenz-ink text-frenz-page hover:bg-frenz-ink/90")}
             >
               <span className={CHOICE_MARK} aria-hidden="true">
                 {oauthBusy === "x" ? <Loader2 className="h-5 w-5 animate-spin" /> : <XMark />}
@@ -348,7 +355,7 @@ export function AuthPanel({
               setView("email");
             }}
             disabled={oauthBusy !== null}
-            className={cn(CHOICE, "bg-frenz-gradient-x text-white")}
+            className={cn(choice, "bg-frenz-gradient-x text-white")}
           >
             <span className={CHOICE_MARK} aria-hidden="true">
               <Mail className="h-5 w-5" />

@@ -104,8 +104,10 @@ describe("download.frenzsave.com is fully crawlable and canonical to itself", ()
   });
 });
 
-describe("download.frenzsave.com heroes are plain white (owner, 2026-12-05: \"remove all color hero … professional premium, simple and classic\")", () => {
-  const HEROES = ["app/(download)/download-site/page.tsx", "app/(download)/download-site/[downloader]/page.tsx", "features/seo/download-guide-page.tsx"];
+// Since 2026-12-12 every hero is a Blender-rendered white-walled room (features/download-site/studio.tsx, owner:
+// emmanuelstudio's heroes) — still no colour block, scrim or white-on-colour text: the picture is the only colour.
+describe("download.frenzsave.com heroes carry no colour block (owner, 2026-12-05: \"remove all color hero … professional premium, simple and classic\")", () => {
+  const HEROES = ["app/(download)/download-site/page.tsx", "app/(download)/download-site/[downloader]/page.tsx", "features/seo/download-guide-page.tsx", "features/download-site/studio.tsx", "features/download-site/keyword-page.tsx"];
   const COLOURED = /bg-gradient-to-|text-white\b|bg-black\/\d|platform\.accent\b/;
 
   it("no gradient, scrim or white-on-colour text in any hero", () => {

@@ -32,6 +32,7 @@ import { CriticalStyles } from "@/features/perf/critical-styles";
 import { LateStylesheet } from "@/features/perf/late-stylesheet";
 import { CRITICAL_CSS as DOWNLOADER_CSS } from "@/lib/perf/critical/downloader";
 import { ServiceNotice } from "@/features/downloads/service-notice";
+import { DownloadHero } from "@/features/download-site/studio";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { fitDescription, fitTitle } from "@/lib/seo/fit";
 import { DownloadGuidePage, downloadGuideMetadata } from "@/features/seo/download-guide-page";
@@ -202,8 +203,8 @@ export default async function DownloaderPage({
           __html: jsonLd([softwareLd, faqLd, breadcrumbLd, howToLd]),
         }}
       />
-      <SiteHeader />
-      <main>
+      <SiteHeader overHero />
+      <main className="dls-page">
         {/*
           Visible breadcrumb, matching `breadcrumbLd` above (owner, 2026-08-16
           SEO audit) — this page emitted BreadcrumbList JSON-LD with nothing
@@ -211,11 +212,10 @@ export default async function DownloaderPage({
           content mismatch (see lib/discovery/schema.ts's own warning on this
           exact failure mode). One trail, same two stops, both places.
         */}
-        <nav
-          aria-label="Breadcrumb"
-          className="container max-w-5xl pt-6 sm:pt-8"
-        >
-          <ol className="flex items-center gap-2 text-sm text-muted-foreground">
+        <DownloadHero
+          page={page.slug}
+          crumbs={<nav aria-label="Breadcrumb">
+          <ol className="flex flex-wrap items-center gap-2">
             <li>
               <Link href="/" className="transition hover:text-foreground">
                 Home
@@ -226,51 +226,37 @@ export default async function DownloaderPage({
               {page.brand}
             </li>
           </ol>
-        </nav>
-
-        {/* Plain white since 2026-12-05 (owner: "remove all color hero … professional premium, simple and classic") —
-            the brand gradient and its scrim are gone; the platform's icon in the pill still says where you are. */}
-        <section className="pb-12 pt-8 sm:pt-14">
-          <div className="container max-w-5xl">
-            <div>
-              <div className="flex flex-col items-center text-center">
-                <span className="inline-flex items-center gap-2 rounded-full border border-frenz-line px-3.5 py-1.5 text-[13px] font-medium text-foreground/80">
-                  {Icon ? <Icon className="h-3.5 w-3.5" /> : null}
-                  {page.brand} downloader
-                </span>
-                <h1 className="mt-6 max-w-3xl text-balance font-brand text-[2.4rem] font-bold leading-[1.06] tracking-[-0.04em] text-foreground sm:text-[3.6rem]">
-                  {page.h1}
-                </h1>
-                <p className="mt-5 max-w-xl text-pretty text-[17px] leading-relaxed text-foreground/70 sm:text-[18px]">
-                  {page.tagline}
-                </p>
-
-                {/*
-                  THE LANDING'S OWN TOOL (owner, 2026-10-29: "the card and placeholder should be shared with the landing
-                  page"): the same white card, DownloadBox and batch card as features/downloads/download-page-core.tsx —
-                  shared components, not a look-alike, so the paste box, its placeholder and the plan badge ("FREE" for a
-                  free member) can never drift from the landing again.
-                */}
-                <div className="frenz-ui -mx-4 mt-10 w-[calc(100%+2rem)] scroll-mt-24 text-left text-frenz-ink sm:mx-0 sm:w-full sm:max-w-3xl" id="download">
-                  {/* the service-status warning, right above the paste box (features/downloads/service-notice.tsx) */}
-                  {landing.serviceNoticeEnabled ? <ServiceNotice className="mb-3" /> : null}
-                  {/* the paste box is plain white (owner, 2026-11-27) */}
-                  <Card as="section" raised aria-label="Download a link" className="rounded-[22px] p-2 sm:rounded-[26px] sm:p-3.5">
-                    <DownloadBox surface="frenz" multiLink={publicMultiLinkConfig(multiLink)} />
-                  </Card>
-                  <MultiLinkButton config={publicMultiLinkConfig(multiLink)} surface="frenz" className="mt-3" />
-                </div>
-
-                <p className="mt-5 text-sm text-muted-foreground">
-                  Free · your first download needs no account · iPhone, Android &amp; PC
-                </p>
-                {/* the rights notice under the tool (owner, 2026-10-29) */}
-                <RightsNotice className="mt-2 max-w-xl text-muted-foreground" />
-              </div>
-            </div>
-            <DownloadDisclaimer variant="card" className="mt-6" />
+        </nav>}
+          eyebrow={`${page.brand} downloader`}
+          icon={Icon ? <Icon /> : null}
+          title={page.h1}
+          lead={page.tagline}
+          notes={
+            <>
+              <p>Free · your first download needs no account · iPhone, Android &amp; PC</p>
+              {/* the rights notice under the tool (owner, 2026-10-29) */}
+              <RightsNotice className="mt-1.5 text-muted-foreground" />
+            </>
+          }
+        >
+          {/*
+            THE LANDING'S OWN TOOL (owner, 2026-10-29: "the card and placeholder should be shared with the landing
+            page"): the same white card, DownloadBox and batch card as features/downloads/download-page-core.tsx —
+            shared components, not a look-alike. Since 2026-12-12 it sits on the page's rendered room (DownloadHero).
+          */}
+          <div className="frenz-ui -mx-4 scroll-mt-24 text-left text-frenz-ink sm:mx-0" id="download">
+            {/* the service-status warning, right above the paste box (features/downloads/service-notice.tsx) */}
+            {landing.serviceNoticeEnabled ? <ServiceNotice className="mb-3" /> : null}
+            {/* the paste box is plain white (owner, 2026-11-27) */}
+            <Card as="section" raised aria-label="Download a link" className="rounded-[22px] p-2 sm:rounded-[26px] sm:p-3.5">
+              <DownloadBox surface="frenz" multiLink={publicMultiLinkConfig(multiLink)} />
+            </Card>
+            <MultiLinkButton config={publicMultiLinkConfig(multiLink)} surface="frenz" className="mt-3" />
           </div>
-        </section>
+        </DownloadHero>
+        <div className="container max-w-6xl">
+          <DownloadDisclaimer variant="card" align="left" className="max-w-3xl" />
+        </div>
 
         {/*
           ═══════════════════════════════════════════════════════════════════

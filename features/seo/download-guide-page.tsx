@@ -6,6 +6,7 @@ import { NEU_RAISED } from "@/components/landing/landing-classes";
 import { DownloadDisclaimer } from "@/components/legal/download-disclaimer";
 import { RightsNotice } from "@/components/legal/rights-notice";
 import { DownloadSiteFooter as SiteFooter, DownloadSiteHeader as SiteHeader } from "@/features/download-site/chrome";
+import { DownloadHero } from "@/features/download-site/studio";
 import { MultiLinkButton } from "@/features/downloader/multi-link/multi-link-button";
 import { DownloadBox } from "@/features/downloads/download-box";
 import { ServiceNotice } from "@/features/downloads/service-notice";
@@ -50,9 +51,11 @@ export function DownloadGuidePage({ guide: g, multiLink, serviceNotice }: { guid
       <CriticalStyles name="downloader" css={DOWNLOADER_CSS} />
       <LateStylesheet sheet="entry" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(downloadGuideJsonLd(g)) }} />
-      <SiteHeader />
-      <main>
-        <nav aria-label="Breadcrumb" className="container max-w-5xl pt-6 sm:pt-8">
+      <SiteHeader overHero />
+      <main className="dls-page">
+        <DownloadHero
+          page={g.slug}
+          crumbs={<nav aria-label="Breadcrumb">
           <ol className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <li>
               <Link href="/" className="transition hover:text-foreground">
@@ -70,39 +73,34 @@ export function DownloadGuidePage({ guide: g, multiLink, serviceNotice }: { guid
               {g.name}
             </li>
           </ol>
-        </nav>
-
-        {/* Hero: the H1, the one-line sub and the real paste box — use the tool without leaving the guide */}
-        <section className="pb-10 pt-8 sm:pt-12">
-          <div className="container max-w-5xl">
-            {/* plain white (owner, 2026-12-05: "remove all color hero … professional premium, simple and classic") */}
-            <div>
-              <div className="flex flex-col items-center text-center">
-                <span className="inline-flex items-center gap-2 rounded-full border border-frenz-line px-3.5 py-1.5 text-[13px] font-medium text-foreground/80">
-                  {Icon ? <Icon className="h-3.5 w-3.5" /> : null}
-                  {g.kind === "tool" ? "Frenzsave guide" : "How-to guide"}
-                </span>
-                <h1 className="mt-6 max-w-3xl text-balance font-brand text-[2.3rem] font-bold leading-[1.06] tracking-[-0.04em] text-foreground sm:text-[3.3rem]">{g.h1}</h1>
-                <p className="mt-5 max-w-xl text-pretty text-[17px] leading-relaxed text-foreground/70 sm:text-[18px]">{g.sub}</p>
-
-                <div className="frenz-ui -mx-4 mt-10 w-[calc(100%+2rem)] scroll-mt-24 text-left text-frenz-ink sm:mx-0 sm:w-full sm:max-w-3xl" id="download">
-                  {serviceNotice ? <ServiceNotice className="mb-3" /> : null}
-                  <Card as="section" raised aria-label="Download a link" className="rounded-[22px] p-2 sm:rounded-[26px] sm:p-3.5">
-                    <DownloadBox surface="frenz" multiLink={multiLink} />
-                  </Card>
-                  <MultiLinkButton config={multiLink} surface="frenz" className="mt-3" />
-                </div>
-                <p className="mt-5 text-sm text-muted-foreground">
-                  {g.kind === "tool"
-                    ? "Free · your first download needs no account · iPhone, Android & PC"
-                    : "Works with TikTok, Instagram, Snapchat, X, Facebook, Pinterest and Telegram links"}
-                </p>
-                <RightsNotice className="mt-2 max-w-xl text-muted-foreground" />
-              </div>
-            </div>
-            <DownloadDisclaimer variant="card" className="mt-6" />
+        </nav>}
+          eyebrow={g.kind === "tool" ? "Frenzsave guide" : "How-to guide"}
+          icon={Icon ? <Icon /> : null}
+          title={g.h1}
+          lead={g.sub}
+          notes={
+            <>
+              <p>
+                {g.kind === "tool"
+                  ? "Free · your first download needs no account · iPhone, Android & PC"
+                  : "Works with TikTok, Instagram, Snapchat, X, Facebook, Pinterest and Telegram links"}
+              </p>
+              <RightsNotice className="mt-1.5 text-muted-foreground" />
+            </>
+          }
+        >
+          {/* the real paste box: use the tool without leaving the guide */}
+          <div className="frenz-ui -mx-4 scroll-mt-24 text-left text-frenz-ink sm:mx-0" id="download">
+            {serviceNotice ? <ServiceNotice className="mb-3" /> : null}
+            <Card as="section" raised aria-label="Download a link" className="rounded-[22px] p-2 sm:rounded-[26px] sm:p-3.5">
+              <DownloadBox surface="frenz" multiLink={multiLink} />
+            </Card>
+            <MultiLinkButton config={multiLink} surface="frenz" className="mt-3" />
           </div>
-        </section>
+        </DownloadHero>
+        <div className="container max-w-6xl">
+          <DownloadDisclaimer variant="card" align="left" className="max-w-3xl" />
+        </div>
 
         <article className="container max-w-3xl pb-16">
           <div className="space-y-4 text-[17px] leading-relaxed text-foreground/90">

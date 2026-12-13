@@ -15,7 +15,10 @@ export function DownloaderLinks({
   currentSlug,
   heading = "More free downloaders",
   onDownloadSite = false,
+  headingSlot,
 }: {
+  /** a heading of the page's own design in place of the plain <h2> (download.frenzsave.com's StudioHeading) */
+  headingSlot?: import("react").ReactNode;
   currentSlug?: string;
   heading?: string;
   /**
@@ -46,9 +49,11 @@ export function DownloaderLinks({
           rather than one scrolling past.
         */}
         <AdSurface zone="homepage_top" maxWidth="max-w-3xl" className="mb-10" />
-        <h2 className="mb-8 text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">
-          {heading}
-        </h2>
+        {headingSlot ?? (
+          <h2 className="mb-8 text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">
+            {heading}
+          </h2>
+        )}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((d) => {
             const platform = PLATFORMS[d.platformId];

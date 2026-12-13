@@ -144,9 +144,13 @@ export function makeSiteChrome(c: SiteChromeConfig) {
     );
   }
 
-  function Header() {
+  /**
+   * `overHero`: the page opens on a rendered hero that runs up behind the header (download.frenzsave.com,
+   * features/download-site/studio-css.ts) — the bar starts clear and fills in as the page scrolls (`dls-header`).
+   */
+  function Header({ overHero = false }: { overHero?: boolean } = {}) {
     return (
-      <header className="sticky top-0 z-30 border-b border-frenz-line/70 bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-background/80">
+      <header className={cn("sticky top-0 z-30 border-b border-frenz-line/70 bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-background/80", overHero && "dls-header")}>
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Wordmark />
           <nav aria-label="Main" className="hidden lg:block">

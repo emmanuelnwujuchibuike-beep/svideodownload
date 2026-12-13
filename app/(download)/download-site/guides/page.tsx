@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { DownloadSiteFooter as SiteFooter, DownloadSiteHeader as SiteHeader } from "@/features/download-site/chrome";
+import { DownloadHero } from "@/features/download-site/studio";
 import { DOWNLOAD_GUIDES, type DownloadGuide } from "@/lib/seo/download-guides";
 import { fitDescription, fitTitle } from "@/lib/seo/fit";
 import { jsonLd } from "@/lib/seo/json-ld";
@@ -54,26 +55,30 @@ export default function GuidesPage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ld) }} />
-      <SiteHeader />
-      <main className="container max-w-4xl pb-20 pt-6 sm:pt-8">
-        <nav aria-label="Breadcrumb">
-          <ol className="flex items-center gap-2 text-sm text-muted-foreground">
-            <li>
-              <Link href="/" className="transition hover:text-foreground">
-                Home
-              </Link>
-            </li>
-            <li aria-hidden>/</li>
-            <li aria-current="page" className="text-foreground">
-              Guides
-            </li>
-          </ol>
-        </nav>
-        <h1 className="mt-6 text-balance text-[2.1rem] font-extrabold leading-[1.08] tracking-[-0.03em] sm:text-5xl">Guides for saving videos, Stories and clips</h1>
-        <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-          Step-by-step help for keeping the videos and photos you find — in their original quality, without screen recording — and for clipping them into
-          short posts.
-        </p>
+      <SiteHeader overHero />
+      <main className="dls-page">
+        <DownloadHero
+          page="/guides"
+          crumbs={
+            <nav aria-label="Breadcrumb">
+              <ol className="flex flex-wrap items-center gap-2">
+                <li>
+                  <Link href="/" className="transition hover:text-foreground">
+                    Home
+                  </Link>
+                </li>
+                <li aria-hidden>/</li>
+                <li aria-current="page" className="text-foreground">
+                  Guides
+                </li>
+              </ol>
+            </nav>
+          }
+          eyebrow="Guides"
+          title="Guides for saving videos, Stories and clips"
+          lead="Step-by-step help for keeping the videos and photos you find — in their original quality, without screen recording — and for clipping them into short posts."
+        />
+        <div className="container max-w-4xl pb-20">
         {GROUPS.map((grp) => {
           const items = DOWNLOAD_GUIDES.filter(grp.match);
           if (!items.length) return null;
@@ -94,6 +99,7 @@ export default function GuidesPage() {
           );
         })}
         <DownloadKeywordHubSections />
+        </div>
       </main>
       <SiteFooter />
     </>

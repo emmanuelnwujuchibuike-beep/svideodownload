@@ -5,6 +5,7 @@ import Link from "next/link";
 import { DownloadDisclaimer } from "@/components/legal/download-disclaimer";
 import { RightsNotice } from "@/components/legal/rights-notice";
 import { DownloadSiteFooter as SiteFooter, DownloadSiteHeader as SiteHeader } from "@/features/download-site/chrome";
+import { DownloadHero } from "@/features/download-site/studio";
 import { MultiLinkButton } from "@/features/downloader/multi-link/multi-link-button";
 import { DownloadBox } from "@/features/downloads/download-box";
 import { ServiceNotice } from "@/features/downloads/service-notice";
@@ -88,9 +89,12 @@ export function DownloadKeywordPage({
       <CriticalStyles name="downloader" css={DOWNLOADER_CSS} />
       <LateStylesheet sheet="entry" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ld) }} />
-      <SiteHeader />
-      <main>
-        <nav aria-label="Breadcrumb" className="container max-w-5xl pt-6 sm:pt-8">
+      <SiteHeader overHero />
+      <main className="dls-page">
+        <DownloadHero
+          page={p.slug}
+          group={p.group}
+          crumbs={<nav aria-label="Breadcrumb">
           <ol className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <li>
               <Link href="/" className="transition hover:text-foreground">
@@ -108,35 +112,29 @@ export function DownloadKeywordPage({
               {p.h1}
             </li>
           </ol>
-        </nav>
-
-        {/* the plain white hero of every download page (owner, 2026-12-05) */}
-        <section className="pb-12 pt-8 sm:pt-14">
-          <div className="container max-w-5xl">
-            <div className="flex flex-col items-center text-center">
-              <span className="inline-flex items-center gap-2 rounded-full border border-frenz-line px-3.5 py-1.5 text-[13px] font-medium text-foreground/80">
-                <Download className="h-3.5 w-3.5" aria-hidden />
-                {group?.title ?? "Guide"}
-              </span>
-              <h1 className="mt-6 max-w-3xl text-balance font-brand text-[2.4rem] font-bold leading-[1.06] tracking-[-0.04em] text-foreground sm:text-[3.6rem]">
-                {p.h1}
-              </h1>
-              <p className="mt-5 max-w-xl text-pretty text-[17px] leading-relaxed text-foreground/70 sm:text-[18px]">{p.lead}</p>
-
-              <div className="frenz-ui -mx-4 mt-10 w-[calc(100%+2rem)] scroll-mt-24 text-left text-frenz-ink sm:mx-0 sm:w-full sm:max-w-3xl" id="download">
-                {serviceNotice ? <ServiceNotice className="mb-3" /> : null}
-                <Card as="section" raised aria-label="Download a link" className="rounded-[22px] p-2 sm:rounded-[26px] sm:p-3.5">
-                  <DownloadBox surface="frenz" multiLink={multiLink} />
-                </Card>
-                <MultiLinkButton config={multiLink} surface="frenz" className="mt-3" />
-              </div>
-
-              <p className="mt-5 text-sm text-muted-foreground">Free · your first download needs no account · iPhone, Android &amp; PC</p>
-              <RightsNotice className="mt-2 max-w-xl text-muted-foreground" />
-            </div>
-            <DownloadDisclaimer variant="card" className="mt-6" />
+        </nav>}
+          eyebrow={group?.title ?? "Guide"}
+          icon={<Download aria-hidden />}
+          title={p.h1}
+          lead={p.lead}
+          notes={
+            <>
+              <p>Free · your first download needs no account · iPhone, Android &amp; PC</p>
+              <RightsNotice className="mt-1.5 text-muted-foreground" />
+            </>
+          }
+        >
+          <div className="frenz-ui -mx-4 scroll-mt-24 text-left text-frenz-ink sm:mx-0" id="download">
+            {serviceNotice ? <ServiceNotice className="mb-3" /> : null}
+            <Card as="section" raised aria-label="Download a link" className="rounded-[22px] p-2 sm:rounded-[26px] sm:p-3.5">
+              <DownloadBox surface="frenz" multiLink={multiLink} />
+            </Card>
+            <MultiLinkButton config={multiLink} surface="frenz" className="mt-3" />
           </div>
-        </section>
+        </DownloadHero>
+        <div className="container max-w-6xl">
+          <DownloadDisclaimer variant="card" align="left" className="max-w-3xl" />
+        </div>
 
         <section className="border-t border-border/60 py-14 sm:py-16">
           <div className="container max-w-5xl">

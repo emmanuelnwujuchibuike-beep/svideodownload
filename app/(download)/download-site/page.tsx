@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronDown, ClipboardPaste, Download, Film, Images, Laptop, Layers, Link2, Monitor, Music, Scale, ShieldCheck, Smartphone, UserRound } from "lucide-react";
+import { ArrowUpRight, ClipboardPaste, Download, Film, Images, Laptop, Layers, Link2, Monitor, Music, Plus, Scale, ShieldCheck, Smartphone, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 
 import Link from "@/features/subsite/link";
@@ -6,6 +6,7 @@ import { DownloadDisclaimer } from "@/components/legal/download-disclaimer";
 import { RightsNotice } from "@/components/legal/rights-notice";
 import { DownloaderLinks } from "@/components/seo/downloader-links";
 import { ClosingCta, DownloadSiteFooter, DownloadSiteHeader, GUIDE_LINKS, SIGN_IN } from "@/features/download-site/chrome";
+import { DownloadHero, StepsWave, StudioHeading } from "@/features/download-site/studio";
 import { MultiLinkButton } from "@/features/downloader/multi-link/multi-link-button";
 import { DownloadBox } from "@/features/downloads/download-box";
 import { ServiceNotice } from "@/features/downloads/service-notice";
@@ -133,144 +134,138 @@ export default async function DownloadSiteHome() {
     },
   ];
 
-  const card = "rounded-[22px] border border-border/70 bg-card p-5";
-
   return (
     <>
       {/* first paint from CSS in this HTML; the full sheet after hydration (lib/perf/critical-css.ts) */}
       <CriticalStyles name="downloader" css={DOWNLOADER_CSS} />
       <LateStylesheet sheet="entry" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(graph) }} />
-      <DownloadSiteHeader />
+      <DownloadSiteHeader overHero />
       <main>
-        {/* ── The tool ── */}
-        {/* Plain white, like ad.frenzsave.com (owner, 2026-12-05: "remove all color hero … professional premium, simple and classic") */}
-        <section className="pb-12 pt-10 sm:pt-16">
-          <div className="container max-w-5xl">
-            <div className="flex flex-col items-center text-center">
-              <span className="inline-flex items-center gap-2 rounded-full border border-frenz-line px-3.5 py-1.5 text-[13px] font-medium text-foreground/80">
-                <Download className="h-3.5 w-3.5" aria-hidden /> Free video downloader
-              </span>
-              <h1 className="mt-6 max-w-3xl text-balance font-brand text-[2.4rem] font-bold leading-[1.06] tracking-[-0.04em] text-foreground sm:text-[3.6rem]">
-                Download videos, photos and audio from any link
-              </h1>
-              <p className="mt-5 max-w-xl text-pretty text-[17px] leading-relaxed text-foreground/70 sm:text-[18px]">
-                TikTok, Instagram, Snapchat, Facebook, X, Pinterest, Telegram and more. Paste a link, choose the quality, save it. In your browser, on any phone or computer.
+        {/* ── The tool, on its rendered room (owner, 2026-12-12: emmanuelstudio's heroes, the text on top) ── */}
+        <DownloadHero
+          page="/"
+          eyebrow="Free video downloader"
+          icon={<Download aria-hidden />}
+          title="Download videos, photos and audio from any link"
+          lead="TikTok, Instagram, Snapchat, Facebook, X, Pinterest, Telegram and more. Paste a link, choose the quality, save it. In your browser, on any phone or computer."
+          notes={
+            <>
+              <p>Free · your first download needs no account · iPhone, Android &amp; PC</p>
+              <RightsNotice className="mt-1.5 text-muted-foreground" />
+            </>
+          }
+        >
+          <div className="frenz-ui -mx-4 scroll-mt-24 text-left text-frenz-ink sm:mx-0" id="download">
+            {landing.serviceNoticeEnabled ? <ServiceNotice className="mb-3" /> : null}
+            <Card as="section" raised aria-label="Download a link" className="rounded-[22px] p-2 sm:rounded-[26px] sm:p-3.5">
+              <DownloadBox surface="frenz" multiLink={ml} />
+            </Card>
+            <MultiLinkButton config={ml} surface="frenz" className="mt-3" />
+          </div>
+        </DownloadHero>
+        <div className="container max-w-6xl">
+          <DownloadDisclaimer variant="card" align="left" className="max-w-3xl" />
+        </div>
+
+        {/* ── How it works: the process line ── */}
+        <section id="how" aria-labelledby="how-title" className="scroll-mt-24 py-20 sm:py-28">
+          <div className="container max-w-6xl">
+            <StudioHeading id="how-title" index="01" kicker="How it works" title="How to download a video in three steps" />
+            <StepsWave steps={STEPS} />
+          </div>
+        </section>
+
+        {/* ── What you can save: a word on the left, what it means on the right, ruled ── */}
+        <section aria-labelledby="save-title" className="py-20 sm:py-28">
+          <div className="container max-w-6xl">
+            <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr] lg:items-end">
+              <StudioHeading id="save-title" index="02" kicker="What you can save" title="Everything in the post, in the quality it has" />
+              <p className="dls-rise max-w-md text-[16.5px] leading-relaxed text-muted-foreground lg:justify-self-end">
+                Videos, every picture in a carousel, or just the sound. One link, and you choose what to keep.
               </p>
-              <div className="frenz-ui -mx-4 mt-10 w-[calc(100%+2rem)] scroll-mt-24 text-left text-frenz-ink sm:mx-0 sm:w-full sm:max-w-3xl" id="download">
-                {landing.serviceNoticeEnabled ? <ServiceNotice className="mb-3" /> : null}
-                <Card as="section" raised aria-label="Download a link" className="rounded-[22px] p-2 sm:rounded-[26px] sm:p-3.5">
-                  <DownloadBox surface="frenz" multiLink={ml} />
-                </Card>
-                <MultiLinkButton config={ml} surface="frenz" className="mt-3" />
-              </div>
-              <p className="mt-5 text-sm text-muted-foreground">Free · your first download needs no account · iPhone, Android &amp; PC</p>
-              <RightsNotice className="mt-2 max-w-xl text-muted-foreground" />
             </div>
-            <DownloadDisclaimer variant="card" className="mt-6" />
-          </div>
-        </section>
-
-        {/* ── How it works ── */}
-        <section id="how" aria-labelledby="how-title" className="scroll-mt-24 border-t border-border/60 py-16 sm:py-20">
-          <div className="container max-w-5xl">
-            <h2 id="how-title" className="text-center text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">
-              How to download a video in three steps
-            </h2>
-            <ol className="mt-10 grid gap-5 sm:grid-cols-3">
-              {STEPS.map((s, i) => (
-                <li key={s.title} className={card}>
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">{i + 1}</span>
-                  <h3 className="mt-4 flex items-center gap-2 font-semibold">
-                    <s.icon className="h-4 w-4 text-primary" aria-hidden /> {s.title}
-                  </h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{s.text}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        {/* ── What you can save ── */}
-        <section aria-labelledby="save-title" className="border-t border-border/60 py-16 sm:py-20">
-          <div className="container max-w-5xl">
-            <h2 id="save-title" className="text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">
-              What you can save
-            </h2>
-            <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <ul className="dls-rule dls-hair dls-side mt-12">
               {CAN_SAVE.map((c) => (
-                <li key={c.title} className={card}>
-                  <c.icon className="h-5 w-5 text-primary" aria-hidden />
-                  <h3 className="mt-3 font-semibold">{c.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{c.text}</p>
+                <li key={c.title} className="grid gap-3 py-8 sm:grid-cols-[1fr_1fr] sm:items-baseline sm:gap-10">
+                  <h3 className="dls-big">{c.title}</h3>
+                  <p className="flex max-w-md items-start gap-3 text-[16px] leading-relaxed text-muted-foreground">
+                    <c.icon className="mt-1 h-5 w-5 shrink-0 text-frenz-violet" aria-hidden />
+                    {c.text}
+                  </p>
                 </li>
               ))}
             </ul>
-            <div className="mt-6 grid gap-4 rounded-[22px] border border-border/70 bg-card p-6 sm:grid-cols-4">
+            <ul className="dls-rows mt-2 grid grid-cols-2 border-t border-border sm:grid-cols-4" aria-label="Works on">
               {[
                 { icon: Smartphone, label: "iPhone & iPad" },
                 { icon: Smartphone, label: "Android phones" },
                 { icon: Monitor, label: "Windows PC" },
                 { icon: Laptop, label: "Mac & Linux" },
               ].map((d) => (
-                <div key={d.label} className="flex items-center gap-2.5 text-sm">
-                  <d.icon className="h-4 w-4 text-primary" aria-hidden />
-                  <span className="font-medium">{d.label}</span>
-                </div>
+                <li key={d.label} className="flex items-center gap-2.5 py-5 text-[15px] font-medium">
+                  <d.icon className="h-4 w-4 text-frenz-violet" aria-hidden />
+                  {d.label}
+                </li>
               ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ── Free use, explained ── */}
-        <section id="free" aria-labelledby="free-title" className="scroll-mt-24 border-t border-border/60 py-16 sm:py-20">
-          <div className="container grid max-w-5xl gap-6 lg:grid-cols-2">
-            <div>
-              <h2 id="free-title" className="text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">
-                Free to use. Your first download needs no account.
-              </h2>
-              <p className="mt-4 leading-relaxed text-muted-foreground">
-                Try it right away: your first download needs no sign-up. To keep downloading, sign in with a free Frenzsave account. It takes a few seconds with Google, X or your email, and the
-                link you were saving carries on as soon as you are in.
-              </p>
-            </div>
-            <ul className="space-y-3">
-              <li className={`flex gap-3 ${card}`}>
-                <Download className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden />
-                <span className="text-sm leading-relaxed">
-                  <strong className="font-semibold">Before you sign in:</strong> your first download, start to finish, in any quality the post offers.
-                </span>
-              </li>
-              <li className={`flex gap-3 ${card}`}>
-                <UserRound className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden />
-                <span className="text-sm leading-relaxed">
-                  <strong className="font-semibold">With a free account:</strong> download every day within a fair-use limit, and keep your downloads in your History on any device.
-                </span>
-              </li>
-              <li>
-                <a href={SIGN_IN.href} className="inline-flex min-h-[2.75rem] items-center gap-2 rounded-full bg-foreground px-5 text-sm font-semibold text-background">
-                  Sign in free <ArrowRight className="h-4 w-4" aria-hidden />
-                </a>
-              </li>
             </ul>
           </div>
         </section>
 
-        {/* ── Every platform (the grid every page carries) ── */}
-        <DownloaderLinks heading="Choose your platform" onDownloadSite />
+        {/* ── Free use, explained ── */}
+        <section id="free" aria-labelledby="free-title" className="scroll-mt-24 py-20 sm:py-28">
+          <div className="container grid max-w-6xl gap-10 lg:grid-cols-2 lg:gap-16">
+            <StudioHeading
+              id="free-title"
+              index="03"
+              kicker="Free to use"
+              title="Free to use. Your first download needs no account."
+              lead={
+                <>
+                  Try it right away: your first download needs no sign-up. To keep downloading, sign in with a free Frenzsave account. It takes a few seconds with Google, X or your email, and the
+                  link you were saving carries on as soon as you are in.
+                </>
+              }
+            />
+            <div className="dls-rise self-end">
+              <ul className="dls-rule dls-hair">
+                <li className="flex gap-4 py-6">
+                  <Download className="mt-0.5 h-5 w-5 shrink-0 text-frenz-violet" aria-hidden />
+                  <span className="text-[15.5px] leading-relaxed">
+                    <strong className="font-semibold">Before you sign in:</strong> your first download, start to finish, in any quality the post offers.
+                  </span>
+                </li>
+                <li className="flex gap-4 py-6">
+                  <UserRound className="mt-0.5 h-5 w-5 shrink-0 text-frenz-violet" aria-hidden />
+                  <span className="text-[15.5px] leading-relaxed">
+                    <strong className="font-semibold">With a free account:</strong> download every day within a fair-use limit, and keep your downloads in your History on any device.
+                  </span>
+                </li>
+              </ul>
+              <a href={SIGN_IN.href} className="mt-6 inline-flex min-h-[3rem] items-center gap-2 rounded-full bg-foreground px-6 text-[15px] font-semibold text-background transition-opacity hover:opacity-90">
+                Sign in free <ArrowUpRight className="h-4 w-4" aria-hidden />
+              </a>
+            </div>
+          </div>
+        </section>
 
-        {/* ── Guides ── */}
-        <section aria-labelledby="guides-title" className="border-t border-border/60 py-16 sm:py-20">
-          <div className="container max-w-5xl">
-            <h2 id="guides-title" className="text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">
-              Download guides
-            </h2>
-            <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {/* ── Every platform (the grid every page carries) ── */}
+        <DownloaderLinks
+          heading="Choose your platform"
+          onDownloadSite
+          headingSlot={<StudioHeading className="mb-10" index="04" kicker="Platforms" title="Choose your platform" />}
+        />
+
+        {/* ── Guides: ruled rows ── */}
+        <section aria-labelledby="guides-title" className="py-20 sm:py-28">
+          <div className="container max-w-6xl">
+            <StudioHeading id="guides-title" index="05" kicker="Guides" title="Download guides, step by step" />
+            <ul className="dls-rule dls-rows mt-12 grid sm:grid-cols-2 sm:gap-x-10 lg:grid-cols-3">
               {GUIDE_LINKS.map((g) => (
-                <li key={g.href}>
-                  <Link href={g.href} className="flex min-h-[3.5rem] items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 text-sm font-semibold transition hover:border-foreground/20">
+                <li key={g.href} className="border-b border-border">
+                  <Link href={g.href} className="group flex min-h-[3.75rem] items-center justify-between gap-3 py-4 text-[15px] font-medium transition-colors hover:text-frenz-violet">
                     {g.label}
-                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-frenz-violet" aria-hidden />
                   </Link>
                 </li>
               ))}
@@ -279,65 +274,70 @@ export default async function DownloadSiteHome() {
         </section>
 
         {/* ── Safe and responsible ── */}
-        <section aria-labelledby="safe-title" className="border-t border-border/60 py-16 sm:py-20">
-          <div className="container grid max-w-5xl gap-4 sm:grid-cols-2">
-            <div className={card}>
-              <h2 id="safe-title" className="flex items-center gap-2 text-lg font-semibold">
-                <ShieldCheck className="h-5 w-5 text-primary" aria-hidden /> Safe and private
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">We never ask for your social media password, every transfer is encrypted, and we don&apos;t keep a copy of what you save.</p>
-            </div>
-            <div className={card}>
-              <h2 className="flex items-center gap-2 text-lg font-semibold">
-                <Scale className="h-5 w-5 text-primary" aria-hidden /> Use it responsibly
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Save only content you own or have permission to keep. Read our{" "}
-                <a href={`${MAIN_SITE_URL}/terms`} className="font-medium text-primary hover:underline">
-                  Terms of Service
-                </a>
-                ,{" "}
-                <a href={`${MAIN_SITE_URL}/privacy`} className="font-medium text-primary hover:underline">
-                  Privacy Policy
-                </a>{" "}
-                and{" "}
-                <a href={`${MAIN_SITE_URL}/dmca`} className="font-medium text-primary hover:underline">
-                  Copyright (DMCA)
-                </a>{" "}
-                policy.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* ── FAQ, in groups ── */}
-        <section id="faq" aria-labelledby="faq-title" className="scroll-mt-24 border-t border-border/60 py-16 sm:py-20">
-          <div className="container max-w-3xl">
-            <h2 id="faq-title" className="text-center text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">
-              Frequently asked questions
-            </h2>
-            {FAQ_GROUPS.map((g) => (
-              <div key={g.id} className="mt-10">
-                <h3 id={g.id} className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                  {g.title}
+        <section aria-labelledby="safe-title" className="py-20 sm:py-28">
+          <div className="container max-w-6xl">
+            <StudioHeading index="06" kicker="Safety" title="Safe, private, and yours to use well" />
+            <div className="dls-rule dls-rows mt-12 grid gap-10 pt-10 sm:grid-cols-2 sm:gap-16">
+              <div>
+                <h3 id="safe-title" className="flex items-center gap-2.5 font-brand text-[1.5rem] font-bold tracking-[-0.03em]">
+                  <ShieldCheck className="h-5 w-5 text-frenz-violet" aria-hidden /> Safe and private
                 </h3>
-                <div className="mt-3 space-y-3">
-                  {g.items.map((f) => (
-                    <details key={f.q} className="group rounded-[22px] border border-border/70 bg-card p-5 open:shadow-card">
-                      <summary className="flex min-h-[2.75rem] cursor-pointer list-none items-center justify-between gap-4 text-base font-medium [&::-webkit-details-marker]:hidden">
-                        {f.q}
-                        <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-300 group-open:rotate-180" aria-hidden />
-                      </summary>
-                      <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{f.a}</p>
-                    </details>
-                  ))}
-                </div>
+                <p className="mt-3 max-w-md text-[15.5px] leading-relaxed text-muted-foreground">We never ask for your social media password, every transfer is encrypted, and we don&apos;t keep a copy of what you save.</p>
               </div>
-            ))}
+              <div>
+                <h3 className="flex items-center gap-2.5 font-brand text-[1.5rem] font-bold tracking-[-0.03em]">
+                  <Scale className="h-5 w-5 text-frenz-violet" aria-hidden /> Use it responsibly
+                </h3>
+                <p className="mt-3 max-w-md text-[15.5px] leading-relaxed text-muted-foreground">
+                  Save only content you own or have permission to keep. Read our{" "}
+                  <a href={`${MAIN_SITE_URL}/terms`} className="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">
+                    Terms of Service
+                  </a>
+                  ,{" "}
+                  <a href={`${MAIN_SITE_URL}/privacy`} className="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">
+                    Privacy Policy
+                  </a>{" "}
+                  and{" "}
+                  <a href={`${MAIN_SITE_URL}/dmca`} className="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">
+                    Copyright (DMCA)
+                  </a>{" "}
+                  policy.
+                </p>
+              </div>
+            </div>
           </div>
         </section>
 
-        <div className="container max-w-5xl">
+        {/* ── FAQ, in groups, ruled ── */}
+        <section id="faq" aria-labelledby="faq-title" className="scroll-mt-24 py-20 sm:py-28">
+          <div className="container grid max-w-6xl gap-10 lg:grid-cols-[1fr_1.6fr] lg:gap-16">
+            <div className="lg:sticky lg:top-24 lg:self-start">
+              <StudioHeading id="faq-title" index="07" kicker="Questions" title="Frequently asked questions" />
+            </div>
+            <div>
+              {FAQ_GROUPS.map((g, gi) => (
+                <div key={g.id} className={gi ? "mt-12" : ""}>
+                  <h3 id={g.id} className="text-[12px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                    {g.title}
+                  </h3>
+                  <div className="dls-rule dls-hair dls-rows mt-4">
+                    {g.items.map((f) => (
+                      <details key={f.q} className="group py-1">
+                        <summary className="flex min-h-[3.5rem] cursor-pointer list-none items-center justify-between gap-4 py-3 text-[16.5px] font-medium [&::-webkit-details-marker]:hidden">
+                          {f.q}
+                          <Plus className="h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-300 group-open:rotate-45" aria-hidden />
+                        </summary>
+                        <p className="max-w-2xl pb-5 text-[15.5px] leading-relaxed text-muted-foreground">{f.a}</p>
+                      </details>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <div className="container max-w-6xl">
           <ClosingCta body="Paste a link from any supported app. Your first download needs no account." />
         </div>
       </main>

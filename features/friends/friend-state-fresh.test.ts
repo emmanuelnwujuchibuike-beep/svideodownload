@@ -31,8 +31,19 @@ describe("a friend request is still shown after leaving and coming back", () => 
     expect(body).toContain("writeSession(kept);");
   });
 
-  it("the hub refreshes after accept/decline and after a cancel", () => {
-    expect(code("features/friends/friends-hub.tsx").match(/router\.refresh\(\);/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+  // 2026-12-13 (owner: "if I accept a request on the friends page, it just reloads"): the hub's own list answers at once;
+  // the router refresh that keeps other cached pages true runs when the member LEAVES the hub, never on the tap
+  const hub = code("features/friends/friends-hub.tsx");
+  const leavesFresh = (src: string) =>
+    (src.match(/staleElsewhere\.current = true;/g)?.length ?? 0) >= 2 &&
+    /useEffect\(\s*\(\) => \(\) => \{\s*if \(staleElsewhere\.current\) router\.refresh\(\);\s*\},/.test(src) &&
+    (src.match(/router\.refresh\(\);/g)?.length ?? 0) === 1;
+  it("the hub refreshes after accept/decline and after a cancel — on leaving, not under the finger", () => {
+    expect(leavesFresh(hub)).toBe(true);
+  });
+  it("teeth: a refresh back on the tap, or none on leaving, fails", () => {
+    expect(leavesFresh(hub.replace("staleElsewhere.current = true;", "staleElsewhere.current = true;\n        router.refresh();"))).toBe(false);
+    expect(leavesFresh(hub.replace("if (staleElsewhere.current) router.refresh();", "void 0;"))).toBe(false);
   });
 
   it("the server moves both people's suggestion cache on a request and on a cancel", () => {

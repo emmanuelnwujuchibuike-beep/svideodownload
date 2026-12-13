@@ -364,7 +364,7 @@ export function DownloadBox({
         <form onSubmit={onSubmit} className="flex flex-col gap-2.5">
           {/* the design's paste box (owner, 2026-11-28, design/frenzsave-hero-bricks.html: "the hero and placeholder exactly
               like that … only the placeholder might become dark in dark mode") — light values from the file, dark tokens in dark */}
-          <div className="flex h-[60px] items-center gap-[11px] rounded-[21px] bg-[#f5f4f9] pl-4 pr-1.5 focus-within:ring-2 focus-within:ring-frenz-violet/40 dark:bg-frenz-fill">
+          <div className="flex h-[60px] items-center gap-[11px] rounded-full bg-[#f2f2f5] pl-5 pr-1.5 focus-within:ring-2 focus-within:ring-frenz-violet/40 dark:bg-frenz-fill">
             <LinkIcon size={21} className="shrink-0 text-[#6c3cf0] dark:text-frenz-violet" />
             <input
               ref={inputRef}
@@ -389,7 +389,7 @@ export function DownloadBox({
               type="button"
               onClick={handlePaste}
               aria-label="Paste link from clipboard"
-              className="h-[46px] shrink-0 rounded-[15px] bg-white px-[17px] text-[15px] font-bold text-[#6c3cf0] shadow-[0_1px_2px_rgba(30,20,70,0.06),0_4px_10px_-4px_rgba(30,20,70,0.12)] transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet dark:bg-frenz-card dark:text-frenz-violet"
+              className="h-[46px] shrink-0 rounded-full bg-white px-[18px] text-[15px] font-bold text-[#6c3cf0] shadow-[0_1px_2px_rgba(30,20,70,0.06),0_4px_10px_-4px_rgba(30,20,70,0.12)] transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet dark:bg-frenz-card dark:text-frenz-violet"
             >
               Paste
             </button>
@@ -398,7 +398,7 @@ export function DownloadBox({
             type="submit"
             disabled={isBusy}
             aria-busy={isBusy || undefined}
-            className="flex h-[60px] items-center justify-center gap-2.5 rounded-[18px] bg-[linear-gradient(180deg,#22222d,#0c0c12)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_14px_30px_-14px_rgba(12,12,18,0.55)] font-heading text-[18.5px] font-bold transition dark:bg-frenz-ink dark:bg-none dark:text-frenz-page active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2 disabled:opacity-60"
+            className="flex h-[60px] items-center justify-center gap-2.5 rounded-full bg-[linear-gradient(180deg,#22222d,#0c0c12)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_14px_30px_-14px_rgba(12,12,18,0.55)] font-heading text-[18.5px] font-bold transition dark:bg-frenz-ink dark:bg-none dark:text-frenz-page active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet focus-visible:ring-offset-2 disabled:opacity-60"
           >
             {isBusy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <DownloadIcon size={21} strokeWidth={2.4} />} Download
           </button>

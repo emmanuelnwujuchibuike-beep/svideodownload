@@ -1248,6 +1248,57 @@
     border-color: rgb(255 255 255 / 0.08);
   }
 
+  /* ── THE PASTE BOX, SNAPCHAT'S CARD (owner 2026-12-13: "the paste box texture and card type should be like snapchat
+     current card style" — "both, by mode") ─────────────────────────────────────────────────────────────────────────
+     Over the hero: FROSTED GLASS — translucent white (near-black at night), a gentle blur, a hairline light edge.
+     Scrolled down to the plain page: a SOLID Snapchat card — pure white (#1C1C1E at night), no border, a soft wide shadow.
+     The change is a scroll-driven animation (no script, nothing running at rest); the blur is gone once it turns solid,
+     so nothing blurs while the page scrolls on. A browser without scroll timelines, and a constrained device
+     (data-glass="reduced"), get the solid card from the start — the blur is the only costly part. */
+  .fz-snap-card {
+    border-radius: 28px;
+    border: 1px solid rgb(255 255 255 / 0.6);
+    background: rgb(255 255 255);
+    box-shadow: 0 18px 44px -20px rgb(16 12 40 / 0.28), 0 2px 6px -2px rgb(16 12 40 / 0.08);
+  }
+  .dark .fz-snap-card {
+    border-color: rgb(255 255 255 / 0.08);
+    background: rgb(28 28 30);
+    box-shadow: 0 22px 50px -20px rgb(0 0 0 / 0.85);
+  }
+  @supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) {
+      html:not([data-glass="reduced"]) .fz-snap-card {
+        background: rgb(255 255 255 / 0.74);
+        -webkit-backdrop-filter: blur(18px) saturate(1.6);
+        backdrop-filter: blur(18px) saturate(1.6);
+        animation: fz-snap-solid linear both;
+        animation-timeline: scroll(root);
+        animation-range: 24px 200px;
+      }
+      html.dark:not([data-glass="reduced"]) .fz-snap-card {
+        background: rgb(28 28 30 / 0.62);
+        animation-name: fz-snap-solid-dark;
+      }
+    }
+  }
+  @keyframes fz-snap-solid {
+    to {
+      background: rgb(255 255 255);
+      border-color: rgb(255 255 255 / 0);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+  @keyframes fz-snap-solid-dark {
+    to {
+      background: rgb(28 28 30);
+      border-color: rgb(255 255 255 / 0.06);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
   /* ── THE SOFT GRADIENT (owner, 2026-11-27, design/frenzsave-design.zip → frenzsave-soft-gradients.css) ──────────
      The Frenz AI + Wallpapers cards (features/downloads/tool-rows.tsx): a light blue → lilac wash at 145° with a white
      light in the top-left corner, a thin lilac edge, 28 px corners, NO shadow and NO glow. The same wash is used by the

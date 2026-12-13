@@ -130,7 +130,10 @@ describe("hero videos — the player's promises, read from its source", () => {
   const engine = strip(readFileSync(path.join(ROOT, "features/hero-video/hero-video-engine.ts"), "utf8"));
 
   it("Video 1 is in the page's own HTML — muted, inline, autoplaying — so it loads first (owner, 2026-12-04)", () => {
-    expect(frame).toMatch(/<video[^>]* muted autoplay playsinline[^>]*preload="auto"/);
+    expect(frame).toMatch(/<video[^>]* data-src="[^"]*"[^>]* muted autoplay playsinline[^>]*preload="none"/);
+    // 2026-12-13: it starts the moment its poster (the LCP picture) has loaded, or 1.2 s at most — never beside it
+    expect(frame).toContain('p.addEventListener("load",go,{once:true})');
+    expect(frame).toContain("setTimeout(go,1200)");
     // the cover is drawn first, in the same HTML: never the purple ground
     expect(frame).toMatch(/<img class="fz-hv__v is-poster"/);
     expect(frame).not.toContain("dynamic(");

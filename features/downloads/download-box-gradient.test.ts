@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 // the platform pages moved to download.frenzsave.com (2026-12-05): its home and its downloader pages
 const CARDS = ["features/downloads/downloads-page.tsx", "features/downloads/download-page-core.tsx", "app/(download)/download-site/page.tsx", "app/(download)/download-site/[downloader]/page.tsx"];
-const plainCard = (src: string) => /<Card as="section" raised [^>]*aria-label="Download a link" className="(?![^"]*fz-soft)[^"]*rounded-\[(?:22|26|30)px\][^"]*">/.test(src);
+const plainCard = (src: string) => /<Card as="section" raised [^>]*aria-label="Download a link" className="(?![^"]*fz-soft)[^"]*(?:rounded-\[(?:22|26|30)px\]|fz-snap-card)[^"]*">/.test(src);
 
 describe("the download box is plain white", () => {
   it("every paste-box card is plain white — no gradient class (teeth: the gradient card fails)", () => {
@@ -96,19 +96,24 @@ describe("the download box is plain white", () => {
   it("the paste box is the design's (owner, 2026-11-28: design/frenzsave-hero-bricks.html, \"exactly like that\") — no gradient on the card", () => {
     const box = read("features/downloads/download-box.tsx");
     expect(box).not.toContain("fz-soft");
-    // .field: 60 px, 21 px corners, #f5f4f9 — dark keeps the dark fill
-    expect(box).toContain('<div className="flex h-[60px] items-center gap-[11px] rounded-[21px] bg-[#f5f4f9] pl-4 pr-1.5');
+    // .field: 60 px — since 2026-12-13 Snapchat's grey pill (owner: "like snapchat current card style"); dark keeps the dark fill
+    expect(box).toContain('<div className="flex h-[60px] items-center gap-[11px] rounded-full bg-[#f2f2f5] pl-5 pr-1.5');
     expect(box).toContain("dark:bg-frenz-fill");
-    // .paste: white, 15 px corners, the design's soft lift
-    expect(box).toContain('className="h-[46px] shrink-0 rounded-[15px] bg-white px-[17px] text-[15px] font-bold text-[#6c3cf0] shadow-[0_1px_2px_rgba(30,20,70,0.06),0_4px_10px_-4px_rgba(30,20,70,0.12)]');
+    // .paste: white pill, the design's soft lift
+    expect(box).toContain('className="h-[46px] shrink-0 rounded-full bg-white px-[18px] text-[15px] font-bold text-[#6c3cf0] shadow-[0_1px_2px_rgba(30,20,70,0.06),0_4px_10px_-4px_rgba(30,20,70,0.12)]');
     // .go: 60 px pill, the dark gradient
-    expect(box).toContain('className="flex h-[60px] items-center justify-center gap-2.5 rounded-[18px] bg-[linear-gradient(180deg,#22222d,#0c0c12)] text-white');
+    expect(box).toContain('className="flex h-[60px] items-center justify-center gap-2.5 rounded-full bg-[linear-gradient(180deg,#22222d,#0c0c12)] text-white');
     // .plats — the same spacing and type; since 2026-12-03 the total downloads sit beside it on the same row
     expect(box).toContain('<div className="flex items-center gap-3 px-2 pb-[3px] pt-[13px]">');
     expect(box).toContain('<p className="m-0 min-w-0 flex-1 text-[14px] text-[#6e6e7e] dark:text-frenz-muted">');
-    // .dl: the floating card on the faded hero, on both hero pages
+    // .dl: Snapchat's card on both hero pages (owner 2026-12-13, "both, by mode"): frosted over the hero, solid once scrolled
     for (const f of ["features/downloads/downloads-page.tsx", "features/downloads/download-page-core.tsx"]) {
-      expect(read(f), f).toContain("rounded-[22px] border-[rgba(139,125,255,0.2)] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_14px_34px_-22px_rgba(60,40,140,0.4)]");
+      expect(read(f), f).toContain('className="fz-paste-stripe fz-snap-card mt-5 scroll-mt-20 p-3.5"');
     }
+    const css = read("app/globals.css");
+    expect(css).toMatch(/\.fz-snap-card \{\s*border-radius: 28px;/);
+    // the blur only where it can be afforded, and gone once the card is solid
+    expect(css).toContain('html:not([data-glass="reduced"]) .fz-snap-card {');
+    expect(css).toMatch(/@keyframes fz-snap-solid \{\s*to \{\s*background: rgb\(255 255 255\);[\s\S]*?backdrop-filter: none;/);
   });
 });

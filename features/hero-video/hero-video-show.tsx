@@ -33,7 +33,14 @@ import { heroKey, heroLive, heroPool } from "./pool";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 /** The guard, inline right after Video 1 — runs while the HTML is parsed (a client render does not run it: the engine checks). */
-const GUARD = `(function(){try{var v=document.currentScript.previousElementSibling;var n=navigator,c=n.connection||{};var s=c.saveData||c.effectiveType==="2g"||c.effectiveType==="slow-2g"||matchMedia("(prefers-reduced-motion: reduce)").matches||(n.deviceMemory&&n.deviceMemory<2)||(n.hardwareConcurrency||4)<=2;try{s=s||sessionStorage.getItem("frenz:hero-video-tired")==="1"}catch(e){}if(s){v.removeAttribute("autoplay");v.removeAttribute("src");v.setAttribute("data-still","1");v.load()}else{try{if(localStorage.getItem("frenz:hero-video-paused")==="1"){v.removeAttribute("autoplay");v.autoplay=false;v.pause()}}catch(e){}}}catch(e){}})()`;
+/*
+  POSTER FIRST, THEN VIDEO 1 (2026-12-13, measured on the live landing: LCP 5.5 s — the poster IS the LCP element and
+  Video 1, a multi-MB file, was downloading beside it from the first byte). Video 1 now waits for its poster to finish
+  (or 1.2 s at most), then starts at once: still the first thing loaded after the page, never competing with the
+  picture the visitor sees first. The guard also keeps the file off entirely for Reduce Motion, Data Saver, 2G, low
+  memory or a device already found too slow.
+*/
+const GUARD = `(function(){try{var v=document.currentScript.previousElementSibling;var n=navigator,c=n.connection||{};var s=c.saveData||c.effectiveType==="2g"||c.effectiveType==="slow-2g"||matchMedia("(prefers-reduced-motion: reduce)").matches||(n.deviceMemory&&n.deviceMemory<2)||(n.hardwareConcurrency||4)<=2;try{s=s||sessionStorage.getItem("frenz:hero-video-tired")==="1"}catch(e){}if(s){v.removeAttribute("autoplay");v.removeAttribute("src");v.setAttribute("data-still","1");v.load();return}var held=false;try{if(localStorage.getItem("frenz:hero-video-paused")==="1"){held=true;v.removeAttribute("autoplay");v.autoplay=false}}catch(e){}var go=function(){if(v.getAttribute("src")||v.hasAttribute("data-still"))return;v.setAttribute("src",v.getAttribute("data-src"));v.preload="auto";v.load();if(!held){var r=v.play();r&&r.catch&&r.catch(function(){})}};var p=v.parentNode&&v.parentNode.querySelector("img.is-poster");if(!p||p.complete){go()}else{p.addEventListener("load",go,{once:true});p.addEventListener("error",go,{once:true});setTimeout(go,1200)}}catch(e){}})()`;
 
 function stageHtml(slides: HeroVideoSlide[], withVideo: boolean): string {
   const s = slides[0]!;
@@ -45,7 +52,7 @@ function stageHtml(slides: HeroVideoSlide[], withVideo: boolean): string {
   if (!withVideo || s.kind === "image") return img;
   // its own cover as its poster (owner 2026-12-11: paused + reload showed "blank dark blue"): a video that is never
   // started draws no frame on a phone, and it sits ABOVE Poster 1 — with the poster attribute it shows the same picture
-  const video = `<video class="fz-hv__v is-on" src="${esc(s.video)}" poster="${esc(s.poster)}" muted autoplay playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"${size(s)}></video>`;
+  const video = `<video class="fz-hv__v is-on" data-src="${esc(s.video)}" poster="${esc(s.poster)}" muted autoplay playsinline webkit-playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"${size(s)}></video>`;
   return `${img}${video}<script>${GUARD}</script>`;
 }
 

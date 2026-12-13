@@ -197,6 +197,19 @@ export function FriendsHub({
   const [outgoing, setOutgoing] = useState<FriendRequestItem[]>(initial.outgoing);
   const [friends, setFriends] = useState<FriendItem[]>(initial.friends);
   const [busyId, setBusyId] = useState<string | null>(null);
+  /*
+    NO RELOAD ON ACCEPT (owner 2026-12-13: "if I accept a request on the friends page, it just reloads"). The list
+    answers at once (the request leaves, the friend joins); the router refresh that keeps OTHER cached pages true (a
+    profile's button, 6 h router cache — 2026-10-16) now runs when the member LEAVES this page, not on the tap — it
+    re-read stories, discovery and suggestions and redrew the whole page under the finger.
+  */
+  const staleElsewhere = useRef(false);
+  useEffect(
+    () => () => {
+      if (staleElsewhere.current) router.refresh();
+    },
+    [router],
+  );
   const [celebrating, setCelebrating] = useState<FriendProfile | null>(null);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<Tab>("all");
@@ -227,8 +240,8 @@ export function FriendsHub({
         setFriends(prevFriends);
       } else {
         if (action === "accept") setCelebrating(req.user);
-        // Profiles cached in the router (6 h) would still show the old state (2026-10-16).
-        router.refresh();
+        // Profiles cached in the router (6 h) would still show the old state (2026-10-16) — refreshed on leaving
+        staleElsewhere.current = true;
       }
     } catch {
       setIncoming(prevIn);
@@ -287,7 +300,7 @@ export function FriendsHub({
     try {
       const res = await fetch(`/api/friends/${req.user.id}`, { method: "DELETE" });
       if (!res.ok) setOutgoing(prev);
-      else router.refresh();
+      else staleElsewhere.current = true;
     } catch {
       setOutgoing(prev);
     } finally {

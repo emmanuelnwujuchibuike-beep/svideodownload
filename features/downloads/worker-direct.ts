@@ -114,3 +114,19 @@ export async function postDirectDownload(target: string, signal: AbortSignal, to
   const body = directDownloadBody(target, token === undefined ? await accessToken() : token);
   return fetch(`${DOWNLOAD_ORIGIN}/api/download`, { method: "POST", headers: SIMPLE, body: JSON.stringify(body), signal, mode: "cors", credentials: "omit" });
 }
+
+/**
+ * The browser could not reach the download server at all: tell the site, which checks the server itself and emails
+ * the admin when it is down (app/api/ops/worker-down, owner 2026-12-13). A device that is offline says nothing: that is
+ * its own network, not the server. Fire-and-forget; never throws, never delays the failure the member sees.
+ */
+export function reportServerUnreachable(what: "download" | "preview"): void {
+  try {
+    if (typeof navigator === "undefined" || navigator.onLine === false) return;
+    const body = JSON.stringify({ what });
+    // a beacon outlives the page and never competes with the download for the connection
+    if (typeof navigator.sendBeacon === "function") navigator.sendBeacon("/api/ops/worker-down", new Blob([body], { type: "application/json" }));
+  } catch {
+    /* a report must never break the download card */
+  }
+}

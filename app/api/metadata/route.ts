@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
 import { browserCorsHeaders, isBrowserDirectCall, trustedClientIp, userIdFromAccessToken } from "@/lib/downloads/browser-direct";
 import { getMetadata } from "@/server/extractors";
@@ -15,6 +15,7 @@ import {
   proxyToWorker,
   rejectIfUnauthorizedWorker,
 } from "@/lib/worker";
+import { looksLikeWorkerOutage, reportWorkerOutage } from "@/lib/ops/worker-down-alert";
 import { YtDlpError } from "@/server/services/ytdlp-service";
 import type { ApiError } from "@/types";
 
@@ -89,9 +90,13 @@ async function handle(request: Request, browser: boolean): Promise<Response> {
 
   // Frontend role: the worker has yt-dlp for fallback extraction.
   if (hasWorker) {
+    // the server (Railway) not answering emails the admin at once (lib/ops/worker-down-alert.ts, owner 2026-12-13)
     try {
-      return await proxyToWorker("/api/metadata", parsed.data, id);
+      const res = await proxyToWorker("/api/metadata", parsed.data, id);
+      if (looksLikeWorkerOutage(res)) after(() => reportWorkerOutage({ source: "preview", detail: `server answered ${res.status}` }));
+      return res;
     } catch {
+      after(() => reportWorkerOutage({ source: "preview", detail: "no answer from the server" }));
       // 503, not 502: Cloudflare replaces an origin 502 with its own HTML page,
       // which would hide this JSON from the browser entirely.
       return fail("Extraction service is unavailable.", "INTERNAL", 503);

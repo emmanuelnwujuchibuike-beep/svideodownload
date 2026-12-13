@@ -20,6 +20,7 @@ import {
 } from "@/lib/worker";
 import { downloadRecordKey, RECORD_ONCE_TTL_SECONDS } from "@/lib/downloads/record-once";
 import { firstSighting } from "@/lib/rate-limit";
+import { looksLikeWorkerOutage, reportWorkerOutage } from "@/lib/ops/worker-down-alert";
 import { recordDownloadEvent } from "@/server/services/analytics";
 import { streamResolvedDownload } from "@/server/services/download-response";
 import type { ApiError } from "@/types";
@@ -192,9 +193,13 @@ async function processDownload(
         { headers: { "Cache-Control": "no-store", "x-frenz-direct": "1" } },
       );
     }
+    // the server (Railway) not answering emails the admin at once (lib/ops/worker-down-alert.ts, owner 2026-12-13)
     try {
-      return await proxyToWorker("/api/download", data, clientIp, { maxBytes });
+      const res = await proxyToWorker("/api/download", data, clientIp, { maxBytes });
+      if (looksLikeWorkerOutage(res)) after(() => reportWorkerOutage({ source: "download", detail: `server answered ${res.status}` }));
+      return res;
     } catch {
+      after(() => reportWorkerOutage({ source: "download", detail: "no answer from the server" }));
       /*
         🔴 503, NOT 502 — Cloudflare REPLACES a 502 from the origin with its own
         HTML "502: Bad gateway" page, so this JSON never reached the browser and

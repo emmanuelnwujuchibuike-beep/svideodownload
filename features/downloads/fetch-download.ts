@@ -2,7 +2,7 @@ import { downloadUrl } from "@/lib/client-download";
 import { deviceSignals } from "@/lib/security/device-signals";
 import type { MediaKind } from "@/types";
 
-import { accessToken, isOldWorkerRefusal, needsSiteForReward, postDirectDownload, workerDirectEnabled } from "./worker-direct";
+import { accessToken, isOldWorkerRefusal, needsSiteForReward, postDirectDownload, reportServerUnreachable, workerDirectEnabled } from "./worker-direct";
 
 /**
  * A history item's file, fetched to PLAY it, preload it or warm the cache — the SAME door as a download.
@@ -50,6 +50,8 @@ export function fetchRecordMedia(
 const DIRECT_ATTEMPTS = 2;
 
 function unreachable(): Response {
+  // the server (Railway) did not answer: the site checks it and emails the admin (owner 2026-12-13)
+  reportServerUnreachable("download");
   return new Response(JSON.stringify({ error: "We couldn't reach the download server. Please try again.", code: "DOWNLOAD_FAILED" }), {
     status: 503,
     headers: { "content-type": "application/json" },

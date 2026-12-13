@@ -230,7 +230,6 @@ export default async function DownloaderPage({
           eyebrow={`${page.brand} downloader`}
           icon={Icon ? <Icon /> : null}
           title={page.h1}
-          lead={page.tagline}
           notes={
             <>
               <p>Free · your first download needs no account · iPhone, Android &amp; PC</p>

@@ -77,7 +77,6 @@ export function DownloadGuidePage({ guide: g, multiLink, serviceNotice }: { guid
           eyebrow={g.kind === "tool" ? "Frenzsave guide" : "How-to guide"}
           icon={Icon ? <Icon /> : null}
           title={g.h1}
-          lead={g.sub}
           notes={
             <>
               <p>

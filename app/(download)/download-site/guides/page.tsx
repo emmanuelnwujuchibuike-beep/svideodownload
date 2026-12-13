@@ -76,7 +76,6 @@ export default function GuidesPage() {
           }
           eyebrow="Guides"
           title="Guides for saving videos, Stories and clips"
-          lead="Step-by-step help for keeping the videos and photos you find — in their original quality, without screen recording — and for clipping them into short posts."
         />
         <div className="container max-w-4xl pb-20">
         {GROUPS.map((grp) => {

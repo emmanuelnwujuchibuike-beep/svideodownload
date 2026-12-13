@@ -59,7 +59,8 @@ export function DownloadHero({
   eyebrow: string;
   icon?: ReactNode;
   title: string;
-  lead: ReactNode;
+  /** a line under the headline — none on download.frenzsave.com (owner 2026-12-13: removed, the paste box sits higher) */
+  lead?: ReactNode;
   /** the breadcrumb trail, set on the wall above the eyebrow */
   crumbs?: ReactNode;
   /** the lines under the paste box */
@@ -81,7 +82,7 @@ export function DownloadHero({
           <h1 className="dls-title">
             <TwoWeight text={title} />
           </h1>
-          <p className="dls-lead">{lead}</p>
+          {lead ? <p className="dls-lead">{lead}</p> : null}
           {children ? <div className="dls-tool dls-wide">{children}</div> : null}
           {notes ? <div className="dls-notes">{notes}</div> : null}
         </div>

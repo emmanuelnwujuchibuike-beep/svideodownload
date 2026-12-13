@@ -116,7 +116,6 @@ export function DownloadKeywordPage({
           eyebrow={group?.title ?? "Guide"}
           icon={<Download aria-hidden />}
           title={p.h1}
-          lead={p.lead}
           notes={
             <>
               <p>Free · your first download needs no account · iPhone, Android &amp; PC</p>

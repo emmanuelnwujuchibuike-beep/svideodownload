@@ -11,6 +11,39 @@ import { cn } from "@/lib/utils";
 
 const LIVE_BARS = 42;
 
+/** The microphone, asked once more when it is busy (a call or another app was holding it a moment ago). */
+async function getMicrophone(): Promise<MediaStream> {
+  try {
+    return await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    const name = e instanceof Error ? e.name : "";
+    if (name !== "NotReadableError" && name !== "AbortError" && name !== "TrackStartError") throw e;
+    await new Promise((r) => setTimeout(r, 400));
+    return navigator.mediaDevices.getUserMedia({ audio: true });
+  }
+}
+
+/** What actually went wrong, in words the member can act on. */
+export function microphoneErrorMessage(e: unknown): string {
+  const name = typeof e === "object" && e !== null && "name" in e ? String((e as { name: unknown }).name) : "";
+  switch (name) {
+    case "NotAllowedError":
+    case "PermissionDeniedError":
+    case "SecurityError":
+      return "Microphone access is off for Frenzsave. On iPhone: tap aA in the address bar, then Website Settings, then Microphone: Allow (or Settings, then Safari, then Microphone). Then tap Try again.";
+    case "NotFoundError":
+    case "DevicesNotFoundError":
+    case "OverconstrainedError":
+      return "No microphone was found on this device.";
+    case "NotReadableError":
+    case "TrackStartError":
+    case "AbortError":
+      return "Your microphone is busy in another app or a call. Close it, then tap Try again.";
+    default:
+      return "Couldn't start the microphone. Tap Try again.";
+  }
+}
+
 /**
  * WhatsApp/Instagram-style voice-note recorder: takes over the composer's
  * input row the moment it mounts (permission is requested immediately — the
@@ -113,23 +146,62 @@ export function VoiceRecorder({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /*
+    🔴 ONE CATCH USED TO BLAME THE PERMISSION FOR EVERYTHING (owner 2026-12-13, iPhone Safari with the microphone
+    already on Allow: "Couldn't access your microphone. Check your browser's permission"). The microphone, the live
+    waveform meter, the recorder and its start were one try/catch, so a recorder that refused the audio format, a
+    microphone busy in a call, or a meter that would not start all said "permission". Now:
+      · the meter is optional: without it the recording still works (the bars stay flat);
+      · the recorder falls back to the browser's own format when the chosen one is refused;
+      · a busy microphone is asked once more;
+      · the message names the real cause, and "Try again" restarts it from a tap.
+  */
   const start = useCallback(async () => {
+    setErr(null);
+    setPhase("starting");
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setErr("Voice notes can't record in this browser. Update it, or open Frenzsave in Safari or Chrome.");
+      setPhase("error");
+      return;
+    }
+    let stream: MediaStream;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-
-      const AudioCtx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const audioCtx = new AudioCtx();
-      audioCtxRef.current = audioCtx;
-      const source = audioCtx.createMediaStreamSource(stream);
-      const analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 512;
-      source.connect(analyser);
-      analyserRef.current = analyser;
+      stream = await getMicrophone();
+    } catch (e) {
+      console.warn("[voice] microphone refused", e);
+      setErr(microphoneErrorMessage(e));
+      setPhase("error");
+      return;
+    }
+    streamRef.current = stream;
+    try {
+      // the live waveform only: never a reason to fail the recording
+      try {
+        const AudioCtx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const audioCtx = new AudioCtx();
+        audioCtxRef.current = audioCtx;
+        if (audioCtx.state === "suspended") void audioCtx.resume().catch(() => {});
+        const source = audioCtx.createMediaStreamSource(stream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 512;
+        source.connect(analyser);
+        analyserRef.current = analyser;
+      } catch (e) {
+        console.warn("[voice] waveform meter unavailable", e);
+        analyserRef.current = null;
+      }
 
       const mime = pickMimeType(AUDIO_MIME_CANDIDATES);
-      mimeRef.current = mime;
-      const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      let recorder: MediaRecorder;
+      try {
+        recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+        mimeRef.current = mime;
+      } catch (e) {
+        // the format was refused: let the browser pick its own
+        console.warn("[voice] recorder refused", mime, e);
+        recorder = new MediaRecorder(stream);
+        mimeRef.current = recorder.mimeType || "";
+      }
       chunksRef.current = [];
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data);
@@ -141,14 +213,21 @@ export function VoiceRecorder({
         void finish();
       };
       recorderRef.current = recorder;
-      recorder.start(250);
+      try {
+        recorder.start(250);
+      } catch {
+        recorder.start();
+      }
+      if (!mimeRef.current) mimeRef.current = recorder.mimeType || "";
 
       startedAtRef.current = performance.now();
       lastSampleAtRef.current = 0;
       setPhase("recording");
       rafRef.current = requestAnimationFrame(tick);
-    } catch {
-      setErr("Couldn't access your microphone. Check your browser's permission for this site.");
+    } catch (e) {
+      console.warn("[voice] recorder could not start", e);
+      stopStream();
+      setErr("Voice recording couldn't start on this device. Tap Try again.");
       setPhase("error");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -252,6 +331,7 @@ export function VoiceRecorder({
     return (
       <div className="flex items-center gap-3 rounded-3xl border border-rose-500/30 bg-rose-500/[0.06] px-4 py-3 text-sm text-rose-500">
         <span className="flex-1">{err}</span>
+        <button type="button" onClick={() => void start()} className="shrink-0 font-semibold hover:underline">Try again</button>
         <button type="button" onClick={onCancel} className="shrink-0 font-semibold hover:underline">Dismiss</button>
       </div>
     );

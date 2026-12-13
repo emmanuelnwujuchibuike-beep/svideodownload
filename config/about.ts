@@ -25,25 +25,27 @@ export interface SiteOwner {
   founderBio: string;
 }
 
-// Filled in by the owner, 2026-12-12. The founding year is not given yet: it stays a placeholder (not shown).
+// Filled in by the owner, 2026-12-12; changed 2026-12-13 (owner): no full name and no state or city — the parent
+// company "EmmanuelStudio by Emmanuel Chris (EC)", from Nigeria, and no other place. The founding year is not given yet:
+// it stays a placeholder (not shown). The founder line is left out: the company line already names him.
 export const SITE_OWNER: SiteOwner = {
-  company: "Emmanuel Chibuike Nwuju",
-  location: "Rivers State, Nigeria",
+  company: "EmmanuelStudio by Emmanuel Chris (EC), its parent company",
+  location: "Nigeria",
   founded: "[Year founded]",
-  founder: "Emmanuel Chibuike Nwuju",
-  founderBio: "Founder and CEO of Frenzsave, also known as Emmanuel Chris (EC), from Rivers State, Nigeria.",
+  founder: "",
+  founderBio: "",
 };
 
 /**
- * The founder, as search engines read it (owner, 2026-12-12: "put the founder and CEO name and origin on Google").
- * Every value is the owner's own words; `sameAs` holds only profile links the owner gave.
+ * The founder, as search engines read it (owner, 2026-12-12: "put the founder and CEO name and origin on Google";
+ * 2026-12-13: no full name, Nigeria only). `sameAs` holds only profile links the owner gave.
  */
 export const FOUNDER = {
-  name: "Emmanuel Chibuike Nwuju",
-  alternateName: ["Emmanuel Chris", "EC"],
+  name: "Emmanuel Chris (EC)",
+  alternateName: ["EmmanuelStudio by Emmanuel Chris (EC)", "EC"],
   jobTitle: "Founder and CEO",
   nationality: "Nigeria",
-  homeLocation: "Rivers State, Nigeria",
+  homeLocation: "Nigeria",
   sameAs: ["https://www.tiktok.com/@emmanuelsoftwarestudio"] as string[],
 } as const;
 

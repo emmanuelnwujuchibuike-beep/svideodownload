@@ -1,6 +1,6 @@
 "use client";
 
-import { Crown, X } from "lucide-react";
+import { Crown, Plus, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
@@ -24,6 +24,11 @@ import { AdVisitCard, useAdOg } from "./ad-visit-card";
 const SWIPE_PX = 50;
 /** buffering this long while meant to be playing = the network took the ad away (as the network player's STALL_ABORT_SECONDS) */
 const STALL_ABORT_MS = 12_000;
+/** the countdown ticks once a second; the ring drains over the same second */
+const TICK_MS = 1000;
+/** the countdown ring (2026-12-14 redesign): a 44 px circle, its stroke on radius 19 */
+const RING_R = 19;
+const RING_C = 2 * Math.PI * RING_R;
 
 // the sign-up sheet a guest gets from the Pro button — loaded only when one taps it
 const GuestSignInPrompt = dynamic(() => import("@/features/downloads/guest-sign-in-prompt").then((m) => m.GuestSignInPrompt), { ssr: false });
@@ -117,6 +122,8 @@ export function SelfInterstitial({
   */
   const [sequenceSeconds] = useState(() => (segment ? segment.seconds * segment.total : 0));
   const [left, setLeft] = useState<number>(untimed ? 0 : sequenceSeconds || DEFAULT_VAST_INTERSTITIAL.skipAfterSeconds);
+  // the whole countdown, so the ring can show the part still to wait (it drains from full to empty)
+  const [total, setTotal] = useState<number>(left);
   /*
     The History ad's second page (owner, 2026-11-30): the first right tap shows the advertiser's card — the og:image of
     the page it links to, its title, description and Visit — full screen; the second right tap moves on.
@@ -149,7 +156,9 @@ export function SelfInterstitial({
       })
       .catch(() => DEFAULT_VAST_INTERSTITIAL.skipAfterSeconds)
       .then((secs) => {
-        if (alive) setLeft(Math.max(0, Math.ceil(secs - (Date.now() - opened) / 1000)));
+        if (!alive) return;
+        setTotal(Math.max(1, Math.ceil(secs)));
+        setLeft(Math.max(0, Math.ceil(secs - (Date.now() - opened) / 1000)));
       });
     return () => {
       alive = false;
@@ -253,7 +262,7 @@ export function SelfInterstitial({
 
   useEffect(() => {
     if (left <= 0 || held) return;
-    const t = window.setTimeout(() => setLeft((n) => n - 1), 1000);
+    const t = window.setTimeout(() => setLeft((n) => n - 1), TICK_MS);
     return () => window.clearTimeout(t);
   }, [left, held]);
   // reaching the skip point is watching it (2026-11-27 — the preparing-stage ad's download is then safe)
@@ -335,16 +344,20 @@ export function SelfInterstitial({
   };
 
   /*
-    🔴 "SKIP FOREVER WITH PRO", BELOW THE SKIP BUTTON (owner, 2026-12-01: "put an upgrade to Pro button below the skip button that
+    🔴 "SKIP FOREVER WITH PRO", OPPOSITE THE SKIP CONTROL (owner, 2026-12-01: "put an upgrade to Pro button below the skip button that
     says skip for forever with Pro and the price"). Shown on every full-screen ad except the History viewer's swipe ad. A tap
     counts as WATCHED (a preparing download is safe — upgrading is not leaving the ad early) and closes the ad, then goes to
-    /pricing. The price is the member's Pro price with the admin's original crossed out and the season sale's % off, as the
-    result-card banner shows it.
+    checkout.
+    🔴 2026-12-14 REDESIGN (owner's mock-up): a compact dark glass button — a gold crown tile and "Skip with Pro", nothing more.
+    The long pill with the price and the sale badge crowded the top. The real Pro price (never a made-up one) is still read and
+    given to screen readers, so "Skip forever with Pro" keeps its meaning and its price for anyone who hears it.
   */
+  const proLabel = offer ? `Skip forever with Pro, ${offer.price}${offer.period}` : "Skip forever with Pro";
   const proButton = swipeNext ? null : (
     <button
       type="button"
       data-track="ad_skip_forever_pro"
+      aria-label={proLabel}
       onClick={() => {
         // a guest signs up first (the sheet opens at once, above the ad — and the ad waits); a member goes straight to checkout.
         // Either way upgrading is not leaving the ad early: a preparing download is safe.
@@ -357,31 +370,20 @@ export function SelfInterstitial({
         onClose();
         router.push("/account/upgrade");
       }}
-      className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-600 to-violet-600 px-3.5 py-1.5 text-[12.5px] font-bold leading-tight text-white shadow-lg shadow-black/30 ring-1 ring-inset ring-white/20 transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:active:scale-100"
+      className="inline-flex h-11 items-center gap-2 rounded-[14px] bg-neutral-950/55 pl-2 pr-3.5 text-[14px] font-semibold text-white ring-1 ring-inset ring-white/20 backdrop-blur-md transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:active:scale-100"
     >
-      <Crown className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span>
-        Skip forever with Pro
-        {offer ? (
-          <>
-            <span aria-hidden> · </span>
-            {offer.off !== null && offer.originalPrice ? (
-              <>
-                <s className="font-medium text-white/70 max-[400px]:hidden" aria-label={`was ${offer.originalPrice}`}>
-                  {offer.originalPrice}
-                </s>{" "}
-              </>
-            ) : null}
-            {offer.price}
-            {offer.period}
-            {offer.showSale && offer.off !== null ? <span className="ml-1 rounded-full bg-white/25 px-1.5 py-0.5 text-[10px] font-bold max-[400px]:hidden">-{offer.off}%</span> : null}
-          </>
-        ) : null}
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] bg-gradient-to-br from-amber-300 to-orange-500" aria-hidden>
+        <Crown className="h-4 w-4 fill-amber-950 text-amber-950" />
       </span>
+      <span aria-hidden>Skip with Pro</span>
     </button>
   );
 
-  // the skip countdown, then the close button — the same control in both layouts
+  /*
+    The skip countdown, then the close button — the same control in both layouts.
+    🔴 2026-12-14 REDESIGN (owner's mock-up): the "Skip in N" pill is a 44 px countdown RING — the seconds left in the middle, the
+    ring draining as they run out (it holds with the countdown while the ad is paused). The X that replaces it is the same circle.
+  */
   const skipControl = (dark: boolean) =>
     canSkip ? (
       <button
@@ -391,24 +393,73 @@ export function SelfInterstitial({
         data-ad-spot={adCloseSpot(reward)}
         aria-label={reward ? "Close the sponsored video" : "Close the ad"}
         className={cn(
-          "inline-flex h-9 w-9 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500",
-          dark ? "bg-black/45 text-white ring-1 ring-inset ring-white/20 hover:bg-black/60" : "bg-muted text-foreground hover:bg-muted/70",
+          "inline-flex h-11 w-11 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500",
+          dark ? "bg-neutral-950/55 text-white ring-1 ring-inset ring-white/20 backdrop-blur-md hover:bg-neutral-950/70" : "bg-muted text-foreground hover:bg-muted/70",
         )}
       >
-        <X className="h-[18px] w-[18px]" aria-hidden />
+        <X className="h-5 w-5" aria-hidden />
       </button>
     ) : (
       <span
         role="status"
         aria-live="polite"
+        aria-label={`Skip in ${left} seconds`}
+        data-skip-ring=""
         className={cn(
-          "inline-flex h-9 items-center rounded-full px-3 text-[12px] font-semibold tabular-nums",
-          dark ? "bg-black/45 text-white/90 ring-1 ring-inset ring-white/20" : "bg-muted text-muted-foreground",
+          "relative inline-flex h-11 w-11 items-center justify-center rounded-full text-[14px] font-bold tabular-nums",
+          dark ? "bg-neutral-950/55 text-white backdrop-blur-md" : "bg-muted text-foreground",
         )}
       >
-        Skip in {left}
+        <svg viewBox="0 0 44 44" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
+          <circle cx="22" cy="22" r={RING_R} fill="none" strokeWidth="3" className={dark ? "stroke-white/20" : "stroke-foreground/15"} />
+          <circle
+            cx="22"
+            cy="22"
+            r={RING_R}
+            fill="none"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeDasharray={RING_C}
+            strokeDashoffset={RING_C * (1 - Math.min(1, left / Math.max(1, total)))}
+            className={cn("transition-[stroke-dashoffset] ease-linear motion-reduce:transition-none", dark ? "stroke-white" : "stroke-foreground")}
+            style={{ transitionDuration: `${TICK_MS}ms` }}
+          />
+        </svg>
+        <span className="relative" aria-hidden>
+          {left}
+        </span>
       </span>
     );
+
+  /*
+    🔴 "CREATE YOUR AD", UNDER THE SKIP CONTROL (owner's mock-up, 2026-12-14): a round white "+" with a small label — the viewer
+    can become an advertiser from the ad itself. Not on the History viewer's swipe ad (its sides are tap zones). Like Pro, it
+    counts as WATCHED (a preparing download is safe), closes the ad and opens the campaign wizard.
+  */
+  const createAd = swipeNext ? null : (
+    <button
+      type="button"
+      data-track="ad_create_your_ad"
+      onClick={() => {
+        onWatched?.();
+        onClose();
+        router.push("/advertise/create");
+      }}
+      className="flex flex-col items-center gap-1.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+    >
+      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-indigo-600 shadow-[0_4px_14px_rgba(0,0,0,0.25)] transition active:scale-95 motion-reduce:active:scale-100" aria-hidden>
+        <Plus className="h-5 w-5" strokeWidth={2.6} />
+      </span>
+      <span className="whitespace-nowrap text-[11px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]">Create your ad</span>
+    </button>
+  );
+  // the right column: the countdown ring (then the X), "Create your ad" under it
+  const topRightColumn = (
+    <div className="flex w-[84px] flex-col items-center gap-3.5">
+      {skipControl(true)}
+      {createAd}
+    </div>
+  );
 
   /*
     🔴 FULL SCREEN, image or video (owner, 2026-10-14: "full screen ad like Snapchat and TikTok on
@@ -451,8 +502,10 @@ export function SelfInterstitial({
         page={page}
         loop={!reward && !segment}
         // the skip control at the right, "Skip forever with Pro" opposite it at the left (owner, 2026-12-01: it was blocking the ad)
-        topRight={skipControl(true)}
+        topRight={topRightColumn}
         topLeft={proButton}
+        // the advertiser row sits over the caption, not at the top (2026-12-14 redesign) — the top holds the controls only
+        sponsorInCaption={!swipeNext}
         // the download reward ad needs its sound: muted, it waits and asks for it back — or Pro (owner, 2026-12-02)
         soundGate={adMaySound(placement) && !swipeNext ? { pro: proButton } : undefined}
         steps={segment ? { index: segment.index, total: segment.total } : undefined}

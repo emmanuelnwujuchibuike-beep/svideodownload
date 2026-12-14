@@ -5,6 +5,8 @@ import type { ComponentType, ReactNode } from "react";
 import { jsonLd } from "@/lib/seo/json-ld";
 import { cn } from "@/lib/utils";
 
+import { ArtHero, type HeroArt } from "./hero";
+
 /*
   The chrome every product subdomain shares (ad.frenzsave.com, ai.frenzsave.com, …) — one design, each site its own
   name, menu and calls to action. Server-rendered with no client JavaScript: the phone menu is a <details> element that
@@ -252,16 +254,16 @@ export function makeSiteChrome(c: SiteChromeConfig) {
     );
   }
 
-  /** A page's opening: breadcrumbs, the eyebrow, the H1 and the lead. */
-  function PageIntro({ label, eyebrow, title, lead, children }: { label?: string; eyebrow: string; title: string; lead: ReactNode; children?: ReactNode }) {
+  /** A page's opening: breadcrumbs, the eyebrow, the H1 and the lead — over the page's picture when it has one (./hero.tsx). */
+  function PageIntro({ label, eyebrow, title, lead, children, art = null, scene }: { label?: string; eyebrow: string; title: string; lead: ReactNode; children?: ReactNode; art?: HeroArt | null; scene?: string }) {
     return (
-      <div className="pb-4 pt-8 sm:pt-12">
+      <ArtHero art={art} scene={scene} className={art ? "pb-4 pt-[4.5rem] sm:pt-12" : "pb-4 pt-8 sm:pt-12"}>
         {label ? <Breadcrumbs label={label} /> : null}
         <p className="mt-6 text-[13px] font-semibold uppercase tracking-[0.1em] text-frenz-violet">{eyebrow}</p>
         <h1 className="mt-3 max-w-3xl font-brand text-[2.25rem] font-bold leading-[1.08] tracking-[-0.035em] sm:text-[3.25rem]">{title}</h1>
         <div className="mt-5 max-w-2xl text-[17px] leading-relaxed text-foreground/75">{lead}</div>
         {children}
-      </div>
+      </ArtHero>
     );
   }
 

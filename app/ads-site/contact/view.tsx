@@ -26,6 +26,7 @@ export default function ContactPage() {
         })}
       />
       <PageIntro
+        page="/contact"
         label="Contact"
         eyebrow="Contact"
         title="Talk to the Frenzsave Ads team"

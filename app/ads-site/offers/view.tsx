@@ -43,6 +43,7 @@ export default async function OffersPage() {
         })}
       />
       <PageIntro
+        page="/offers"
         label="Offers"
         eyebrow="Offers"
         title="Offers running now"

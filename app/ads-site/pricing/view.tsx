@@ -30,6 +30,7 @@ export default async function PricingPage() {
     <>
       <JsonLd data={pageGraph({ path: "/pricing", title: TITLE, description: DESCRIPTION, extra: [...servicesLd(data), faqLd(FAQ)] })} />
       <PageIntro
+        page="/pricing"
         label="Pricing"
         eyebrow="Pricing"
         title="Simple prices, in US dollars"

@@ -52,6 +52,7 @@ export default function GuidePage() {
         })}
       />
       <PageIntro
+        page="/advertising-guide"
         label="Advertising guide"
         eyebrow="Advertising guide"
         title="How to advertise on Frenzsave"

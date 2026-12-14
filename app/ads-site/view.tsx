@@ -2,7 +2,8 @@ import { ArrowRight, BadgePercent, Download, Film, Layers, MapPin, ShieldCheck, 
 import Link from "@/features/subsite/link";
 
 import { Faq, OfferCards, Steps, faqLd, offerScope, type FaqItem } from "@/features/ads-site/blocks";
-import { BUTTON_PRIMARY, BUTTON_SECONDARY, ClosingCta, JsonLd, Section } from "@/features/ads-site/chrome";
+import { adsHeroArt, BUTTON_PRIMARY, BUTTON_SECONDARY, ClosingCta, JsonLd, Section } from "@/features/ads-site/chrome";
+import { ArtHero } from "@/features/subsite/hero";
 import { getAdsSiteData, usd } from "@/lib/ads-site/data";
 import { getMonthlyUsers, monthlyUsersLine } from "@/lib/ads-site/monthly-users";
 import { adsPageMetadata, pageGraph } from "@/lib/ads-site/seo";
@@ -48,12 +49,14 @@ export default async function AdsHome() {
   const items = faq(data.trialCreditCents, data.fromCpmMinor !== null);
   const topOffer = data.offers[0] ?? null;
   const showcase = data.placements.slice(0, 6);
+  const hero = adsHeroArt("/");
 
   return (
     <>
       <JsonLd data={pageGraph({ path: "/", title: TITLE, description: DESCRIPTION, extra: [faqLd(items)] })} />
 
-      <section aria-labelledby="hero" className="pb-6 pt-12 sm:pt-20">
+      {/* the page opens over its Blender room (owner, 2026-12-12; features/subsite/hero.tsx) */}
+      <ArtHero art={hero.art} scene={hero.scene} className="pb-6 pt-12 sm:pt-20" label="Frenzsave Ads">
         {topOffer ? (
           <Link href="/offers" className="inline-flex items-center gap-2 rounded-full border border-frenz-line px-3.5 py-1.5 text-[13px] font-medium hover:bg-frenz-fill">
             <BadgePercent className="h-3.5 w-3.5 text-frenz-violet" aria-hidden />
@@ -88,7 +91,7 @@ export default async function AdsHome() {
             {usersLine}
           </p>
         ) : null}
-      </section>
+      </ArtHero>
 
       <Section id="why" title="Why advertise on Frenzsave" lead="A focused audience, in moments when they are paying attention.">
         <ul className="grid gap-4 md:grid-cols-2">

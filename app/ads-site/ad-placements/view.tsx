@@ -26,6 +26,7 @@ export default async function PlacementsPage() {
     <>
       <JsonLd data={pageGraph({ path: "/ad-placements", title: TITLE, description: DESCRIPTION, extra: [...servicesLd(data), faqLd(FAQ)] })} />
       <PageIntro
+        page="/ad-placements"
         label="Ad placements"
         eyebrow="Ad placements"
         title="Where your ad appears"

@@ -94,7 +94,7 @@ export default async function TopicView({ topic: t }: { topic: AdTopic }) {
           ],
         })}
       />
-      <PageIntro label={t.h1} eyebrow={TOPIC_GROUPS[t.group].title} title={t.h1} lead={<p>{t.lead}</p>} />
+      <PageIntro page={`/${t.slug}`} group={t.group} label={t.h1} eyebrow={TOPIC_GROUPS[t.group].title} title={t.h1} lead={<p>{t.lead}</p>} />
 
       <Section id="why" title={`Why Frenzsave for ${t.keyword}`}>
         <div className="grid gap-4 md:grid-cols-2">

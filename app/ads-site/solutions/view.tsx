@@ -26,6 +26,7 @@ export default function SolutionsPage() {
         })}
       />
       <PageIntro
+        page="/solutions"
         label="Solutions"
         eyebrow="Advertising solutions"
         title="Find the campaign that fits"

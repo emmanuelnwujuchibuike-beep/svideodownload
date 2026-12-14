@@ -19,6 +19,7 @@ export default async function ApplyPage() {
     <>
       <JsonLd data={pageGraph({ path: "/apply", title: TITLE, description: DESCRIPTION })} />
       <PageIntro
+        page="/apply"
         label="Apply"
         eyebrow="Start advertising"
         title="Start your campaign"

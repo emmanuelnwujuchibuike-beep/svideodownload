@@ -109,19 +109,46 @@ function dedupeFormat(r: { formatId: string; kind: MediaKind; qualityLabel: stri
   return [r.formatId, r.kind, r.qualityLabel, r.size ?? ""].join(SEP);
 }
 
+interface HistoryRow {
+  id: string;
+  source_url: string;
+  platform: string;
+  title: string | null;
+  thumbnail: string | null;
+  format: string | null;
+  is_favorite: boolean | null;
+  created_at: string;
+}
+
 export async function fetchRemote(): Promise<DownloadRecord[]> {
   if (!hasSupabase) return [];
   const supabase = await getClient();
   const uid = await userId(supabase);
   if (!uid) return [];
 
-  const { data, error } = await supabase
-    .from("downloads")
-    .select("id, source_url, platform, title, thumbnail, format, is_favorite, created_at")
-    .eq("user_id", uid)
-    .order("created_at", { ascending: false })
-    .limit(200);
-  if (error || !data) return [];
+  /*
+    🔴 ALL of a member's history, not the newest 200 (owner, 2026-12-14: "load all of a member's history, not just
+    200"). A reinstall or a new device rebuilt history from this read, so everything past the 200th row was on the
+    server but never shown again. Read page by page: PostgREST answers at most 1000 rows per request with error:null,
+    so a single unlimited select would quietly stop at 1000 instead. The id tiebreak keeps pages from skipping or
+    repeating rows that share a created_at.
+  */
+  // (lib/supabase/paginate.ts is server-only, so the same page loop lives here for the browser.)
+  const PAGE = 1000;
+  const data: HistoryRow[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data: page, error } = await supabase
+      .from("downloads")
+      .select("id, source_url, platform, title, thumbnail, format, is_favorite, created_at")
+      .eq("user_id", uid)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + PAGE - 1);
+    // A failed page keeps what already arrived rather than showing nothing.
+    if (error || !page) break;
+    data.push(...(page as HistoryRow[]));
+    if (page.length < PAGE) break;
+  }
 
   return data.map((r) => {
     const [formatId = "best", kind = "video", qualityLabel = "", sizeStr = "", statusStr = "", reason = ""] =

@@ -1,6 +1,6 @@
 "use client";
 
-import { Crown, Plus, X } from "lucide-react";
+import { Check, Crown, Plus, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
@@ -14,6 +14,7 @@ import { adCloseSpot } from "@/lib/monetization/direct-link";
 import { loadAdsConfig } from "@/lib/monetization/ads-config-client";
 import { DEFAULT_VAST_INTERSTITIAL, normalizeVastInterstitial } from "@/lib/monetization/vast-interstitial";
 import { adMaySound } from "@/lib/media/ad-sound-play";
+import { holdDownloadingNow, releaseDownloadingNow } from "@/lib/social/downloading-now-hold";
 import { cn } from "@/lib/utils";
 
 import { trackAdEvent, type AdView } from "../ad-events-client";
@@ -308,6 +309,19 @@ export function SelfInterstitial({
   const { user, enabled: authEnabled } = useUser();
   const router = useRouter();
   const [signUp, setSignUp] = useState(false);
+  /*
+    🔴 "CREATE YOUR AD" WAITS FOR THE COUNTDOWN (owner, 2026-12-14: "tapping Create your ad should open create ad after the ad finishes
+    counting"). A tap during the countdown is remembered — the ad plays on, the button shows it is queued — and the wizard opens the
+    moment the countdown ends (the watched event has fired by then). A second tap takes it back. Once it may be skipped, it opens at once.
+  */
+  const [createQueued, setCreateQueued] = useState(false);
+  const createOpened = useRef(false);
+  useEffect(() => {
+    if (!createQueued || !canSkip || createOpened.current) return;
+    createOpened.current = true;
+    onClose();
+    router.push("/advertise/create");
+  }, [createQueued, canSkip, onClose, router]);
 
   if (typeof document === "undefined") return null;
 
@@ -433,24 +447,39 @@ export function SelfInterstitial({
 
   /*
     🔴 "CREATE YOUR AD", UNDER THE SKIP CONTROL (owner's mock-up, 2026-12-14): a round white "+" with a small label — the viewer
-    can become an advertiser from the ad itself. Not on the History viewer's swipe ad (its sides are tap zones). Like Pro, it
-    counts as WATCHED (a preparing download is safe), closes the ad and opens the campaign wizard.
+    can become an advertiser from the ad itself. Not on the History viewer's swipe ad (its sides are tap zones). It never cuts the
+    countdown short: tapped early, it is queued and opens when the countdown ends (createQueued, above). The tap also holds back
+    the "People who recently saved" prompt (owner, 2026-12-14) — the member is going to create an ad, not to add friends.
   */
   const createAd = swipeNext ? null : (
     <button
       type="button"
       data-track="ad_create_your_ad"
+      aria-pressed={canSkip ? undefined : createQueued}
+      aria-label={canSkip ? "Create your ad" : createQueued ? `Create your ad opens in ${left} seconds — tap to cancel` : "Create your ad, after this ad"}
       onClick={() => {
-        onWatched?.();
-        onClose();
-        router.push("/advertise/create");
+        if (createQueued && !canSkip) {
+          releaseDownloadingNow();
+          setCreateQueued(false);
+          return;
+        }
+        holdDownloadingNow();
+        setCreateQueued(true);
       }}
       className="flex flex-col items-center gap-1.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
     >
-      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-indigo-600 shadow-[0_4px_14px_rgba(0,0,0,0.25)] transition active:scale-95 motion-reduce:active:scale-100" aria-hidden>
-        <Plus className="h-5 w-5" strokeWidth={2.6} />
+      <span
+        className={cn(
+          "flex h-11 w-11 items-center justify-center rounded-full shadow-[0_4px_14px_rgba(0,0,0,0.25)] transition active:scale-95 motion-reduce:active:scale-100",
+          createQueued ? "bg-indigo-600 text-white" : "bg-white text-indigo-600",
+        )}
+        aria-hidden
+      >
+        {createQueued ? <Check className="h-5 w-5" strokeWidth={2.6} /> : <Plus className="h-5 w-5" strokeWidth={2.6} />}
       </span>
-      <span className="whitespace-nowrap text-[11px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]">Create your ad</span>
+      <span className="whitespace-nowrap text-[11px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]" aria-hidden>
+        {createQueued ? "Opens after ad" : "Create your ad"}
+      </span>
     </button>
   );
   // the right column: the countdown ring (then the X), "Create your ad" under it

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ComponentType } from "react";
 
 import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { DOWNLOAD_COMPLETED_EVENT } from "@/lib/downloads/completion-event";
+import { downloadingNowHeld } from "@/lib/social/downloading-now-hold";
 
 import type { DownloadingNowPerson } from "./downloading-now-prompt";
 
@@ -76,7 +77,8 @@ export function DownloadingNowMount() {
     const onCompleted = () => {
       if (busy.current || !hasAuthCookie() || !allowedToShow(shownTimes(), Date.now())) return;
       busy.current = true;
-      const due = Date.now() + STAY_MS;
+      const since = Date.now();
+      const due = since + STAY_MS;
       // everything ready before the 10 s are up: the people, the sheet's code, the picture
       const ready = Promise.all([
         fetch("/api/social/downloading-now", { cache: "no-store" })
@@ -99,7 +101,8 @@ export function DownloadingNowMount() {
         }
         const show = () => {
           if (dead) return;
-          if (!allowedToShow(shownTimes(), Date.now())) {
+          // "Create your ad" was tapped on the ad (owner 2026-12-14): this prompt never opens — and is not counted
+          if (downloadingNowHeld(since) || !allowedToShow(shownTimes(), Date.now())) {
             busy.current = false;
             return;
           }

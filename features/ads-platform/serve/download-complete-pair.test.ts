@@ -152,6 +152,12 @@ describe("the 2026-12-14 overlay redesign: compact Pro, a countdown ring, Create
     // Create your ad, under the ring, opens the campaign wizard
     src.includes('router.push("/advertise/create");') &&
     src.indexOf("{skipControl(true)}") < src.indexOf("{createAd}") &&
+    // 2026-12-14: it never cuts the countdown short — queued, opened only once the ad may be skipped
+    src.includes("if (!createQueued || !canSkip || createOpened.current) return;") &&
+    !/onWatched\?\.\(\);\s*onClose\(\);\s*router\.push\("\/advertise\/create"\)/.test(src) &&
+    // and it holds back the "People who recently saved" prompt
+    src.includes("holdDownloadingNow();") &&
+    read("features/social/downloading-now-mount.tsx").includes("if (downloadingNowHeld(since) || !allowedToShow(") &&
     // the advertiser row over the caption, not under the top controls
     src.includes("sponsorInCaption={!swipeNext}") &&
     ad.includes("{sponsorInCaption ? null : (") &&
@@ -163,6 +169,8 @@ describe("the 2026-12-14 overlay redesign: compact Pro, a countdown ring, Create
     expect(ok(i.replace("<span aria-hidden>Skip with Pro</span>", "<span>Skip forever with Pro</span>"), a)).toBe(false);
     expect(ok(i.replace("left / Math.max(1, total)", "1"), a)).toBe(false);
     expect(ok(i.replace('router.push("/advertise/create");', ""), a)).toBe(false);
+    expect(ok(i.replace("if (!createQueued || !canSkip || createOpened.current) return;", "if (!createQueued || createOpened.current) return;"), a)).toBe(false);
+    expect(ok(i.replace("holdDownloadingNow();", ""), a)).toBe(false);
     expect(ok(i, a.replace("{sponsorInCaption ? null : (", "{false ? null : ("))).toBe(false);
   });
 });

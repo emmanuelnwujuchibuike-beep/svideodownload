@@ -50,6 +50,8 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
   { method: "POST", path: "/api/v1/download", auth: "api-key", category: "download", description: "Resolve a downloadable link for a URL." },
   { method: "GET", path: "/api/downloads/stats", auth: "session-optional", category: "download", description: "The download count beside the paste box and its sheet: total, last 24 h / 7 d / 30 d, top platforms, last 24 h by hour (files, not links). The same for everyone, never cached (fresh on every page open)." },
   { method: "POST", path: "/api/ops/worker-down", auth: "session-optional", category: "download", description: "A browser could not reach the download server (Railway): the site checks the server itself and, when it does not answer, emails the admin at once (one email per 10 minutes)." },
+  { method: "GET", path: "/api/vault", auth: "session", category: "download", description: "A member's kept copy of one download (lib/vault/vault.ts): a 10-minute private link to their own vault file, or 404 when none was kept. History asks before the original link, so expired stories still play and save." },
+  { method: "DELETE", path: "/api/vault", auth: "session", category: "download", description: "A member's Remove / Clear history also deletes their kept copies: some downloads by url+formatId+kind, or all of them." },
   { method: "GET", path: "/api/v1/usage", auth: "api-key", category: "usage", description: "Your API usage and remaining quota." },
 
   /* ── app API (session) ── */
@@ -243,8 +245,8 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
   { method: "PATCH", path: "/api/admin/ads/enquiries", auth: "admin", category: "payments", description: "0340: move an ad enquiry to another status, or save the team's note on it." },
   { method: "POST", path: "/api/ads-site/enquiry", auth: "session-optional", category: "payments", description: "0340: a managed-campaign application or business enquiry from ad.frenzsave.com — validated, honeypot and fill-time checked, 5 an hour per connection." },
   { method: "GET", path: "/api/admin/ads/studio", auth: "admin", category: "payments", description: "0337: the Apps Studio slot — spots taken of its capacity, its prices per campaign length, and the discount on All slots while it is full." },
-  { method: "PATCH", path: "/api/admin/bachs-card-usd", auth: "admin", category: "payments", description: "Show or hide Pay by card in USD on the payment sheet (default off until Bachs approves USD card payments)." },
-  { method: "GET", path: "/api/payments/card-usd", auth: "session-optional", category: "payments", description: "Does the payment sheet show Pay by card in USD? The admin switch, read with a 30-second cache; any failure reads as off." },
+  { method: "PATCH", path: "/api/admin/bachs-card-usd", auth: "admin", category: "payments", description: "Show or hide Pay by card in USD on the payment sheet (default off until Bachs approves USD card payments), and set its card fee (default $1.00, $0-$50) added to every USD card checkout." },
+  { method: "GET", path: "/api/payments/card-usd", auth: "session-optional", category: "payments", description: "Does the payment sheet show Pay by card in USD, and its card fee? The admin switch, read with a 30-second cache; any failure reads as off." },
   { method: "PATCH", path: "/api/admin/downloads-counter", auth: "admin", category: "payments", description: "The download count under the paste box: the Sample ×10 test switch (shown labelled \"Sample total\"). Regenerates the landing and /downloads." },
   { method: "PATCH", path: "/api/admin/ads/studio", auth: "admin", category: "payments", description: "0337: set the percent All slots costs less while every Apps Studio spot is taken (0 to 90)." },
   { method: "POST", path: "/api/admin/lock", auth: "admin", category: "security", description: "0301: the admin dashboard lock — dashboard password, PIN, lock now, emailed setup and PIN-reset links, password change." },

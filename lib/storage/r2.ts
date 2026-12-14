@@ -276,3 +276,48 @@ export async function deletePrivate(key: string): Promise<void> {
   if (!hasPrivateR2) return;
   await r2().fetch(privateEndpoint(key), { method: "DELETE" }).catch(() => null);
 }
+
+/*
+  ── THE MEMBER'S DOWNLOAD VAULT (owner, 2026-12-14: "member should never have to download again, even snapchat, the
+  media shouldnt expire on the server and device") ── lib/vault/vault.ts. The worker sends a member's download into the
+  private bucket in pieces AS it streams to the phone, so these three run on the server with the bucket's own keys.
+*/
+
+/** Sends one piece (1-based) of a private multipart upload from the server. False when storage refused it. */
+export async function putPrivatePart(key: string, uploadId: string, partNumber: number, bytes: Uint8Array): Promise<boolean> {
+  if (!hasPrivateR2) return false;
+  const url = `${privateEndpoint(key)}?partNumber=${partNumber}&uploadId=${encodeURIComponent(uploadId)}`;
+  const res = await r2()
+    .fetch(url, { method: "PUT", body: bytes as BodyInit })
+    .catch(() => null);
+  return !!res?.ok;
+}
+
+/** Does this private object exist? `null` = it does not, or storage could not answer. */
+export async function headPrivate(key: string): Promise<{ size: number; contentType: string | null } | null> {
+  if (!hasPrivateR2) return null;
+  const res = await r2().fetch(privateEndpoint(key), { method: "HEAD" }).catch(() => null);
+  if (!res?.ok) return null;
+  return { size: Number(res.headers.get("content-length") ?? 0), contentType: res.headers.get("content-type") };
+}
+
+/** Every private key under `prefix` (ListObjectsV2, page by page). Throws when storage cannot answer. */
+export async function listPrivatePrefix(prefix: string): Promise<string[]> {
+  if (!hasPrivateR2) return [];
+  const base = privateEndpoint("").replace(/\/$/, "");
+  const keys: string[] = [];
+  let token: string | null = null;
+  for (let guard = 0; guard < 1000; guard++) {
+    const url = new URL(base);
+    url.searchParams.set("list-type", "2");
+    url.searchParams.set("prefix", prefix);
+    if (token) url.searchParams.set("continuation-token", token);
+    const res = await r2().fetch(url.toString(), { method: "GET" });
+    if (!res.ok) throw new Error(`list failed: ${res.status}`);
+    const xml = await res.text();
+    for (const m of xml.matchAll(/<Key>([^<]*)<\/Key>/g)) keys.push(m[1]!.replace(/&amp;/g, "&"));
+    token = /<IsTruncated>true<\/IsTruncated>/.test(xml) ? xmlTag(xml, "NextContinuationToken") : null;
+    if (!token) break;
+  }
+  return keys;
+}

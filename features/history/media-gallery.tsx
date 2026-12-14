@@ -45,6 +45,7 @@ import { cn, formatBytes } from "@/lib/utils";
 import { Portal } from "@/components/ui/portal";
 import { useLongPress } from "@/lib/hooks/use-long-press";
 import type { DownloadRecord, MediaKind } from "@/types";
+import { DeviceThumb } from "@/features/history/device-thumb";
 import { keepHistoryThumb } from "@/features/history/thumb-keep";
 
 /**
@@ -775,7 +776,7 @@ function GalleryTile({
         aria-pressed={selecting ? picked : undefined}
         className="absolute inset-0 h-full w-full"
       >
-        <SmartThumb src={item.thumbnail} alt="" eager={eager} onLoaded={keepHistoryThumb} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]" fallback={<KindIcon className="h-7 w-7" />} />
+        <SmartThumb src={item.thumbnail} alt="" eager={eager} onLoaded={keepHistoryThumb} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]" fallback={<DeviceThumb item={item} className="h-full w-full" fallback={<KindIcon className="h-7 w-7" />} />} />
         {frenz ? (
           /* only what the item is and where it came from (owner's screenshot): the type icon and the source */
           <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-8 text-white">
@@ -1115,7 +1116,7 @@ function ListRow({ item, onOpen, onToggleFavorite, onRemove, onPublishSound, onR
         aria-pressed={selecting ? picked : undefined}
         className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-black/40 sm:h-16 sm:w-16"
       >
-        <SmartThumb src={item.thumbnail} alt="" onLoaded={keepHistoryThumb} className="h-full w-full object-cover" fallback={<KindIcon className="h-5 w-5" />} />
+        <SmartThumb src={item.thumbnail} alt="" onLoaded={keepHistoryThumb} className="h-full w-full object-cover" fallback={<DeviceThumb item={item} className="h-full w-full" fallback={<KindIcon className="h-5 w-5" />} />} />
         <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition group-hover:bg-black/25 group-hover:opacity-100">
           <Play className="h-5 w-5 fill-white text-white drop-shadow" />
         </span>

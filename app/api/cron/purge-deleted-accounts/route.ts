@@ -4,6 +4,7 @@ import { ACCOUNT_DELETION_GRACE_DAYS } from "@/lib/account/deletion";
 import { retainFinancialRecords } from "@/lib/account/financial-retention";
 import { cronAuthorized } from "@/lib/cron/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { purgeVault } from "@/lib/vault/vault";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,7 +51,11 @@ async function run(request: Request) {
       continue;
     }
     const { error: delErr } = await db.auth.admin.deleteUser(row.id);
-    if (!delErr) purged += 1;
+    if (!delErr) {
+      purged += 1;
+      // their kept downloads go with the account (lib/vault/vault.ts) — a failure is logged, never blocks the purge
+      await purgeVault(row.id).catch((e) => console.error("[cron/purge] vault not emptied", { error: e instanceof Error ? e.message.slice(0, 200) : "unknown" }));
+    }
   }
 
   return NextResponse.json({ ok: true, purged, held });

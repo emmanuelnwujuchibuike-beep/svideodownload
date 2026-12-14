@@ -6,6 +6,8 @@ import {
   pushClear,
   pushFavorite,
   pushRemove,
+  pushVaultClear,
+  pushVaultRemove,
   remoteId,
 } from "./sync";
 
@@ -163,11 +165,13 @@ export function toggleFavorite(id: string): void {
 }
 
 export function removeDownload(id: string): void {
+  const gone = items.find((r) => r.id === id);
   items = items.filter((r) => r.id !== id);
   persist();
   emit();
   const dbId = remoteId(id);
   if (dbId) void pushRemove(dbId);
+  if (gone) void pushVaultRemove(gone);
 }
 
 export function clearHistory(): void {
@@ -175,4 +179,5 @@ export function clearHistory(): void {
   persist();
   emit();
   void pushClear();
+  void pushVaultClear();
 }

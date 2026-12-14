@@ -6,6 +6,7 @@ import { slugifyFilename } from "@/lib/utils";
 import type { DownloadRequest } from "@/lib/validation";
 import { DownloadTooLargeError, resolveDownload } from "@/server/services/download-service";
 import { YtDlpError } from "@/server/services/ytdlp-service";
+import { teeIntoVault } from "@/lib/vault/vault";
 import type { ApiError } from "@/types";
 
 /**
@@ -23,6 +24,8 @@ export async function streamResolvedDownload(
   extraHeaders: Record<string, string> = {},
   /** The caller's size cap — Infinity for paid plans (lib/downloads/size-cap.ts). */
   maxBytes: number = maxDownloadBytes(),
+  /** A signed-in member's vault key (lib/vault/vault.ts): the file is copied there as it streams. Null = no copy. */
+  vaultKey: string | null = null,
 ): Promise<Response> {
   const { url, formatId, kind, title: providedTitle } = data;
   const fail = (error: string, code: ApiError["code"], status: number, more: Record<string, string> = {}) =>
@@ -59,7 +62,8 @@ export async function streamResolvedDownload(
     };
     if (filesize > 0) headers["Content-Length"] = String(filesize);
 
-    return new Response(stream, { headers });
+    // the member's vault copy rides along; it can never slow the start or fail the download (lib/vault/vault.ts)
+    return new Response(vaultKey ? teeIntoVault(stream, vaultKey, contentType) : stream, { headers });
   } catch (err) {
     if (err instanceof DownloadTooLargeError) {
       return fail(tooLargeMessage(err.bytes, maxBytes), "FILE_TOO_LARGE", 413);

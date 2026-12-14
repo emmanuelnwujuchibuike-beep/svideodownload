@@ -23,6 +23,7 @@ import { firstSighting } from "@/lib/rate-limit";
 import { looksLikeWorkerOutage, reportWorkerOutage } from "@/lib/ops/worker-down-alert";
 import { recordDownloadEvent } from "@/server/services/analytics";
 import { streamResolvedDownload } from "@/server/services/download-response";
+import { vaultEnabled, vaultKey } from "@/lib/vault/vault";
 import type { ApiError } from "@/types";
 
 export const runtime = "nodejs";
@@ -123,6 +124,8 @@ async function enforceDailyCap(
   return { denied, maxBytes };
 }
 
+let vaultOffLogged = false;
+
 /** Shared core: rate-limit, proxy-or-resolve, stream the file as an attachment. */
 async function processDownload(
   data: DownloadRequest,
@@ -154,7 +157,7 @@ async function processDownload(
     history sync writes the download WITH their account (features/history/sync.ts), so the row written here — always
     without a user — was a second copy: every member download counted twice and showed as "Anonymous". Guests only now.
   */
-  recordAs: { internal: boolean; downloadId: string | null; member?: boolean; rode?: boolean } = { internal: false, downloadId: null },
+  recordAs: { internal: boolean; downloadId: string | null; member?: boolean; rode?: boolean; vaultUserId?: string | null } = { internal: false, downloadId: null },
 ): Promise<Response> {
   /*
     The per-minute burst limiter guards against a flood of NEW downloads. The other files of a link already paid for
@@ -211,7 +214,17 @@ async function processDownload(
     }
   }
 
-  return streamResolvedDownload(data, clientPlaysHevc, extraHeaders, maxBytes);
+  /*
+    A signed-in member's file is also kept in their vault (owner, 2026-12-14: "member should never have to download
+    again, even snapchat") — only on the browser-direct door, the one that has verified who they are.
+  */
+  const vault = recordAs.vaultUserId && vaultEnabled() ? vaultKey(recordAs.vaultUserId, data.url, data.formatId, data.kind) : null;
+  if (recordAs.vaultUserId && !vaultEnabled() && !vaultOffLogged) {
+    vaultOffLogged = true;
+    // once per server start: the worker needs R2_* and R2_PRIVATE_BUCKET for members' downloads to be kept
+    console.warn("[vault] members' downloads are NOT being kept: private storage (R2_PRIVATE_BUCKET) is not configured on this server");
+  }
+  return streamResolvedDownload(data, clientPlaysHevc, extraHeaders, maxBytes, vault);
 }
 
 /** Untrusted id input → a Redis-key-safe id (see `t` / `b` in GET below). */
@@ -257,7 +270,7 @@ async function browserDirectDownload(request: Request): Promise<Response> {
     for (const [k, v] of Object.entries(cors)) denied.headers.set(k, v);
     return denied;
   }
-  return processDownload(data, clientIp, body.hevc === true, false, maxBytes, cors, { internal: false, downloadId: idParam(body.t), member: !!userId, rode });
+  return processDownload(data, clientIp, body.hevc === true, false, maxBytes, cors, { internal: false, downloadId: idParam(body.t), member: !!userId, rode, vaultUserId: userId });
 }
 
 /** Only a non-simple request would preflight; answered anyway, cheaply. */

@@ -40,7 +40,8 @@ describe("browser-direct calls to the worker", () => {
     expect(fn).toContain("await redeemRewardItem({");
     expect(fn).toContain("await enforceDailyCap(request, clientIp, idParam(body.t), idParam(body.b), data, userId, deviceParam(body.d), deviceParam(body.f));");
     // processDownload runs the per-IP limiter first
-    expect(fn).toContain("return processDownload(data, clientIp, body.hevc === true, false, maxBytes, cors, { internal: false, downloadId: idParam(body.t), member: !!userId, rode });");
+    expect(fn).toContain("return processDownload(data, clientIp, body.hevc === true, false, maxBytes, cors, { internal: false, downloadId: idParam(body.t), member: !!userId, rode, vaultUserId: userId });");
+    // the verified member is also who the vault copy is kept for (lib/vault/vault.ts) — never an id from the request
   });
 
   it("the metadata route keys its limiter on the trusted IP for a secret-less call", () => {

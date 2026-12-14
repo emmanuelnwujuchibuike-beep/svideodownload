@@ -1,3 +1,4 @@
+import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { downloadUrl } from "@/lib/client-download";
 import { deviceSignals } from "@/lib/security/device-signals";
 import type { MediaKind } from "@/types";
@@ -16,12 +17,43 @@ import { accessToken, isOldWorkerRefusal, needsSiteForReward, postDirectDownload
  * `t` is the record's id: the warm-up, the preload and the play of ONE item share one receipt, so they cost one
  * unit between them, not one each.
  */
-export function fetchRecordMedia(
+export async function fetchRecordMedia(
   rec: { id?: string; url: string; formatId: string; kind: MediaKind; title?: string; directUrl?: string | null },
   signal: AbortSignal = new AbortController().signal,
 ): Promise<Response> {
+  // a member's kept copy first: it outlives the original link (a Snapchat story is gone after a day)
+  const kept = await fetchVaultCopy(rec, signal);
+  if (kept) return kept;
   if (rec.directUrl) return fetch(rec.directUrl, { signal });
   return fetchDownload(downloadUrl({ url: rec.url, formatId: rec.formatId, kind: rec.kind, title: rec.title, t: rec.id }), signal);
+}
+
+/**
+ * A signed-in member's kept copy of a download (lib/vault/vault.ts), or null.
+ *
+ * 🔴 Owner, 2026-12-14: "member should never have to download again, even snapchat". The worker copies every member
+ * download into their private vault as it streams; this reads it back — a short-lived private link from /api/vault,
+ * then the file straight from storage (no worker, no daily-limit unit). Null when they are a guest, nothing was kept,
+ * or anything fails: the caller then uses the original link as before. An abort still aborts.
+ */
+export async function fetchVaultCopy(
+  rec: { url: string; formatId: string; kind: MediaKind },
+  signal: AbortSignal = new AbortController().signal,
+): Promise<Response | null> {
+  // a browser only (hasAuthCookie answers yes outside one), and a member only: a guest has no vault
+  if (typeof document === "undefined" || !hasAuthCookie() || !/^https?:\/\//.test(rec.url)) return null;
+  try {
+    const q = new URLSearchParams({ url: rec.url, formatId: rec.formatId, kind: rec.kind });
+    const link = await fetch(`/api/vault?${q.toString()}`, { signal, cache: "no-store" });
+    if (!link.ok) return null;
+    const j = (await link.json()) as { url?: string };
+    if (!j.url) return null;
+    const res = await fetch(j.url, { signal });
+    return res.ok && res.body ? res : null;
+  } catch (e) {
+    if (signal.aborted) throw e;
+    return null;
+  }
 }
 
 /**

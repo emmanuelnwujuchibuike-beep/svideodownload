@@ -627,8 +627,14 @@ async function run(id: string) {
   try {
     // Loaded on the first download, not with every page that mounts the manager
     // (lib/perf/budget.test.ts held /admin at its ceiling, 2026-10-06).
-    const { fetchDownload } = await import("@/features/downloads/fetch-download");
-    const res = await fetchDownload(fetchTarget(task), controller.signal);
+    const { fetchDownload, fetchVaultCopy } = await import("@/features/downloads/fetch-download");
+    let res = await fetchDownload(fetchTarget(task), controller.signal);
+    /*
+      The original link refused (a Snapchat story gone after a day, a post deleted): a signed-in member still has the
+      copy the worker kept when they first downloaded it (lib/vault/vault.ts, owner 2026-12-14: "member should never
+      have to download again"). Asked only after a refusal, so a normal download never waits on it.
+    */
+    if (!res.ok || !res.body) res = (await fetchVaultCopy(task, controller.signal)) ?? res;
     if (!res.ok || !res.body) throw new Error(await failureMessage(res));
 
     const total = Number(res.headers.get("content-length")) || 0;

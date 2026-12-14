@@ -317,3 +317,56 @@ describe("owner 2026-12-01: a member's download names the phone (one new account
     expect(await withDevice("/api/download?url=x&d=DEV1&f=FP1")).toBe("/api/download?url=x&d=DEV1&f=FP1");
   });
 });
+
+/*
+  Owner, 2026-12-14: "member should never have to download again, even snapchat". A signed-in member's history media
+  comes from the copy the worker kept (lib/vault/vault.ts) before the original link — which a Snapchat story outlives
+  by a day at most.
+*/
+describe("a member's history media comes from their vault first", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    delete (globalThis as { document?: unknown }).document;
+  });
+  const asMember = () => {
+    (globalThis as { document?: unknown }).document = { cookie: "sb-proj-auth-token=x" };
+  };
+
+  it("the kept copy is used, and the original link is never asked", async () => {
+    asMember();
+    const calls: string[] = [];
+    globalThis.fetch = (async (u: string) => {
+      calls.push(u);
+      if (u.startsWith("/api/vault?")) return new Response(JSON.stringify({ url: "https://r2.example/vault/k?sig" }), { status: 200 });
+      return new Response("bytes", { status: 200 });
+    }) as typeof fetch;
+    const res = await fetchRecordMedia({ id: "r", url: "https://www.snapchat.com/add/x", formatId: "snap-abc", kind: "video" });
+    expect(await res.text()).toBe("bytes");
+    expect(calls[0]).toBe("/api/vault?url=https%3A%2F%2Fwww.snapchat.com%2Fadd%2Fx&formatId=snap-abc&kind=video");
+    expect(calls).toEqual([calls[0], "https://r2.example/vault/k?sig"]);
+  });
+
+  it("teeth: nothing kept falls back to the original link through the worker", async () => {
+    asMember();
+    const calls: string[] = [];
+    globalThis.fetch = (async (u: string) => {
+      calls.push(u);
+      if (u.startsWith("/api/vault?")) return new Response(JSON.stringify({ error: "Not kept." }), { status: 404 });
+      return new Response("bytes", { status: 200 });
+    }) as typeof fetch;
+    await fetchRecordMedia({ id: "r", url: "https://x.com/a", formatId: "f1", kind: "video" });
+    expect(calls.at(-1)).toBe(`${DOWNLOAD_ORIGIN}/api/download`);
+  });
+
+  it("teeth: a guest never asks the vault", async () => {
+    (globalThis as { document?: unknown }).document = { cookie: "" };
+    const calls: string[] = [];
+    globalThis.fetch = (async (u: string) => {
+      calls.push(u);
+      return new Response("bytes", { status: 200 });
+    }) as typeof fetch;
+    await fetchRecordMedia({ id: "r", url: "https://x.com/a", formatId: "f1", kind: "video" });
+    expect(calls.some((u) => u.startsWith("/api/vault"))).toBe(false);
+  });
+});

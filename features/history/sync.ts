@@ -262,3 +262,26 @@ export async function pushClear(): Promise<void> {
   if (!uid) return;
   await supabase.from("downloads").delete().eq("user_id", uid);
 }
+
+/*
+  The member's kept copies go with their Remove / Clear history (lib/vault/vault.ts, owner 2026-12-14: "nothing should
+  clear it" — except the member). Best effort, after the list has already changed on screen; a guest has no vault.
+*/
+async function vaultDelete(body: unknown): Promise<void> {
+  if (!hasSupabase) return;
+  try {
+    const supabase = await getClient();
+    if (!(await userId(supabase))) return;
+    await fetch("/api/vault", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true });
+  } catch {
+    /* the history change stands either way */
+  }
+}
+
+export function pushVaultRemove(rec: Pick<DownloadRecord, "url" | "formatId" | "kind">): Promise<void> {
+  return vaultDelete({ items: [{ url: rec.url, formatId: rec.formatId, kind: rec.kind }] });
+}
+
+export function pushVaultClear(): Promise<void> {
+  return vaultDelete({ all: true });
+}

@@ -78,8 +78,9 @@ export function requestPersistentMedia(): Promise<boolean> {
   return persistAsked;
 }
 
-export async function saveMedia(key: string, blob: Blob): Promise<void> {
-  warmMemory(key, blob); // instant replay for the just-downloaded file
+export async function saveMedia(key: string, blob: Blob, opts: { warm?: boolean } = {}): Promise<void> {
+  // instant replay for the just-downloaded file — not for a small History picture (features/history/device-thumb.tsx)
+  if (opts.warm !== false) warmMemory(key, blob);
   void requestPersistentMedia();
   const db = await openDb();
   if (!db) return;

@@ -65,7 +65,13 @@ export function FullscreenVideoAd({
   className,
   ownsSurface = false,
   navClearance = false,
+  sponsorInCaption = false,
 }: {
+  /**
+   * The advertiser row (badge, name, "Ad 1/2") sits over the caption, above the call to action, instead of under the top
+   * controls (owner's mock-up, 2026-12-14: the full-screen interstitial's top keeps its controls only).
+   */
+  sponsorInCaption?: boolean;
   /** the ad IS the full-screen surface (the Reels deck): it autoplays despite the deck's playback suspension (SelfAdCreative) */
   ownsSurface?: boolean;
   /**
@@ -141,6 +147,8 @@ export function FullscreenVideoAd({
   }, [ad.cr]);
   const host = destinationHost(ad.url);
   const initial = ad.sponsor.trim().charAt(0).toUpperCase() || "A";
+  // "Ad", or "Ad 1/2" in a sequence — the same tag at the top or over the caption
+  const adTag = `Ad${steps && steps.total > 1 ? ` ${steps.index + 1}/${steps.total}` : ""}`;
 
   /*
     No engagement tray (owner, 2026-10-18: "remove the engagement tray from the video ad"). The
@@ -326,24 +334,26 @@ export function FullscreenVideoAd({
           )}
           {/* the Pro button's own row: opposite the skip control, above the sponsor — nothing sits over the picture */}
           {topLeft ? (
-            <div className="mt-2 flex items-center justify-between gap-2 px-3">
+            <div className="mt-3.5 flex items-start justify-between gap-2 px-3.5">
               <div className="pointer-events-auto min-w-0">{topLeft}</div>
               {topRight ? <div className="pointer-events-auto shrink-0">{topRight}</div> : null}
             </div>
           ) : null}
+          {sponsorInCaption ? null : (
           <div className="mt-2.5 flex items-center gap-2.5 px-3">
             {brandBadge("sm")}
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-[14px] font-bold [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]">{ad.sponsor}</p>
               <p className="mt-0.5 flex items-center gap-1.5 text-[11.5px] font-medium text-white/80 [text-shadow:0_1px_2px_rgba(0,0,0,0.5)]">
                 <span className="rounded-[4px] bg-white px-1 py-px text-[9.5px] font-extrabold uppercase tracking-[0.06em] text-black">
-                  Ad{steps && steps.total > 1 ? ` ${steps.index + 1}/${steps.total}` : ""}
+                  {adTag}
                 </span>
                 {host || "Sponsored"}
               </p>
             </div>
             {topRight && !topLeft ? <div className="pointer-events-auto shrink-0">{topRight}</div> : null}
           </div>
+          )}
         </div>
       ) : null}
 
@@ -352,9 +362,19 @@ export function FullscreenVideoAd({
         {/* margin, not padding: the box must end where the rail starts, or it covers the sound button and eats its taps (2026-10-18) */}
         <div className="pointer-events-auto mr-16">
           {note ? <p className="mb-2 text-[12.5px] leading-snug text-white/85">{note}</p> : null}
-          <button type="button" onClick={open} className="flex items-center gap-1.5 text-left text-[16px] font-bold [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]">
-            {ad.sponsor}
-          </button>
+          {sponsorInCaption ? (
+            <div className="flex items-center gap-2.5">
+              <button type="button" onClick={open} className="flex min-w-0 items-center gap-2.5 text-left text-[16px] font-bold [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]">
+                {brandBadge("sm")}
+                <span className="truncate">{ad.sponsor}</span>
+              </button>
+              <span className="shrink-0 rounded-[4px] bg-white/90 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] text-neutral-900">{adTag}</span>
+            </div>
+          ) : (
+            <button type="button" onClick={open} className="flex items-center gap-1.5 text-left text-[16px] font-bold [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]">
+              {ad.sponsor}
+            </button>
+          )}
           {ad.headline || ad.body ? (
             <button
               type="button"

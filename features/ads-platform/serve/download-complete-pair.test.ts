@@ -77,7 +77,8 @@ describe("the pair is shown as two ads: a split progress line, 1/2 then 2/2, and
     // the Pro button is NOT over the picture or the sponsor: its own row, opposite the skip control
     a.includes("{topLeft}") &&
     i.includes("topLeft={proButton}") &&
-    i.includes("topRight={skipControl(true)}") &&
+    i.includes("topRight={topRightColumn}") &&
+    i.includes("{skipControl(true)}") &&
     i.includes("steps={segment ? { index: segment.index, total: segment.total } : undefined}");
   it("is wired", () => {
     expect(ok(ad, interstitial)).toBe(true);
@@ -133,5 +134,43 @@ describe('"Skip forever with Pro" opens checkout — a guest signs up first', ()
     expect(start).toContain('/login?signup=1&next=${encodeURIComponent("/account/upgrade")}');
     // the page sits under /account, which the middleware keeps for signed-in members (a guest is sent to sign in with it as the way back)
     expect(read("lib/auth/app-only-paths.ts")).toContain('"/account"');
+  });
+});
+
+describe("the 2026-12-14 overlay redesign: compact Pro, a countdown ring, Create your ad, the advertiser over the caption", () => {
+  const i = read("features/ads-platform/serve/self-interstitial.tsx");
+  const a = read("features/ads-platform/serve/fullscreen-video-ad.tsx");
+  const ok = (src: string, ad: string) =>
+    // Pro: "Skip with Pro" on screen, the price kept for screen readers (the real read, never a made-up one)
+    src.includes("<span aria-hidden>Skip with Pro</span>") &&
+    src.includes("aria-label={proLabel}") &&
+    !/Skip forever with Pro\s*\n\s*\{offer/.test(src) &&
+    // the ring drains with the countdown: what is left over the whole
+    src.includes("strokeDashoffset={RING_C * (1 - Math.min(1, left / Math.max(1, total)))}") &&
+    src.includes("setTotal(Math.max(1, Math.ceil(secs)));") &&
+    !src.includes("Skip in {left}") &&
+    // Create your ad, under the ring, opens the campaign wizard
+    src.includes('router.push("/advertise/create");') &&
+    src.indexOf("{skipControl(true)}") < src.indexOf("{createAd}") &&
+    // 2026-12-14: it never cuts the countdown short — queued, opened only once the ad may be skipped
+    src.includes("if (!createQueued || !canSkip || createOpened.current) return;") &&
+    !/onWatched\?\.\(\);\s*onClose\(\);\s*router\.push\("\/advertise\/create"\)/.test(src) &&
+    // and it holds back the "People who recently saved" prompt
+    src.includes("holdDownloadingNow();") &&
+    read("features/social/downloading-now-mount.tsx").includes("if (downloadingNowHeld(since) || !allowedToShow(") &&
+    // the advertiser row over the caption, not under the top controls
+    src.includes("sponsorInCaption={!swipeNext}") &&
+    ad.includes("{sponsorInCaption ? null : (") &&
+    ad.includes("{adTag}</span>");
+  it("is wired", () => {
+    expect(ok(i, a)).toBe(true);
+  });
+  it("teeth: the old pill, a ring that never drains, no Create link or the sponsor back at the top fails", () => {
+    expect(ok(i.replace("<span aria-hidden>Skip with Pro</span>", "<span>Skip forever with Pro</span>"), a)).toBe(false);
+    expect(ok(i.replace("left / Math.max(1, total)", "1"), a)).toBe(false);
+    expect(ok(i.replace('router.push("/advertise/create");', ""), a)).toBe(false);
+    expect(ok(i.replace("if (!createQueued || !canSkip || createOpened.current) return;", "if (!createQueued || createOpened.current) return;"), a)).toBe(false);
+    expect(ok(i.replace("holdDownloadingNow();", ""), a)).toBe(false);
+    expect(ok(i, a.replace("{sponsorInCaption ? null : (", "{false ? null : ("))).toBe(false);
   });
 });

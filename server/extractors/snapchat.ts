@@ -65,13 +65,31 @@ interface VideoMeta {
   creator?: unknown;
 }
 
+/**
+ * A snap's formatId, from the snap's OWN identity — never its position.
+ *
+ * 🔴 Owner, 2026-12-14: "Snapchat story history clears after the stories have
+ * gone out." The id used to be `snap-<index>`, and the story link is the
+ * profile's, so tomorrow's first snap had the same url+formatId+kind as today's
+ * first snap. History and the on-device library both key on that triple, so
+ * downloading the new stories silently REPLACED the old ones. Snapchat's snapId
+ * (or the media file id) is the same snap on every extraction and different for
+ * every new one, so each snap keeps its own history entry and the server still
+ * finds it by exact formatId. The index is only the last resort.
+ */
+export function snapItemId(snapId: string | null | undefined, mediaUrl: string, i: number): string {
+  const raw = snapId || (mediaUrl ? mediaKey(mediaUrl) : "") || String(i);
+  const safe = raw.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+  return `snap-${safe || i}`;
+}
+
 export function snapFormat(snap: Snap, i: number, count: number): MediaFormat {
   const isVideo = snap.snapMediaType !== 0; // 1 = video, 0 = image
   const headers = { "User-Agent": MOBILE_UA, Referer: "https://www.snapchat.com/" };
   const media = strValue(snap.snapUrls?.mediaUrl) ?? "";
   const preview = strValue(snap.snapUrls?.mediaPreviewUrl);
   return {
-    formatId: `snap-${i}`,
+    formatId: snapItemId(strValue(snap.snapId), media, i),
     kind: isVideo ? "video" : "image",
     label: count > 1 ? `Story ${i + 1}` : isVideo ? "Best quality" : "Photo",
     ext: isVideo ? "mp4" : "jpg",
@@ -704,7 +722,7 @@ export const snapchatExtractor: Extractor = {
       if (unique.length > 1) {
         formats = unique.map((u, i) => ({
           ...videoFormat(stripSnapWatermark(cleanUrl(u))),
-          formatId: `snap-${i}`,
+          formatId: snapItemId(null, u, i),
           label: `Story ${i + 1}`,
           isSeparateItem: true,
         }));

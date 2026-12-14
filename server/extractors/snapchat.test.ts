@@ -4,6 +4,7 @@ import {
   distinctVideos,
   preferCleanSnapMedia,
   snapFormat,
+  snapItemId,
   stripSnapWatermark,
 } from "./snapchat";
 
@@ -296,6 +297,27 @@ describe("wrapped {value} fields — the real page shape", () => {
     const f = snapFormat(img, 0, 7);
     expect(f.kind).toBe("image");
     expect(f.ext).toBe("jpg");
+  });
+
+  /*
+    Owner, 2026-12-14: "Snapchat story history clears after the stories have
+    gone out." History keys on url+formatId+kind and the url is the profile's,
+    so the formatId must name the SNAP, not its place in today's story.
+  */
+  it("gives tomorrow's first snap a different id from today's first snap", () => {
+    const today = snapFormat(liveSnap("snapA", "aaa"), 0, 3);
+    const tomorrow = snapFormat(liveSnap("snapB", "bbb"), 0, 3);
+    expect(today.formatId).not.toBe(tomorrow.formatId);
+  });
+
+  it("keeps the same id for the same snap wherever it sits in the story", () => {
+    expect(snapFormat(liveSnap("snapA", "aaa"), 0, 3).formatId).toBe(snapFormat(liveSnap("snapA", "aaa"), 2, 3).formatId);
+  });
+
+  it("falls back to the media file id, then the index, and stays url-safe", () => {
+    expect(snapItemId(null, `${CDN}/d/abc123.1034.TOK?mo=x`, 4)).toBe("snap-abc123");
+    expect(snapItemId(null, "", 4)).toBe("snap-4");
+    expect(snapItemId("a/b c?d", "", 0)).toBe("snap-abcd");
   });
 });
 

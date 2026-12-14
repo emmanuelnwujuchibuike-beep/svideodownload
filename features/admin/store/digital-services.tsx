@@ -70,6 +70,7 @@ interface Supplier {
   currency: string;
   lowBalanceMinor: number;
   marginBps: number;
+  markupCents: number;
   catalogSyncedAt: string | null;
   balance: { minor: number; currency: string; at: string; source: string } | null;
   purchases: { count: number; costMinor: number; costCurrency: string | null; costUsdCents: number; salesCents: number };
@@ -93,6 +94,7 @@ function SupplierCard({ s, reload }: { s: Supplier; reload: () => void }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [low, setLow] = useState(String(s.lowBalanceMinor / 100));
   const [marginPct, setMarginPct] = useState(String(s.marginBps / 100));
+  const [profit, setProfit] = useState((s.markupCents / 100).toFixed(2));
   const act = async (label: string, fn: () => Promise<unknown>, ok: string) => {
     setBusy(label);
     setMsg(null);
@@ -158,9 +160,16 @@ function SupplierCard({ s, reload }: { s: Supplier; reload: () => void }) {
           </Btn>
         ) : null}
         <label className="flex items-end gap-1.5 text-xs">
-          <span className="pb-2 text-muted-foreground">Margin %</span>
+          <span className="pb-2 text-muted-foreground">Profit per sale ($)</span>
+          <input value={profit} onChange={(e) => setProfit(e.target.value)} inputMode="decimal" className="h-9 w-20 rounded-xl border border-border bg-background px-2 text-sm" />
+          <Btn busy={busy === "profit"} disabled={!/^\d{1,4}(\.\d{1,2})?$/.test(profit.trim())} onClick={() => void act("profit", () => api("/api/admin/store/suppliers", json("PATCH", { id: s.id, markupCents: Math.round(Number(profit.trim()) * 100) })), "Profit saved — prices update within 10 minutes.")}>
+            <Save className="h-3.5 w-3.5" />
+          </Btn>
+        </label>
+        <label className="flex items-end gap-1.5 text-xs">
+          <span className="pb-2 text-muted-foreground">+ Margin %</span>
           <input value={marginPct} onChange={(e) => setMarginPct(e.target.value)} inputMode="decimal" className="h-9 w-20 rounded-xl border border-border bg-background px-2 text-sm" />
-          <Btn busy={busy === "margin"} disabled={!/^\d{1,3}(\.\d{1,2})?$/.test(marginPct.trim()) || Number(marginPct.trim()) > 100} onClick={() => void act("margin", () => api("/api/admin/store/suppliers", json("PATCH", { id: s.id, marginBps: Math.round(Number(marginPct.trim()) * 100) })), "Margin saved — automatic prices follow it at the next catalogue sync.")}>
+          <Btn busy={busy === "margin"} disabled={!/^\d{1,3}(\.\d{1,2})?$/.test(marginPct.trim()) || Number(marginPct.trim()) > 100} onClick={() => void act("margin", () => api("/api/admin/store/suppliers", json("PATCH", { id: s.id, marginBps: Math.round(Number(marginPct.trim()) * 100) })), "Margin saved — prices update within 10 minutes.")}>
             <Save className="h-3.5 w-3.5" />
           </Btn>
         </label>
@@ -468,7 +477,7 @@ export function StoreProductsTab() {
   return (
     <Card>
       <h3 className="text-[15px] font-bold">Products</h3>
-      <p className="text-[12.5px] text-muted-foreground">Synced products go on sale by themselves at the automatic price (wholesale plus the supplier margin), re-priced at every sync. A price typed here replaces it for that product. The member pays the price shown here, checked again on the server.</p>
+      <p className="text-[12.5px] text-muted-foreground">Synced products go on sale by themselves at the automatic price (wholesale cost + the supplier's profit per sale, $1 unless changed), re-priced at every sync. A price typed here replaces it for that product. The member pays the price shown here, checked again on the server.</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className="h-9 min-w-0 flex-1 rounded-xl border border-border bg-background px-2 text-sm" />
         <label className="flex items-center gap-1.5 text-xs font-semibold">

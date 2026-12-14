@@ -250,7 +250,8 @@ export function soundBilled(input: { model?: unknown; options?: KlingCommonOptio
  * member's price is unchanged; the real units are read back from the finished task.
  */
 export function quoteForModel(input: { model?: unknown }, q: KlingQuote): KlingQuote {
-  return q.ok && !modelOf(input).costMeasured ? { ...q, providerUnits: null, providerCostUsdCents: null } : q;
+  // a price built from Kling's KNOWN cost for this model (cost + markup) keeps its cost estimate
+  return q.ok && !modelOf(input).costMeasured && !q.costPlus ? { ...q, providerUnits: null, providerCostUsdCents: null } : q;
 }
 
 /**

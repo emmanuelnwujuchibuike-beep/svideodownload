@@ -226,3 +226,41 @@ describe("the normaliser clamps whatever is stored", () => {
     expect(klingPricingFingerprint(a)).not.toBe(klingPricingFingerprint(repriced));
   });
 });
+
+describe("Kling cost + markup (owner 2026-12-14: earn 20% over what Kling charges)", () => {
+  const base = normalizeKlingPricing(null);
+  const withCost = (over: Partial<typeof base.costPlus> = {}) => normalizeKlingPricing({ ...base, matrix: { ...base.matrix, "text_to_video:720p": { ...base.matrix["text_to_video:720p"], priceUsdCentsPerSecond: 16 } }, costPlus: { ...base.costPlus, unitPriceUsdCents: 14, ...over } });
+
+  it("defaults to on at 20 %, and inert until the unit price is known (the fixed price applies)", () => {
+    expect(base.costPlus).toMatchObject({ enabled: true, markupPercent: 20, unitPriceUsdCents: 0 });
+    const c = normalizeKlingPricing({ ...base, matrix: { ...base.matrix, "text_to_video:720p": { ...base.matrix["text_to_video:720p"], priceUsdCentsPerSecond: 16 } } });
+    const q = quoteKling(c, { feature: "text_to_video", resolution: "720p", seconds: 5 });
+    expect(q.ok && q.totalUsdCents).toBe(80);
+    expect(q.ok && q.costPlus).toBeUndefined();
+  });
+  it("3.0 Omni: units/s × unit price × 1.2, rounded up once", () => {
+    // 0.6 units/s × 14¢ × 1.2 = 10.08¢/s → 5 s = 50.4 → 51¢; Kling cost 42¢
+    const q = quoteKling(withCost(), { feature: "text_to_video", resolution: "720p", seconds: 5, model: "kling-v3-omni" });
+    expect(q.ok && q.totalUsdCents).toBe(51);
+    expect(q.ok && q.providerCostUsdCents).toBe(42);
+    expect(q.ok && q.costPlus).toBe(true);
+  });
+  it("Kling 4.0 uses its OWN units; 0 (not measured) keeps the fixed price — never a guessed cost", () => {
+    const unmeasured = quoteKling(withCost(), { feature: "text_to_video", resolution: "720p", seconds: 5, model: "kling-4.0" });
+    expect(unmeasured.ok && unmeasured.totalUsdCents).toBe(80);
+    const measured = quoteKling(withCost({ kling4UnitsPerSecond: { "720p": 1, "1080p": 0, "4k": 0 } }), { feature: "text_to_video", resolution: "720p", seconds: 5, model: "kling-4.0" });
+    // 1 × 14 × 1.2 = 16.8¢/s → 84¢
+    expect(measured.ok && measured.totalUsdCents).toBe(84);
+  });
+  it("teeth: the markup is really applied (a 0 % markup is exactly Kling's cost), and switching it off restores the fixed price", () => {
+    const zero = quoteKling(withCost({ markupPercent: 0 }), { feature: "text_to_video", resolution: "720p", seconds: 5 });
+    expect(zero.ok && zero.totalUsdCents).toBe(42);
+    const off = quoteKling(withCost({ enabled: false }), { feature: "text_to_video", resolution: "720p", seconds: 5 });
+    expect(off.ok && off.totalUsdCents).toBe(80);
+  });
+  it("a change to the markup re-versions the pricing (a stored quote is recognised as stale)", () => {
+    const a = withCost();
+    const b = versionKlingPricing(a, withCost({ markupPercent: 25 }));
+    expect(b.version).toBe(a.version + 1);
+  });
+});

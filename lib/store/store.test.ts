@@ -74,6 +74,13 @@ describe("the automatic price (0352: the store runs by itself)", () => {
     expect(autoPriceCents(1_400_000, "NGN", 1400, 1000)).toBe(1100);
     expect(autoPriceCents(1000, "USD", null, 0)).toBe(1000);
   });
+  it("0353: the owner earns a flat $1 on every sale, on top of the cost (and any margin)", () => {
+    expect(autoPriceCents(1000, "USD", null, 0, 100)).toBe(1100);
+    expect(autoPriceCents(1_400_000, "NGN", 1400, 0, 100)).toBe(1100);
+    expect(autoPriceCents(1011, "USD", null, 1000, 100)).toBe(1213);
+    expect(autoPriceCents(1000, "USD", null, 0, -50)).toBe(1000); // never below cost
+    expect(autoPriceCents(null, "USD", null, 0, 100)).toBeNull(); // no cost, no price — the $1 is never sold alone
+  });
   it("teeth: no cost, no rate for a naira cost, or a silly margin is never priced by a guess", () => {
     expect(autoPriceCents(null, "USD", null, 1000)).toBeNull();
     expect(autoPriceCents(0, "USD", null, 1000)).toBeNull();

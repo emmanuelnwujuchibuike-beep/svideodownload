@@ -200,5 +200,12 @@ ok((await one(`select redemption_country from public.store_orders where id = $1`
 ok((await reserve(P1, "idem_nocountry0002", 1000, "GB", C))?.reason === "country_mismatch", "0352: a product that names a country still refuses another");
 await conserved(C, 1000, "0352 buyer");
 
+// ── 0353: a flat profit per sale ─────────────────────────────────────────────
+await run(split(read("0353_store_flat_profit.sql")));
+await run(split(read("0353_store_flat_profit.sql")));
+const sup53 = await one(`select markup_cents, margin_bps from public.store_suppliers where id = 'aphrogift'`);
+ok(Number(sup53?.markup_cents) === 100 && Number(sup53?.margin_bps) === 0, "0353: every sale earns $1 by default, no percentage on top");
+ok(!!(await throws(`update public.store_suppliers set markup_cents = -1 where id = 'aphrogift'`)), "teeth: 0353 refuses a negative profit");
+
 console.log(failures ? `\n${failures} FAILED${MUTANT ? ` (mutant ${MUTANT})` : ""}` : `\nall passed${MUTANT ? ` — but mutant ${MUTANT} should have failed` : ""}`);
 process.exit(MUTANT ? (failures ? 0 : 1) : failures ? 1 : 0);

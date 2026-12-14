@@ -108,6 +108,11 @@ export function KlingPricingSettingsPanel({ settings }: { settings: LandingSetti
   const [oneMinuteOn, setOneMinuteOn] = useState(cfg.oneMinute.enabled);
   const [oneMinute720, setOneMinute720] = useState(String(cfg.oneMinute.priceUsdCents["720p"]));
   const [oneMinute1080, setOneMinute1080] = useState(String(cfg.oneMinute.priceUsdCents["1080p"]));
+  // Kling cost + markup (owner, 2026-12-14: "earn 20% per second/unit as Kling charges")
+  const [cpOn, setCpOn] = useState(cfg.costPlus.enabled);
+  const [cpMarkup, setCpMarkup] = useState(String(cfg.costPlus.markupPercent));
+  const [cpUnit, setCpUnit] = useState(String(cfg.costPlus.unitPriceUsdCents));
+  const [k4, setK4] = useState<Record<"720p" | "1080p" | "4k", string>>({ "720p": String(cfg.costPlus.kling4UnitsPerSecond["720p"]), "1080p": String(cfg.costPlus.kling4UnitsPerSecond["1080p"]), "4k": String(cfg.costPlus.kling4UnitsPerSecond["4k"]) });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -146,6 +151,7 @@ export function KlingPricingSettingsPanel({ settings }: { settings: LandingSetti
             matrix,
             paused,
             oneMinute: { enabled: oneMinuteOn, priceUsdCents: { "720p": num(oneMinute720, 0), "1080p": num(oneMinute1080, 0) } },
+            costPlus: { enabled: cpOn, markupPercent: num(cpMarkup, 20), unitPriceUsdCents: num(cpUnit, 0), kling4UnitsPerSecond: { "720p": num(k4["720p"], 0), "1080p": num(k4["1080p"], 0), "4k": num(k4["4k"], 0) } },
           },
         }) });
       const json = await res.json().catch(() => ({}));
@@ -180,6 +186,37 @@ export function KlingPricingSettingsPanel({ settings }: { settings: LandingSetti
             </span>
           </span>
         </label>
+
+        <div className="mt-4 rounded-2xl border border-border/70 p-4">
+          <label className="flex items-start gap-3">
+            <input type="checkbox" checked={cpOn} onChange={(e) => setCpOn(e.target.checked)} className="mt-1 size-4" />
+            <span>
+              <span className="block text-sm font-semibold">Price = Kling&apos;s cost + {num(cpMarkup, 0)}%</span>
+              <span className="block text-[11px] text-muted-foreground">
+                Every second is priced at the units Kling charges for it × what one unit costs you × (1 + markup). Kling 3.0 Omni uses each row&apos;s units per second below; Kling 4.0 uses its own.
+                A row whose cost isn&apos;t known yet (unit price or units 0) keeps its fixed price. Sound and reference surcharges are added on top as set on each row.
+              </span>
+            </span>
+          </label>
+          <div className="mt-3 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-3">
+            <label className="text-xs font-medium">
+              Markup (%)
+              <input inputMode="decimal" value={cpMarkup} onChange={(e) => setCpMarkup(e.target.value)} className={input} />
+            </label>
+            <label className="text-xs font-medium">
+              One Kling unit costs you (US cents)
+              <input inputMode="decimal" value={cpUnit} onChange={(e) => setCpUnit(e.target.value)} className={input} />
+              <span className="mt-1 block text-[11px] font-normal text-muted-foreground">{num(cpUnit, 0) > 0 ? `Your resource pack price ÷ its units.` : "Not set — enter your resource pack price ÷ its units."}</span>
+            </label>
+            {(["720p", "1080p", "4k"] as const).map((r) => (
+              <label key={r} className="text-xs font-medium">
+                Kling 4.0 units / second at {r}
+                <input inputMode="decimal" value={k4[r]} onChange={(e) => setK4((v) => ({ ...v, [r]: e.target.value }))} className={input} />
+                <span className="mt-1 block text-[11px] font-normal text-muted-foreground">{num(k4[r], 0) > 0 ? `Members pay ${usd(num(k4[r], 0) * num(cpUnit, 0) * (1 + num(cpMarkup, 0) / 100))}/s before sound.` : "0 = not measured: keeps the fixed price."}</span>
+              </label>
+            ))}
+          </div>
+        </div>
 
         <div className="mt-4 rounded-2xl border border-border/70 p-4">
           <label className="flex items-start gap-3">

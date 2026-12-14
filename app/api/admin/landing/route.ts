@@ -363,6 +363,16 @@ const schema = z.object({
         })
         .strict()
         .optional(),
+      // Kling cost + markup (owner 2026-12-14): the switch, the markup, the unit price and Kling 4.0's own units
+      costPlus: z
+        .object({
+          enabled: z.boolean(),
+          markupPercent: z.number().min(0).max(1000),
+          unitPriceUsdCents: z.number().min(0).max(100000),
+          kling4UnitsPerSecond: z.object({ "720p": z.number().min(0).max(1000), "1080p": z.number().min(0).max(1000), "4k": z.number().min(0).max(1000) }).strict(),
+        })
+        .strict()
+        .optional(),
     })
     .strict()
     .optional(),

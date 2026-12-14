@@ -68,6 +68,8 @@ export const klingTextToVideoPipeline: KlingSupportedPipeline<KlingTextToVideoIn
     const seconds = editing ? Math.max(asked, Math.min(KLING_OMNI.video.maxSeconds, input.referenceVideoSeconds ?? KLING_OMNI.video.maxSeconds)) : asked;
     return quoteForModel(input, quoteKling(pricing, {
       feature: "text_to_video",
+      // the cost + markup price follows the model (Kling 4.0 bills its own units, 2026-12-14)
+      model: modelOf(input).id,
       resolution: input.options?.resolution ?? "720p",
       seconds,
       // 4.0 always makes sound, so it is always billed (owner 2026-12-05: silence is 3.0 Omni's)

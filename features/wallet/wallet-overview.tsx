@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown, ChevronRight, Gift } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -138,6 +139,8 @@ function ActionButton({ href, label, primary, children, disabled }: { href: stri
 export function WalletOverview({ summary, history, depositRef, loadedAt, store }: { summary: WalletSummary; history: HistoryPage | null; depositRef: string | null; loadedAt: number; store: { products: StoreProduct[]; orders: MemberOrder[] } | null }) {
   // opens as the member chose in Wallet settings; the eye still toggles for this visit
   const [hidden, setHidden] = useStickyState<boolean>("frenz-coin-hide-balance", 0, summary.hideBalance);
+  // closed by default so the codes have room (owner 2026-12-14); remembered while the app is open
+  const [activityOpen, setActivityOpen] = useStickyState<boolean>("frenz-wallet-activity-open", 0, false);
   const [copied, setCopied] = useState(false);
   useRefreshOnLongReturn();
 
@@ -264,9 +267,6 @@ export function WalletOverview({ summary, history, depositRef, loadedAt, store }
         </div>
       </div>
 
-      {/* 0351 (owner 2026-12-14): gift cards and digital subscriptions, shown right under the dashboard */}
-      {store && (store.products.length > 0 || store.orders.length > 0) ? <StoreSection products={store.products} orders={store.orders} availableCents={summary.availableCents} walletEnabled={summary.enabled} /> : null}
-
       {summary.pendingDeposits.length > 0 ? (
         <>
           <SectionTitle>Deposits on hold</SectionTitle>
@@ -285,24 +285,39 @@ export function WalletOverview({ summary, history, depositRef, loadedAt, store }
       ) : null}
 
       {/* Frenz Gift Coin Part 5: the Gift Box — received and sent sticker gifts, gift earnings, and converting them to Frenz Coins */}
-      {/* a main button: prefetched, and it spins from the tap until the Gift Box opens (owner, 2026-10-27) */}
-      <Link href="/wallet/gifts" className="mx-4 mt-4 flex min-h-11 touch-manipulation items-center justify-between rounded-[22px] border border-white bg-white/80 px-4 py-3 text-sm font-bold text-frenz-ink shadow-frenz-card dark:border-frenz-line dark:bg-frenz-fill/70 outline-none transition active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-frenz-blue">
-        <span>Gift Box</span>
-        <span className="flex items-center gap-1.5 text-frenz-violet">
-          <TapPending size={16}>Gift Coins &amp; gifts ›</TapPending>
+      {/* a main button, made prominent with its own gift icon (owner 2026-12-14): prefetched, spins from the tap until it opens */}
+      <Link href="/wallet/gifts" className="mx-4 mt-4 flex min-h-[72px] touch-manipulation items-center gap-3.5 rounded-[24px] border border-white bg-white px-4 py-3.5 shadow-frenz-card outline-none transition active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-frenz-blue dark:border-frenz-line dark:bg-frenz-fill/70">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-frenz-violet to-frenz-blue text-white shadow-frenz-card">
+          <Gift size={24} strokeWidth={2.2} aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px] font-bold text-frenz-ink">Gift Box</span>
+          <span className="block text-[13px] text-frenz-muted">Gift Coins, gifts you got and sent</span>
+        </span>
+        <span className="flex items-center text-frenz-violet">
+          <TapPending size={18}>
+            <ChevronRight size={20} aria-hidden />
+          </TapPending>
         </span>
       </Link>
-      <SectionTitle
-        action={
-          <Link href="/wallet/activity" prefetch={false} className="flex min-h-11 touch-manipulation items-center gap-1.5 text-sm font-bold text-frenz-violet outline-none transition active:opacity-60 focus-visible:underline">
-            See all
-            <TapPending size={14}>{null}</TapPending>
-          </Link>
-        }
-      >
-        Activity
-      </SectionTitle>
-      {history ? <ActivityList initial={history.items} initialNext={history.next} loadedAt={loadedAt} limit={8} /> : <Notice tone="error">Couldn&apos;t load your activity. Pull down to try again.</Notice>}
+
+      {/* 0351 (owner 2026-12-14): gift cards and subscriptions, between the Gift Box and the activity */}
+      {store ? <StoreSection products={store.products} orders={store.orders} availableCents={summary.availableCents} walletEnabled={summary.enabled} /> : null}
+
+      {/* the activity opens and closes (owner 2026-12-14), so the store has room; the choice is kept across visits */}
+      <div className="mx-4 mt-6 flex items-center justify-between gap-2">
+        <button type="button" onClick={() => setActivityOpen((v) => !v)} aria-expanded={activityOpen} aria-controls="wallet-activity" className="flex min-h-11 touch-manipulation items-center gap-2 text-[22px] font-extrabold text-frenz-ink outline-none transition active:opacity-60 focus-visible:underline">
+          Activity
+          <ChevronDown size={22} aria-hidden className={cn("text-frenz-muted transition-transform motion-reduce:transition-none", activityOpen && "rotate-180")} />
+        </button>
+        <Link href="/wallet/activity" prefetch={false} className="flex min-h-11 touch-manipulation items-center gap-1.5 text-sm font-bold text-frenz-violet outline-none transition active:opacity-60 focus-visible:underline">
+          See all
+          <TapPending size={14}>{null}</TapPending>
+        </Link>
+      </div>
+      <div id="wallet-activity" hidden={!activityOpen}>
+        {history ? <ActivityList initial={history.items} initialNext={history.next} loadedAt={loadedAt} limit={8} /> : <Notice tone="error">Couldn&apos;t load your activity. Pull down to try again.</Notice>}
+      </div>
     </WalletScreen>
   );
 }

@@ -215,9 +215,35 @@ export interface KlingOneMinutePricing {
   priceUsdCents: Record<OneMinuteResolution, number>;
 }
 
+/**
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  KLING COST + MARKUP (owner, 2026-12-14: "set my AI pricing with Kling 3.0 Omni and Kling 4.0 so I earn 20% per
+ *  second/unit as Kling charges")
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * When ON, a tier's member price per second (and per run) is Kling's own charge plus the markup:
+ *
+ *     units per second × what ONE Kling unit costs us × (1 + markupPercent / 100)
+ *
+ * Kling 3.0 Omni uses the tier's measured providerUnitsPerSecond. Kling 4.0 bills differently, so it has its own
+ * units per second per quality. 🔴 Nothing is priced from a guessed cost: while the unit price, or a model's units
+ * for that quality, is 0 (not known), that tier keeps the operator's fixed price. Audio and reference surcharges stay
+ * the operator's own numbers on top.
+ */
+export interface KlingCostPlus {
+  enabled: boolean;
+  /** The profit over Kling's charge, in percent. Owner default: 20. */
+  markupPercent: number;
+  /** What ONE Kling unit costs us, in US cents (the resource pack price ÷ its units). 0 = not set. */
+  unitPriceUsdCents: number;
+  /** Kling 4.0's units per second of output, per quality. 0 = not measured (that tier keeps its fixed price). */
+  kling4UnitsPerSecond: Record<KlingPricedResolution, number>;
+}
+
 export interface KlingPricingConfig {
   matrix: Record<KlingTierKey, KlingTierPricing>;
   oneMinute: KlingOneMinutePricing;
+  costPlus: KlingCostPlus;
   /** §26 emergency control: nothing new is accepted; jobs in flight finish. */
   paused: boolean;
   version: number;
@@ -225,6 +251,8 @@ export interface KlingPricingConfig {
 }
 
 export const KLING_PRICING_DEFAULTS: KlingPricingConfig = {
+  // on with the owner's 20 %, and inert until the unit price is entered — never priced from a guessed cost
+  costPlus: { enabled: true, markupPercent: 20, unitPriceUsdCents: 0, kling4UnitsPerSecond: { "720p": 0, "1080p": 0, "4k": 0 } },
   // OFF until a real one-minute generation has been inspected end to end (2026-10-06); the admin switches it on.
   oneMinute: { enabled: false, priceUsdCents: { "720p": 0, "1080p": 0 } },
   matrix: {
@@ -327,6 +355,17 @@ export function normalizeKlingPricing(raw: unknown): KlingPricingConfig {
         },
       };
     })(),
+    costPlus: (() => {
+      const cp = isRecord(raw.costPlus) ? raw.costPlus : {};
+      const k4 = isRecord(cp.kling4UnitsPerSecond) ? cp.kling4UnitsPerSecond : {};
+      const units = (r: KlingPricedResolution) => num(k4[r], d.costPlus.kling4UnitsPerSecond[r], KLING_PRICING_BOUNDS.providerUnits.min, KLING_PRICING_BOUNDS.providerUnits.max);
+      return {
+        enabled: bool(cp.enabled, d.costPlus.enabled),
+        markupPercent: num(cp.markupPercent, d.costPlus.markupPercent, 0, 1_000),
+        unitPriceUsdCents: num(cp.unitPriceUsdCents, d.costPlus.unitPriceUsdCents, KLING_PRICING_BOUNDS.usdCents.min, KLING_PRICING_BOUNDS.usdCents.max),
+        kling4UnitsPerSecond: { "720p": units("720p"), "1080p": units("1080p"), "4k": units("4k") },
+      };
+    })(),
     paused: bool(raw.paused, d.paused),
     version: int(raw.version, d.version, 1, 1_000_000_000),
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : null,
@@ -336,7 +375,7 @@ export function normalizeKlingPricing(raw: unknown): KlingPricingConfig {
 /** The fields whose change alters what a NEW job costs — a change bumps `version`. */
 export function klingPricingFingerprint(c: KlingPricingConfig): string {
   const matrix = Object.fromEntries(KLING_TIER_KEYS.map((k) => [k, { ...c.matrix[k], notes: undefined }]));
-  return JSON.stringify({ matrix, oneMinute: c.oneMinute, paused: c.paused });
+  return JSON.stringify({ matrix, oneMinute: c.oneMinute, costPlus: c.costPlus, paused: c.paused });
 }
 
 export function versionKlingPricing(previous: KlingPricingConfig, next: KlingPricingConfig, now: Date = new Date()): KlingPricingConfig {
@@ -382,6 +421,24 @@ export interface KlingQuoteRequest {
    */
   referenceImages?: number;
   referenceVideo?: boolean;
+  /** "kling-4.0" uses Kling 4.0's own units for the cost + markup price; anything else is priced as 3.0 Omni. */
+  model?: string;
+}
+
+/**
+ * The tier's price under cost + markup, or null when it can't be derived from a KNOWN cost (then the operator's fixed
+ * price applies). PURE. Exported for the admin preview and the tests.
+ */
+export function klingCostPlusRates(c: KlingPricingConfig, t: KlingTierPricing, req: Pick<KlingQuoteRequest, "feature" | "resolution" | "model">): { perSecondCents: number; perRunCents: number; unitsPerSecond: number; unitsPerRun: number } | null {
+  const cp = c.costPlus;
+  if (!cp.enabled || !(cp.unitPriceUsdCents > 0)) return null;
+  const k4 = req.model === "kling-4.0" && req.feature !== "lip_sync";
+  const unitsPerSecond = k4 ? cp.kling4UnitsPerSecond[req.resolution] : t.providerUnitsPerSecond;
+  // Kling 4.0 has no per-run rate of its own
+  const unitsPerRun = k4 ? 0 : t.providerUnitsPerRun;
+  if (!(unitsPerSecond > 0) && !(unitsPerRun > 0)) return null;
+  const factor = cp.unitPriceUsdCents * (1 + cp.markupPercent / 100);
+  return { perSecondCents: unitsPerSecond * factor, perRunCents: unitsPerRun * factor, unitsPerSecond, unitsPerRun };
 }
 
 export type KlingQuote =
@@ -401,6 +458,8 @@ export type KlingQuote =
       providerCostUsdCents: number | null;
       /** The pricing row's version, so a stored quote can be recognised as stale. */
       pricingVersion: number;
+      /** Set when the price came from Kling's KNOWN cost + the markup (2026-12-14). */
+      costPlus?: true;
     }
   | { ok: false; reason: string };
 
@@ -438,14 +497,17 @@ export function quoteKling(c: KlingPricingConfig, req: KlingQuoteRequest): Kling
     if (req.referenceVideo === true) return { ok: false, reason: "A one-minute video can't use a reference video. Remove the video, or choose 15 seconds or less." };
     const audioOn = req.audio === true;
     const fixed = c.oneMinute.priceUsdCents[req.resolution];
-    const perSecond = t.priceUsdCentsPerSecond + (audioOn ? t.audioSurchargeUsdCentsPerSecond : 0);
+    const cpm = klingCostPlusRates(c, t, req);
+    const perSecond = (cpm ? cpm.perSecondCents : t.priceUsdCentsPerSecond) + (audioOn ? t.audioSurchargeUsdCentsPerSecond : 0);
     const imageCount = Math.max(0, Math.floor(req.referenceImages ?? 0));
     // reference images ride on EVERY segment, so their per-run surcharge counts once per segment
     const referenceCents = imageCount * t.referenceImageSurchargeUsdCentsPerRun * ONE_MINUTE_SEGMENTS;
     const totalUsdCents = Math.ceil((fixed > 0 ? fixed + (audioOn ? ONE_MINUTE_SECONDS * t.audioSurchargeUsdCentsPerSecond : 0) : ONE_MINUTE_SECONDS * perSecond) + referenceCents);
-    const units = klingTierCostKnown(t) ? Math.round(ONE_MINUTE_SECONDS * t.providerUnitsPerSecond * 1000) / 1000 : null;
-    const providerCostUsdCents = units !== null && t.unitCostUsdCents > 0 ? Math.round(units * t.unitCostUsdCents * 100) / 100 : null;
-    return { ok: true, feature: req.feature, resolution: req.resolution, tier: key, seconds, billableSeconds: seconds, totalUsdCents, providerUnits: units, providerCostUsdCents, pricingVersion: c.version };
+    const minuteUnitsPerSecond = cpm ? cpm.unitsPerSecond : t.providerUnitsPerSecond;
+    const units = minuteUnitsPerSecond > 0 ? Math.round(ONE_MINUTE_SECONDS * minuteUnitsPerSecond * 1000) / 1000 : null;
+    const unitCost = t.unitCostUsdCents > 0 ? t.unitCostUsdCents : c.costPlus.unitPriceUsdCents;
+    const providerCostUsdCents = units !== null && unitCost > 0 ? Math.round(units * unitCost * 100) / 100 : null;
+    return { ok: true, feature: req.feature, resolution: req.resolution, tier: key, seconds, billableSeconds: seconds, totalUsdCents, providerUnits: units, providerCostUsdCents, pricingVersion: c.version, ...(cpm && fixed <= 0 ? { costPlus: true as const } : {}) };
   }
   if (seconds < t.minSeconds) return { ok: false, reason: `This option needs at least ${t.minSeconds} seconds.` };
   if (seconds > t.maxSeconds) return { ok: false, reason: `This option goes up to ${t.maxSeconds} seconds.` };
@@ -456,7 +518,11 @@ export function quoteKling(c: KlingPricingConfig, req: KlingQuoteRequest): Kling
   const audioOn = req.feature !== "lip_sync" && req.audio === true;
   // A reference video raises the per-second rate (Kling: 0.9 vs 0.6 units/s) — never Lip Sync, whose video is its required input.
   const videoRate = req.feature !== "lip_sync" && req.referenceVideo === true ? t.videoInputMultiplier : 1;
-  const perSecond = (t.priceUsdCentsPerSecond + (audioOn ? t.audioSurchargeUsdCentsPerSecond : 0)) * videoRate;
+  // cost + markup when Kling's cost for this model and quality is known, else the operator's fixed price
+  const cp = klingCostPlusRates(c, t, req);
+  const basePerSecond = cp ? cp.perSecondCents : t.priceUsdCentsPerSecond;
+  const basePerRun = cp ? cp.perRunCents : t.priceUsdCentsPerRun;
+  const perSecond = (basePerSecond + (audioOn ? t.audioSurchargeUsdCentsPerSecond : 0)) * videoRate;
 
   /*
     ── The reference surcharges (2026-10-04) ───────────────────────────────────
@@ -478,10 +544,13 @@ export function quoteKling(c: KlingPricingConfig, req: KlingQuoteRequest): Kling
     imageCount * t.referenceImageSurchargeUsdCentsPerRun + (videoOn ? t.referenceVideoSurchargeUsdCentsPerRun : 0);
 
   // Rounded to a whole cent at the END, once — a wallet cannot hold a third of a cent.
-  const totalUsdCents = Math.ceil(billableSeconds * perSecond + t.priceUsdCentsPerRun + referenceCents);
+  const totalUsdCents = Math.ceil(billableSeconds * perSecond + basePerRun + referenceCents);
 
-  const units = klingTierCostKnown(t) ? Math.round((billableSeconds * t.providerUnitsPerSecond * videoRate + t.providerUnitsPerRun) * 1000) / 1000 : null;
-  const providerCostUsdCents = units !== null && t.unitCostUsdCents > 0 ? Math.round(units * t.unitCostUsdCents * 100) / 100 : null;
+  const ups = cp ? cp.unitsPerSecond : t.providerUnitsPerSecond;
+  const upr = cp ? cp.unitsPerRun : t.providerUnitsPerRun;
+  const units = ups > 0 || upr > 0 ? Math.round((billableSeconds * ups * videoRate + upr) * 1000) / 1000 : null;
+  const unitCost = t.unitCostUsdCents > 0 ? t.unitCostUsdCents : c.costPlus.unitPriceUsdCents;
+  const providerCostUsdCents = units !== null && unitCost > 0 ? Math.round(units * unitCost * 100) / 100 : null;
 
   return {
     ok: true,
@@ -494,6 +563,7 @@ export function quoteKling(c: KlingPricingConfig, req: KlingQuoteRequest): Kling
     providerUnits: units,
     providerCostUsdCents,
     pricingVersion: c.version,
+    ...(cp ? { costPlus: true as const } : {}),
   };
 }
 

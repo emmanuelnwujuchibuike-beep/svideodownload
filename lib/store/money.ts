@@ -44,14 +44,16 @@ export function minorLabel(minor: number, currency: string): string {
 }
 
 /**
- * The automatic retail price (0352, owner 2026-12-14: the store runs by itself): the wholesale cost in US cents plus
- * the supplier's margin in basis points, rounded UP to the cent. Null when the cost can't be converted exactly
- * (no market rate for a non-dollar cost) — such a product is not sold rather than priced by a guess.
+ * The automatic retail price (0352/0353, owner 2026-12-14: "earn $1 on every subscription from the store"): the
+ * wholesale cost in US cents, plus the supplier's margin in basis points (0 by default), rounded UP, plus the flat
+ * profit per sale (markupCents, 100 by default). Null when the cost can't be converted exactly (no market rate for a
+ * non-dollar cost) — such a product is not sold rather than priced by a guess.
  */
-export function autoPriceCents(wholesaleMinor: number | null, wholesaleCurrency: string | null, perUsd: number | null, marginBps: number): number | null {
+export function autoPriceCents(wholesaleMinor: number | null, wholesaleCurrency: string | null, perUsd: number | null, marginBps: number, markupCents = 0): number | null {
   if (wholesaleMinor === null || wholesaleMinor <= 0 || !wholesaleCurrency) return null;
   const cost = minorToUsdCents(wholesaleMinor, wholesaleCurrency, perUsd);
   if (cost === null || cost <= 0) return null;
   const m = Math.min(Math.max(0, Math.trunc(marginBps)), 10_000);
-  return Math.ceil((cost * (10_000 + m)) / 10_000);
+  const flat = Math.min(Math.max(0, Math.trunc(markupCents)), 100_000);
+  return Math.ceil((cost * (10_000 + m)) / 10_000) + flat;
 }

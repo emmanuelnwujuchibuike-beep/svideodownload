@@ -80,13 +80,24 @@ export function StoreSection({ products, orders, availableCents, walletEnabled }
 
   const short = picked ? picked.priceCents > availableCents : false;
 
-  if (!walletEnabled || (products.length === 0 && orders.length === 0)) return null;
+  if (!walletEnabled) return null;
 
   return (
     <section id="digital-codes" aria-label="Digital codes">
+      <SectionTitle>Gift cards &amp; subscriptions</SectionTitle>
+      {products.length === 0 ? (
+        <div className="mx-4 flex items-center gap-3 rounded-[22px] border border-white bg-white px-4 py-4 shadow-frenz-card dark:border-frenz-line dark:bg-frenz-fill/70">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-frenz-violet/10 text-frenz-violet">
+            <Gift size={22} aria-hidden />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-[14px] font-semibold text-frenz-ink">No codes listed right now</span>
+            <span className="block text-[12.5px] text-frenz-muted">Gift cards and subscriptions are paid from this wallet and delivered here at once.</span>
+          </span>
+        </div>
+      ) : null}
       {products.length ? (
         <>
-          <SectionTitle>Gift cards &amp; subscriptions</SectionTitle>
           {cats.length > 2 ? (
             <div className="mb-1 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="tablist" aria-label="Categories">
               {cats.map((c) => (

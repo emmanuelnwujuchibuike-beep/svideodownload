@@ -23,6 +23,8 @@ export interface SupplierFinance {
   lowBalanceMinor: number;
   /** the automatic price margin over wholesale, in basis points (0352) */
   marginBps: number;
+  /** the flat profit added to every sale, in US cents (0353, default $1) */
+  markupCents: number;
   catalogSyncedAt: string | null;
   balance: { minor: number; currency: string; at: string; source: "supplier API" } | null;
   purchases: { count: number; costMinor: number; costCurrency: string | null; costUsdCents: number; salesCents: number };
@@ -34,7 +36,7 @@ export async function supplierFinance(): Promise<SupplierFinance[]> {
   const db = createAdminClient();
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const [sups, orders, funds, failed] = await Promise.all([
-    db.from("store_suppliers").select("id, name, enabled, paused_reason, currency, low_balance_minor, margin_bps, catalog_synced_at, last_balance_minor, last_balance_at"),
+    db.from("store_suppliers").select("id, name, enabled, paused_reason, currency, low_balance_minor, margin_bps, markup_cents, catalog_synced_at, last_balance_minor, last_balance_at"),
     // PostgREST stops at 1000 rows with error:null — every total is read page by page
     paginatedSelect<Record<string, unknown>>((a, b) => db.from("store_orders").select("supplier_id, cost_minor, cost_currency, cost_usd_cents, price_cents").eq("status", "delivered").order("id").range(a, b), 200_000),
     paginatedSelect<Record<string, unknown>>((a, b) => db.from("store_supplier_fundings").select("supplier_id, amount_minor, currency, status").order("id").range(a, b), 50_000),
@@ -53,7 +55,8 @@ export async function supplierFinance(): Promise<SupplierFinance[]> {
       pausedReason: (s.paused_reason as string | null) ?? null,
       currency: String(s.currency),
       lowBalanceMinor: Number(s.low_balance_minor ?? 0),
-      marginBps: Number(s.margin_bps ?? 1000),
+      marginBps: Number(s.margin_bps ?? 0),
+      markupCents: Number(s.markup_cents ?? 100),
       catalogSyncedAt: typeof s.catalog_synced_at === "string" ? s.catalog_synced_at : null,
       balance: s.last_balance_minor != null && s.last_balance_at ? { minor: Number(s.last_balance_minor), currency: String(s.currency), at: String(s.last_balance_at), source: "supplier API" } : null,
       purchases: {
@@ -74,12 +77,15 @@ export async function supplierFinance(): Promise<SupplierFinance[]> {
   return out.sort((a, b) => SUPPLIER_IDS.indexOf(a.id) - SUPPLIER_IDS.indexOf(b.id));
 }
 
-export async function updateSupplier(id: SupplierId, patch: { enabled?: boolean; lowBalanceMinor?: number; marginBps?: number; clearPause?: boolean }, adminId: string): Promise<boolean> {
+export async function updateSupplier(id: SupplierId, patch: { enabled?: boolean; lowBalanceMinor?: number; marginBps?: number; markupCents?: number; clearPause?: boolean }, adminId: string): Promise<boolean> {
   const db = createAdminClient();
   const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.enabled !== undefined) row.enabled = patch.enabled;
   if (patch.lowBalanceMinor !== undefined) row.low_balance_minor = patch.lowBalanceMinor;
   if (patch.marginBps !== undefined) row.margin_bps = patch.marginBps;
+  if (patch.markupCents !== undefined) row.markup_cents = patch.markupCents;
+  // a new margin or profit re-prices the automatic prices at the next cron sweep (within 10 minutes)
+  if (patch.marginBps !== undefined || patch.markupCents !== undefined) row.catalog_synced_at = null;
   if (patch.clearPause) {
     row.paused_reason = null;
     row.paused_at = null;
@@ -106,8 +112,9 @@ export async function syncCatalog(id: SupplierId, actorId: string | null): Promi
     return { ok: false, error: e instanceof Error ? e.message.slice(0, 160) : "The supplier did not answer." };
   }
   const now = new Date().toISOString();
-  const { data: sup } = await db.from("store_suppliers").select("margin_bps").eq("id", id).maybeSingle();
-  const marginBps = Number((sup as { margin_bps?: unknown } | null)?.margin_bps ?? 1000);
+  const { data: sup } = await db.from("store_suppliers").select("margin_bps, markup_cents").eq("id", id).maybeSingle();
+  const marginBps = Number((sup as { margin_bps?: unknown } | null)?.margin_bps ?? 0);
+  const markupCents = Number((sup as { markup_cents?: unknown } | null)?.markup_cents ?? 100);
   const rates = new Map<string, number | null>();
   const perUsd = async (cur: string | null) => {
     if (!cur || cur === "USD") return null;
@@ -119,7 +126,7 @@ export async function syncCatalog(id: SupplierId, actorId: string | null): Promi
   const known = new Map(existing.rows.map((p) => [p.supplier_product_id, p]));
   let added = 0;
   for (const it of items) {
-    const price = autoPriceCents(it.wholesaleMinor, it.wholesaleCurrency, await perUsd(it.wholesaleCurrency), marginBps);
+    const price = autoPriceCents(it.wholesaleMinor, it.wholesaleCurrency, await perUsd(it.wholesaleCurrency), marginBps, markupCents);
     const base = { wholesale_minor: it.wholesaleMinor, wholesale_currency: it.wholesaleCurrency, supplier_listed: true, synced_at: now, updated_at: now };
     const prior = known.get(it.supplierProductId);
     if (prior) {
@@ -148,7 +155,7 @@ export async function syncCatalog(id: SupplierId, actorId: string | null): Promi
   const gone = [...known.keys()].filter((k) => !seen.has(k));
   if (gone.length) await db.from("store_products").update({ supplier_listed: false, updated_at: now }).eq("supplier_id", id).in("supplier_product_id", gone.slice(0, 1000));
   await db.from("store_suppliers").update({ catalog_synced_at: now }).eq("id", id);
-  await db.from("financial_audit_log").insert({ action: "store_catalog_synced", target_type: "store_supplier", target_id: id, actor_id: actorId, details: { seen: items.length, added, delisted: gone.length, margin_bps: marginBps } });
+  await db.from("financial_audit_log").insert({ action: "store_catalog_synced", target_type: "store_supplier", target_id: id, actor_id: actorId, details: { seen: items.length, added, delisted: gone.length, margin_bps: marginBps, markup_cents: markupCents } });
   return { ok: true, seen: items.length, added, delisted: gone.length };
 }
 

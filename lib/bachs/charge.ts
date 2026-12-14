@@ -3,6 +3,7 @@ import "server-only";
 import { resolveCheckoutRate } from "@/lib/ai/character-replace/fx-rate-server";
 import { quoteCheckout } from "@/lib/ai/character-replace/topup-fx";
 import { getLandingSettings } from "@/lib/landing/settings";
+import { cardUsdSwitchOn } from "@/lib/bachs/card-usd-switch";
 import { CARD_USD_COOKIE, CARD_USD_METHODS, cardUsdPicked } from "@/lib/payments/pay-method-cookie";
 
 /**
@@ -38,7 +39,8 @@ export async function bachsChargeFor(usdCents: number, country: string | null | 
   // "Pay by card in USD" (owner 2026-12-13, for Ghana): a card-only dollar checkout outside Nigeria. Nigeria never gets
   // it (owner 2026-12-14: "That USD card check shouldn't be showing for Nigeria users") — a naira checkout as always.
   const nigeria = bachsCurrencyFor(country) === "NGN";
-  if (!nigeria && (opts.cardUsd ?? (await cardUsdRequested()))) return { ok: true, currency: "USD", amountMinor: usdCents, fxMinorPerUsd: null, methods: CARD_USD_METHODS };
+  // and only while the admin switch is on (owner 2026-12-14: Bachs has USD card under review — hidden until approved)
+  if (!nigeria && (opts.cardUsd ?? (await cardUsdRequested())) && (await cardUsdSwitchOn())) return { ok: true, currency: "USD", amountMinor: usdCents, fxMinorPerUsd: null, methods: CARD_USD_METHODS };
   if (bachsCurrencyFor(country) === "USD") return { ok: true, currency: "USD", amountMinor: usdCents, fxMinorPerUsd: null };
   try {
     const cr = (await getLandingSettings()).frenzAiCharacterReplace;

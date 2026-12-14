@@ -171,6 +171,7 @@ import { AnalyticsDashboard } from "@/features/admin/analytics-dashboard";
 import { DownloadHistoryPanel } from "@/features/admin/download-history-panel";
 import { AnnouncementSettings } from "@/features/admin/announcement-settings";
 import { FlutterwaveSettingsLazy } from "@/features/admin/flutterwave-settings-lazy";
+import { BachsCardUsdTab } from "@/features/admin/bachs-card-usd-tab";
 import { ProTrialSettingsLazy } from "@/features/admin/pro-trial-settings-lazy";
 import { PaystackSettings } from "@/features/admin/paystack-settings";
 import { StatAdjuster } from "@/features/admin/stat-adjuster";
@@ -508,6 +509,8 @@ export default async function AdminPage() {
                 { id: "paystack", label: "Paystack", content: <PaystackSettings /> },
                 /* Flutterwave (2026-10-23): the primary rail once its account is confirmed — keys, webhook and capability switches */
                 { id: "flutterwave", label: "Flutterwave", content: <FlutterwaveSettingsLazy /> },
+                /* owner 2026-12-14: show "Pay by card in USD" only once Bachs approves USD card — its own tab, default off */
+                { id: "bachs-card-usd", label: "USD card (Bachs)", content: <Suspense fallback={null}><BachsCardUsdTab /></Suspense> },
               ]}
             />
           </AdminPanel>

@@ -15,6 +15,9 @@ vi.mock("@/lib/ai/character-replace/fx-rate-server", () => ({
   resolveCheckoutRate: async () => rate,
   marketRate: async () => (market === null ? null : { rate: { perUsd: market, provider: "test", fetchedAt: new Date().toISOString(), asOf: null }, source: "live" }),
 }));
+// Admin → Pricing → USD card (Bachs); default off in production, on here unless a test turns it off
+let cardSwitch = true;
+vi.mock("@/lib/bachs/card-usd-switch", () => ({ cardUsdSwitchOn: async () => cardSwitch }));
 let stored: { reference: string; checkout_id: string }[] = [];
 let attempts: Record<string, unknown>[] = [];
 vi.mock("@/lib/supabase/admin", () => ({
@@ -177,6 +180,14 @@ describe("Pay by card in USD (owner 2026-12-13: Ghana's cedis mobile money faile
     await createBachsCheckout({ ...base, reference: "frenz_site_bx_" + "d".repeat(32), charge: { currency: "USD", amountMinor: 140 } }, { cfg, fetch: fetchMock });
     expect(bodies[0]).toMatchObject({ pricing: { currency: "USD", amount: "1.40" }, payment_method_types: ["USD_CARD"] });
     expect(bodies[1]).not.toHaveProperty("payment_method_types");
+  });
+  it("teeth: switched off in the admin (Bachs has USD card under review) = never card-only, even when asked", async () => {
+    cardSwitch = false;
+    try {
+      expect(await bachsChargeFor(140, "GH", { cardUsd: true })).toEqual({ ok: true, currency: "USD", amountMinor: 140, fxMinorPerUsd: null });
+    } finally {
+      cardSwitch = true;
+    }
   });
   it("teeth: no choice (outside a request, or the other button) = the member's own ways to pay, never card-only", async () => {
     expect(await bachsChargeFor(140, "GH")).not.toHaveProperty("methods");

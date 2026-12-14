@@ -60,13 +60,27 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
   const [via, setVia] = useState<"any" | "card">("any");
   // Nigeria pays in naira, never by USD card (owner 2026-12-14). The phone's own time zone, as the server reads it
   // (lib/geo/limit-region.ts); read after mount so the server and first client render agree.
-  const [inNigeria, setInNigeria] = useState(false);
+  // and only while the admin switch is on (owner 2026-12-14, Admin → Pricing → USD card): hidden until the answer
+  // says yes, so a failed check never shows a button Bachs would refuse
+  const [showCard, setShowCard] = useState(false);
   useEffect(() => {
+    let nigeria = false;
     try {
-      setInNigeria(countryForTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone) === "NG");
+      nigeria = countryForTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone) === "NG";
     } catch {
-      /* no zone: the button shows; the server still charges Nigeria in naira */
+      /* no zone: the server still charges Nigeria in naira */
     }
+    if (nigeria) return;
+    let live = true;
+    fetch("/api/payments/card-usd")
+      .then((r) => (r.ok ? (r.json() as Promise<{ on?: boolean }>) : null))
+      .then((j) => {
+        if (live && j?.on === true) setShowCard(true);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
   }, []);
   const [error, setError] = useState<string | null>(null);
   const [short, setShort] = useState<{ neededCents: number; availableCents: number } | null>(null);
@@ -196,7 +210,7 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
               {label}
             </button>
 
-            {inNigeria ? null : (
+            {!showCard ? null : (
             <button
               type="button"
               disabled={busy}

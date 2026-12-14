@@ -25,6 +25,7 @@ import { reconcilePendingSubPurchases } from "@/lib/sub/server";
 import { expireTrials } from "@/lib/trial/engine";
 import { convertDueTrials, sendTrialReminders } from "@/lib/trial/conversion";
 import { sweepPrivacyExpiry } from "@/lib/privacy/center";
+import { sweepSupplierCatalogs } from "@/lib/store/admin";
 import { sweepStoreOrders, sweepSupplierBalances } from "@/lib/store/fulfil";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cronAuthorized } from "@/lib/cron/auth";
@@ -113,6 +114,8 @@ async function run(request: Request) {
   // each switched-on supplier balance at most once an hour (a low-balance alert when it crosses the admin level)
   const storeOrders = await sweepStoreOrders({ limit: 20, budgetMs: 25_000 }).catch(() => ({ error: "store order sweep failed" }));
   const supplierBalances = await sweepSupplierBalances().catch(() => ({ error: "supplier balance sweep failed" }));
+  // 0352: each keyed supplier’s catalogue is re-read every 6 h and goes on sale by itself (no keys = no call)
+  const supplierCatalogs = await sweepSupplierCatalogs().catch(() => ({ error: "supplier catalogue sweep failed" }));
   // 0321: wallet plans past their end are closed and a site plan's role given back (each re-checked under its lock)
   const walletPlansExpired = await expireWalletPlans().catch(() => 0);
   /*
@@ -126,7 +129,7 @@ async function run(request: Request) {
   // ...and every member whose trial is charged within 24 hours is told the amount and date, once (D8)
   const proTrialReminders = await sendTrialReminders({ limit: 50 }).catch(() => ({ error: "pro trial reminders failed" }));
   const proTrialsExpired = await expireTrials(200).then((n) => (n === null ? { error: "pro trial expiry failed" } : n)).catch(() => ({ error: "pro trial expiry failed" }));
-  return NextResponse.json({ ...ai, adPayments, subPurchases, walletTopups, aiPlanPurchases, coinDeposits, exclusiveAffiliates, cryptoDepositsExpired, fundingAlerts, weeklyAwards, payouts, autoWithdrawals, privacyExpiry, subReminders, subFanout, followerMilestones, affiliateCommissions, sitePlanExpiry, flutterwaveRenewals, coinNotifications, giftNotifications, coinSubRenewals, coinPlanRenewals, coinPurchases, storeOrders, supplierBalances, walletPlansExpired, proTrialConversions, proTrialReminders, proTrialsExpired });
+  return NextResponse.json({ ...ai, adPayments, subPurchases, walletTopups, aiPlanPurchases, coinDeposits, exclusiveAffiliates, cryptoDepositsExpired, fundingAlerts, weeklyAwards, payouts, autoWithdrawals, privacyExpiry, subReminders, subFanout, followerMilestones, affiliateCommissions, sitePlanExpiry, flutterwaveRenewals, coinNotifications, giftNotifications, coinSubRenewals, coinPlanRenewals, coinPurchases, storeOrders, supplierBalances, supplierCatalogs, walletPlansExpired, proTrialConversions, proTrialReminders, proTrialsExpired });
 }
 
 export const GET = run;

@@ -34,8 +34,8 @@ const buySchema = z
     productId: z.string().uuid(),
     /** the price the member was SHOWN — the server's own price must equal it, or nothing is taken */
     expectedCents: z.number().int().positive().max(100_000_00),
-    /** the redemption country the member confirmed */
-    country: z.string().regex(/^[A-Za-z]{2}$/),
+    /** the redemption country the member confirmed — null when the product names none (0352) */
+    country: z.string().regex(/^[A-Za-z]{2}$/).nullable(),
     /** one per tap of Buy: a double tap or a retry finds the first order */
     idempotencyKey: z.string().min(16).max(80).regex(/^[A-Za-z0-9_-]+$/),
   })
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
     p_product: parsed.data.productId,
     p_idem: parsed.data.idempotencyKey,
     p_expected_cents: parsed.data.expectedCents,
-    p_country: parsed.data.country.toUpperCase(),
+    p_country: parsed.data.country ? parsed.data.country.toUpperCase() : null,
   });
   if (error) {
     console.error("[store] reserve failed", { code: error.code });

@@ -218,7 +218,7 @@ describe("the API client — never throws, no-store, cancellable", () => {
 
 describe("first paint of each screen (server-rendered markup)", () => {
   it("Frenz Coin off: an unavailable state and NO money controls anywhere", () => {
-    const o = html(createElement(WalletOverview, { summary: off(), history: null, depositRef: null, loadedAt: 1 }));
+    const o = html(createElement(WalletOverview, { summary: off(), history: null, depositRef: null, loadedAt: 1, store: null }));
     expect(o).toMatch(/isn(&#x27;|')t available yet/);
     for (const href of ["/wallet/deposit", "/wallet/transfer", "/wallet/withdraw"]) expect(o).not.toContain(`href="${href}"`);
     expect(html(createElement(WalletTransfer, { summary: off() }))).not.toContain("Review transfer");
@@ -228,7 +228,7 @@ describe("first paint of each screen (server-rendered markup)", () => {
   });
 
   it("enabled: the server's balance, hold, wallet number and the three actions", () => {
-    const o = html(createElement(WalletOverview, { summary: summary(), history: { items: [], next: null }, depositRef: null, loadedAt: 1 }));
+    const o = html(createElement(WalletOverview, { summary: summary(), history: { items: [], next: null }, depositRef: null, loadedAt: 1, store: null }));
     expect(o).toContain("24,850");
     expect(o).toContain("120 368 2058");
     expect(o).toContain(fc(5_000)); // on hold, written as a currency
@@ -237,7 +237,7 @@ describe("first paint of each screen (server-rendered markup)", () => {
   });
 
   it("returning from the checkout shows 'checking', never 'paid', before the server answers", () => {
-    const o = html(createElement(WalletOverview, { summary: summary(), history: { items: [], next: null }, depositRef: "frenz_coin_dep_fw_x", loadedAt: 1 }));
+    const o = html(createElement(WalletOverview, { summary: summary(), history: { items: [], next: null }, depositRef: "frenz_coin_dep_fw_x", loadedAt: 1, store: null }));
     expect(o).toContain("Checking your payment");
     expect(o).not.toContain("Payment confirmed");
   });
@@ -395,14 +395,14 @@ describe("Wallet settings", () => {
   };
 
   it("the Wallet screen has a clear 'Wallet settings' entry (and no longer a bare key icon)", () => {
-    const o = html(createElement(WalletOverview, { summary: summary(), history: { items: [], next: null }, depositRef: null, loadedAt: 1 }));
+    const o = html(createElement(WalletOverview, { summary: summary(), history: { items: [], next: null }, depositRef: null, loadedAt: 1, store: null }));
     expect(o).toContain('href="/wallet/settings"');
     expect(o).toContain('aria-label="Wallet settings"');
   });
 
   it("the balance opens hidden when the member chose that", () => {
-    const shown = html(createElement(WalletOverview, { summary: summary(), history: { items: [], next: null }, depositRef: null, loadedAt: 2 }));
-    const hidden = html(createElement(WalletOverview, { summary: summary({ hideBalance: true }), history: { items: [], next: null }, depositRef: null, loadedAt: 3 }));
+    const shown = html(createElement(WalletOverview, { summary: summary(), history: { items: [], next: null }, depositRef: null, loadedAt: 2, store: null }));
+    const hidden = html(createElement(WalletOverview, { summary: summary({ hideBalance: true }), history: { items: [], next: null }, depositRef: null, loadedAt: 3, store: null }));
     expect(shown).not.toContain("Balance hidden");
     expect(hidden).toContain("Balance hidden");
   });

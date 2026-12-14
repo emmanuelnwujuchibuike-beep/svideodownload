@@ -1,9 +1,11 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import type { MemberOrder, StoreProduct } from "@/features/store/api";
 import { useStickyState } from "@/features/ui/use-sticky-state";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +19,9 @@ import { TapPending } from "./tap-pending";
 import { useRefreshOnLongReturn, whenVisible } from "./use-wallet-runtime";
 import { BankIcon, CheckIcon, ClockIcon, CopyIcon, DepositIcon, EyeIcon, EyeOffIcon, LockIcon, SendIcon, SettingsIcon, ShieldCheckIcon } from "./wallet-icons";
 import { CoinMark, HeroCard, Notice, SectionTitle, Unavailable, WalletScreen } from "./wallet-ui";
+
+// code-split: the store (and its sheet) loads only when there is something to show (server-rendered, so no pop-in)
+const StoreSection = dynamic(() => import("@/features/store/store-screen").then((m) => m.StoreSection));
 
 type VerifyState = "on_hold" | "pending" | "failed" | "review" | "not_found" | "error";
 
@@ -130,7 +135,7 @@ function ActionButton({ href, label, primary, children, disabled }: { href: stri
  * /wallet — the Frenz Coin wallet (design: Main). Everything shown is the server's: balances, holds, the wallet number,
  * what is allowed. Disabled → a plain "not available" panel and no money controls.
  */
-export function WalletOverview({ summary, history, depositRef, loadedAt }: { summary: WalletSummary; history: HistoryPage | null; depositRef: string | null; loadedAt: number }) {
+export function WalletOverview({ summary, history, depositRef, loadedAt, store }: { summary: WalletSummary; history: HistoryPage | null; depositRef: string | null; loadedAt: number; store: { products: StoreProduct[]; orders: MemberOrder[] } | null }) {
   // opens as the member chose in Wallet settings; the eye still toggles for this visit
   const [hidden, setHidden] = useStickyState<boolean>("frenz-coin-hide-balance", 0, summary.hideBalance);
   const [copied, setCopied] = useState(false);
@@ -259,6 +264,9 @@ export function WalletOverview({ summary, history, depositRef, loadedAt }: { sum
         </div>
       </div>
 
+      {/* 0351 (owner 2026-12-14): gift cards and digital subscriptions, shown right under the dashboard */}
+      {store && (store.products.length > 0 || store.orders.length > 0) ? <StoreSection products={store.products} orders={store.orders} availableCents={summary.availableCents} walletEnabled={summary.enabled} /> : null}
+
       {summary.pendingDeposits.length > 0 ? (
         <>
           <SectionTitle>Deposits on hold</SectionTitle>
@@ -282,13 +290,6 @@ export function WalletOverview({ summary, history, depositRef, loadedAt }: { sum
         <span>Gift Box</span>
         <span className="flex items-center gap-1.5 text-frenz-violet">
           <TapPending size={16}>Gift Coins &amp; gifts ›</TapPending>
-        </span>
-      </Link>
-      {/* 0351 (owner 2026-12-14): gift cards and digital subscriptions paid from this wallet */}
-      <Link href="/wallet/store" prefetch={false} className="mx-4 mt-3 flex min-h-11 touch-manipulation items-center justify-between rounded-[22px] border border-white bg-white/80 px-4 py-3 text-sm font-bold text-frenz-ink shadow-frenz-card dark:border-frenz-line dark:bg-frenz-fill/70 outline-none transition active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-frenz-blue">
-        <span>Digital codes</span>
-        <span className="flex items-center gap-1.5 text-frenz-violet">
-          <TapPending size={16}>Gift cards &amp; subscriptions ›</TapPending>
         </span>
       </Link>
       <SectionTitle

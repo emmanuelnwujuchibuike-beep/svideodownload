@@ -69,6 +69,8 @@ interface Supplier {
   pausedReason: string | null;
   currency: string;
   lowBalanceMinor: number;
+  marginBps: number;
+  catalogSyncedAt: string | null;
   balance: { minor: number; currency: string; at: string; source: string } | null;
   purchases: { count: number; costMinor: number; costCurrency: string | null; costUsdCents: number; salesCents: number };
   fundings: { verifiedMinor: number; recordedMinor: number; currency: string | null };
@@ -90,6 +92,7 @@ function SupplierCard({ s, reload }: { s: Supplier; reload: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [low, setLow] = useState(String(s.lowBalanceMinor / 100));
+  const [marginPct, setMarginPct] = useState(String(s.marginBps / 100));
   const act = async (label: string, fn: () => Promise<unknown>, ok: string) => {
     setBusy(label);
     setMsg(null);
@@ -146,7 +149,7 @@ function SupplierCard({ s, reload }: { s: Supplier; reload: () => void }) {
         <Btn busy={busy === "bal"} disabled={!s.configured} onClick={() => void act("bal", () => api("/api/admin/store/suppliers", json("POST", { id: s.id, action: "sync_balance" })), "Balance read from the supplier.")}>
           <RefreshCw className="h-3.5 w-3.5" /> Sync balance
         </Btn>
-        <Btn busy={busy === "cat"} disabled={!s.configured} onClick={() => void act("cat", async () => { const r = await api<{ seen: number; added: number; delisted: number }>("/api/admin/store/suppliers", json("POST", { id: s.id, action: "sync_catalog" })); return `Catalogue: ${r.seen} products, ${r.added} new (off until priced), ${r.delisted} no longer listed.`; }, "")}>
+        <Btn busy={busy === "cat"} disabled={!s.configured} onClick={() => void act("cat", async () => { const r = await api<{ seen: number; added: number; delisted: number }>("/api/admin/store/suppliers", json("POST", { id: s.id, action: "sync_catalog" })); return `Catalogue: ${r.seen} products, ${r.added} new on sale at the automatic price, ${r.delisted} no longer listed.`; }, "")}>
           <RefreshCw className="h-3.5 w-3.5" /> Sync catalogue
         </Btn>
         {s.pausedReason ? (
@@ -154,6 +157,13 @@ function SupplierCard({ s, reload }: { s: Supplier; reload: () => void }) {
             <PauseCircle className="h-3.5 w-3.5" /> Clear pause
           </Btn>
         ) : null}
+        <label className="flex items-end gap-1.5 text-xs">
+          <span className="pb-2 text-muted-foreground">Margin %</span>
+          <input value={marginPct} onChange={(e) => setMarginPct(e.target.value)} inputMode="decimal" className="h-9 w-20 rounded-xl border border-border bg-background px-2 text-sm" />
+          <Btn busy={busy === "margin"} disabled={!/^\d{1,3}(\.\d{1,2})?$/.test(marginPct.trim()) || Number(marginPct.trim()) > 100} onClick={() => void act("margin", () => api("/api/admin/store/suppliers", json("PATCH", { id: s.id, marginBps: Math.round(Number(marginPct.trim()) * 100) })), "Margin saved — automatic prices follow it at the next catalogue sync.")}>
+            <Save className="h-3.5 w-3.5" />
+          </Btn>
+        </label>
         <label className="ml-auto flex items-end gap-1.5 text-xs">
           <span className="pb-2 text-muted-foreground">Alert below ({s.currency})</span>
           <input value={low} onChange={(e) => setLow(e.target.value)} inputMode="decimal" className="h-9 w-28 rounded-xl border border-border bg-background px-2 text-sm" />
@@ -354,6 +364,7 @@ interface Product {
   wholesaleMinor: number | null;
   wholesaleCurrency: string | null;
   priceCents: number | null;
+  priceAuto: boolean;
   enabled: boolean;
   supplierListed: boolean;
   sort: number;
@@ -370,7 +381,7 @@ function ProductRow({ p, onSaved }: { p: Product; onSaved: () => void }) {
   const [instr, setInstr] = useState(p.instructions ?? "");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const save = async (enabled?: boolean) => {
+  const save = async (enabled?: boolean, backToAuto?: boolean) => {
     const priceOk = price.trim() === "" || /^\d{1,7}(\.\d{1,2})?$/.test(price.trim());
     const faceOk = face.trim() === "" || /^\d{1,9}(\.\d{1,2})?$/.test(face.trim());
     if (!priceOk || !faceOk) return setMsg({ ok: false, text: "Check the price and value." });
@@ -383,7 +394,8 @@ function ProductRow({ p, onSaved }: { p: Product; onSaved: () => void }) {
           id: p.id,
           name: name.trim(),
           category,
-          priceCents: price.trim() ? Math.round(Number(price) * 100) : null,
+          // the price is sent only when it changed: saving anything else keeps the automatic price
+          ...(backToAuto ? { priceAuto: true } : (price.trim() ? Math.round(Number(price) * 100) : null) !== p.priceCents ? { priceCents: price.trim() ? Math.round(Number(price) * 100) : null } : {}),
           redemptionCountry: country.trim() ? country.trim().toUpperCase() : null,
           faceValueMinor: face.trim() ? Math.round(Number(face) * 100) : null,
           faceCurrency: faceCur.trim() ? faceCur.trim().toUpperCase() : null,
@@ -405,7 +417,7 @@ function ProductRow({ p, onSaved }: { p: Product; onSaved: () => void }) {
         <button type="button" onClick={() => setOpen((v) => !v)} className="min-w-0 flex-1 text-left">
           <span className="block truncate text-sm font-semibold">{p.name}</span>
           <span className="text-muted-foreground">
-            {p.supplierId} #{p.supplierProductId} · cost {p.wholesaleMinor == null ? "unknown" : money(p.wholesaleMinor, p.wholesaleCurrency)} · price {p.priceCents == null ? "not set" : usd(p.priceCents)} · {p.redemptionCountry ?? "no country"}
+            {p.supplierId} #{p.supplierProductId} · cost {p.wholesaleMinor == null ? "unknown" : money(p.wholesaleMinor, p.wholesaleCurrency)} · price {p.priceCents == null ? "not set" : usd(p.priceCents)} {p.priceAuto ? "(automatic)" : "(set by hand)"} · {p.redemptionCountry ?? "no country"}
             {p.supplierListed ? "" : " · no longer listed by the supplier"}
           </span>
         </button>
@@ -431,6 +443,11 @@ function ProductRow({ p, onSaved }: { p: Product; onSaved: () => void }) {
             <Btn busy={busy} onClick={() => void save()}>
               <Save className="h-3.5 w-3.5" /> Save
             </Btn>
+            {!p.priceAuto ? (
+              <Btn busy={busy} onClick={() => void save(undefined, true)}>
+                <RefreshCw className="h-3.5 w-3.5" /> Back to automatic price
+              </Btn>
+            ) : null}
             <Msg m={msg} />
           </div>
         </div>
@@ -451,7 +468,7 @@ export function StoreProductsTab() {
   return (
     <Card>
       <h3 className="text-[15px] font-bold">Products</h3>
-      <p className="text-[12.5px] text-muted-foreground">Synced products arrive off. Set a USD price and the 2-letter redemption country to put one on sale. The member pays the price shown here, checked again on the server.</p>
+      <p className="text-[12.5px] text-muted-foreground">Synced products go on sale by themselves at the automatic price (wholesale plus the supplier margin), re-priced at every sync. A price typed here replaces it for that product. The member pays the price shown here, checked again on the server.</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className="h-9 min-w-0 flex-1 rounded-xl border border-border bg-background px-2 text-sm" />
         <label className="flex items-center gap-1.5 text-xs font-semibold">

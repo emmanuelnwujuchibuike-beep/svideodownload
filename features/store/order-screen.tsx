@@ -100,7 +100,7 @@ export function OrderScreen({ initial, isNew }: { initial: MemberOrder; isNew: b
   const rows: [string, string][] = [
     ["Product", order.productName],
     ...(face ? ([["Value", face]] as [string, string][]) : []),
-    ["Redeem in", countryName(order.redemptionCountry)],
+    ...(order.redemptionCountry ? ([["Redeem in", countryName(order.redemptionCountry)]] as [string, string][]) : []),
     ["Paid", usd(order.priceCents)],
     ["Reference", order.reference],
     ["Date", new Date(order.deliveredAt ?? order.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })],
@@ -108,7 +108,7 @@ export function OrderScreen({ initial, isNew }: { initial: MemberOrder; isNew: b
 
   return (
     <WalletScreen label="Your order">
-      <SubHeader title={order.stage === "delivered" ? "Code delivered" : "Your order"} back="/wallet/store" backLabel="Store" />
+      <SubHeader title={order.stage === "delivered" ? "Code delivered" : "Your order"} back="/wallet" backLabel="Wallet" />
 
       {order.stage === "delivered" ? (
         <div className="mx-4 mt-4 space-y-3">

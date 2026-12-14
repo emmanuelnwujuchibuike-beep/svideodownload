@@ -18,9 +18,9 @@ export default async function StoreOrderPage({ params, searchParams }: { params:
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login?next=/wallet/store");
-  // never a "Page not found" for a member (owner rule): an order that is not theirs, or not there, goes back to the store
-  if (!UUID.test(id)) redirect("/wallet/store");
+  // never a "Page not found" for a member (owner rule): an order that is not theirs, or not there, goes back to the wallet
+  if (!UUID.test(id)) redirect("/wallet");
   const order = await memberOrder(user.id, id);
-  if (!order) redirect("/wallet/store");
+  if (!order) redirect("/wallet");
   return <OrderScreen initial={order} isNew={(await searchParams).new === "1"} />;
 }

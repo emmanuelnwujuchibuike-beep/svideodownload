@@ -1,12 +1,12 @@
 "use client";
 
-import { ChevronRight, Gamepad2, Gift, Globe, ReceiptText, ShieldCheck, Tv, Wallet } from "lucide-react";
+import { ChevronRight, Gamepad2, Gift, Globe, ReceiptText, ShieldCheck, Tv } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 
 import { GlassSheetShell } from "@/features/ui/glass-sheet-shell";
-import { SectionTitle, SubHeader, WalletScreen } from "@/features/wallet/wallet-ui";
+import { SectionTitle } from "@/features/wallet/wallet-ui";
 import { cn } from "@/lib/utils";
 
 import { countryName, faceValue, type MemberOrder, newIdempotencyKey, type OrderStage, type StoreProduct, storeApi, usd } from "./api";
@@ -25,11 +25,12 @@ function ProductIcon({ category, className }: { category: string; className?: st
 }
 
 /**
- * /wallet/store — buy a digital code from the Frenz Coin wallet (0351). The price shown is the server's; the server
- * checks it again and refuses if it changed. Tapping Buy shows the four steps at once; the answer moves them on, and
- * an order still being secured continues on its own order page (no refresh needed).
+ * Digital codes, right under the wallet dashboard on /wallet (0351, owner 2026-12-14: "they should be displayed below
+ * the dashboard, not in a hidden button"). The price shown is the server's; the server checks it again and refuses if
+ * it changed. Tapping Buy shows the four steps at once; the answer moves them on, and an order still being secured
+ * continues on its own order page (no refresh needed). Nothing is drawn when there is nothing to sell and no orders.
  */
-export function StoreScreen({ products, orders, availableCents, walletEnabled }: { products: StoreProduct[]; orders: MemberOrder[]; availableCents: number; walletEnabled: boolean }) {
+export function StoreSection({ products, orders, availableCents, walletEnabled }: { products: StoreProduct[]; orders: MemberOrder[]; availableCents: number; walletEnabled: boolean }) {
   const router = useRouter();
   const [cat, setCat] = useState("all");
   const [picked, setPicked] = useState<StoreProduct | null>(null);
@@ -79,28 +80,15 @@ export function StoreScreen({ products, orders, availableCents, walletEnabled }:
 
   const short = picked ? picked.priceCents > availableCents : false;
 
-  return (
-    <WalletScreen label="Digital codes">
-      <SubHeader title="Digital codes" />
-      <div className="mx-4 mt-3 flex items-center justify-between rounded-[22px] border border-white bg-white/80 px-4 py-3 shadow-frenz-card dark:border-frenz-line dark:bg-frenz-fill/70">
-        <span className="flex items-center gap-2 text-sm font-semibold text-frenz-muted">
-          <Wallet size={18} aria-hidden /> Available to spend
-        </span>
-        <span className="text-base font-bold text-frenz-ink">{usd(availableCents)}</span>
-      </div>
+  if (!walletEnabled || (products.length === 0 && orders.length === 0)) return null;
 
-      {!walletEnabled ? (
-        <p className="mx-4 mt-6 rounded-2xl bg-frenz-fill px-4 py-3 text-sm text-frenz-muted">The wallet is switched off right now, so codes can&apos;t be bought.</p>
-      ) : products.length === 0 ? (
-        <div className="mx-4 mt-8 flex flex-col items-center gap-2 text-center">
-          <Gift size={36} className="text-frenz-muted" aria-hidden />
-          <p className="text-base font-semibold text-frenz-ink">No digital codes are available right now</p>
-          <p className="text-sm text-frenz-muted">Check back soon.</p>
-        </div>
-      ) : (
+  return (
+    <section id="digital-codes" aria-label="Digital codes">
+      {products.length ? (
         <>
+          <SectionTitle>Gift cards &amp; subscriptions</SectionTitle>
           {cats.length > 2 ? (
-            <div className="mt-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="tablist" aria-label="Categories">
+            <div className="mb-1 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="tablist" aria-label="Categories">
               {cats.map((c) => (
                 <button key={c.id} type="button" role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)} className={cn("flex h-9 shrink-0 touch-manipulation items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition active:scale-95", cat === c.id ? "bg-frenz-ink text-white dark:bg-white dark:text-frenz-ink" : "bg-frenz-fill text-frenz-ink")}>
                   <c.Icon size={15} aria-hidden />
@@ -109,7 +97,7 @@ export function StoreScreen({ products, orders, availableCents, walletEnabled }:
               ))}
             </div>
           ) : null}
-          <ul className="mx-4 mt-4 grid grid-cols-2 gap-3">
+          <ul className="mx-4 mt-2 grid grid-cols-2 gap-3">
             {shown.map((p) => {
               const face = faceValue(p.faceValueMinor, p.faceCurrency);
               return (
@@ -127,10 +115,12 @@ export function StoreScreen({ products, orders, availableCents, walletEnabled }:
                     {face ? <span className="text-xs text-frenz-muted">{face} value</span> : null}
                     <span className="mt-auto flex w-full items-center justify-between">
                       <span className="text-[15px] font-bold text-frenz-ink">{usd(p.priceCents)}</span>
-                      <span className="flex items-center gap-1 text-[11px] font-semibold text-frenz-muted">
-                        <Globe size={12} aria-hidden />
-                        {p.redemptionCountry}
-                      </span>
+                      {p.redemptionCountry ? (
+                        <span className="flex items-center gap-1 text-[11px] font-semibold text-frenz-muted">
+                          <Globe size={12} aria-hidden />
+                          {p.redemptionCountry}
+                        </span>
+                      ) : null}
                     </span>
                   </button>
                 </li>
@@ -138,7 +128,7 @@ export function StoreScreen({ products, orders, availableCents, walletEnabled }:
             })}
           </ul>
         </>
-      )}
+      ) : null}
 
       {orders.length ? (
         <>
@@ -176,7 +166,7 @@ export function StoreScreen({ products, orders, availableCents, walletEnabled }:
                   {[
                     ["Price", usd(picked.priceCents)],
                     ...(faceValue(picked.faceValueMinor, picked.faceCurrency) ? [["Value", faceValue(picked.faceValueMinor, picked.faceCurrency)!]] : []),
-                    ["Redeem in", countryName(picked.redemptionCountry)],
+                    ...(picked.redemptionCountry ? [["Redeem in", countryName(picked.redemptionCountry)]] : []),
                     ["Pay with", "Frenz Coin wallet"],
                   ].map(([k, v]) => (
                     <div key={k} className="flex items-center justify-between px-4 py-3">
@@ -187,7 +177,7 @@ export function StoreScreen({ products, orders, availableCents, walletEnabled }:
                 </dl>
                 <p className="flex items-start gap-2 text-[13px] text-frenz-muted">
                   <Globe size={15} className="mt-0.5 shrink-0" aria-hidden />
-                  This code works only in {countryName(picked.redemptionCountry)}. Codes can&apos;t be exchanged once delivered.
+                  {picked.redemptionCountry ? `This code works only in ${countryName(picked.redemptionCountry)}. ` : ""}Codes can&apos;t be exchanged once delivered.
                 </p>
                 {error ? (
                   <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:bg-red-500/10 dark:text-red-300">
@@ -209,6 +199,6 @@ export function StoreScreen({ products, orders, availableCents, walletEnabled }:
           </div>
         ) : null}
       </GlassSheetShell>
-    </WalletScreen>
+    </section>
   );
 }

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { openCode, sealCode } from "./code-vault";
 import { aphroGiftConfig, dtOneConfig, storeCodeKey, supplierConfigured } from "./config";
-import { decimalToMinor, minorToUsdCents } from "./money";
+import { autoPriceCents, decimalToMinor, minorToUsdCents } from "./money";
 import { backoffMs, decide, stageOf } from "./outcome";
 import { aphroGift, verifyAphroSignature } from "./suppliers/aphrogift";
 import { dtOne } from "./suppliers/dtone";
@@ -64,6 +64,23 @@ describe("money is exact", () => {
     expect(minorToUsdCents(1_400_001, "NGN", 1400)).toBe(1001);
     expect(minorToUsdCents(999, "USD", null)).toBe(999);
     expect(minorToUsdCents(1, "NGN", null)).toBeNull();
+  });
+});
+
+describe("the automatic price (0352: the store runs by itself)", () => {
+  it("is the wholesale cost in US cents plus the margin, rounded UP", () => {
+    expect(autoPriceCents(1000, "USD", null, 1000)).toBe(1100);
+    expect(autoPriceCents(1011, "USD", null, 1000)).toBe(1113); // 1112.1 → 1113, never under
+    expect(autoPriceCents(1_400_000, "NGN", 1400, 1000)).toBe(1100);
+    expect(autoPriceCents(1000, "USD", null, 0)).toBe(1000);
+  });
+  it("teeth: no cost, no rate for a naira cost, or a silly margin is never priced by a guess", () => {
+    expect(autoPriceCents(null, "USD", null, 1000)).toBeNull();
+    expect(autoPriceCents(0, "USD", null, 1000)).toBeNull();
+    expect(autoPriceCents(1_400_000, "NGN", null, 1000)).toBeNull();
+    expect(autoPriceCents(1000, null, null, 1000)).toBeNull();
+    expect(autoPriceCents(1000, "USD", null, 99_999)).toBe(2000); // clamped to 100 %
+    expect(autoPriceCents(1000, "USD", null, -500)).toBe(1000); // never below cost
   });
 });
 

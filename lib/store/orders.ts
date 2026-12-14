@@ -16,7 +16,8 @@ export interface StoreProduct {
   category: string;
   faceValueMinor: number | null;
   faceCurrency: string | null;
-  redemptionCountry: string;
+  /** null when the supplier names none (0352) */
+  redemptionCountry: string | null;
   instructions: string | null;
   priceCents: number;
   imageUrl: string | null;
@@ -31,7 +32,7 @@ export async function listStoreProducts(): Promise<StoreProduct[] | null> {
   if (error) return null;
   const live = new Set(((sups ?? []) as { id: string }[]).map((s) => s.id));
   return ((data ?? []) as Record<string, unknown>[])
-    .filter((p) => live.has(String(p.supplier_id)) && p.price_cents != null && p.redemption_country)
+    .filter((p) => live.has(String(p.supplier_id)) && p.price_cents != null)
     .map((p) => ({
       id: String(p.id),
       name: String(p.name),
@@ -39,7 +40,7 @@ export async function listStoreProducts(): Promise<StoreProduct[] | null> {
       category: String(p.category),
       faceValueMinor: p.face_value_minor == null ? null : Number(p.face_value_minor),
       faceCurrency: (p.face_currency as string | null) ?? null,
-      redemptionCountry: String(p.redemption_country),
+      redemptionCountry: typeof p.redemption_country === "string" && p.redemption_country ? p.redemption_country : null,
       instructions: (p.redemption_instructions as string | null) ?? null,
       priceCents: Number(p.price_cents),
       imageUrl: (p.image_url as string | null) ?? null,
@@ -52,7 +53,8 @@ export interface MemberOrder {
   productName: string;
   faceValueMinor: number | null;
   faceCurrency: string | null;
-  redemptionCountry: string;
+  /** null when the supplier names none (0352) */
+  redemptionCountry: string | null;
   instructions: string | null;
   priceCents: number;
   status: string;
@@ -72,7 +74,7 @@ function toMember(r: Record<string, unknown>): MemberOrder {
     productName: String(r.product_name),
     faceValueMinor: r.face_value_minor == null ? null : Number(r.face_value_minor),
     faceCurrency: (r.face_currency as string | null) ?? null,
-    redemptionCountry: String(r.redemption_country),
+    redemptionCountry: typeof r.redemption_country === "string" && r.redemption_country ? r.redemption_country : null,
     instructions: (r.instructions as string | null) ?? null,
     priceCents: Number(r.price_cents),
     status,

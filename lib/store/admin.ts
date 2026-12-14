@@ -1,7 +1,9 @@
 import "server-only";
 
+import { marketRate } from "@/lib/ai/character-replace/fx-rate-server";
 import { isSupplierId, SUPPLIER_IDS, supplierConfigured, type SupplierId } from "@/lib/store/config";
 import { refreshSupplierBalance } from "@/lib/store/fulfil";
+import { autoPriceCents } from "@/lib/store/money";
 import { supplierAdapter } from "@/lib/store/suppliers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { paginatedSelect } from "@/lib/supabase/paginate";
@@ -19,6 +21,9 @@ export interface SupplierFinance {
   pausedReason: string | null;
   currency: string;
   lowBalanceMinor: number;
+  /** the automatic price margin over wholesale, in basis points (0352) */
+  marginBps: number;
+  catalogSyncedAt: string | null;
   balance: { minor: number; currency: string; at: string; source: "supplier API" } | null;
   purchases: { count: number; costMinor: number; costCurrency: string | null; costUsdCents: number; salesCents: number };
   fundings: { verifiedMinor: number; recordedMinor: number; currency: string | null };
@@ -29,7 +34,7 @@ export async function supplierFinance(): Promise<SupplierFinance[]> {
   const db = createAdminClient();
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const [sups, orders, funds, failed] = await Promise.all([
-    db.from("store_suppliers").select("id, name, enabled, paused_reason, currency, low_balance_minor, last_balance_minor, last_balance_at"),
+    db.from("store_suppliers").select("id, name, enabled, paused_reason, currency, low_balance_minor, margin_bps, catalog_synced_at, last_balance_minor, last_balance_at"),
     // PostgREST stops at 1000 rows with error:null — every total is read page by page
     paginatedSelect<Record<string, unknown>>((a, b) => db.from("store_orders").select("supplier_id, cost_minor, cost_currency, cost_usd_cents, price_cents").eq("status", "delivered").order("id").range(a, b), 200_000),
     paginatedSelect<Record<string, unknown>>((a, b) => db.from("store_supplier_fundings").select("supplier_id, amount_minor, currency, status").order("id").range(a, b), 50_000),
@@ -48,6 +53,8 @@ export async function supplierFinance(): Promise<SupplierFinance[]> {
       pausedReason: (s.paused_reason as string | null) ?? null,
       currency: String(s.currency),
       lowBalanceMinor: Number(s.low_balance_minor ?? 0),
+      marginBps: Number(s.margin_bps ?? 1000),
+      catalogSyncedAt: typeof s.catalog_synced_at === "string" ? s.catalog_synced_at : null,
       balance: s.last_balance_minor != null && s.last_balance_at ? { minor: Number(s.last_balance_minor), currency: String(s.currency), at: String(s.last_balance_at), source: "supplier API" } : null,
       purchases: {
         count: mine.length,
@@ -67,11 +74,12 @@ export async function supplierFinance(): Promise<SupplierFinance[]> {
   return out.sort((a, b) => SUPPLIER_IDS.indexOf(a.id) - SUPPLIER_IDS.indexOf(b.id));
 }
 
-export async function updateSupplier(id: SupplierId, patch: { enabled?: boolean; lowBalanceMinor?: number; clearPause?: boolean }, adminId: string): Promise<boolean> {
+export async function updateSupplier(id: SupplierId, patch: { enabled?: boolean; lowBalanceMinor?: number; marginBps?: number; clearPause?: boolean }, adminId: string): Promise<boolean> {
   const db = createAdminClient();
   const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.enabled !== undefined) row.enabled = patch.enabled;
   if (patch.lowBalanceMinor !== undefined) row.low_balance_minor = patch.lowBalanceMinor;
+  if (patch.marginBps !== undefined) row.margin_bps = patch.marginBps;
   if (patch.clearPause) {
     row.paused_reason = null;
     row.paused_at = null;
@@ -82,8 +90,13 @@ export async function updateSupplier(id: SupplierId, patch: { enabled?: boolean;
   return true;
 }
 
-/** Pull a supplier's catalogue into store_products. New products arrive switched OFF with no retail price. */
-export async function syncCatalog(id: SupplierId, adminId: string): Promise<{ ok: true; seen: number; added: number; delisted: number } | { ok: false; error: string }> {
+/**
+ * Pull a supplier’s catalogue into store_products (0352, owner 2026-12-14: the store runs by itself). A new product
+ * goes live at once with the automatic price (wholesale in US cents + the supplier margin, rounded up), and a product
+ * still on the automatic price is re-priced on every sync. A product an admin priced by hand keeps that price.
+ * `actorId` is null when the cron sweep runs it.
+ */
+export async function syncCatalog(id: SupplierId, actorId: string | null): Promise<{ ok: true; seen: number; added: number; delisted: number } | { ok: false; error: string }> {
   if (!supplierConfigured(id)) return { ok: false, error: "This supplier has no API keys yet." };
   const db = createAdminClient();
   let items;
@@ -93,14 +106,25 @@ export async function syncCatalog(id: SupplierId, adminId: string): Promise<{ ok
     return { ok: false, error: e instanceof Error ? e.message.slice(0, 160) : "The supplier did not answer." };
   }
   const now = new Date().toISOString();
-  const existing = await paginatedSelect<{ id: string; supplier_product_id: string }>((a, b) => db.from("store_products").select("id, supplier_product_id").eq("supplier_id", id).order("id").range(a, b), 100_000);
-  if (existing.error) return { ok: false, error: "Couldn't read the current catalogue." };
-  const known = new Map(existing.rows.map((p) => [p.supplier_product_id, p.id]));
+  const { data: sup } = await db.from("store_suppliers").select("margin_bps").eq("id", id).maybeSingle();
+  const marginBps = Number((sup as { margin_bps?: unknown } | null)?.margin_bps ?? 1000);
+  const rates = new Map<string, number | null>();
+  const perUsd = async (cur: string | null) => {
+    if (!cur || cur === "USD") return null;
+    if (!rates.has(cur)) rates.set(cur, (await marketRate(cur).catch(() => null))?.rate.perUsd ?? null);
+    return rates.get(cur) ?? null;
+  };
+  const existing = await paginatedSelect<{ id: string; supplier_product_id: string; price_auto: boolean }>((a, b) => db.from("store_products").select("id, supplier_product_id, price_auto").eq("supplier_id", id).order("id").range(a, b), 100_000);
+  if (existing.error) return { ok: false, error: "Couldn’t read the current catalogue." };
+  const known = new Map(existing.rows.map((p) => [p.supplier_product_id, p]));
   let added = 0;
   for (const it of items) {
+    const price = autoPriceCents(it.wholesaleMinor, it.wholesaleCurrency, await perUsd(it.wholesaleCurrency), marginBps);
     const base = { wholesale_minor: it.wholesaleMinor, wholesale_currency: it.wholesaleCurrency, supplier_listed: true, synced_at: now, updated_at: now };
-    if (known.has(it.supplierProductId)) {
-      await db.from("store_products").update(base).eq("id", known.get(it.supplierProductId)!);
+    const prior = known.get(it.supplierProductId);
+    if (prior) {
+      // an automatic price follows the cost, and a product that can’t be priced is taken off sale until it can
+      await db.from("store_products").update(prior.price_auto ? { ...base, price_cents: price, ...(price === null ? { enabled: false } : {}) } : base).eq("id", prior.id);
     } else {
       const { error } = await db.from("store_products").insert({
         ...base,
@@ -112,17 +136,32 @@ export async function syncCatalog(id: SupplierId, adminId: string): Promise<{ ok
         face_currency: it.faceCurrency,
         redemption_country: it.redemptionCountry,
         redemption_instructions: it.instructions,
-        enabled: false,
+        price_cents: price,
+        price_auto: true,
+        enabled: price !== null,
       });
       if (!error) added += 1;
     }
   }
-  // products the supplier no longer lists can't be bought (kept for history)
+  // products the supplier no longer lists can’t be bought (kept for history)
   const seen = new Set(items.map((i) => i.supplierProductId));
   const gone = [...known.keys()].filter((k) => !seen.has(k));
   if (gone.length) await db.from("store_products").update({ supplier_listed: false, updated_at: now }).eq("supplier_id", id).in("supplier_product_id", gone.slice(0, 1000));
-  await db.from("financial_audit_log").insert({ action: "store_catalog_synced", target_type: "store_supplier", target_id: id, actor_id: adminId, details: { seen: items.length, added, delisted: gone.length } });
+  await db.from("store_suppliers").update({ catalog_synced_at: now }).eq("id", id);
+  await db.from("financial_audit_log").insert({ action: "store_catalog_synced", target_type: "store_supplier", target_id: id, actor_id: actorId, details: { seen: items.length, added, delisted: gone.length, margin_bps: marginBps } });
   return { ok: true, seen: items.length, added, delisted: gone.length };
+}
+
+/** The cron sweep: re-read each keyed, unpaused supplier’s catalogue every 6 hours (no keys = no call at all). */
+export async function sweepSupplierCatalogs(): Promise<number> {
+  const { data } = await createAdminClient().from("store_suppliers").select("id, enabled, paused_reason, catalog_synced_at").eq("enabled", true);
+  let n = 0;
+  for (const s of (data ?? []) as { id: string; paused_reason: string | null; catalog_synced_at: string | null }[]) {
+    if (!isSupplierId(s.id) || s.paused_reason || !supplierConfigured(s.id)) continue;
+    if (s.catalog_synced_at && Date.now() - Date.parse(s.catalog_synced_at) < 6 * 60 * 60_000) continue;
+    if ((await syncCatalog(s.id, null)).ok) n += 1;
+  }
+  return n;
 }
 
 export interface AdminProduct {
@@ -139,6 +178,8 @@ export interface AdminProduct {
   wholesaleMinor: number | null;
   wholesaleCurrency: string | null;
   priceCents: number | null;
+  /** true = the automatic price (0352), false = set by an admin */
+  priceAuto: boolean;
   enabled: boolean;
   supplierListed: boolean;
   sort: number;
@@ -163,6 +204,7 @@ export async function adminProducts(): Promise<AdminProduct[]> {
     wholesaleMinor: p.wholesale_minor == null ? null : Number(p.wholesale_minor),
     wholesaleCurrency: (p.wholesale_currency as string | null) ?? null,
     priceCents: p.price_cents == null ? null : Number(p.price_cents),
+    priceAuto: p.price_auto !== false,
     enabled: !!p.enabled,
     supplierListed: !!p.supplier_listed,
     sort: Number(p.sort ?? 0),
@@ -180,12 +222,14 @@ export interface ProductPatch {
   redemptionCountry?: string | null;
   instructions?: string | null;
   priceCents?: number | null;
+  /** back on the automatic price (0352) */
+  priceAuto?: boolean;
   enabled?: boolean;
   sort?: number;
   imageUrl?: string | null;
 }
 
-/** Save a product. Switching on needs a retail price and a 2-letter redemption country (the database checks too). */
+/** Save a product. Switching on needs a retail price (the database checks too). A price set here replaces the automatic one. */
 export async function updateProduct(id: string, patch: ProductPatch, adminId: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
   const map: [keyof ProductPatch, string][] = [
@@ -197,14 +241,22 @@ export async function updateProduct(id: string, patch: ProductPatch, adminId: st
     ["redemptionCountry", "redemption_country"],
     ["instructions", "redemption_instructions"],
     ["priceCents", "price_cents"],
+    ["priceAuto", "price_auto"],
     ["enabled", "enabled"],
     ["sort", "sort"],
     ["imageUrl", "image_url"],
   ];
   for (const [k, col] of map) if (patch[k] !== undefined) row[col] = typeof patch[k] === "string" && (k === "redemptionCountry" || k === "faceCurrency") ? (patch[k] as string).toUpperCase() : patch[k];
+  // a price set by hand stops the automatic price for this product (0352)
+  if (patch.priceCents !== undefined && patch.priceAuto === undefined) row.price_auto = false;
   const db = createAdminClient();
   const { error } = await db.from("store_products").update(row).eq("id", id);
-  if (error) return { ok: false, error: error.code === "23514" ? "To switch a product on it needs a price and a 2-letter redemption country." : "Couldn't save that." };
+  if (error) return { ok: false, error: error.code === "23514" ? "To switch a product on it needs a price." : "Couldn't save that." };
+  if (patch.priceAuto) {
+    // back on the automatic price: the next cron sweep (≤ 10 min) re-reads this supplier's catalogue and re-prices it
+    const { data: prod } = await db.from("store_products").select("supplier_id").eq("id", id).maybeSingle();
+    if (prod) await db.from("store_suppliers").update({ catalog_synced_at: null }).eq("id", (prod as { supplier_id: string }).supplier_id);
+  }
   await db.from("financial_audit_log").insert({ action: "store_product_updated", target_type: "store_product", target_id: id, actor_id: adminId, details: patch });
   return { ok: true };
 }

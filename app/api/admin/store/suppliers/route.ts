@@ -20,11 +20,11 @@ export async function GET() {
 }
 
 const patchSchema = z
-  .object({ id: supplierId, enabled: z.boolean().optional(), lowBalanceMinor: z.number().int().min(0).max(1e13).optional(), clearPause: z.literal(true).optional() })
+  .object({ id: supplierId, enabled: z.boolean().optional(), lowBalanceMinor: z.number().int().min(0).max(1e13).optional(), marginBps: z.number().int().min(0).max(10_000).optional(), clearPause: z.literal(true).optional() })
   .strict()
-  .refine((v) => v.enabled !== undefined || v.lowBalanceMinor !== undefined || v.clearPause);
+  .refine((v) => v.enabled !== undefined || v.lowBalanceMinor !== undefined || v.marginBps !== undefined || v.clearPause);
 
-/** PATCH — switch a supplier on or off, set its low-balance alert, or clear a pause (after a top-up). */
+/** PATCH — switch a supplier on or off, set its low-balance alert or its margin, or clear a pause (after a top-up). */
 export async function PATCH(request: Request) {
   const gate = await requireAdminApi();
   if (!gate.ok) return gate.response;

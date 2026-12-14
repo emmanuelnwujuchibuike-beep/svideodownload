@@ -12,6 +12,7 @@
 //   no-price-check   store_reserve_order ignores the price the member was shown          -> a changed price is charged
 //   settle-no-code   store_settle_order settles without a stored code                    -> delivered with nothing to show
 //   release-twice    store_release_order forgets an order already released               -> coins returned twice
+//   0352-country-required  0352 still demands a country           -> a product with none can never be bought
 import { readFileSync } from "node:fs";
 
 import { PGlite } from "@electric-sql/pglite";
@@ -75,6 +76,7 @@ await db.exec(`insert into auth.users (id, email, email_confirmed_at) select ('0
 await db.exec(`insert into public.profiles (id) select id from auth.users`);
 
 const A = U(1);
+const C = U(3);
 const seed = async (user, cents) => {
   await db.exec(`select public.ensure_coin_wallet('${user}')`);
   await db.exec(`select set_config('frenz.coin_writer', 'on', false)`);
@@ -173,6 +175,30 @@ ok(!tg.a && !tg.b, "members cannot read codes or orders directly");
 ok(!(await throws(`insert into public.notifications (user_id, type) values ('${A}', 'store_order_update')`)), "the notification type store_order_update is accepted");
 ok(!!(await throws(`insert into public.notifications (user_id, type) values ('${A}', 'made_up_type')`)), "teeth: an unknown notification type is refused");
 ok((await one(`select public from storage.buckets where id = 'store-evidence'`))?.public === false, "the evidence bucket is private");
+
+// ── 0352: the store runs by itself ───────────────────────────────────────────
+let runs = read("0352_store_runs_itself.sql");
+if (MUTANT === "0352-country-required") {
+  const from = "if v_prod.redemption_country is not null and upper(coalesce(p_country, '')) <> upper(v_prod.redemption_country) then";
+  if (!runs.includes(from)) { console.log("mutant anchor missing: 0352 country"); process.exit(3); }
+  runs = runs.replace(from, "if upper(coalesce(p_country, '')) <> upper(coalesce(v_prod.redemption_country, '')) or v_prod.redemption_country is null then");
+}
+await db.exec(`update public.store_suppliers set enabled = false where id = 'dtone'`);
+await run(split(runs));
+await run(split(runs));
+ok(true, "0352 applies twice");
+ok((await one(`select enabled from public.store_suppliers where id = 'dtone'`))?.enabled === true, "0352: both suppliers are on without an admin switch");
+const P3 = await throws(`insert into public.store_products (supplier_id, supplier_product_id, name, price_cents) values ('aphrogift', 'p3', 'No-country card', 700)`);
+ok(P3 === null, "0352: a synced product with a price goes on sale by default, no country needed");
+const p3 = (await one(`select id, enabled, price_auto from public.store_products where supplier_product_id = 'p3'`));
+ok(p3?.enabled === true && p3?.price_auto === true, "0352: it is on, on the automatic price");
+ok(!!(await throws(`insert into public.store_products (supplier_id, supplier_product_id, name, enabled) values ('dtone', 'y', 'still no price', true)`)), "teeth: 0352 still refuses a product on sale without a price");
+await seed(C, 1000);
+const rNoCountry = await reserve(p3.id, "idem_nocountry0001", 700, null, C);
+ok(rNoCountry?.ok === true, "0352: a product with no country can be bought without one");
+ok((await one(`select redemption_country from public.store_orders where id = $1`, [rNoCountry?.order_id ?? "00000000-0000-4000-8000-000000000000"]))?.redemption_country === null, "0352: its order keeps no country");
+ok((await reserve(P1, "idem_nocountry0002", 1000, "GB", C))?.reason === "country_mismatch", "0352: a product that names a country still refuses another");
+await conserved(C, 1000, "0352 buyer");
 
 console.log(failures ? `\n${failures} FAILED${MUTANT ? ` (mutant ${MUTANT})` : ""}` : `\nall passed${MUTANT ? ` — but mutant ${MUTANT} should have failed` : ""}`);
 process.exit(MUTANT ? (failures ? 0 : 1) : failures ? 1 : 0);

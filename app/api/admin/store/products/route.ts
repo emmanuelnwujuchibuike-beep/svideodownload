@@ -25,13 +25,14 @@ const schema = z
     redemptionCountry: z.string().regex(/^[A-Za-z]{2}$/).nullable().optional(),
     instructions: z.string().max(1000).nullable().optional(),
     priceCents: z.number().int().positive().max(100_000_00).nullable().optional(),
+    priceAuto: z.literal(true).optional(),
     enabled: z.boolean().optional(),
     sort: z.number().int().min(-10_000).max(10_000).optional(),
     imageUrl: z.string().url().startsWith("https://").max(500).nullable().optional(),
   })
   .strict();
 
-/** PATCH — edit a product, set its retail price, switch it on or off. On needs a price and a redemption country. */
+/** PATCH — edit a product, set its retail price, switch it on or off, or put it back on the automatic price. On needs a price. */
 export async function PATCH(request: Request) {
   const gate = await requireAdminApi();
   if (!gate.ok) return gate.response;

@@ -8,7 +8,7 @@ export interface StoreProduct {
   category: string;
   faceValueMinor: number | null;
   faceCurrency: string | null;
-  redemptionCountry: string;
+  redemptionCountry: string | null;
   instructions: string | null;
   priceCents: number;
   imageUrl: string | null;
@@ -20,7 +20,7 @@ export interface MemberOrder {
   productName: string;
   faceValueMinor: number | null;
   faceCurrency: string | null;
-  redemptionCountry: string;
+  redemptionCountry: string | null;
   instructions: string | null;
   priceCents: number;
   status: string;
@@ -44,7 +44,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<Result<T>> {
 }
 
 export const storeApi = {
-  buy: (input: { productId: string; expectedCents: number; country: string; idempotencyKey: string }) => call<{ order: MemberOrder }>("/api/store/orders", { method: "POST", body: JSON.stringify(input) }),
+  buy: (input: { productId: string; expectedCents: number; country: string | null; idempotencyKey: string }) => call<{ order: MemberOrder }>("/api/store/orders", { method: "POST", body: JSON.stringify(input) }),
   order: (id: string, signal?: AbortSignal) => call<{ order: MemberOrder }>(`/api/store/orders/${encodeURIComponent(id)}`, { signal }),
   reveal: (id: string) => call<{ code: string; pin: string | null; serial: string | null }>(`/api/store/orders/${encodeURIComponent(id)}/reveal`, { method: "POST" }),
 };

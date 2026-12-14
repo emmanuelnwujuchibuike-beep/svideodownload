@@ -42,3 +42,16 @@ export function minorLabel(minor: number, currency: string): string {
   const a = Math.abs(minor);
   return `${sign}${sym}${Math.floor(a / 100).toLocaleString("en-US")}.${String(a % 100).padStart(2, "0")}`;
 }
+
+/**
+ * The automatic retail price (0352, owner 2026-12-14: the store runs by itself): the wholesale cost in US cents plus
+ * the supplier's margin in basis points, rounded UP to the cent. Null when the cost can't be converted exactly
+ * (no market rate for a non-dollar cost) — such a product is not sold rather than priced by a guess.
+ */
+export function autoPriceCents(wholesaleMinor: number | null, wholesaleCurrency: string | null, perUsd: number | null, marginBps: number): number | null {
+  if (wholesaleMinor === null || wholesaleMinor <= 0 || !wholesaleCurrency) return null;
+  const cost = minorToUsdCents(wholesaleMinor, wholesaleCurrency, perUsd);
+  if (cost === null || cost <= 0) return null;
+  const m = Math.min(Math.max(0, Math.trunc(marginBps)), 10_000);
+  return Math.ceil((cost * (10_000 + m)) / 10_000);
+}

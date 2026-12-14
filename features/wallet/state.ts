@@ -93,7 +93,7 @@ export function withdrawalStatusView(status: string): { label: string; badge: st
 /** Whether an activity row is money in or money out (the Activity filter chips). */
 export function entryDirection(kind: EntryKind, amountCents: number): "in" | "out" {
   if (kind === "deposit" || kind === "transfer_in" || kind === "withdrawal_reversal" || kind === "refund") return "in";
-  if (kind === "transfer_out" || kind === "transfer_fee" || kind === "withdrawal") return "out";
+  if (kind === "transfer_out" || kind === "transfer_fee" || kind === "withdrawal" || kind === "purchase") return "out";
   return amountCents >= 0 ? "in" : "out";
 }
 

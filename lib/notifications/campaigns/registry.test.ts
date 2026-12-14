@@ -18,7 +18,7 @@ type CampaignDef = import("@/lib/notifications/campaigns/registry").CampaignDef;
   link opens) — and the checker is shown to fail on a bad fixture, so a green run means something.
 */
 
-const MIGRATION = readFileSync("supabase/migrations/0322_engagement_campaigns.sql", "utf8");
+const MIGRATION = readFileSync("supabase/migrations/0351_digital_store.sql", "utf8");
 const allowedTypes = new Set([...(/notifications_type_chk check \(\s*type in \(([\s\S]*?)\)\s*\);/.exec(MIGRATION)?.[1] ?? "").matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]!));
 const registryTypes = new Set(NOTIFICATIONS.map((n) => n.id as string));
 

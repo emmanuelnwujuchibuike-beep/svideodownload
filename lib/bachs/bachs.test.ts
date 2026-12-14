@@ -35,7 +35,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-const { bachsDecimal, bachsMinor, verifyBachsSignature, toBachsCharge, createBachsCheckout, verifyBachsByReference, bachsFailureIsDefinite, BachsHttpError, BachsLocalRefusal, acceptConvertedBachsCharge } = await import("./client");
+const { getBachsBalances, bachsDecimal, bachsMinor, verifyBachsSignature, toBachsCharge, createBachsCheckout, verifyBachsByReference, bachsFailureIsDefinite, BachsHttpError, BachsLocalRefusal, acceptConvertedBachsCharge } = await import("./client");
 const { resolveBachsConfig, bachsEnabled } = await import("./config");
 const { bachsChargeFor } = await import("./charge");
 const { newBachsReference, bachsReferencePurpose, hostedReference, BACHS_REFERENCE_PREFIX } = await import("@/lib/payments/references");
@@ -249,5 +249,24 @@ describe("the same for a creator subscription and paid verification (their price
     const out = await acceptConvertedBachsCharge({ provider: "bachs", reference: SUB, externalId: "chk_y", status: "success", amountMinor: 700_000, currency: "NGN", channel: null, paidAt: null, reason: null });
     expect(out.currency).toBe("USD");
     expect(out.amountMinor).toBe(500);
+  });
+});
+
+describe("GET /v1/balances (the admin financial overview, 0351)", () => {
+  const answer = (body: unknown) => (async (url: string) => {
+    expect(url).toMatch(/\/v1\/balances$/);
+    return new Response(JSON.stringify(body), { status: 200 });
+  }) as unknown as typeof fetch;
+  it("reads available, pending and reserve per currency exactly", async () => {
+    const out = await getBachsBalances({ cfg, fetch: answer({ balances: [{ currency: "ngn", available_balance: "125000.50", pending_balance: "0.00", reserve_balance: "10.00" }, { currency: "USD", available_balance: "12.34", pending_balance: "5.00" }], pending_settlements_by_day: [{ date: "2026-12-16", amount: "5.00" }] }) });
+    expect(out.balances).toEqual([
+      { currency: "NGN", availableMinor: 12_500_050, pendingMinor: 0, reserveMinor: 1000 },
+      { currency: "USD", availableMinor: 1234, pendingMinor: 500, reserveMinor: 0 },
+    ]);
+    expect(out.pendingSettlementsByDay).toEqual([{ date: "2026-12-16", amount: "5.00" }]);
+  });
+  it("teeth: an amount it cannot read exactly, or no list, is an error — never a zero", async () => {
+    await expect(getBachsBalances({ cfg, fetch: answer({ balances: [{ currency: "USD", available_balance: "12.345", pending_balance: "0" }] }) })).rejects.toThrow(/exactly/);
+    await expect(getBachsBalances({ cfg, fetch: answer({ data: [] }) })).rejects.toThrow(/without a list/);
   });
 });

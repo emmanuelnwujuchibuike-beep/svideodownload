@@ -129,7 +129,7 @@ export async function coinWalletSummary(userId: string, config: FrenzCoinConfig)
   };
 }
 
-export type CoinEntryKind = "deposit" | "transfer_in" | "transfer_out" | "transfer_fee" | "withdrawal" | "withdrawal_reversal" | "reversal" | "refund" | "adjustment" | "conversion_in" | "conversion_out" | "conversion_fee";
+export type CoinEntryKind = "deposit" | "transfer_in" | "transfer_out" | "transfer_fee" | "withdrawal" | "withdrawal_reversal" | "reversal" | "refund" | "adjustment" | "conversion_in" | "conversion_out" | "conversion_fee" | "purchase";
 export type CoinEntryStatus = "pending" | "completed" | "processing" | "held" | "reversed" | "returned";
 
 export interface CoinHistoryEntry {
@@ -148,7 +148,8 @@ export interface CoinHistoryEntry {
 }
 
 // 0290: a conversion to or from Frenz Gift Coins writes conversion_* rows on the coin ledger too
-const KINDS: readonly CoinEntryKind[] = ["deposit", "transfer_in", "transfer_out", "transfer_fee", "withdrawal", "withdrawal_reversal", "reversal", "refund", "adjustment", "conversion_in", "conversion_out", "conversion_fee"];
+// 0347 / 0351: a purchase paid from the wallet (AI credits, the blue tick, an ad, a digital code) — its own kind, named by its label
+const KINDS: readonly CoinEntryKind[] = ["deposit", "transfer_in", "transfer_out", "transfer_fee", "withdrawal", "withdrawal_reversal", "reversal", "refund", "adjustment", "conversion_in", "conversion_out", "conversion_fee", "purchase"];
 const PAGE = 20;
 const MAX_PAGE = 50;
 
@@ -157,6 +158,7 @@ function statusOf(kind: CoinEntryKind, status: string): CoinEntryStatus {
   if (kind === "withdrawal") return status === "reserved" ? "processing" : status === "reversed" ? "returned" : "completed";
   if (kind === "reversal") return status === "reserved" ? "held" : status === "refunded" ? "returned" : "completed";
   if (kind === "adjustment") return status === "reserved" ? "pending" : "completed";
+  if (kind === "purchase") return status === "reserved" ? "processing" : status === "refunded" ? "returned" : "completed";
   return "completed";
 }
 
@@ -184,6 +186,8 @@ function titleOf(kind: CoinEntryKind, who: string | null): string {
       return "Converted from Gift Coins";
     case "conversion_fee":
       return "Conversion fee";
+    case "purchase":
+      return "Purchase";
     default:
       return "Balance correction";
   }
@@ -196,11 +200,11 @@ export async function coinHistory(userId: string, opts: { cursor?: string | null
   if (c === "invalid" || (c && (!c.id || !isUuid(c.id)))) return { ok: false, status: 400, error: "Bad cursor." };
   const size = Math.max(1, Math.min(MAX_PAGE, Math.floor(Number(opts.limit ?? PAGE)) || PAGE));
   const db = createAdminClient();
-  let q = db.from("ai_product_ledger").select("id, kind, status, delta_cents, created_at, metadata").eq("user_id", userId).eq("product", "frenz_coin");
+  let q = db.from("ai_product_ledger").select("id, kind, status, delta_cents, created_at, metadata, note").eq("user_id", userId).eq("product", "frenz_coin");
   if (c?.id) q = q.or(`created_at.lt."${c.at}",and(created_at.eq."${c.at}",id.lt.${c.id})`);
   const { data, error } = await q.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(size + 1);
   if (error) return { ok: false, status: 503, error: "Couldn't load your history." };
-  const rows = ((data ?? []) as { id: string; kind: string; status: string; delta_cents: number; created_at: string; metadata: Record<string, unknown> | null }[]).slice(0, size + 1);
+  const rows = ((data ?? []) as { id: string; kind: string; status: string; delta_cents: number; created_at: string; metadata: Record<string, unknown> | null; note: string | null }[]).slice(0, size + 1);
   const page = rows.slice(0, size);
   // the other member of a transfer: public handle and name only
   const other = (r: (typeof page)[number]) => {
@@ -226,7 +230,8 @@ export async function coinHistory(userId: string, opts: { cursor?: string | null
       return {
         id: r.id,
         kind,
-        title: titleOf(kind, who),
+        // a purchase is named by what was bought (its own label); a store refund says what came back
+        title: kind === "purchase" && r.note ? r.note.slice(0, 80) : kind === "refund" && m.purpose === "store" && r.note ? r.note.slice(0, 80) : titleOf(kind, who),
         amountCents: n(r.delta_cents),
         status,
         at: r.created_at,

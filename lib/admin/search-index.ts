@@ -286,6 +286,13 @@ export const ADMIN_SETTING_ENTRIES: AdminSearchEntry[] = [
     hint: "Wallet → Frenz Coin Wallet",
     keywords: ["coin", "frenz coin", "wallet", "withdrawal", "payout", "naira rate", "exchange rate", "transfer fee", "correction", "refund", "chargeback", "deposit hold", "admin alerts"],
   },
+  {
+    id: "digital-services",
+    label: "Digital Services — supplier finance, products, orders, financial overview",
+    section: "digital-services",
+    hint: "Wallet → Digital Services",
+    keywords: ["gift card", "gift cards", "digital code", "store", "supplier", "aphro gift", "dt one", "top-up", "supplier balance", "bachs balance", "liabilities", "marketplace", "orders"],
+  },
 
   /* ── Content and visitors ── */
   {

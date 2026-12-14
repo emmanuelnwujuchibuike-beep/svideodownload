@@ -48,6 +48,8 @@ export const SECRET_TABLES: Record<string, string> = {
   admin_lock_sessions: "Admin dashboard unlock sessions (0301): hashed browser tokens. Exporting them would describe live access to the dashboard.",
   admin_lock_links: "Admin dashboard setup and PIN-reset links (0301): one-time secrets, even hashed — the same reasoning as recovery codes.",
   coin_notification_claims: "Frenz Coin notification keys (0283): bookkeeping that stops a notification being sent twice — no content, nothing about you.",
+  /* 0351: a delivered gift card code is a bearer instrument — anyone holding the file could spend it. It stays in the app (Wallet → Digital codes), where only you can open it. */
+  store_order_codes: "Delivered digital codes (0351), encrypted: a code is spendable by whoever holds it, so it is opened only inside Frenz, never written to an export file.",
   user_encryption_keys: "Private keys for end-to-end encrypted chats. Exporting them would let anyone holding the file read those conversations.",
   webauthn_credentials: "Passkey material, which is bound to the device that holds it and is meaningless — and dangerous — anywhere else.",
   webauthn_challenges: "Short-lived sign-in challenges. They expire in minutes and mean nothing outside a live sign-in.",
@@ -156,6 +158,15 @@ export const NOT_EXPORTED: Record<string, string> = {
   plan_billing_reviews: "Operator review queue for plan billing (reasons, ids, amounts) — an internal work list, not the member's data.",
   /* 0278: the counter-entry of every transfer fee — the platform's fee income. The fee itself is on the member's own ledger (ai_product_ledger, kind transfer_fee), which is exported. */
   platform_fee_ledger: "The platform's fee-income ledger (0278). Each fee you paid is exported on your own wallet ledger.",
+  /* 0351: the digital code store. Your orders are exported (store_orders); the rest is the operator's catalogue, supplier finance and audit trail. */
+  store_suppliers: "The store's supplier list and switches (0351) — about no member.",
+  store_products: "The store catalogue (0351) — about no member.",
+  store_order_events: "Step-by-step processing log of an order (0351) — supplier answers for operators; the order itself is exported.",
+  store_code_access_log: "Who opened a delivered code and when (0351) — a security audit log; your orders are exported.",
+  store_supplier_events: "Supplier webhook delivery log (0351) — supplier ids only, about no member.",
+  store_supplier_balance_snapshots: "Supplier prepaid balance readings (0351) — operator finance, about no member.",
+  store_supplier_fundings: "Supplier top-ups recorded by an admin (0351) — operator finance, about no member.",
+  bachs_balance_snapshots: "Bachs merchant balance readings (0351) — operator finance, about no member.",
   reward_config: "The operator's reward rules (one row, a mirror of the admin settings) - about nobody.",
   // 0291: the gift sticker catalogue and its history - written by administrators, about nobody (a gift a member sends or receives is on their own records)
   gift_stickers: "The gift sticker catalogue (names, prices, artwork). Not personal data.",
@@ -323,6 +334,7 @@ export const OWNER_COLUMN: Record<string, string> = {
   coin_transfer_corrections: "sender_id",
   // 0301: a manual Frenz Coin funding of your wallet by an administrator (the amount, the reason and when)
   admin_coin_fundings: "user_id",
+  store_orders: "user_id", // 0351: your digital code orders — product, price, status, reference and dates (never the code)
   // 0290: your conversions between Frenz Coins and Frenz Gift Coins (the ledger rows are on your wallet ledger)
   fgc_conversions: "user_id",
   // 0293: the sticker gifts you sent (gifts you received are on your wallet ledger)

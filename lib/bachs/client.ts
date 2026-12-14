@@ -278,3 +278,33 @@ export function verifyBachsSignature(rawBody: string, header: string | null, sec
     return got.length === expected.length && timingSafeEqual(got, expected);
   });
 }
+
+/* ─────────────────────────────── balances ─────────────────────────────── */
+
+export interface BachsBalance {
+  currency: string;
+  availableMinor: number;
+  pendingMinor: number;
+  reserveMinor: number;
+}
+
+/**
+ * GET /v1/balances (docs.bachs.io/guides/payouts/balances, read 2026-12-14; needs a key with balance:read):
+ *   { account_id, balances: [{ currency, available_balance, pending_balance, reserve_balance }], total_balance_usd,
+ *     pending_settlements_by_day, reserve_releases_by_day, reserve_terms } — amounts are decimal strings.
+ * NGN settles immediately, USD (card, crypto) 2 days after payment, most other African currencies after 1 day, at
+ * 09:00 UTC. Only `available` can fund a payout. A figure that cannot be read exactly is refused, never guessed.
+ */
+export async function getBachsBalances(deps: Deps = {}): Promise<{ balances: BachsBalance[]; pendingSettlementsByDay: unknown }> {
+  const raw = await request<{ balances?: unknown; pending_settlements_by_day?: unknown }>("/v1/balances", { method: "GET" }, deps);
+  const list = Array.isArray(raw.balances) ? (raw.balances as Record<string, unknown>[]) : null;
+  if (!list) throw new BachsHttpError("balances answered without a list", 502);
+  const balances = list.map((b) => {
+    const available = bachsMinor(b.available_balance);
+    const pending = bachsMinor(b.pending_balance);
+    const reserve = b.reserve_balance === undefined || b.reserve_balance === null ? 0 : bachsMinor(b.reserve_balance);
+    if (typeof b.currency !== "string" || available === null || pending === null || reserve === null) throw new BachsHttpError("a balance could not be read exactly", 502);
+    return { currency: b.currency.toUpperCase(), availableMinor: available, pendingMinor: pending, reserveMinor: reserve };
+  });
+  return { balances, pendingSettlementsByDay: raw.pending_settlements_by_day ?? null };
+}

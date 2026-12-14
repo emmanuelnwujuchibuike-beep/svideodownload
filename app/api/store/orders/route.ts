@@ -1,0 +1,91 @@
+import { after, NextResponse } from "next/server";
+import { z } from "zod";
+
+import { isSupplierId } from "@/lib/store/config";
+import { driveOrder, refreshSupplierBalance } from "@/lib/store/fulfil";
+import { memberOrder, memberOrders, reserveMessage } from "@/lib/store/orders";
+import { storeOrderLimiter, storeReadLimiter } from "@/lib/rate-limit";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+// the fast path waits up to ~20 s for the supplier, then the order continues in the background checks
+export const maxDuration = 60;
+
+const NO_STORE = { "cache-control": "private, no-store" };
+
+/** GET /api/store/orders — the member's own digital code orders (purchase history). No codes. */
+export async function GET() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+  const burst = await storeReadLimiter.limit(`store-read:${user.id}`);
+  if (!burst.success) return NextResponse.json({ error: "Too many requests — wait a moment." }, { status: 429 });
+  const orders = await memberOrders(user.id);
+  if (!orders) return NextResponse.json({ error: "Couldn't load your orders." }, { status: 503 });
+  return NextResponse.json({ orders }, { headers: NO_STORE });
+}
+
+const buySchema = z
+  .object({
+    productId: z.string().uuid(),
+    /** the price the member was SHOWN — the server's own price must equal it, or nothing is taken */
+    expectedCents: z.number().int().positive().max(100_000_00),
+    /** the redemption country the member confirmed */
+    country: z.string().regex(/^[A-Za-z]{2}$/),
+    /** one per tap of Buy: a double tap or a retry finds the first order */
+    idempotencyKey: z.string().min(16).max(80).regex(/^[A-Za-z0-9_-]+$/),
+  })
+  .strict();
+
+/**
+ * POST /api/store/orders — buy a digital code from the Frenz Coin wallet (owner spec Phase 5).
+ *
+ *   1. the member is authenticated, rate limited and the request validated
+ *   2. store_reserve_order checks the product, its CURRENT server price, the redemption country and the balance, and
+ *      takes the coins with the order in one transaction (idempotent per member + key)
+ *   3. driveOrder submits to the supplier and waits up to ~20 s for the code
+ *   4. the answer is the order as it stands — delivered, or still being secured (the page keeps checking)
+ */
+export async function POST(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+  const burst = await storeOrderLimiter.limit(`store-order:${user.id}`);
+  if (!burst.success) return NextResponse.json({ error: "Too many purchases at once — wait a moment." }, { status: 429 });
+  const parsed = buySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+
+  const { data, error } = await createAdminClient().rpc("store_reserve_order", {
+    p_user: user.id,
+    p_product: parsed.data.productId,
+    p_idem: parsed.data.idempotencyKey,
+    p_expected_cents: parsed.data.expectedCents,
+    p_country: parsed.data.country.toUpperCase(),
+  });
+  if (error) {
+    console.error("[store] reserve failed", { code: error.code });
+    return NextResponse.json({ error: "Purchases aren't available right now." }, { status: 503 });
+  }
+  const r = (data ?? {}) as { ok?: boolean; reason?: string; order_id?: string; price?: number; available?: number; needed?: number };
+  if (!r.ok || !r.order_id) {
+    const reason = r.reason ?? "unavailable";
+    const status = reason === "insufficient" ? 402 : reason === "price_changed" || reason === "country_mismatch" || reason === "idempotency_conflict" ? 409 : reason === "invalid" ? 400 : 403;
+    return NextResponse.json({ error: reserveMessage(reason), reason, ...(reason === "price_changed" ? { priceCents: r.price } : {}), ...(reason === "insufficient" ? { availableCents: r.available, neededCents: r.needed } : {}) }, { status, headers: NO_STORE });
+  }
+
+  const status = await driveOrder(r.order_id, 20_000);
+  const order = await memberOrder(user.id, r.order_id);
+  // the supplier balance moved: read it again after the answer is sent (a low-balance alert fires on the crossing)
+  if (status === "delivered") {
+    const { data: o } = await createAdminClient().from("store_orders").select("supplier_id").eq("id", r.order_id).maybeSingle();
+    const sid = (o as { supplier_id?: string } | null)?.supplier_id;
+    if (isSupplierId(sid)) after(() => refreshSupplierBalance(sid).then(() => undefined));
+  }
+  return NextResponse.json({ order }, { status: 200, headers: NO_STORE });
+}

@@ -55,7 +55,7 @@ export interface WalletSummary {
   withdrawals: { enabled: boolean; percentBp: number; flatCents: number; minCents: number; maxCents: number; payoutRateApproved: boolean; example: { grossCents: number; feeCents: number; netCents: number } };
 }
 
-export type EntryKind = "deposit" | "transfer_in" | "transfer_out" | "transfer_fee" | "withdrawal" | "withdrawal_reversal" | "reversal" | "refund" | "adjustment" | "conversion_in" | "conversion_out" | "conversion_fee";
+export type EntryKind = "deposit" | "transfer_in" | "transfer_out" | "transfer_fee" | "withdrawal" | "withdrawal_reversal" | "reversal" | "refund" | "adjustment" | "conversion_in" | "conversion_out" | "conversion_fee" | "purchase";
 export type EntryStatus = "pending" | "completed" | "processing" | "held" | "reversed" | "returned";
 export interface HistoryEntry {
   id: string;

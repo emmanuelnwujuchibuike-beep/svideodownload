@@ -127,6 +127,14 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     blurb: "The coin wallet's switches, fees, limits and payout rate; withdrawals to pay; transfer corrections; deposit refunds and chargebacks.",
   },
   {
+    // 0351 (owner, 2026-12-14): the digital code store — suppliers, their prepaid balances and top-ups, products, orders, money
+    id: "digital-services",
+    label: "Digital Services",
+    category: "wallet",
+    icon: "ShoppingBag",
+    blurb: "Gift cards and subscriptions bought from the wallet: supplier balances and top-ups, the catalogue, orders, and the money across Bachs, wallets and suppliers.",
+  },
+  {
     id: "affiliates",
     label: "Affiliates & tools",
     category: "monetization",

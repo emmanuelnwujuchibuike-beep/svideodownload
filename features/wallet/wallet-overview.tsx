@@ -284,6 +284,13 @@ export function WalletOverview({ summary, history, depositRef, loadedAt }: { sum
           <TapPending size={16}>Gift Coins &amp; gifts ›</TapPending>
         </span>
       </Link>
+      {/* 0351 (owner 2026-12-14): gift cards and digital subscriptions paid from this wallet */}
+      <Link href="/wallet/store" prefetch={false} className="mx-4 mt-3 flex min-h-11 touch-manipulation items-center justify-between rounded-[22px] border border-white bg-white/80 px-4 py-3 text-sm font-bold text-frenz-ink shadow-frenz-card dark:border-frenz-line dark:bg-frenz-fill/70 outline-none transition active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-frenz-blue">
+        <span>Digital codes</span>
+        <span className="flex items-center gap-1.5 text-frenz-violet">
+          <TapPending size={16}>Gift cards &amp; subscriptions ›</TapPending>
+        </span>
+      </Link>
       <SectionTitle
         action={
           <Link href="/wallet/activity" prefetch={false} className="flex min-h-11 touch-manipulation items-center gap-1.5 text-sm font-bold text-frenz-violet outline-none transition active:opacity-60 focus-visible:underline">

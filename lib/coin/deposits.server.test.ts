@@ -48,7 +48,10 @@ const kpCheckouts: Record<string, unknown>[] = [];
 vi.mock("@/lib/bachs/client", async (orig) => ({
   ...(await orig<typeof import("@/lib/bachs/client")>()),
   createBachsCheckout: async (input: Record<string, unknown>) => (kpCheckouts.push(input), kpCheckout(input)),
+  // 2026-12-14: what Bachs's API says about a deposit (the return page, the admin recheck)
+  verifyBachsByReference: async (ref: string) => bxVerify(ref),
 }));
+let bxVerify: (ref: string) => Promise<VerifiedCharge> = async () => { throw new Error("not scripted"); };
 process.env.BACHS_SECRET_KEY = "sk_test_0123456789abcdef";
 process.env.BACHS_WEBHOOK_SECRET = "whsec_test_0123456789";
 // the dollar rail (KORAPAY_CURRENCY=USD); the naira default is covered in lib/korapay/korapay.test.ts and topup-korapay.test.ts
@@ -332,5 +335,40 @@ describe("settleCoinDeposit — a Paystack deposit (0299)", () => {
     const out = await dep.recordAdminCoinDepositReversal({ reference: PS_REF, kind: "refund", refundedMinor: null, idempotencyKey: "rev_0123456789", adminId: USER, note: "refunded" });
     expect(out).toMatchObject({ ok: true });
     expect(db.rpc.reverse_coin_deposit).toHaveBeenCalledWith(expect.objectContaining({ p_provider: "paystack", p_paid_minor: 8_000_000, p_paid_currency: "NGN" }));
+  });
+});
+
+/*
+  🔴 Owner 2026-12-14: a Bachs WALLET DEPOSIT is credited only from a signed collection.succeeded webhook. The return
+  page and the admin recheck may ask Bachs and see it paid, but must not credit it — it stays pending until the
+  collection event lands (the webhook passes signedCollection: true).
+*/
+describe("settleCoinDeposit — Bachs deposits credit only on a signed collection.succeeded", () => {
+  const BX = "frenz_coin_dep_bx_0123456789abcdef0123456789abcdef";
+  const bx = (over: Partial<VerifiedCharge> = {}): VerifiedCharge => ({ provider: "bachs", reference: BX, externalId: "ch_1", status: "success", amountMinor: 5_000, currency: "USD", channel: "card", paidAt: null, reason: null, ...over });
+  beforeEach(() => {
+    db.tables.ai_topup_attempts = [attempt({ id: BX, reference: BX, provider: "bachs", checkout_url: "https://checkout.bachs.io/c" })];
+    bxVerify = async () => bx();
+  });
+  it("the return page / admin recheck: Bachs says paid, nothing is credited — pending", async () => {
+    expect(dep.coinDepositProviderOf(BX)).toBe("bachs");
+    expect(await dep.settleCoinDeposit(BX, { userId: USER })).toEqual({ kind: "pending" });
+    expect(db.rpc.settle_coin_deposit).not.toHaveBeenCalled();
+  });
+  it("checkout.completed (a verified charge handed over, but not the collection event): still nothing credited", async () => {
+    expect(await dep.settleCoinDeposit(BX, { charge: bx() })).toEqual({ kind: "pending" });
+    expect(db.rpc.settle_coin_deposit).not.toHaveBeenCalled();
+  });
+  it("the signed collection.succeeded credits exactly the pinned amount, once", async () => {
+    expect(await dep.settleCoinDeposit(BX, { charge: bx(), signedCollection: true })).toMatchObject({ kind: "credited", amountCents: 5_000 });
+    expect(db.rpc.settle_coin_deposit).toHaveBeenCalledWith(expect.objectContaining({ p_reference: BX, p_paid_minor: 5_000, p_paid_currency: "USD" }));
+  });
+  it("teeth: a signed collection for the wrong amount is still a mismatch for a person, never a credit", async () => {
+    expect(await dep.settleCoinDeposit(BX, { charge: bx({ amountMinor: 4_000 }), signedCollection: true })).toEqual({ kind: "mismatch" });
+    expect(db.rpc.settle_coin_deposit).not.toHaveBeenCalled();
+  });
+  it("a Flutterwave deposit is unaffected: the return page still settles it", async () => {
+    db.tables.ai_topup_attempts = [attempt({ id: REF })];
+    expect(await dep.settleCoinDeposit(REF, { userId: USER })).toMatchObject({ kind: "credited" });
   });
 });

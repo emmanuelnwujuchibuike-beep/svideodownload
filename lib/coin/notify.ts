@@ -40,7 +40,7 @@ import { getWalletPrefs, walletPushAllowed } from "./wallet-prefs";
  *     the admins through the funding alerts already (lib/admin/funding-alerts.ts) — not announced twice.
  */
 
-export type CoinNotificationType = "coin_deposit_update" | "coin_transfer_received" | "coin_transfer_sent" | "coin_withdrawal_update" | "coin_pin_security";
+export type CoinNotificationType = "coin_deposit_update" | "coin_transfer_received" | "coin_transfer_sent" | "coin_withdrawal_update" | "coin_pin_security" | "store_order_update";
 export const COIN_WALLET_PATH = "/wallet";
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 

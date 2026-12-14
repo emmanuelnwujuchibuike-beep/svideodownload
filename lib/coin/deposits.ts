@@ -252,7 +252,7 @@ async function audit(action: string, reference: string, details: Record<string, 
  * here. `userId`, when given, must own the attempt. Throws only when the provider cannot be reached (the caller retries);
  * a database error is `error`.
  */
-export async function settleCoinDeposit(reference: string, opts: { userId?: string; charge?: VerifiedCharge } = {}): Promise<CoinDepositSettle> {
+export async function settleCoinDeposit(reference: string, opts: { userId?: string; charge?: VerifiedCharge; /** set ONLY by the Bachs webhook for a signature-verified collection.succeeded */ signedCollection?: boolean } = {}): Promise<CoinDepositSettle> {
   if (!isCoinDepositReference(reference)) return { kind: "unknown" };
   const db = createAdminClient();
   const { data, error } = await db.from("ai_topup_attempts").select(ROW).eq("reference", reference).eq("purpose", "coin_deposit").maybeSingle();
@@ -267,6 +267,12 @@ export async function settleCoinDeposit(reference: string, opts: { userId?: stri
   }
 
   const charge = opts.charge ?? (await verifyCoinCharge(provider, reference));
+  /*
+    🔴 Owner, 2026-12-14: a Bachs wallet deposit is credited ONLY from a signed collection.succeeded webhook. The return
+    page, the admin recheck and checkout.completed may report it as paid, but never credit it: until the collection
+    event lands it stays pending ("Confirming payment"). Bachs retries a failed delivery up to 5 times over ~80 min.
+  */
+  if (provider === "bachs" && charge.status === "success" && !opts.signedCollection) return { kind: "pending" };
   if (charge.status === "success") {
     const expected = { provider, reference, amountMinor: Number(row.provider_amount ?? row.amount_cents), currency: row.provider_currency ?? FLUTTERWAVE_CHECKOUT_CURRENCY };
     const match = chargeMatches(charge, expected);

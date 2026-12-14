@@ -141,6 +141,8 @@ export const NOTIFICATIONS = [
   { id: "coin_transfer_sent", label: "Frenz Coin sent", category: "premium" },
   { id: "coin_withdrawal_update", label: "Frenz Coin withdrawal", category: "premium" },
   { id: "coin_pin_security", label: "Transaction PIN changed", category: "security" },
+  // 0351: a digital code order delivered, or its coins returned
+  { id: "store_order_update", label: "Digital code order", category: "premium" },
   { id: "renewal_reminder", label: "Renewal reminder", category: "premium" },
   { id: "premium_expiring", label: "Premium expiring", category: "premium" },
   /* ── security ── */

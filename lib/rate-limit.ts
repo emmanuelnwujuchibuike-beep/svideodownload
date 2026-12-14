@@ -156,6 +156,9 @@ export const otpLimiter: Limiter = buildLimiter(Number(process.env.RATE_LIMIT_OT
 // Frenz Exclusive Part 2: /sub/return asks Paystack about a payment with no session
 // (the payer usually comes back signed out). Keyed per IP and per reference by the page.
 export const subVerifyLimiter: Limiter = buildLimiter(Number(process.env.RATE_LIMIT_SUB_VERIFY_PER_MIN || 12));
+// 0351 digital code store: purchases per member per minute, and order status / code reveals per member per minute.
+export const storeOrderLimiter: Limiter = buildLimiter(Number(process.env.RATE_LIMIT_STORE_ORDER_PER_MIN || 6));
+export const storeReadLimiter: Limiter = buildLimiter(Number(process.env.RATE_LIMIT_STORE_READ_PER_MIN || 60));
 // Tracking pixels fire often but must resist fake-click floods.
 export const trackLimiter: Limiter = buildLimiter(
   Number(process.env.RATE_LIMIT_TRACK_PER_MIN || 120),

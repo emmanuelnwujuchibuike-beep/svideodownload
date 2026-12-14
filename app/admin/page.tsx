@@ -172,6 +172,7 @@ import { DownloadHistoryPanel } from "@/features/admin/download-history-panel";
 import { AnnouncementSettings } from "@/features/admin/announcement-settings";
 import { FlutterwaveSettingsLazy } from "@/features/admin/flutterwave-settings-lazy";
 import { BachsCardUsdTab } from "@/features/admin/bachs-card-usd-tab";
+import { FinanceOverviewTabLazy, StoreOrdersTabLazy, StoreProductsTabLazy, SupplierFinanceTabLazy } from "@/features/admin/store/digital-services-lazy";
 import { ProTrialSettingsLazy } from "@/features/admin/pro-trial-settings-lazy";
 import { PaystackSettings } from "@/features/admin/paystack-settings";
 import { StatAdjuster } from "@/features/admin/stat-adjuster";
@@ -421,6 +422,18 @@ export default async function AdminPage() {
             <Suspense fallback={<PanelSkeleton />}>
               <FrenzCoinSection />
             </Suspense>
+          </AdminPanel>
+
+          {/* 0351 (owner, 2026-12-14): Digital Services — one tab per job, each its own chunk */}
+          <AdminPanel id="digital-services">
+            <AdminSubsections
+              groups={[
+                { id: "supplier-finance", label: "Supplier finance", content: <SupplierFinanceTabLazy /> },
+                { id: "store-products", label: "Products", content: <StoreProductsTabLazy /> },
+                { id: "store-orders", label: "Orders", content: <StoreOrdersTabLazy /> },
+                { id: "financial-overview", label: "Financial overview", content: <FinanceOverviewTabLazy /> },
+              ]}
+            />
           </AdminPanel>
 
           {/*

@@ -71,8 +71,19 @@ export async function POST(request: Request) {
     return error ? RETRY() : ACK({ outcome: "review" });
   }
 
-  if (type !== "collection.succeeded" && type !== "checkout.completed") return ACK({ ignored: type || "unknown" });
   if (!purpose) return ACK({ ignored: "not a Frenz reference" });
+  // a wallet deposit whose checkout expired unpaid (the customer cancelled or walked away): closed after the API agrees
+  if (type === "checkout.expired" && purpose === "coin_deposit") {
+    try {
+      const out = await settleCoinDeposit(ref);
+      return out.kind === "error" ? RETRY() : ACK({ outcome: out.kind });
+    } catch {
+      return RETRY();
+    }
+  }
+  if (type !== "collection.succeeded" && type !== "checkout.completed") return ACK({ ignored: type || "unknown" });
+  // 🔴 owner 2026-12-14: a wallet deposit is credited from collection.succeeded ONLY — checkout.completed never credits it
+  if (purpose === "coin_deposit" && type !== "collection.succeeded") return ACK({ ignored: "a deposit waits for collection.succeeded" });
 
   // 3 — the claim never fails open: if the event log can't be written, Bachs is asked to retry
   const key = typeof event.id === "string" && event.id ? event.id : `${type}:${ref}`;
@@ -124,7 +135,8 @@ export async function POST(request: Request) {
         break;
       }
       case "coin_deposit": {
-        const out = await settleCoinDeposit(ref, { charge });
+        // only a signed collection.succeeded reaches here (above): the one event a Bachs deposit may be credited from
+        const out = await settleCoinDeposit(ref, { charge, signedCollection: type === "collection.succeeded" });
         outcome = out.kind;
         final = out.kind !== "pending" && out.kind !== "error";
         break;

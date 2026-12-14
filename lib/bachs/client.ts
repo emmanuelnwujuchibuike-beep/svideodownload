@@ -91,11 +91,13 @@ async function request<T>(path: string, init: { method: "GET" | "POST"; body?: u
   });
   const text = await res.text();
   if (!res.ok) {
-    let message = `Bachs ${path} failed`;
+    // the status and the start of Bachs's own answer, so a refusal says WHY in the logs (2026-12-14: the card-only
+    // USD checkout was refused and the log said only "failed")
+    let message = `Bachs ${path} failed (${res.status})${text ? `: ${text.replace(/\s+/g, " ").slice(0, 300)}` : ""}`;
     try {
       const j = JSON.parse(text) as { message?: unknown; error?: { message?: unknown; code?: unknown } };
       const m = j.error?.message ?? j.message ?? j.error?.code;
-      if (typeof m === "string") message = m.slice(0, 200);
+      if (typeof m === "string") message = `${m.slice(0, 200)} (${res.status})`;
     } catch {
       /* not JSON: keep the plain line */
     }

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type { PaymentRegion } from "@/features/payments/region-choice";
+import { countryForTimeZone } from "@/lib/geo/timezone-country";
 import { haptic } from "@/lib/motion/haptics";
 import { setCardUsdChoice } from "@/lib/payments/pay-method-cookie";
 import { cn } from "@/lib/utils";
@@ -57,6 +58,16 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
   const [busy, setBusy] = useState(false);
   // which button opened the checkout: the member's own ways to pay, or card in dollars (owner 2026-12-13)
   const [via, setVia] = useState<"any" | "card">("any");
+  // Nigeria pays in naira, never by USD card (owner 2026-12-14). The phone's own time zone, as the server reads it
+  // (lib/geo/limit-region.ts); read after mount so the server and first client render agree.
+  const [inNigeria, setInNigeria] = useState(false);
+  useEffect(() => {
+    try {
+      setInNigeria(countryForTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone) === "NG");
+    } catch {
+      /* no zone: the button shows; the server still charges Nigeria in naira */
+    }
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [short, setShort] = useState<{ neededCents: number; availableCents: number } | null>(null);
   const [paid, setPaid] = useState<string | null>(null);
@@ -185,6 +196,7 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
               {label}
             </button>
 
+            {inNigeria ? null : (
             <button
               type="button"
               disabled={busy}
@@ -197,6 +209,7 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
               {busy && via === "card" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <CreditCard className="size-4" aria-hidden />}
               {cardLabel}
             </button>
+            )}
 
             {error ? (
               <p role="alert" className="mt-3 text-center text-[12.5px] font-semibold text-rose-500">

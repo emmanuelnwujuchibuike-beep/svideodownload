@@ -159,8 +159,11 @@ describe("what a checkout charges (owner 2026-12-12: naira for Nigeria into the 
 });
 
 describe("Pay by card in USD (owner 2026-12-13: Ghana's cedis mobile money failed — card and dollars too)", () => {
-  it("the card choice is a card-only DOLLAR checkout in any country, Nigeria included", async () => {
-    for (const c of ["GH", "NG", "KE", null]) expect(await bachsChargeFor(140, c, { cardUsd: true }), String(c)).toEqual({ ok: true, currency: "USD", amountMinor: 140, fxMinorPerUsd: null, methods: ["USD_CARD"] });
+  it("the card choice is a card-only DOLLAR checkout outside Nigeria", async () => {
+    for (const c of ["GH", "KE", "ZA", null]) expect(await bachsChargeFor(140, c, { cardUsd: true }), String(c)).toEqual({ ok: true, currency: "USD", amountMinor: 140, fxMinorPerUsd: null, methods: ["USD_CARD"] });
+  });
+  it("teeth: Nigeria never gets the USD card checkout — naira as always (owner 2026-12-14)", async () => {
+    expect(await bachsChargeFor(140, "NG", { cardUsd: true })).toEqual({ ok: true, currency: "NGN", amountMinor: 224_000, fxMinorPerUsd: 160_000 });
     expect(await bachsChargeFor(0, "GH", { cardUsd: true })).toEqual({ ok: false });
   });
   it("the checkout asks Bachs for exactly those methods; without the choice it narrows nothing", async () => {

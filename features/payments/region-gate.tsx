@@ -63,6 +63,8 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
   // and only while the admin switch is on (owner 2026-12-14, Admin → Pricing → USD card): hidden until the answer
   // says yes, so a failed check never shows a button Bachs would refuse
   const [showCard, setShowCard] = useState(false);
+  // the admin's card fee, shown on the button before the tap (owner 2026-12-14) — Bachs charges the price plus this
+  const [cardFeeCents, setCardFeeCents] = useState(0);
   useEffect(() => {
     let nigeria = false;
     try {
@@ -73,9 +75,11 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
     if (nigeria) return;
     let live = true;
     fetch("/api/payments/card-usd")
-      .then((r) => (r.ok ? (r.json() as Promise<{ on?: boolean }>) : null))
+      .then((r) => (r.ok ? (r.json() as Promise<{ on?: boolean; feeCents?: number }>) : null))
       .then((j) => {
-        if (live && j?.on === true) setShowCard(true);
+        if (!live || j?.on !== true) return;
+        if (typeof j.feeCents === "number" && Number.isInteger(j.feeCents) && j.feeCents > 0) setCardFeeCents(j.feeCents);
+        setShowCard(true);
       })
       .catch(() => {});
     return () => {
@@ -173,7 +177,8 @@ export function RegionGate({ request, onClose }: { request: RegionGateRequest; o
   const price = request.priceUsdCents !== null ? ` · ${usd(request.priceUsdCents)}` : "";
   // the button says only this (owner 2026-12-12)
   const label = busy && via === "any" ? "Opening checkout…" : `Pay with wallet${price}`;
-  const cardLabel = busy && via === "card" ? "Opening checkout…" : `Pay by card in USD${price}`;
+  const cardFee = cardFeeCents > 0 ? ` + ${usd(cardFeeCents)} card fee` : "";
+  const cardLabel = busy && via === "card" ? "Opening checkout…" : `Pay by card in USD${price}${cardFee}`;
 
   return createPortal(
     <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={request.title}>

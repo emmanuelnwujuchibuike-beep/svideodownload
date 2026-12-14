@@ -3,7 +3,7 @@ import "server-only";
 import { resolveCheckoutRate } from "@/lib/ai/character-replace/fx-rate-server";
 import { quoteCheckout } from "@/lib/ai/character-replace/topup-fx";
 import { getLandingSettings } from "@/lib/landing/settings";
-import { cardUsdSwitchOn } from "@/lib/bachs/card-usd-switch";
+import { cardUsdSettings } from "@/lib/bachs/card-usd-switch";
 import { CARD_USD_COOKIE, CARD_USD_METHODS, cardUsdPicked } from "@/lib/payments/pay-method-cookie";
 
 /**
@@ -40,7 +40,15 @@ export async function bachsChargeFor(usdCents: number, country: string | null | 
   // it (owner 2026-12-14: "That USD card check shouldn't be showing for Nigeria users") — a naira checkout as always.
   const nigeria = bachsCurrencyFor(country) === "NGN";
   // and only while the admin switch is on (owner 2026-12-14: Bachs has USD card under review — hidden until approved)
-  if (!nigeria && (opts.cardUsd ?? (await cardUsdRequested())) && (await cardUsdSwitchOn())) return { ok: true, currency: "USD", amountMinor: usdCents, fxMinorPerUsd: null, methods: CARD_USD_METHODS };
+  if (!nigeria && (opts.cardUsd ?? (await cardUsdRequested()))) {
+    const card = await cardUsdSettings();
+    /*
+      + the admin's card fee (owner 2026-12-14): a USD card payment lands in the Bachs USD wallet, which costs $1 to
+      withdraw, so it is not charged the same as a local-currency payment. Only Bachs's amount carries it — every caller
+      pins this amountMinor as what Bachs must charge and credits the dollar price it passed in, never this total.
+    */
+    if (card.on) return { ok: true, currency: "USD", amountMinor: usdCents + card.feeCents, fxMinorPerUsd: null, methods: CARD_USD_METHODS };
+  }
   if (bachsCurrencyFor(country) === "USD") return { ok: true, currency: "USD", amountMinor: usdCents, fxMinorPerUsd: null };
   try {
     const cr = (await getLandingSettings()).frenzAiCharacterReplace;

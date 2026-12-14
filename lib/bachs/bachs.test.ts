@@ -17,7 +17,9 @@ vi.mock("@/lib/ai/character-replace/fx-rate-server", () => ({
 }));
 // Admin → Pricing → USD card (Bachs); default off in production, on here unless a test turns it off
 let cardSwitch = true;
-vi.mock("@/lib/bachs/card-usd-switch", () => ({ cardUsdSwitchOn: async () => cardSwitch }));
+// the admin's card fee (owner 2026-12-14), 0 unless a test sets it
+let cardFee = 0;
+vi.mock("@/lib/bachs/card-usd-switch", () => ({ cardUsdSettings: async () => ({ on: cardSwitch, feeCents: cardFee }) }));
 let stored: { reference: string; checkout_id: string }[] = [];
 let attempts: Record<string, unknown>[] = [];
 vi.mock("@/lib/supabase/admin", () => ({
@@ -186,6 +188,21 @@ describe("Pay by card in USD (owner 2026-12-13: Ghana's cedis mobile money faile
     try {
       expect(await bachsChargeFor(140, "GH", { cardUsd: true })).toEqual({ ok: true, currency: "USD", amountMinor: 140, fxMinorPerUsd: null });
     } finally {
+      cardSwitch = true;
+    }
+  });
+  it("the admin's card fee is added to the USD card checkout only (owner 2026-12-14: Bachs takes $1 per USD withdrawal)", async () => {
+    cardFee = 100;
+    try {
+      expect(await bachsChargeFor(1400, "GH", { cardUsd: true })).toEqual({ ok: true, currency: "USD", amountMinor: 1500, fxMinorPerUsd: null, methods: ["USD_CARD"] });
+      // teeth: the main button and Nigeria's naira never carry it — the local-currency payment is not charged the same
+      expect(await bachsChargeFor(1400, "GH", { cardUsd: false })).toEqual({ ok: true, currency: "USD", amountMinor: 1400, fxMinorPerUsd: null });
+      expect(await bachsChargeFor(140, "NG", { cardUsd: true })).toEqual({ ok: true, currency: "NGN", amountMinor: 224_000, fxMinorPerUsd: 160_000 });
+      // and a switched-off card button charges no fee either
+      cardSwitch = false;
+      expect(await bachsChargeFor(1400, "GH", { cardUsd: true })).toEqual({ ok: true, currency: "USD", amountMinor: 1400, fxMinorPerUsd: null });
+    } finally {
+      cardFee = 0;
       cardSwitch = true;
     }
   });

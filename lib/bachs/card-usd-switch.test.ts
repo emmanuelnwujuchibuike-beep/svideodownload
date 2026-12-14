@@ -11,7 +11,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-const { normalizeCardUsdSwitch, cardUsdSwitchOn } = await import("./card-usd-switch");
+const { normalizeCardUsdSwitch, normalizeCardUsdFee, cardUsdSwitchOn } = await import("./card-usd-switch");
 
 describe("the Pay by card in USD admin switch", () => {
   it("only an explicit on counts as on", () => {
@@ -30,5 +30,13 @@ describe("the Pay by card in USD admin switch", () => {
     fail = false;
     row = { value: { on: true } };
     expect(await m.cardUsdSwitchOn()).toBe(true);
+  });
+  it("the card fee: a whole number of cents $0 to $50, never set = $1.00 (the withdrawal charge it covers)", () => {
+    expect(normalizeCardUsdFee({ on: true, feeCents: 150 })).toBe(150);
+    expect(normalizeCardUsdFee({ on: true, feeCents: 0 })).toBe(0);
+    expect(normalizeCardUsdFee({ on: true })).toBe(100);
+    expect(normalizeCardUsdFee(null)).toBe(100);
+    // teeth: a broken stored fee is never a free or a huge one
+    for (const v of [-1, 1.5, 5001, "100", null]) expect(normalizeCardUsdFee({ on: true, feeCents: v }), String(v)).toBe(100);
   });
 });

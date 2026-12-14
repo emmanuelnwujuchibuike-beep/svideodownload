@@ -2,7 +2,15 @@ import type { Metadata, Viewport } from "next";
 import { HERO_BOOT_JS } from "@/features/downloads/hero-rotation";
 import { FOUNDER } from "@/config/about";
 import { AUDIO_SESSION_BOOT_JS } from "@/lib/media/audio-session";
-import { Bricolage_Grotesque, Hanken_Grotesk, Inter, Outfit, Sora } from "next/font/google";
+/*
+  Self-hosted, not next/font/google (2026-12-14): the Google loader downloads
+  every face from fonts.gstatic.com during `next build`, and one bad answer to
+  the CI runner failed the whole deploy ("An error occurred in next/font").
+  These are the exact latin files Google serves, committed in app/fonts, so the
+  build never touches the network for fonts. Same output: next/font still
+  hashes, self-hosts and sizes the fallback for each file.
+*/
+import localFont from "next/font/local";
 import type { ReactNode } from "react";
 
 import { ThemeCacheSync } from "@/components/theme-cache-sync";
@@ -52,7 +60,7 @@ import { SITE_URL as siteUrl } from "@/lib/site";
  * Wired through the same `--font-sans` variable, so every surface inherits it via
  * Tailwind's `font-sans` with no per-component change.
  */
-const displaySans = Inter({ subsets: ["latin"], variable: "--font-sans" });
+const displaySans = localFont({ src: "./fonts/inter-var-latin.woff2", weight: "100 900", variable: "--font-sans", display: "swap" });
 
 /**
  * The BRAND face — used only for the "Frenz" / "Frenzsave" wordmark in the top
@@ -85,9 +93,12 @@ const displaySans = Inter({ subsets: ["latin"], variable: "--font-sans" });
  * two-weight headline (owner: "same design style"). A separate file, fetched only by a page that draws light Outfit text —
  * no other page pays for it; `swap` and no preload, as above.
  */
-const brandDisplay = Outfit({
-  subsets: ["latin"],
-  weight: ["300", "700"],
+const brandDisplay = localFont({
+  /* Google serves Outfit 300 and 700 as one variable file, declared twice. */
+  src: [
+    { path: "./fonts/outfit-var-latin.woff2", weight: "300", style: "normal" },
+    { path: "./fonts/outfit-var-latin.woff2", weight: "700", style: "normal" },
+  ],
   variable: "--font-brand",
   display: "swap",
   preload: false,
@@ -102,15 +113,15 @@ const brandDisplay = Outfit({
   default `adjustFontFallback` sizes the fallback to the face, so the swap does
   not shift the layout.
 */
-const frenzHeading = Sora({ subsets: ["latin"], variable: "--font-heading", display: "swap", preload: false });
-const frenzBody = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-body", display: "swap", preload: false });
+const frenzHeading = localFont({ src: "./fonts/sora-var-latin.woff2", weight: "100 800", variable: "--font-heading", display: "swap", preload: false });
+const frenzBody = localFont({ src: "./fonts/hanken-grotesk-var-latin.woff2", weight: "100 900", variable: "--font-body", display: "swap", preload: false });
 /*
   The Home hero's H1 (owner, 2026-10-18: "use a different font, more unique and
   premium"): Bricolage Grotesque, ONE static weight (800) and Latin only, so it is
   a single small file — "everything must be light weight". Only `font-display`
   text fetches it.
 */
-const frenzDisplay = Bricolage_Grotesque({ subsets: ["latin"], weight: ["800"], variable: "--font-display", display: "swap", preload: false });
+const frenzDisplay = localFont({ src: "./fonts/bricolage-grotesque-latin.woff2", weight: "800", variable: "--font-display", display: "swap", preload: false });
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════

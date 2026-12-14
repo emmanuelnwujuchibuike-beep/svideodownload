@@ -1,13 +1,7 @@
-import {
-  Caveat,
-  Comic_Neue,
-  Inter,
-  Merriweather,
-  Playfair_Display,
-  Poppins,
-  Quicksand,
-  Roboto_Mono,
-} from "next/font/google";
+/* Self-hosted latin files (lib/social/fonts), not next/font/google: the Google
+   loader fetches over the network during `next build` and a bad answer failed
+   the CI deploy (2026-12-14). Same files Google serves, same weights. */
+import localFont from "next/font/local";
 
 import type { ChatFontStyle } from "@/lib/social/chat-appearance";
 
@@ -23,14 +17,14 @@ import type { ChatFontStyle } from "@/lib/social/chat-appearance";
  * costs nothing for the vast majority of visitors who never open this
  * picker or whose chosen style is "default"/"minimal" (both font-free).
  */
-const merriweather = Merriweather({ subsets: ["latin"], weight: "400", display: "swap" });
-const playfair = Playfair_Display({ subsets: ["latin"], weight: "500", display: "swap" });
-const inter = Inter({ subsets: ["latin"], weight: "400", display: "swap" });
-const quicksand = Quicksand({ subsets: ["latin"], weight: "500", display: "swap" });
-const poppins = Poppins({ subsets: ["latin"], weight: "600", display: "swap" });
-const robotoMono = Roboto_Mono({ subsets: ["latin"], weight: "400", display: "swap" });
-const caveat = Caveat({ subsets: ["latin"], weight: "600", display: "swap" });
-const comicNeue = Comic_Neue({ subsets: ["latin"], weight: "700", display: "swap" });
+const merriweather = localFont({ src: "./fonts/merriweather-latin.woff2", weight: "400", display: "swap", adjustFontFallback: "Times New Roman" });
+const playfair = localFont({ src: "./fonts/playfair-display-latin.woff2", weight: "500", display: "swap", adjustFontFallback: "Times New Roman" });
+const inter = localFont({ src: "./fonts/inter-latin.woff2", weight: "400", display: "swap" });
+const quicksand = localFont({ src: "./fonts/quicksand-latin.woff2", weight: "500", display: "swap" });
+const poppins = localFont({ src: "./fonts/poppins-latin.woff2", weight: "600", display: "swap" });
+const robotoMono = localFont({ src: "./fonts/roboto-mono-latin.woff2", weight: "400", display: "swap" });
+const caveat = localFont({ src: "./fonts/caveat-latin.woff2", weight: "600", display: "swap" });
+const comicNeue = localFont({ src: "./fonts/comic-neue-latin.woff2", weight: "700", display: "swap" });
 
 /** `default` reuses whatever the app's own body font already is (Plus Jakarta
  *  Sans, set globally in app/layout.tsx) — empty class, zero extra load.

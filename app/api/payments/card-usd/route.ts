@@ -7,5 +7,6 @@ export const dynamic = "force-dynamic";
 
 /** GET /api/payments/card-usd → { on } — does the payment sheet show "Pay by card in USD"? (admin switch, default off) */
 export async function GET() {
-  return NextResponse.json({ on: await cardUsdSwitchOn() }, { headers: { "Cache-Control": "private, max-age=30" } });
+  // no browser cache (the site-wide API no-store rule): the server keeps the switch for 30 s itself
+  return NextResponse.json({ on: await cardUsdSwitchOn() });
 }

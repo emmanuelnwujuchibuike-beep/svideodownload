@@ -477,7 +477,7 @@ export function StoreProductsTab() {
   return (
     <Card>
       <h3 className="text-[15px] font-bold">Products</h3>
-      <p className="text-[12.5px] text-muted-foreground">Synced products go on sale by themselves at the automatic price (wholesale cost + the supplier's profit per sale, $1 unless changed), re-priced at every sync. A price typed here replaces it for that product. The member pays the price shown here, checked again on the server.</p>
+      <p className="text-[12.5px] text-muted-foreground">Synced products go on sale by themselves at the automatic price (wholesale cost + the supplier&apos;s profit per sale, $1 unless changed), re-priced at every sync. A price typed here replaces it for that product. The member pays the price shown here, checked again on the server.</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className="h-9 min-w-0 flex-1 rounded-xl border border-border bg-background px-2 text-sm" />
         <label className="flex items-center gap-1.5 text-xs font-semibold">

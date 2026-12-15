@@ -52,6 +52,7 @@ import type { DownloadRecord } from "@/types";
  *  next/previous clip in the queue plays instantly (owner: the next video should
  *  "never load at all or show loading"). Best-effort and no-op when already cached. */
 async function prefetchMedia(rec: DownloadRecord): Promise<void> {
+  if (rec.private) return; // a Private History item is never kept on the device
   try {
     const key = mediaKey(rec.url, rec.formatId, rec.kind);
     if (await getMedia(key)) return; // already on device
@@ -544,7 +545,7 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
         }
         if (!alive) return;
         const blob = new Blob(chunks as BlobPart[], { type: ct });
-        void saveMedia(key, blob);
+        if (!rec.private) void saveMedia(key, blob); // a Private History item is never kept on the device
         play(blob);
       } catch {
         if (alive && !controller.signal.aborted) {

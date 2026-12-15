@@ -51,7 +51,9 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
   { method: "GET", path: "/api/downloads/stats", auth: "session-optional", category: "download", description: "The download count beside the paste box and its sheet: total, last 24 h / 7 d / 30 d, top platforms, last 24 h by hour (files, not links). The same for everyone, never cached (fresh on every page open)." },
   { method: "POST", path: "/api/ops/worker-down", auth: "session-optional", category: "download", description: "A browser could not reach the download server (Railway): the site checks the server itself and, when it does not answer, emails the admin at once (one email per 10 minutes)." },
   { method: "GET", path: "/api/vault", auth: "session", category: "download", description: "A member's kept copy of one download (lib/vault/vault.ts): a 10-minute private link to their own vault file, or 404 when none was kept. History asks before the original link, so expired stories still play and save." },
-  { method: "DELETE", path: "/api/vault", auth: "session", category: "download", description: "A member's Remove / Clear history also deletes their kept copies: some downloads by url+formatId+kind, or all of them." },
+  { method: "DELETE", path: "/api/vault", auth: "session", category: "download", description: "A member's Remove / Clear history also deletes their kept copies: some downloads by url+formatId+kind, or all of them. Never a Private History copy." },
+  { method: "GET", path: "/api/history/private", auth: "session", category: "security", description: "Private History state (0354): PIN set, locked until, unlocked, timeout. Locked = titles and kinds only, never a URL or thumbnail. Never the hash." },
+  { method: "POST", path: "/api/history/private", auth: "session", category: "security", description: "Private History actions: set/change/reset PIN, unlock, lock, timeout, move to Private, return to History, delete, a short private link. Item actions need a live unlock session (httpOnly cookie)." },
   { method: "GET", path: "/api/v1/usage", auth: "api-key", category: "usage", description: "Your API usage and remaining quota." },
 
   /* ── app API (session) ── */

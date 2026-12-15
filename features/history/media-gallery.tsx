@@ -11,6 +11,8 @@ import {
   LayoutGrid,
   List as ListIcon,
   Loader2,
+  Lock,
+  LockOpen,
   MoreHorizontal,
   Music,
   Play,
@@ -229,10 +231,19 @@ export function MediaGallery({
   groupByDay = false,
   selection,
   frenz,
+  onMakePrivate,
+  onMakePublic,
+  openId,
 }: {
   items: DownloadRecord[];
   onToggleFavorite: (id: string) => void;
   onRemove: (id: string) => void;
+  /** PRIVATE HISTORY (0354): "Move to Private" in an item's menu. Absent = the action isn't offered. */
+  onMakePrivate?: (item: DownloadRecord) => void;
+  /** PRIVATE HISTORY: a private item's "Unlock and return to History". */
+  onMakePublic?: (item: DownloadRecord) => void;
+  /** Open this record's player as soon as it is in the list (a private item tapped before the PIN was entered). */
+  openId?: string | null;
   initialGrid?: number;
   initialList?: number;
   emptyText?: string;
@@ -379,8 +390,20 @@ export function MediaGallery({
       Continue Watching, the review player and the floating card all call
       `openPlayerQueue` and never see one.
     */
+    // a Private History item is watched on its own, without story ads
+    if (tapped?.private) return openPlayerQueue(sorted, idx);
     openPlayerQueueWithAds(sorted, idx, HISTORY_STORY_AD_EVERY);
   };
+
+  // a private item tapped while locked opens the moment the PIN has let it into the list — once per id
+  const openedId = useRef<string | null>(null);
+  useEffect(() => {
+    if (!openId || openedId.current === openId) return;
+    const idx = sorted.findIndex((r) => r.id === openId);
+    if (idx < 0) return;
+    openedId.current = openId;
+    openPlayerQueue(sorted, idx);
+  }, [openId, sorted]);
 
   /*
     Deep-link review (owner, 2026-08-04): the download-complete card links here
@@ -553,6 +576,8 @@ export function MediaGallery({
                         onRemove={() => onRemove(item.id)}
                         onPublishSound={() => setPublishTarget(item)}
                         onRetry={() => retry.begin(item)}
+                        onMakePrivate={onMakePrivate ? () => onMakePrivate(item) : undefined}
+                        onMakePublic={onMakePublic ? () => onMakePublic(item) : undefined}
                         selection={selection}
                       />
                     )),
@@ -616,7 +641,7 @@ export function MediaGallery({
         <div className={frenz ? "-mx-2 grid gap-0.5 sm:mx-0 sm:gap-1" : "grid gap-1.5 sm:gap-2"} style={{ gridTemplateColumns: `repeat(${effCols}, minmax(0, 1fr))` }}>
           {withGridAds(
             shown.map((item, i) => (
-              <GalleryTile frenz={!!frenz} key={item.id} item={item} eager={i < effCols * 5} onOpen={() => openAt(i)} onToggleFavorite={() => onToggleFavorite(item.id)} onRemove={() => onRemove(item.id)} onPublishSound={() => setPublishTarget(item)} onRetry={() => retry.begin(item)} selection={selection} />
+              <GalleryTile frenz={!!frenz} key={item.id} item={item} eager={i < effCols * 5} onOpen={() => openAt(i)} onToggleFavorite={() => onToggleFavorite(item.id)} onRemove={() => onRemove(item.id)} onPublishSound={() => setPublishTarget(item)} onRetry={() => retry.begin(item)} onMakePrivate={onMakePrivate ? () => onMakePrivate(item) : undefined} onMakePublic={onMakePublic ? () => onMakePublic(item) : undefined} selection={selection} />
             )),
             gridAds,
             0,
@@ -626,7 +651,7 @@ export function MediaGallery({
       ) : (
         <div className={frenz ? "-mx-2 overflow-hidden border-y border-frenz-line bg-frenz-card sm:mx-0 sm:rounded-2xl sm:border" : "overflow-hidden rounded-2xl border border-border/70 bg-card"}>
           {shown.map((item, i) => (
-            <ListRow key={item.id} item={item} onOpen={() => openAt(i)} onToggleFavorite={() => onToggleFavorite(item.id)} onRemove={() => onRemove(item.id)} onPublishSound={() => setPublishTarget(item)} onRetry={() => retry.begin(item)} selection={selection} />
+            <ListRow key={item.id} item={item} onOpen={() => openAt(i)} onToggleFavorite={() => onToggleFavorite(item.id)} onRemove={() => onRemove(item.id)} onPublishSound={() => setPublishTarget(item)} onRetry={() => retry.begin(item)} onMakePrivate={onMakePrivate ? () => onMakePrivate(item) : undefined} onMakePublic={onMakePublic ? () => onMakePublic(item) : undefined} selection={selection} />
           ))}
         </div>
       )}
@@ -704,9 +729,13 @@ function GalleryTile({
   onRemove,
   onPublishSound,
   onRetry,
+  onMakePrivate,
+  onMakePublic,
   selection,
 }: {
   item: DownloadRecord;
+  onMakePrivate?: () => void;
+  onMakePublic?: () => void;
   /** on screen at entry — the thumbnail loads now, not after an intersection pass */
   eager?: boolean;
   onOpen: () => void;
@@ -776,7 +805,7 @@ function GalleryTile({
         aria-pressed={selecting ? picked : undefined}
         className="absolute inset-0 h-full w-full"
       >
-        <SmartThumb src={item.thumbnail} alt="" eager={eager} onLoaded={keepHistoryThumb} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]" fallback={<DeviceThumb item={item} className="h-full w-full" fallback={<KindIcon className="h-7 w-7" />} />} />
+        <SmartThumb src={item.thumbnail} alt="" eager={eager} onLoaded={item.private ? undefined : keepHistoryThumb} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]" fallback={<DeviceThumb item={item} className="h-full w-full" fallback={<KindIcon className="h-7 w-7" />} />} />
         {frenz ? (
           /* only what the item is and where it came from (owner's screenshot): the type icon and the source */
           <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-8 text-white">
@@ -912,7 +941,7 @@ function GalleryTile({
         </span>
       ) : (
         <>
-          {frenz ? null : (
+          {(
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); tap(); setMenuOpen((o) => !o); }}
@@ -927,6 +956,14 @@ function GalleryTile({
 
           {/* A favourite is worth seeing at a glance without opening anything,
               so it keeps a corner of its own once it is set. */}
+          {/* PRIVATE HISTORY: a subtle lock and "Private" on every private tile */}
+          {item.private ? (
+            <span aria-label="Private" className={cn("pointer-events-none absolute top-1.5 flex h-6 items-center gap-1 rounded-full bg-black/55 px-2 text-[10.5px] font-semibold text-white", frenz ? "left-1.5" : "left-9")}>
+              <Lock className="h-3 w-3" aria-hidden />
+              Private
+            </span>
+          ) : null}
+
           {item.favorite && !frenz ? (
             <span aria-hidden className="pointer-events-none absolute right-1.5 top-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/55">
               <Heart className="h-3.5 w-3.5 fill-rose-500 text-rose-500" />
@@ -956,6 +993,16 @@ function GalleryTile({
                   <p className="line-clamp-3 border-b border-frenz-line px-3 pb-2.5 text-sm font-semibold leading-snug text-frenz-ink">{item.title}</p>
                 </>
               ) : null}
+              {/* PRIVATE HISTORY (owner 2026-12-15): Open first; a private item has only Open, Return, Delete */}
+              <TileAction icon={<Play className="h-3.5 w-3.5" />} label="Open" onClick={() => { setMenuOpen(false); onOpen(); }} />
+              {item.private ? (
+                <>
+                  {onMakePublic ? <TileAction icon={<LockOpen className="h-3.5 w-3.5" />} label="Unlock and return to History" onClick={() => { setMenuOpen(false); onMakePublic(); }} /> : null}
+                  <TileAction icon={<Trash2 className="h-3.5 w-3.5" />} label="Delete" destructive onClick={() => { onRemove(); setMenuOpen(false); }} />
+                </>
+              ) : (
+              <>
+              {onMakePrivate ? <TileAction icon={<Lock className="h-3.5 w-3.5" />} label="Move to Private" onClick={() => { setMenuOpen(false); onMakePrivate(); }} /> : null}
               <TileAction
                 icon={<Heart className={cn("h-3.5 w-3.5", item.favorite && "fill-rose-500 text-rose-500")} />}
                 label={item.favorite ? "Unfavourite" : "Favourite"}
@@ -993,6 +1040,8 @@ function GalleryTile({
                 destructive
                 onClick={() => { onRemove(); setMenuOpen(false); }}
               />
+              </>
+              )}
             </div>
             </MaybePortal>
           ) : null}
@@ -1050,7 +1099,7 @@ function TileAction({
  * (a Remove button next to a selection you are building is a mis-tap with an
  * irreversible result), and the state is announced through `aria-pressed`.
  */
-function ListRow({ item, onOpen, onToggleFavorite, onRemove, onPublishSound, onRetry, selection }: { item: DownloadRecord; onOpen: () => void; onToggleFavorite: () => void; onRemove: () => void; onPublishSound: () => void; onRetry: () => void; selection?: GallerySelection }) {
+function ListRow({ item, onOpen, onToggleFavorite, onRemove, onPublishSound, onRetry, onMakePrivate, onMakePublic, selection }: { item: DownloadRecord; onOpen: () => void; onToggleFavorite: () => void; onRemove: () => void; onPublishSound: () => void; onRetry: () => void; onMakePrivate?: () => void; onMakePublic?: () => void; selection?: GallerySelection }) {
   const selecting = !!selection?.active;
   const picked = !!selection?.selected.has(item.id);
   /* One handler for both hit areas — the thumbnail and the text block are two
@@ -1116,7 +1165,7 @@ function ListRow({ item, onOpen, onToggleFavorite, onRemove, onPublishSound, onR
         aria-pressed={selecting ? picked : undefined}
         className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-black/40 sm:h-16 sm:w-16"
       >
-        <SmartThumb src={item.thumbnail} alt="" onLoaded={keepHistoryThumb} className="h-full w-full object-cover" fallback={<DeviceThumb item={item} className="h-full w-full" fallback={<KindIcon className="h-5 w-5" />} />} />
+        <SmartThumb src={item.thumbnail} alt="" onLoaded={item.private ? undefined : keepHistoryThumb} className="h-full w-full object-cover" fallback={<DeviceThumb item={item} className="h-full w-full" fallback={<KindIcon className="h-5 w-5" />} />} />
         <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition group-hover:bg-black/25 group-hover:opacity-100">
           <Play className="h-5 w-5 fill-white text-white drop-shadow" />
         </span>
@@ -1180,7 +1229,24 @@ function ListRow({ item, onOpen, onToggleFavorite, onRemove, onPublishSound, onR
           reason. A Remove button beside a selection you are still building is a
           mis-tap with an irreversible result, and the row's whole width should
           be one target once Select is on. */}
+      {item.private ? (
+        <div className={cn("flex shrink-0 items-center", selecting && "hidden")}>
+          {onMakePublic ? (
+            <IconButton label="Unlock and return to History" onClick={onMakePublic}>
+              <LockOpen className="h-4 w-4" />
+            </IconButton>
+          ) : null}
+          <IconButton label="Delete" onClick={onRemove}>
+            <Trash2 className="h-4 w-4" />
+          </IconButton>
+        </div>
+      ) : (
       <div className={cn("flex shrink-0 items-center", selecting && "hidden")}>
+        {onMakePrivate ? (
+          <IconButton label="Move to Private" onClick={onMakePrivate}>
+            <Lock className="h-4 w-4" />
+          </IconButton>
+        ) : null}
         <IconButton label="Favorite" onClick={onToggleFavorite} active={item.favorite}>
           <Heart className={cn("h-4 w-4", item.favorite && "fill-current")} />
         </IconButton>
@@ -1222,6 +1288,7 @@ function ListRow({ item, onOpen, onToggleFavorite, onRemove, onPublishSound, onR
           <Trash2 className="h-4 w-4" />
         </IconButton>
       </div>
+      )}
     </div>
   );
 }

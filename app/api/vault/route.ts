@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { headPrivate, presignPrivateGet } from "@/lib/storage/r2";
 import { createClient } from "@/lib/supabase/server";
+import { privateUnlocked, privateVaultKeys } from "@/lib/private-history/server";
 import { deleteVaultItems, purgeVault, vaultEnabled, vaultKey } from "@/lib/vault/vault";
 
 export const runtime = "nodejs";
@@ -15,6 +16,10 @@ export const dynamic = "force-dynamic";
  *        404 when there is none (History then falls back to the original link, as before). Only ever their OWN key:
  *        the key is built from the verified user id, never taken from the request.
  * DELETE /api/vault { items: [{ url, formatId, kind }] } | { all: true } — their Remove / Clear history.
+ *
+ * 🔴 PRIVATE HISTORY (0354): a private item's copy is answered ONLY with a live unlock session (otherwise the same
+ * 404 as "not kept", so a locked browser learns nothing), and neither Remove nor Clear history here ever deletes one —
+ * only the private item's own Delete (POST /api/history/private) does.
  */
 
 async function memberId(): Promise<string | null> {
@@ -40,6 +45,9 @@ export async function GET(request: Request) {
   const uid = await memberId();
   if (!uid) return NextResponse.json({ error: "Sign in required." }, { status: 401, headers: noStore });
   const key = vaultKey(uid, parsed.data.url, parsed.data.formatId, parsed.data.kind);
+  const priv = await privateVaultKeys(uid);
+  if (!priv) return NextResponse.json({ error: "Not kept." }, { status: 404, headers: noStore }); // can't tell: fail closed
+  if (priv.has(key) && !(await privateUnlocked(uid))) return NextResponse.json({ error: "Not kept." }, { status: 404, headers: noStore });
   const kept = await headPrivate(key);
   if (!kept || kept.size <= 0) return NextResponse.json({ error: "Not kept." }, { status: 404, headers: noStore });
   return NextResponse.json({ url: await presignPrivateGet(key, 600), size: kept.size, contentType: kept.contentType }, { headers: noStore });
@@ -53,10 +61,13 @@ export async function DELETE(request: Request) {
   const uid = await memberId();
   if (!uid) return NextResponse.json({ error: "Sign in required." }, { status: 401, headers: noStore });
   if (!vaultEnabled()) return NextResponse.json({ ok: true, removed: 0 }, { headers: noStore });
+  const priv = await privateVaultKeys(uid);
+  if (!priv) return NextResponse.json({ error: "Couldn't remove the kept copies. Try again." }, { status: 503, headers: noStore });
   try {
-    if ("all" in parsed.data) return NextResponse.json({ ok: true, removed: await purgeVault(uid) }, { headers: noStore });
-    await deleteVaultItems(uid, parsed.data.items);
-    return NextResponse.json({ ok: true, removed: parsed.data.items.length }, { headers: noStore });
+    if ("all" in parsed.data) return NextResponse.json({ ok: true, removed: await purgeVault(uid, priv) }, { headers: noStore });
+    const items = parsed.data.items.filter((it) => !priv.has(vaultKey(uid, it.url, it.formatId, it.kind)));
+    await deleteVaultItems(uid, items);
+    return NextResponse.json({ ok: true, removed: items.length }, { headers: noStore });
   } catch (e) {
     console.error("[vault] delete failed", { error: e instanceof Error ? e.message.slice(0, 200) : "unknown" });
     return NextResponse.json({ error: "Couldn't remove the kept copies. Try again." }, { status: 503, headers: noStore });

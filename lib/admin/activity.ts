@@ -269,6 +269,7 @@ export async function fetchRecentActivity(
     let dlQ = db
       .from("downloads")
       .select("id, user_id, platform, title, format, status, created_at, source_url")
+      .eq("is_private", false) // a member's Private History (0354) is not shown to admins
       .order("created_at", { ascending: false })
       .limit(take);
     let visitsQ = db

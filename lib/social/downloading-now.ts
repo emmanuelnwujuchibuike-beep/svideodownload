@@ -29,6 +29,7 @@ export async function downloadingNow(viewerId: string, limit = 6): Promise<Downl
   const { data: recent, error } = await db
     .from("downloads")
     .select("user_id")
+    .eq("is_private", false) // Private History (0354) never shows anywhere public
     .gte("created_at", since)
     .not("user_id", "is", null)
     .neq("user_id", viewerId)

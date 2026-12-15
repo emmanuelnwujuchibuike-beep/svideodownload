@@ -49,6 +49,17 @@ import { clearIdentity } from "./identity-cache";
   never waits on it (AGENTS.md rule 4). Pages and API answers need nothing:
   only public pages are ever cached, and the API allowlist is empty.
 */
+function lockPrivateHistoryBeacon(): void {
+  try {
+    const body = new Blob([JSON.stringify({ action: "lock" })], { type: "application/json" });
+    if (!navigator.sendBeacon?.("/api/history/private", body)) {
+      void fetch("/api/history/private", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "lock" }), keepalive: true }).catch(() => undefined);
+    }
+  } catch {
+    /* no network API — the signout response still expires the cookie */
+  }
+}
+
 function forgetCachedImages(): void {
   try {
     if (typeof caches === "undefined") return;
@@ -62,6 +73,13 @@ function forgetCachedImages(): void {
 }
 
 export async function signOutClient(): Promise<void> {
+  /*
+    Private History locks on sign-out (2026-12-15). A beacon, never awaited: the
+    server revokes this browser's unlock and expires its httpOnly cookie, and the
+    /auth/signout response below expires that cookie as well, so a lost beacon
+    still leaves Private locked. Nothing here waits on it (AGENTS.md rule 4).
+  */
+  lockPrivateHistoryBeacon();
   clearIdentity();
 
   /*

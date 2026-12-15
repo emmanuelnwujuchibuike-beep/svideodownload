@@ -106,6 +106,7 @@ export async function fetchDownloadStats(): Promise<DownloadStats | null> {
         supabase
           .from("downloads")
           .select("platform, title, created_at")
+          .eq("is_private", false) // a member's Private History (0354) is not shown to admins
           .order("created_at", { ascending: false })
           .limit(8),
       ]);

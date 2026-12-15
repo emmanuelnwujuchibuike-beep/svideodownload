@@ -45,6 +45,11 @@ export const DATA_DOMAINS: DataDomain[] = [
       "coin_pins",
       "coin_pin_attempts",
       "coin_pin_resets",
+      // 0354: the Private History PIN (hash, attempts, reset codes) and its unlock sessions — function access only
+      "history_pins",
+      "history_pin_attempts",
+      "history_pin_resets",
+      "history_private_sessions",
       // 0301: the admin dashboard lock (dashboard password + PIN hashes, attempts, unlock sessions, emailed links) — function access only
       "admin_lock_credentials",
       "admin_lock_attempts",

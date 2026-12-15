@@ -76,8 +76,10 @@ describe("History thumbnails are kept on the device", () => {
     expect(src("public/sw/strategies.js")).toContain("SWX.fromHistoryThumbs = async function");
   });
 
-  it("both history tile kinds keep their thumbnail once it loads", () => {
-    expect(src("features/history/media-gallery.tsx").match(/onLoaded=\{keepHistoryThumb\}/g)?.length).toBe(2);
+  it("both history tile kinds keep their thumbnail once it loads — except a Private History item's (0354)", () => {
+    const gallery = src("features/history/media-gallery.tsx");
+    expect(gallery.match(/onLoaded=\{item\.private \? undefined : keepHistoryThumb\}/g)?.length).toBe(2);
+    expect(gallery.match(/onLoaded=\{[^}]*keepHistoryThumb/g)?.length).toBe(2); // no third, unguarded keeper
   });
 
   it("the worker version moved with it, in both files the browser diffs", () => {

@@ -160,8 +160,9 @@ export async function deleteVaultItems(userId: string, items: { url: string; for
 }
 
 /** Deletes a member's whole vault (Clear history, or their account being purged). Returns how many files went. */
-export async function purgeVault(userId: string): Promise<number> {
-  const keys = await listPrivatePrefix(vaultFolder(userId));
+export async function purgeVault(userId: string, keep: ReadonlySet<string> = new Set()): Promise<number> {
+  // `keep`: Clear history never takes a Private History file (0354) — only the private item's own Delete does
+  const keys = (await listPrivatePrefix(vaultFolder(userId))).filter((k) => !keep.has(k));
   for (const k of keys) await deletePrivate(k);
   return keys.length;
 }

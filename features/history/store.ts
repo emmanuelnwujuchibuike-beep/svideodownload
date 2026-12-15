@@ -174,6 +174,29 @@ export function removeDownload(id: string): void {
   if (gone) void pushVaultRemove(gone);
 }
 
+/**
+ * PRIVATE HISTORY (0354): drop records from THIS device's list only — no server delete, no vault delete. Used when an
+ * item has been made private (its row now lives on the server, hidden behind the PIN), here or on another device.
+ */
+export function forgetLocally(match: (r: DownloadRecord) => boolean): DownloadRecord[] {
+  load();
+  const gone = items.filter(match);
+  if (!gone.length) return gone;
+  items = items.filter((r) => !match(r));
+  persist();
+  emit();
+  return gone;
+}
+
+/** PRIVATE HISTORY: an item returned to normal History comes back into this device's list (its server row is normal again). */
+export function restoreLocally(record: DownloadRecord): void {
+  load();
+  const { private: _private, ...plain } = record;
+  items = [plain, ...items.filter((r) => !(r.url === plain.url && r.formatId === plain.formatId && r.kind === plain.kind))].sort((a, b) => b.createdAt - a.createdAt);
+  persist();
+  emit();
+}
+
 export function clearHistory(): void {
   items = [];
   persist();

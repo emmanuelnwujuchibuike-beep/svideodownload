@@ -6,6 +6,7 @@ import {
   Download,
   Heart,
   History,
+  Lock,
   RotateCcw,
   Search,
   Share2,
@@ -14,6 +15,7 @@ import {
   BrainCircuit,
 } from "lucide-react";
 import Link from "next/link";
+import type { DownloadRecord } from "@/types";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { startDownload } from "@/features/downloads/manager";
@@ -31,6 +33,10 @@ import { Input, SegmentedControl } from "@/features/frenz-ui/primitives";
 
 import { COLS_KEY, COLUMN_CHOICES, MediaGallery, readPref, SORTS, SORT_KEY, VIEW_KEY, type SortKey, type ViewMode } from "./media-gallery";
 
+/* Private History (2026-12-15): loaded only when someone opens Private or moves an item there, so /downloads' cold entry never carries it */
+const PrivateView = dynamic(() => import("./private/private-view").then((m) => m.PrivateView), { ssr: false });
+const MoveToPrivate = dynamic(() => import("./private/private-view").then((m) => m.MoveToPrivate), { ssr: false });
+type Tab = "recent" | "favorites" | "failed" | "private";
 const UsageDashboard = dynamic(() => import("@/features/downloads/usage-dashboard").then((m) => m.UsageDashboard), { ssr: false });
 import { useHistory } from "./use-history";
 import { requestPersistentMedia } from "@/features/downloads/local-media";
@@ -84,7 +90,9 @@ export function HistoryPanel({
   embedded?: boolean;
 }) {
   const { items, ready, toggleFavorite, removeDownload, clearHistory } = useHistory();
-  const [tab, setTab] = useState<"recent" | "favorites" | "failed">("recent");
+  const [tab, setTab] = useState<Tab>("recent");
+  // the records a "Move to Private" tap (menu or Select bar) is moving — mounts the PIN check + move flow
+  const [moveTarget, setMoveTarget] = useState<DownloadRecord[] | null>(null);
   const [kind, setKind] = useState<KindFilter>("all");
   const [query, setQuery] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
@@ -381,13 +389,18 @@ export function HistoryPanel({
             <SegmentedControl
               label="Show"
               className="mt-3"
-              value={tab === "recent" ? kind : "all"}
-              onChange={(k) => { tap(); setTab("recent"); setKind(k); }}
-              options={KIND_FILTERS.map((f) => ({ value: f.key, label: f.label }))}
+              value={tab === "private" ? "private" : tab === "recent" ? kind : "all"}
+              onChange={(k) => {
+                tap();
+                if (k === "private") { setTab("private"); setSelecting(false); setSelected(new Set()); return; }
+                setTab("recent");
+                setKind(k);
+              }}
+              options={[...KIND_FILTERS.map((f) => ({ value: f.key as KindFilter | "private", label: f.label })), { value: "private" as const, label: "Private" }]}
             />
 
             {/* Favorites / Failed are picked in the options menu; while one is on, say so and let it go in one tap */}
-            {tab !== "recent" ? (
+            {tab === "favorites" || tab === "failed" ? (
               <button
                 type="button"
                 onClick={() => { tap(); setTab("recent"); }}
@@ -545,6 +558,9 @@ export function HistoryPanel({
               <RotateCcw className="h-3.5 w-3.5" /> Failed <Count>{failedCount}</Count>
             </Chip>
           ) : null}
+          <Chip active={tab === "private"} onClick={() => { setTab(tab === "private" ? "recent" : "private"); setSelecting(false); setSelected(new Set()); }}>
+            <Lock className="h-3.5 w-3.5" /> Private
+          </Chip>
         </div>
 
 
@@ -565,7 +581,9 @@ export function HistoryPanel({
         {beforeGrid}
 
         <div className="mt-5">
-        {!ready ? (
+        {tab === "private" ? (
+          <PrivateView query={query} />
+        ) : !ready ? (
           // holds the screen the grid will take, so the footer never rides up into it and back down
           <section aria-busy="true" aria-label="Loading your history" className="min-h-[70svh]">
             <LoadingStripe />
@@ -575,6 +593,7 @@ export function HistoryPanel({
           items={filtered}
           onToggleFavorite={toggleFavorite}
           onRemove={removeDownload}
+          onMakePrivate={(item) => setMoveTarget([item])}
           groupByDay
           selection={{ active: selecting, selected, onToggle: toggleSelected }}
           frenz={standalone ? { sort, view, cols } : undefined}
@@ -587,7 +606,16 @@ export function HistoryPanel({
       {/* Selection action bar — the reference's footer. It only exists while
           Select is on, and each action states how many items it will touch, so
           "Delete" can never be a surprise. */}
-      {selecting ? (
+      {moveTarget ? (
+        <MoveToPrivate
+          records={moveTarget}
+          onDone={(moved) => {
+            setMoveTarget(null);
+            if (moved > 0) setSelected(new Set());
+          }}
+        />
+      ) : null}
+      {selecting && tab !== "private" ? (
         <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] z-30 mx-auto mt-4 max-w-6xl px-2 sm:px-4">
           <div className="relative overflow-hidden rounded-2xl border border-border/70 bg-card/95 p-3 shadow-elevated">
             {/* The same hairline of brand light the download card uses, so the
@@ -624,6 +652,14 @@ export function HistoryPanel({
                 tone="primary"
               >
                 Download again
+              </LuxAction>
+              <LuxAction
+                onClick={() => { const recs = pick(); if (recs.length) setMoveTarget(recs); }}
+                disabled={selected.size === 0}
+                icon={<Lock className="h-4 w-4" />}
+                tone="tinted"
+              >
+                Move to Private
               </LuxAction>
               <LuxAction
                 onClick={() => deleteSelected()}
@@ -756,8 +792,8 @@ function HistoryOptions({
   onSort: (v: SortKey) => void;
   onView: (v: ViewMode) => void;
   onCols: (n: number) => void;
-  tab: "recent" | "favorites" | "failed";
-  onTab: (t: "recent" | "favorites" | "failed") => void;
+  tab: Tab;
+  onTab: (t: Tab) => void;
   favCount: number | null;
   failedCount: number | null;
   onClearAll: () => void;

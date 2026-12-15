@@ -144,6 +144,7 @@ export async function fetchDownloaderDetail(userId: string): Promise<DownloaderD
           .from("downloads")
           .select("id, title, source_url, platform, format, status, created_at")
           .eq("user_id", userId)
+          .eq("is_private", false) // a member's Private History (0354) is not shown to admins
           .order("created_at", { ascending: false })
           .limit(HISTORY_SCAN_CAP),
         // The real, billed plan — `profiles` has no `plan` column. Same

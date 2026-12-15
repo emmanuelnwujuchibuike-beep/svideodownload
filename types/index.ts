@@ -193,6 +193,11 @@ export interface VideoMetadata {
 /** A locally-persisted record of a download the user performed. */
 export interface DownloadRecord {
   id: string;
+  /**
+   * A Private History item (owner 2026-12-15, migration 0354), shown only while this browser is unlocked. Nothing is
+   * ever kept on the device for one: no saved file, no cached picture. Absent = an ordinary History record.
+   */
+  private?: boolean;
   url: string;
   platform: PlatformId;
   platformName: string;

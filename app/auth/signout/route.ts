@@ -47,7 +47,8 @@ export async function POST(request: Request) {
   try {
     const cookieStore = await cookies();
     for (const c of cookieStore.getAll()) {
-      if (c.name.startsWith("sb-")) {
+      // fz_private = this browser's Private History unlock (lib/private-history/server.ts) — signing out locks it
+      if (c.name.startsWith("sb-") || c.name === "fz_private") {
         res.cookies.set(c.name, "", { path: "/", maxAge: 0 });
       }
     }

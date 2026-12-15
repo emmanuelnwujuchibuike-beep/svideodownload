@@ -20,7 +20,7 @@ import type { MediaKind } from "@/types";
 const THUMB_WIDTH = 320;
 const thumbKey = (key: string) => `thumb:${key}`;
 
-type Item = { url: string; formatId: string; kind: MediaKind };
+type Item = { url: string; formatId: string; kind: MediaKind; private?: boolean };
 
 /** One frame of `src` (a blob: or a CORS-readable link), drawn THUMB_WIDTH wide, as a JPEG. */
 function drawFrame(src: string, kind: MediaKind): Promise<Blob | null> {
@@ -116,7 +116,8 @@ async function makeThumb(item: Item): Promise<Blob | null> {
     const link = await vaultLink(item);
     if (link) pic = await drawFrame(link, item.kind);
   }
-  if (pic) await saveMedia(thumbKey(key), pic, { warm: false }).catch(() => undefined);
+  // a Private History item's picture is never kept on the device
+  if (pic && !item.private) await saveMedia(thumbKey(key), pic, { warm: false }).catch(() => undefined);
   return pic;
 }
 

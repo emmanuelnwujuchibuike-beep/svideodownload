@@ -11,6 +11,29 @@
  */
 const STIFF = 260;
 const DAMP = 22;
+/** Integration sub-step (s): small enough to stay stable at STIFF 260 whatever the frame gap. */
+const SUB_STEP = 0.004;
+
+export interface SpringState {
+  x: number;
+  vx: number;
+  w: number;
+  vw: number;
+}
+
+/** The pill spring after `elapsed` seconds of real time toward `to`, in SUB_STEP sub-steps (pure; tested). */
+export function advanceSpring(s: SpringState, to: { x: number; w: number }, elapsed: number): SpringState {
+  let { x, vx, w, vw } = s;
+  const n = Math.max(1, Math.ceil(elapsed / SUB_STEP));
+  const dt = elapsed / n;
+  for (let i = 0; i < n; i++) {
+    vx += ((to.x - x) * STIFF - vx * DAMP) * dt;
+    x += vx * dt;
+    vw += ((to.w - w) * STIFF - vw * DAMP) * dt;
+    w += vw * dt;
+  }
+  return { x, vx, w, vw };
+}
 
 export interface NavPill {
   /** The active tab may have changed (a tap, a route change): spring to it. */
@@ -53,17 +76,25 @@ export function attachNavPill(nav: HTMLElement, pill: HTMLElement): NavPill {
     paint(false);
   };
   const step = (now: number) => {
-    const dt = Math.min((now - last) / 1000, 1 / 30);
+    /*
+      🔴 REAL TIME, NOT ONE CAPPED STEP PER FRAME (owner 2026-12-15: the nav "freezes for about 1 s" on a tap). The tap
+      also starts the next page's render, which can hold the main thread for a moment. The old step was capped at 1/30 s
+      per frame, so after a held frame the spring picked up where it froze and replayed its bounce late, behind the
+      label (a CSS transition, which keeps real time). Now the whole elapsed time is integrated in 4 ms sub-steps
+      (stable at this stiffness), so after any stall the pill is exactly where the spring would be by now.
+    */
+    const elapsed = Math.min(Math.max((now - last) / 1000, 0), 2);
     last = now;
     const t = target();
     if (!t) {
       raf = 0;
       return;
     }
-    vx += ((t.x - x) * STIFF - vx * DAMP) * dt;
-    x += vx * dt;
-    vw += ((t.w - w) * STIFF - vw * DAMP) * dt;
-    w += vw * dt;
+    const next = advanceSpring({ x, vx, w, vw }, t, elapsed);
+    x = next.x;
+    vx = next.vx;
+    w = next.w;
+    vw = next.vw;
     paint(true);
     if (Math.abs(t.x - x) < 0.3 && Math.abs(vx) < 4 && Math.abs(t.w - w) < 0.3 && Math.abs(vw) < 4) {
       jump();

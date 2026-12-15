@@ -91,7 +91,8 @@ describe("entering /history shows the stripe, never a white screen", () => {
       would fail on code that was never part of the bug.
     */
     // 2026-10-10: the not-ready state is now the grid slot only (the page's layout paints around it)
-    const start = panel.indexOf("{!ready ? (");
+    // 2026-12-15: the Private History view (0354) comes first, so the not-ready branch reads `) : !ready ? (`
+    const start = panel.indexOf("!ready ? (");
     expect(start).toBeGreaterThan(-1);
     const branch = panel.slice(start, panel.indexOf("<MediaGallery", start));
     // the tint that caused the original report, and the grid of tiles that replaced it

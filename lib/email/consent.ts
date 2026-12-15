@@ -130,6 +130,8 @@ export const DIRECT_EMAIL_KINDS = {
   coin_pin_reset: "security",
   // closeout: "your transaction PIN was changed / reset" (lib/coin/notify.ts) — never optional, never the PIN
   coin_pin_security: "security",
+  // 0354: a code to reset your Private History PIN (app/api/history/private) — never optional
+  history_pin_reset: "security",
   // 2026-10-23: a failed AI job, to the administrators only (lib/ai/failure-alert.ts)
   admin_ai_failure: "transactional",
   // Phase 4: an admin's test of a campaign email, to their OWN verified address only (lib/email/member-email.ts sendAdminTestEmail)

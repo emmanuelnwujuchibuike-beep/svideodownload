@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 
+import SubscriptionCards from "@/components/SubscriptionCards";
 import { GlassSheetShell } from "@/features/ui/glass-sheet-shell";
 import { SectionTitle } from "@/features/wallet/wallet-ui";
 import { cn } from "@/lib/utils";
@@ -84,62 +85,7 @@ export function StoreSection({ products, orders, availableCents, walletEnabled }
 
   return (
     <section id="digital-codes" aria-label="Digital codes">
-      <SectionTitle>Gift cards &amp; subscriptions</SectionTitle>
-      {products.length === 0 ? (
-        <div className="mx-4 flex items-center gap-3 rounded-[22px] border border-white bg-white px-4 py-4 shadow-frenz-card dark:border-frenz-line dark:bg-frenz-fill/70">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-frenz-violet/10 text-frenz-violet">
-            <Gift size={22} aria-hidden />
-          </span>
-          <span className="min-w-0">
-            <span className="block text-[14px] font-semibold text-frenz-ink">No codes listed right now</span>
-            <span className="block text-[12.5px] text-frenz-muted">Gift cards and subscriptions are paid from this wallet and delivered here at once.</span>
-          </span>
-        </div>
-      ) : null}
-      {products.length ? (
-        <>
-          {cats.length > 2 ? (
-            <div className="mb-1 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="tablist" aria-label="Categories">
-              {cats.map((c) => (
-                <button key={c.id} type="button" role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)} className={cn("flex h-9 shrink-0 touch-manipulation items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition active:scale-95", cat === c.id ? "bg-frenz-ink text-white dark:bg-white dark:text-frenz-ink" : "bg-frenz-fill text-frenz-ink")}>
-                  <c.Icon size={15} aria-hidden />
-                  {c.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          <ul className="mx-4 mt-2 grid grid-cols-2 gap-3">
-            {shown.map((p) => {
-              const face = faceValue(p.faceValueMinor, p.faceCurrency);
-              return (
-                <li key={p.id}>
-                  <button type="button" onClick={() => open(p)} className="flex h-full w-full touch-manipulation flex-col items-start gap-2 rounded-[22px] border border-white bg-white p-3.5 text-left shadow-frenz-card outline-none transition active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-frenz-blue dark:border-frenz-line dark:bg-frenz-fill/70">
-                    {p.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- admin-set brand art, small and lazy
-                      <img src={p.imageUrl} alt="" loading="lazy" decoding="async" width={44} height={44} className="h-11 w-11 rounded-xl object-cover" />
-                    ) : (
-                      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-frenz-violet/10 text-frenz-violet">
-                        <ProductIcon category={p.category} className="h-[22px] w-[22px]" />
-                      </span>
-                    )}
-                    <span className="line-clamp-2 text-[14px] font-semibold leading-snug text-frenz-ink">{p.name}</span>
-                    {face ? <span className="text-xs text-frenz-muted">{face} value</span> : null}
-                    <span className="mt-auto flex w-full items-center justify-between">
-                      <span className="text-[15px] font-bold text-frenz-ink">{usd(p.priceCents)}</span>
-                      {p.redemptionCountry ? (
-                        <span className="flex items-center gap-1 text-[11px] font-semibold text-frenz-muted">
-                          <Globe size={12} aria-hidden />
-                          {p.redemptionCountry}
-                        </span>
-                      ) : null}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </>
-      ) : null}
+      <SubscriptionCards />
 
       {orders.length ? (
         <>

@@ -1,29 +1,16 @@
 "use client";
 
-import { ChevronRight, Gamepad2, Gift, Globe, ReceiptText, ShieldCheck, Tv } from "lucide-react";
+import { ChevronRight, Gift, Globe, ReceiptText, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 
-import SubscriptionCards from "@/components/SubscriptionCards";
+import SubscriptionCards, { brandLook, type SubscriptionProduct } from "@/components/SubscriptionCards";
 import { GlassSheetShell } from "@/features/ui/glass-sheet-shell";
 import { SectionTitle } from "@/features/wallet/wallet-ui";
-import { cn } from "@/lib/utils";
 
 import { countryName, faceValue, type MemberOrder, newIdempotencyKey, type OrderStage, type StoreProduct, storeApi, usd } from "./api";
 import { OrderProgress } from "./order-progress";
-
-const CATEGORIES: { id: string; label: string; Icon: typeof Gift }[] = [
-  { id: "all", label: "All", Icon: Gift },
-  { id: "gift_card", label: "Gift cards", Icon: Gift },
-  { id: "subscription", label: "Subscriptions", Icon: Tv },
-  { id: "gaming", label: "Gaming", Icon: Gamepad2 },
-];
-
-function ProductIcon({ category, className }: { category: string; className?: string }) {
-  const Icon = category === "subscription" ? Tv : category === "gaming" ? Gamepad2 : Gift;
-  return <Icon className={className} aria-hidden />;
-}
 
 /**
  * Digital codes, right under the wallet dashboard on /wallet (0351, owner 2026-12-14: "they should be displayed below
@@ -33,15 +20,11 @@ function ProductIcon({ category, className }: { category: string; className?: st
  */
 export function StoreSection({ products, orders, availableCents, walletEnabled }: { products: StoreProduct[]; orders: MemberOrder[]; availableCents: number; walletEnabled: boolean }) {
   const router = useRouter();
-  const [cat, setCat] = useState("all");
   const [picked, setPicked] = useState<StoreProduct | null>(null);
   const [stage, setStage] = useState<OrderStage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const key = useRef<string | null>(null);
   const timers = useRef<number[]>([]);
-
-  const shown = useMemo(() => (cat === "all" ? products : products.filter((p) => p.category === cat)), [products, cat]);
-  const cats = CATEGORIES.filter((c) => c.id === "all" || products.some((p) => p.category === c.id));
 
   const open = (p: StoreProduct) => {
     setPicked(p);
@@ -79,13 +62,45 @@ export function StoreSection({ products, orders, availableCents, walletEnabled }
     router.push(`/wallet/store/orders/${o.id}?new=1`);
   };
 
+  // the real store, drawn as poster cards: the server's price (supplier cost + margin), its logo, its brand colour
+  const cards = useMemo<SubscriptionProduct[]>(
+    () =>
+      products.map((p) => {
+        const face = faceValue(p.faceValueMinor, p.faceCurrency);
+        return {
+          id: p.id,
+          title: p.name,
+          priceLabel: usd(p.priceCents),
+          description: face ? `${face} value${p.redemptionCountry ? ` · ${p.redemptionCountry}` : ""}` : p.category === "subscription" ? "Subscription" : p.category === "gaming" ? "Gaming" : "Gift card",
+          logoUrl: p.imageUrl ?? undefined,
+          ...brandLook(p.brand ?? p.name),
+        };
+      }),
+    [products],
+  );
+
   const short = picked ? picked.priceCents > availableCents : false;
 
   if (!walletEnabled) return null;
 
   return (
     <section id="digital-codes" aria-label="Digital codes">
-      <SubscriptionCards />
+      {products.length === 0 ? (
+        <>
+          <SectionTitle>Gift cards &amp; subscriptions</SectionTitle>
+          <div className="mx-4 flex items-center gap-3 rounded-[22px] border border-white bg-white px-4 py-4 shadow-frenz-card dark:border-frenz-line dark:bg-frenz-fill/70">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-frenz-violet/10 text-frenz-violet">
+              <Gift size={22} aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[14px] font-semibold text-frenz-ink">No codes listed right now</span>
+              <span className="block text-[12.5px] text-frenz-muted">Gift cards and subscriptions are paid from this wallet and delivered here at once.</span>
+            </span>
+          </div>
+        </>
+      ) : (
+        <SubscriptionCards products={cards} onSelect={(c) => { const p = products.find((x) => x.id === c.id); if (p) open(p); }} />
+      )}
 
       {orders.length ? (
         <>

@@ -5,61 +5,57 @@ import { useState } from "react";
 /**
  * Frenzsave — Gift cards & subscriptions (cinematic poster cards)
  * - Tall poster cards (2:3), 2 per row
- * - 4 featured on the wallet screen, "See all" shows all 20
- * - Each card: brand icon, title, price, one-line description
+ * - 4 on the wallet screen, "See all" shows every product
+ * - Each card: brand logo, title, price, one-line description
  *
- * Prices are SAMPLE values. Icons load from a dev favicon service so the
- * cards render now; for launch, use the official logos / card art from
- * your gift card supplier (set logoUrl and posterUrl).
+ * Fed by the real store (features/store): products, logos and prices come from
+ * the server (supplier cost plus the store margin), never sample values. A tap
+ * opens the real buy sheet, where the server checks the price again.
  */
 
 export type SubscriptionProduct = {
   id: string;
   title: string;
-  price: number;
+  /** the server price, already formatted (e.g. "$11.00") */
+  priceLabel: string;
   description: string; // keep short, ~30 chars
   logoUrl?: string;
   posterUrl?: string; // optional full-bleed artwork
   brandColor: string;
   logoMode?: "color" | "white"; // "white" for dark one-colour logos
-  featured?: boolean;
 };
 
-const devLogo = (domain: string) =>
-  `https://www.google.com/s2/favicons?domain=${domain}&sz=256`;
+/** Brand light for the poster; any brand not listed gets the Frenz violet. */
+const BRAND_COLORS: Record<string, string> = {
+  netflix: "#E50914", "google play": "#01875F", spotify: "#1DB954", claude: "#D97757", chatgpt: "#10A37F", openai: "#10A37F",
+  youtube: "#FF0000", "apple music": "#FA243C", apple: "#8E8E93", itunes: "#8E8E93", "prime video": "#00A8E1", amazon: "#FF9900",
+  "disney+": "#113CCF", disney: "#113CCF", showmax: "#E4007C", dstv: "#0072CE", boomplay: "#F5A623", xbox: "#107C10",
+  playstation: "#003791", psn: "#003791", steam: "#66C0F4", canva: "#00C4CC", microsoft: "#D83B01", uber: "#5B5B5B",
+  roblox: "#E2231A", "free fire": "#F7931E", pubg: "#F2A900", razer: "#44D62C", nintendo: "#E60012",
+};
+const WHITE_LOGO = new Set(["apple", "itunes", "uber"]);
+export const FRENZ_VIOLET = "#6D28D9";
 
-export const SAMPLE_PRODUCTS: SubscriptionProduct[] = [
-  { id: "netflix", title: "Netflix", price: 15.49, description: "1 month Standard", logoUrl: devLogo("netflix.com"), brandColor: "#E50914", featured: true },
-  { id: "google-play", title: "Google Play", price: 10, description: "Apps, games & more", logoUrl: devLogo("play.google.com"), brandColor: "#01875F", featured: true },
-  { id: "spotify", title: "Spotify Premium", price: 11.99, description: "1 month ad‑free music", logoUrl: devLogo("spotify.com"), brandColor: "#1DB954", featured: true },
-  { id: "claude-pro", title: "Claude Pro", price: 20, description: "1 month AI assistant", logoUrl: devLogo("claude.ai"), brandColor: "#D97757", featured: true },
-  { id: "chatgpt-plus", title: "ChatGPT Plus", price: 20, description: "1 month AI assistant", logoUrl: devLogo("chatgpt.com"), brandColor: "#10A37F" },
-  { id: "youtube-premium", title: "YouTube Premium", price: 13.99, description: "No ads, background play", logoUrl: devLogo("youtube.com"), brandColor: "#FF0000" },
-  { id: "apple-music", title: "Apple Music", price: 10.99, description: "1 month streaming", logoUrl: devLogo("music.apple.com"), brandColor: "#FA243C" },
-  { id: "apple-gift", title: "Apple Gift Card", price: 25, description: "App Store & iCloud", logoUrl: devLogo("apple.com"), brandColor: "#8E8E93", logoMode: "white" },
-  { id: "prime-video", title: "Prime Video", price: 8.99, description: "1 month movies & shows", logoUrl: devLogo("primevideo.com"), brandColor: "#00A8E1" },
-  { id: "disney-plus", title: "Disney+", price: 9.99, description: "1 month streaming", logoUrl: devLogo("disneyplus.com"), brandColor: "#113CCF" },
-  { id: "showmax", title: "Showmax", price: 6, description: "African originals", logoUrl: devLogo("showmax.com"), brandColor: "#E4007C" },
-  { id: "dstv", title: "DStv Compact", price: 12, description: "1 month TV bouquet", logoUrl: devLogo("dstv.com"), brandColor: "#0072CE" },
-  { id: "boomplay", title: "Boomplay", price: 2, description: "1 month premium", logoUrl: devLogo("boomplay.com"), brandColor: "#F5A623" },
-  { id: "xbox-game-pass", title: "Xbox Game Pass", price: 16.99, description: "Hundreds of games", logoUrl: devLogo("xbox.com"), brandColor: "#107C10" },
-  { id: "playstation-plus", title: "PlayStation Plus", price: 9.99, description: "1 month online play", logoUrl: devLogo("playstation.com"), brandColor: "#003791" },
-  { id: "steam", title: "Steam Wallet", price: 20, description: "PC games & DLC", logoUrl: devLogo("steampowered.com"), brandColor: "#66C0F4" },
-  { id: "canva-pro", title: "Canva Pro", price: 14.99, description: "Pro design tools", logoUrl: devLogo("canva.com"), brandColor: "#00C4CC" },
-  { id: "microsoft-365", title: "Microsoft 365", price: 9.99, description: "Office + 1TB storage", logoUrl: devLogo("microsoft.com"), brandColor: "#D83B01" },
-  { id: "amazon", title: "Amazon Gift Card", price: 25, description: "Shop millions of items", logoUrl: devLogo("amazon.com"), brandColor: "#FF9900" },
-  { id: "uber", title: "Uber Gift Card", price: 15, description: "Rides & Uber Eats", logoUrl: devLogo("uber.com"), brandColor: "#5B5B5B", logoMode: "white" },
-];
-
-const formatPrice = (n: number, currency = "USD") =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n);
+/** The poster colour and logo treatment for a brand name (case-insensitive, longest match wins). */
+export function brandLook(brand: string | null | undefined): { brandColor: string; logoMode?: "white" } {
+  const name = (brand ?? "").toLowerCase();
+  const key = Object.keys(BRAND_COLORS)
+    .sort((x, y) => y.length - x.length)
+    .find((k) => name.includes(k));
+  const color = key ? BRAND_COLORS[key] : undefined;
+  if (!key || !color) return { brandColor: FRENZ_VIOLET };
+  return WHITE_LOGO.has(key) ? { brandColor: color, logoMode: "white" } : { brandColor: color };
+}
 
 function Icon({ p, size }: { p: SubscriptionProduct; size: number }) {
   const [failed, setFailed] = useState(false);
   return p.logoUrl && !failed ? (
+    // eslint-disable-next-line @next/next/no-img-element -- store brand art, small and lazy
     <img
       src={p.logoUrl}
       alt=""
+      loading="lazy"
+      decoding="async"
       onError={() => setFailed(true)}
       style={{
         width: size * 0.62,
@@ -79,8 +75,9 @@ function PosterCard({ p, onSelect }: { p: SubscriptionProduct; onSelect?: (p: Su
 
   return (
     <button
+      type="button"
       onClick={() => onSelect?.(p)}
-      aria-label={`${p.title}, ${formatPrice(p.price)}`}
+      aria-label={`${p.title}, ${p.priceLabel}`}
       className="fz-poster"
       style={{
         ...s.card,
@@ -121,31 +118,32 @@ function PosterCard({ p, onSelect }: { p: SubscriptionProduct; onSelect?: (p: Su
       <span style={s.info}>
         <span style={s.title}>{p.title}</span>
         <span style={s.desc}>{p.description}</span>
-        <span style={s.price}>{formatPrice(p.price)}</span>
+        <span style={s.price}>{p.priceLabel}</span>
       </span>
     </button>
   );
 }
 
 export default function SubscriptionCards({
-  products = SAMPLE_PRODUCTS,
+  products,
   onSelect,
 }: {
-  products?: SubscriptionProduct[];
+  products: SubscriptionProduct[];
   onSelect?: (p: SubscriptionProduct) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
-  const featured = products.filter((p) => p.featured).slice(0, 4);
-  const visible = showAll ? products : featured.length === 4 ? featured : products.slice(0, 4);
+  const visible = showAll ? products : products.slice(0, 4);
 
   return (
     <section style={s.section}>
       <style>{css}</style>
       <div style={s.header}>
         <h2 style={s.h2}>Gift cards &amp; subscriptions</h2>
-        <button style={s.seeAll} onClick={() => setShowAll((v) => !v)}>
-          {showAll ? "Show less" : "See all"}
-        </button>
+        {products.length > 4 ? (
+          <button type="button" style={s.seeAll} onClick={() => setShowAll((v) => !v)}>
+            {showAll ? "Show less" : "See all"}
+          </button>
+        ) : null}
       </div>
 
       <div style={s.grid}>

@@ -37,6 +37,7 @@ import { COLS_KEY, COLUMN_CHOICES, MediaGallery, readPref, SORTS, SORT_KEY, VIEW
 const PrivateView = dynamic(() => import("./private/private-view").then((m) => m.PrivateView), { ssr: false });
 const MoveToPrivate = dynamic(() => import("./private/private-view").then((m) => m.MoveToPrivate), { ssr: false });
 type Tab = "recent" | "favorites" | "failed" | "private";
+const PRIVATE_SEEN_KEY = "svd:private-seen:v1";
 const UsageDashboard = dynamic(() => import("@/features/downloads/usage-dashboard").then((m) => m.UsageDashboard), { ssr: false });
 import { useHistory } from "./use-history";
 import { requestPersistentMedia } from "@/features/downloads/local-media";
@@ -93,6 +94,16 @@ export function HistoryPanel({
   const [tab, setTab] = useState<Tab>("recent");
   // the records a "Move to Private" tap (menu or Select bar) is moving — mounts the PIN check + move flow
   const [moveTarget, setMoveTarget] = useState<DownloadRecord[] | null>(null);
+  // the small "New" tag on the Private tab button (2026-12-15) — gone once the member has opened Private on this device
+  const [privateNew, setPrivateNew] = useState(false);
+  useEffect(() => {
+    try { setPrivateNew(localStorage.getItem(PRIVATE_SEEN_KEY) !== "1"); } catch { /* storage blocked: no tag */ }
+  }, []);
+  useEffect(() => {
+    if (tab !== "private" || !privateNew) return;
+    setPrivateNew(false);
+    try { localStorage.setItem(PRIVATE_SEEN_KEY, "1"); } catch { /* storage blocked */ }
+  }, [tab, privateNew]);
   const [kind, setKind] = useState<KindFilter>("all");
   const [query, setQuery] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
@@ -396,7 +407,7 @@ export function HistoryPanel({
                 setTab("recent");
                 setKind(k);
               }}
-              options={[...KIND_FILTERS.map((f) => ({ value: f.key as KindFilter | "private", label: f.label })), { value: "private" as const, label: "Private" }]}
+              options={[...KIND_FILTERS.map((f) => ({ value: f.key as KindFilter | "private", label: f.label })), { value: "private" as const, label: "Private", tag: privateNew ? "New" : undefined }]}
             />
 
             {/* Favorites / Failed are picked in the options menu; while one is on, say so and let it go in one tap */}
@@ -560,6 +571,7 @@ export function HistoryPanel({
           ) : null}
           <Chip active={tab === "private"} onClick={() => { setTab(tab === "private" ? "recent" : "private"); setSelecting(false); setSelected(new Set()); }}>
             <Lock className="h-3.5 w-3.5" /> Private
+            {privateNew ? <span className="rounded-full bg-gradient-to-r from-blue-600 to-violet-600 px-1.5 py-px text-[10px] font-bold leading-tight text-white">New</span> : null}
           </Chip>
         </div>
 

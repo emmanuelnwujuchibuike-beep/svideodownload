@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { getMedia, mediaKey, saveMedia } from "@/features/downloads/local-media";
 import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
+import { getSessionMedia, keepSessionMedia } from "@/features/history/private/session-media";
 import type { MediaKind } from "@/types";
 
 /**
@@ -101,10 +102,11 @@ async function vaultLink(item: Item): Promise<string | null> {
 async function makeThumb(item: Item): Promise<Blob | null> {
   if (item.kind === "audio") return null;
   const key = mediaKey(item.url, item.formatId, item.kind);
-  const saved = await getMedia(thumbKey(key));
+  // a Private item: its picture lives in memory for the unlocked session only (never on the device)
+  const saved = item.private ? getSessionMedia(thumbKey(key)) : await getMedia(thumbKey(key));
   if (saved) return saved;
   let pic: Blob | null = null;
-  const file = await getMedia(key);
+  const file = item.private ? getSessionMedia(key) : await getMedia(key);
   if (file) {
     const local = URL.createObjectURL(file);
     try {
@@ -117,7 +119,8 @@ async function makeThumb(item: Item): Promise<Blob | null> {
     if (link) pic = await drawFrame(link, item.kind);
   }
   // a Private History item's picture is never kept on the device
-  if (pic && !item.private) await saveMedia(thumbKey(key), pic, { warm: false }).catch(() => undefined);
+  if (pic && item.private) keepSessionMedia(thumbKey(key), pic);
+  else if (pic) await saveMedia(thumbKey(key), pic, { warm: false }).catch(() => undefined);
   return pic;
 }
 
@@ -126,9 +129,11 @@ export function DeviceThumb({ item, className, fallback }: { item: Item; classNa
   const [src, setSrc] = useState<string | null>(null);
 
   const { url, formatId, kind } = item;
+  const isPrivate = !!item.private;
   useEffect(() => {
     const el = box.current;
-    const item = { url, formatId, kind };
+    // 🔴 `private` rides along: without it a Private item's frame was saved to the device
+    const item = { url, formatId, kind, private: isPrivate };
     if (!el || item.kind === "audio") return;
     let live = true;
     let made: string | null = null;
@@ -154,7 +159,7 @@ export function DeviceThumb({ item, className, fallback }: { item: Item; classNa
       io.disconnect();
       if (made) URL.revokeObjectURL(made);
     };
-  }, [url, formatId, kind]);
+  }, [url, formatId, kind, isPrivate]);
 
   return (
     <div ref={box} className={className}>

@@ -11,6 +11,7 @@ import { recordView, suspendPlayback } from "@/lib/media/video-coordinator";
 
 import { cancelUploadAhead, getUploadAhead, releaseUploadAhead, startUploadAhead } from "@/features/create/upload-ahead";
 import { getMedia, mediaKey, saveMedia } from "@/features/downloads/local-media";
+import { getSessionMedia, keepSessionMedia } from "@/features/history/private/session-media";
 import {
   closePlayer,
   isPlayable,
@@ -503,7 +504,8 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
 
     (async () => {
       const key = mediaKey(rec.url, rec.formatId, rec.kind);
-      const cached = await getMedia(key);
+      // a Private item: held in memory for the unlocked session (never on the device), so a second tap is instant
+      const cached = rec.private ? getSessionMedia(key) : await getMedia(key);
       if (!alive) return;
       if (cached) return play(cached);
 
@@ -545,7 +547,8 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
         }
         if (!alive) return;
         const blob = new Blob(chunks as BlobPart[], { type: ct });
-        if (!rec.private) void saveMedia(key, blob); // a Private History item is never kept on the device
+        if (rec.private) keepSessionMedia(key, blob); // memory only, emptied on lock — a Private item is never kept on the device
+        else void saveMedia(key, blob);
         play(blob);
       } catch {
         if (alive && !controller.signal.aborted) {

@@ -279,7 +279,8 @@ export function SegmentedControl<T extends string>({
   className,
 }: {
   label: string;
-  options: readonly { value: T; label: string }[];
+  /** `tag`: an optional tiny badge on the segment corner (e.g. "New") — never part of the accessible name twice */
+  options: readonly { value: T; label: string; tag?: string }[];
   value: T;
   onChange: (value: T) => void;
   className?: string;
@@ -315,11 +316,16 @@ export function SegmentedControl<T extends string>({
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(o.value)}
             className={cn(
-              "min-h-11 rounded-xl px-2 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet",
+              "relative min-h-11 rounded-xl px-2 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet",
               on ? "bg-frenz-card font-bold text-frenz-ink shadow-frenz-raised" : "font-semibold text-frenz-ink/80",
             )}
           >
             {o.label}
+            {o.tag ? (
+              <span className="pointer-events-none absolute -right-0.5 -top-1.5 rounded-full bg-gradient-to-r from-blue-600 to-violet-600 px-1.5 py-px text-[9.5px] font-bold leading-tight text-white shadow-sm">
+                {o.tag}
+              </span>
+            ) : null}
           </button>
         );
       })}

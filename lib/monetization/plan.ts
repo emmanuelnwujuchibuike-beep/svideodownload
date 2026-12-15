@@ -119,6 +119,8 @@ export interface PlanLimits {
   batch: boolean;
   apiAccess: boolean;
   apiDailyLimit: number;
+  /** Private History (0354) storage, in bytes; null = no cap. Free: 1 GB (owner, 2026-12-15). */
+  privateStorageBytes: number | null;
 }
 
 /**
@@ -143,9 +145,9 @@ export interface PlanLimits {
   a deploy if 150 turns out to be too generous.
 */
 export const DEFAULT_PLAN_LIMITS: Record<BillingPlan, PlanLimits> = {
-  free: { ads: true, dailyDownloads: 150, batch: false, apiAccess: true, apiDailyLimit: 50 },
-  pro: { ads: false, dailyDownloads: 1000, batch: true, apiAccess: true, apiDailyLimit: 500 },
-  business: { ads: false, dailyDownloads: 10000, batch: true, apiAccess: true, apiDailyLimit: 50000 },
+  free: { ads: true, dailyDownloads: 150, batch: false, apiAccess: true, apiDailyLimit: 50, privateStorageBytes: 1024 ** 3 },
+  pro: { ads: false, dailyDownloads: 1000, batch: true, apiAccess: true, apiDailyLimit: 500, privateStorageBytes: null },
+  business: { ads: false, dailyDownloads: 10000, batch: true, apiAccess: true, apiDailyLimit: 50000, privateStorageBytes: null },
 };
 
 const PLANS: BillingPlan[] = ["free", "pro", "business"];

@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchRecordMedia } from "@/features/downloads/fetch-download";
 import { deleteMedia, getMedia, mediaKey } from "@/features/downloads/local-media";
 import { forgetLocally, getSnapshot, restoreLocally } from "@/features/history/store";
 import { HISTORY_THUMB_CACHE } from "@/features/history/thumb-keep";
@@ -18,11 +19,11 @@ import type { DownloadRecord, MediaKind, PlatformId } from "@/types";
 export type PrivateItem = {
   id: string;
   match: string;
-  title: string;
-  kind: string;
-  platform: string;
-  createdAt: string;
-  // only while unlocked
+  // only while unlocked (locked, the server sends just the id and the fingerprint)
+  title?: string;
+  kind?: string;
+  platform?: string;
+  createdAt?: string;
   url?: string;
   thumbnail?: string | null;
   formatId?: string;
@@ -37,6 +38,8 @@ export type PrivateState = {
   unlocked: boolean;
   timeoutMinutes: number;
   vault: boolean;
+  /** bytes kept in Private and the plan cap (null = none, Pro / Business); null when it couldn't be read */
+  storage: { used: number; limit: number | null } | null;
   items: PrivateItem[];
 };
 
@@ -49,8 +52,8 @@ export async function getPrivateState(): Promise<PrivateState | null> {
     const r = await fetch(ENDPOINT, { cache: "no-store", credentials: "same-origin" });
     if (!r.ok) return null;
     const j = (await r.json()) as Partial<PrivateState>;
-    if (!j.signedIn) return { signedIn: false, pinSet: false, lockedUntil: null, unlocked: false, timeoutMinutes: 5, vault: false, items: [] };
-    return { signedIn: true, pinSet: !!j.pinSet, lockedUntil: j.lockedUntil ?? null, unlocked: !!j.unlocked, timeoutMinutes: Number(j.timeoutMinutes) || 5, vault: !!j.vault, items: j.items ?? [] };
+    if (!j.signedIn) return { signedIn: false, pinSet: false, lockedUntil: null, unlocked: false, timeoutMinutes: 5, vault: false, storage: null, items: [] };
+    return { signedIn: true, pinSet: !!j.pinSet, lockedUntil: j.lockedUntil ?? null, unlocked: !!j.unlocked, timeoutMinutes: Number(j.timeoutMinutes) || 5, vault: !!j.vault, storage: j.storage ?? null, items: j.items ?? [] };
   } catch {
     return null;
   }
@@ -117,22 +120,35 @@ export async function forgetPrivateLocally(items: PrivateItem[]): Promise<number
 export type MoveResult = { ok: true; moved: number } | { ok: false; error: string; reason?: string };
 
 /**
- * Move to Private. For each item: if this device holds the file and the vault does not, the file goes up to the
- * member's private vault FIRST (a short presigned upload); only once the server has marked the rows private are the
- * device copy and pictures deleted. A file that can't be secured stops the move — nothing is ever left half-done.
+ * Move to Private. For each item, its file is saved to the member's private vault FIRST (already kept, this device's
+ * copy, or fetched once); only once the server has marked the rows private are the device copy and pictures deleted. A file that can't be secured stops the move — nothing is ever left half-done.
  */
 export async function moveToPrivate(records: DownloadRecord[], onProgress?: (done: number, total: number) => void): Promise<MoveResult> {
   const list = records.filter((r) => /^https?:\/\//.test(r.url));
   if (!list.length) return { ok: false, error: "Nothing to move." };
   let done = 0;
   for (const r of list) {
-    const blob = await getMedia(mediaKey(r.url, r.formatId, r.kind)).catch(() => null);
-    if (blob) {
-      const prep = await privateAction<{ kept?: boolean; putUrl?: string }>("prepare", { url: r.url, formatId: r.formatId, kind: r.kind, contentType: blob.type });
-      if (!prep.ok) return { ok: false, error: prep.error };
+    /*
+      Every private item is SAVED to the member's private server storage before it goes private (owner 2026-12-15: "it
+      should save to the account and in server storage"), so opening it never fetches the original again. The vault
+      may already keep it (downloaded signed in); else this device's copy goes up; else it is fetched once, through the
+      same door as any download, and goes up. A file that can't be saved stops the move — nothing half-done.
+    */
+    const first = await privateAction<{ kept?: boolean; putUrl?: string }>("prepare", { url: r.url, formatId: r.formatId, kind: r.kind });
+    if (!first.ok) return { ok: false, error: first.error, reason: first.reason };
+    if (!first.data.kept) {
+      let blob: Blob | null = await getMedia(mediaKey(r.url, r.formatId, r.kind)).catch(() => null);
+      if (!blob) {
+        const res = await fetchRecordMedia(r).catch(() => null);
+        blob = res?.ok ? await res.blob().catch(() => null) : null;
+      }
+      if (!blob || blob.size === 0) return { ok: false, error: `Couldn't save "${r.title || "this item"}" to your Private storage — its original is no longer available.` };
+      // asked again WITH the size: Free's 1 GB is checked before anything is uploaded
+      const prep = await privateAction<{ kept?: boolean; putUrl?: string }>("prepare", { url: r.url, formatId: r.formatId, kind: r.kind, contentType: blob.type, size: blob.size });
+      if (!prep.ok) return { ok: false, error: prep.error, reason: prep.reason };
       if (!prep.data.kept && prep.data.putUrl) {
         const put = await fetch(prep.data.putUrl, { method: "PUT", body: blob, headers: { "Content-Type": blob.type || "application/octet-stream" } }).catch(() => null);
-        if (!put?.ok) return { ok: false, error: `Couldn't secure "${r.title || "this item"}". Check your connection and try again.` };
+        if (!put?.ok) return { ok: false, error: `Couldn't save "${r.title || "this item"}" to your Private storage. Check your connection and try again.` };
       }
     }
     onProgress?.(++done, list.length);
@@ -159,7 +175,7 @@ export async function moveToPrivate(records: DownloadRecord[], onProgress?: (don
 
 /** An unlocked private item as a History record (for the existing gallery and player), marked private. */
 export function asRecord(i: PrivateItem): DownloadRecord | null {
-  if (!i.url || !i.formatId) return null;
+  if (!i.url || !i.formatId || !i.platform) return null;
   const platform = i.platform as PlatformId;
   return {
     id: `private:${i.id}`,
@@ -167,13 +183,13 @@ export function asRecord(i: PrivateItem): DownloadRecord | null {
     url: i.url,
     platform,
     platformName: PLATFORMS[platform]?.name ?? i.platform,
-    title: i.title,
+    title: i.title ?? "",
     thumbnail: i.thumbnail ?? null,
     formatId: i.formatId,
-    kind: i.kind as MediaKind,
+    kind: (i.kind ?? "video") as MediaKind,
     qualityLabel: i.qualityLabel ?? "",
     size: i.size ?? null,
-    createdAt: new Date(i.createdAt).getTime(),
+    createdAt: i.createdAt ? new Date(i.createdAt).getTime() : Date.now(),
     favorite: false,
   };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { FileAudio, Image as ImageIcon, KeyRound, Lock, LockOpen, Settings2, Video } from "lucide-react";
+import { KeyRound, Lock, LockOpen, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -13,12 +13,13 @@ import type { DownloadRecord } from "@/types";
 
 import { asRecord, deletePrivate, forgetPrivateLocally, getPrivateState, lockPrivateNow, moveToPrivate, privateAction, type PrivateState, returnToHistory } from "./client";
 import { type PinMode, PinSheet } from "./pin-sheet";
+import { clearSessionMedia } from "./session-media";
 
 /**
  * The History page's PRIVATE filter (owner 2026-12-15, migration 0354). Lives inside History — no new page.
  *
- * LOCKED: each private item is a lock tile — its name and type, never a picture or a link (the server sends none).
- * Tapping one asks for the PIN, then opens it. UNLOCKED: the same gallery and player as History, fed from the server's
+ * ONE PIN FOR THE WHOLE TAB (owner 2026-12-15): opening Private asks for the PIN at once. LOCKED, nothing of any item
+ * shows — the server sends only ids and one-way fingerprints. UNLOCKED: the same gallery and player as History, fed from the server's
  * private list; nothing is kept on the device. It locks again after the member's inactivity timeout, when the app has
  * been in the background that long, on Lock, and on sign-out — and the server enforces every one of those itself.
  */
@@ -28,7 +29,6 @@ function tap() {
   playSound("tap");
 }
 
-const KIND_ICON: Record<string, typeof Video> = { video: Video, image: ImageIcon, audio: FileAudio };
 const TIMEOUTS = [1, 5, 15, 30, 60] as const;
 
 export function PrivateView({ query }: { query: string }) {
@@ -38,6 +38,7 @@ export function PrivateView({ query }: { query: string }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
 
+  const asked = useRef(false);
   const load = useCallback(async () => {
     const s = await getPrivateState();
     if (!s) return setFailed(true);
@@ -45,15 +46,24 @@ export function PrivateView({ query }: { query: string }) {
     setState(s);
     // anything private that this device still lists (made private on another device) leaves it now
     if (s.items.length) void forgetPrivateLocally(s.items);
+    // the tab itself is behind the PIN: opening Private asks for it straight away (once — closing the sheet keeps it shut)
+    if (s.signedIn && s.pinSet && !s.unlocked && !asked.current) {
+      asked.current = true;
+      setSheet("unlock");
+    }
   }, []);
   useEffect(() => {
     void load();
+    // leaving the Private tab drops every private file and picture held in memory
+    return clearSessionMedia;
   }, [load]);
 
   const lock = useCallback(() => {
     lockPrivateNow();
+    clearSessionMedia();
     setOpenId(null);
-    setState((s) => (s ? { ...s, unlocked: false, items: s.items.map(({ id, match, title, kind, platform, createdAt }) => ({ id, match, title, kind, platform, createdAt })) } : s));
+    setSettings(false);
+    setState((s) => (s ? { ...s, unlocked: false, items: s.items.map(({ id, match }) => ({ id, match })) } : s));
   }, []);
 
   /*
@@ -90,7 +100,6 @@ export function PrivateView({ query }: { query: string }) {
   const records = useMemo(() => (state?.unlocked ? state.items.map(asRecord).filter((r): r is DownloadRecord => !!r) : []), [state]);
   const q = query.trim().toLowerCase();
   const shown = useMemo(() => (q ? records.filter((r) => r.title.toLowerCase().includes(q) || r.platformName.toLowerCase().includes(q)) : records), [records, q]);
-  const lockedShown = useMemo(() => (state && !state.unlocked ? state.items.filter((i) => !q || i.title.toLowerCase().includes(q)) : []), [state, q]);
 
   const onPinDone = async (mode: PinMode) => {
     setSheet(null);
@@ -110,6 +119,7 @@ export function PrivateView({ query }: { query: string }) {
     if (!r.ok) return r.status === 401 ? (lock(), setSheet("unlock")) : void toast(r.error, "error");
     toast("Deleted.", "success");
     setState((s) => (s ? { ...s, items: s.items.filter((i) => `private:${i.id}` !== id) } : s));
+    void load(); // the storage meter
   };
 
   const makePublic = async (rec: DownloadRecord) => {
@@ -117,6 +127,7 @@ export function PrivateView({ query }: { query: string }) {
     if (!r.ok) return r.status === 401 ? (lock(), setSheet("unlock")) : void toast(r.error, "error");
     toast("Back in History.", "success");
     setState((s) => (s ? { ...s, items: s.items.filter((i) => `private:${i.id}` !== rec.id) } : s));
+    void load(); // the storage meter
   };
 
   const setTimeoutMinutes = async (m: number) => {
@@ -163,35 +174,39 @@ export function PrivateView({ query }: { query: string }) {
     );
   }
 
+  if (!state.unlocked) {
+    return (
+      <>
+        <Notice icon={<Lock size={22} aria-hidden />} title="Private is locked" body="Enter your PIN to see your private downloads.">
+          <Button onClick={() => { tap(); setSheet("unlock"); }}>Enter PIN</Button>
+        </Notice>
+        {sheets}
+      </>
+    );
+  }
+
+  const st = state.storage;
   return (
     <div className="frenz-ui">
-      {/* the bar: what is here, locked or open, and the controls */}
+      {/* the bar: what is here, how much of the plan it uses, and the controls */}
       <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl bg-frenz-fill px-3.5 py-2.5">
         <span className="flex min-w-0 items-center gap-2 text-[13.5px] font-semibold text-frenz-ink">
-          {state.unlocked ? <LockOpen size={16} className="shrink-0 text-frenz-violet" aria-hidden /> : <Lock size={16} className="shrink-0 text-frenz-violet" aria-hidden />}
+          <LockOpen size={16} className="shrink-0 text-frenz-violet" aria-hidden />
           <span className="truncate">
-            {state.items.length} private · {state.unlocked ? `locks after ${state.timeoutMinutes} min` : "locked"}
+            {st && st.limit !== null ? `${bytes(st.used)} of ${bytes(st.limit)} used` : `${state.items.length} private`} · locks after {state.timeoutMinutes} min
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-1.5">
-          {state.unlocked ? (
-            <>
-              <button type="button" aria-label="Private History settings" aria-expanded={settings} onClick={() => { tap(); setSettings((v) => !v); }} className="flex h-9 w-9 items-center justify-center rounded-full text-frenz-ink active:scale-95">
-                <Settings2 size={18} aria-hidden />
-              </button>
-              <Button small onClick={() => { tap(); lock(); }}>
-                Lock
-              </Button>
-            </>
-          ) : (
-            <Button small onClick={() => { tap(); setSheet("unlock"); }}>
-              Unlock
-            </Button>
-          )}
+          <button type="button" aria-label="Private History settings" aria-expanded={settings} onClick={() => { tap(); setSettings((v) => !v); }} className="flex h-9 w-9 items-center justify-center rounded-full text-frenz-ink active:scale-95">
+            <Settings2 size={18} aria-hidden />
+          </button>
+          <Button small onClick={() => { tap(); lock(); }}>
+            Lock
+          </Button>
         </span>
       </div>
 
-      {state.unlocked && settings ? (
+      {settings ? (
         <div className="mb-3 rounded-2xl border border-frenz-line p-3.5">
           <p className="text-[13px] font-semibold text-frenz-ink">Lock automatically after</p>
           <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Lock automatically after">
@@ -207,9 +222,17 @@ export function PrivateView({ query }: { query: string }) {
         </div>
       ) : null}
 
+      {st && st.limit !== null ? (
+        <div className="-mt-1 mb-3 px-1" aria-hidden>
+          <div className="h-1.5 overflow-hidden rounded-full bg-frenz-fill">
+            <div className="h-full rounded-full bg-gradient-to-r from-blue-600 to-violet-600" style={{ width: `${Math.min(100, (st.used / Math.max(1, st.limit)) * 100)}%` }} />
+          </div>
+        </div>
+      ) : null}
+
       {state.items.length === 0 ? (
         <p className="py-10 text-center text-[14px] text-frenz-muted">Nothing private yet. Choose Move to Private on any download.</p>
-      ) : state.unlocked ? (
+      ) : (
         <MediaGallery
           items={shown}
           onToggleFavorite={() => undefined}
@@ -218,30 +241,6 @@ export function PrivateView({ query }: { query: string }) {
           openId={openId}
           emptyText="No private items match your search."
         />
-      ) : (
-        <ul className="grid grid-cols-3 gap-1.5" aria-label="Private items (locked)">
-          {lockedShown.map((i) => {
-            const Kind = KIND_ICON[i.kind] ?? Video;
-            return (
-              <li key={i.id}>
-                <button
-                  type="button"
-                  onClick={() => { tap(); setOpenId(`private:${i.id}`); setSheet("unlock"); }}
-                  aria-label={`${i.title || "Private item"}, locked. Enter your PIN to open.`}
-                  className="flex aspect-[3/4] w-full flex-col justify-between rounded-lg bg-frenz-fill p-2 text-left active:scale-[0.98]"
-                >
-                  <span className="flex items-center justify-between">
-                    <span className="flex h-6 items-center gap-1 rounded-full bg-frenz-ink/80 px-2 text-[10.5px] font-semibold text-white dark:bg-white/20">
-                      <Lock className="h-3 w-3" aria-hidden /> Private
-                    </span>
-                    <Kind className="h-4 w-4 text-frenz-muted" aria-hidden />
-                  </span>
-                  <span className="line-clamp-3 text-[12px] font-semibold leading-snug text-frenz-ink">{i.title || "Private item"}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
       )}
       {sheets}
     </div>
@@ -302,6 +301,12 @@ export function MoveToPrivate({ records, onDone }: { records: DownloadRecord[]; 
       }}
     />
   );
+}
+
+function bytes(n: number): string {
+  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(n >= 10 * 1024 ** 3 ? 0 : 1).replace(/\.0$/, "")} GB`;
+  if (n >= 1024 ** 2) return `${Math.round(n / 1024 ** 2)} MB`;
+  return `${Math.max(0, Math.round(n / 1024))} KB`;
 }
 
 function Notice({ icon, title, body, children }: { icon: React.ReactNode; title: string; body: string; children?: React.ReactNode }) {

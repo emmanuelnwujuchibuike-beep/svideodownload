@@ -6,11 +6,13 @@ import { hasResend, sendProductEmail } from "@/lib/email/resend";
 import {
   changePrivatePin,
   completePrivatePinReset,
+  formatBytes,
   lockPrivate,
   memberEmail,
   memberId,
   privatePinStatus,
   privateRows,
+  privateStorage,
   privateUnlocked,
   requestPrivatePinReset,
   SEP,
@@ -47,13 +49,23 @@ export const dynamic = "force-dynamic";
 const noStore = { "Cache-Control": "no-store" };
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: noStore });
 
+/** Free is full: the same plain answer from prepare and move (a signed-in member, so naming Pro is right). */
+function storageFull(used: number, limit: number) {
+  return {
+    error: `Private holds up to ${formatBytes(limit)} on Free, and you're using ${formatBytes(used)}. Remove something from Private, or go Pro for unlimited Private storage.`,
+    reason: "storage_full",
+    used,
+    limit,
+  };
+}
+
 export async function GET() {
   const uid = await memberId();
   if (!uid) return json({ signedIn: false });
   const status = await privatePinStatus(uid);
   if (!status) return json({ error: "Private History isn't available right now." }, 503);
   const unlocked = status.set ? await privateUnlocked(uid) : false;
-  const rows = status.set ? await privateRows(uid) : [];
+  const [rows, storage] = await Promise.all([status.set ? privateRows(uid) : Promise.resolve([]), privateStorage(uid)]);
   if (!rows) return json({ error: "Private History isn't available right now." }, 503);
   const seen = new Set<string>();
   const items = rows.flatMap((r) => {
@@ -61,10 +73,12 @@ export async function GET() {
     const match = createHash("sha256").update(`${r.source_url}|${f.formatId}|${f.kind}`).digest("hex").slice(0, 48);
     if (seen.has(match)) return []; // one tile per download, however many rows it had (Return / Delete take them all)
     seen.add(match);
-    const base = { id: r.id, match, title: r.title ?? "", kind: f.kind, platform: r.platform, createdAt: r.created_at };
-    return [unlocked ? { ...base, url: r.source_url, thumbnail: r.thumbnail, formatId: f.formatId, qualityLabel: f.qualityLabel, size: f.size } : base];
+    // LOCKED: the whole Private tab sits behind the PIN (owner 2026-12-15) — only the id and the one-way fingerprint
+    // (so each device can drop its own copy of an item made private elsewhere), not even a title
+    if (!unlocked) return [{ id: r.id, match }];
+    return [{ id: r.id, match, title: r.title ?? "", kind: f.kind, platform: r.platform, createdAt: r.created_at, url: r.source_url, thumbnail: r.thumbnail, formatId: f.formatId, qualityLabel: f.qualityLabel, size: f.size }];
   });
-  return json({ signedIn: true, pinSet: status.set, lockedUntil: status.lockedUntil, unlocked, timeoutMinutes: status.timeoutMinutes, vault: vaultEnabled(), items });
+  return json({ signedIn: true, pinSet: status.set, lockedUntil: status.lockedUntil, unlocked, timeoutMinutes: status.timeoutMinutes, vault: vaultEnabled(), storage, items });
 }
 
 const pin = z.string().max(12);
@@ -88,7 +102,7 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("reset_request") }),
   z.object({ action: z.literal("reset_complete"), code: z.string().max(12), next: pin, confirm: pin }),
   z.object({ action: z.literal("timeout"), minutes: z.number().int() }),
-  z.object({ action: z.literal("prepare"), ...media, contentType: z.string().max(120).optional() }),
+  z.object({ action: z.literal("prepare"), ...media, contentType: z.string().max(120).optional(), size: z.number().int().nonnegative().optional() }),
   z.object({ action: z.literal("move"), items: z.array(moveItem).min(1).max(200) }),
   z.object({ action: z.literal("unprivate"), ids }),
   z.object({ action: z.literal("delete"), ids }),
@@ -155,16 +169,31 @@ export async function POST(request: Request) {
       const key = vaultKey(uid, b.url, b.formatId, b.kind);
       const kept = await headPrivate(key);
       if (kept && kept.size > 0) return json({ kept: true });
+      // Free is full (or this file would overfill it): refuse BEFORE anything is uploaded
+      const st = await privateStorage(uid);
+      if (!st) return json({ error: "Private History isn't available right now." }, 503);
+      if (st.limit !== null && st.used + (b.size ?? 0) > st.limit) return json(storageFull(st.used, st.limit), 403);
       return json({ kept: false, putUrl: await presignPrivatePut(key, 600) });
     }
     case "move": {
       const status = await privatePinStatus(uid);
       if (!status) return json({ error: "Private History isn't available right now." }, 503);
       if (!status.set) return json({ error: "Create your Private PIN first.", reason: "no_pin" }, 409);
+      // what each item keeps in the private vault — counted against the plan cap BEFORE any row changes (Free: 1 GB)
+      const sizes = await Promise.all(b.items.map(async (it) => (vaultEnabled() ? (await headPrivate(vaultKey(uid, it.url, it.formatId, it.kind)))?.size ?? 0 : 0)));
+      // every private item lives in the member's private server storage (owner 2026-12-15) — never only at its source
+      if (!vaultEnabled()) return json({ error: "Private storage isn't available right now." }, 503);
+      const unsaved = b.items.findIndex((_, n) => !sizes[n]);
+      if (unsaved >= 0) return json({ error: `"${b.items[unsaved]!.title || "That item"}" isn't saved to your Private storage yet. Try again.`, reason: "not_saved" }, 409);
+      const st = await privateStorage(uid);
+      if (!st) return json({ error: "Private History isn't available right now." }, 503);
+      const adding = sizes.reduce((a, n) => a + n, 0);
+      if (st.limit !== null && st.used + adding > st.limit) return json(storageFull(st.used, st.limit), 403);
       const db = createAdminClient();
       const now = new Date().toISOString();
       const moved: { url: string; formatId: string; kind: string; id: string; kept: boolean }[] = [];
-      for (const it of b.items) {
+      for (const [n, it] of b.items.entries()) {
+        const bytes = sizes[n] ?? 0;
         // EVERY row of the member's for this download (its synced id + any duplicate by url + format + kind): one left
         // behind would keep the link in normal History
         const found = new Set<string>();
@@ -183,20 +212,20 @@ export async function POST(request: Request) {
         }
         let rowId: string | null = [...found][0] ?? null;
         if (rowId) {
-          const { error } = await db.from("downloads").update({ is_private: true, private_since: now }).in("id", [...found]).eq("user_id", uid);
+          const { error } = await db.from("downloads").update({ is_private: true, private_since: now, private_bytes: bytes }).in("id", [...found]).eq("user_id", uid);
           if (error) return json({ error: "Couldn't make that private. Try again." }, 503);
         } else {
           // never synced (made on this device before sign-in): the private row is created here
           const format = [it.formatId, it.kind, it.qualityLabel ?? "", it.size ?? "", "", ""].join(SEP);
           const { data, error } = await db
             .from("downloads")
-            .insert({ user_id: uid, source_url: it.url, platform: it.platform, title: it.title ?? null, thumbnail: it.thumbnail ?? null, format, is_private: true, private_since: now })
+            .insert({ user_id: uid, source_url: it.url, platform: it.platform, title: it.title ?? null, thumbnail: it.thumbnail ?? null, format, is_private: true, private_since: now, private_bytes: bytes })
             .select("id")
             .single();
           if (error || !data) return json({ error: "Couldn't make that private. Try again." }, 503);
           rowId = (data as { id: string }).id;
         }
-        const kept = vaultEnabled() ? !!(await headPrivate(vaultKey(uid, it.url, it.formatId, it.kind)))?.size : false;
+        const kept = bytes > 0;
         moved.push({ url: it.url, formatId: it.formatId, kind: it.kind, id: rowId, kept });
       }
       return json({ ok: true, moved });
@@ -227,7 +256,7 @@ export async function POST(request: Request) {
       const rows = all.filter((r) => chosen.has(sig(r)));
       if (b.action === "unprivate") {
         if (!rows.length) return json({ ok: true });
-        const { error } = await db.from("downloads").update({ is_private: false, private_since: null }).in("id", rows.map((r) => r.id)).eq("user_id", uid).eq("is_private", true);
+        const { error } = await db.from("downloads").update({ is_private: false, private_since: null, private_bytes: null }).in("id", rows.map((r) => r.id)).eq("user_id", uid).eq("is_private", true);
         return error ? json({ error: "Couldn't move that back. Try again." }, 503) : json({ ok: true });
       }
       // delete: the rows and their kept files

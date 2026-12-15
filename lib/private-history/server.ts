@@ -4,6 +4,7 @@ import { createHmac, randomBytes, randomInt, scrypt as scryptCb, type ScryptOpti
 import { cookies } from "next/headers";
 
 import { pinPepper } from "@/lib/coin/pin";
+import { getPlanLimits, getUserPlan } from "@/lib/monetization/plan";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { vaultKey } from "@/lib/vault/vault";
@@ -299,6 +300,39 @@ export async function privateRows(userId: string): Promise<PrivateRow[] | null> 
     out.push(...(data as PrivateRow[]));
     if (data.length < 1000) return out;
   }
+}
+
+export type PrivateStorage = { used: number; limit: number | null };
+
+/**
+ * How much Private holds for this member, and their plan's cap (Free 1 GB, owner 2026-12-15; Pro/Business none —
+ * lib/monetization/plan.ts privateStorageBytes, which the admin plan_limits override can change). null = can't tell:
+ * callers that would ADD to Private fail closed.
+ */
+export async function privateStorage(userId: string): Promise<PrivateStorage | null> {
+  const [plan, limits] = await Promise.all([getUserPlan(userId), getPlanLimits()]);
+  const limit = limits[plan]?.privateStorageBytes ?? null;
+  let used = 0;
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await createAdminClient()
+      .from("downloads")
+      .select("id, private_bytes")
+      .eq("user_id", userId)
+      .eq("is_private", true)
+      .order("id", { ascending: true })
+      .range(from, from + 999);
+    if (error) return null;
+    const rows = (data ?? []) as { private_bytes: number | string | null }[];
+    for (const r of rows) used += Number(r.private_bytes) || 0;
+    if (rows.length < 1000) break;
+  }
+  return { used, limit };
+}
+
+export function formatBytes(n: number): string {
+  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(n >= 10 * 1024 ** 3 ? 0 : 1).replace(/\.0$/, "")} GB`;
+  if (n >= 1024 ** 2) return `${Math.round(n / 1024 ** 2)} MB`;
+  return `${Math.max(0, Math.round(n / 1024))} KB`;
 }
 
 /** The vault keys of a member's private items: Clear history and the vault's own Remove leave these alone. */

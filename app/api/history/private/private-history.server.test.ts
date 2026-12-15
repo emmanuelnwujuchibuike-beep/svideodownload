@@ -36,6 +36,11 @@ vi.mock("@/lib/rate-limit", () => {
   const open = { limit: async () => ({ success: true }) };
   return { otpLimiter: open, clientId: () => "203.0.113.9" };
 });
+let plan: "free" | "pro" = "free";
+vi.mock("@/lib/monetization/plan", async (orig) => {
+  const real = await orig<typeof import("@/lib/monetization/plan")>();
+  return { ...real, getUserPlan: async () => plan, getPlanLimits: async () => real.DEFAULT_PLAN_LIMITS };
+});
 vi.mock("@/lib/email/resend", () => ({ hasResend: true, sendProductEmail: async (to: string, m: { intro: string }) => (emails.push({ to, intro: m.intro }), true) }));
 vi.mock("@/lib/storage/r2", async (orig) => ({
   ...(await orig<typeof import("@/lib/storage/r2")>()),
@@ -107,6 +112,7 @@ beforeEach(() => {
   emails.length = 0;
   rpcArgs.length = 0;
   pin = null;
+  plan = "free";
   sessions = new Map();
   db = fakeDb({
     downloads: [
@@ -142,7 +148,9 @@ describe("a locked browser learns titles only", () => {
     const g = await (await route.GET()).json();
     expect(g.unlocked).toBe(false);
     expect(g.items).toHaveLength(1); // mine only, never OTHER's
-    expect(g.items[0].title).toBe("my secret");
+    // 🔴 the whole tab is behind the PIN: locked, not even a title — only the id and the one-way fingerprint
+    expect(Object.keys(g.items[0]).sort()).toEqual(["id", "match"]);
+    expect(JSON.stringify(g)).not.toContain("my secret");
     expect(leaks(g)).toBe(false);
     const link = await route.POST(post({ action: "link", id: "aaaaaaaa-0000-4000-8000-000000000001" }));
     expect(link.status).toBe(401);
@@ -240,6 +248,51 @@ describe("the PIN", () => {
   });
 });
 
+describe("Private storage: Free keeps up to 1 GB (owner 2026-12-15)", () => {
+  const GB = 1024 ** 3;
+  const mb = (n: number) => n * 1024 ** 2;
+  const item = { url: "https://x.test/normal", formatId: "best", kind: "video", platform: "x", title: "normal" };
+  beforeEach(async () => {
+    await route.POST(post({ action: "set_pin", pin: MY_PIN, confirm: MY_PIN }));
+    db.tables.downloads!.find((r) => r.source_url === SECRET)!.private_bytes = mb(900); // already private
+    kept.set(vaultKey(ME, item.url, "best", "video"), mb(200)); // the one to move
+  });
+  it("🔴 a move that would pass 1 GB on Free is refused, and nothing changes", async () => {
+    const r = await route.POST(post({ action: "move", items: [item] }));
+    expect(r.status).toBe(403);
+    const j = await r.json();
+    expect(j.reason).toBe("storage_full");
+    expect(j.error).toContain("1 GB");
+    expect(db.tables.downloads!.find((x) => x.source_url === item.url)!.is_private).toBe(false);
+  });
+  it("🔴 the upload itself is refused when it would pass 1 GB", async () => {
+    kept.delete(vaultKey(ME, item.url, "best", "video"));
+    const r = await route.POST(post({ action: "prepare", url: item.url, formatId: "best", kind: "video", size: mb(200) }));
+    expect(r.status).toBe(403);
+    expect(JSON.stringify(await r.json())).not.toContain("r2.test/put");
+  });
+  it("within 1 GB it moves, and the item's size is counted", async () => {
+    kept.set(vaultKey(ME, item.url, "best", "video"), mb(50));
+    expect((await route.POST(post({ action: "move", items: [item] }))).status).toBe(200);
+    expect(db.tables.downloads!.find((x) => x.source_url === item.url)).toMatchObject({ is_private: true, private_bytes: mb(50) });
+    const g = await (await route.GET()).json();
+    expect(g.storage).toEqual({ used: mb(950), limit: GB });
+  });
+  it("Pro has no cap", async () => {
+    plan = "pro";
+    expect((await route.POST(post({ action: "move", items: [item] }))).status).toBe(200);
+    expect((await (await route.GET()).json()).storage.limit).toBeNull();
+  });
+  it("Return to History frees the space", async () => {
+    kept.set(vaultKey(ME, item.url, "best", "video"), mb(50));
+    await route.POST(post({ action: "move", items: [item] }));
+    await route.POST(post({ action: "unlock", pin: MY_PIN }));
+    const id = (await (await route.GET()).json()).items.find((i: { url: string }) => i.url === item.url).id;
+    await route.POST(post({ action: "unprivate", ids: [id] }));
+    expect((await (await route.GET()).json()).storage.used).toBe(mb(900));
+  });
+});
+
 describe("moving items", () => {
   const item = { url: "https://x.test/normal", formatId: "best", kind: "video", platform: "x", title: "normal" };
   it("Move to Private needs a PIN first", async () => {
@@ -252,6 +305,7 @@ describe("moving items", () => {
     db.tables.downloads!.push({ id: "aaaaaaaa-0000-4000-8000-000000000005", user_id: OTHER, source_url: item.url, platform: "x", title: "theirs", format: fmt("best", "video"), is_private: false, created_at: "2026-12-11T00:00:00Z" });
     db.tables.downloads!.push({ id: "aaaaaaaa-0000-4000-8000-000000000006", user_id: ME, source_url: item.url, platform: "x", title: "audio", format: fmt("best", "audio"), is_private: false, created_at: "2026-12-11T00:00:00Z" });
     await route.POST(post({ action: "set_pin", pin: MY_PIN, confirm: MY_PIN }));
+    kept.set(vaultKey(ME, item.url, "best", "video"), 10);
     expect((await route.POST(post({ action: "move", items: [item] }))).status).toBe(200);
     const byId = (id: string) => db.tables.downloads!.find((r) => r.id === id)!.is_private;
     expect(byId("aaaaaaaa-0000-4000-8000-000000000002")).toBe(true);
@@ -267,9 +321,17 @@ describe("moving items", () => {
     expect(byId("aaaaaaaa-0000-4000-8000-000000000002")).toBe(false);
     expect(byId("aaaaaaaa-0000-4000-8000-000000000004")).toBe(false);
   });
+  it("🔴 an item not saved to Private storage is refused — it would only ever load from its source", async () => {
+    await route.POST(post({ action: "set_pin", pin: MY_PIN, confirm: MY_PIN }));
+    const r = await route.POST(post({ action: "move", items: [item] }));
+    expect(r.status).toBe(409);
+    expect((await r.json()).reason).toBe("not_saved");
+    expect(db.tables.downloads!.find((x) => x.source_url === item.url)!.is_private).toBe(false);
+  });
   it("never synced on this device: the private row is created on the server", async () => {
     await route.POST(post({ action: "set_pin", pin: MY_PIN, confirm: MY_PIN }));
     const fresh = { ...item, url: "https://x.test/fresh" };
+    kept.set(vaultKey(ME, fresh.url, "best", "video"), 10);
     expect((await route.POST(post({ action: "move", items: [fresh] }))).status).toBe(200);
     expect(db.tables.downloads!.find((r) => r.source_url === fresh.url)).toMatchObject({ user_id: ME, is_private: true });
   });

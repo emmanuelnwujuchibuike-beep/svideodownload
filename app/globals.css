@@ -4854,10 +4854,12 @@ html[data-hero="robot"] .fz-fx__robo {
   z-index: -1;
   pointer-events: none;
   contain: strict;
+  /* the first layer carries the hero's violet past the video's foot (120 px down this box) and lets it fade into the band's
+     glows, so there is no white strip under the paste box (owner, 2026-12-16) */
   background:
-    radial-gradient(95% 44% at 0% 48%, rgb(124 58 237 / 0.18) 0%, rgb(124 58 237 / 0) 100%),
-    radial-gradient(90% 42% at 100% 56%, rgb(236 72 153 / 0.15) 0%, rgb(236 72 153 / 0) 100%),
-    radial-gradient(130% 46% at 50% 52%, rgb(124 58 237 / 0.06) 0%, rgb(124 58 237 / 0) 100%);
+    linear-gradient(180deg, rgb(91 58 200 / 0) 0px, rgb(91 58 200 / 0.14) 120px, rgb(124 58 237 / 0.07) 220px, rgb(124 58 237 / 0) 340px),
+    radial-gradient(95% 50% at 0% 40%, rgb(124 58 237 / 0.18) 0%, rgb(124 58 237 / 0) 100%),
+    radial-gradient(90% 48% at 100% 48%, rgb(236 72 153 / 0.15) 0%, rgb(236 72 153 / 0) 100%);
 }
 /* /downloads: the video layer starts 8 rem above the page box and is 3 rem taller (below) — the glow follows its bottom */
 .fz-cover-page > .fz-glow {
@@ -4897,7 +4899,10 @@ html[data-hero="robot"] .fz-fx__robo {
   content: "";
   position: absolute;
   inset: 0;
-  background: rgb(0 0 0 / 0.34);
+  /* 🔴 GONE AT THE FOOT (owner, 2026-12-16, a marked screenshot: "the white under the paste box should blend in the hero"):
+     an even dim reached the video's bottom edge, so the shade's fade to the page ended grey and cut off on a hard line
+     beside the paste box. It eases out over the last 30 %, so the video melts into the page colour. */
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.34) 0%, rgb(0 0 0 / 0.34) 70%, rgb(0 0 0 / 0) 100%);
   transition: opacity 400ms ease;
 }
 html[data-hero-text="hidden"] .fz-hv__shade::before {

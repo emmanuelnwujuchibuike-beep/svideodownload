@@ -16,6 +16,8 @@ governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 - No cover picture: `.fz-cover` is now the band's violet + pink glow, lighter (owner), instead of the sky blue.
 - Landing + /downloads (owner, marked screenshot): the glow below the hero video (`.fz-glow`) is now the profile band's
   violet + pink glow, from the video's foot to the rights notice; the rings are gone. Alpha radials only, no mask.
+  The video's dim (`.fz-hv__shade::before`) eases out over its last 30 % and the glow carries the hero's violet past the
+  video's foot — no hard line or white strip under the paste box (owner, marked screenshot).
 - Location moved back into the meta row beside joined (the 2026-12-12 separate line is superseded by the design).
 
 ## 0d · 2026-12-11 — Korapay for Africa, crypto for the rest of the world, Paystack / Flutterwave off (NOT pushed)

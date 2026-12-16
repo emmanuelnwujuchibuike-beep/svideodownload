@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { primedReelItem, primeReelItem } from "@/features/reels/reel-prime-store";
 import { keepReelItem, restoreFromDevice } from "@/features/reels/warm-reels";
@@ -119,65 +119,74 @@ export function useProfileMediaViewer(posts: PostCard[]) {
   const [items, setItems] = useState<FeedItem[] | null>(null);
   const [startId, setStartId] = useState<string | null>(null);
   const [loadingId, setLoadingId] = useState<string | null>(null);
+  /*
+    🔴 NEVER HELD BY THE NEIGHBOURS (owner 2026-12-16: "the media freezes after first open … the second time I tap it
+    doesn't respond to open until a long time"). The busy flag used to stay up until every neighbour had been fetched
+    one by one, so a second tap was ignored for many seconds. It now drops the moment the viewer shows; the neighbours
+    fill in on their own and stop as soon as the viewer closes or another tile opens (`openSeq`).
+  */
+  const busy = useRef(false);
+  const openSeq = useRef(0);
 
   const open = useCallback(
     async (post: PostCard) => {
-      if (loadingId) return;
+      if (busy.current) return;
+      busy.current = true;
+      const seq = ++openSeq.current;
       setLoadingId(post.id);
+      let tapped: FeedItem | null = null;
       try {
-        const tapped = await toFeedItem(post.id);
-        if (!tapped) {
-          // Fall back to the real page rather than silently doing nothing —
-          // the same recovery PostGrid uses.
-          window.location.href = `/p/${post.id}`;
-          return;
-        }
-        // Open immediately on the tapped item.
-        setItems([tapped]);
-        setStartId(post.id);
-
-        /*
-          Then fill in the neighbours so swiping has somewhere to go. Ordered
-          exactly as the grid is, so "next" means the next tile — a viewer whose
-          order disagrees with the grid it was opened from is disorienting.
-          Replacing `items` here does NOT remount ReelsFeed (its key is stable),
-          and `startId` keeps the tapped clip pinned where it already is.
-        */
-        const tappedIndex = Math.max(0, posts.findIndex((p) => p.id === post.id));
-        // NOT named `window` — that shadows the global, and the failure path
-        // above calls `window.location.href`.
-        const preloadSet = preloadWindow(posts, tappedIndex);
-        const byId = new Map<string, FeedItem>([[tapped.id, tapped]]);
-        const inOrder = () => preloadSet.map((p) => byId.get(p.id)).filter((it): it is FeedItem => !!it);
-        // the known neighbours join now — no request
-        for (const p of preloadSet) {
-          const k = p.id === tapped.id ? null : knownItem(p.id);
-          if (k) byId.set(k.id, k);
-        }
-        if (byId.size > 1) setItems(inOrder());
-        // the rest after the tapped clip's head start, one at a time
-        const missing = preloadSet.filter((p) => !byId.has(p.id));
-        if (missing.length) await new Promise((r) => setTimeout(r, NEIGHBOUR_HEAD_START_MS));
-        for (const p of missing) {
-          const it = await toFeedItem(p.id);
-          if (it) byId.set(it.id, it);
-        }
-        const ordered = inOrder();
-        /*
-          Never swap in a list that has lost the tapped item. `startId` is what
-          pins the viewer to what was actually tapped, so a list without it
-          silently reopens on something else — the bug this window fixes, and
-          the guard that stops any future version of it reaching the screen.
-        */
-        if (ordered.length > 1 && ordered.some((it) => it.id === tapped.id)) setItems(ordered);
+        tapped = await toFeedItem(post.id);
       } finally {
+        busy.current = false;
         setLoadingId(null);
       }
+      if (seq !== openSeq.current) return;
+      if (!tapped) {
+        // Fall back to the real page rather than silently doing nothing — the same recovery PostGrid uses.
+        window.location.href = `/p/${post.id}`;
+        return;
+      }
+
+      /*
+        🔴 THE CLIP ON SCREEN NEVER MOVES (owner 2026-12-16: "even the first open still loaded twice"). Every list swap
+        that put clips BEFORE the playing one shifted its place in the deck and it started again. So the viewer opens
+        with every clip already known (the grid's warm-up and earlier opens — no request), in grid order, and a clip
+        fetched later is only ever added AFTER the one playing: its place never changes. Unknown clips before it are
+        left out of this viewing (still one tap away in the grid).
+      */
+      const tappedIndex = Math.max(0, posts.findIndex((p) => p.id === post.id));
+      // NOT named `window` — that shadows the global used above.
+      const preloadSet = preloadWindow(posts, tappedIndex);
+      const at = preloadSet.findIndex((p) => p.id === tapped!.id);
+      const byId = new Map<string, FeedItem>([[tapped.id, tapped]]);
+      for (const p of preloadSet) {
+        const k = p.id === tapped.id ? null : knownItem(p.id);
+        if (k) byId.set(k.id, k);
+      }
+      const before = preloadSet.slice(0, Math.max(0, at)).map((p) => byId.get(p.id)).filter((it): it is FeedItem => !!it);
+      const after = () => preloadSet.slice(at + 1).map((p) => byId.get(p.id)).filter((it): it is FeedItem => !!it);
+      setItems([...before, tapped, ...after()]);
+      setStartId(post.id);
+
+      // the clips after it that aren't known yet: after the tapped clip's head start, one at a time, one list update
+      const missing = preloadSet.slice(at + 1).filter((p) => !byId.has(p.id));
+      if (!missing.length) return;
+      await new Promise((r) => setTimeout(r, NEIGHBOUR_HEAD_START_MS));
+      for (const p of missing) {
+        if (seq !== openSeq.current) return;
+        const it = await toFeedItem(p.id);
+        if (it) byId.set(it.id, it);
+      }
+      if (seq !== openSeq.current) return;
+      setItems([...before, tapped, ...after()]);
     },
-    [loadingId, posts],
+    [posts],
   );
 
   const close = useCallback(() => {
+    // a neighbour fill still running for this open stops here
+    openSeq.current++;
     setItems(null);
     setStartId(null);
   }, []);

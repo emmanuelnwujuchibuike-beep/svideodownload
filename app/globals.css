@@ -1384,19 +1384,56 @@
   /*
     THE PROFILE BAND (owner's "Profile header redesign", 2026-12-16): the hero under the cover — name, stats, actions,
     highlights — sits on white that warms toward the bottom, a violet glow on the left and a pink one on the right.
-    Kept light on purpose (owner: "make sure the gradients are light weight"): three static gradients painted once on
-    one box — no image, no blur, no filter, no blend mode, no layer of its own, nothing that animates.
+    Kept light on purpose (owner: "make sure the gradients are light weight"): two static linear gradients painted once
+    — no image, no blur, no filter, no blend mode, no layer of its own, nothing that animates.
+
+    🔴 NO WHITE GAP ABOVE THE TABS (owner, same day, screenshot): the tabs live in the sections below the band, so the
+    band's foot is ONLY the side-to-side tint (the white wash on top has faded out by then) and .fz-profile-band-tail —
+    on the sections' wrapper — starts with that exact tint behind the tab row and fades it to the page under it. The two
+    meet on the same colours, so there is no seam and no band of white.
+    The tail's foot fades into the grid as slowly as the band's head warms up (owner: "the bottom to the grid should
+    blend and fade like the top did"): 180 px, the tint held behind the tabs, then eased out to the page.
   */
+  .fz-profile-band,
+  .fz-profile-band-tail::before {
+    --fz-band-tint: linear-gradient(90deg, rgb(124 58 237 / 0.18) 0%, rgb(247 242 255) 50%, rgb(236 72 153 / 0.15) 100%);
+  }
   .fz-profile-band {
     background:
-      radial-gradient(90% 45% at 100% 88%, rgb(236 72 153 / 0.16) 0%, rgb(236 72 153 / 0) 70%),
-      radial-gradient(95% 50% at 0% 80%, rgb(124 58 237 / 0.18) 0%, rgb(124 58 237 / 0) 70%),
-      linear-gradient(180deg, hsl(var(--frenz-page)) 30%, #f7f2ff 100%);
+      linear-gradient(180deg, hsl(var(--frenz-page)) 25%, hsl(var(--frenz-page) / 0) 100%),
+      var(--fz-band-tint),
+      #ffffff;
+  }
+  .fz-profile-band-tail {
+    position: relative;
+    isolation: isolate;
+  }
+  .fz-profile-band-tail::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: 180px;
+    pointer-events: none;
+    background:
+      linear-gradient(180deg, hsl(var(--frenz-page) / 0) 0%, hsl(var(--frenz-page) / 0) 30%, hsl(var(--frenz-page) / 0.3) 48%, hsl(var(--frenz-page) / 0.65) 68%, hsl(var(--frenz-page) / 0.9) 86%, hsl(var(--frenz-page)) 100%),
+      var(--fz-band-tint),
+      #ffffff;
+  }
+  .dark .fz-profile-band,
+  .dark .fz-profile-band-tail::before {
+    --fz-band-tint: linear-gradient(90deg, rgb(124 58 237 / 0.16) 0%, hsl(var(--frenz-page)) 50%, rgb(236 72 153 / 0.1) 100%);
   }
   .dark .fz-profile-band {
     background:
-      radial-gradient(90% 45% at 100% 88%, rgb(236 72 153 / 0.1) 0%, rgb(236 72 153 / 0) 70%),
-      radial-gradient(95% 50% at 0% 80%, rgb(124 58 237 / 0.14) 0%, rgb(124 58 237 / 0) 70%),
+      linear-gradient(180deg, hsl(var(--frenz-page)) 25%, hsl(var(--frenz-page) / 0) 100%),
+      var(--fz-band-tint),
+      hsl(var(--frenz-page));
+  }
+  .dark .fz-profile-band-tail::before {
+    background:
+      linear-gradient(180deg, hsl(var(--frenz-page) / 0) 0%, hsl(var(--frenz-page) / 0) 30%, hsl(var(--frenz-page) / 0.3) 48%, hsl(var(--frenz-page) / 0.65) 68%, hsl(var(--frenz-page) / 0.9) 86%, hsl(var(--frenz-page)) 100%),
+      var(--fz-band-tint),
       hsl(var(--frenz-page));
   }
 

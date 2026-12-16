@@ -50,10 +50,11 @@ export function ProfileCover({ bannerUrl, joinedAt, name, owner = false, childre
 /**
  * The band under the cover (owner's "Profile header redesign", 2026-12-16): white warming to lilac, a violet glow on
  * the left and a pink one on the right (globals.css .fz-profile-band — static CSS gradients, nothing else). It wraps the
- * identity, stats, actions and highlights so the glow sits behind all of them.
+ * identity, stats, actions and highlights so the glow sits behind all of them; the sections' wrapper carries
+ * .fz-profile-band-tail, so the tabs sit on the same glow with no white gap.
  */
 export function ProfileBand({ children }: { children: ReactNode }) {
-  return <div className="fz-profile-band pb-1">{children}</div>;
+  return <div className="fz-profile-band">{children}</div>;
 }
 
 /** Avatar on the left over the cover's edge, something (the streak) on the right, then who this is. */

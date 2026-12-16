@@ -558,7 +558,7 @@ async function ProfileData({
                 {/* The sections this profile shows — resolved by the Universal
                     Profile Engine from the member's type, their module choices
                     and (for a visitor) their relationship. */}
-                <div className="mt-4 px-4 sm:px-6">
+                <div className="fz-profile-band-tail px-4 pt-2 sm:px-6">
                   <Suspense fallback={<PostGridSkeleton count={6} />}>
                     <ProfileSectionsLoader
                       profileId={profile.id}
@@ -798,8 +798,9 @@ async function ProfileData({
               </div>
             ) : null}
             </ProfileBand>
+            {/* the band's tail: the tabs sit on its glow, no white gap (owner, 2026-12-16) */}
             {!profile.restricted ? (
-              <div className="mt-4 px-4 sm:px-6">
+              <div className="fz-profile-band-tail px-4 pt-2 sm:px-6">
                 <Suspense fallback={<PostGridSkeleton count={6} />}>
                   <ProfileSectionsLoader
                     profileId={profile.id}

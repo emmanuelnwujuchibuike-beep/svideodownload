@@ -24,7 +24,7 @@ import { FreeVideoNotice } from "@/features/ai/video/free-video-notice";
 import { AiShowcase } from "@/features/ai/design/ai-showcase";
 import { AiDictationButton } from "@/features/ai/design/ai-dictation";
 import { AiPageShell } from "@/features/ai/design/ai-surface";
-import { AlwaysSoundNote, VideoModelRow } from "@/features/ai/video/video-model-row";
+import { AlwaysSoundNote, RecommendedModelNote, VideoModelRow } from "@/features/ai/video/video-model-row";
 import { FrenzAIEnvironment } from "@/features/ai/core/frenz-ai-environment";
 import { AiReferenceSection } from "@/features/ai/video/ai-reference-section";
 import { AiVideoResult } from "@/features/ai/video/ai-video-result";
@@ -316,6 +316,7 @@ export function TextToVideoWorkspace({
             disabled={locked}
           />
         </AiSettingsList>
+        {!replacing && <RecommendedModelNote model={model} onUseRecommended={setModel} disabled={locked} />}
 
         <div ref={referencesRef} className="scroll-mt-24">
           <AiReferenceSection

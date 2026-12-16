@@ -8,7 +8,7 @@ import { KLING_PRICING_DEFAULTS, normalizeKlingPricing, type KlingPricingConfig 
 import { freeVideoQualifies } from "@/lib/ai/video/free-video";
 import { textToVideoInputSchema } from "@/lib/ai/video/schemas";
 
-import { KLING_DEFAULT_VIDEO_MODEL, KLING_MODEL_CHOICE, KLING_SILENT_VIDEO_MODEL, KLING_VIDEO_MODELS, klingVideoModel } from "./capabilities";
+import { KLING_DEFAULT_VIDEO_MODEL, KLING_MODEL_CHOICE, KLING_RECOMMENDED_VIDEO_MODEL, KLING_SILENT_VIDEO_MODEL, KLING_VIDEO_MODELS, klingVideoModel } from "./capabilities";
 
 /*
   Kling 4.0 beside 3.0 Omni (owner, 2026-12-05): "the sound off switch should be hidden for 4.0 and user should be
@@ -33,6 +33,15 @@ describe("the video models a member can choose", () => {
     for (const m of KLING_VIDEO_MODELS) expect(KLING_MODELS).toContain(m.id);
     expect(KLING_SILENT_VIDEO_MODEL.id).toBe("kling-v3-omni");
     expect(KLING_MODEL_CHOICE).toBe("Kling 4.0 or Kling 3.0 Omni");
+  });
+
+  it("exactly one model is recommended, and it is 3.0 Omni — lower cost, still high quality (owner, 2026-12-16)", () => {
+    const recommended = (list: readonly { id: string; recommended: boolean }[]) => list.filter((m) => m.recommended).map((m) => m.id);
+    expect(recommended(KLING_VIDEO_MODELS)).toEqual(["kling-v3-omni"]);
+    expect(KLING_RECOMMENDED_VIDEO_MODEL.id).toBe("kling-v3-omni");
+    // teeth: a list that recommends none, or two, is caught
+    expect(recommended(KLING_VIDEO_MODELS.map((m) => ({ ...m, recommended: false })))).not.toEqual(["kling-v3-omni"]);
+    expect(recommended(KLING_VIDEO_MODELS.map((m) => ({ ...m, recommended: true })))).not.toEqual(["kling-v3-omni"]);
   });
 
   it("a request naming no model runs 3.0 Omni (a page cached before the choice), and an unknown id never reaches a path", () => {

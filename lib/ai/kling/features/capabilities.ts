@@ -85,11 +85,16 @@ export interface KlingVideoModel {
   readonly multiShotAlwaysOn: boolean;
   /** Our provider-unit rates (lib/ai/kling/pricing.ts) were measured on this model. */
   readonly costMeasured: boolean;
+  /**
+   * The model the screens point members to. Owner, 2026-12-16: "Recommend users to use Kling 3.0 omini for low
+   * cost and still high quality and performance". Exactly one model carries it (video-models.test).
+   */
+  readonly recommended: boolean;
 }
 
 export const KLING_VIDEO_MODELS = [
-  { id: "kling-4.0", label: "Kling 4.0", blurb: "Newest. Always with sound.", alwaysSound: true, multiShotAlwaysOn: true, costMeasured: false },
-  { id: KLING_OMNI_MODEL_NAME, label: "Kling 3.0 Omni", blurb: "With or without sound.", alwaysSound: false, multiShotAlwaysOn: false, costMeasured: true },
+  { id: "kling-4.0", label: "Kling 4.0", blurb: "Newest. Always with sound.", alwaysSound: true, multiShotAlwaysOn: true, costMeasured: false, recommended: false },
+  { id: KLING_OMNI_MODEL_NAME, label: "Kling 3.0 Omni", blurb: "Lower cost, still high quality. With or without sound.", alwaysSound: false, multiShotAlwaysOn: false, costMeasured: true, recommended: true },
 ] as const satisfies readonly KlingVideoModel[];
 
 export type KlingVideoModelId = (typeof KLING_VIDEO_MODELS)[number]["id"];
@@ -116,6 +121,9 @@ function wordList(words: readonly string[], last: string): string {
 }
 export const KLING_MODEL_CHOICE = wordList(KLING_VIDEO_MODELS.map((m) => m.label), "or");
 export const KLING_MODEL_NAMES = wordList(KLING_VIDEO_MODELS.map((m) => m.label), "and");
+
+/** The model the screens recommend — lower cost, still high quality (owner, 2026-12-16). */
+export const KLING_RECOMMENDED_VIDEO_MODEL: KlingVideoModel = KLING_VIDEO_MODELS.find((m) => m.recommended)!;
 
 /** The model to choose for a video WITHOUT sound — the first one that can make one. */
 export const KLING_SILENT_VIDEO_MODEL: KlingVideoModel = KLING_VIDEO_MODELS.find((m) => !m.alwaysSound)!;

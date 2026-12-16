@@ -326,7 +326,8 @@ export function AiSettingRow<T extends string>({
   icon: LucideIcon;
   label: string;
   value: T;
-  options: readonly { value: T; label: string }[];
+  /** `note` is added in the open list only ("Kling 3.0 Omni — Recommended"); the row shows `label`. */
+  options: readonly { value: T; label: string; note?: string }[];
   onChange: (v: T) => void;
   disabled?: boolean;
   className?: string;
@@ -353,7 +354,7 @@ export function AiSettingRow<T extends string>({
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
-            {o.label}
+            {o.note ? `${o.label} — ${o.note}` : o.label}
           </option>
         ))}
       </select>

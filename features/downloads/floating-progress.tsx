@@ -47,6 +47,7 @@ import { RewardedAdGate } from "@/features/monetization/rewarded-ad";
 import { RewardConsentSheet } from "@/features/monetization/reward-consent-sheet";
 import { useRewardFlow } from "@/features/monetization/use-reward-flow";
 import { ReportFailureButton } from "@/features/downloads/report-failure-button";
+import { LimitDeviceHelp } from "@/features/downloads/limit-device-help";
 import { cn } from "@/lib/utils";
 
 /* `taskToRecord` lived here to build a one-off record for an isolated player.
@@ -600,13 +601,14 @@ function FloatingDownloadProgressInPlace({
             </span>
 
             <div className="min-w-0 flex-1">
-              <p className={cn("truncate leading-snug", limitHit || signInHit ? "text-[17px] font-extrabold tracking-[-0.01em]" : "text-sm font-semibold")}>
+              <div className="flex items-start gap-0.5">
+              <p className={cn(limitHit ? "line-clamp-2" : "truncate", "min-w-0 leading-snug", limitHit || signInHit ? "text-[17px] font-extrabold tracking-[-0.01em]" : "text-sm font-semibold")}>
                 {signInHit
                   ? "Sign in to keep downloading"
                   : limitHit
                   ? limitWeek
-                    ? "Weekly limit for free accounts reached"
-                    : "Daily limit reached"
+                    ? "Weekly limit for free accounts reached on this device"
+                    : "Daily limit reached on this device"
                   : task.status === "completed"
                   ? task.awaitingSave
                     ? awaitingCount > 1
@@ -629,6 +631,8 @@ function FloatingDownloadProgressInPlace({
                             : "Queued…"
                           : "Downloading…"}
               </p>
+              {limitHit ? <LimitDeviceHelp align="start" className="-mt-0.5 shrink-0 text-muted-foreground" /> : null}
+              </div>
               <p className="mt-0.5 truncate text-xs text-muted-foreground">{task.title || "Your file"}</p>
 
               {/*

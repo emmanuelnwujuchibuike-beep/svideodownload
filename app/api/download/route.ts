@@ -114,8 +114,9 @@ async function enforceDailyCap(
           ? // owner, 2026-10-31: straight — no "sign up or upgrade". The client adds the Upgrade to Pro button (manager.ts)
             // owner 2026-12-01: the weekly cap names the week
             quota.period === "week"
-            ? `Weekly limit reached. Upgrade to Pro to continue.`
-            : `Daily limit reached. Upgrade to Pro to continue.`
+            // owner 2026-12-16: free limits count per phone, so they say so — "on this device"
+            ? `Weekly limit reached on this device. Upgrade to Pro to continue.`
+            : `Daily limit reached on this device. Upgrade to Pro to continue.`
           : `Daily limit reached (${quota.limit}/day on the ${quota.plan} plan).`,
       code: "RATE_LIMITED",
     },

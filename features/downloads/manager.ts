@@ -532,7 +532,7 @@ async function rawFailureMessage(res: Response): Promise<string> {
   // is a limit, not a fault, and "HTTP 429" reads like something broke. It also
   // deliberately does NOT get the Pro "restricted videos" line — see the note on
   // DOWNLOAD_FAILED_MESSAGE: a quota is not a restriction.
-  if (res.status === 429) return "Daily limit reached. Upgrade to Pro to continue.";
+  if (res.status === 429) return "Daily limit reached on this device. Upgrade to Pro to continue.";
   /*
     Owner, 2026-10-04: "make all download errors message, says upgrade to pro".
     This was `HTTP ${res.status}` — which reads as the site being broken, when a

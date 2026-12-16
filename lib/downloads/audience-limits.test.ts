@@ -103,7 +103,7 @@ describe("the weekly cap (owner 2026-12-01: free users, per audience and per cou
     expect(count).toBeGreaterThan(day);
     expect(q).toContain('period: "week"');
     const route = readFileSync("app/api/download/route.ts", "utf8");
-    expect(route).toContain("Weekly limit reached. Upgrade to Pro to continue.");
+    expect(route).toContain("Weekly limit reached on this device. Upgrade to Pro to continue.");
     const sheet = readFileSync("features/monetization/upgrade-pro-sheet.tsx", "utf8");
     expect(sheet).toContain("Weekly limit for free accounts reached");
     expect(readFileSync("features/downloads/floating-progress.tsx", "utf8")).toContain("Weekly limit for free accounts reached");

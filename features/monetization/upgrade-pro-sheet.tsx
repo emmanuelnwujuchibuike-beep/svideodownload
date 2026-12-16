@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { Portal } from "@/components/ui/portal";
 import { UpgradeButton } from "@/features/monetization/upgrade-button";
 import { useProOffer } from "@/features/monetization/use-pro-offer";
+import { LimitDeviceHelp } from "@/features/downloads/limit-device-help";
 import { PRO_FEATURES } from "@/lib/monetization/plan-features";
 import { formatCountdown } from "@/lib/monetization/sale";
 
@@ -72,7 +73,9 @@ export function UpgradeProSheet({ onClose, period = "day" }: { onClose: () => vo
             </span>
             <p className="mt-2 text-[11.5px] font-bold uppercase tracking-[0.22em] text-frenz-violet">Frenz Pro</p>
             <h1 id="upgrade-pro-title" className="mt-1 text-[25px] font-extrabold leading-[1.12] tracking-[-0.03em] [@media(max-height:700px)]:text-[22px]">
-              {period === "week" ? <>Weekly limit for free accounts reached</> : <>You&apos;ve reached today&apos;s free limit</>}
+              {/* owner 2026-12-16: "on this device", and a "!" saying a second account carries the same limit */}
+              {period === "week" ? <>Weekly limit for free accounts reached on this device</> : <>You&apos;ve reached today&apos;s free limit on this device</>}
+              <LimitDeviceHelp className="ml-1 -mt-1 text-neutral-500" />
             </h1>
             <p className="mx-auto mt-1.5 max-w-[21rem] text-[14px] leading-snug text-neutral-500">
               Go Pro and keep downloading — more every day, no ads in your way, and everything Pro unlocks.

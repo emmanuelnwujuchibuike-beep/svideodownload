@@ -47,6 +47,7 @@ import { PostGiftButton } from "@/features/gift/post-gift-button";
 import { GlassSheetShell } from "@/features/ui/glass-sheet-shell";
 import { loadPostComments } from "@/lib/social/comments-cache";
 import type { CommentNode } from "@/lib/social/engagement";
+import { LimitDeviceHelp } from "@/features/downloads/limit-device-help";
 import { profilePath } from "@/lib/social/profile-url";
 import type { DownloadRecord } from "@/types";
 
@@ -1403,7 +1404,10 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
               </>
             ) : error === "limit" || error === "limit-week" ? (
               <>
-                <p className="text-lg font-semibold">{error === "limit-week" ? "Weekly limit for free accounts reached" : "Daily limit reached"}</p>
+                <p className="text-lg font-semibold">
+                  {error === "limit-week" ? "Weekly limit for free accounts reached on this device" : "Daily limit reached on this device"}
+                  <LimitDeviceHelp className="ml-1 text-white/80" />
+                </p>
                 <p className="mt-1 text-sm text-white/70">Upgrade to Pro to continue.</p>
                 {/* the full-screen offer, straight to checkout (2026-11-27) */}
                 <button type="button" onClick={() => requestUpgradeSheet(error === "limit-week" ? "week" : "day")} className="mx-auto mt-4 inline-flex min-h-11 items-center rounded-full bg-white px-5 text-[14px] font-bold text-neutral-950">

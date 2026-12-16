@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { __resetVideoPrefetch, cancelVideoPrefetch, prefetchVideo } from "./prefetch-video";
+import { __resetVideoPrefetch, cancelVideoPrefetch, firstUri, prefetchStream, prefetchVideo } from "./prefetch-video";
 
 /*
   `getSyncConditions` is the shared Data-Saver / effective-type gate every
@@ -139,5 +139,50 @@ describe("cancelVideoPrefetch", () => {
   it("is safe on a URL that was never warmed", () => {
     expect(() => cancelVideoPrefetch(URL_B)).not.toThrow();
     expect(() => cancelVideoPrefetch(null)).not.toThrow();
+  });
+});
+
+describe("prefetchStream (owner 2026-12-16: the first 5 profile videos warm on the stream)", () => {
+  const MASTER = "https://customer-x.cloudflarestream.com/uid1/manifest/video.m3u8?clientBandwidthHint=10";
+  const text = (t: string) => ({ ok: true, status: 200, text: () => Promise.resolve(t) });
+  const bytes = (n: number) => ({ ok: true, status: 200, arrayBuffer: () => Promise.resolve(new ArrayBuffer(n)) });
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  function serve() {
+    fetchMock.mockImplementation((url: string) => {
+      if (url === MASTER) return Promise.resolve(text("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=5000000\nstream_1080.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=800000\nstream_360.m3u8\n"));
+      if (url.endsWith("stream_1080.m3u8")) return Promise.resolve(text('#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\n#EXTINF:4,\nseg_0.m4s\n#EXTINF:4,\nseg_1.m4s\n'));
+      return Promise.resolve(bytes(1000));
+    });
+  }
+
+  it("fetches the master at the player's own url, then the FIRST rendition, its init and its first segment only", async () => {
+    serve();
+    prefetchStream(MASTER);
+    for (let i = 0; i < 10; i++) await flush();
+    const urls = fetchMock.mock.calls.map((c) => String(c[0]));
+    expect(urls).toEqual([
+      MASTER,
+      "https://customer-x.cloudflarestream.com/uid1/manifest/stream_1080.m3u8",
+      "https://customer-x.cloudflarestream.com/uid1/manifest/init.mp4",
+      "https://customer-x.cloudflarestream.com/uid1/manifest/seg_0.m4s",
+    ]);
+  });
+
+  it("teeth: never twice for one clip, and never on Data Saver", async () => {
+    serve();
+    prefetchStream(MASTER);
+    prefetchStream(MASTER);
+    for (let i = 0; i < 10; i++) await flush();
+    expect(fetchMock.mock.calls.filter((c) => c[0] === MASTER)).toHaveLength(1);
+    __resetVideoPrefetch();
+    fetchMock.mockClear();
+    conditions.current = { saveData: true, effectiveType: "4g" };
+    prefetchStream(MASTER);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("firstUri skips comments and blank lines", () => {
+    expect(firstUri("#EXTM3U\n\n#EXT-X-VERSION:6\r\nlow.m3u8\nhigh.m3u8")).toBe("low.m3u8");
+    expect(firstUri("#EXTM3U\n")).toBeNull();
   });
 });

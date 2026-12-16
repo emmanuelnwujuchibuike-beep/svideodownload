@@ -2,6 +2,8 @@
 
 import { useCallback, useState } from "react";
 
+import { primedReelItem, primeReelItem } from "@/features/reels/reel-prime-store";
+import { keepReelItem, restoreFromDevice } from "@/features/reels/warm-reels";
 import type { FeedItem } from "@/lib/social/home-feed";
 import type { PostCard } from "@/lib/social/posts";
 
@@ -74,16 +76,44 @@ function preloadWindow<T>(all: T[], tappedIndex: number): T[] {
   return all.slice(start, start + MAX_PRELOAD);
 }
 
+/*
+  ── NO REQUEST FOR A CLIP ALREADY SEEN (owner 2026-12-16: "profile videos always load each entry even if I have entered
+  the video before") ─────────────────────────────────────────────────────────────────────────────────────────────────
+  Every tap used to fetch /feed-item again. Now an item comes from memory (primed by the grid's warm-up or an earlier
+  open), then from the device (10 minutes, warm-reels.ts), and only then from the network — and a fetched one is kept
+  in both, so the next entry opens with no request at all.
+*/
+function knownItem(id: string): FeedItem | null {
+  const hot = primedReelItem(id);
+  if (hot) return hot;
+  restoreFromDevice([id]);
+  return primedReelItem(id);
+}
+
 async function toFeedItem(id: string): Promise<FeedItem | null> {
+  const known = knownItem(id);
+  if (known) return known;
   try {
     const res = await fetch(`/api/posts/${id}/feed-item`);
     if (!res.ok) return null;
     const json = await res.json();
-    return (json.item as FeedItem) ?? null;
+    const item = (json.item as FeedItem) ?? null;
+    if (item) {
+      primeReelItem(item);
+      keepReelItem(item);
+    }
+    return item;
   } catch {
     return null;
   }
 }
+
+/**
+ * The tapped clip gets the connection to itself first (owner 2026-12-16: "they also load about 3 times before playing").
+ * The neighbours used to fire ~23 requests the instant it opened, racing its first segments — it stalled, resumed and
+ * stalled again. Now the known ones join at once (no request) and the rest follow one by one after this head start.
+ */
+export const NEIGHBOUR_HEAD_START_MS = 1500;
 
 export function useProfileMediaViewer(posts: PostCard[]) {
   const [items, setItems] = useState<FeedItem[] | null>(null);
@@ -117,15 +147,22 @@ export function useProfileMediaViewer(posts: PostCard[]) {
         // NOT named `window` — that shadows the global, and the failure path
         // above calls `window.location.href`.
         const preloadSet = preloadWindow(posts, tappedIndex);
-        const neighbours = preloadSet.filter((p) => p.id !== post.id);
-        const resolved = await Promise.all(neighbours.map((p) => toFeedItem(p.id)));
         const byId = new Map<string, FeedItem>([[tapped.id, tapped]]);
-        resolved.forEach((it) => {
+        const inOrder = () => preloadSet.map((p) => byId.get(p.id)).filter((it): it is FeedItem => !!it);
+        // the known neighbours join now — no request
+        for (const p of preloadSet) {
+          const k = p.id === tapped.id ? null : knownItem(p.id);
+          if (k) byId.set(k.id, k);
+        }
+        if (byId.size > 1) setItems(inOrder());
+        // the rest after the tapped clip's head start, one at a time
+        const missing = preloadSet.filter((p) => !byId.has(p.id));
+        if (missing.length) await new Promise((r) => setTimeout(r, NEIGHBOUR_HEAD_START_MS));
+        for (const p of missing) {
+          const it = await toFeedItem(p.id);
           if (it) byId.set(it.id, it);
-        });
-        const ordered = preloadSet
-          .map((p) => byId.get(p.id))
-          .filter((it): it is FeedItem => !!it);
+        }
+        const ordered = inOrder();
         /*
           Never swap in a list that has lost the tapped item. `startId` is what
           pins the viewer to what was actually tapped, so a list without it

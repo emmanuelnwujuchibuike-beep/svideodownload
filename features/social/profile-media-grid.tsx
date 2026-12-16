@@ -9,6 +9,7 @@ import { FeedVideo } from "@/features/media/feed-video";
 import dynamic from "next/dynamic";
 
 import { useProfileMediaViewer } from "@/features/social/use-profile-media-viewer";
+import { useWarmReels } from "@/features/reels/warm-reels";
 import type { PostCard } from "@/lib/social/posts";
 import { cn, formatCompactNumber } from "@/lib/utils";
 
@@ -22,6 +23,9 @@ const ReelsFeed = dynamic(() => import("@/features/reels/reels-feed").then((m) =
   ssr: false,
   loading: () => <div className="fixed inset-0 z-[85] bg-black" aria-hidden />,
 });
+/** How many of a profile's top videos warm ahead of a tap. */
+export const PROFILE_WARM_VIDEOS = 5;
+
 const ImageViewer = dynamic(() => import("@/features/feed/image-viewer").then((m) => m.ImageViewer), { ssr: false });
 const PostViewer = dynamic(() => import("@/features/feed/post-viewer").then((m) => m.PostViewer), {
   ssr: false,
@@ -63,6 +67,15 @@ export function ProfileMediaGrid({
     up" asks for.
   */
   const viewer = useProfileMediaViewer(posts);
+  /*
+    The first 5 videos warm on the stream (owner 2026-12-16: "the first 5 videos on profile should warm up on stream
+    model"): after the page has loaded, one at a time, top first — each one's item kept (memory + device) and its
+    opening bytes fetched the way the player will (HLS manifest + first segment, or the MP4's first 2 MB).
+  */
+  useWarmReels(
+    posts.filter((p) => p.mediaKind === "video" && !!p.mediaUrl).slice(0, PROFILE_WARM_VIDEOS).map((p) => p.id),
+    { media: true },
+  );
 
   if (posts.length === 0) {
     return (

@@ -117,6 +117,63 @@ export function prefetchVideo(url: string | null | undefined): void {
 }
 
 /**
+ * Warm a Cloudflare Stream (HLS) clip the way the player will open it: the master manifest at the SAME url the player
+ * uses (so the cache key matches), the FIRST rendition it lists — the one Safari starts on, and with the
+ * `clientBandwidthHint` Stream puts the rendition for that bandwidth first — its init segment, and its first media
+ * segment. Owner 2026-12-16: "the first 5 videos on profile should warm up on stream model".
+ *
+ * The same gates as `prefetchVideo`: deduped per url, Data Saver / slow radios skipped, `priority: "low"`, and the one
+ * session byte budget — a segment that would push past it is not fetched. Silent on failure: the player fetches anyway.
+ */
+export function prefetchStream(manifestUrl: string | null | undefined): void {
+  if (!manifestUrl || typeof window === "undefined") return;
+  if (warmed.has(manifestUrl)) return;
+  if (spentBytes >= SESSION_BUDGET_BYTES) return;
+  if (!allowedByNetwork()) return;
+  warmed.add(manifestUrl);
+  const controller = new AbortController();
+  inflight.set(manifestUrl, controller);
+  const get = async (url: string): Promise<Response | null> => {
+    const res = await fetch(url, { signal: controller.signal, priority: "low", credentials: "omit" });
+    return res.ok ? res : null;
+  };
+  void (async () => {
+    const master = await get(manifestUrl);
+    if (!master) return;
+    const variantUri = firstUri(await master.text());
+    if (!variantUri) return;
+    const variantUrl = new URL(variantUri, manifestUrl).href;
+    const variant = await get(variantUrl);
+    if (!variant) return;
+    const playlist = await variant.text();
+    const init = /#EXT-X-MAP:URI="([^"]+)"/.exec(playlist)?.[1];
+    const segment = firstUri(playlist);
+    for (const uri of [init, segment]) {
+      if (!uri || spentBytes >= SESSION_BUDGET_BYTES) return;
+      const res = await get(new URL(uri, variantUrl).href);
+      if (!res) return;
+      // draining commits it to the HTTP cache
+      spentBytes += (await res.arrayBuffer()).byteLength;
+    }
+  })()
+    .catch(() => {
+      /* aborted, offline, CORS — the player still fetches normally */
+    })
+    .finally(() => {
+      inflight.delete(manifestUrl);
+    });
+}
+
+/** The first non-comment line of an m3u8 — a master's first rendition, or a media playlist's first segment. */
+export function firstUri(m3u8: string): string | null {
+  for (const raw of m3u8.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line && !line.startsWith("#")) return line;
+  }
+  return null;
+}
+
+/**
  * Abort an in-flight warm — called when the clip that requested it scrolls out
  * of range, so a fast scroll past twenty cards doesn't leave twenty fetches
  * racing the video the viewer actually stopped on.

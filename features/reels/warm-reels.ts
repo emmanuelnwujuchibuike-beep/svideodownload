@@ -3,8 +3,10 @@
 import { useEffect } from "react";
 
 import { afterPageLoad } from "@/features/app-shell/warm-routes";
-import { isReelPrimed, primeReelItem, warmReelDeck } from "@/features/reels/reel-prime-store";
+import { isReelPrimed, primedReelItem, primeReelItem, warmReelDeck } from "@/features/reels/reel-prime-store";
 import type { FeedItem } from "@/lib/social/home-feed";
+import { prefetchStream, prefetchVideo } from "@/lib/media/prefetch-video";
+import { streamHlsUrl } from "@/lib/media/stream";
 import { isSlowConnection } from "@/lib/pwa/use-network-status";
 
 /**
@@ -62,21 +64,37 @@ export function restoreFromDevice(ids: string[], now = Date.now()): string[] {
   return missing;
 }
 
-function keep(item: FeedItem): void {
+export function keepReelItem(item: FeedItem): void {
   const store = readStore();
   store[item.id] = { at: Date.now(), item };
   writeStore(store);
 }
 
-export function useWarmReels(ids: string[]): void {
+/**
+ * Warm a clip's opening bytes the way the player will fetch them (features/media/feed-video.tsx picks the source the
+ * same way): a Stream clip by its HLS manifest + first segment, anything else by the MP4's first 2 MB.
+ */
+export function warmReelMedia(item: FeedItem): void {
+  if (item.mediaKind !== "video") return;
+  const hls = item.streamUid && !item.streamFailed && (item.streamReady !== false || !item.mediaUrl) ? streamHlsUrl(item.streamUid) : null;
+  if (hls) prefetchStream(hls);
+  else prefetchVideo(item.mediaUrl);
+}
+
+/** `media`: also warm each clip's opening bytes, one after another (the profile's first five — owner 2026-12-16). */
+export function useWarmReels(ids: string[], opts: { media?: boolean } = {}): void {
   const key = ids.slice(0, WARM_REELS_MAX).join(",");
+  const media = !!opts.media;
   useEffect(() => {
     if (!key || isSlowConnection()) return;
     let cancelled = false;
     const cancel = afterPageLoad(() => {
       warmReelDeck();
-      const todo = restoreFromDevice(key.split(","));
+      const all = key.split(",");
+      const todo = restoreFromDevice(all);
       void (async () => {
+        // already on the device: its bytes can start at once
+        if (media) for (const id of all) if (!todo.includes(id)) { const it = primedReelItem(id); if (it) warmReelMedia(it); }
         for (const id of todo) {
           if (cancelled) return;
           if (isReelPrimed(id)) continue;
@@ -86,7 +104,8 @@ export function useWarmReels(ids: string[]): void {
               const j = (await res.json()) as { item?: FeedItem };
               if (j.item && j.item.mediaKind === "video") {
                 primeReelItem(j.item);
-                keep(j.item);
+                keepReelItem(j.item);
+                if (media) warmReelMedia(j.item);
               }
             }
           } catch {
@@ -100,5 +119,5 @@ export function useWarmReels(ids: string[]): void {
       cancelled = true;
       cancel();
     };
-  }, [key]);
+  }, [key, media]);
 }

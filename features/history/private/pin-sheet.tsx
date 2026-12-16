@@ -20,23 +20,32 @@ export type PinMode = "create" | "unlock" | "change" | "forgot";
 
 type Step = { prompt: string; field: "pin" | "confirm" | "current" | "next" | "code"; max: number; min: number };
 
+/*
+  4 DIGITS, CONFIRMED ON THE FOURTH (owner 2026-12-16: "make the pin auto confirm after the fourth digit so users don't
+  have to manually click confirm"). Every new PIN is exactly 4 digits, and each step moves on the moment it is full (the
+  effect below). A PIN made before this (the server still takes 4 to 6) is typed after "PIN longer than 4 digits?",
+  which turns that one step back to 4-6 with Continue — the server never says a PIN's length, so the sheet can't know it.
+*/
 const STEPS: Record<PinMode, Step[]> = {
   create: [
-    { prompt: "Create a Private PIN (4 to 6 digits)", field: "pin", min: 4, max: 6 },
-    { prompt: "Enter the same PIN again", field: "confirm", min: 4, max: 6 },
+    { prompt: "Create a 4-digit Private PIN", field: "pin", min: 4, max: 4 },
+    { prompt: "Enter the same PIN again", field: "confirm", min: 4, max: 4 },
   ],
-  unlock: [{ prompt: "Enter your Private PIN", field: "pin", min: 4, max: 6 }],
+  unlock: [{ prompt: "Enter your Private PIN", field: "pin", min: 4, max: 4 }],
   change: [
-    { prompt: "Enter your current PIN", field: "current", min: 4, max: 6 },
-    { prompt: "Choose a new PIN (4 to 6 digits)", field: "next", min: 4, max: 6 },
-    { prompt: "Enter the new PIN again", field: "confirm", min: 4, max: 6 },
+    { prompt: "Enter your current PIN", field: "current", min: 4, max: 4 },
+    { prompt: "Choose a new 4-digit PIN", field: "next", min: 4, max: 4 },
+    { prompt: "Enter the new PIN again", field: "confirm", min: 4, max: 4 },
   ],
   forgot: [
     { prompt: "Enter the 8-digit code we emailed you", field: "code", min: 8, max: 8 },
-    { prompt: "Choose a new PIN (4 to 6 digits)", field: "next", min: 4, max: 6 },
-    { prompt: "Enter the new PIN again", field: "confirm", min: 4, max: 6 },
+    { prompt: "Choose a new 4-digit PIN", field: "next", min: 4, max: 4 },
+    { prompt: "Enter the new PIN again", field: "confirm", min: 4, max: 4 },
   ],
 };
+
+/** The steps that type an EXISTING PIN — the only ones a longer, older PIN can need. */
+const OLD_PIN_FIELDS = new Set<Step["field"]>(["pin", "current"]);
 
 const TITLES: Record<PinMode, string> = { create: "Private PIN", unlock: "Private History", change: "Change PIN", forgot: "Reset PIN" };
 
@@ -52,6 +61,8 @@ export function PinSheet({ open, mode, onClose, onDone, onForgot, container }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  // an older 5- or 6-digit PIN: this step takes up to 6 and waits for Continue
+  const [longer, setLonger] = useState(false);
 
   // a fresh sheet every time it opens (nothing typed survives a close)
   useEffect(() => {
@@ -62,6 +73,7 @@ export function PinSheet({ open, mode, onClose, onDone, onForgot, container }: {
     setError(null);
     setBusy(false);
     setSent(false);
+    setLonger(false);
   }, [open, mode]);
 
   // Forgot PIN: the code is emailed as the sheet opens
@@ -74,7 +86,9 @@ export function PinSheet({ open, mode, onClose, onDone, onForgot, container }: {
   }, [open, mode, sent]);
 
   const steps = STEPS[mode];
-  const s = steps[Math.min(step, steps.length - 1)]!;
+  const base = steps[Math.min(step, steps.length - 1)]!;
+  const oldPinStep = mode !== "create" && OLD_PIN_FIELDS.has(base.field);
+  const s: Step = oldPinStep && longer ? { ...base, max: 6 } : base;
 
   const submit = async (all: Record<string, string>) => {
     setBusy(true);
@@ -162,6 +176,12 @@ export function PinSheet({ open, mode, onClose, onDone, onForgot, container }: {
           ))}
         </div>
 
+        {oldPinStep && !longer ? (
+          <button type="button" onClick={() => { tap(); setLonger(true); }} className="mt-2 min-h-9 text-[12.5px] font-medium text-frenz-muted underline-offset-2 active:underline">
+            PIN longer than 4 digits?
+          </button>
+        ) : null}
+
         <p role="alert" className="mt-3 min-h-5 text-center text-[13px] font-medium text-red-600 dark:text-red-400">
           {error ?? ""}
         </p>
@@ -172,14 +192,19 @@ export function PinSheet({ open, mode, onClose, onDone, onForgot, container }: {
               {d}
             </Key>
           ))}
-          <button
-            type="button"
-            onClick={() => { tap(); next(); }}
-            disabled={busy || entry.length < s.min || entry.length === s.max}
-            className="flex h-16 items-center justify-center rounded-2xl text-[14px] font-bold text-frenz-violet outline-none transition active:scale-95 disabled:opacity-30 focus-visible:ring-2 focus-visible:ring-frenz-blue"
-          >
-            Continue
-          </button>
+          {/* a fixed-length step confirms itself on its last digit — Continue only for an older, longer PIN */}
+          {s.max > s.min ? (
+            <button
+              type="button"
+              onClick={() => { tap(); next(); }}
+              disabled={busy || entry.length < s.min || entry.length === s.max}
+              className="flex h-16 items-center justify-center rounded-2xl text-[14px] font-bold text-frenz-violet outline-none transition active:scale-95 disabled:opacity-30 focus-visible:ring-2 focus-visible:ring-frenz-blue"
+            >
+              Continue
+            </button>
+          ) : (
+            <span aria-hidden />
+          )}
           <Key onClick={() => press("0")} disabled={busy}>
             0
           </Key>

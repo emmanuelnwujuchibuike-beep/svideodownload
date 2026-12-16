@@ -141,8 +141,10 @@ describe("the 2026-12-14 overlay redesign: compact Pro, a countdown ring, Create
   const i = read("features/ads-platform/serve/self-interstitial.tsx");
   const a = read("features/ads-platform/serve/fullscreen-video-ad.tsx");
   const ok = (src: string, ad: string) =>
-    // Pro: "Skip with Pro" on screen, the price kept for screen readers (the real read, never a made-up one)
-    src.includes("<span aria-hidden>Skip with Pro</span>") &&
+    // Pro: "No ads with Pro ($price/m)" on screen (owner 2026-12-15), the real price read, never a made-up one
+    src.includes('const proText = proPrice ? `No ads with Pro (${proPrice})` : "No ads with Pro";') &&
+    src.includes('<span aria-hidden className="truncate">{proText}</span>') &&
+    src.includes("gap-1.5 whitespace-nowrap rounded-[14px]") &&
     src.includes("aria-label={proLabel}") &&
     !/Skip forever with Pro\s*\n\s*\{offer/.test(src) &&
     // the ring drains with the countdown: what is left over the whole
@@ -166,7 +168,8 @@ describe("the 2026-12-14 overlay redesign: compact Pro, a countdown ring, Create
     expect(ok(i, a)).toBe(true);
   });
   it("teeth: the old pill, a ring that never drains, no Create link or the sponsor back at the top fails", () => {
-    expect(ok(i.replace("<span aria-hidden>Skip with Pro</span>", "<span>Skip forever with Pro</span>"), a)).toBe(false);
+    expect(ok(i.replace("<span aria-hidden className=\"truncate\">{proText}</span>", "<span>Skip with Pro</span>"), a)).toBe(false);
+    expect(ok(i.replace("gap-1.5 whitespace-nowrap rounded-[14px]", "gap-1.5 rounded-[14px]"), a)).toBe(false);
     expect(ok(i.replace("left / Math.max(1, total)", "1"), a)).toBe(false);
     expect(ok(i.replace('router.push("/advertise/create");', ""), a)).toBe(false);
     expect(ok(i.replace("if (!createQueued || !canSkip || createOpened.current) return;", "if (!createQueued || createOpened.current) return;"), a)).toBe(false);

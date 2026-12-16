@@ -365,8 +365,12 @@ export function SelfInterstitial({
     🔴 2026-12-14 REDESIGN (owner's mock-up): a compact dark glass button — a gold crown tile and "Skip with Pro", nothing more.
     The long pill with the price and the sale badge crowded the top. The real Pro price (never a made-up one) is still read and
     given to screen readers, so "Skip forever with Pro" keeps its meaning and its price for anyone who hears it.
+    🔴 2026-12-15 (owner): the words are "No ads with Pro ($price/m)" — the real price, "/mo" shortened to "/m", one line, a
+    smaller crown and tighter padding so it never crowds the top row on a small phone. No price read yet = the words alone.
   */
-  const proLabel = offer ? `Skip forever with Pro, ${offer.price}${offer.period}` : "Skip forever with Pro";
+  const proPrice = offer ? `${offer.price}${offer.period === "/mo" ? "/m" : offer.period}` : null;
+  const proText = proPrice ? `No ads with Pro (${proPrice})` : "No ads with Pro";
+  const proLabel = offer ? `No ads with Pro, ${offer.price}${offer.period}` : "No ads with Pro";
   const proButton = swipeNext ? null : (
     <button
       type="button"
@@ -384,12 +388,13 @@ export function SelfInterstitial({
         onClose();
         router.push("/account/upgrade");
       }}
-      className="inline-flex h-11 items-center gap-2 rounded-[14px] bg-neutral-950/55 pl-2 pr-3.5 text-[14px] font-semibold text-white ring-1 ring-inset ring-white/20 backdrop-blur-md transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:active:scale-100"
+      className="inline-flex h-11 min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap rounded-[14px] bg-neutral-950/55 pl-1.5 pr-3 max-[359px]:pl-3 text-[13px] font-semibold tracking-[-0.01em] text-white ring-1 ring-inset ring-white/20 backdrop-blur-md transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:active:scale-100"
     >
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] bg-gradient-to-br from-amber-300 to-orange-500" aria-hidden>
-        <Crown className="h-4 w-4 fill-amber-950 text-amber-950" />
+      {/* under 360 px wide the crown steps aside so the price is never cut */}
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] max-[359px]:hidden bg-gradient-to-br from-amber-300 to-orange-500" aria-hidden>
+        <Crown className="h-3.5 w-3.5 fill-amber-950 text-amber-950" />
       </span>
-      <span aria-hidden>Skip with Pro</span>
+      <span aria-hidden className="truncate">{proText}</span>
     </button>
   );
 

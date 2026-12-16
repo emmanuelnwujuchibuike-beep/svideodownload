@@ -144,6 +144,8 @@ export const EVENTS = [
   { id: "download_limit_hit", label: "Download limit hit", description: "A free visitor was refused a download by a daily or weekly limit (or a guest was asked to sign in).", domain: "download", metadata: ["period", "plan", "audience", "link", "limit", "country", "shared"] },
   { id: "batch_started", label: "Batch started", description: "A multi-link batch spent its allowance and began downloading.", domain: "download", metadata: ["batchId", "allowed"] },
   { id: "subscribe", label: "Subscribe", description: "A paid subscription started.", domain: "monetization", metadata: ["plan"] },
+  /* owner 2026-12-16: "make admin to see when a user set up private history pin" — Admin → Live activity (Members) */
+  { id: "private_pin_set", label: "Private PIN set up", description: "A member created the PIN that locks their Private History.", domain: "growth", metadata: ["plan"] },
   { id: "subscribe_cancel", label: "Subscription cancelled", description: "A paid subscription ended.", domain: "monetization", metadata: ["plan"] },
   { id: "api_call", label: "API call", description: "A developer-API request was served.", domain: "api" },
   { id: "api_key_created", label: "API key created", description: "A developer created an API key.", domain: "api" },

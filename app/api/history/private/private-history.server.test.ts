@@ -41,6 +41,9 @@ vi.mock("@/lib/monetization/plan", async (orig) => {
   const real = await orig<typeof import("@/lib/monetization/plan")>();
   return { ...real, getUserPlan: async () => plan, getPlanLimits: async () => real.DEFAULT_PLAN_LIMITS };
 });
+// after(): queued here and run by the test (outside Next there is no request scope to run it in)
+const afterTasks: (() => unknown)[] = [];
+vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: (fn: () => unknown) => void afterTasks.push(fn) }));
 vi.mock("@/lib/email/resend", () => ({ hasResend: true, sendProductEmail: async (to: string, m: { intro: string }) => (emails.push({ to, intro: m.intro }), true) }));
 vi.mock("@/lib/storage/r2", async (orig) => ({
   ...(await orig<typeof import("@/lib/storage/r2")>()),
@@ -110,6 +113,7 @@ beforeEach(() => {
   kept.clear();
   deleted.length = 0;
   emails.length = 0;
+  afterTasks.length = 0;
   rpcArgs.length = 0;
   pin = null;
   plan = "free";
@@ -380,5 +384,20 @@ describe("moving items", () => {
     expect(r.removed).toBe(1);
     expect(db.tables.downloads!.some((x) => x.source_url === SECRET)).toBe(false);
     expect(deleted).toEqual([vaultKey(ME, SECRET, "best", "video")]);
+  });
+});
+
+describe("admins see a new Private PIN (owner 2026-12-16)", () => {
+  it("a PIN set up writes one private_pin_set row for Live activity, with the plan", async () => {
+    expect((await route.POST(post({ action: "set_pin", pin: MY_PIN, confirm: MY_PIN }))).status).toBe(200);
+    for (const t of afterTasks.splice(0)) await t();
+    const rows = (db.tables.events ?? []).filter((r) => r.type === "private_pin_set");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ user_id: ME, metadata: { plan: "free" } });
+  });
+  it("teeth: a refused PIN (the two do not match) writes nothing", async () => {
+    expect((await route.POST(post({ action: "set_pin", pin: MY_PIN, confirm: "9999" }))).status).toBe(400);
+    for (const t of afterTasks.splice(0)) await t();
+    expect((db.tables.events ?? []).filter((r) => r.type === "private_pin_set")).toHaveLength(0);
   });
 });

@@ -50,6 +50,8 @@ export const NOTABLE = new Set([
   "download_limit_hit",
   "subscribe",
   "subscribe_cancel",
+  // owner 2026-12-16: a member set up their Private History PIN
+  "private_pin_set",
   "api_key_created",
   "upgrade_prompt_view",
   "pwa_installed",
@@ -137,6 +139,8 @@ export function eventDetail(type: string, metadata: Record<string, unknown> | nu
     case "subscribe":
     case "subscribe_cancel":
       return m.plan ? String(m.plan) : null;
+    case "private_pin_set":
+      return m.plan ? `Private History · ${String(m.plan)}` : "Private History";
     case "affiliate_click":
       return m.offerId ? String(m.offerId) : null;
     case "reward_started":

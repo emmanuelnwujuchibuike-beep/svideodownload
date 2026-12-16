@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { hasResend, sendProductEmail } from "@/lib/email/resend";
@@ -24,6 +24,7 @@ import {
 } from "@/lib/private-history/server";
 import { clientId, otpLimiter } from "@/lib/rate-limit";
 import { deletePrivate, headPrivate, presignPrivateGet, presignPrivatePut } from "@/lib/storage/r2";
+import { getUserPlan } from "@/lib/monetization/plan";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { vaultEnabled, vaultKey } from "@/lib/vault/vault";
 
@@ -135,6 +136,17 @@ export async function POST(request: Request) {
   switch (b.action) {
     case "set_pin": {
       const r = await setPrivatePin(uid, b.pin, b.confirm);
+      if (r.ok) {
+        // owner 2026-12-16: admins see each new Private PIN in Live activity (Members). After the answer, never fails the set-up.
+        after(async () => {
+          try {
+            const plan = await getUserPlan(uid);
+            await createAdminClient().from("events").insert({ type: "private_pin_set", user_id: uid, metadata: { plan } });
+          } catch {
+            /* the feed row is a nicety; the PIN is already saved */
+          }
+        });
+      }
       return r.ok ? json({ ok: true }) : json({ error: r.error }, r.status);
     }
     case "unlock": {

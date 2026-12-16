@@ -75,7 +75,7 @@ const AD_PREFIXES = ["ad_", "banner_", "interstitial_", "monetag_", "reward_"];
 const AD_EXACT = new Set(["affiliate_click"]);
 const DOWNLOAD_PREFIXES = ["batch_", "download_limit"];
 const INSTALL_KINDS = new Set(["pwa_installed"]);
-const MEMBER_KINDS = new Set(["subscribe", "subscribe_cancel", "upgrade_prompt_view"]);
+const MEMBER_KINDS = new Set(["subscribe", "subscribe_cancel", "upgrade_prompt_view", "private_pin_set"]);
 const API_KINDS = new Set(["api_key_created"]);
 
 /** Which category a feed row belongs to. Never throws; unknown ⇒ `other`. */

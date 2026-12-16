@@ -49,6 +49,15 @@ export const dynamic = "force-dynamic";
 const noStore = { "Cache-Control": "no-store" };
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: noStore });
 
+/**
+ * A write that sets downloads.private_bytes (0356), retried WITHOUT it while 0356 isn't applied (42703): the storage read
+ * then measures the kept files themselves (lib/private-history/server.ts), so the cap still holds.
+ */
+async function withBytes<R extends { error: { code?: string } | null }>(write: (bytes: boolean) => PromiseLike<R>): Promise<R> {
+  const r = await write(true);
+  return r.error?.code === "42703" ? write(false) : r;
+}
+
 /** Free is full: the same plain answer from prepare and move (a signed-in member, so naming Pro is right). */
 function storageFull(used: number, limit: number) {
   return {
@@ -212,16 +221,18 @@ export async function POST(request: Request) {
         }
         let rowId: string | null = [...found][0] ?? null;
         if (rowId) {
-          const { error } = await db.from("downloads").update({ is_private: true, private_since: now, private_bytes: bytes }).in("id", [...found]).eq("user_id", uid);
+          const { error } = await withBytes((b2) => db.from("downloads").update({ is_private: true, private_since: now, ...(b2 ? { private_bytes: bytes } : {}) }).in("id", [...found]).eq("user_id", uid));
           if (error) return json({ error: "Couldn't make that private. Try again." }, 503);
         } else {
           // never synced (made on this device before sign-in): the private row is created here
           const format = [it.formatId, it.kind, it.qualityLabel ?? "", it.size ?? "", "", ""].join(SEP);
-          const { data, error } = await db
-            .from("downloads")
-            .insert({ user_id: uid, source_url: it.url, platform: it.platform, title: it.title ?? null, thumbnail: it.thumbnail ?? null, format, is_private: true, private_since: now, private_bytes: bytes })
-            .select("id")
-            .single();
+          const { data, error } = await withBytes((b2) =>
+            db
+              .from("downloads")
+              .insert({ user_id: uid, source_url: it.url, platform: it.platform, title: it.title ?? null, thumbnail: it.thumbnail ?? null, format, is_private: true, private_since: now, ...(b2 ? { private_bytes: bytes } : {}) })
+              .select("id")
+              .single(),
+          );
           if (error || !data) return json({ error: "Couldn't make that private. Try again." }, 503);
           rowId = (data as { id: string }).id;
         }
@@ -256,7 +267,7 @@ export async function POST(request: Request) {
       const rows = all.filter((r) => chosen.has(sig(r)));
       if (b.action === "unprivate") {
         if (!rows.length) return json({ ok: true });
-        const { error } = await db.from("downloads").update({ is_private: false, private_since: null, private_bytes: null }).in("id", rows.map((r) => r.id)).eq("user_id", uid).eq("is_private", true);
+        const { error } = await withBytes((b2) => db.from("downloads").update({ is_private: false, private_since: null, ...(b2 ? { private_bytes: null } : {}) }).in("id", rows.map((r) => r.id)).eq("user_id", uid).eq("is_private", true));
         return error ? json({ error: "Couldn't move that back. Try again." }, 503) : json({ ok: true });
       }
       // delete: the rows and their kept files

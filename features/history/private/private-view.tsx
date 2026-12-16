@@ -1,11 +1,15 @@
 "use client";
 
-import { KeyRound, Lock, LockOpen, Settings2 } from "lucide-react";
+import { Check, FileAudio, Image as ImageIcon, KeyRound, Lock, LockOpen, Plus, Settings2, Video } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { SmartThumb } from "@/components/ui/smart-thumb";
+import { DeviceThumb } from "@/features/history/device-thumb";
 import { MediaGallery } from "@/features/history/media-gallery";
-import { toast } from "@/features/ui/toast";
+import { useHistory } from "@/features/history/use-history";
+import { GlassSheetShell } from "@/features/ui/glass-sheet-shell";
+import { toast, Toaster } from "@/features/ui/toast";
 import { haptic } from "@/lib/motion/haptics";
 import { playSound } from "@/lib/notifications/sound-fx";
 import { cn } from "@/lib/utils";
@@ -37,6 +41,8 @@ export function PrivateView({ query }: { query: string }) {
   const [sheet, setSheet] = useState<PinMode | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [addRecords, setAddRecords] = useState<DownloadRecord[] | null>(null);
 
   const asked = useRef(false);
   const load = useCallback(async () => {
@@ -63,6 +69,7 @@ export function PrivateView({ query }: { query: string }) {
     clearSessionMedia();
     setOpenId(null);
     setSettings(false);
+    setAdding(false);
     setState((s) => (s ? { ...s, unlocked: false, items: s.items.map(({ id, match }) => ({ id, match })) } : s));
   }, []);
 
@@ -159,6 +166,7 @@ export function PrivateView({ query }: { query: string }) {
 
   const sheets = (
     <>
+      <Toaster fallback />
       <PinSheet open={sheet !== null} mode={sheet ?? "unlock"} onClose={() => { setSheet(null); setOpenId(null); }} onDone={(m) => void onPinDone(m)} onForgot={() => setSheet("forgot")} />
     </>
   );
@@ -200,6 +208,9 @@ export function PrivateView({ query }: { query: string }) {
           <button type="button" aria-label="Private History settings" aria-expanded={settings} onClick={() => { tap(); setSettings((v) => !v); }} className="flex h-9 w-9 items-center justify-center rounded-full text-frenz-ink active:scale-95">
             <Settings2 size={18} aria-hidden />
           </button>
+          <button type="button" aria-label="Add from History" onClick={() => { tap(); setAdding(true); }} className="flex h-9 w-9 items-center justify-center rounded-full text-frenz-ink active:scale-95">
+            <Plus size={19} aria-hidden />
+          </button>
           <Button small onClick={() => { tap(); lock(); }}>
             Lock
           </Button>
@@ -231,7 +242,12 @@ export function PrivateView({ query }: { query: string }) {
       ) : null}
 
       {state.items.length === 0 ? (
-        <p className="py-10 text-center text-[14px] text-frenz-muted">Nothing private yet. Choose Move to Private on any download.</p>
+        <div className="flex flex-col items-center py-10 text-center">
+          <p className="text-[14px] text-frenz-muted">Nothing private yet. Add downloads from your History.</p>
+          <div className="mt-4">
+            <Button onClick={() => { tap(); setAdding(true); }}>Add from History</Button>
+          </div>
+        </div>
       ) : (
         <MediaGallery
           items={shown}
@@ -242,8 +258,83 @@ export function PrivateView({ query }: { query: string }) {
           emptyText="No private items match your search."
         />
       )}
+      <AddFromHistory
+        open={adding}
+        onClose={() => setAdding(false)}
+        onAdd={(recs) => {
+          setAdding(false);
+          setAddRecords(recs);
+        }}
+      />
+      {addRecords ? (
+        <MoveToPrivate
+          records={addRecords}
+          onDone={(moved) => {
+            setAddRecords(null);
+            if (moved > 0) void load();
+          }}
+        />
+      ) : null}
       {sheets}
     </div>
+  );
+}
+
+const KIND_ICON = { video: Video, image: ImageIcon, audio: FileAudio } as const;
+
+/**
+ * Add from History (owner 2026-12-15): inside the unlocked Private tab, pick any of the normal History downloads —
+ * the same pictures as History — and move them in. Only finished, ordinary downloads are offered.
+ */
+function AddFromHistory({ open, onClose, onAdd }: { open: boolean; onClose: () => void; onAdd: (records: DownloadRecord[]) => void }) {
+  const { items } = useHistory();
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    if (!open) setPicked(new Set());
+  }, [open]);
+  const offered = useMemo(() => items.filter((r) => !r.private && (r.status ?? "completed") === "completed" && !r.aiJobId && r.formatId !== "frenz-ai"), [items]);
+  const toggle = (id: string) => {
+    tap();
+    setPicked((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  };
+  const n = picked.size;
+
+  return (
+    <GlassSheetShell open={open} onClose={onClose} title="Add from History" defaultHeightVh={86}>
+      <div className="frenz-ui px-3 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+        {offered.length === 0 ? (
+          <p className="py-10 text-center text-[14px] text-frenz-muted">Your History has nothing to add yet.</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4" role="group" aria-label="Your History">
+              {offered.map((r) => {
+                const on = picked.has(r.id);
+                const KindIcon = KIND_ICON[r.kind] ?? Video;
+                return (
+                  <button key={r.id} type="button" aria-pressed={on} aria-label={r.title} onClick={() => toggle(r.id)} className={cn("relative aspect-square overflow-hidden rounded-xl bg-frenz-fill active:scale-[0.97]", on && "ring-[3px] ring-frenz-violet")}>
+                    <SmartThumb src={r.thumbnail} alt="" className="h-full w-full object-cover" fallback={<DeviceThumb item={r} className="h-full w-full" fallback={<KindIcon className="h-6 w-6" />} />} />
+                    <span className={cn("absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white shadow", on ? "bg-frenz-violet text-white" : "bg-black/25")} aria-hidden>
+                      {on ? <Check size={14} strokeWidth={3} /> : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="sticky bottom-0 mt-3 bg-gradient-to-t from-white via-white/95 to-transparent pb-1 pt-3 dark:from-frenz-ink dark:via-frenz-ink/95">
+              <button type="button" disabled={n === 0} onClick={() => { tap(); onAdd(offered.filter((r) => picked.has(r.id))); }} className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-frenz-ink text-[15px] font-bold text-white active:scale-[0.99] disabled:opacity-40 dark:bg-white dark:text-frenz-ink">
+                <Lock size={16} aria-hidden />
+                {n === 0 ? "Choose downloads to add" : n === 1 ? "Move 1 to Private" : `Move ${n} to Private`}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </GlassSheetShell>
   );
 }
 
@@ -251,7 +342,7 @@ export function PrivateView({ query }: { query: string }) {
  * Move to Private, started from an item's menu or the Select bar: sign-in check, the PIN created first if there is
  * none (with its confirmation), then the move — each device copy secured in the vault before it is deleted.
  */
-export function MoveToPrivate({ records, onDone }: { records: DownloadRecord[]; onDone: (moved: number) => void }) {
+export function MoveToPrivate({ records, onDone, container }: { records: DownloadRecord[]; onDone: (moved: number) => void; container?: Element | null }) {
   const [sheet, setSheet] = useState<PinMode | null>(null);
   const started = useRef(false);
 
@@ -290,7 +381,12 @@ export function MoveToPrivate({ records, onDone }: { records: DownloadRecord[]; 
   }, [run, onDone]);
 
   return (
+    <>
+    {/* /history (the marketing group) has no toast host: without this, every step of the move was invisible. From the
+        player (a top-layer <dialog>, `container`) the shell host is hidden behind it, so the steps draw inside. */}
+    {container ? <Toaster overlay /> : <Toaster fallback />}
     <PinSheet
+      container={container}
       open={sheet !== null}
       mode={sheet ?? "create"}
       onClose={() => { setSheet(null); onDone(0); }}
@@ -300,6 +396,7 @@ export function MoveToPrivate({ records, onDone }: { records: DownloadRecord[]; 
         void run();
       }}
     />
+    </>
   );
 }
 

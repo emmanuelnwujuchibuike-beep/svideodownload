@@ -7,6 +7,7 @@ import { pinPepper } from "@/lib/coin/pin";
 import { getPlanLimits, getUserPlan } from "@/lib/monetization/plan";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { headPrivate } from "@/lib/storage/r2";
 import { vaultKey } from "@/lib/vault/vault";
 
 /**
@@ -321,12 +322,23 @@ export async function privateStorage(userId: string): Promise<PrivateStorage | n
       .eq("is_private", true)
       .order("id", { ascending: true })
       .range(from, from + 999);
+    // 42703 = 0356 (private_bytes) isn't applied yet: measure the kept files themselves — slower, the same answer
+    if (error?.code === "42703") return { used: await keptBytes(userId), limit };
     if (error) return null;
     const rows = (data ?? []) as { private_bytes: number | string | null }[];
     for (const r of rows) used += Number(r.private_bytes) || 0;
     if (rows.length < 1000) break;
   }
   return { used, limit };
+}
+
+/** The bytes a member's private items keep in the vault, read from storage itself (one HEAD per private download). */
+async function keptBytes(userId: string): Promise<number> {
+  const keys = await privateVaultKeys(userId);
+  if (!keys) return 0;
+  let total = 0;
+  for (const k of keys) total += (await headPrivate(k))?.size ?? 0;
+  return total;
 }
 
 export function formatBytes(n: number): string {

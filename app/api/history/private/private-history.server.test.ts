@@ -293,6 +293,45 @@ describe("Private storage: Free keeps up to 1 GB (owner 2026-12-15)", () => {
   });
 });
 
+describe("0356 not applied yet (live on 2026-12-15): Private still works, and the 1 GB cap still holds", () => {
+  const GB = 1024 ** 3;
+  const mb = (n: number) => n * 1024 ** 2;
+  const item = { url: "https://x.test/normal", formatId: "best", kind: "video", platform: "x", title: "normal" };
+  // the database as it is live: no downloads.private_bytes — any read or write naming it answers 42703
+  beforeEach(async () => {
+    const real = db.client() as { from: (t: string) => Record<string, (...a: unknown[]) => unknown> };
+    const missing = { data: null, error: { code: "42703", message: "column downloads.private_bytes does not exist" } };
+    const broken = { then: (res: (r: unknown) => unknown) => Promise.resolve(missing).then(res), select: () => broken, single: () => broken, in: () => broken, eq: () => broken, order: () => broken, range: () => broken };
+    db.client = () => ({
+      ...real,
+      rpc: (real as unknown as { rpc: unknown }).rpc,
+      from: (t: string) => {
+        const b = real.from(t);
+        return new Proxy(b, {
+          get(target, k) {
+            if (k === "select") return (cols?: string, o?: unknown) => (String(cols ?? "").includes("private_bytes") ? broken : (target.select as (...a: unknown[]) => unknown)(cols, o));
+            if (k === "update" || k === "insert") return (v: Record<string, unknown>) => ("private_bytes" in v ? broken : (target[k] as (v: unknown) => unknown)(v));
+            return target[k as string];
+          },
+        });
+      },
+    });
+    await route.POST(post({ action: "set_pin", pin: MY_PIN, confirm: MY_PIN }));
+  });
+  it("🔴 Move to Private works (it answered 503 live)", async () => {
+    kept.set(vaultKey(ME, item.url, "best", "video"), mb(10));
+    expect((await route.POST(post({ action: "move", items: [item] }))).status).toBe(200);
+    expect(db.tables.downloads!.find((x) => x.source_url === item.url)!.is_private).toBe(true);
+  });
+  it("🔴 the cap is measured from the kept files instead, so Free still stops at 1 GB", async () => {
+    kept.set(vaultKey(ME, SECRET, "best", "video"), mb(900)); // the private item already kept
+    kept.set(vaultKey(ME, item.url, "best", "video"), mb(200));
+    const r = await route.POST(post({ action: "move", items: [item] }));
+    expect(r.status).toBe(403);
+    expect((await (await route.GET()).json()).storage).toEqual({ used: mb(900), limit: GB });
+  });
+});
+
 describe("moving items", () => {
   const item = { url: "https://x.test/normal", formatId: "best", kind: "video", platform: "x", title: "normal" };
   it("Move to Private needs a PIN first", async () => {

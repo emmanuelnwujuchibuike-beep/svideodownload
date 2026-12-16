@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Check, ChevronLeft, Download, ExternalLink, Gift, Globe2, Heart, Link2, Loader2, MessageCircle, MoreVertical, Play, Share2, Trash2, User } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, Download, ExternalLink, Gift, Globe2, Heart, Link2, Loader2, Lock, MessageCircle, MoreVertical, Play, Share2, Trash2, User } from "lucide-react";
 import { allowWindowOpen } from "@/lib/monetization/popunder-guard";
 import { AnimatePresence, motion } from "framer-motion";
 import dynamic from "next/dynamic";
@@ -68,6 +68,8 @@ async function prefetchMedia(rec: DownloadRecord): Promise<void> {
 
 // a post's comments, fetched only when its comment bar is tapped
 const Comments = dynamic(() => import("@/features/social/comments").then((m) => m.Comments), { ssr: false });
+// Move to Private (0354), loaded only when chosen from the options sheet
+const MoveToPrivate = dynamic(() => import("@/features/history/private/private-view").then((m) => m.MoveToPrivate), { ssr: false });
 type PostComments = { comments: CommentNode[]; canComment: boolean; loggedIn: boolean };
 
 export function DownloadPlayer() {
@@ -292,6 +294,7 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
     if (!postComments) void loadPostComments<PostComments>(rec.post.id).then((d) => d && setPostComments(d));
   };
   const [moreOpen, setMoreOpen] = useState(false);
+  const [movingPrivate, setMovingPrivate] = useState(false);
   /*
     The full caption, on demand (owner, 2026-08-09: the grid should show "one
     line with three dots … for see more that opens the media and caption").
@@ -1637,6 +1640,9 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
                   {rec.kind === "video" ? (
                     <MenuItem icon={Download} label="Choose a different quality" onClick={chooseAnotherQuality} />
                   ) : null}
+                  {rec.private || rec.aiJobId || rec.formatId === "frenz-ai" ? null : (
+                    <MenuItem icon={Lock} label="Move to Private" onClick={() => { setMoreOpen(false); setMovingPrivate(true); }} />
+                  )}
                   <MenuItem icon={Link2} label="Copy source link" onClick={copyLink} />
                   <MenuItem icon={ExternalLink} label="Open original post" onClick={openOriginal} />
                   </>
@@ -1657,6 +1663,20 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
           </div>
         ) : null}
       </AnimatePresence>
+
+      {movingPrivate ? (
+        <MoveToPrivate
+          records={[rec]}
+          // the player is a top-layer <dialog>: the PIN sheet and the steps of the move draw inside it
+          container={dialogRef.current}
+          onDone={(moved) => {
+            setMovingPrivate(false);
+            // it has left History: the player closes on it, as Remove from downloads does — after a beat, so the
+            // "Moved to Private" drawn inside the player is seen
+            if (moved > 0) window.setTimeout(closePlayer, 900);
+          }}
+        />
+      ) : null}
 
       <SendToChatSheet
         open={sendToChatOpen}

@@ -45,7 +45,7 @@ function tap() {
   playSound("tap");
 }
 
-export function PinSheet({ open, mode, onClose, onDone, onForgot }: { open: boolean; mode: PinMode; onClose: () => void; onDone: (mode: PinMode) => void; onForgot?: () => void }) {
+export function PinSheet({ open, mode, onClose, onDone, onForgot, container }: { open: boolean; mode: PinMode; onClose: () => void; onDone: (mode: PinMode) => void; onForgot?: () => void; container?: Element | null }) {
   const [step, setStep] = useState(0);
   const [entry, setEntry] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
@@ -145,7 +145,7 @@ export function PinSheet({ open, mode, onClose, onDone, onForgot }: { open: bool
   });
 
   return (
-    <GlassSheetShell open={open} onClose={() => !busy && onClose()} title={TITLES[mode]} fitContent defaultHeightVh={86}>
+    <GlassSheetShell open={open} onClose={() => !busy && onClose()} title={TITLES[mode]} fitContent defaultHeightVh={86} container={container}>
       <div className="frenz-ui flex flex-col items-center px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-2">
         <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-frenz-violet/10 text-frenz-violet">
           {mode === "forgot" ? <Mail size={22} aria-hidden /> : mode === "change" ? <KeyRound size={22} aria-hidden /> : <Lock size={22} aria-hidden />}

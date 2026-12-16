@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertCircle, CheckCircle2, Info, Loader2, X } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -55,8 +55,34 @@ const TINT = {
   loading: "text-primary",
 } as const;
 
-/** Mounted once in the app shell. */
-export function Toaster() {
+/*
+  Which pages have a host. The app shell mounts one; some pages (the marketing group: /history) have none, so a toast
+  raised there was never seen (owner 2026-12-15: "When I click on a media to private, nothing happens"). A feature that
+  can run on such a page mounts <Toaster fallback />: it draws only while no regular host is mounted, never twice.
+*/
+let hosts = 0;
+const hostListeners = new Set<() => void>();
+const subscribeHosts = (l: () => void) => {
+  hostListeners.add(l);
+  return () => void hostListeners.delete(l);
+};
+
+/**
+ * Mounted once in the app shell. `fallback`: only while no other host is mounted (a page without the shell).
+ * `overlay`: always draws and never counts as a host — for inside a top-layer <dialog> (the player), where the
+ * shell host is hidden behind the dialog.
+ */
+export function Toaster({ fallback = false, overlay = false }: { fallback?: boolean; overlay?: boolean } = {}) {
+  useEffect(() => {
+    if (fallback || overlay) return;
+    hosts++;
+    for (const l of hostListeners) l();
+    return () => {
+      hosts--;
+      for (const l of hostListeners) l();
+    };
+  }, [fallback, overlay]);
+  const hasHost = useSyncExternalStore(subscribeHosts, () => hosts > 0, () => true);
   const items = useSyncExternalStore(
     (l) => {
       listeners.add(l);
@@ -66,6 +92,7 @@ export function Toaster() {
     () => toasts,
   );
 
+  if (fallback && !overlay && hasHost) return null;
   return (
     <div className="pointer-events-none fixed bottom-20 right-4 z-[100] flex w-[min(92vw,22rem)] flex-col gap-2 lg:bottom-4">
       {/*

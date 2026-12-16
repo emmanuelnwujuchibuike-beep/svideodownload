@@ -58,6 +58,12 @@ export const PRO_FEATURES: readonly string[] = [
   "50 GB private cloud storage",
   "Frenz AI — 2 generations running at once instead of 1",
   "API access — 500 requests a day",
+  // added 2026-12-15 (owner: "check for recent and new pro features and add them to the pro card") — each has a
+  // mechanism, pinned by plan-features.test.ts:
+  "Save big files — no 200 MB limit on one download", // lib/downloads/size-cap.ts maxDownloadBytesFor
+  "Unlimited Private History behind your PIN — Free keeps 1 GB", // lib/monetization/plan.ts privateStorageBytes
+  "4K wallpapers and every wallpaper marked Pro", // lib/wallpapers-limits.ts planCanDownloadProWallpaper
+  "The Pro badge beside your name", // components/badges/diamond-crown-badge.tsx
 ];
 
 export const BUSINESS_FEATURES: readonly string[] = [

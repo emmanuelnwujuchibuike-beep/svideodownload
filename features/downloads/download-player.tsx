@@ -11,7 +11,8 @@ import { recordView, suspendPlayback } from "@/lib/media/video-coordinator";
 
 import { cancelUploadAhead, getUploadAhead, releaseUploadAhead, startUploadAhead } from "@/features/create/upload-ahead";
 import { getMedia, mediaKey, saveMedia } from "@/features/downloads/local-media";
-import { getSessionMedia, keepSessionMedia } from "@/features/history/private/session-media";
+import { getSessionMedia, keepSessionMedia, pendingSessionMedia } from "@/features/history/private/session-media";
+import { warmPrivate } from "@/features/history/private/client";
 import {
   closePlayer,
   isPlayable,
@@ -53,7 +54,8 @@ import type { DownloadRecord } from "@/types";
  *  next/previous clip in the queue plays instantly (owner: the next video should
  *  "never load at all or show loading"). Best-effort and no-op when already cached. */
 async function prefetchMedia(rec: DownloadRecord): Promise<void> {
-  if (rec.private) return; // a Private History item is never kept on the device
+  // a Private item is never kept on the device: it warms into the Private MEMORY store instead (owner 2026-12-16)
+  if (rec.private) return warmPrivate(rec);
   try {
     const key = mediaKey(rec.url, rec.formatId, rec.kind);
     if (await getMedia(key)) return; // already on device
@@ -118,6 +120,9 @@ export function DownloadPlayer() {
     const prev = items[index - 1];
     const id = window.setTimeout(() => {
       if (next) void prefetchMedia(next);
+      // Private: the NEXT TWO, so watching 1 → 2 → 3 never waits (owner 2026-12-16); warms run one at a time
+      const after = items[index + 2];
+      if (next?.private && after) void prefetchMedia(after);
       if (prev) void prefetchMedia(prev);
     }, 500);
     return () => window.clearTimeout(id);
@@ -508,7 +513,8 @@ function PlayerInner({ rec, index, total }: { rec: DownloadRecord; index: number
     (async () => {
       const key = mediaKey(rec.url, rec.formatId, rec.kind);
       // a Private item: held in memory for the unlocked session (never on the device), so a second tap is instant
-      const cached = rec.private ? getSessionMedia(key) : await getMedia(key);
+      // …or still warming in the background: wait for that one download, never start a second from scratch
+      const cached = rec.private ? (getSessionMedia(key) ?? (await pendingSessionMedia(key))) : await getMedia(key);
       if (!alive) return;
       if (cached) return play(cached);
 

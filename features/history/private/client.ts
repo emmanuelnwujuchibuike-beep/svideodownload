@@ -1,6 +1,7 @@
 "use client";
 
-import { fetchRecordMedia } from "@/features/downloads/fetch-download";
+import { fetchRecordMedia, fetchVaultCopy } from "@/features/downloads/fetch-download";
+import { keepSessionMedia, warmSessionMedia } from "@/features/history/private/session-media";
 import { deleteMedia, getMedia, mediaKey } from "@/features/downloads/local-media";
 import { forgetLocally, getSnapshot, restoreLocally } from "@/features/history/store";
 import { HISTORY_THUMB_CACHE } from "@/features/history/thumb-keep";
@@ -127,6 +128,8 @@ export async function moveToPrivate(records: DownloadRecord[], onProgress?: (don
   const list = records.filter((r) => /^https?:\/\//.test(r.url));
   if (!list.length) return { ok: false, error: "Nothing to move." };
   let done = 0;
+  // a file fetched during the move is handed to the Private memory store afterwards, never fetched again to open it
+  const fetched = new Map<string, Blob>();
   for (const r of list) {
     /*
       Every private item is SAVED to the member's private server storage before it goes private (owner 2026-12-15: "it
@@ -143,6 +146,7 @@ export async function moveToPrivate(records: DownloadRecord[], onProgress?: (don
         blob = res?.ok ? await res.blob().catch(() => null) : null;
       }
       if (!blob || blob.size === 0) return { ok: false, error: `Couldn't save "${r.title || "this item"}" to your Private storage — its original is no longer available.` };
+      fetched.set(mediaKey(r.url, r.formatId, r.kind), blob);
       // asked again WITH the size: Free's 1 GB is checked before anything is uploaded
       const prep = await privateAction<{ kept?: boolean; putUrl?: string }>("prepare", { url: r.url, formatId: r.formatId, kind: r.kind, contentType: blob.type, size: blob.size });
       if (!prep.ok) return { ok: false, error: prep.error, reason: prep.reason };
@@ -169,8 +173,33 @@ export async function moveToPrivate(records: DownloadRecord[], onProgress?: (don
   if (!res.ok) return { ok: false, error: res.error, reason: res.reason };
   const moved = new Set(list.map((r) => r.id));
   const gone = forgetLocally((r) => moved.has(r.id));
+  /*
+    Warm the moment it is private (owner 2026-12-16): the copy this device already had — the file and its picture — goes
+    into the Private MEMORY store before it is deleted from the device, so opening it never downloads it again.
+  */
+  await Promise.all(
+    gone.map(async (r) => {
+      const key = mediaKey(r.url, r.formatId, r.kind);
+      const file = fetched.get(key) ?? (await getMedia(key).catch(() => null));
+      if (file && file.size > 0) keepSessionMedia(key, file);
+      const pic = await getMedia(`thumb:${key}`).catch(() => null);
+      if (pic && pic.size > 0) keepSessionMedia(`thumb:${key}`, pic);
+    }),
+  );
   await Promise.all(gone.map((r) => wipeDevice(r)));
   return { ok: true, moved: gone.length };
+}
+
+/**
+ * Fetch a private item into the Private MEMORY store ahead of a tap (owner 2026-12-16). From the member's own private
+ * storage only — no worker, no daily-limit unit, never the original link — and one at a time (session-media.ts).
+ */
+export function warmPrivate(rec: Pick<DownloadRecord, "url" | "formatId" | "kind"> & { private?: boolean }): void {
+  if (!rec.private || !/^https?:\/\//.test(rec.url)) return;
+  warmSessionMedia(mediaKey(rec.url, rec.formatId, rec.kind), async (signal) => {
+    const res = await fetchVaultCopy(rec, signal);
+    return res ? await res.blob() : null;
+  });
 }
 
 /** An unlocked private item as a History record (for the existing gallery and player), marked private. */

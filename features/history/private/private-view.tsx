@@ -15,7 +15,8 @@ import { playSound } from "@/lib/notifications/sound-fx";
 import { cn } from "@/lib/utils";
 import type { DownloadRecord } from "@/types";
 
-import { asRecord, deletePrivate, forgetPrivateLocally, getPrivateState, lockPrivateNow, moveToPrivate, privateAction, type PrivateState, returnToHistory } from "./client";
+import { isSlowConnection } from "@/lib/pwa/use-network-status";
+import { asRecord, deletePrivate, forgetPrivateLocally, getPrivateState, lockPrivateNow, moveToPrivate, privateAction, type PrivateState, returnToHistory, warmPrivate } from "./client";
 import { type PinMode, PinSheet } from "./pin-sheet";
 import { clearSessionMedia } from "./session-media";
 
@@ -34,6 +35,9 @@ function tap() {
 }
 
 const TIMEOUTS = [1, 5, 15, 30, 60] as const;
+
+/** How many Private items warm into memory the moment the tab unlocks. */
+export const PRIVATE_WARM_FIRST = 3;
 
 export function PrivateView({ query }: { query: string }) {
   const [state, setState] = useState<PrivateState | null>(null);
@@ -105,6 +109,12 @@ export function PrivateView({ query }: { query: string }) {
   }, [unlocked, timeoutMs, lock]);
 
   const records = useMemo(() => (state?.unlocked ? state.items.map(asRecord).filter((r): r is DownloadRecord => !!r) : []), [state]);
+  // unlocked: the first few warm into memory at once, one at a time, so the first taps never wait (owner 2026-12-16)
+  useEffect(() => {
+    if (!records.length || isSlowConnection()) return;
+    for (const r of records.slice(0, PRIVATE_WARM_FIRST)) warmPrivate(r);
+  }, [records]);
+
   const q = query.trim().toLowerCase();
   const shown = useMemo(() => (q ? records.filter((r) => r.title.toLowerCase().includes(q) || r.platformName.toLowerCase().includes(q)) : records), [records, q]);
 

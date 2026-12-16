@@ -9,6 +9,7 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
 import { FastForward, Gift, Loader2, Rewind, Send } from "lucide-react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -28,6 +29,8 @@ const StoryViewersSheet = dynamic(() => import("@/features/social/story-viewers-
 });
 const SendToChatSheet = dynamic(() => import("@/features/downloads/send-to-chat-sheet").then((m) => m.SendToChatSheet), { ssr: false });
 import { haptic } from "@/lib/motion/haptics";
+import { isSlowConnection } from "@/lib/pwa/use-network-status";
+import { profilePath } from "@/lib/social/profile-url";
 import { isSingleEmoji } from "@/lib/social/single-emoji";
 import { readCachedStories, writeCachedStories } from "@/lib/social/story-cache";
 import { isStoryLive, nextPosition, positionAfterRemoval, startIndex, withoutStories, type IsSeen, type Position } from "@/lib/social/story-progression";
@@ -188,6 +191,25 @@ export function StoryViewer({
   const group = groups[gi]!;
   const story = group?.stories[si];
   const isOwn = !!handle && group?.handle === handle;
+
+  /*
+    The author's avatar and name open their profile (owner, 2026-12-15: "make story avatar and name to be profile button
+    that prefetches and warm after the story opens so a tap opens the profile instantly"). Warmed once per author, a beat
+    after their story shows so the story's own picture or video has the connection first; never on a slow connection.
+  */
+  const router = useRouter();
+  const authorHref = group?.handle ? profilePath(group.handle) : null;
+  useEffect(() => {
+    if (!authorHref || isSlowConnection()) return;
+    const t = window.setTimeout(() => router.prefetch(authorHref), 700);
+    return () => window.clearTimeout(t);
+  }, [authorHref, router]);
+  const openAuthor = () => {
+    if (!authorHref) return;
+    haptic("selection");
+    onClose();
+    router.push(authorHref);
+  };
 
   // The author's own switch (owner, 2026-07-16: "users who made the posts on
   // stories … can set the media to be reshare or not"). Optimistic, and the
@@ -774,6 +796,19 @@ export function StoryViewer({
 
         {/* the author, when, the sound — and the three round buttons (sound, options, close) */}
         <header className={cn("absolute left-3 right-2 top-[22px] z-20 flex items-center gap-2.5 transition-opacity duration-150", holding && "pointer-events-none opacity-0")}>
+          {/* avatar + name = one profile button, warmed above so the tap opens it at once */}
+          <button
+            type="button"
+            onClick={openAuthor}
+            onPointerDown={(e) => {
+              // the story's own tap-to-advance / hold-to-pause never sees a tap meant for the profile
+              e.stopPropagation();
+              if (authorHref) router.prefetch(authorHref);
+            }}
+            disabled={!authorHref}
+            aria-label={`Open ${group.displayName}'s profile`}
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full text-left active:opacity-80"
+          >
           <span aria-hidden className="flex h-[42px] w-[42px] shrink-0 rounded-full bg-[linear-gradient(135deg,#3D5AFE,#7B3FE4_55%,#C23FD1)] p-[2px]">
             <span className="flex flex-1 items-center justify-center overflow-hidden rounded-full border-2 border-[#0B0920] bg-[linear-gradient(135deg,#3D5AFE,#7B3FE4)] font-heading text-[16px] font-extrabold text-white">
               {group.avatarUrl ? (
@@ -810,6 +845,7 @@ export function StoryViewer({
               </span>
             ) : null}
           </span>
+          </button>
           {/* the sound button only where there is sound — a speaker on a photo would do nothing */}
           {story.mediaKind === "video" ? (
             <GlassButton label={muted ? "Unmute" : "Mute"} onClick={() => setMuted((m) => !m)}>

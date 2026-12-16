@@ -4839,25 +4839,25 @@ html[data-hero="robot"] .fz-fx__robo {
   top: calc(-1 * (8rem + var(--frenz-safe-top, 0px) + var(--frenz-announce-h, 0px) + var(--frenz-topbanner-h, 0px)));
   height: calc(560px + 3rem + var(--frenz-safe-top, 0px));
 }
-/* 🔴 THE GLOW BELOW THE HERO VIDEO (owner, 2026-12-10, a reference screenshot: "I need this kind of background gradient below
-   the hero video" — an owner-approved exception to the plain-white ground, like the cover wash; below the video only). A soft
-   violet/blue light with a few thin rings, starting where the video dissolves into the page and fading out by ~520 px. Pure
-   gradients on a static box: painted once, no filter, no blur, no animation — nothing per frame. */
+/* 🔴 THE GLOW BELOW THE HERO VIDEO — NOW THE PROFILE BAND (owner, 2026-12-16, a marked screenshot of the landing: "remove
+   the gradient already on the Download/landing page and use the gradient you use for the profile below hero section").
+   It replaces 2026-12-10's violet light with thin rings. The profile band's colours (globals.css .fz-profile-band): a
+   violet glow on the left, a pink one on the right, a faint lilac between — from where the video dissolves, behind the
+   paste box, the tool cubes and Batch download, gone by the rights notice. Alpha radial gradients that fade out on every
+   side by themselves, so no mask; one static box: painted once, no filter, no blur, no animation — nothing per frame. */
 .fz-glow {
   position: absolute;
   left: 0;
   right: 0;
   top: calc(560px + var(--frenz-safe-top, 0px) - 120px);
-  height: 560px;
+  height: 520px;
   z-index: -1;
   pointer-events: none;
   contain: strict;
   background:
-    repeating-radial-gradient(circle at 82% 8%, transparent 0 58px, rgb(108 77 255 / 0.1) 59px, transparent 60.5px 112px),
-    radial-gradient(60% 46% at 50% 30%, rgb(108 77 255 / 0.16), rgb(108 77 255 / 0) 100%),
-    radial-gradient(48% 40% at 86% 12%, rgb(10 132 255 / 0.12), rgb(10 132 255 / 0) 100%);
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 55%, transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 55%, transparent 100%);
+    radial-gradient(95% 44% at 0% 48%, rgb(124 58 237 / 0.18) 0%, rgb(124 58 237 / 0) 100%),
+    radial-gradient(90% 42% at 100% 56%, rgb(236 72 153 / 0.15) 0%, rgb(236 72 153 / 0) 100%),
+    radial-gradient(130% 46% at 50% 52%, rgb(124 58 237 / 0.06) 0%, rgb(124 58 237 / 0) 100%);
 }
 /* /downloads: the video layer starts 8 rem above the page box and is 3 rem taller (below) — the glow follows its bottom */
 .fz-cover-page > .fz-glow {

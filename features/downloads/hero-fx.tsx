@@ -251,7 +251,7 @@ export function HeroFx({ video }: { video?: ReactNode } = {}) {
         </i>
       )}
     </div>
-    {/* owner 2026-12-10: a soft brand glow with thin rings BELOW the hero video (globals.css .fz-glow) — static, video pages only */}
+    {/* below the hero video: the profile band's violet + pink glow (owner 2026-12-16; was a glow with rings, 12-10) — globals.css .fz-glow, static, video pages only */}
     {videos ? <i className="fz-glow" aria-hidden="true" /> : null}
     </>
   );

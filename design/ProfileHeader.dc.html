@@ -1,0 +1,169 @@
+<!-- The owner's "Profile header redesign" (Option A), 2026-12-16 — built in features/profile/profile-hero.tsx. Photos and embedded fonts removed. -->
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>Profile, left-aligned</title>
+<meta name="hz:slide-selector" content="[data-canvas-width]"><meta name="hz:canvas-width" content="390"><meta name="hz:canvas-height" content="844"></head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#0F0F14;-webkit-font-smoothing:antialiased}
+a{color:#0F0F14}a:hover{color:#6D28D9}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; background: #FFFFFF; display: flex; flex-direction: column; overflow: hidden" data-canvas-width="390" data-canvas-height="844" data-document-role="page" data-label="Profile — Option A">
+
+  <div style="position: relative; height: 176px; flex-shrink: 0">
+    <img src="" alt="Cover photo" style="width: 100%; height: 100%; object-fit: cover; display: block">
+    <div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 45%)"></div>
+    <div style="position: absolute; top: 14px; left: 16px; right: 16px; display: flex; align-items: center; justify-content: space-between">
+      <button aria-label="Search" style="width: 40px; height: 40px; border-radius: 20px; border: none; background: rgba(255,255,255,0.9); display: flex; align-items: center; justify-content: center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F0F14" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      </button>
+      <div style="display: flex; gap: 8px">
+        <button style="height: 40px; padding: 0 14px; border-radius: 20px; border: none; background: rgba(255,255,255,0.9); display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #0F0F14">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0F0F14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
+          Edit cover
+        </button>
+        <button aria-label="More options" style="width: 40px; height: 40px; border-radius: 20px; border: none; background: rgba(255,255,255,0.9); display: flex; align-items: center; justify-content: center">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#0F0F14" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex-shrink: 0; display: flex; flex-direction: column; background: radial-gradient(90% 45% at 100% 88%, rgba(236,72,153,0.16) 0%, rgba(236,72,153,0) 70%), radial-gradient(95% 50% at 0% 80%, rgba(124,58,237,0.18) 0%, rgba(124,58,237,0) 70%), linear-gradient(180deg, #FFFFFF 30%, #F7F2FF 100%)">
+    <div style="padding: 0 20px; display: flex; flex-direction: column">
+      <div style="display: flex; align-items: flex-end; justify-content: space-between; margin-top: -44px">
+        <div style="position: relative; width: 92px; height: 92px; border-radius: 46px; padding: 3px; background: #F5A524; box-sizing: border-box">
+          <img src="" alt="Chris's profile photo" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; border: 3px solid #FFFFFF; box-sizing: border-box">
+          <button aria-label="Change profile photo" style="position: absolute; right: -2px; bottom: 2px; width: 30px; height: 30px; border-radius: 15px; border: 2px solid #FFFFFF; background: #0F0F14; display: flex; align-items: center; justify-content: center; padding: 0">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
+          </button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; background: #FBF0FD; font-size: 13px; font-weight: 600; color: #86198F">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C026D3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-3.5 2-5.5 1 1 1.5 2 1.5 3 1-2 1.5-4.5 1.5-7.5z"></path></svg>
+          92-day streak
+        </div>
+      </div>
+
+      <div style="margin-top: 14px; display: flex; flex-direction: column; gap: 4px">
+        <div style="display: flex; align-items: center; gap: 6px">
+          <h1 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 800; letter-spacing: -0.5px">Chris</h1>
+          <svg width="20" height="20" viewBox="0 0 24 24" role="img" aria-label="Verified"><path d="M12 2l2.4 1.8 3-.2 1 2.8 2.6 1.6-.8 2.9.8 2.9-2.6 1.6-1 2.8-3-.2L12 22l-2.4-1.8-3 .2-1-2.8-2.6-1.6.8-2.9-.8-2.9 2.6-1.6 1-2.8 3 .2z" fill="#2F7CF6"></path><path d="M8 12.2l2.6 2.6L16 9.4" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" role="img" aria-label="Premium member"><path d="M12 2.5l9.5 9.5-9.5 9.5L2.5 12z" fill="#FDF3DC" stroke="#E8A317" stroke-width="2" stroke-linejoin="round"></path><path d="M12 8l4 4-4 4-4-4z" fill="#E8A317"></path></svg>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="font-size: 15px; color: #6B6B76">@chris</span>
+          <span style="font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: #6D28D9; background: #F1EAFE; padding: 3px 8px; border-radius: 6px">BUSINESS</span>
+        </div>
+      </div>
+
+      <p style="margin: 12px 0 0; font-size: 15px; line-height: 22px; color: #26262E">Brain Stormer</p>
+
+      <div style="margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; color: #6B6B76">
+        <span style="display: flex; align-items: center; gap: 5px">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6B6B76" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"></path><circle cx="12" cy="9.5" r="2.5"></circle></svg>
+          Port Harcourt, Nigeria
+        </span>
+        <span style="display: flex; align-items: center; gap: 5px">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6B6B76" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M8 3v4M16 3v4"></path></svg>
+          Joined June 2026
+        </span>
+      </div>
+
+      <div style="margin-top: 20px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch">
+        <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 10px 0">
+          <span style="display: flex; align-items: center; gap: 4px; font-size: 19px; line-height: 24px; font-weight: 800; color: #0F0F14">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg>
+            60
+          </span>
+          <span style="font-size: 12px; font-weight: 500; color: #6B6B76">Posts</span>
+        </a>
+        <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 10px 0; position: relative">
+          <span style="position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: #DCD2EE"></span>
+          <span style="display: flex; align-items: center; gap: 4px; font-size: 19px; line-height: 24px; font-weight: 800; color: #0F0F14">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.5-3.6 3.2-6 6.5-6s6 2.4 6.5 6"></path><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2 .8 3.3 2.9 3.6 5.7"></path></svg>
+            2.5K
+          </span>
+          <span style="font-size: 12px; font-weight: 500; color: #6B6B76">Followers</span>
+        </a>
+        <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 10px 0; position: relative">
+          <span style="position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: #DCD2EE"></span>
+          <span style="display: flex; align-items: center; gap: 4px; font-size: 19px; line-height: 24px; font-weight: 800; color: #0F0F14">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="3.5"></circle><path d="M3.5 20c.5-3.6 3.2-6 6.5-6 1.6 0 3 .5 4.1 1.5"></path><path d="M15.5 18l2 2 4-4.5"></path></svg>
+            13
+          </span>
+          <span style="font-size: 12px; font-weight: 500; color: #6B6B76">Following</span>
+        </a>
+        <a href="#" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 10px 0; position: relative">
+          <span style="position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: #DCD2EE"></span>
+          <span style="display: flex; align-items: center; gap: 4px; font-size: 19px; line-height: 24px; font-weight: 800; color: #0F0F14">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#DB2777" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.5 8.2 3.4 4.5 7 4.5c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.6 0 5.5 3.7 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"></path></svg>
+            721K
+          </span>
+          <span style="font-size: 12px; font-weight: 500; color: #6B6B76">Likes</span>
+        </a>
+      </div>
+
+      <div style="margin-top: 16px; display: flex; gap: 8px">
+        <button style="flex: 1; height: 44px; border-radius: 12px; border: none; background: #0F0F14; color: #FFFFFF; font-size: 14px; font-weight: 700">Edit profile</button>
+        <button style="flex: 1; height: 44px; border-radius: 12px; border: 1px solid #E2DCEF; background: #FFFFFF; color: #0F0F14; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0F0F14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"></path></svg>
+          Share profile
+        </button>
+        <button aria-label="Show QR code" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #E2DCEF; background: #FFFFFF; display: flex; align-items: center; justify-content: center; padding: 0">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F0F14" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 18v3"></path></svg>
+        </button>
+      </div>
+
+      <div style="margin-top: 20px; display: flex; gap: 16px">
+        <button style="border: none; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 6px">
+          <span style="width: 64px; height: 64px; border-radius: 32px; border: 1.5px dashed #B9A6E8; background: rgba(255,255,255,0.7); display: flex; align-items: center; justify-content: center; box-sizing: border-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6D28D9" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+          </span>
+          <span style="font-size: 12px; font-weight: 600; color: #26262E">New</span>
+        </button>
+      </div>
+    </div>
+
+    <div style="margin-top: 16px; display: flex; align-items: center; border-bottom: 1px solid #E6DFF4">
+      <div style="flex: 1; min-width: 0; overflow: hidden; display: flex; gap: 20px; padding-left: 20px; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent)">
+        <button style="flex-shrink: 0; border: none; background: none; padding: 0; height: 44px; position: relative; font-size: 14px; font-weight: 700; color: #0F0F14">Posts<span style="position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #7C3AED, #DB2777)"></span></button>
+        <button style="flex-shrink: 0; border: none; background: none; padding: 0; height: 44px; font-size: 14px; font-weight: 600; color: #6B6B76">Reels</button>
+        <button style="flex-shrink: 0; border: none; background: none; padding: 0; height: 44px; font-size: 14px; font-weight: 600; color: #6B6B76; display: flex; align-items: center; gap: 4px">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6B6B76" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+          Exclusive
+        </button>
+        <button style="flex-shrink: 0; border: none; background: none; padding: 0; height: 44px; font-size: 14px; font-weight: 600; color: #6B6B76">Collections</button>
+        <button style="flex-shrink: 0; border: none; background: none; padding: 0; height: 44px; font-size: 14px; font-weight: 600; color: #6B6B76">Saved</button>
+      </div>
+      <button aria-label="Change grid layout" style="flex-shrink: 0; width: 44px; height: 44px; margin-right: 8px; border: none; background: none; display: flex; align-items: center; justify-content: center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F0F14" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="7" rx="2"></rect><rect x="4" y="13" width="16" height="7" rx="2"></rect></svg>
+      </button>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding-top: 2px; background: #FFFFFF">
+    <div style="position: relative; aspect-ratio: 3 / 4; background: #1B1A21">
+      <svg style="position: absolute; top: 8px; right: 8px" width="16" height="16" viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>
+    </div>
+    <div style="position: relative; aspect-ratio: 3 / 4; background: #23212B">
+      <svg style="position: absolute; top: 8px; right: 8px" width="16" height="16" viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>
+    </div>
+    <div style="position: relative; aspect-ratio: 3 / 4; background: #1B1A21">
+      <svg style="position: absolute; top: 8px; right: 8px" width="16" height="16" viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:390,&quot;height&quot;:844}}">
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+
+
+</body></html>

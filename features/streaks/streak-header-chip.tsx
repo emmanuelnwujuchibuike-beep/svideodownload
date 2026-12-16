@@ -97,18 +97,18 @@ function StreakChip({ className, variant = "gradient" }: { className?: string; v
   return (
     <>
       {variant === "pill" ? (
-        /* The design's streak (design/Profile.dc.html, 2026-10-18): a white pill with the hairline and a
-           magenta flame — no gradient fill, no glow. Same tap, same details panel. */
+        /* The design's streak (design/ProfileHeader.dc.html, 2026-12-16): a soft fuchsia pill with a magenta flame —
+           no border, no gradient fill, no glow. Same tap, same details panel. */
         <button
           type="button"
           onClick={() => setView("panel")}
           aria-label={`${streak} day streak. View details`}
           className={cn(
-            "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-frenz-line bg-frenz-card py-1.5 pl-2.5 pr-3 text-[13px] font-bold text-frenz-ink/80 transition active:scale-95",
+            "inline-flex min-h-8 items-center gap-1.5 rounded-full bg-fuchsia-500/[0.08] py-1 pl-2.5 pr-3 text-[13px] font-semibold text-fuchsia-800 transition active:scale-95 dark:bg-fuchsia-400/15 dark:text-fuchsia-200",
             className,
           )}
         >
-          <FlameIcon size={16} className="text-frenz-magenta" />
+          <FlameIcon size={14} className="text-fuchsia-600 dark:text-fuchsia-300" />
           {streak}-day streak
         </button>
       ) : (

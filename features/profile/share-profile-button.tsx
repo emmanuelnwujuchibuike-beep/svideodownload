@@ -53,9 +53,9 @@ export function ShareProfileButton({
       <button
         type="button"
         onClick={share}
-        className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] border border-frenz-line bg-frenz-card text-[15px] font-bold text-frenz-ink transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet"
+        className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-frenz-violet/15 bg-frenz-card text-sm font-bold text-frenz-ink transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet"
       >
-        {copied ? <Check className="h-4 w-4 text-emerald-600" aria-hidden /> : <ShareUpIcon size={17} />}
+        {copied ? <Check className="h-4 w-4 text-emerald-600" aria-hidden /> : <ShareUpIcon size={16} />}
         Share profile
       </button>
     );
@@ -66,9 +66,10 @@ export function ShareProfileButton({
       type="button"
       onClick={share}
       aria-label="Share profile"
-      className="btn-lux-icon"
+      // the redesign (2026-12-16): the same 44 px rounded square as the QR button beside it
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-frenz-violet/15 bg-frenz-card text-frenz-ink transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet"
     >
-      {copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Share2 className="h-4 w-4" />}
+      {copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Share2 className="h-[18px] w-[18px]" strokeWidth={2} />}
     </button>
   );
 }

@@ -32,9 +32,10 @@ export function ProfileCardLink({ handle }: { handle: string }) {
         read as empty. The lux brief's own rule for a secondary control —
         "white with light border, blue icon only" — is exactly right here.
       */
-      className="btn-lux-icon lux-press !text-[#2563FF] dark:!text-[#7CA0FF]"
+      // the redesign (2026-12-16): a 44 px rounded square beside Share, the same white and lilac hairline, an ink glyph
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-frenz-violet/15 bg-frenz-card text-frenz-ink transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-frenz-violet"
     >
-      <QrCode className="h-[19px] w-[19px]" strokeWidth={2.2} />
+      <QrCode className="h-[18px] w-[18px]" strokeWidth={2} />
     </Link>
   );
 }

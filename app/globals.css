@@ -1343,9 +1343,17 @@
   .frenz-nav-solid.liquid-glass-circle {
     border-radius: 22px;
   }
-  /* the default profile cover — light sky blue at the top fading into white, under the status bar too (TikTok-like) */
+  /*
+    The default profile cover (no cover picture) — the band's style, lighter (owner, 2026-12-16: "use same gradient
+    style for the top cover section when there is no cover image but it should be lighter"): a faint violet glow on the
+    left, a fainter pink one on the right, over a lilac-white that fades to the page colour at the foot, so it runs
+    into the band (.fz-profile-band) with no line. Supersedes 2026-11-27's sky blue. Static, nothing else.
+  */
   .fz-cover {
-    background: linear-gradient(180deg, #bbd6ff 0%, #d9e9ff 35%, #eef5ff 70%, #ffffff 100%);
+    background:
+      radial-gradient(70% 80% at 100% 30%, rgb(236 72 153 / 0.08) 0%, rgb(236 72 153 / 0) 70%),
+      radial-gradient(75% 85% at 0% 20%, rgb(124 58 237 / 0.1) 0%, rgb(124 58 237 / 0) 70%),
+      linear-gradient(180deg, #faf7ff 0%, hsl(var(--frenz-page)) 100%);
   }
   .dark .fz-soft,
   .dark .fz-soft--wall {
@@ -1368,7 +1376,28 @@
     background: linear-gradient(145deg, #171a22 0%, #1a1822 55%, #1d1822 100%);
   }
   .dark .fz-cover {
-    background: linear-gradient(180deg, #1c2a44 0%, #172033 40%, #121620 75%, hsl(var(--background)) 100%);
+    background:
+      radial-gradient(70% 80% at 100% 30%, rgb(236 72 153 / 0.06) 0%, rgb(236 72 153 / 0) 70%),
+      radial-gradient(75% 85% at 0% 20%, rgb(124 58 237 / 0.09) 0%, rgb(124 58 237 / 0) 70%),
+      hsl(var(--frenz-page));
+  }
+  /*
+    THE PROFILE BAND (owner's "Profile header redesign", 2026-12-16): the hero under the cover — name, stats, actions,
+    highlights — sits on white that warms toward the bottom, a violet glow on the left and a pink one on the right.
+    Kept light on purpose (owner: "make sure the gradients are light weight"): three static gradients painted once on
+    one box — no image, no blur, no filter, no blend mode, no layer of its own, nothing that animates.
+  */
+  .fz-profile-band {
+    background:
+      radial-gradient(90% 45% at 100% 88%, rgb(236 72 153 / 0.16) 0%, rgb(236 72 153 / 0) 70%),
+      radial-gradient(95% 50% at 0% 80%, rgb(124 58 237 / 0.18) 0%, rgb(124 58 237 / 0) 70%),
+      linear-gradient(180deg, hsl(var(--frenz-page)) 30%, #f7f2ff 100%);
+  }
+  .dark .fz-profile-band {
+    background:
+      radial-gradient(90% 45% at 100% 88%, rgb(236 72 153 / 0.1) 0%, rgb(236 72 153 / 0) 70%),
+      radial-gradient(95% 50% at 0% 80%, rgb(124 58 237 / 0.14) 0%, rgb(124 58 237 / 0) 70%),
+      hsl(var(--frenz-page));
   }
 
   /*

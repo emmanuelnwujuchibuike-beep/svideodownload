@@ -24,7 +24,7 @@ import { PageLoaderWithHeader } from "@/features/ui/page-loader";
 import { RankCrown } from "@/components/badges/rank-crown";
 import { jsonLd } from "@/lib/seo/json-ld";
 import { ProfileSections } from "@/features/profile/profile-sections";
-import { PROFILE_PRIMARY_BUTTON, PROFILE_SECONDARY_BUTTON, ProfileActionRow, ProfileCover, ProfileIdentity, ProfileStats } from "@/features/profile/profile-hero";
+import { PROFILE_PRIMARY_BUTTON, PROFILE_SECONDARY_BUTTON, ProfileActionRow, ProfileBand, ProfileCover, ProfileIdentity, ProfileStats } from "@/features/profile/profile-hero";
 import { StreakHeaderChip } from "@/features/streaks/streak-header-chip";
 import { AddFriendButton } from "@/features/friends/add-friend-button";
 import { IdentityRing } from "@/features/profile/identity-ring";
@@ -471,6 +471,8 @@ async function ProfileData({
                   </Link>
                 </ProfileCover>
 
+                {/* the band (the redesign, 2026-12-16): identity, figures, actions and highlights on the lilac glow */}
+                <ProfileBand>
                 <ProfileIdentity
                   avatar={
                     <div className="relative w-fit">
@@ -488,7 +490,7 @@ async function ProfileData({
                             video={profileMedia.videoUrl}
                             avatar={profileMedia.avatarUrl}
                             name={profile.displayName}
-                            className="h-[100px] w-[100px] ring-[3px] ring-frenz-page"
+                            className="h-[86px] w-[86px] ring-[3px] ring-frenz-page"
                           />
                         </IdentityMediaViewer>
                       </IdentityRing>
@@ -548,6 +550,7 @@ async function ProfileData({
                     <ProfileHighlightsLoader profileId={profile.id} viewerId={me} />
                   </Suspense>
                 </div>
+                </ProfileBand>
 
                 {/* The daily streak card is a hub section now ("Daily streak"),
                     with the rest of the owner's cards — see ProfileHub. */}
@@ -555,7 +558,7 @@ async function ProfileData({
                 {/* The sections this profile shows — resolved by the Universal
                     Profile Engine from the member's type, their module choices
                     and (for a visitor) their relationship. */}
-                <div className="mt-6 px-4 sm:px-6">
+                <div className="mt-4 px-4 sm:px-6">
                   <Suspense fallback={<PostGridSkeleton count={6} />}>
                     <ProfileSectionsLoader
                       profileId={profile.id}
@@ -614,6 +617,8 @@ async function ProfileData({
           <div className="relative">
             <ProfileCover bannerUrl={profile.bannerUrl} joinedAt={profile.createdAt} name={profile.displayName} />
 
+            {/* the same band as the owner's hero (the redesign, 2026-12-16); the joined date stays under the grid (owner) */}
+            <ProfileBand>
             <ProfileIdentity
               avatar={
                 <IdentityRing userId={profile.id} verified={profile.isVerified} premium={plan !== "free"} accent={heroAccent} glow={false}>
@@ -624,7 +629,7 @@ async function ProfileData({
                       video={profileMedia.videoUrl}
                       avatar={profileMedia.avatarUrl}
                       name={profile.displayName}
-                      className="h-[100px] w-[100px] ring-[3px] ring-frenz-page"
+                      className="h-[86px] w-[86px] ring-[3px] ring-frenz-page"
                     />
                   </IdentityMediaViewer>
                 </IdentityRing>
@@ -733,7 +738,7 @@ async function ProfileData({
 
             {/* What a visitor can do: Follow and Message side by side, then share and the profile card */}
             <ProfileActionRow>
-              <FollowButton targetId={profile.id} targetHandle={profile.handle} initialFollowing={profile.isFollowing} canFollow={!!me} followsYou={followsYou} variant="frenz" className="h-12 min-w-0 flex-1 justify-center rounded-[14px]" />
+              <FollowButton targetId={profile.id} targetHandle={profile.handle} initialFollowing={profile.isFollowing} canFollow={!!me} followsYou={followsYou} variant="frenz" className="h-11 min-w-0 flex-1 justify-center rounded-xl text-sm" />
               {me ? (
                 /* An existing chat opens directly; a first chat goes through /messages/new/ (owner, 2026-10-08) */
                 <Link href={directChatId ? `/messages/${directChatId}` : `/messages/new/${profile.id}`} className={PROFILE_SECONDARY_BUTTON}>
@@ -792,8 +797,9 @@ async function ProfileData({
                 </Suspense>
               </div>
             ) : null}
+            </ProfileBand>
             {!profile.restricted ? (
-              <div className="mt-6 px-4 sm:px-6">
+              <div className="mt-4 px-4 sm:px-6">
                 <Suspense fallback={<PostGridSkeleton count={6} />}>
                   <ProfileSectionsLoader
                     profileId={profile.id}

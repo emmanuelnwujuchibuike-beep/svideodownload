@@ -43,9 +43,11 @@ describe("People you may know uses the location — another member's only when P
 });
 
 describe("where it lives in the app", () => {
-  it("set right under the username (Identity), shown in its own section under the bio", () => {
+  // the profile header redesign (owner, 2026-12-16) moved it from its own line into the meta row under the bio, first,
+  // with its pin, ahead of the website and the joined date
+  it("set right under the username (Identity), shown first in the meta row under the bio", () => {
     expect(read("app/(app)/account/identity/page.tsx")).toMatch(/\{group\("identity"\)\}\s*<\/SettingsGroup>[\s\S]{0,300}<LocationSettings \/>/);
     const hero = read("features/profile/profile-hero.tsx");
-    expect(hero).toMatch(/\{bio \? <p[\s\S]{0,400}\{location \? \(\s*<p className="m-0 mt-1\.5[^"]*"[^>]*>\s*<MapPin/);
+    expect(hero).toMatch(/\{bio \? <p[\s\S]{0,700}\{location \? \(\s*<span[^>]*aria-label=\{`Location: \$\{location\}`\}>\s*<MapPin[\s\S]{0,600}\{joined \? \(/);
   });
 });

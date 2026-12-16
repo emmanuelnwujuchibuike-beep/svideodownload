@@ -4,6 +4,18 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0e · 2026-12-16 — Profile header redesign (owner's "Option A"; pushed to main)
+
+- `design/ProfileHeader.dc.html` → `features/profile/profile-hero.tsx`, on both the owner's and a visitor's profile
+  (`app/u/[handle]/page.tsx`): a 176 px cover, "Edit cover", a 92 px avatar, a soft fuchsia streak pill, a 26 px name, the
+  type badge beside the handle, location + website + joined in one meta row, figures with glyphs on the band (no card),
+  44 px Edit / Share / QR buttons. The visitor's joined date stays under the grid (owner).
+- The lilac band (`ProfileBand`, globals.css `.fz-profile-band`) is three static CSS gradients on one box — no image,
+  blur, filter or animation (owner: "make sure the gradients are light weight"). It ends after the highlights; the tabs
+  keep their gradient underline.
+- No cover picture: `.fz-cover` is now the band's violet + pink glow, lighter (owner), instead of the sky blue.
+- Location moved back into the meta row beside joined (the 2026-12-12 separate line is superseded by the design).
+
 ## 0d · 2026-12-11 — Korapay for Africa, crypto for the rest of the world, Paystack / Flutterwave off (NOT pushed)
 
 - Every paid button opens a region page (Africa / Rest of the world). Africa → Korapay, checked against the device's time

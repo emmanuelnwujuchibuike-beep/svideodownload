@@ -22,8 +22,17 @@ WebBrowser.maybeCompleteAuthSession();
 
 export type AuthResult = { ok: true } | { ok: false; cancelled?: boolean; message: string };
 
+/**
+ * Where Supabase sends the browser after Google. A FIXED address on iOS/Android:
+ * iOS's sign-in sheet (ASWebAuthenticationSession) catches any address with this
+ * scheme itself, so it also works inside Expo Go, whose own `exp://…` addresses are
+ * long and carry query strings that Supabase's allow-list doesn't match reliably.
+ * Supabase → Authentication → URL Configuration → Redirect URLs needs `frenz://**`.
+ */
+export const NATIVE_REDIRECT = "frenz://auth/callback";
+
 export function oauthRedirectUrl(): string {
-  return Linking.createURL("auth/callback");
+  return Platform.OS === "web" ? Linking.createURL("auth/callback") : NATIVE_REDIRECT;
 }
 
 /** Pull `code` (or an error description) out of the redirect URL. */

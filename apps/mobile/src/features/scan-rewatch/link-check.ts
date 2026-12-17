@@ -24,7 +24,7 @@ export type LinkCheck =
 export const MESSAGES = {
   invalid: "That doesn't look like a link. Try a full address, like https://…",
   frenz: "Nice find! Saving Frenz posts here is coming soon.",
-  thirdParty: "Frenz can't save media from other apps or sites. Add your own photos and videos with the upload button instead.",
+  thirdParty: "Frenzsave doesn't save from external platforms. You can save Frenzsave media only.",
 } as const;
 
 export function checkLink(input: string): LinkCheck {

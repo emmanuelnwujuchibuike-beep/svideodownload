@@ -28,6 +28,15 @@ duplicated.
 - The website's `tsconfig.json` and `vitest.config.ts` exclude `apps/`, so the website's
   checks never need this app's packages.
 
+## Design
+
+Follows the website's Frenz designs (`design/*.dc.html`): Bricolage Grotesque for
+display headlines, Sora for headings, Hanken Grotesk for body (bundled through
+`@expo-google-fonts`), the blue → violet primary button, the violet/magenta band behind
+screen tops, white cards with the lilac hairline, violet icon chips and gradient feature
+tiles. Components: `src/components/ui.tsx`. Placeholders are designed empty states
+marked "Coming soon" — never sample posts or people.
+
 ## Liquid Glass (owner requirement)
 
 - **Bottom navigation** is the system tab bar (`NativeTabs`, `src/app/(tabs)/_layout.tsx`). On

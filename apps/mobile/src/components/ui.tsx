@@ -1,10 +1,25 @@
 /**
- * The app's small set of building blocks. Every colour, size and radius comes
- * from the theme (theme/theme.ts) — no hex values in screens.
+ * Frenz building blocks, styled after the website's Frenz designs
+ * (design/*.dc.html): Sora headings, Hanken body, the blue → violet button, white
+ * cards with a lilac hairline, violet icon chips, gradient feature tiles.
+ * Every colour, size and radius comes from the theme — no hex values in screens.
  */
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { LinearGradient } from "expo-linear-gradient";
 import type { ComponentProps, ReactNode } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from "react-native";
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type TextProps,
+  type TextStyle,
+  type ViewStyle,
+} from "react-native";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 
 import { useTheme } from "@/theme/ThemeProvider";
@@ -17,19 +32,17 @@ export function Icon({ name, size = 22, color }: { name: IconName; size?: number
   return <Ionicons name={name} size={size} color={color ?? theme.colors.text} />;
 }
 
-export function AppText({
-  variant = "body",
-  tone = "primary",
-  style,
-  ...rest
-}: TextProps & { variant?: TypeVariant; tone?: "primary" | "secondary" | "brand" | "danger" | "inverse" }) {
+export type Tone = "primary" | "secondary" | "accent" | "danger" | "onGradient" | "onGradientMuted";
+
+export function AppText({ variant = "body", tone = "primary", style, ...rest }: TextProps & { variant?: TypeVariant; tone?: Tone }) {
   const { theme } = useTheme();
   const color = {
     primary: theme.colors.text,
     secondary: theme.colors.textSecondary,
-    brand: theme.colors.brand,
+    accent: theme.colors.accentInk,
     danger: theme.colors.danger,
-    inverse: theme.colors.brandForeground,
+    onGradient: theme.colors.onGradient,
+    onGradientMuted: theme.colors.onGradientMuted,
   }[tone];
   return <Text {...rest} style={[theme.typography[variant] as TextStyle, { color }, style]} />;
 }
@@ -42,36 +55,54 @@ export function AppText({
  */
 export function Screen({
   children,
-  scroll = true,
   edges = ["top"],
   contentStyle,
+  band,
+  fullBleed,
 }: {
   children: ReactNode;
-  scroll?: boolean;
   edges?: Edge[];
   contentStyle?: StyleProp<ViewStyle>;
+  /** Draw the brand band behind the top of the screen. */
+  band?: boolean;
+  /** Content draws edge to edge from the very top (a cover); the screen handles the status bar itself. */
+  fullBleed?: boolean;
 }) {
   const { theme } = useTheme();
-  const pad: ViewStyle = { paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.xxl, gap: theme.spacing.lg };
   return (
-    <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      {scroll ? (
-        <ScrollView contentContainerStyle={[pad, contentStyle]} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
-          {children}
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      {band ? <BrandBand /> : null}
+      <SafeAreaView edges={edges} style={{ flex: 1 }}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentInsetAdjustmentBehavior={fullBleed ? "never" : "automatic"}
+          // With insets off, leave room for the floating tab bar by hand.
+          contentContainerStyle={{ paddingBottom: fullBleed ? 120 : theme.spacing.xxxl }}
+        >
+          <View style={[{ paddingHorizontal: theme.spacing.lg, gap: theme.spacing.xl }, contentStyle]}>{children}</View>
         </ScrollView>
-      ) : (
-        <View style={[{ flex: 1 }, pad, contentStyle]}>{children}</View>
-      )}
-    </SafeAreaView>
+      </SafeAreaView>
+    </View>
   );
 }
 
-export function ScreenHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
+/** The website's profile band: violet left, magenta right, fading into the page. */
+export function BrandBand({ height = 300 }: { height?: number }) {
   const { theme } = useTheme();
   return (
-    <View style={{ paddingTop: theme.spacing.md, flexDirection: "row", alignItems: "flex-start", gap: theme.spacing.md }}>
+    <View style={{ position: "absolute", top: 0, left: 0, right: 0, height }} pointerEvents="none">
+      <LinearGradient colors={theme.colors.bandTint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={[theme.colors.transparent, theme.colors.background]} locations={[0.3, 1]} style={StyleSheet.absoluteFill} />
+    </View>
+  );
+}
+
+export function ScreenHeader({ title, subtitle, right, display }: { title: string; subtitle?: string; right?: ReactNode; display?: boolean }) {
+  const { theme } = useTheme();
+  return (
+    <View style={{ paddingTop: theme.spacing.sm, flexDirection: "row", alignItems: "center", gap: theme.spacing.md }}>
       <View style={{ flex: 1, gap: theme.spacing.xs }}>
-        <AppText variant="largeTitle" accessibilityRole="header">
+        <AppText variant={display ? "display" : "largeTitle"} accessibilityRole="header">
           {title}
         </AppText>
         {subtitle ? (
@@ -80,11 +111,33 @@ export function ScreenHeader({ title, subtitle, right }: { title: string; subtit
           </AppText>
         ) : null}
       </View>
-      {right}
+      {right ? <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>{right}</View> : null}
     </View>
   );
 }
 
+export function SectionHeader({ title, action }: { title: string; action?: { label: string; onPress(): void } }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <AppText variant="title">{title}</AppText>
+      {action ? (
+        <Pressable accessibilityRole="button" onPress={action.onPress} hitSlop={10}>
+          <AppText variant="bodyStrong" tone="accent">
+            {action.label}
+          </AppText>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+export type ButtonVariant = "primary" | "ink" | "outline";
+
+/**
+ * primary — the blue → violet gradient with a soft violet glow (main action)
+ * ink     — solid ink, like the website's Edit profile
+ * outline — white with a lilac hairline, like Share profile
+ */
 export function Button({
   label,
   onPress,
@@ -93,105 +146,254 @@ export function Button({
   loading,
   disabled,
   accessibilityHint,
+  flex,
 }: {
   label: string;
   onPress(): void;
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: ButtonVariant;
   icon?: IconName;
   loading?: boolean;
   disabled?: boolean;
   accessibilityHint?: string;
+  flex?: boolean;
 }) {
   const { theme } = useTheme();
-  const bg = variant === "primary" ? theme.colors.text : variant === "secondary" ? theme.colors.fill : "transparent";
-  const fg = variant === "primary" ? theme.colors.background : theme.colors.text;
-  const off = disabled || loading;
+  const c = theme.colors;
+  const fg = variant === "primary" ? c.onGradient : variant === "ink" ? c.background : c.text;
+  const off = !!(disabled || loading);
+  const body = (
+    <>
+      {loading ? <ActivityIndicator color={fg} /> : icon ? <Icon name={icon} size={19} color={fg} /> : null}
+      <AppText variant="button" style={{ color: fg }}>
+        {label}
+      </AppText>
+    </>
+  );
+  const shape: ViewStyle = {
+    minHeight: 54,
+    borderRadius: theme.radius.lg,
+    paddingHorizontal: theme.spacing.xl,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: theme.spacing.sm,
+  };
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: !!off, busy: !!loading }}
+      accessibilityState={{ disabled: off, busy: !!loading }}
       disabled={off}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: bg, borderRadius: theme.radius.pill, opacity: off ? 0.5 : pressed ? 0.8 : 1, gap: theme.spacing.sm },
+        { opacity: off ? 0.5 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
+        flex ? { flex: 1 } : null,
+        variant === "primary" && !off ? theme.shadows.glow : null,
       ]}
     >
-      {loading ? <ActivityIndicator color={fg} /> : icon ? <Icon name={icon} size={18} color={fg} /> : null}
-      <AppText variant="heading" style={{ color: fg }}>
-        {label}
-      </AppText>
+      {variant === "primary" ? (
+        <LinearGradient colors={c.gradientButton} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={shape}>
+          {body}
+        </LinearGradient>
+      ) : (
+        <View style={[shape, variant === "ink" ? { backgroundColor: c.text } : { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border }]}>{body}</View>
+      )}
     </Pressable>
   );
 }
 
-/** A tappable row for navigation lists (no card around it — a hairline separates rows). */
-export function ListRow({ icon, title, detail, onPress, last }: { icon: IconName; title: string; detail?: string; onPress(): void; last?: boolean }) {
+/** White card with the lilac hairline (the website's `frenz-card` + `frenz-line`). */
+export function Card({ children, style, padded = true }: { children: ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean }) {
   const { theme } = useTheme();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.row,
-        {
-          gap: theme.spacing.md,
-          paddingVertical: theme.spacing.md,
-          borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
-          borderBottomColor: theme.colors.border,
-          opacity: pressed ? 0.6 : 1,
-        },
+    <View
+      style={[
+        { backgroundColor: theme.colors.surface, borderRadius: theme.radius.lg, borderWidth: 1, borderColor: theme.colors.border },
+        padded ? { padding: theme.spacing.lg } : { paddingHorizontal: theme.spacing.lg },
+        theme.shadows.card,
+        style,
       ]}
     >
-      <View style={[styles.rowIcon, { backgroundColor: theme.colors.fill, borderRadius: theme.radius.md }]}>
-        <Icon name={icon} size={20} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <AppText variant="heading">{title}</AppText>
+      {children}
+    </View>
+  );
+}
+
+/** A rounded-square icon on a soft violet fill. */
+export function IconChip({ name, size = 40, tone = "accent" }: { name: IconName; size?: number; tone?: "accent" | "neutral" | "danger" }) {
+  const { theme } = useTheme();
+  const bg = tone === "accent" ? theme.colors.accentSoft : theme.colors.fill;
+  const fg = tone === "accent" ? theme.colors.accentInk : tone === "danger" ? theme.colors.danger : theme.colors.textSecondary;
+  return (
+    <View style={{ width: size, height: size, borderRadius: Math.round(size * 0.32), backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
+      <Icon name={name} size={Math.round(size * 0.5)} color={fg} />
+    </View>
+  );
+}
+
+/** A row inside a Card. `soon` rows are shown but not tappable, and say so. */
+export function ListRow({
+  icon,
+  title,
+  detail,
+  onPress,
+  last,
+  soon,
+  tone,
+}: {
+  icon: IconName;
+  title: string;
+  detail?: string;
+  onPress?: () => void;
+  last?: boolean;
+  soon?: boolean;
+  tone?: "danger";
+}) {
+  const { theme } = useTheme();
+  const interactive = !!onPress && !soon;
+  return (
+    <Pressable
+      accessibilityRole={interactive ? "button" : undefined}
+      accessibilityLabel={soon ? `${title}, coming soon` : title}
+      accessibilityState={{ disabled: !interactive }}
+      disabled={!interactive}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: theme.spacing.md,
+        paddingVertical: 13,
+        borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
+        borderBottomColor: theme.colors.border,
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      <IconChip name={icon} size={36} tone={tone === "danger" ? "danger" : soon ? "neutral" : "accent"} />
+      <View style={{ flex: 1, gap: 1 }}>
+        <AppText variant="bodyStrong" tone={tone === "danger" ? "danger" : soon ? "secondary" : "primary"}>
+          {title}
+        </AppText>
         {detail ? (
           <AppText variant="caption" tone="secondary">
             {detail}
           </AppText>
         ) : null}
       </View>
-      <Icon name="chevron-forward" size={18} color={theme.colors.textSecondary} />
+      {soon ? <Badge label="Soon" tone="neutral" /> : interactive ? <Icon name="chevron-forward" size={18} color={theme.colors.textSecondary} /> : null}
     </Pressable>
   );
 }
 
-/**
- * The deliberate "not built yet" state. It says so plainly — never sample posts,
- * users or numbers dressed up as real ones.
- */
-export function PlaceholderState({ icon, title, body, tag = "Coming in a later phase" }: { icon: IconName; title: string; body: string; tag?: string }) {
+export function Badge({ label, tone = "accent", center }: { label: string; tone?: "accent" | "neutral" | "onGradient"; center?: boolean }) {
   const { theme } = useTheme();
+  const bg = tone === "neutral" ? theme.colors.fill : tone === "onGradient" ? theme.colors.onGradientSoft : theme.colors.accentSoft;
+  const fg = tone === "neutral" ? theme.colors.textSecondary : tone === "onGradient" ? theme.colors.onGradient : theme.colors.accentInk;
   return (
-    <View style={{ alignItems: "center", gap: theme.spacing.md, paddingVertical: theme.spacing.xxxl, paddingHorizontal: theme.spacing.xl }}>
-      <View style={[styles.bigIcon, { backgroundColor: theme.colors.fill, borderRadius: theme.radius.pill }]}>
-        <Icon name={icon} size={30} color={theme.colors.textSecondary} />
-      </View>
-      <AppText variant="title" style={{ textAlign: "center" }}>
-        {title}
+    <View style={{ backgroundColor: bg, borderRadius: theme.radius.pill, paddingHorizontal: 9, paddingVertical: 3, alignSelf: center ? "center" : "flex-start" }}>
+      <AppText variant="label" style={{ color: fg }}>
+        {label.toUpperCase()}
       </AppText>
-      <AppText variant="callout" tone="secondary" style={{ textAlign: "center" }}>
-        {body}
-      </AppText>
-      <View style={{ backgroundColor: theme.colors.fill, borderRadius: theme.radius.pill, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.xs }}>
-        <AppText variant="label" tone="secondary">
-          {tag.toUpperCase()}
-        </AppText>
-      </View>
     </View>
   );
 }
 
-export function Segmented<T extends string>({ options, value, onChange, label }: { options: { value: T; label: string }[]; value: T; onChange(v: T): void; label: string }) {
+/** A gradient feature tile (the website's AI Studio / Wallpapers tiles). */
+export function FeatureTile({
+  title,
+  subtitle,
+  icon,
+  colors,
+  onPress,
+  badge,
+}: {
+  title: string;
+  subtitle: string;
+  icon: IconName;
+  colors: [string, string];
+  onPress(): void;
+  badge?: string;
+}) {
+  const { theme } = useTheme();
+  const c = theme.colors;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      <LinearGradient
+        colors={colors}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{ borderRadius: theme.radius.lg, padding: theme.spacing.lg, minHeight: 156, justifyContent: "space-between", overflow: "hidden" }}
+      >
+        {/* Two soft discs for depth: static, no blur, no animation (the website's no-heat rule). */}
+        <View style={{ position: "absolute", width: 140, height: 140, borderRadius: 70, right: -44, top: -46, backgroundColor: c.onGradientSoft }} />
+        <View style={{ position: "absolute", width: 76, height: 76, borderRadius: 38, right: 30, bottom: -40, backgroundColor: c.onGradientFaint }} />
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
+          <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: c.onGradientSoft, alignItems: "center", justifyContent: "center" }}>
+            <Icon name={icon} size={21} color={c.onGradient} />
+          </View>
+          {badge ? <Badge label={badge} tone="onGradient" /> : null}
+        </View>
+        <View style={{ gap: 2 }}>
+          <AppText variant="heading" tone="onGradient" style={{ fontSize: 17, lineHeight: 22 }}>
+            {title}
+          </AppText>
+          <AppText variant="caption" tone="onGradientMuted">
+            {subtitle}
+          </AppText>
+        </View>
+      </LinearGradient>
+    </Pressable>
+  );
+}
+
+/** The friendly "not here yet" state: a gradient-ringed icon, a title and one line. Never sample data. */
+export function EmptyState({
+  icon,
+  title,
+  body,
+  tag = "Coming soon",
+  action,
+}: {
+  icon: IconName;
+  title: string;
+  body: string;
+  tag?: string | null;
+  action?: ReactNode;
+}) {
   const { theme } = useTheme();
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.segmented, { backgroundColor: theme.colors.fill, borderRadius: theme.radius.pill, padding: theme.spacing.xxs }]}>
+    <View style={{ alignItems: "center", gap: theme.spacing.md, paddingVertical: theme.spacing.xxl, paddingHorizontal: theme.spacing.md }}>
+      <LinearGradient colors={theme.colors.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 78, height: 78, borderRadius: 39, padding: 2.5 }}>
+        <View style={{ flex: 1, borderRadius: 37, backgroundColor: theme.colors.background, alignItems: "center", justifyContent: "center" }}>
+          <Icon name={icon} size={32} color={theme.colors.accentInk} />
+        </View>
+      </LinearGradient>
+      <AppText variant="title" style={{ textAlign: "center" }}>
+        {title}
+      </AppText>
+      <AppText variant="callout" tone="secondary" style={{ textAlign: "center", maxWidth: 300 }}>
+        {body}
+      </AppText>
+      {tag ? <Badge label={tag} center /> : null}
+      {action ? <View style={{ alignSelf: "stretch", marginTop: theme.spacing.xs }}>{action}</View> : null}
+    </View>
+  );
+}
+
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: { value: T; label: string; icon?: IconName }[];
+  value: T;
+  onChange(v: T): void;
+  label: string;
+}) {
+  const { theme } = useTheme();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: "row", backgroundColor: theme.colors.fill, borderRadius: theme.radius.md, padding: 4 }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -201,9 +403,13 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
             accessibilityState={{ checked: on }}
             accessibilityLabel={o.label}
             onPress={() => onChange(o.value)}
-            style={[styles.segment, { borderRadius: theme.radius.pill, backgroundColor: on ? theme.colors.surface : "transparent" }, on ? theme.shadows.card : null]}
+            style={[
+              { flex: 1, minHeight: 42, borderRadius: theme.radius.sm, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6 },
+              on ? [{ backgroundColor: theme.colors.surface }, theme.shadows.card] : null,
+            ]}
           >
-            <AppText variant="callout" style={{ fontWeight: on ? "600" : "400" }}>
+            {o.icon ? <Icon name={o.icon} size={16} color={on ? theme.colors.text : theme.colors.textSecondary} /> : null}
+            <AppText variant="bodyStrong" style={{ fontSize: 14, color: on ? theme.colors.text : theme.colors.textSecondary }}>
               {o.label}
             </AppText>
           </Pressable>
@@ -213,23 +419,64 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
   );
 }
 
-export function Notice({ tone = "info", children }: { tone?: "info" | "error"; children: ReactNode }) {
+export function Notice({ tone = "info", children }: { tone?: "info" | "error" | "success"; children: ReactNode }) {
   const { theme } = useTheme();
+  const icon: IconName = tone === "error" ? "alert-circle" : tone === "success" ? "checkmark-circle" : "information-circle";
+  const color = tone === "error" ? theme.colors.danger : tone === "success" ? theme.colors.accentInk : theme.colors.textSecondary;
   return (
-    <View accessibilityRole={tone === "error" ? "alert" : undefined} style={{ backgroundColor: theme.colors.fill, borderRadius: theme.radius.md, padding: theme.spacing.md, flexDirection: "row", gap: theme.spacing.sm }}>
-      <Icon name={tone === "error" ? "alert-circle" : "information-circle"} size={18} color={tone === "error" ? theme.colors.danger : theme.colors.textSecondary} />
-      <AppText variant="caption" tone={tone === "error" ? "danger" : "secondary"} style={{ flex: 1 }}>
+    <View
+      accessibilityRole={tone === "error" ? "alert" : undefined}
+      style={{
+        backgroundColor: tone === "info" ? theme.colors.fill : theme.colors.accentSoft,
+        borderRadius: theme.radius.md,
+        padding: theme.spacing.md,
+        flexDirection: "row",
+        gap: theme.spacing.sm,
+      }}
+    >
+      <Icon name={icon} size={18} color={color} />
+      <AppText variant="callout" style={{ flex: 1, fontSize: 14, lineHeight: 20, color: tone === "error" ? theme.colors.danger : theme.colors.text }}>
         {children}
       </AppText>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  button: { minHeight: 50, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "center" },
-  row: { flexDirection: "row", alignItems: "center" },
-  rowIcon: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
-  bigIcon: { width: 64, height: 64, alignItems: "center", justifyContent: "center" },
-  segmented: { flexDirection: "row" },
-  segment: { flex: 1, minHeight: 36, alignItems: "center", justifyContent: "center" },
-});
+/** A round avatar with the brand-gradient ring. Shows the photo when there is one. */
+export function Avatar({ uri, size = 72, ring = true, label }: { uri?: string | null; size?: number; ring?: boolean; label: string }) {
+  const { theme } = useTheme();
+  const inner = size - (ring ? 8 : 0);
+  const face = uri ? (
+    <Image source={{ uri }} accessibilityLabel={label} style={{ width: inner, height: inner, borderRadius: inner / 2, backgroundColor: theme.colors.fill }} />
+  ) : (
+    <View accessibilityLabel={label} style={{ width: inner, height: inner, borderRadius: inner / 2, backgroundColor: theme.colors.accentSoft, alignItems: "center", justifyContent: "center" }}>
+      <Icon name="person" size={Math.round(inner * 0.46)} color={theme.colors.accentInk} />
+    </View>
+  );
+  if (!ring) return face;
+  return (
+    <LinearGradient colors={theme.colors.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: size, borderRadius: size / 2, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: size - 4, height: size - 4, borderRadius: (size - 4) / 2, backgroundColor: theme.colors.background, alignItems: "center", justifyContent: "center" }}>{face}</View>
+    </LinearGradient>
+  );
+}
+
+/** The Frenz mark (from public/icon-1024.png, transparent background). */
+export function FrenzMark({ size = 36 }: { size?: number }) {
+  return <Image source={require("../../assets/splash-icon.png")} accessibilityLabel="Frenz" style={{ width: size, height: size }} resizeMode="contain" />;
+}
+
+export function Divider({ label }: { label?: string }) {
+  const { theme } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md }}>
+      <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border }} />
+      {label ? (
+        <AppText variant="caption" tone="secondary">
+          {label}
+        </AppText>
+      ) : null}
+      <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border }} />
+    </View>
+  );
+}

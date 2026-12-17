@@ -12,7 +12,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 export default function TabsLayout() {
   const { theme } = useTheme();
   return (
-    <NativeTabs minimizeBehavior="onScrollDown" tintColor={theme.colors.text}>
+    <NativeTabs minimizeBehavior="onScrollDown" tintColor={theme.colors.accentInk}>
       {TABS.map((t) => (
         <NativeTabs.Trigger key={t.name} name={t.name}>
           <NativeTabs.Trigger.Label>{t.title}</NativeTabs.Trigger.Label>

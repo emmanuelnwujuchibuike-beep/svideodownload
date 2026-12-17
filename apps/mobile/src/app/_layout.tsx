@@ -1,11 +1,18 @@
+import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
-import { Platform } from "react-native";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AuthProvider } from "@/auth/AuthProvider";
 import { canDrawLiquidGlass } from "@/components/Glass";
+import { FONT_ASSETS, fonts } from "@/theme/fonts";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
+
+// Hold the splash until the Frenz fonts are in, so text never flashes in the system font.
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 /*
   The navigation bar is the system's. On iOS it is transparent so content scrolls
@@ -28,6 +35,7 @@ function RootStack() {
           headerBlurEffect: IOS && !GLASS ? (theme.scheme === "dark" ? "systemChromeMaterialDark" : "systemChromeMaterialLight") : undefined,
           headerStyle: IOS ? undefined : { backgroundColor: theme.colors.background },
           headerTintColor: theme.colors.text,
+          headerTitleStyle: { fontFamily: fonts.heading, fontSize: 17 },
           headerBackButtonDisplayMode: "minimal",
           contentStyle: { backgroundColor: theme.colors.background },
         }}
@@ -36,13 +44,22 @@ function RootStack() {
         <Stack.Screen name="sign-in" options={{ title: "", presentation: "modal" }} />
         <Stack.Screen name="scan-rewatch" options={{ title: "" }} />
         <Stack.Screen name="wallpapers" options={{ title: "" }} />
-        <Stack.Screen name="settings" options={{ title: "Settings" }} />
+        <Stack.Screen name="settings" options={{ title: "" }} />
       </Stack>
     </>
   );
 }
 
 export default function RootLayout() {
+  const [loaded, error] = useFonts(FONT_ASSETS);
+
+  useEffect(() => {
+    if (loaded || error) void SplashScreen.hideAsync().catch(() => undefined);
+  }, [loaded, error]);
+
+  // On a font failure, carry on in the system font rather than holding the splash forever.
+  if (!loaded && !error) return null;
+
   return (
     <SafeAreaProvider>
       <ThemeProvider>

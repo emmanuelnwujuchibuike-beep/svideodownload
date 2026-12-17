@@ -1,10 +1,16 @@
-import { PlaceholderState, Screen, ScreenHeader } from "@/components/ui";
+import { Card, EmptyState, Screen, ScreenHeader } from "@/components/ui";
 
 export default function MessagesScreen() {
   return (
-    <Screen>
+    <Screen band>
       <ScreenHeader title="Messages" />
-      <PlaceholderState icon="chatbubbles-outline" title="Your chats" body="Conversations with your friends will appear here. The chat routes need native sign-in support first." />
+      <Card>
+        <EmptyState
+          icon="chatbubbles-outline"
+          title="Your chats live here"
+          body="Message friends, share reels and keep your streaks going — chats are coming to the app soon."
+        />
+      </Card>
     </Screen>
   );
 }

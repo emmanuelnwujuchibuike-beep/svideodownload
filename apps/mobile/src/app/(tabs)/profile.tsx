@@ -1,14 +1,36 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, Image, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, Pressable, Share, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { GlassButton } from "@/components/Glass";
-import { AppText, Button, Icon, ListRow, Notice, PlaceholderState, Screen, ScreenHeader } from "@/components/ui";
+import { AppText, Avatar, Badge, Button, Card, EmptyState, Icon, Notice, Screen } from "@/components/ui";
 import { useMe } from "@/features/me/use-me";
-import { missingEnv } from "@/lib/env";
+import { env, missingEnv } from "@/lib/env";
 import { useTheme } from "@/theme/ThemeProvider";
 
 const PLAN_LABEL = { free: "Free", pro: "Pro", business: "Business" } as const;
+const TABS = ["Posts", "Reels", "Saved"] as const;
+
+/** The cover: the brand gradient with two soft discs (static, no image, no blur). */
+function Cover({ children }: { children?: React.ReactNode }) {
+  const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <LinearGradient
+      colors={theme.colors.gradient}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={{ height: 170 + insets.top, paddingTop: insets.top + theme.spacing.sm, paddingHorizontal: theme.spacing.lg, overflow: "hidden" }}
+    >
+      <View style={{ position: "absolute", width: 260, height: 260, borderRadius: 130, right: -90, top: -40, backgroundColor: theme.colors.onGradientFaint }} />
+      <View style={{ position: "absolute", width: 160, height: 160, borderRadius: 80, left: -50, bottom: -90, backgroundColor: theme.colors.onGradientFaint }} />
+      {children}
+    </LinearGradient>
+  );
+}
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -16,109 +38,115 @@ export default function ProfileScreen() {
   const auth = useAuth();
   const signedIn = auth.status === "signed-in";
   const { state, reload } = useMe(auth.session?.user.id ?? null, signedIn);
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Posts");
 
-  const settingsButton = <GlassButton icon="settings-outline" accessibilityLabel="Settings" onPress={() => router.push("/settings")} />;
+  const coverBar = (
+    <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+      <GlassButton icon="settings-outline" accessibilityLabel="Settings" onPress={() => router.push("/settings")} />
+    </View>
+  );
 
-  if (auth.status === "unconfigured") {
-    return (
-      <Screen>
-        <ScreenHeader title="Profile" right={settingsButton} />
-        <Notice tone="error">This build has no sign-in settings. Missing: {missingEnv().join(", ")}. See apps/mobile/.env.example.</Notice>
-      </Screen>
-    );
-  }
-
-  if (auth.status === "loading") {
-    return (
-      <Screen>
-        <ScreenHeader title="Profile" right={settingsButton} />
-        <ActivityIndicator style={{ marginTop: theme.spacing.xxxl }} color={theme.colors.textSecondary} />
-      </Screen>
-    );
-  }
-
-  if (!signedIn) {
-    return (
-      <Screen>
-        <ScreenHeader title="Profile" right={settingsButton} />
-        <PlaceholderState icon="person-circle-outline" title="Sign in to Frenz" body="Use your FrenzSave account — the same one you use on the website." tag="Signed out" />
-        <Button label="Sign in" onPress={() => router.push("/sign-in")} />
-      </Screen>
-    );
-  }
+  const me = state.status === "ready" && state.me.authenticated ? state.me : null;
 
   return (
-    <Screen>
-      <ScreenHeader title="Profile" right={settingsButton} />
+    <Screen edges={[]} fullBleed contentStyle={{ paddingHorizontal: 0, gap: 0 }}>
+      <Cover>{coverBar}</Cover>
 
-      {state.status === "loading" || state.status === "idle" ? (
-        <View accessibilityLabel="Loading your account" style={{ alignItems: "center", paddingVertical: theme.spacing.xxxl }}>
-          <ActivityIndicator color={theme.colors.textSecondary} />
-        </View>
-      ) : null}
+      <View style={{ paddingHorizontal: theme.spacing.lg, marginTop: -48, gap: theme.spacing.lg }}>
+        <Avatar uri={me?.profile?.avatarUrl} size={100} label={me ? "Your profile photo" : "No profile photo"} />
 
-      {state.status === "error" ? (
-        <View style={{ gap: theme.spacing.md }}>
-          <Notice tone="error">{state.message}</Notice>
-          <Button label="Try again" variant="secondary" onPress={reload} />
-        </View>
-      ) : null}
+        {auth.status === "unconfigured" ? (
+          <Notice tone="error">{`Sign-in isn't set up in this build yet. Missing: ${missingEnv().join(", ")}.`}</Notice>
+        ) : null}
 
-      {state.status === "ready" && !state.me.authenticated ? (
-        // The server didn't accept the token (expired and couldn't refresh, or revoked elsewhere).
-        <View style={{ gap: theme.spacing.md }}>
-          <Notice tone="error">{"Your session isn't valid anymore. Sign in again."}</Notice>
-          <Button label="Sign in again" onPress={() => void auth.signOut().then(() => router.push("/sign-in"))} />
-        </View>
-      ) : null}
+        {auth.status === "loading" ? <ActivityIndicator color={theme.colors.textSecondary} style={{ alignSelf: "flex-start" }} /> : null}
 
-      {state.status === "ready" && state.me.authenticated ? (
-        <View style={{ gap: theme.spacing.lg }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.lg }}>
-            {state.me.profile?.avatarUrl ? (
-              <Image
-                source={{ uri: state.me.profile.avatarUrl }}
-                accessibilityLabel="Your profile photo"
-                style={{ width: 72, height: 72, borderRadius: theme.radius.pill, backgroundColor: theme.colors.fill }}
+        {auth.status === "signed-out" ? (
+          <View style={{ gap: theme.spacing.lg }}>
+            <View style={{ gap: theme.spacing.xs }}>
+              <AppText variant="display">Join Frenz</AppText>
+              <AppText variant="body" tone="secondary">
+                Sign in with your FrenzSave account to see your profile, friends and saved moments.
+              </AppText>
+            </View>
+            <Button label="Sign in" icon="log-in-outline" onPress={() => router.push("/sign-in")} />
+            <Button label="Create an account" variant="outline" onPress={() => router.push({ pathname: "/sign-in", params: { mode: "register" } })} />
+          </View>
+        ) : null}
+
+        {signedIn && (state.status === "loading" || state.status === "idle") ? (
+          <View accessibilityLabel="Loading your account" style={{ paddingVertical: theme.spacing.xl }}>
+            <ActivityIndicator color={theme.colors.textSecondary} />
+          </View>
+        ) : null}
+
+        {signedIn && state.status === "error" ? (
+          <View style={{ gap: theme.spacing.md }}>
+            <Notice tone="error">{state.message}</Notice>
+            <Button label="Try again" variant="outline" icon="refresh" onPress={reload} />
+          </View>
+        ) : null}
+
+        {signedIn && state.status === "ready" && !state.me.authenticated ? (
+          <View style={{ gap: theme.spacing.md }}>
+            <Notice tone="error">{"You've been signed out on this device. Sign in again to continue."}</Notice>
+            <Button label="Sign in again" onPress={() => void auth.signOut().then(() => router.push("/sign-in"))} />
+          </View>
+        ) : null}
+
+        {me ? (
+          <View style={{ gap: theme.spacing.lg }}>
+            <View style={{ gap: 4 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <AppText variant="largeTitle" numberOfLines={1} style={{ flexShrink: 1 }}>
+                  {me.profile?.displayName ?? me.handle ?? "You"}
+                </AppText>
+                {me.profile?.isVerified ? <Icon name="checkmark-circle" size={22} color={theme.colors.brand} /> : null}
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
+                <AppText variant="callout" tone="secondary">
+                  {me.handle ? `@${me.handle}` : "Pick a handle on frenzsave.com"}
+                </AppText>
+                {me.plan !== "free" ? <Badge label={PLAN_LABEL[me.plan]} /> : null}
+              </View>
+            </View>
+
+            <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
+              <Button label="Settings" variant="ink" flex onPress={() => router.push("/settings")} />
+              {me.handle ? (
+                <Button
+                  label="Share profile"
+                  icon="share-outline"
+                  variant="outline"
+                  flex
+                  onPress={() => void Share.share({ message: `${env.apiBaseUrl}/u/${me.handle}` }).catch(() => undefined)}
+                />
+              ) : null}
+            </View>
+
+            {/* Tabs like the website's profile; each is honest about what's here yet. */}
+            <View style={{ flexDirection: "row", gap: theme.spacing.xl, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
+              {TABS.map((t) => {
+                const on = t === tab;
+                return (
+                  <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setTab(t)} style={{ paddingBottom: 10, borderBottomWidth: 2.5, borderBottomColor: on ? theme.colors.accentInk : theme.colors.transparent, marginBottom: -1 }}>
+                    <AppText variant="bodyStrong" tone={on ? "primary" : "secondary"}>
+                      {t}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Card>
+              <EmptyState
+                icon={tab === "Posts" ? "grid-outline" : tab === "Reels" ? "film-outline" : "bookmark-outline"}
+                title={tab === "Posts" ? "Your posts" : tab === "Reels" ? "Your reels" : "Saved posts"}
+                body={tab === "Saved" ? "Posts you save will be kept here, just for you." : `Your ${tab.toLowerCase()} from frenzsave.com will show here.`}
               />
-            ) : (
-              <View style={{ width: 72, height: 72, borderRadius: theme.radius.pill, backgroundColor: theme.colors.fill, alignItems: "center", justifyContent: "center" }}>
-                <Icon name="person" size={34} color={theme.colors.textSecondary} />
-              </View>
-            )}
-            <View style={{ flex: 1, gap: theme.spacing.xxs }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.xs }}>
-                <AppText variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {state.me.profile?.displayName ?? state.me.handle ?? "Your account"}
-                </AppText>
-                {state.me.profile?.isVerified ? <Icon name="checkmark-circle" size={18} color={theme.colors.brand} /> : null}
-              </View>
-              {state.me.handle ? (
-                <AppText variant="callout" tone="secondary">
-                  @{state.me.handle}
-                </AppText>
-              ) : (
-                <AppText variant="callout" tone="secondary">
-                  No handle set yet
-                </AppText>
-              )}
-            </View>
+            </Card>
           </View>
-
-          <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
-            <View style={{ backgroundColor: theme.colors.fill, borderRadius: theme.radius.pill, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.xs }}>
-              <AppText variant="caption">{PLAN_LABEL[state.me.plan]} plan</AppText>
-            </View>
-          </View>
-
-          <View>
-            <ListRow icon="settings-outline" title="Settings" detail="Appearance, account and sign-out" onPress={() => router.push("/settings")} last />
-          </View>
-          <AppText variant="caption" tone="secondary">
-            Loaded from /api/v1/app/me with your sign-in token.
-          </AppText>
-        </View>
-      ) : null}
+        ) : null}
+      </View>
     </Screen>
   );
 }

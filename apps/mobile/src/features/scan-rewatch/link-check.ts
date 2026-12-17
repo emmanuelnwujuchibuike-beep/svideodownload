@@ -22,9 +22,9 @@ export type LinkCheck =
   | { kind: "third-party"; host: string; message: string };
 
 export const MESSAGES = {
-  invalid: "That doesn't look like a link. Paste a full address that starts with https://",
-  frenz: "Saving Frenz posts to Scan & Rewatch arrives in a later update.",
-  thirdParty: "Frenz can't save media from other apps or sites. You can add your own photos and videos with the upload button.",
+  invalid: "That doesn't look like a link. Try a full address, like https://…",
+  frenz: "Nice find! Saving Frenz posts here is coming soon.",
+  thirdParty: "Frenz can't save media from other apps or sites. Add your own photos and videos with the upload button instead.",
 } as const;
 
 export function checkLink(input: string): LinkCheck {

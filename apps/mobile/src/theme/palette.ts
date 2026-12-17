@@ -50,7 +50,26 @@ export interface Colors {
   brand: string;
   brandForeground: string;
   accent: string;
+  /** Blue → violet → magenta: the brand gradient. */
   gradient: [string, string, string];
+  /** Blue → violet: primary buttons (the website's Download button). */
+  gradientButton: [string, string];
+  /** Violet → magenta and blue → violet: feature tiles. */
+  gradientTileA: [string, string];
+  gradientTileB: [string, string];
+  /** The profile band's tint (violet left, magenta right), faded into the page. */
+  bandTint: [string, string, string];
+  /** Soft violet fill behind icon chips and badges, and its ink. */
+  accentSoft: string;
+  accentInk: string;
+  /** Text and icons on gradients. */
+  onGradient: string;
+  onGradientMuted: string;
+  /** White washes on gradients (discs, icon wells, badges). */
+  onGradientSoft: string;
+  onGradientFaint: string;
+  /** The page colour at 0 alpha — fades end in the page's own hue, never grey. */
+  transparent: string;
   danger: string;
   /** Tab bar inactive icons/labels. */
   tabInactive: string;
@@ -68,6 +87,21 @@ export function colorsFor(scheme: Scheme): Colors {
     brandForeground: pick("primary-foreground", scheme),
     accent: pick("frenz-violet", scheme),
     gradient: [pick("frenz-blue", scheme), pick("frenz-violet", scheme), pick("frenz-magenta", scheme)],
+    gradientButton: [pick("frenz-blue", scheme), pick("frenz-violet", scheme)],
+    gradientTileA: [pick("frenz-violet", scheme), pick("frenz-magenta", scheme)],
+    gradientTileB: [pick("frenz-blue", scheme), pick("frenz-violet", scheme)],
+    bandTint: [
+      hslaFromChannels(token("frenz-violet")[scheme], scheme === "light" ? 0.2 : 0.22),
+      hslaFromChannels(token("frenz-page")[scheme], 1),
+      hslaFromChannels(token("frenz-magenta")[scheme], scheme === "light" ? 0.16 : 0.14),
+    ],
+    accentSoft: hslaFromChannels(token("frenz-violet")[scheme], scheme === "light" ? 0.1 : 0.2),
+    accentInk: pick(scheme === "light" ? "frenz-violet" : "brand-purple-accent", scheme),
+    onGradient: pick("primary-foreground", scheme),
+    onGradientMuted: hslaFromChannels(token("primary-foreground")[scheme], 0.82),
+    onGradientSoft: hslaFromChannels(token("primary-foreground")[scheme], 0.2),
+    onGradientFaint: hslaFromChannels(token("primary-foreground")[scheme], 0.1),
+    transparent: hslaFromChannels(token("frenz-page")[scheme], 0),
     // The registry has no destructive token yet; this is the only native-only colour (see AGENTS.md → Gap ledger).
     danger: scheme === "light" ? "hsl(0, 72%, 45%)" : "hsl(0, 85%, 66%)",
     tabInactive: pick("frenz-muted", scheme),

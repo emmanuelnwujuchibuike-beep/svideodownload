@@ -1,20 +1,56 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Platform, TextInput, View } from "react-native";
+import { Platform, Pressable, TextInput, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { appleSignInAvailable, type AuthResult } from "@/auth/oauth";
-import { AppText, Button, Notice, Screen, Segmented } from "@/components/ui";
+import { AppText, Button, Divider, FrenzMark, Icon, Notice, Screen, Segmented, type IconName } from "@/components/ui";
 import { env } from "@/lib/env";
 import { useTheme } from "@/theme/ThemeProvider";
 
 type Mode = "sign-in" | "register";
 
+function Field({
+  icon,
+  secure,
+  ...props
+}: React.ComponentProps<typeof TextInput> & { icon: IconName; secure?: boolean }) {
+  const { theme } = useTheme();
+  const [hidden, setHidden] = useState(true);
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: theme.spacing.sm,
+        backgroundColor: theme.colors.fill,
+        borderRadius: theme.radius.md,
+        paddingHorizontal: theme.spacing.lg,
+        minHeight: 56,
+      }}
+    >
+      <Icon name={icon} size={19} color={theme.colors.textSecondary} />
+      <TextInput
+        {...props}
+        secureTextEntry={secure ? hidden : false}
+        placeholderTextColor={theme.colors.textSecondary}
+        style={{ flex: 1, color: theme.colors.text, fontFamily: theme.typography.body.fontFamily, fontSize: 16, paddingVertical: theme.spacing.md }}
+      />
+      {secure ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={hidden ? "Show password" : "Hide password"} onPress={() => setHidden((h) => !h)} hitSlop={10}>
+          <Icon name={hidden ? "eye-outline" : "eye-off-outline"} size={19} color={theme.colors.textSecondary} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 export default function SignInScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ mode?: string }>();
   const { theme } = useTheme();
   const auth = useAuth();
-  const [mode, setMode] = useState<Mode>("sign-in");
+  const [mode, setMode] = useState<Mode>(params.mode === "register" ? "register" : "sign-in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState<null | "email" | "google" | "apple">(null);
@@ -39,30 +75,25 @@ export default function SignInScreen() {
       if (!res.ok) {
         if (!res.cancelled) setError(res.message);
       } else if (res.needsConfirmation) {
-        setInfo("Check your email for a confirmation link, then come back and sign in.");
+        setInfo("Almost there — we've sent a confirmation link to your email. Open it, then sign in here.");
       }
     } finally {
       setBusy(null);
     }
   }
 
-  const input = {
-    backgroundColor: theme.colors.fill,
-    color: theme.colors.text,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing.lg,
-    minHeight: 50,
-    fontSize: theme.typography.body.fontSize,
-  } as const;
-
   const canSubmit = email.trim().length > 3 && password.length >= 6;
+  const showApple = env.appleEnabled && appleReady && Platform.OS === "ios";
 
   return (
-    <Screen edges={[]}>
-      <View style={{ gap: theme.spacing.xs, paddingTop: theme.spacing.sm }}>
-        <AppText variant="largeTitle">{mode === "sign-in" ? "Welcome back" : "Join Frenz"}</AppText>
-        <AppText variant="callout" tone="secondary">
-          Your FrenzSave account works here too.
+    <Screen edges={[]} band>
+      <View style={{ alignItems: "center", gap: theme.spacing.md, paddingTop: theme.spacing.lg }}>
+        <FrenzMark size={64} />
+        <AppText variant="display" style={{ textAlign: "center" }}>
+          {mode === "sign-in" ? "Welcome back" : "Join Frenz"}
+        </AppText>
+        <AppText variant="body" tone="secondary" style={{ textAlign: "center", maxWidth: 300 }}>
+          {mode === "sign-in" ? "Sign in with the account you use on frenzsave.com." : "One account for the app and frenzsave.com."}
         </AppText>
       </View>
 
@@ -81,33 +112,31 @@ export default function SignInScreen() {
       />
 
       <View style={{ gap: theme.spacing.md }}>
-        <TextInput
+        <Field
+          icon="mail-outline"
           accessibilityLabel="Email"
-          placeholder="Email"
-          placeholderTextColor={theme.colors.textSecondary}
+          placeholder="Email address"
           autoCapitalize="none"
           autoComplete="email"
           keyboardType="email-address"
           textContentType="emailAddress"
           value={email}
           onChangeText={setEmail}
-          style={input}
         />
-        <TextInput
+        <Field
+          icon="lock-closed-outline"
+          secure
           accessibilityLabel="Password"
-          placeholder="Password"
-          placeholderTextColor={theme.colors.textSecondary}
-          secureTextEntry
+          placeholder={mode === "sign-in" ? "Password" : "Create a password (6+ characters)"}
           autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
           textContentType={mode === "sign-in" ? "password" : "newPassword"}
           value={password}
           onChangeText={setPassword}
-          style={input}
         />
       </View>
 
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {info ? <Notice>{info}</Notice> : null}
+      {info ? <Notice tone="success">{info}</Notice> : null}
 
       <Button
         label={mode === "sign-in" ? "Sign in" : "Create account"}
@@ -116,16 +145,14 @@ export default function SignInScreen() {
         onPress={() => void run("email", () => (mode === "sign-in" ? auth.signInWithEmail(email, password) : auth.registerWithEmail(email, password)))}
       />
 
-      {env.googleEnabled || (env.appleEnabled && appleReady) ? (
+      {env.googleEnabled || showApple ? (
         <View style={{ gap: theme.spacing.md }}>
-          <AppText variant="caption" tone="secondary" style={{ textAlign: "center" }}>
-            or
-          </AppText>
-          {env.appleEnabled && appleReady && Platform.OS === "ios" ? (
-            <Button label="Sign in with Apple" icon="logo-apple" variant="secondary" loading={busy === "apple"} disabled={busy !== null} onPress={() => void run("apple", auth.signInWithApple)} />
+          <Divider label="or continue with" />
+          {showApple ? (
+            <Button label="Sign in with Apple" icon="logo-apple" variant="ink" loading={busy === "apple"} disabled={busy !== null} onPress={() => void run("apple", auth.signInWithApple)} />
           ) : null}
           {env.googleEnabled ? (
-            <Button label="Continue with Google" icon="logo-google" variant="secondary" loading={busy === "google"} disabled={busy !== null} onPress={() => void run("google", auth.signInWithGoogle)} />
+            <Button label="Continue with Google" icon="logo-google" variant="outline" loading={busy === "google"} disabled={busy !== null} onPress={() => void run("google", auth.signInWithGoogle)} />
           ) : null}
         </View>
       ) : null}

@@ -12,10 +12,10 @@ export default function TabsLayoutWeb() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: theme.colors.text,
+        tabBarActiveTintColor: theme.colors.accentInk,
         tabBarInactiveTintColor: theme.colors.tabInactive,
         tabBarStyle: { backgroundColor: theme.colors.background, borderTopColor: theme.colors.border },
-        tabBarLabelStyle: { fontSize: theme.typography.label.fontSize, lineHeight: theme.typography.label.lineHeight, fontWeight: theme.typography.label.fontWeight },
+        tabBarLabelStyle: { fontFamily: theme.typography.label.fontFamily, fontSize: 11, lineHeight: 14 },
       }}
     >
       {TABS.map((t) => (

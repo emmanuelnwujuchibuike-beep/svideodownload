@@ -9,7 +9,7 @@
  */
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import { useEffect, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { AccessibilityInfo, Platform, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -66,7 +66,7 @@ export function GlassSurface({
   return (
     <View
       pointerEvents={pointerEvents}
-      style={[{ backgroundColor: theme.colors.fill, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border }, style]}
+      style={[{ backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border }, theme.shadows.card, style]}
     >
       {children}
     </View>
@@ -100,8 +100,8 @@ export function GlassButton({
       style={({ pressed }) => ({ alignSelf: "flex-start", transform: [{ scale: pressed ? 0.96 : 1 }] })}
     >
       <GlassSurface interactive style={[shape, { alignItems: "center", justifyContent: "center" }]}>
-        <Icon name={icon} size={label ? 18 : Math.round(size * 0.48)} />
-        {label ? <AppText variant="heading">{label}</AppText> : null}
+        <Icon name={icon} size={label ? 18 : Math.round(size * 0.46)} />
+        {label ? <AppText variant="bodyStrong">{label}</AppText> : null}
       </GlassSurface>
     </Pressable>
   );

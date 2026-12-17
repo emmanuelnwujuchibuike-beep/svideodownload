@@ -39,7 +39,9 @@
         {
           "photosPermission": "Frenz opens your photo library only when you choose media of your own to add."
         }
-      ]
+      ],
+      "expo-font",
+      "expo-splash-screen"
     ],
     "experiments": {
       "typedRoutes": true

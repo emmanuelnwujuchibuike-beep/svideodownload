@@ -10,6 +10,7 @@ import type { ComponentProps, ReactNode } from "react";
 import {
   ActivityIndicator,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,7 +21,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from "react-native";
-import { SafeAreaView, type Edge } from "react-native-safe-area-context";
+import { useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
 
 import { useTheme } from "@/theme/ThemeProvider";
 import type { TypeVariant } from "@/theme/theme";
@@ -48,10 +49,20 @@ export function AppText({ variant = "body", tone = "primary", style, ...rest }: 
 }
 
 /**
- * A screen with safe areas and the theme's ground. Content scrolls UNDER the glass
- * tab bar and navigation bar; iOS adds the insets so nothing is hidden at rest
- * ("automatic"). Tabs keep edges={["top"]}; stack screens pass edges={[]}, because
- * their transparent navigation bar already accounts for the top.
+ * Space to leave at the top of a scrolling tab screen. On iOS the scroll view's own
+ * automatic insets keep content clear of the status bar at rest and let it scroll
+ * UNDER the status bar (no fixed strip); Android and web have no such inset, so
+ * the content gets the status-bar height as padding instead.
+ */
+export function useScrollTopPad(topEdge: boolean): number {
+  const insets = useSafeAreaInsets();
+  return topEdge && Platform.OS !== "ios" ? insets.top : 0;
+}
+
+/**
+ * A scrolling screen on the theme's ground. Content scrolls under the status bar,
+ * the glass tab bar and the navigation bar, with iOS keeping it clear at rest.
+ * Tabs keep edges={["top"]}; stack screens pass edges={[]} (their bar handles the top).
  */
 export function Screen({
   children,
@@ -63,36 +74,39 @@ export function Screen({
   children: ReactNode;
   edges?: Edge[];
   contentStyle?: StyleProp<ViewStyle>;
-  /** Draw the brand band behind the top of the screen. */
+  /** The brand band behind the top of the content — it scrolls away with it. */
   band?: boolean;
   /** Content draws edge to edge from the very top (a cover); the screen handles the status bar itself. */
   fullBleed?: boolean;
 }) {
   const { theme } = useTheme();
+  const topPad = useScrollTopPad(edges.includes("top") && !fullBleed);
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      {band ? <BrandBand /> : null}
-      <SafeAreaView edges={edges} style={{ flex: 1 }}>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentInsetAdjustmentBehavior={fullBleed ? "never" : "automatic"}
-          // With insets off, leave room for the floating tab bar by hand.
-          contentContainerStyle={{ paddingBottom: fullBleed ? 120 : theme.spacing.xxxl }}
-        >
-          <View style={[{ paddingHorizontal: theme.spacing.lg, gap: theme.spacing.xl }, contentStyle]}>{children}</View>
-        </ScrollView>
-      </SafeAreaView>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentInsetAdjustmentBehavior={fullBleed ? "never" : "automatic"}
+        // With insets off, leave room for the floating tab bar by hand.
+        contentContainerStyle={{ paddingTop: topPad, paddingBottom: fullBleed ? 120 : theme.spacing.xxxl }}
+      >
+        {band ? <BrandBand /> : null}
+        <View style={[{ paddingHorizontal: theme.spacing.lg, gap: theme.spacing.xl }, contentStyle]}>{children}</View>
+      </ScrollView>
     </View>
   );
 }
 
-/** The website's profile band: violet left, magenta right, fading into the page. */
-export function BrandBand({ height = 300 }: { height?: number }) {
+/**
+ * The website's profile band (violet left, magenta right, fading into the page), placed INSIDE scrolling content so it
+ * scrolls away with it. It starts above the content's top edge, so on iOS it also fills the area under the status bar.
+ */
+export function BrandBand({ height = 460 }: { height?: number }) {
   const { theme } = useTheme();
+  const lift = Platform.OS === "ios" ? 160 : 0;
   return (
-    <View style={{ position: "absolute", top: 0, left: 0, right: 0, height }} pointerEvents="none">
+    <View style={{ position: "absolute", top: -lift, left: 0, right: 0, height }} pointerEvents="none">
       <LinearGradient colors={theme.colors.bandTint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-      <LinearGradient colors={[theme.colors.transparent, theme.colors.background]} locations={[0.3, 1]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={[theme.colors.transparent, theme.colors.background]} locations={[0.4, 1]} style={StyleSheet.absoluteFill} />
     </View>
   );
 }

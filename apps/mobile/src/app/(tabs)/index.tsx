@@ -2,11 +2,10 @@ import type { FeedItem, FeedSort } from "@frenzsave/sdk";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { GlassButton } from "@/components/Glass";
-import { AppText, Avatar, BrandBand, Button, Card, EmptyState, FrenzMark, Icon, Notice } from "@/components/ui";
+import { AppText, Avatar, BrandBand, Button, useScrollTopPad, Card, EmptyState, FrenzMark, Icon, Notice } from "@/components/ui";
 import { FeedCard } from "@/features/feed/FeedCard";
 import { useFeed } from "@/features/feed/use-feed";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -26,6 +25,7 @@ export default function HomeScreen() {
   const wantsSignIn = sort === "following" && !signedIn;
   const feed = useFeed(wantsSignIn ? "for_you" : sort, `${auth.session?.user.id ?? "anon"}:${wantsSignIn}`);
   const [reactError, setReactError] = useState<string | null>(null);
+  const topPad = useScrollTopPad(true);
 
   async function onReact(item: FeedItem, type: "like" | "save") {
     const ok = await feed.react(item, type);
@@ -34,6 +34,7 @@ export default function HomeScreen() {
 
   const header = (
     <View style={{ gap: theme.spacing.xl, paddingBottom: theme.spacing.md }}>
+      <BrandBand />
       <View style={{ gap: theme.spacing.xl, paddingHorizontal: theme.spacing.lg }}>
         <View style={{ flexDirection: "row", alignItems: "center", paddingTop: theme.spacing.sm, gap: theme.spacing.sm }}>
           <FrenzMark size={34} />
@@ -121,8 +122,6 @@ export default function HomeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <BrandBand />
-      <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
         <FlatList
           data={wantsSignIn ? [] : feed.items}
           keyExtractor={(i) => i.id}
@@ -135,12 +134,11 @@ export default function HomeScreen() {
           onEndReachedThreshold={0.6}
           refreshControl={<RefreshControl refreshing={feed.status === "refreshing"} onRefresh={() => void feed.refresh()} tintColor={theme.colors.accentInk} />}
           contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{ paddingBottom: theme.spacing.xxxl }}
+          contentContainerStyle={{ paddingTop: topPad, paddingBottom: theme.spacing.xxxl }}
           initialNumToRender={4}
           windowSize={7}
           removeClippedSubviews
         />
-      </SafeAreaView>
     </View>
   );
 }

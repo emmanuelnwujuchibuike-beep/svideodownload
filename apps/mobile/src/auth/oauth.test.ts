@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { NATIVE_REDIRECT, oauthRedirectUrl, parseOAuthRedirect } from "./oauth";
+
+// vi.mock is hoisted above the imports by vitest.
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 vi.mock("expo-linking", () => ({ createURL: (p: string) => `exp://u.expo.dev/abc?channel-name=preview/--/${p}` }));
 vi.mock("expo-web-browser", () => ({ maybeCompleteAuthSession: () => undefined }));
 vi.mock("@/lib/supabase", () => ({ getSupabase: () => null }));
-
-import { NATIVE_REDIRECT, oauthRedirectUrl, parseOAuthRedirect } from "./oauth";
 
 describe("Google sign-in return address", () => {
   it("is the fixed frenz:// address on the phone (never Expo Go's long exp:// one)", () => {

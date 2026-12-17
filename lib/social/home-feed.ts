@@ -769,6 +769,11 @@ export async function getHomeFeed(opts: {
   pinNew?: boolean;
   /** 0187: only this kind of content — "ai_video" is the AI Reels feed (rewards brief §5). Absent = everything. */
   contentType?: "ai_video" | "ai_audio";
+  /**
+   * Never include posts marked `is_nsfw`, whatever the viewer's Sensitive Content setting (2026-12-17): the native
+   * iOS/Android apps, which App Store 1.1.4 / Google Play policy hold to this. The website is unchanged.
+   */
+  safeOnly?: boolean;
 }): Promise<FeedPage> {
   const limit = opts.limit ?? 8;
   const offset = opts.offset ?? 0;
@@ -807,8 +812,8 @@ export async function getHomeFeed(opts: {
   const excludeKey = exclude ? fnv1a([...exclude].sort().join(",")) : "-";
   // `pinNew` joins the key for the same reason `seed` does — it changes the
   // returned ORDER, so a pill refresh and a plain one must not share an entry.
-  const key = `homefeed:${opts.viewerId ?? "anon"}:${sort}:${format}:${offset}:${limit}:${seed ?? "-"}:${excludeKey}${pinNew ? ":pin" : ""}${opts.contentType ? `:${opts.contentType}` : ""}`;
-  return getCached(key, 20, () => loadHomeFeed(opts.viewerId, sort, offset, limit, format, seed, exclude, pinNew, opts.contentType));
+  const key = `homefeed:${opts.viewerId ?? "anon"}:${sort}:${format}:${offset}:${limit}:${seed ?? "-"}:${excludeKey}${pinNew ? ":pin" : ""}${opts.contentType ? `:${opts.contentType}` : ""}${opts.safeOnly ? ":safe" : ""}`;
+  return getCached(key, 20, () => loadHomeFeed(opts.viewerId, sort, offset, limit, format, seed, exclude, pinNew, opts.contentType, opts.safeOnly ?? false));
 }
 
 /**
@@ -843,6 +848,7 @@ async function loadHomeFeed(
   excludeIds?: string[],
   pinNew = false,
   contentType?: "ai_video" | "ai_audio",
+  safeOnly = false,
 ): Promise<FeedPage> {
   try {
     const db = createAdminClient();
@@ -932,7 +938,7 @@ async function loadHomeFeed(
     // `suspended` already do below — an anon viewer (no prefs row) always
     // gets the safe default.
     const prefsForViewer = viewerId ? await getHomePreferences(viewerId) : null;
-    if (!prefsForViewer?.sensitiveContent) {
+    if (safeOnly || !prefsForViewer?.sensitiveContent) {
       rows = rows.filter((r) => !r.is_nsfw);
     }
 

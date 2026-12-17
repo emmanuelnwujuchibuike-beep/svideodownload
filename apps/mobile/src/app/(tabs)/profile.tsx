@@ -1,66 +1,231 @@
+/**
+ * Profile, after the website's profile header (design/ProfileHeader.dc.html →
+ * features/profile/profile-hero.tsx, 2026-12-16): the cover under the status bar
+ * (the member's banner, else the light violet + pink glow), the avatar overlapping
+ * it, the name in Sora with the seal and plan, @handle and profile type, bio, one
+ * meta row (place · website · joined), the four figures with glyphs and no card,
+ * the action row, then the Posts / Reels / Saved grid. Every number is the
+ * server's (GET /api/v1/app/profile).
+ *
+ * Owner, 2026-12-17: Wallpapers sits in the action row where it's clearly visible;
+ * Scan & Rewatch and the rest live behind the smaller Tools button.
+ */
+import type { OwnProfile, ProfileTile } from "@frenzsave/sdk";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, Share, View } from "react-native";
+import { ActivityIndicator, Image, Linking, Pressable, Share, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { GlassButton } from "@/components/Glass";
-import { AppText, Avatar, Badge, Button, Card, EmptyState, Icon, Notice, Screen } from "@/components/ui";
-import { useMe } from "@/features/me/use-me";
+import { AppText, Avatar, Badge, Button, EmptyState, Icon, Notice, Screen } from "@/components/ui";
+import { useOwnProfile } from "@/features/me/use-profile";
 import { env, missingEnv } from "@/lib/env";
+import { compactCount } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 
-const PLAN_LABEL = { free: "Free", pro: "Pro", business: "Business" } as const;
+const PLAN_LABEL = { free: null, pro: "Pro", business: "Business" } as const;
 const TABS = ["Posts", "Reels", "Saved"] as const;
+type Tab = (typeof TABS)[number];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-/** The cover: the brand gradient with two soft discs (static, no image, no blur). */
-function Cover({ children }: { children?: React.ReactNode }) {
+function joinedLabel(iso: string): string | null {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : `Joined ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/** The cover: the member's banner fading into the page, or the light violet + pink glow (never a heavy colour block). */
+function Cover({ bannerUrl, children }: { bannerUrl: string | null; children?: React.ReactNode }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <LinearGradient
-      colors={theme.colors.gradient}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={{ height: 170 + insets.top, paddingTop: insets.top + theme.spacing.sm, paddingHorizontal: theme.spacing.lg, overflow: "hidden" }}
-    >
-      <View style={{ position: "absolute", width: 260, height: 260, borderRadius: 130, right: -90, top: -40, backgroundColor: theme.colors.onGradientFaint }} />
-      <View style={{ position: "absolute", width: 160, height: 160, borderRadius: 80, left: -50, bottom: -90, backgroundColor: theme.colors.onGradientFaint }} />
-      {children}
-    </LinearGradient>
+    <View style={{ height: 176 + insets.top, overflow: "hidden" }}>
+      {bannerUrl ? (
+        <>
+          <Image source={{ uri: bannerUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
+          <LinearGradient colors={[theme.colors.transparent, theme.colors.background]} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
+        </>
+      ) : (
+        <>
+          <LinearGradient colors={theme.colors.bandTint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={[theme.colors.transparent, theme.colors.background]} locations={[0.5, 1]} style={StyleSheet.absoluteFill} />
+        </>
+      )}
+      <View style={{ paddingTop: insets.top + theme.spacing.sm, paddingHorizontal: theme.spacing.lg }}>{children}</View>
+    </View>
   );
 }
 
-/** Wallpapers gets the big, clear banner; everything else sits behind the smaller Tools button (owner, 2026-12-17). */
-function ToolsBlock() {
-  const router = useRouter();
+function Stat({ icon, value, label, first, heart }: { icon: React.ComponentProps<typeof Icon>["name"]; value: number; label: string; first?: boolean; heart?: boolean }) {
   const { theme } = useTheme();
   return (
-    <View style={{ gap: theme.spacing.md }}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Wallpapers" onPress={() => router.push("/wallpapers")} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-        <LinearGradient
-          colors={theme.colors.gradientTileB}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{ borderRadius: theme.radius.lg, padding: theme.spacing.lg, flexDirection: "row", alignItems: "center", gap: theme.spacing.md, overflow: "hidden" }}
-        >
-          <View style={{ position: "absolute", width: 150, height: 150, borderRadius: 75, right: -40, top: -60, backgroundColor: theme.colors.onGradientSoft }} />
-          <View style={{ width: 48, height: 48, borderRadius: 15, backgroundColor: theme.colors.onGradientSoft, alignItems: "center", justifyContent: "center" }}>
-            <Icon name="images" size={24} color={theme.colors.onGradient} />
+    <View accessible accessibilityLabel={`${value} ${label}`} style={{ flex: 1, alignItems: "center", gap: 2 }}>
+      {first ? null : <View style={{ position: "absolute", left: 0, top: 8, bottom: 8, width: 1, backgroundColor: theme.colors.accentSoft }} />}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+        <Icon name={icon} size={14} color={heart ? theme.colors.gradient[2] : theme.colors.accentInk} />
+        <AppText style={{ fontFamily: theme.typography.largeTitle.fontFamily, fontSize: 19, lineHeight: 24, color: theme.colors.text }}>{compactCount(value)}</AppText>
+      </View>
+      <AppText variant="caption" tone="secondary">
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+function Grid({ tiles }: { tiles: ProfileTile[] }) {
+  const { theme } = useTheme();
+  const { width } = useWindowDimensions();
+  const size = Math.floor((width - 4) / 3);
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2 }}>
+      {tiles.map((t) => {
+        const uri = t.thumbnailUrl ?? (t.mediaKind === "image" ? t.mediaUrl : null);
+        return (
+          <View key={t.id} style={{ width: size, height: size * 1.25, backgroundColor: theme.colors.fill }}>
+            {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel="Post" /> : null}
+            {t.mediaKind === "video" ? (
+              <View style={{ position: "absolute", top: 6, right: 6 }}>
+                <Icon name="play" size={16} color={theme.colors.onGradient} />
+              </View>
+            ) : t.albumCount > 1 ? (
+              <View style={{ position: "absolute", top: 6, right: 6 }}>
+                <Icon name="copy" size={15} color={theme.colors.onGradient} />
+              </View>
+            ) : null}
           </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="heading" tone="onGradient" style={{ fontSize: 18, lineHeight: 23 }}>
-              Wallpapers
-            </AppText>
-            <AppText variant="caption" tone="onGradientMuted">
-              HD designs for your screen
-            </AppText>
+        );
+      })}
+    </View>
+  );
+}
+
+function SignedIn({ p, onSettings, onTools, onWallpapers }: { p: OwnProfile; onSettings(): void; onTools(): void; onWallpapers(): void }) {
+  const { theme } = useTheme();
+  const [tab, setTab] = useState<Tab>("Posts");
+  // The plan badge, unless the profile type already says the same word (a Business plan on a Business profile).
+  const planLabel = PLAN_LABEL[p.plan];
+  const plan = planLabel && planLabel.toLowerCase() !== p.typeLabel?.toLowerCase() ? planLabel : null;
+  const joined = joinedLabel(p.joinedAt);
+  const nameSize = p.displayName.length <= 14 ? 26 : p.displayName.length <= 20 ? 23 : 20;
+  const tiles = tab === "Posts" ? p.posts : tab === "Reels" ? p.posts.filter((t) => t.mediaKind === "video") : p.saved;
+
+  return (
+    <View>
+      <Cover bannerUrl={p.bannerUrl}>
+        <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: theme.spacing.sm }}>
+          <GlassButton icon="settings-outline" accessibilityLabel="Settings" onPress={onSettings} />
+        </View>
+      </Cover>
+
+      <View style={{ paddingHorizontal: 20, gap: 12, marginTop: -44 }}>
+        <Avatar uri={p.avatarUrl} size={96} label={`${p.displayName}'s photo`} />
+
+        <View style={{ gap: 4 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+            <AppText style={{ fontFamily: theme.typography.largeTitle.fontFamily, fontSize: nameSize, lineHeight: nameSize + 6, letterSpacing: -0.5, color: theme.colors.text, flexShrink: 1 }}>{p.displayName}</AppText>
+            {p.isVerified ? <Icon name="checkmark-circle" size={20} color={theme.colors.brand} /> : null}
+            {plan ? <Badge label={plan} /> : null}
           </View>
-          <Icon name="chevron-forward" size={20} color={theme.colors.onGradient} />
-        </LinearGradient>
-      </Pressable>
-      <Button label="Tools" icon="grid-outline" variant="outline" onPress={() => router.push("/tools")} />
+          <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <AppText variant="callout" tone="secondary">
+              @{p.handle}
+            </AppText>
+            {p.typeLabel ? <Badge label={p.typeLabel} /> : null}
+          </View>
+        </View>
+
+        {p.bio ? (
+          <AppText variant="callout" style={{ lineHeight: 22 }}>
+            {p.bio}
+          </AppText>
+        ) : null}
+
+        {p.location || p.website || joined ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 14, rowGap: 6 }}>
+            {p.location ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }} accessibilityLabel={`Location: ${p.location}`}>
+                <Icon name="location-outline" size={15} color={theme.colors.textSecondary} />
+                <AppText variant="caption" tone="secondary">
+                  {p.location}
+                </AppText>
+              </View>
+            ) : null}
+            {p.website ? (
+              <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(p.website!).catch(() => undefined)}>
+                <AppText variant="caption" style={{ color: theme.colors.brand, fontFamily: theme.typography.bodyStrong.fontFamily }}>
+                  {p.website.replace(/^https?:\/\//, "")}
+                </AppText>
+              </Pressable>
+            ) : null}
+            {joined ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                <Icon name="calendar-outline" size={15} color={theme.colors.textSecondary} />
+                <AppText variant="caption" tone="secondary">
+                  {joined}
+                </AppText>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        <View style={{ flexDirection: "row", marginTop: 4 }}>
+          <Stat first icon="grid-outline" value={p.stats.posts} label="Posts" />
+          <Stat icon="people-outline" value={p.stats.followers} label="Followers" />
+          <Stat icon="person-add-outline" value={p.stats.following} label="Following" />
+          <Stat heart icon="heart" value={p.stats.likes} label="Likes" />
+        </View>
+
+        {/* The action row: Share, Wallpapers (clearly visible), and the compact Tools button. */}
+        <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
+          <Button label="Share profile" variant="ink" flex onPress={() => void Share.share({ message: `${env.apiBaseUrl}/u/${p.handle}` }).catch(() => undefined)} />
+          <Button label="Wallpapers" icon="images-outline" variant="outline" flex onPress={onWallpapers} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Tools"
+            onPress={onTools}
+            style={({ pressed }) => ({
+              width: 54,
+              height: 54,
+              borderRadius: theme.radius.lg,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+              backgroundColor: theme.colors.surface,
+              alignItems: "center",
+              justifyContent: "center",
+              transform: [{ scale: pressed ? 0.95 : 1 }],
+            })}
+          >
+            <Icon name="grid-outline" size={22} />
+          </Pressable>
+        </View>
+      </View>
+
+      <View accessibilityRole="tablist" style={{ flexDirection: "row", justifyContent: "space-around", marginTop: theme.spacing.xl, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
+        {TABS.map((t) => {
+          const on = t === tab;
+          return (
+            <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setTab(t)} style={{ paddingVertical: 12, paddingHorizontal: 18, borderBottomWidth: 2.5, borderBottomColor: on ? theme.colors.accentInk : theme.colors.transparent, marginBottom: -1 }}>
+              <AppText variant="bodyStrong" tone={on ? "primary" : "secondary"}>
+                {t}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {tiles.length ? (
+        <View style={{ marginTop: 2 }}>
+          <Grid tiles={tiles} />
+        </View>
+      ) : (
+        <EmptyState
+          icon={tab === "Posts" ? "grid-outline" : tab === "Reels" ? "film-outline" : "bookmark-outline"}
+          title={tab === "Posts" ? "No posts yet" : tab === "Reels" ? "No reels yet" : "Nothing saved yet"}
+          body={tab === "Saved" ? "Tap the bookmark on any post to keep it here, just for you." : "What you post on Frenz shows up here."}
+          tag={null}
+        />
+      )}
     </View>
   );
 }
@@ -70,29 +235,44 @@ export default function ProfileScreen() {
   const { theme } = useTheme();
   const auth = useAuth();
   const signedIn = auth.status === "signed-in";
-  const { state, reload } = useMe(auth.session?.user.id ?? null, signedIn);
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Posts");
+  const { state, reload } = useOwnProfile(auth.session?.user.id ?? null, signedIn);
 
-  const coverBar = (
-    <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-      <GlassButton icon="settings-outline" accessibilityLabel="Settings" onPress={() => router.push("/settings")} />
-    </View>
-  );
-
-  const me = state.status === "ready" && state.me.authenticated ? state.me : null;
+  if (signedIn && state.status === "ready") {
+    return (
+      <Screen edges={[]} fullBleed contentStyle={{ paddingHorizontal: 0, gap: 0 }}>
+        <SignedIn p={state.profile} onSettings={() => router.push("/settings")} onTools={() => router.push("/tools")} onWallpapers={() => router.push("/wallpapers")} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen edges={[]} fullBleed contentStyle={{ paddingHorizontal: 0, gap: 0 }}>
-      <Cover>{coverBar}</Cover>
+      <Cover bannerUrl={null}>
+        <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+          <GlassButton icon="settings-outline" accessibilityLabel="Settings" onPress={() => router.push("/settings")} />
+        </View>
+      </Cover>
+      <View style={{ paddingHorizontal: 20, marginTop: -44, gap: theme.spacing.lg }}>
+        <Avatar size={96} label="No profile photo" />
 
-      <View style={{ paddingHorizontal: theme.spacing.lg, marginTop: -48, gap: theme.spacing.lg }}>
-        <Avatar uri={me?.profile?.avatarUrl} size={100} label={me ? "Your profile photo" : "No profile photo"} />
+        {auth.status === "unconfigured" ? <Notice tone="error">{`Sign-in isn't set up in this build yet. Missing: ${missingEnv().join(", ")}.`}</Notice> : null}
 
-        {auth.status === "unconfigured" ? (
-          <Notice tone="error">{`Sign-in isn't set up in this build yet. Missing: ${missingEnv().join(", ")}.`}</Notice>
+        {auth.status === "loading" || (signedIn && state.status !== "error") ? (
+          <View accessibilityLabel="Loading your profile" style={{ paddingVertical: theme.spacing.xl }}>
+            <ActivityIndicator color={theme.colors.textSecondary} />
+          </View>
         ) : null}
 
-        {auth.status === "loading" ? <ActivityIndicator color={theme.colors.textSecondary} style={{ alignSelf: "flex-start" }} /> : null}
+        {signedIn && state.status === "error" ? (
+          <View style={{ gap: theme.spacing.md }}>
+            <Notice tone="error">{state.message}</Notice>
+            {state.code === "unauthorized" ? (
+              <Button label="Sign in again" onPress={() => void auth.signOut().then(() => router.push("/sign-in"))} />
+            ) : (
+              <Button label="Try again" variant="outline" icon="refresh" onPress={reload} />
+            )}
+          </View>
+        ) : null}
 
         {auth.status === "signed-out" ? (
           <View style={{ gap: theme.spacing.lg }}>
@@ -103,83 +283,10 @@ export default function ProfileScreen() {
               </AppText>
             </View>
             <Button label="Sign in" icon="log-in-outline" onPress={() => router.push("/sign-in")} />
-            <Button label="Create an account" variant="outline" onPress={() => router.push({ pathname: "/sign-in", params: { mode: "register" } })} />
-            <ToolsBlock />
-          </View>
-        ) : null}
-
-        {signedIn && (state.status === "loading" || state.status === "idle") ? (
-          <View accessibilityLabel="Loading your account" style={{ paddingVertical: theme.spacing.xl }}>
-            <ActivityIndicator color={theme.colors.textSecondary} />
-          </View>
-        ) : null}
-
-        {signedIn && state.status === "error" ? (
-          <View style={{ gap: theme.spacing.md }}>
-            <Notice tone="error">{state.message}</Notice>
-            <Button label="Try again" variant="outline" icon="refresh" onPress={reload} />
-          </View>
-        ) : null}
-
-        {signedIn && state.status === "ready" && !state.me.authenticated ? (
-          <View style={{ gap: theme.spacing.md }}>
-            <Notice tone="error">{"You've been signed out on this device. Sign in again to continue."}</Notice>
-            <Button label="Sign in again" onPress={() => void auth.signOut().then(() => router.push("/sign-in"))} />
-          </View>
-        ) : null}
-
-        {me ? (
-          <View style={{ gap: theme.spacing.lg }}>
-            <View style={{ gap: 4 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <AppText variant="largeTitle" numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {me.profile?.displayName ?? me.handle ?? "You"}
-                </AppText>
-                {me.profile?.isVerified ? <Icon name="checkmark-circle" size={22} color={theme.colors.brand} /> : null}
-              </View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
-                <AppText variant="callout" tone="secondary">
-                  {me.handle ? `@${me.handle}` : "Pick a handle on frenzsave.com"}
-                </AppText>
-                {me.plan !== "free" ? <Badge label={PLAN_LABEL[me.plan]} /> : null}
-              </View>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <Button label="Wallpapers" icon="images-outline" variant="outline" flex onPress={() => router.push("/wallpapers")} />
+              <Button label="Tools" icon="grid-outline" variant="outline" flex onPress={() => router.push("/tools")} />
             </View>
-
-            <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
-              <Button label="Settings" variant="ink" flex onPress={() => router.push("/settings")} />
-              {me.handle ? (
-                <Button
-                  label="Share profile"
-                  icon="share-outline"
-                  variant="outline"
-                  flex
-                  onPress={() => void Share.share({ message: `${env.apiBaseUrl}/u/${me.handle}` }).catch(() => undefined)}
-                />
-              ) : null}
-            </View>
-
-            <ToolsBlock />
-
-            {/* Tabs like the website's profile; each is honest about what's here yet. */}
-            <View style={{ flexDirection: "row", gap: theme.spacing.xl, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
-              {TABS.map((t) => {
-                const on = t === tab;
-                return (
-                  <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setTab(t)} style={{ paddingBottom: 10, borderBottomWidth: 2.5, borderBottomColor: on ? theme.colors.accentInk : theme.colors.transparent, marginBottom: -1 }}>
-                    <AppText variant="bodyStrong" tone={on ? "primary" : "secondary"}>
-                      {t}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <Card>
-              <EmptyState
-                icon={tab === "Posts" ? "grid-outline" : tab === "Reels" ? "film-outline" : "bookmark-outline"}
-                title={tab === "Posts" ? "Your posts" : tab === "Reels" ? "Your reels" : "Saved posts"}
-                body={tab === "Saved" ? "Posts you save will be kept here, just for you." : `Your ${tab.toLowerCase()} from frenzsave.com will show here.`}
-              />
-            </Card>
           </View>
         ) : null}
       </View>

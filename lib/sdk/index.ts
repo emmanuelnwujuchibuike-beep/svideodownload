@@ -19,6 +19,8 @@ export type {
   ChatMessage,
   ChatUser,
   InboxResponse,
+  OwnProfile,
+  ProfileTile,
   ThreadResponse,
   ErrorCode,
   FeedItem,

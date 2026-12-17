@@ -30,12 +30,15 @@ export async function GET(request: Request) {
   const offset = decodeCursor(url.searchParams.get("cursor"));
 
   const user = await getSessionUser(request);
+  // The native apps never get posts marked sensitive, whatever the member's setting (App Store 1.1.4, Google Play).
+  const client = request.headers.get("x-client");
+  const safeOnly = client === "ios" || client === "android";
   if (sort === "following" && !user) {
     return fail("unauthorized", "Sign in to see your following feed.");
   }
 
   try {
-    const page = await getHomeFeed({ viewerId: user?.id ?? null, sort, offset, limit });
+    const page = await getHomeFeed({ viewerId: user?.id ?? null, sort, offset, limit, safeOnly });
     const res = ok(
       { items: page.items, sort },
       { nextCursor: page.nextOffset === null ? null : encodeCursor(page.nextOffset) },

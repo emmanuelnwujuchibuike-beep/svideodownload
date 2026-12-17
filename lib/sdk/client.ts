@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedResponse, FeedSort, InboxResponse, MeResponse, Page, ThreadResponse } from "./types";
+import type { ApiEnvelope, FeedResponse, FeedSort, InboxResponse, MeResponse, OwnProfile, Page, ThreadResponse } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -85,6 +85,11 @@ export class FrenzsaveClient {
   /** Current identity + entitlements. Never throws on anonymous; returns authenticated:false. */
   me(signal?: AbortSignal): Promise<MeResponse> {
     return this.request<MeResponse>("/api/v1/app/me", { signal });
+  }
+
+  /** The signed-in member's own profile: hero fields, figures, first posts and saved posts. */
+  profile(signal?: AbortSignal): Promise<OwnProfile> {
+    return this.request<OwnProfile>("/api/v1/app/profile", { signal });
   }
 
   /** One page of the home feed. Pass the previous page's `nextCursor` to continue. */

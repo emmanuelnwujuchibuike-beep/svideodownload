@@ -2,10 +2,9 @@ import type { ChatConversation } from "@frenzsave/sdk";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/AuthProvider";
-import { AppText, Avatar, BrandBand, Button, Card, EmptyState, Icon, ScreenHeader } from "@/components/ui";
+import { AppText, Avatar, BrandBand, Button, useScrollTopPad, Card, EmptyState, Icon, ScreenHeader } from "@/components/ui";
 import { conversationTitle, previewFor, SECRET_NOTE } from "@/features/chat/chat-state";
 import { useInbox } from "@/features/chat/use-chat";
 import { chatTime } from "@/lib/format";
@@ -75,6 +74,7 @@ export default function MessagesScreen() {
   const signedIn = auth.status === "signed-in";
   const inbox = useInbox(signedIn, auth.session?.user.id ?? null);
   const [filter, setFilter] = useState<Filter>("all");
+  const topPad = useScrollTopPad(true);
 
   const counts = useMemo(
     () => ({
@@ -98,7 +98,9 @@ export default function MessagesScreen() {
   };
 
   const header = (
-    <View style={{ paddingHorizontal: theme.spacing.lg, gap: theme.spacing.lg, paddingBottom: theme.spacing.md }}>
+    <View style={{ paddingBottom: theme.spacing.md }}>
+      <BrandBand />
+      <View style={{ paddingHorizontal: theme.spacing.lg, gap: theme.spacing.lg }}>
       <ScreenHeader title="Messages" />
       {signedIn ? (
         <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: theme.spacing.sm }}>
@@ -131,6 +133,7 @@ export default function MessagesScreen() {
           })}
         </View>
       ) : null}
+      </View>
     </View>
   );
 
@@ -164,8 +167,6 @@ export default function MessagesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <BrandBand />
-      <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
         <FlatList
           data={shown}
           keyExtractor={(c) => c.id}
@@ -174,9 +175,8 @@ export default function MessagesScreen() {
           ListEmptyComponent={empty}
           refreshControl={signedIn ? <RefreshControl refreshing={inbox.status === "refreshing"} onRefresh={() => void inbox.refresh()} tintColor={theme.colors.accentInk} /> : undefined}
           contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{ paddingBottom: theme.spacing.xxxl }}
+          contentContainerStyle={{ paddingTop: topPad, paddingBottom: theme.spacing.xxxl }}
         />
-      </SafeAreaView>
     </View>
   );
 }

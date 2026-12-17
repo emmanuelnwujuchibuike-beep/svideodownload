@@ -1,0 +1,77 @@
+import { getSessionUser } from "@/lib/api/authenticate";
+import { corsPreflight } from "@/lib/api/cors";
+import { noStore } from "@/lib/api/edge-cache";
+import { fail, ok } from "@/lib/api/respond";
+import { getUserPlan } from "@/lib/monetization/plan";
+import { creatorTotals, publishedPostsCount } from "@/lib/profile/hub-data";
+import { visibleLocation } from "@/lib/profile/location-server";
+import { profileType } from "@/lib/profile/profile-types";
+import { listSavedPosts, listUserPosts, type PostCard } from "@/lib/social/posts";
+import { getPublicProfile } from "@/lib/social/profile";
+import { getProfileIdentity } from "@/lib/social/profile-platform";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export function OPTIONS() {
+  return corsPreflight();
+}
+
+/** The grid tile: only what a thumbnail grid draws. */
+function tile(p: PostCard) {
+  return { id: p.id, mediaKind: p.mediaKind, thumbnailUrl: p.thumbnailUrl, mediaUrl: p.mediaUrl, albumCount: p.albumCount ?? 1, likesCount: p.likesCount };
+}
+
+/**
+ * GET /api/v1/app/profile — the signed-in member's OWN profile for the native app:
+ * the same figures and fields the website's profile hero shows (app/u/[handle]),
+ * read through the same helpers, plus the first page of their posts and saved posts.
+ * Owner-only for now (another member's profile needs the privacy rules of
+ * app/u/[handle] carried over first). Web cookie or native Bearer.
+ */
+export async function GET(request: Request) {
+  const user = await getSessionUser(request);
+  if (!user) return fail("unauthorized", "Sign in to see your profile.");
+
+  try {
+    const { data: row } = await createAdminClient().from("profiles").select("handle").eq("id", user.id).maybeSingle();
+    const handle = (row?.handle as string | null) ?? null;
+    const profile = handle ? await getPublicProfile(handle, user.id) : null;
+    if (!profile) return fail("not_found", "Pick a handle on frenzsave.com to finish your profile.");
+
+    const [plan, postsTotal, totals, identity, location, posts, saved] = await Promise.all([
+      getUserPlan(profile.id),
+      publishedPostsCount(profile.id, true),
+      creatorTotals(profile.id),
+      getProfileIdentity(profile.id),
+      visibleLocation(profile.id, { isSelf: true, viewerId: user.id }),
+      listUserPosts(profile.id, user.id, 24),
+      listSavedPosts(user.id, 24),
+    ]);
+    const type = profileType(identity.type);
+
+    return noStore(
+      ok({
+        id: profile.id,
+        handle: profile.handle,
+        displayName: profile.displayName,
+        bio: profile.bio,
+        website: profile.website,
+        avatarUrl: profile.avatarUrl,
+        bannerUrl: profile.bannerUrl,
+        isVerified: profile.isVerified,
+        plan,
+        // Only a declared type gets a label, like the website ("Personal" shows nothing).
+        typeLabel: identity.type !== "personal" ? type.label : null,
+        location,
+        joinedAt: profile.createdAt,
+        stats: { posts: postsTotal, followers: profile.followersCount, following: profile.followingCount, likes: totals.likes },
+        posts: posts.map(tile),
+        saved: saved.map(tile),
+      }),
+    );
+  } catch {
+    return fail("upstream_error", "Your profile couldn't load right now.");
+  }
+}

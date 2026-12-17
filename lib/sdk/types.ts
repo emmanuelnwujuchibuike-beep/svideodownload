@@ -173,3 +173,33 @@ export interface ThreadResponse {
   messages: ChatMessage[];
   syncedAt: string;
 }
+
+/* -------------------------------- profile -------------------------------- */
+
+export interface ProfileTile {
+  id: string;
+  mediaKind: MediaKind;
+  thumbnailUrl: string | null;
+  mediaUrl: string | null;
+  albumCount: number;
+  likesCount: number;
+}
+
+/** GET /api/v1/app/profile — the signed-in member's own profile (the website's profile hero fields). */
+export interface OwnProfile {
+  id: string;
+  handle: string;
+  displayName: string;
+  bio: string | null;
+  website: string | null;
+  avatarUrl: string | null;
+  bannerUrl: string | null;
+  isVerified: boolean;
+  plan: BillingPlan;
+  typeLabel: string | null;
+  location: string | null;
+  joinedAt: string;
+  stats: { posts: number; followers: number; following: number; likes: number };
+  posts: ProfileTile[];
+  saved: ProfileTile[];
+}

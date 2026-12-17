@@ -58,7 +58,7 @@ export default function SignInScreen() {
   const canSubmit = email.trim().length > 3 && password.length >= 6;
 
   return (
-    <Screen edges={["bottom"]}>
+    <Screen edges={[]}>
       <View style={{ gap: theme.spacing.xs, paddingTop: theme.spacing.sm }}>
         <AppText variant="largeTitle">{mode === "sign-in" ? "Welcome back" : "Join Frenz"}</AppText>
         <AppText variant="callout" tone="secondary">

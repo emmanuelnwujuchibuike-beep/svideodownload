@@ -17,7 +17,7 @@ export default function SettingsScreen() {
   const auth = useAuth();
 
   return (
-    <Screen edges={["bottom"]}>
+    <Screen edges={[]}>
       <View style={{ gap: theme.spacing.sm, paddingTop: theme.spacing.md }}>
         <AppText variant="heading">Appearance</AppText>
         <Segmented label="Appearance" options={MODES} value={mode} onChange={setMode} />

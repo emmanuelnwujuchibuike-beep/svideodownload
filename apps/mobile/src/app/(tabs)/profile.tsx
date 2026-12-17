@@ -1,7 +1,8 @@
 import { useRouter } from "expo-router";
-import { ActivityIndicator, Image, Pressable, View } from "react-native";
+import { ActivityIndicator, Image, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
+import { GlassButton } from "@/components/Glass";
 import { AppText, Button, Icon, ListRow, Notice, PlaceholderState, Screen, ScreenHeader } from "@/components/ui";
 import { useMe } from "@/features/me/use-me";
 import { missingEnv } from "@/lib/env";
@@ -16,11 +17,7 @@ export default function ProfileScreen() {
   const signedIn = auth.status === "signed-in";
   const { state, reload } = useMe(auth.session?.user.id ?? null, signedIn);
 
-  const settingsButton = (
-    <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => router.push("/settings")} hitSlop={12} style={{ padding: theme.spacing.xs }}>
-      <Icon name="settings-outline" size={24} />
-    </Pressable>
-  );
+  const settingsButton = <GlassButton icon="settings-outline" accessibilityLabel="Settings" onPress={() => router.push("/settings")} />;
 
   if (auth.status === "unconfigured") {
     return (

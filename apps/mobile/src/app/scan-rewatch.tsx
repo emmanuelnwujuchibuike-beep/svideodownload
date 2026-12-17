@@ -1,8 +1,9 @@
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Image, Pressable, TextInput, View } from "react-native";
+import { Image, TextInput, View } from "react-native";
 
+import { GlassButton } from "@/components/Glass";
 import { AppText, Icon, Notice, Screen } from "@/components/ui";
 import { checkLink, type LinkCheck } from "@/features/scan-rewatch/link-check";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -33,7 +34,7 @@ export default function ScanRewatchScreen() {
   const message = result.kind === "empty" ? null : result.message;
 
   return (
-    <Screen edges={["bottom"]}>
+    <Screen edges={[]}>
       <View style={{ gap: theme.spacing.xs }}>
         <AppText variant="largeTitle" accessibilityRole="header">
           Scan & Rewatch
@@ -43,26 +44,7 @@ export default function ScanRewatchScreen() {
         </AppText>
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Wallpaper"
-        onPress={() => router.push("/wallpapers")}
-        style={({ pressed }) => ({
-          flexDirection: "row",
-          alignItems: "center",
-          alignSelf: "flex-start",
-          gap: theme.spacing.sm,
-          paddingHorizontal: theme.spacing.lg,
-          minHeight: 44,
-          borderRadius: theme.radius.pill,
-          borderWidth: 1,
-          borderColor: theme.colors.border,
-          opacity: pressed ? 0.7 : 1,
-        })}
-      >
-        <Icon name="image-outline" size={18} />
-        <AppText variant="heading">Wallpaper</AppText>
-      </Pressable>
+      <GlassButton icon="image-outline" label="Wallpaper" onPress={() => router.push("/wallpapers")} />
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
         <TextInput
@@ -89,22 +71,7 @@ export default function ScanRewatchScreen() {
             fontSize: theme.typography.body.fontSize,
           }}
         />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Upload your own media"
-          onPress={() => void pickMedia()}
-          style={({ pressed }) => ({
-            width: 52,
-            height: 52,
-            borderRadius: theme.radius.pill,
-            backgroundColor: theme.colors.text,
-            alignItems: "center",
-            justifyContent: "center",
-            opacity: pressed ? 0.8 : 1,
-          })}
-        >
-          <Icon name="arrow-up" size={22} color={theme.colors.background} />
-        </Pressable>
+        <GlassButton icon="arrow-up" accessibilityLabel="Upload your own media" size={52} onPress={() => void pickMedia()} />
       </View>
 
       {message ? <Notice tone={result.kind === "invalid" ? "error" : "info"}>{message}</Notice> : null}

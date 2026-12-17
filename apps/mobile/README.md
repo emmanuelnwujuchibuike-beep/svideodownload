@@ -28,6 +28,19 @@ duplicated.
 - The website's `tsconfig.json` and `vitest.config.ts` exclude `apps/`, so the website's
   checks never need this app's packages.
 
+## Liquid Glass (owner requirement)
+
+- **Bottom navigation** is the system tab bar (`NativeTabs`, `src/app/(tabs)/_layout.tsx`). On
+  iOS 26 iOS draws it in Liquid Glass and shrinks it while scrolling down. Android uses the
+  Material bottom bar; the web preview uses JS tabs (`_layout.web.tsx`).
+- **Back navigation** is the system navigation bar, transparent on iOS so iOS 26 draws the
+  back button as Liquid Glass with content scrolling under it. Older iOS gets the blurred bar.
+- **Floating controls** (Settings, Wallpaper, upload) use `GlassSurface` / `GlassButton`
+  (`src/components/Glass.tsx`, `expo-glass-effect`): real glass on iOS 26, a solid fill of
+  the same shape on older iOS, Android, web, or when Reduce Transparency is on.
+- Seeing real glass needs an iPhone on iOS 26 or later. Some iOS 26 bar features need the app
+  built with Xcode 26+ (EAS builds use current Xcode).
+
 ## Setup
 
 ```bash
@@ -66,7 +79,7 @@ Note: `npx expo install` needs `api.expo.dev`. Where that host is blocked, prefi
   loading, signed-out, missing-config, expired-session and error states. No sample data.
 - Scan & Rewatch: heading, description, Wallpaper button, paste box + upload button.
   See "Scan & Rewatch" below for what the paste box does.
-- Verified here: typecheck, lint, 16 unit tests, and the iOS, Android and web bundles all
+- Verified here: typecheck, lint, 21 unit tests, and the iOS, Android and web bundles all
   build. Not verified here: a live sign-in against production (this build machine can't
   reach frenzsave.com or Supabase), and an iOS Simulator run (no Mac).
 

@@ -34,7 +34,12 @@ export function AppText({
   return <Text {...rest} style={[theme.typography[variant] as TextStyle, { color }, style]} />;
 }
 
-/** A screen with safe areas and the theme's ground. Tabs pass edges={["top"]}: the tab bar owns the bottom. */
+/**
+ * A screen with safe areas and the theme's ground. Content scrolls UNDER the glass
+ * tab bar and navigation bar; iOS adds the insets so nothing is hidden at rest
+ * ("automatic"). Tabs keep edges={["top"]}; stack screens pass edges={[]}, because
+ * their transparent navigation bar already accounts for the top.
+ */
 export function Screen({
   children,
   scroll = true,
@@ -51,7 +56,7 @@ export function Screen({
   return (
     <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: theme.colors.background }}>
       {scroll ? (
-        <ScrollView contentContainerStyle={[pad, contentStyle]} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[pad, contentStyle]} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
           {children}
         </ScrollView>
       ) : (

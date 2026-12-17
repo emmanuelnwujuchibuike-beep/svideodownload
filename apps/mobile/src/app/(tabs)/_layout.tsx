@@ -1,38 +1,24 @@
-import { Tabs } from "expo-router";
+/**
+ * The bottom navigation: the SYSTEM tab bar, not a drawn imitation.
+ * On iOS 26 the system draws it in Liquid Glass (it floats over content, refracts
+ * what scrolls beneath it, and shrinks while scrolling down). On older iOS it is the
+ * standard translucent bar; on Android the Material bottom navigation.
+ */
+import { NativeTabs } from "expo-router/native-tabs";
 
-import { Icon, type IconName } from "@/components/ui";
+import { TABS } from "@/features/navigation/tabs";
 import { useTheme } from "@/theme/ThemeProvider";
-
-const TABS: { name: string; title: string; icon: IconName; iconActive: IconName }[] = [
-  { name: "index", title: "Home", icon: "home-outline", iconActive: "home" },
-  { name: "explore", title: "Explore", icon: "compass-outline", iconActive: "compass" },
-  { name: "create", title: "Create", icon: "add-circle-outline", iconActive: "add-circle" },
-  { name: "messages", title: "Messages", icon: "chatbubbles-outline", iconActive: "chatbubbles" },
-  { name: "profile", title: "Profile", icon: "person-circle-outline", iconActive: "person-circle" },
-];
 
 export default function TabsLayout() {
   const { theme } = useTheme();
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: theme.colors.text,
-        tabBarInactiveTintColor: theme.colors.tabInactive,
-        tabBarStyle: { backgroundColor: theme.colors.background, borderTopColor: theme.colors.border },
-        tabBarLabelStyle: { fontSize: theme.typography.label.fontSize, lineHeight: theme.typography.label.lineHeight, fontWeight: theme.typography.label.fontWeight },
-      }}
-    >
+    <NativeTabs minimizeBehavior="onScrollDown" tintColor={theme.colors.text}>
       {TABS.map((t) => (
-        <Tabs.Screen
-          key={t.name}
-          name={t.name}
-          options={{
-            title: t.title,
-            tabBarIcon: ({ focused, color }) => <Icon name={focused ? t.iconActive : t.icon} color={typeof color === "string" ? color : undefined} size={24} />,
-          }}
-        />
+        <NativeTabs.Trigger key={t.name} name={t.name}>
+          <NativeTabs.Trigger.Label>{t.title}</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon sf={t.sf} md={t.md} />
+        </NativeTabs.Trigger>
       ))}
-    </Tabs>
+    </NativeTabs>
   );
 }

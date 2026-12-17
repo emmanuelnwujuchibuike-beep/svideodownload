@@ -44,3 +44,37 @@ export function saveErrorMessage(error: unknown): string {
     return "That file is too large to save on your plan.";
   return "That didn't save. Check your connection and try again.";
 }
+
+/** Progress of a save: a 0–1 fraction (null when the size isn't known) and the line under the bar. */
+export interface SaveProgress {
+  fraction: number | null;
+  label: string;
+}
+
+function mb(bytes: number): string {
+  return `${(bytes / 1_048_576).toFixed(bytes < 10_485_760 ? 1 : 0)} MB`;
+}
+
+/**
+ * The bar's state from the download's counters. The server may not say the size (a streamed file reports a
+ * total of 0 or -1); then the preview's estimated size is used, and with neither the bar is indeterminate —
+ * never a made-up percentage.
+ */
+export function saveProgress(
+  bytesWritten: number,
+  totalBytes: number,
+  estimate: number | null,
+): SaveProgress {
+  const total =
+    totalBytes > 0 ? totalBytes : estimate && estimate > 0 ? estimate : null;
+  if (!total)
+    return {
+      fraction: null,
+      label: bytesWritten > 0 ? `Saving… ${mb(bytesWritten)}` : "Saving…",
+    };
+  const fraction = Math.max(0, Math.min(0.99, bytesWritten / total));
+  return {
+    fraction,
+    label: `Saving… ${Math.round(fraction * 100)}% · ${mb(Math.min(bytesWritten, total))} of ${totalBytes > 0 ? "" : "about "}${mb(total)}`,
+  };
+}

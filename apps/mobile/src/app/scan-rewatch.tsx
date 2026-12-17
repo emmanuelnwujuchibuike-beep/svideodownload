@@ -5,16 +5,11 @@ import * as ImagePicker from "expo-image-picker";
 import { Asset, requestPermissionsAsync } from "expo-media-library";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  TextInput,
-  View,
-} from "react-native";
+import { Image, Pressable, TextInput, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { GlassButton } from "@/components/Glass";
+import { ProgressBar } from "@/components/ProgressBar";
 import {
   AppText,
   Button,
@@ -34,6 +29,8 @@ import {
   fileNameFor,
   pickFormat,
   saveErrorMessage,
+  saveProgress,
+  type SaveProgress,
 } from "@/features/scan-rewatch/save-plan";
 import { getApi } from "@/lib/api";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -47,7 +44,12 @@ type LinkSave =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "ready"; url: string; preview: AppMediaPreview }
-  | { status: "saving"; url: string; preview: AppMediaPreview }
+  | {
+      status: "saving";
+      url: string;
+      preview: AppMediaPreview;
+      progress: SaveProgress;
+    }
   | { status: "saved"; url: string; preview: AppMediaPreview }
   | { status: "error"; message: string };
 
@@ -132,9 +134,15 @@ export default function ScanRewatchScreen() {
       setSave({ status: "error", message: "No media found at that link." });
       return;
     }
-    setSave({ status: "saving", url, preview });
+    setSave({
+      status: "saving",
+      url,
+      preview,
+      progress: { fraction: null, label: "Starting…" },
+    });
     const saveId = newSaveId();
     let file: File | null = null;
+    let lastLabel = "";
     try {
       const permission = await requestPermissionsAsync(true);
       if (!permission.granted) {
@@ -158,8 +166,25 @@ export default function ScanRewatchScreen() {
         {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
           idempotent: true,
+          // Real progress from the bytes arriving; the label only changes when the whole percent (or MB) does.
+          onProgress: ({ bytesWritten, totalBytes }) => {
+            const progress = saveProgress(
+              bytesWritten,
+              totalBytes,
+              format.filesize,
+            );
+            if (progress.label === lastLabel) return;
+            lastLabel = progress.label;
+            setSave({ status: "saving", url, preview, progress });
+          },
         },
       );
+      setSave({
+        status: "saving",
+        url,
+        preview,
+        progress: { fraction: 1, label: "Adding to your Photos…" },
+      });
       await Asset.create(file.uri);
       setSave({ status: "saved", url, preview });
     } catch (e) {
@@ -311,7 +336,7 @@ export default function ScanRewatchScreen() {
         ) : null}
         {pickError ? <Notice tone="error">{pickError}</Notice> : null}
         {save.status === "loading" ? (
-          <ActivityIndicator color={theme.colors.textSecondary} />
+          <ProgressBar value={null} label="Reading the link…" />
         ) : null}
         {save.status === "error" ? (
           <Notice tone="error">{save.message}</Notice>
@@ -368,13 +393,15 @@ export default function ScanRewatchScreen() {
             <View style={{ marginTop: theme.spacing.md }}>
               {save.status === "saved" ? (
                 <Notice tone="success">Saved to your Photos.</Notice>
+              ) : save.status === "saving" ? (
+                <ProgressBar
+                  value={save.progress.fraction}
+                  label={save.progress.label}
+                />
               ) : (
                 <Button
-                  label={
-                    save.status === "saving" ? "Saving…" : "Save to Photos"
-                  }
+                  label="Save to Photos"
                   icon="download-outline"
-                  disabled={save.status === "saving"}
                   onPress={() => void saveToPhotos(save.url, save.preview)}
                 />
               )}

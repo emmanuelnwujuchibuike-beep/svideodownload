@@ -30,6 +30,7 @@ import { AddFriendButton } from "@/features/friends/add-friend-button";
 import { IdentityRing } from "@/features/profile/identity-ring";
 import { viewerCircleIds } from "@/lib/social/graph/store";
 import { ProfileCoverControls } from "@/features/profile/profile-cover-controls";
+import { VisitorCoverControls } from "@/features/profile/visitor-cover-controls";
 import { Toaster } from "@/features/ui/toast";
 import { ProfileCardLink } from "@/features/profile/profile-card-link";
 import { ShareProfileButton } from "@/features/profile/share-profile-button";
@@ -616,6 +617,14 @@ async function ProfileData({
               Only what a visitor may DO differs: Follow / Message instead of Edit profile. */}
           <div className="relative">
             <ProfileCover bannerUrl={profile.bannerUrl} joinedAt={profile.createdAt} name={profile.displayName} />
+            {/* back top left; the bell and ⋯ top right, side by side (owner, 2026-12-17) */}
+            <VisitorCoverControls
+              targetId={profile.id}
+              handle={profile.handle}
+              initialBlocked={profile.viewerHasBlocked}
+              showNotifications={isViewer}
+              showActions={!!me}
+            />
 
             {/* the same band as the owner's hero (the redesign, 2026-12-16); the joined date stays under the grid (owner) */}
             <ProfileBand>
@@ -749,6 +758,7 @@ async function ProfileData({
               <ProfileCardLink handle={profile.handle} />
             </ProfileActionRow>
                 {/* the rest on its own row, so nothing in the first row is squeezed (owner, 2026-08-16) */}
+                {/* the bell and ⋯ live in the floating top bar on mobile (VisitorCoverControls); only a laptop shows them here */}
                 {(me && friendState !== "self") || isViewer || (isCommercialType(identity.type) && !profile.restricted && (details.bookingUrl || details.quoteUrl || details.contactPhone || details.contactEmail)) ? (
                   <div className="frenz-ui mx-5 mt-2.5 flex flex-wrap items-center gap-2">
                     {isCommercialType(identity.type) && !profile.restricted ? (
@@ -777,8 +787,12 @@ async function ProfileData({
                     {me && friendState !== "self" ? (
                       <AddFriendButton targetId={profile.id} targetName={profile.displayName} targetHandle={profile.handle} targetAvatarUrl={profile.avatarUrl} mutualCount={mutuals} initialState={friendState} className="min-w-0 flex-1 justify-center" />
                     ) : null}
-                    {isViewer ? <CreatorNotificationsButton userId={profile.id} handle={profile.handle} /> : null}
-                    {me ? <ProfileActions targetId={profile.id} handle={profile.handle} initialBlocked={profile.viewerHasBlocked} /> : null}
+                    {isViewer || me ? (
+                      <div className="hidden items-center gap-2 lg:flex">
+                        {isViewer ? <CreatorNotificationsButton userId={profile.id} handle={profile.handle} /> : null}
+                        {me ? <ProfileActions targetId={profile.id} handle={profile.handle} initialBlocked={profile.viewerHasBlocked} /> : null}
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
 

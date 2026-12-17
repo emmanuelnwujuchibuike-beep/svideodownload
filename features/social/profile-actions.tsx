@@ -17,10 +17,13 @@ export function ProfileActions({
   targetId,
   handle,
   initialBlocked,
+  className,
 }: {
   targetId: string;
   handle: string;
   initialBlocked: boolean;
+  /** Overrides the trigger's look — the visitor profile's floating top bar passes its glass circle. */
+  className?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -97,9 +100,9 @@ export function ProfileActions({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="More options"
-        className="btn-lux-icon"
+        className={className ?? "btn-lux-icon"}
       >
-        <MoreHorizontal className="h-4 w-4" />
+        <MoreHorizontal className={className ? "h-5 w-5" : "h-4 w-4"} />
       </button>
 
       {/* Desktop dropdown */}

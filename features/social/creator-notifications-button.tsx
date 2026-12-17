@@ -21,7 +21,7 @@ const CreatorNotificationsSheet = dynamic(
  * A thin client wrapper so `app/u/[handle]/page.tsx` (a Server Component) can
  * place it in the action row without becoming a client component itself.
  */
-export function CreatorNotificationsButton({ userId, handle }: { userId: string; handle: string }) {
+export function CreatorNotificationsButton({ userId, handle, className }: { userId: string; handle: string; className?: string }) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
 
@@ -32,9 +32,9 @@ export function CreatorNotificationsButton({ userId, handle }: { userId: string;
         onClick={() => { setReady(true); setOpen(true); }}
         aria-label={`Notification settings for @${handle}`}
         title="Notifications"
-        className="btn-lux btn-lux-secondary shrink-0 justify-center px-3"
+        className={className ?? "btn-lux btn-lux-secondary shrink-0 justify-center px-3"}
       >
-        <Bell className="h-4 w-4" />
+        <Bell className={className ? "h-[19px] w-[19px]" : "h-4 w-4"} strokeWidth={className ? 2.2 : undefined} />
       </button>
       {ready ? (
         <CreatorNotificationsSheet userId={userId} handle={handle} open={open} onClose={() => setOpen(false)} />

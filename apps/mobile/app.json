@@ -42,7 +42,15 @@
       ],
       "expo-font",
       "expo-splash-screen",
-      "expo-video"
+      "expo-video",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Frenz saves the photos and videos you choose to keep to your library.",
+          "savePhotosPermission": "Frenz saves the photos and videos you choose to keep to your library.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

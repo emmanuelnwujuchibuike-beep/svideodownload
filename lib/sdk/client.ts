@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedResponse, FeedSort, InboxResponse, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse } from "./types";
+import type { ApiEnvelope, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -58,6 +58,8 @@ interface RequestOptions {
   signal?: AbortSignal;
   /** Skip in-flight dedup (default: dedupe GETs only). */
   noDedupe?: boolean;
+  /** This request's own timeout, for slow work such as reading a pasted link (default: the client's). */
+  timeoutMs?: number;
 }
 
 const RETRYABLE = new Set(["network", "timeout", "upstream_error", "unavailable", "rate_limited"]);
@@ -85,6 +87,26 @@ export class FrenzsaveClient {
   /** Current identity + entitlements. Never throws on anonymous; returns authenticated:false. */
   me(signal?: AbortSignal): Promise<MeResponse> {
     return this.request<MeResponse>("/api/v1/app/me", { signal });
+  }
+
+  /** The admin-controlled switches the app reads at start (today: whether Scan & Rewatch saves from links). */
+  appConfig(signal?: AbortSignal): Promise<AppConfig> {
+    return this.request<AppConfig>("/api/v1/app/config", { signal, noDedupe: true });
+  }
+
+  /** Preview a pasted link for saving (403 with the app's sentence while the admin switch is OFF). */
+  mediaPreview(url: string, signal?: AbortSignal): Promise<AppMediaPreview> {
+    return this.request<AppMediaPreview>("/api/v1/app/media", { method: "POST", body: { url }, signal, timeoutMs: 60_000 });
+  }
+
+  /** The address of a saved file (GET, Bearer) — for the app's file download, which sends its own headers. */
+  mediaFileUrl(params: { url: string; formatId: string; kind: string; saveId: string }): string {
+    return this.buildUrl("/api/v1/app/media/file", { url: params.url, formatId: params.formatId, kind: params.kind, t: params.saveId });
+  }
+
+  /** The current Bearer token, for a request the SDK doesn't make itself (a native file download). */
+  async bearerToken(): Promise<string | null> {
+    return this.getToken ? ((await this.getToken()) ?? null) : null;
   }
 
   /** The signed-in member's own profile: hero fields, figures, first posts and saved posts. */
@@ -261,7 +283,7 @@ export class FrenzsaveClient {
     const ctrl = new AbortController();
     const onAbort = () => ctrl.abort();
     options.signal?.addEventListener("abort", onAbort, { once: true });
-    const timer = setTimeout(() => ctrl.abort(new DOMExceptionLike("timeout")), this.timeoutMs);
+    const timer = setTimeout(() => ctrl.abort(new DOMExceptionLike("timeout")), options.timeoutMs ?? this.timeoutMs);
 
     let res: Response;
     try {

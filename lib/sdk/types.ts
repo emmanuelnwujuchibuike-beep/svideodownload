@@ -212,3 +212,19 @@ export interface ProfileEdit {
   bio?: string | null;
   website?: string | null;
 }
+
+/** GET /api/v1/app/config — admin-controlled switches for the native app. */
+export interface AppConfig {
+  /** Scan & Rewatch may save media from pasted links (admin switch `app-media-saving`, OFF by default). */
+  mediaSaving: boolean;
+}
+
+/** POST /api/v1/app/media — a pasted link's preview: what it is and which formats can be saved. */
+export interface AppMediaPreview {
+  title: string;
+  platformName: string;
+  thumbnail: string | null;
+  durationSeconds: number | null;
+  creator: string | null;
+  formats: { formatId: string; kind: "video" | "audio" | "image"; label: string; ext: string; filesize: number | null }[];
+}

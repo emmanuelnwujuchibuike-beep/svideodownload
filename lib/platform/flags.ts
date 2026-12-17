@@ -144,6 +144,21 @@ export const FLAGS: FeatureFlag[] = [
     requires: "streak-system",
     consumer: "server — app/api/cron/streak-reminders",
   },
+  {
+    /*
+      Owner, 2026-12-17: Scan & Rewatch in the native app saves media from pasted links like the website's
+      downloader, controlled from the admin dashboard and OFF until the admin turns it on. While OFF the app shows
+      its standing message (Frenz can't save media from other apps or sites) and the server refuses too, so an
+      older app build can't get around it. App Store guideline 5.2.3 is the reason this ships off.
+    */
+    id: "app-media-saving",
+    label: "App: save media from links",
+    description:
+      "The native app's Scan & Rewatch saves media from pasted links through the downloader (same limits as the website). OFF — the default — makes the app refuse those links with its standard message, and the app's media routes answer 403.",
+    category: "kill-switch",
+    defaultEnabled: false,
+    consumer: "server — app/api/v1/app/config, app/api/v1/app/media, app/api/v1/app/media/file",
+  },
 ];
 
 /* --------------------------------- resolve --------------------------------- */

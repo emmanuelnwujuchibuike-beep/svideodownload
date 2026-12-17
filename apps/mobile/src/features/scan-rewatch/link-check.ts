@@ -24,7 +24,8 @@ export type LinkCheck =
 export const MESSAGES = {
   invalid: "That doesn't look like a link. Try a full address, like https://…",
   frenz: "Nice find! Saving Frenz posts here is coming soon.",
-  thirdParty: "Frenz can't save media from other apps or sites. Add your own photos and videos with the upload button instead.",
+  thirdParty:
+    "Frenz can't save media from other apps or sites. Add your own photos and videos with the upload button instead.",
 } as const;
 
 export function checkLink(input: string): LinkCheck {
@@ -33,16 +34,25 @@ export function checkLink(input: string): LinkCheck {
 
   let url: URL;
   try {
-    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
+    url = new URL(
+      /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`,
+    );
   } catch {
     return { kind: "invalid", message: MESSAGES.invalid };
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return { kind: "invalid", message: MESSAGES.invalid };
+  if (url.protocol !== "https:" && url.protocol !== "http:")
+    return { kind: "invalid", message: MESSAGES.invalid };
   const host = url.hostname.toLowerCase();
-  if (!host.includes(".")) return { kind: "invalid", message: MESSAGES.invalid };
+  if (!host.includes("."))
+    return { kind: "invalid", message: MESSAGES.invalid };
 
   if ((FRENZ_HOSTS as readonly string[]).includes(host)) {
-    return { kind: "frenz", url: url.toString(), message: MESSAGES.frenz, available: false };
+    return {
+      kind: "frenz",
+      url: url.toString(),
+      message: MESSAGES.frenz,
+      available: false,
+    };
   }
   return { kind: "third-party", host, message: MESSAGES.thirdParty };
 }

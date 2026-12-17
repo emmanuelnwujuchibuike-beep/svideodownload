@@ -20,6 +20,8 @@ export type {
   ChatUser,
   InboxResponse,
   OwnProfile,
+  AppConfig,
+  AppMediaPreview,
   ProfileEdit,
   ProfileTile,
   ThreadResponse,

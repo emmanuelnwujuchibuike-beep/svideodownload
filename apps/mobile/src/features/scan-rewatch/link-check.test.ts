@@ -8,7 +8,10 @@ describe("Scan & Rewatch link check", () => {
   });
 
   it("refuses text that isn't a link", () => {
-    expect(checkLink("hello world")).toEqual({ kind: "invalid", message: MESSAGES.invalid });
+    expect(checkLink("hello world")).toEqual({
+      kind: "invalid",
+      message: MESSAGES.invalid,
+    });
     expect(checkLink("ftp://example.com/a")).toMatchObject({ kind: "invalid" });
   });
 
@@ -28,12 +31,18 @@ describe("Scan & Rewatch link check", () => {
   });
 
   it("does not treat a look-alike host as Frenz", () => {
-    expect(checkLink("https://frenzsave.com.evil.example/p/1").kind).toBe("third-party");
+    expect(checkLink("https://frenzsave.com.evil.example/p/1").kind).toBe(
+      "third-party",
+    );
     expect(checkLink("https://notfrenzsave.com/p/1").kind).toBe("third-party");
   });
 
   it("recognises Frenz's own links but says honestly that saving isn't available yet", () => {
     const r = checkLink("https://www.frenzsave.com/p/abc");
-    expect(r).toMatchObject({ kind: "frenz", available: false, message: MESSAGES.frenz });
+    expect(r).toMatchObject({
+      kind: "frenz",
+      available: false,
+      message: MESSAGES.frenz,
+    });
   });
 });

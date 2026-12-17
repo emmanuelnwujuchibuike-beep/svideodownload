@@ -4,6 +4,16 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0f · 2026-12-17 — Frenz native app, Phase 0 (branch `feat/mobile-phase-0`, not merged)
+
+- New Expo SDK 58 app in `apps/mobile` (bundle/package `com.frenzsave.app`). It imports `lib/sdk` and
+  `lib/platform/design-tokens.ts` through aliases instead of copying them. Root `tsconfig.json` and `vitest.config.ts`
+  now exclude `apps/`, nothing else in the website changed.
+- Working: tabs, light/dark/system theme, Supabase email sign-in with the session in SecureStore, and the Me screen
+  calling `/api/v1/app/me` with a Bearer token. Pending owner setup: Google redirect URL, Apple provider in Supabase.
+- Scan & Rewatch never sends third-party links anywhere (App Store 5.2.3); only own media and Frenz links.
+- Current state, route table (39 of 609 routes accept Bearer) and store-policy findings: `apps/mobile/README.md`.
+
 ## 0e · 2026-12-16 — Profile header redesign (owner's "Option A"; pushed to main)
 
 - `design/ProfileHeader.dc.html` → `features/profile/profile-hero.tsx`, on both the owner's and a visitor's profile

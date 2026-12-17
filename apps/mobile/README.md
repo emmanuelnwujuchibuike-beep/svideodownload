@@ -1,0 +1,140 @@
+# Frenz — native app (Phase 0 foundation)
+
+Expo + React Native app for iOS and Android, inside the FrenzSave repo. It uses the
+website's backend, Supabase project, accounts, SDK and design tokens; nothing is
+duplicated.
+
+| | |
+|---|---|
+| Location | `apps/mobile` |
+| Expo SDK | 58 (`expo ~58.1.4`) |
+| React Native | 0.88.2 · React 19.3 |
+| Language | TypeScript strict + `noUncheckedIndexedAccess` |
+| Navigation | Expo Router 58, routes in `src/app/` (typed routes on) |
+| iOS bundle ID | `com.frenzsave.app` |
+| Android package | `com.frenzsave.app` |
+| Name / slug / scheme | Frenz / `frenz` / `frenz://` |
+
+## How it connects to the website's code
+
+- **SDK** — `@frenzsave/sdk` is an alias (tsconfig paths + Metro watchFolders) for
+  `../../lib/sdk`. Not a copy: one client, one contract. Only `index.ts`,
+  `client.ts` and `types.ts` are used (`browser.ts` is web-only).
+- **Design tokens** — `@frenzsave/design-tokens` → `../../lib/platform/design-tokens.ts`.
+  `src/theme/palette.ts` turns the HSL channels into React Native colours, light and dark.
+- **Auth** — the same Supabase project, public anon key only. The session is kept in
+  the Keychain/Keystore (`expo-secure-store`, chunked because sessions exceed 2 KB) and
+  sent as `Authorization: Bearer` to `/api/v1/app/*` (`lib/api/authenticate.ts`).
+- The website's `tsconfig.json` and `vitest.config.ts` exclude `apps/`, so the website's
+  checks never need this app's packages.
+
+## Setup
+
+```bash
+cd apps/mobile
+npm install
+cp .env.example .env.local   # fill in the public values (same as NEXT_PUBLIC_SUPABASE_*)
+npm start                    # Expo dev server + QR code
+```
+
+Checks: `npm run typecheck`, `npm run lint`, `npm test`.
+
+Note: `npx expo install` needs `api.expo.dev`. Where that host is blocked, prefix
+`EXPO_OFFLINE=1` (versions come from the installed `expo` package instead).
+
+## Testing on a phone
+
+- **Expo Go** (App Store / Play Store): run `npm start`, then scan the QR code with the
+  iPhone Camera app (Android: inside Expo Go). Phone and computer on the same Wi-Fi, or
+  `npm start -- --tunnel`.
+- Works in Expo Go: navigation, theme, email sign-in, the Me screen, Scan & Rewatch's
+  paste box and media picker, Google sign-in (opens a browser session).
+- Needs a **development build** (`npx eas-cli@latest build --profile development`):
+  Sign in with Apple's native sheet with your own bundle ID, push notifications,
+  in-app purchases, and any future native module that Expo Go doesn't bundle.
+- A real iPhone build or TestFlight needs an Apple Developer account. Builds run on
+  Expo's servers (EAS), so no Mac is needed.
+
+## What works (Phase 0)
+
+- App launch; five tabs (Home, Explore, Create, Messages, Profile); stack screens for
+  Sign in, Settings, Scan & Rewatch, Wallpapers.
+- Light / dark / system appearance, remembered on the device.
+- Supabase email sign-in and registration, secure session persistence, sign-out that
+  never waits on the network.
+- **Me screen** (Profile tab): `GET /api/v1/app/me` through the SDK with the Bearer token;
+  loading, signed-out, missing-config, expired-session and error states. No sample data.
+- Scan & Rewatch: heading, description, Wallpaper button, paste box + upload button.
+  See "Scan & Rewatch" below for what the paste box does.
+- Verified here: typecheck, lint, 16 unit tests, and the iOS, Android and web bundles all
+  build. Not verified here: a live sign-in against production (this build machine can't
+  reach frenzsave.com or Supabase), and an iOS Simulator run (no Mac).
+
+## Pending (structured, not live)
+
+| Item | What's needed |
+|---|---|
+| Google sign-in | Add `frenz://auth/callback` to Supabase → Authentication → URL Configuration → Redirect URLs, then set `EXPO_PUBLIC_AUTH_GOOGLE=1`. |
+| Sign in with Apple | Enable the Apple provider in Supabase with `com.frenzsave.app` as a client ID, an Apple Developer account, then `EXPO_PUBLIC_AUTH_APPLE=1`. **Required by guideline 4.8 before submission**, because Google sign-in is offered. |
+| Feed, Explore, Create, Messages, Wallpapers | Placeholder screens, clearly labelled. |
+| Scan & Rewatch saving | Frenz links: needs a Bearer-capable route that resolves a post's own media. Own uploads: picked and previewed only; nothing is uploaded yet. |
+| Account settings, sessions, devices, security, Private History, account deletion | Settings screen says they're being connected. `/api/account/delete` is cookie-only today. |
+| App icon / splash | Made from `public/icon-1024.png`; a dedicated splash design is still to do. |
+| Payments | Not started (by design). |
+
+## Backend: which routes native can call today
+
+609 API routes; 39 resolve the user from a Bearer token (`getSessionUser` / `getRequestUser`),
+the rest read the cookie only. For the next screens:
+
+| Area | Routes | Bearer today |
+|---|---|---|
+| Me, feed, devices, sessions, security | `/api/v1/app/*` | yes (the native contract) |
+| Feed actions | `/api/posts/*` | 6 of 19 |
+| Reels | `/api/reels` | 0 of 1 |
+| Chat | `/api/messages/*`, `/api/conversations/*` | 0 of 24 |
+| Profile | `/api/profile/*` | 0 of 9 |
+| AI | `/api/ai/*` | 0 of 62 |
+| Gifts | `/api/gift/*` | 0 of 5 |
+| History | `/api/history` | 0 of 1 |
+| Account deletion | `/api/account/delete` | no |
+| Report / block | `/api/report`, `/api/block/[id]` | no |
+
+Per feature: list its routes, switch only those to `getSessionUser(request)` (cookie
+still works for the website), and add a test for each changed route.
+
+## App Store / Play findings (checked against the current guidelines, Dec 2026)
+
+- **5.2.3 (third-party downloading)** — an app may not let people save, convert or download
+  media from third-party sources (YouTube, SoundCloud, Vimeo…) without the source's
+  explicit authorization. Google Play's intellectual-property policy bans the same, and
+  Play has removed apps for downloading YouTube videos. So Scan & Rewatch does **not**
+  send third-party links anywhere; it says plainly that it can't save them (tested in
+  `link-check.test.ts`). The website's downloader is untouched. This limit cannot be
+  worked around with wording or a WebView.
+- **3.1.1 / 3.1.3(b)** — Frenz Coins, AI credits, Pro/Business and gifts sold in the iOS app
+  must use in-app purchase. Things bought on the website can unlock in the app only if the
+  same items are also sold through IAP in the app. Korapay and crypto must not appear in
+  the iOS purchase flow.
+- **3.1.5** — crypto deposits/withdrawals in the iOS app are restricted (wallets only from
+  organization accounts, exchanges only where licensed). Keep them website-only.
+- **3.2.1(vii)** — person-to-person gifts can skip IAP only if 100 % goes to the receiver;
+  a gift with a platform fee or tied to digital content must use IAP. Frenz gifts carry a
+  commission today, so on iOS they would need IAP.
+- **1.2** — needs filtering, reporting, blocking and published contact info. Report and
+  block exist on the website but are cookie-only; they must be wired natively before
+  submission.
+- **4.2** — the app must be more than a repackaged website; native screens (not WebViews)
+  meet that once Phase 1 features are real.
+- **4.8** — Sign in with Apple (or an equivalent) is required since Google sign-in is offered.
+- **5.1.1(v)** — account deletion must be available inside the app.
+- **5.3** — quests and rewards that work like contests need official rules in the app, the
+  developer as sponsor, and a statement that Apple isn't involved.
+- ATT is needed only if the app tracks across other companies' apps (ad networks); none in
+  Phase 0. Privacy labels must list Supabase auth data and anything added later.
+- Approval is never guaranteed; these are the known conflicts to resolve before submitting.
+
+## Exclusions (never in this app)
+
+Exclusive (posts, subscriptions, creator features, affiliate programme), the admin
+dashboard, advertiser campaign purchasing. No routes, tabs, links or IAP for them.

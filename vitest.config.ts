@@ -24,6 +24,7 @@ export default defineConfig({
   },
   test: {
     include: ["**/*.test.ts"],
-    exclude: ["node_modules/**", ".next/**"],
+    // apps/mobile has its own toolchain and tests (cd apps/mobile && npm test).
+    exclude: ["node_modules/**", ".next/**", "apps/**"],
   },
 });

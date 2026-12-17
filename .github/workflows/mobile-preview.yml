@@ -77,4 +77,4 @@ jobs:
       - name: Where to open it
         run: |
           echo "### Open in Expo Go" >> "$GITHUB_STEP_SUMMARY"
-          echo "https://expo.dev/accounts/emmanuelstudios-team/projects/frenz/updates — tap the newest update, then **Open with Expo Go** (or scan its QR code)." >> "$GITHUB_STEP_SUMMARY"
+          echo "https://expo.dev/accounts/emmanuelstudio/projects/frenz/updates — tap the newest update, then **Open with Expo Go** (or scan its QR code)." >> "$GITHUB_STEP_SUMMARY"

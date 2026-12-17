@@ -74,9 +74,11 @@ export function ImageCropper({
   onDone: (blob: Blob) => void;
   busy?: boolean;
   /**
-   * Exported long edge in pixels. 512 is right for an avatar; a slot that
-   * renders larger than ~170 CSS px needs more, or the file is upscaled on a
-   * retina screen no matter what the optimizer does with it downstream.
+   * Exported long edge in pixels (never more than the cropped region itself has).
+   * 512 is enough for a small avatar slot; a slot that renders larger than
+   * ~170 CSS px needs more, or the file is upscaled on a retina screen no matter
+   * what the optimizer does with it downstream. Profile photos and covers pass
+   * their own (components/social/image-upload.tsx) — they open full-screen.
    */
   output?: number;
 }) {
@@ -147,13 +149,18 @@ export function ImageCropper({
   const apply = () => {
     if (!img) return;
     const canvas = document.createElement("canvas");
-    const out = outputSize(frame, output);
+    const { sx, sy, sw, sh } = sourceRect(natural, frame, scale, offset);
+    /*
+      Never upscale (owner, 2026-12-17: "never reduce user profile picture or cover picture quality, the images can be
+      compressed for the size but not the quality"): the export is `output` on its long edge, or the cropped region's
+      own resolution when that is smaller — inventing pixels would only make the file heavier, not sharper.
+    */
+    const out = outputSize(frame, Math.max(1, Math.min(output, Math.round(Math.max(sw, sh)))));
     canvas.width = out.width;
     canvas.height = out.height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return setError("Your browser could not process the image.");
 
-    const { sx, sy, sw, sh } = sourceRect(natural, frame, scale, offset);
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, out.width, out.height);
 

@@ -8,6 +8,18 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 /**
+ * The exported long edge of a profile photo and a cover (owner, 2026-12-17, with a screenshot of a blurry photo opened
+ * full-screen: "users profile picture must view in high quality when clicked, and never reduce user profile picture or
+ * cover picture quality, the images can be compressed for the size but not the quality"). Both used to leave the
+ * cropper at 512 px — a 512 px cover stretched across a 1290 px phone screen, and a 512 px photo opened at ~560 CSS px
+ * on a 3× screen. Now: a photo sharp at full-screen width, a cover sharp edge to edge on a retina phone and a laptop.
+ * Still a JPEG at 0.9 (compressed for size, not quality), and never larger than the cropped region itself
+ * (image-cropper.tsx never upscales). Small avatars everywhere else are served at their shown size through the image
+ * renderer (lib/media/avatar-url.ts), so the bigger original costs list rows nothing.
+ */
+const PROFILE_EXPORT_EDGE = { avatar: 1440, banner: 2560 } as const;
+
+/**
  * Upload an image from the device (gallery/camera on mobile) straight to
  * Supabase Storage (bucket `media`, user-scoped folder). Returns the public URL.
  * Two shapes: round avatar, or wide banner. Accessible + shows progress/errors.
@@ -68,7 +80,7 @@ export function ImageUpload({
     if (!file.type.startsWith("image/")) return setErr("Please choose an image.");
     /*
       The limit applies to what is CHOSEN, not to what is uploaded. The crop
-      re-encodes to a ~512px JPEG, so the uploaded file is a fraction of this —
+      re-encodes to a JPEG (PROFILE_EXPORT_EDGE), so the uploaded file is a fraction of this —
       but decoding a 40 MP photo to crop it still costs memory on the phone
       doing it, which is what this guards.
     */
@@ -181,7 +193,7 @@ export function ImageUpload({
           file={pending}
           aspect={aspect ?? (kind === "avatar" ? 1 : 16 / 9)}
           round={kind === "avatar"}
-          output={outputLongEdge}
+          output={outputLongEdge ?? PROFILE_EXPORT_EDGE[kind]}
           busy={busy}
           onCancel={() => setPending(null)}
           onDone={(blob) => void upload(blob)}

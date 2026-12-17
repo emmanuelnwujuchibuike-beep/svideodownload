@@ -1375,6 +1375,21 @@
     border-color: rgb(255 255 255 / 0.1);
     background: linear-gradient(145deg, #171a22 0%, #1a1822 55%, #1d1822 100%);
   }
+  /* A cover PICTURE's foot fading into the profile band (features/profile/profile-hero.tsx, owner 2026-12-17). The band
+     starts on the page colour, so the fade ends on exactly that — eased stops, so there is no visible edge where it
+     begins. Static, nothing animates. */
+  .fz-cover-fade {
+    background: linear-gradient(
+      180deg,
+      hsl(var(--frenz-page) / 0) 0%,
+      hsl(var(--frenz-page) / 0.06) 22%,
+      hsl(var(--frenz-page) / 0.2) 40%,
+      hsl(var(--frenz-page) / 0.45) 58%,
+      hsl(var(--frenz-page) / 0.72) 75%,
+      hsl(var(--frenz-page) / 0.92) 90%,
+      hsl(var(--frenz-page)) 100%
+    );
+  }
   .dark .fz-cover {
     background:
       radial-gradient(70% 80% at 100% 30%, rgb(236 72 153 / 0.06) 0%, rgb(236 72 153 / 0) 70%),

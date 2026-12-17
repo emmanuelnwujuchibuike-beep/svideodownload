@@ -21,7 +21,7 @@ import { cn, formatCompactNumber } from "@/lib/utils";
 
 
 /**
- * The cover: the member's banner (or the Living Profile light), a soft scrim at its foot for the avatar. A cover picture
+ * The cover: the member's banner (or the Living Profile light), its foot fading into the white band under it. A cover picture
  * opens full-screen when tapped (CoverViewer, 2026-11-28); `owner` adds "Remove cover" there. `name` labels the view.
  */
 export function ProfileCover({ bannerUrl, joinedAt, name, owner = false, children }: { bannerUrl: string | null; joinedAt: string; name: string; owner?: boolean; children?: ReactNode }) {
@@ -31,9 +31,13 @@ export function ProfileCover({ bannerUrl, joinedAt, name, owner = false, childre
     <div className={cn("relative h-[calc(176px+var(--frenz-safe-top))] w-full overflow-hidden sm:h-60 sm:rounded-3xl", bannerUrl ? "frenz-profile-wash" : "bg-frenz-page")}>
       {bannerUrl ? (
         <>
-          <Image src={bannerUrl} alt="" fill priority sizes="(max-width: 1024px) 100vw, 900px" className="object-cover" />
+          {/* quality 90 (owner, 2026-12-17: "never reduce … cover picture quality"): the optimizer still re-encodes to
+              AVIF/WebP at the shown width — smaller, not softer — instead of the default 75 */}
+          <Image src={bannerUrl} alt="" fill priority quality={90} sizes="(max-width: 1024px) 100vw, 900px" className="object-cover" />
           <LivingGlow joinedAt={joinedAt} />
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[90px] bg-gradient-to-t from-black/55 to-transparent" />
+          {/* the cover's foot melts into the white band under it (owner, 2026-12-17: "the cover picture bottom must fade
+              and blend together with the hero white section") — the page colour, eased in over the lower part, no line */}
+          <div aria-hidden className="fz-cover-fade pointer-events-none absolute inset-x-0 bottom-0 h-[55%]" />
           {/* under the cover's own controls (children, below), which stay on top and keep working */}
           <CoverViewer src={bannerUrl} name={name} canRemove={owner} />
         </>

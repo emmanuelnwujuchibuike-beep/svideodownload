@@ -32,8 +32,15 @@ function RootStack() {
         screenOptions={{
           headerShadowVisible: false,
           headerTransparent: IOS,
-          headerBlurEffect: IOS && !GLASS ? (theme.scheme === "dark" ? "systemChromeMaterialDark" : "systemChromeMaterialLight") : undefined,
-          headerStyle: IOS ? undefined : { backgroundColor: theme.colors.background },
+          headerBlurEffect:
+            IOS && !GLASS
+              ? theme.scheme === "dark"
+                ? "systemChromeMaterialDark"
+                : "systemChromeMaterialLight"
+              : undefined,
+          headerStyle: IOS
+            ? undefined
+            : { backgroundColor: theme.colors.background },
           headerTintColor: theme.colors.text,
           headerTitleStyle: { fontFamily: fonts.heading, fontSize: 17 },
           headerBackButtonDisplayMode: "minimal",
@@ -41,14 +48,31 @@ function RootStack() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="sign-in" options={{ title: "", presentation: "modal" }} />
+        <Stack.Screen
+          name="sign-in"
+          options={{ title: "", presentation: "modal" }}
+        />
         <Stack.Screen name="scan-rewatch" options={{ title: "" }} />
         <Stack.Screen name="wallpapers" options={{ title: "" }} />
         <Stack.Screen name="settings" options={{ title: "" }} />
         <Stack.Screen name="chat/[id]" options={{ title: "" }} />
         <Stack.Screen
+          name="reels"
+          options={{
+            headerShown: false,
+            presentation: "fullScreenModal",
+            animation: "slide_from_bottom",
+          }}
+        />
+        <Stack.Screen
           name="tools"
-          options={{ headerShown: false, presentation: "formSheet", sheetAllowedDetents: [0.32], sheetGrabberVisible: true, sheetCornerRadius: 26 }}
+          options={{
+            headerShown: false,
+            presentation: "formSheet",
+            sheetAllowedDetents: [0.32],
+            sheetGrabberVisible: true,
+            sheetCornerRadius: 26,
+          }}
         />
       </Stack>
     </>

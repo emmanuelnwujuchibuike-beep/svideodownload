@@ -27,24 +27,28 @@ interface Loaded {
  * Each load is keyed by (sort, session, refresh count); state only changes when
  * a response arrives, so a stale response can never overwrite a newer one.
  */
-export function useFeed(sort: FeedSort, sessionKey: string | null) {
+export function useFeed(sort: FeedSort, sessionKey: string | null, opts: { format?: "feed" | "reel"; type?: "ai_video" } = {}) {
   const [nonce, setNonce] = useState(0);
-  const key = `${sort}|${sessionKey ?? "anon"}|${nonce}`;
+  const format = opts.format ?? "feed";
+  const type = opts.type;
+  // The surface (feed / reels / AI reels) is part of the sort slot of the key, so switching tabs never shows another tab's list.
+  const surface = `${sort}:${format}:${type ?? "all"}`;
+  const key = `${surface}|${sessionKey ?? "anon"}|${nonce}`;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
 
   useEffect(() => {
     let live = true;
     getApi()
-      .feed({ sort, limit: 12 })
+      .feed({ sort, limit: 12, format, type })
       .then(
         (page) => live && setLoaded({ key, items: page.items, cursor: page.nextCursor, error: null }),
-        (e: unknown) => live && setLoaded((prev) => ({ key, items: prev?.key.startsWith(`${sort}|`) ? prev.items : [], cursor: null, error: messageFor(e) })),
+        (e: unknown) => live && setLoaded((prev) => ({ key, items: prev?.key.startsWith(`${surface}|`) ? prev.items : [], cursor: null, error: messageFor(e) })),
       );
     return () => {
       live = false;
     };
-  }, [key, sort]);
+  }, [key, sort, format, type, surface]);
 
   const current = loaded?.key === key ? loaded : null;
   // A refresh keeps showing the last list (same sort and session) while the new one loads.
@@ -56,7 +60,7 @@ export function useFeed(sort: FeedSort, sessionKey: string | null) {
     if (loadingMore || !current?.cursor || current.error) return;
     setLoadingMore(true);
     try {
-      const page = await getApi().feed({ sort, cursor: current.cursor, limit: 12 });
+      const page = await getApi().feed({ sort, cursor: current.cursor, limit: 12, format, type });
       setLoaded((prev) => (prev && prev.key === key ? { ...prev, items: mergePage(prev.items, page.items), cursor: page.nextCursor } : prev));
     } catch {
       /* a failed next page leaves what's shown; scrolling again retries */

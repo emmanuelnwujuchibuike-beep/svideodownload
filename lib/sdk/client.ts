@@ -93,9 +93,11 @@ export class FrenzsaveClient {
   }
 
   /** One page of the home feed. Pass the previous page's `nextCursor` to continue. */
-  async feed(params: { sort?: FeedSort; cursor?: string | null; limit?: number; signal?: AbortSignal } = {}): Promise<Page<FeedResponse["items"][number]>> {
+  async feed(
+    params: { sort?: FeedSort; cursor?: string | null; limit?: number; format?: "feed" | "reel"; type?: "ai_video"; signal?: AbortSignal } = {},
+  ): Promise<Page<FeedResponse["items"][number]>> {
     const { data, meta } = await this.requestEnvelope<FeedResponse>("/api/v1/app/feed", {
-      query: { sort: params.sort, cursor: params.cursor ?? undefined, limit: params.limit },
+      query: { sort: params.sort, cursor: params.cursor ?? undefined, limit: params.limit, format: params.format, type: params.type },
       signal: params.signal,
     });
     return { items: data.items, nextCursor: meta?.nextCursor ?? null };

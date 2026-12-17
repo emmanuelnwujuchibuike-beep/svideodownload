@@ -9,6 +9,8 @@ import { profileType } from "@/lib/profile/profile-types";
 import { listSavedPosts, listUserPosts, type PostCard } from "@/lib/social/posts";
 import { getPublicProfile } from "@/lib/social/profile";
 import { getProfileIdentity } from "@/lib/social/profile-platform";
+import { getStreak } from "@/lib/streaks/engine";
+import { streakContext } from "@/lib/streaks/request";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -21,6 +23,17 @@ export function OPTIONS() {
 /** The grid tile: only what a thumbnail grid draws. */
 function tile(p: PostCard) {
   return { id: p.id, mediaKind: p.mediaKind, thumbnailUrl: p.thumbnailUrl, mediaUrl: p.mediaUrl, albumCount: p.albumCount ?? 1, likesCount: p.likesCount };
+}
+
+/** The daily streak the website's profile pill shows — null when streaks are off or can't be read (never invented). */
+async function currentStreak(request: Request): Promise<number | null> {
+  try {
+    const ctx = await streakContext(request);
+    if (!ctx.enabled) return null;
+    return (await getStreak(ctx.identity)).currentStreak;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -40,7 +53,7 @@ export async function GET(request: Request) {
     const profile = handle ? await getPublicProfile(handle, user.id) : null;
     if (!profile) return fail("not_found", "Pick a handle on frenzsave.com to finish your profile.");
 
-    const [plan, postsTotal, totals, identity, location, posts, saved] = await Promise.all([
+    const [plan, postsTotal, totals, identity, location, posts, saved, streak] = await Promise.all([
       getUserPlan(profile.id),
       publishedPostsCount(profile.id, true),
       creatorTotals(profile.id),
@@ -48,6 +61,7 @@ export async function GET(request: Request) {
       visibleLocation(profile.id, { isSelf: true, viewerId: user.id }),
       listUserPosts(profile.id, user.id, 24),
       listSavedPosts(user.id, 24),
+      currentStreak(request),
     ]);
     const type = profileType(identity.type);
 
@@ -66,6 +80,7 @@ export async function GET(request: Request) {
         typeLabel: identity.type !== "personal" ? type.label : null,
         location,
         joinedAt: profile.createdAt,
+        streak,
         stats: { posts: postsTotal, followers: profile.followersCount, following: profile.followingCount, likes: totals.likes },
         posts: posts.map(tile),
         saved: saved.map(tile),

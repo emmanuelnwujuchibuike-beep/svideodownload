@@ -91,7 +91,8 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
 
   /* ── Messaging ── */
   { method: "POST", path: "/api/messages/[id]/typing", auth: "session", category: "messaging", description: "\"… is typing\" push for a direct chat whose other member's app is closed: at most once per 5 minutes per sender, blocks/mute/Ghost Mode re-checked." },
-  { method: "GET", path: "/api/v1/app/profile", auth: "session", category: "account", description: "The signed-in member's own profile for the native app: the website hero's fields and figures, plus the first 24 posts and saved posts." },
+  { method: "GET", path: "/api/v1/app/profile", auth: "session", category: "account", description: "The signed-in member's own profile for the native app: the website hero's fields and figures, plus their daily streak and the first 24 posts and saved posts." },
+  { method: "PATCH", path: "/api/profile", auth: "session", category: "account", description: "Update the signed-in member's profile (name, bio, website, handle and the website editor's other fields) under their own RLS. Cookie on web, Bearer in the native app." },
   { method: "GET", path: "/api/messages", auth: "session", category: "messaging", description: "The viewer's inbox (conversations, unread counts, typing setting); ?ids= patches a few rows, ?requests=1 the incoming friend requests. Cookie on web, Bearer in the native app." },
   { method: "POST", path: "/api/messages", auth: "session", category: "messaging", description: "Send a message (text, attachments from our own storage, or a small structured card); deduped on clientId. Cookie on web, Bearer in the native app." },
   { method: "GET", path: "/api/messages/[id]", auth: "session", category: "messaging", description: "One thread for a member (marks it read unless ?peek=1); ?since= returns only what changed. Cookie on web, Bearer in the native app." },

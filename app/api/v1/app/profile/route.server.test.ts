@@ -26,6 +26,8 @@ const getPublicProfile = vi.fn(async (_handle: string, _viewer: string | null) =
   viewerHasBlocked: false,
 }));
 vi.mock("@/lib/social/profile", () => ({ getPublicProfile: (h: string, v: string | null) => getPublicProfile(h, v) }));
+vi.mock("@/lib/streaks/request", () => ({ streakContext: async () => ({ enabled: true, identity: { kind: "user", userId: "u1", anonId: null } }) }));
+vi.mock("@/lib/streaks/engine", () => ({ getStreak: async () => ({ currentStreak: 93 }) }));
 vi.mock("@/lib/monetization/plan", () => ({ getUserPlan: async () => "business" }));
 vi.mock("@/lib/profile/hub-data", () => ({ publishedPostsCount: async () => 47, creatorTotals: async () => ({ likes: 721000 }) }));
 vi.mock("@/lib/profile/location-server", () => ({ visibleLocation: async () => "Lagos, Nigeria" }));
@@ -54,6 +56,7 @@ describe("GET /api/v1/app/profile", () => {
     expect(body.ok).toBe(true);
     expect(getPublicProfile).toHaveBeenCalledWith("chris", "u1");
     expect(body.data).toMatchObject({
+      streak: 93,
       handle: "chris",
       plan: "business",
       typeLabel: "Business",

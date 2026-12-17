@@ -8,7 +8,7 @@ import { getAdminIdentity } from "@/lib/admin/require-admin";
 import { forgetPublicProfile, normalizeHandle } from "@/lib/social/profile";
 import { ADMIN_ONLY_HANDLES, HANDLE_RE } from "@/lib/social/profile-url";
 import { PROFILE_ACCENT_KEYS, PROFILE_MOODS } from "@/lib/social/profile-moods";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,10 +49,8 @@ const schema = z.object({
 
 /** PATCH /api/profile — update the signed-in user's social profile. */
 export async function PATCH(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; either way the client acts as the member (RLS applies).
+  const { supabase, user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   let body: unknown;

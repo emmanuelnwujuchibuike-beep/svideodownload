@@ -6,14 +6,24 @@
  * reaches the app on the next build. Tokens are HSL channels ("210 100% 45%");
  * React Native accepts `hsl(210, 100%, 45%)` strings directly.
  */
-import { BRAND_TOKENS, COLOR_TOKENS, FRENZ_TOKENS, SCALAR_TOKENS, type ColorToken } from "@frenzsave/design-tokens";
+import {
+  BRAND_TOKENS,
+  COLOR_TOKENS,
+  FRENZ_TOKENS,
+  SCALAR_TOKENS,
+  type ColorToken,
+} from "@frenzsave/design-tokens";
 
 export type Scheme = "light" | "dark";
 
 /** "210 100% 45%" → "hsl(210, 100%, 45%)". Throws on a malformed token so a bad registry edit fails loudly. */
 export function hslFromChannels(channels: string): string {
   const parts = channels.trim().split(/\s+/);
-  if (parts.length !== 3 || !/^\d+(\.\d+)?$/.test(parts[0] ?? "") || !parts.slice(1).every((p) => /^\d+(\.\d+)?%$/.test(p))) {
+  if (
+    parts.length !== 3 ||
+    !/^\d+(\.\d+)?$/.test(parts[0] ?? "") ||
+    !parts.slice(1).every((p) => /^\d+(\.\d+)?%$/.test(p))
+  ) {
     throw new Error(`Malformed colour token: "${channels}"`);
   }
   return `hsl(${parts[0]}, ${parts[1]}, ${parts[2]})`;
@@ -74,6 +84,14 @@ export interface Colors {
   bubbleTheirs: string;
   /** The page colour at 0 alpha — fades end in the page's own hue, never grey. */
   transparent: string;
+  /** Over photos and video, the same in light and dark: ink, and white on it, a scrim and dark glass. */
+  mediaInk: string;
+  onMedia: string;
+  onMediaMuted: string;
+  mediaScrim: string;
+  mediaScrimSoft: string;
+  mediaGlass: string;
+  mediaGlassBorder: string;
   danger: string;
   /** Tab bar inactive icons/labels. */
   tabInactive: string;
@@ -90,22 +108,51 @@ export function colorsFor(scheme: Scheme): Colors {
     brand: pick("frenz-blue", scheme),
     brandForeground: pick("primary-foreground", scheme),
     accent: pick("frenz-violet", scheme),
-    gradient: [pick("frenz-blue", scheme), pick("frenz-violet", scheme), pick("frenz-magenta", scheme)],
+    gradient: [
+      pick("frenz-blue", scheme),
+      pick("frenz-violet", scheme),
+      pick("frenz-magenta", scheme),
+    ],
     gradientButton: [pick("frenz-blue", scheme), pick("frenz-violet", scheme)],
-    gradientTileA: [pick("frenz-violet", scheme), pick("frenz-magenta", scheme)],
+    gradientTileA: [
+      pick("frenz-violet", scheme),
+      pick("frenz-magenta", scheme),
+    ],
     gradientTileB: [pick("frenz-blue", scheme), pick("frenz-violet", scheme)],
     bandTint: [
-      hslaFromChannels(token("frenz-violet")[scheme], scheme === "light" ? 0.2 : 0.22),
+      hslaFromChannels(
+        token("frenz-violet")[scheme],
+        scheme === "light" ? 0.2 : 0.22,
+      ),
       hslaFromChannels(token("frenz-page")[scheme], 1),
-      hslaFromChannels(token("frenz-magenta")[scheme], scheme === "light" ? 0.16 : 0.14),
+      hslaFromChannels(
+        token("frenz-magenta")[scheme],
+        scheme === "light" ? 0.16 : 0.14,
+      ),
     ],
-    accentSoft: hslaFromChannels(token("frenz-violet")[scheme], scheme === "light" ? 0.1 : 0.2),
-    accentInk: pick(scheme === "light" ? "frenz-violet" : "brand-purple-accent", scheme),
+    accentSoft: hslaFromChannels(
+      token("frenz-violet")[scheme],
+      scheme === "light" ? 0.1 : 0.2,
+    ),
+    accentInk: pick(
+      scheme === "light" ? "frenz-violet" : "brand-purple-accent",
+      scheme,
+    ),
     onGradient: pick("primary-foreground", scheme),
-    onGradientMuted: hslaFromChannels(token("primary-foreground")[scheme], 0.82),
+    onGradientMuted: hslaFromChannels(
+      token("primary-foreground")[scheme],
+      0.82,
+    ),
     onGradientSoft: hslaFromChannels(token("primary-foreground")[scheme], 0.2),
     onGradientFaint: hslaFromChannels(token("primary-foreground")[scheme], 0.1),
     transparent: hslaFromChannels(token("frenz-page")[scheme], 0),
+    mediaInk: hslFromChannels(token("frenz-ink").light),
+    onMedia: hslFromChannels(token("frenz-ink").dark),
+    onMediaMuted: hslaFromChannels(token("frenz-ink").dark, 0.85),
+    mediaScrim: hslaFromChannels(token("frenz-ink").light, 0.65),
+    mediaScrimSoft: hslaFromChannels(token("frenz-ink").light, 0.45),
+    mediaGlass: hslaFromChannels(token("frenz-ink").light, 0.55),
+    mediaGlassBorder: hslaFromChannels(token("frenz-ink").dark, 0.14),
     chatGround: pick("frenz-chat", scheme),
     bubbleMine: [pick("frenz-blue", scheme), pick("frenz-bubble-end", scheme)],
     bubbleTheirs: pick(scheme === "light" ? "frenz-card" : "secondary", scheme),
@@ -117,7 +164,8 @@ export function colorsFor(scheme: Scheme): Colors {
 
 /** The website's --radius (0.875rem = 14 px at the default 16 px root). */
 export function baseRadius(): number {
-  const raw = SCALAR_TOKENS.find((t) => t.name === "radius")?.value ?? "0.875rem";
+  const raw =
+    SCALAR_TOKENS.find((t) => t.name === "radius")?.value ?? "0.875rem";
   const rem = Number.parseFloat(raw);
   return Number.isFinite(rem) ? Math.round(rem * 16) : 14;
 }

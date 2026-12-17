@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedResponse, FeedSort, InboxResponse, MeResponse, OwnProfile, Page, ThreadResponse } from "./types";
+import type { ApiEnvelope, FeedResponse, FeedSort, InboxResponse, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -155,6 +155,11 @@ export class FrenzsaveClient {
     });
   }
   /** Send a text message. `clientId` makes a retried send safe (the server dedupes on it). */
+  /** PATCH /api/profile — save the signed-in member's name, bio and website (web cookie or native Bearer). */
+  updateProfile(edit: ProfileEdit): Promise<{ ok: true }> {
+    return this.action(`/api/profile`, { method: "PATCH", body: edit });
+  }
+
   sendMessage(input: { conversationId: string; body: string; clientId: string }): Promise<{ ok: true; id: string; duplicate: boolean }> {
     return this.action(`/api/messages`, { method: "POST", body: input });
   }

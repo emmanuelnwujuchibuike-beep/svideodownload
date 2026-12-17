@@ -224,13 +224,15 @@ function SignedIn({
   limited,
   onSettings,
   onTools,
-  onWallpapers,
+  onEdit,
+  onSearch,
 }: {
   p: OwnProfile;
   limited: boolean;
   onSettings(): void;
   onTools(): void;
-  onWallpapers(): void;
+  onEdit(): void;
+  onSearch(): void;
 }) {
   const { theme } = useTheme();
   const [tab, setTab] = useState<Tab>("Posts");
@@ -253,27 +255,93 @@ function SignedIn({
   return (
     <View>
       <Cover bannerUrl={p.bannerUrl}>
+        {/* Like the website: Search on the left, ⋯ (settings) on the right. */}
         <View
           style={{
             flexDirection: "row",
-            justifyContent: "flex-end",
-            gap: theme.spacing.sm,
+            justifyContent: "space-between",
           }}
         >
           <GlassButton
-            icon="settings-outline"
-            accessibilityLabel="Settings"
+            icon="search"
+            accessibilityLabel="Search"
+            onPress={onSearch}
+          />
+          <GlassButton
+            icon="ellipsis-horizontal"
+            accessibilityLabel="Settings and more"
             onPress={onSettings}
           />
         </View>
       </Cover>
 
       <View style={{ paddingHorizontal: 20, gap: 12, marginTop: -44 }}>
-        <Avatar
-          uri={p.avatarUrl}
-          size={96}
-          label={`${p.displayName}'s photo`}
-        />
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "flex-end",
+            justifyContent: "space-between",
+          }}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change profile photo"
+            onPress={onEdit}
+          >
+            <Avatar
+              uri={p.avatarUrl}
+              size={96}
+              label={`${p.displayName}'s photo`}
+            />
+            <View
+              style={{
+                position: "absolute",
+                right: 0,
+                bottom: 2,
+                width: 30,
+                height: 30,
+                borderRadius: 15,
+                backgroundColor: theme.colors.text,
+                borderWidth: 2,
+                borderColor: theme.colors.background,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Icon
+                name="camera-outline"
+                size={15}
+                color={theme.colors.background}
+              />
+            </View>
+          </Pressable>
+          {p.streak ? (
+            <View
+              accessibilityLabel={`${p.streak}-day streak`}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                paddingHorizontal: 14,
+                height: 36,
+                borderRadius: 18,
+                backgroundColor: theme.colors.accentSoft,
+                marginBottom: 6,
+              }}
+            >
+              <Icon name="flame" size={15} color={theme.colors.accentInk} />
+              <AppText
+                variant="callout"
+                style={{
+                  color: theme.colors.accentInk,
+                  fontFamily: theme.typography.bodyStrong.fontFamily,
+                }}
+              >
+                {p.streak}-day streak
+              </AppText>
+            </View>
+          ) : null}
+        </View>
 
         <View style={{ gap: 4 }}>
           <View
@@ -410,22 +478,17 @@ function SignedIn({
 
         {/* The action row: Share, Wallpapers (clearly visible), and the compact Tools button. */}
         <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
+          <Button label="Edit profile" variant="ink" flex onPress={onEdit} />
           <Button
             label="Share profile"
-            variant="ink"
+            variant="outline"
+            icon="share-outline"
             flex
             onPress={() =>
               void Share.share({
                 message: `${env.apiBaseUrl}/u/${p.handle}`,
               }).catch(() => undefined)
             }
-          />
-          <Button
-            label="Wallpapers"
-            icon="images-outline"
-            variant="outline"
-            flex
-            onPress={onWallpapers}
           />
           <Pressable
             accessibilityRole="button"
@@ -552,7 +615,8 @@ export default function ProfileScreen() {
           limited={state.limited ?? false}
           onSettings={() => router.push("/settings")}
           onTools={() => router.push("/tools")}
-          onWallpapers={() => router.push("/wallpapers")}
+          onEdit={() => router.push("/edit-profile")}
+          onSearch={() => router.push("/explore")}
         />
       </Screen>
     );

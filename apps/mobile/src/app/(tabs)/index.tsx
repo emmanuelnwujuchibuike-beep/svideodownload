@@ -10,7 +10,6 @@ import {
 } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
-import { LinearGradient } from "expo-linear-gradient";
 import { GlassButton } from "@/components/Glass";
 import {
   AppText,
@@ -78,11 +77,6 @@ export default function HomeScreen() {
             Frenz
           </AppText>
           <GlassButton
-            icon="play"
-            accessibilityLabel="Reels"
-            onPress={() => router.push("/reels")}
-          />
-          <GlassButton
             icon="search"
             accessibilityLabel="Search"
             onPress={() => router.push("/explore")}
@@ -125,75 +119,6 @@ export default function HomeScreen() {
           <AppText variant="caption">Your story</AppText>
         </Pressable>
 
-        {/* Into Reels and AI Reels: the full-screen vertical viewer. */}
-        <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
-          {(
-            [
-              { key: "for_you", label: "Reels", icon: "film" },
-              { key: "ai", label: "AI Reels", icon: "sparkles" },
-            ] as const
-          ).map((r) => (
-            <Pressable
-              key={r.key}
-              accessibilityRole="button"
-              accessibilityLabel={`Open ${r.label}`}
-              onPress={() =>
-                router.push({ pathname: "/reels", params: { tab: r.key } })
-              }
-              style={({ pressed }) => ({
-                flex: 1,
-                transform: [{ scale: pressed ? 0.97 : 1 }],
-              })}
-            >
-              <LinearGradient
-                colors={
-                  r.key === "ai"
-                    ? theme.colors.gradientTileB
-                    : theme.colors.gradientTileA
-                }
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 10,
-                  borderRadius: theme.radius.lg,
-                  paddingHorizontal: 14,
-                  height: 56,
-                }}
-              >
-                <View
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 16,
-                    backgroundColor: theme.colors.onGradientSoft,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Icon
-                    name={r.icon}
-                    size={17}
-                    color={theme.colors.onGradient}
-                  />
-                </View>
-                <AppText
-                  variant="bodyStrong"
-                  style={{ color: theme.colors.onGradient, flex: 1 }}
-                >
-                  {r.label}
-                </AppText>
-                <Icon
-                  name="chevron-forward"
-                  size={16}
-                  color={theme.colors.onGradientMuted}
-                />
-              </LinearGradient>
-            </Pressable>
-          ))}
-        </View>
-
         {/* Feed tabs, like the website's For You · Following row. */}
         <View
           accessibilityRole="tablist"
@@ -227,6 +152,22 @@ export default function HomeScreen() {
               </Pressable>
             );
           })}
+          {/* Reels sits in the same row, as on the website; it opens the full-screen Reels viewer. */}
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: false }}
+            onPress={() => router.push("/reels")}
+            style={{
+              paddingBottom: 10,
+              marginBottom: -1,
+              borderBottomWidth: 2.5,
+              borderBottomColor: theme.colors.transparent,
+            }}
+          >
+            <AppText variant="heading" tone="secondary">
+              Reels
+            </AppText>
+          </Pressable>
         </View>
         {reactError ? <Notice tone="error">{reactError}</Notice> : null}
       </View>

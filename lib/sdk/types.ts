@@ -199,7 +199,16 @@ export interface OwnProfile {
   typeLabel: string | null;
   location: string | null;
   joinedAt: string;
+  /** Current daily streak, as the website's profile pill shows it; null when streaks are off. Optional: older servers omit it. */
+  streak?: number | null;
   stats: { posts: number; followers: number; following: number; likes: number };
   posts: ProfileTile[];
   saved: ProfileTile[];
+}
+
+/** The fields the app's Edit profile sends to PATCH /api/profile (a subset of what the website edits). */
+export interface ProfileEdit {
+  display_name?: string | null;
+  bio?: string | null;
+  website?: string | null;
 }

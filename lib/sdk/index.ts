@@ -20,6 +20,7 @@ export type {
   ChatUser,
   InboxResponse,
   OwnProfile,
+  ProfileEdit,
   ProfileTile,
   ThreadResponse,
   ErrorCode,

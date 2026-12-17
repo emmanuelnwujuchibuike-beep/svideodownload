@@ -7,9 +7,20 @@
  * Android, web, or Reduce Transparency on — the same shape is drawn as a solid
  * fill with a hairline, so layouts never change between the two.
  */
-import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
+import {
+  GlassView,
+  isGlassEffectAPIAvailable,
+  isLiquidGlassAvailable,
+} from "expo-glass-effect";
 import { useEffect, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Platform, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
+import {
+  AccessibilityInfo,
+  Platform,
+  Pressable,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -32,8 +43,13 @@ export function useLiquidGlass(): boolean {
   useEffect(() => {
     if (!capable) return;
     let alive = true;
-    void AccessibilityInfo.isReduceTransparencyEnabled().then((v) => alive && setReduce(v));
-    const sub = AccessibilityInfo.addEventListener("reduceTransparencyChanged", setReduce);
+    void AccessibilityInfo.isReduceTransparencyEnabled().then(
+      (v) => alive && setReduce(v),
+    );
+    const sub = AccessibilityInfo.addEventListener(
+      "reduceTransparencyChanged",
+      setReduce,
+    );
     return () => {
       alive = false;
       sub.remove();
@@ -47,8 +63,11 @@ export function GlassSurface({
   style,
   interactive = false,
   pointerEvents,
+  dark = false,
 }: {
   children?: ReactNode;
+  /** Always dark glass — for controls that sit over video, where light glass would wash out. */
+  dark?: boolean;
   style?: StyleProp<ViewStyle>;
   /** Glass that reacts to touch (buttons). */
   interactive?: boolean;
@@ -58,7 +77,13 @@ export function GlassSurface({
   const glass = useLiquidGlass();
   if (glass) {
     return (
-      <GlassView glassEffectStyle="regular" isInteractive={interactive} colorScheme={theme.scheme} style={style} pointerEvents={pointerEvents}>
+      <GlassView
+        glassEffectStyle="regular"
+        isInteractive={interactive}
+        colorScheme={dark ? "dark" : theme.scheme}
+        style={style}
+        pointerEvents={pointerEvents}
+      >
         {children}
       </GlassView>
     );
@@ -66,7 +91,23 @@ export function GlassSurface({
   return (
     <View
       pointerEvents={pointerEvents}
-      style={[{ backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border }, theme.shadows.card, style]}
+      style={[
+        dark
+          ? {
+              backgroundColor: theme.colors.mediaGlass,
+              borderWidth: 1,
+              borderColor: theme.colors.mediaGlassBorder,
+            }
+          : [
+              {
+                backgroundColor: theme.colors.surface,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
+              theme.shadows.card,
+            ],
+        style,
+      ]}
     >
       {children}
     </View>
@@ -80,8 +121,10 @@ export function GlassButton({
   onPress,
   accessibilityLabel,
   size = 44,
+  dark = false,
 }: {
   icon: IconName;
+  dark?: boolean;
   label?: string;
   onPress(): void;
   accessibilityLabel?: string;
@@ -89,7 +132,13 @@ export function GlassButton({
 }) {
   const { theme } = useTheme();
   const shape: ViewStyle = label
-    ? { minHeight: size, paddingHorizontal: theme.spacing.lg, borderRadius: theme.radius.pill, flexDirection: "row", gap: theme.spacing.sm }
+    ? {
+        minHeight: size,
+        paddingHorizontal: theme.spacing.lg,
+        borderRadius: theme.radius.pill,
+        flexDirection: "row",
+        gap: theme.spacing.sm,
+      }
     : { width: size, height: size, borderRadius: size / 2 };
   return (
     <Pressable
@@ -97,11 +146,29 @@ export function GlassButton({
       accessibilityLabel={accessibilityLabel ?? label}
       onPress={onPress}
       hitSlop={label ? undefined : 6}
-      style={({ pressed }) => ({ alignSelf: "flex-start", transform: [{ scale: pressed ? 0.96 : 1 }] })}
+      style={({ pressed }) => ({
+        alignSelf: "flex-start",
+        transform: [{ scale: pressed ? 0.96 : 1 }],
+      })}
     >
-      <GlassSurface interactive style={[shape, { alignItems: "center", justifyContent: "center" }]}>
-        <Icon name={icon} size={label ? 18 : Math.round(size * 0.46)} />
-        {label ? <AppText variant="bodyStrong">{label}</AppText> : null}
+      <GlassSurface
+        interactive
+        dark={dark}
+        style={[shape, { alignItems: "center", justifyContent: "center" }]}
+      >
+        <Icon
+          name={icon}
+          size={label ? 18 : Math.round(size * 0.46)}
+          color={dark ? theme.colors.onMedia : undefined}
+        />
+        {label ? (
+          <AppText
+            variant="bodyStrong"
+            style={dark ? { color: theme.colors.onMedia } : undefined}
+          >
+            {label}
+          </AppText>
+        ) : null}
       </GlassSurface>
     </Pressable>
   );

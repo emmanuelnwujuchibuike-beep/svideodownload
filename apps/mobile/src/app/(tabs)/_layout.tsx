@@ -12,13 +12,18 @@ import { useTheme } from "@/theme/ThemeProvider";
 export default function TabsLayout() {
   const { theme } = useTheme();
   return (
-    <NativeTabs minimizeBehavior="onScrollDown" tintColor={theme.colors.accentInk}>
+    <NativeTabs
+      minimizeBehavior="onScrollDown"
+      tintColor={theme.colors.accentInk}
+    >
       {TABS.map((t) => (
         <NativeTabs.Trigger key={t.name} name={t.name}>
           <NativeTabs.Trigger.Label>{t.title}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={t.sf} md={t.md} />
         </NativeTabs.Trigger>
       ))}
+      {/* Reels: reached from Home's Reels tab, not its own bar item; the bar stays visible over it. */}
+      <NativeTabs.Trigger name="reels" hidden />
     </NativeTabs>
   );
 }

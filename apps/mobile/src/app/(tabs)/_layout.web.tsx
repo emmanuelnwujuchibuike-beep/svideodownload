@@ -14,8 +14,15 @@ export default function TabsLayoutWeb() {
         headerShown: false,
         tabBarActiveTintColor: theme.colors.accentInk,
         tabBarInactiveTintColor: theme.colors.tabInactive,
-        tabBarStyle: { backgroundColor: theme.colors.background, borderTopColor: theme.colors.border },
-        tabBarLabelStyle: { fontFamily: theme.typography.label.fontFamily, fontSize: 11, lineHeight: 14 },
+        tabBarStyle: {
+          backgroundColor: theme.colors.background,
+          borderTopColor: theme.colors.border,
+        },
+        tabBarLabelStyle: {
+          fontFamily: theme.typography.label.fontFamily,
+          fontSize: 11,
+          lineHeight: 14,
+        },
       }}
     >
       {TABS.map((t) => (
@@ -24,10 +31,17 @@ export default function TabsLayoutWeb() {
           name={t.name}
           options={{
             title: t.title,
-            tabBarIcon: ({ focused, color }) => <Icon name={focused ? t.web.selected : t.web.default} color={typeof color === "string" ? color : undefined} size={24} />,
+            tabBarIcon: ({ focused, color }) => (
+              <Icon
+                name={focused ? t.web.selected : t.web.default}
+                color={typeof color === "string" ? color : undefined}
+                size={24}
+              />
+            ),
           }}
         />
       ))}
+      <Tabs.Screen name="reels" options={{ href: null, headerShown: false }} />
     </Tabs>
   );
 }

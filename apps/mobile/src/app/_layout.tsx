@@ -56,14 +56,7 @@ function RootStack() {
         <Stack.Screen name="wallpapers" options={{ title: "" }} />
         <Stack.Screen name="settings" options={{ title: "" }} />
         <Stack.Screen name="chat/[id]" options={{ title: "" }} />
-        <Stack.Screen
-          name="reels"
-          options={{
-            headerShown: false,
-            presentation: "fullScreenModal",
-            animation: "slide_from_bottom",
-          }}
-        />
+        <Stack.Screen name="edit-profile" options={{ title: "" }} />
         <Stack.Screen
           name="tools"
           options={{

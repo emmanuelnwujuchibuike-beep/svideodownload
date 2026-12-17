@@ -10,7 +10,7 @@
  */
 import type { FeedItem, FeedSort } from "@frenzsave/sdk";
 import { LinearGradient } from "expo-linear-gradient";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEventListener } from "expo";
 import { useVideoPlayer, VideoView, type VideoPlayer } from "expo-video";
@@ -74,7 +74,7 @@ function RailButton({
     >
       <Icon
         name={icon}
-        size={32}
+        size={30}
         color={
           active
             ? (activeColor ?? theme.colors.onGradient)
@@ -107,6 +107,7 @@ const Reel = memo(function Reel({
   active,
   height,
   muted,
+  showMute,
   onToggleMute,
   onReact,
 }: {
@@ -114,11 +115,11 @@ const Reel = memo(function Reel({
   active: boolean;
   height: number;
   muted: boolean;
+  showMute: boolean;
   onToggleMute(): void;
   onReact(item: FeedItem, type: "like" | "save"): void;
 }) {
   const { theme } = useTheme();
-  const insets = useSafeAreaInsets();
   const plan = mediaPlan(item, env.streamCustomerCode);
   const uri = plan.kind === "video" ? plan.uri : null;
   const poster =
@@ -151,7 +152,7 @@ const Reel = memo(function Reel({
     .join(" ");
 
   return (
-    <View style={{ height, backgroundColor: "black" }}>
+    <View style={{ height, backgroundColor: theme.colors.mediaInk }}>
       {poster ? (
         <Image
           source={{ uri: poster }}
@@ -175,7 +176,7 @@ const Reel = memo(function Reel({
         style={StyleSheet.absoluteFill}
       />
       <LinearGradient
-        colors={["transparent", "rgba(0,0,0,0.65)"]}
+        colors={[theme.colors.transparent, theme.colors.mediaScrim]}
         style={{
           position: "absolute",
           left: 0,
@@ -190,15 +191,15 @@ const Reel = memo(function Reel({
         style={{
           position: "absolute",
           right: 12,
-          bottom: insets.bottom + 96,
+          bottom: 64,
           alignItems: "center",
-          gap: 18,
+          gap: 20,
         }}
       >
         <View>
           <Avatar
             uri={item.publisher.avatarUrl}
-            size={50}
+            size={44}
             ring={false}
             label={`${item.publisher.displayName}'s photo`}
           />
@@ -241,7 +242,7 @@ const Reel = memo(function Reel({
           position: "absolute",
           left: 16,
           right: 84,
-          bottom: insets.bottom + 92,
+          bottom: 30,
           gap: 8,
         }}
       >
@@ -302,7 +303,7 @@ const Reel = memo(function Reel({
             position: "absolute",
             left: 16,
             right: 16,
-            bottom: insets.bottom + 80,
+            bottom: 14,
             height: 2.5,
             borderRadius: 2,
             backgroundColor: theme.colors.onGradientFaint,
@@ -318,19 +319,23 @@ const Reel = memo(function Reel({
           />
         </View>
       ) : null}
-      {muted && active && uri ? (
+      {showMute && active && uri ? (
         <View
           pointerEvents="none"
           style={{
             position: "absolute",
-            top: "46%",
+            top: "45%",
             alignSelf: "center",
-            backgroundColor: "rgba(0,0,0,0.45)",
+            backgroundColor: theme.colors.mediaScrimSoft,
             borderRadius: 999,
             padding: 12,
           }}
         >
-          <Icon name="volume-mute" size={22} color={theme.colors.onGradient} />
+          <Icon
+            name={muted ? "volume-mute" : "volume-high"}
+            size={22}
+            color={theme.colors.onGradient}
+          />
         </View>
       ) : null}
     </View>
@@ -341,7 +346,12 @@ export default function ReelsScreen() {
   const router = useRouter();
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height: screenHeight } = useWindowDimensions();
+  // The bottom nav stays on screen; under it is a band of black chrome, and each reel's frame ends above it, so
+  // the video isn't stretched to the full screen (less cropping) and the nav never sits on top of a caption.
+  const chrome = insets.bottom + 58;
+  const height = screenHeight - chrome;
+  const focused = useIsFocused();
   const params = useLocalSearchParams<{ tab?: string }>();
   const auth = useAuth();
   const signedIn = auth.status === "signed-in";
@@ -349,6 +359,17 @@ export default function ReelsScreen() {
     params.tab === "ai" || params.tab === "following" ? params.tab : "for_you",
   );
   const [muted, setMuted] = useState(false);
+  // The sound icon shows for a moment after a tap, then gets out of the way of the video.
+  const [showMute, setShowMute] = useState(false);
+  const [flashTimer, setFlashTimer] = useState<ReturnType<
+    typeof setTimeout
+  > | null>(null);
+  function toggleMute() {
+    setMuted((m) => !m);
+    setShowMute(true);
+    if (flashTimer) clearTimeout(flashTimer);
+    setFlashTimer(setTimeout(() => setShowMute(false), 800));
+  }
   const [activeIndex, setActiveIndex] = useState(0);
 
   const needsSignIn = tab === "following" && !signedIn;
@@ -383,96 +404,108 @@ export default function ReelsScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: "black" }}>
-      <StatusBar style="light" />
-      {items.length ? (
-        <FlatList
-          key={tab}
-          data={items}
-          keyExtractor={(i) => i.id}
-          renderItem={({ item, index }) => (
-            <Reel
-              item={item}
-              active={index === activeIndex}
-              height={height}
-              muted={muted}
-              onToggleMute={() => setMuted((m) => !m)}
-              onReact={(i, t) => void onReact(i, t)}
-            />
-          )}
-          pagingEnabled
-          snapToInterval={height}
-          decelerationRate="fast"
-          showsVerticalScrollIndicator={false}
-          getItemLayout={(_, index) => ({
-            length: height,
-            offset: height * index,
-            index,
-          })}
-          onViewableItemsChanged={onViewable}
-          viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
-          onEndReached={() => void feed.loadMore()}
-          onEndReachedThreshold={2}
-          initialNumToRender={1}
-          maxToRenderPerBatch={2}
-          windowSize={3}
-          contentInsetAdjustmentBehavior="never"
-        />
-      ) : (
-        <View
-          style={{
-            flex: 1,
-            alignItems: "center",
-            justifyContent: "center",
-            padding: theme.spacing.xl,
-            gap: theme.spacing.md,
-          }}
-        >
-          {needsSignIn ? (
-            <>
-              <AppText
-                variant="title"
-                style={{ color: theme.colors.onGradient, textAlign: "center" }}
-              >
-                Reels from people you follow
-              </AppText>
-              <Button label="Sign in" onPress={() => router.push("/sign-in")} />
-            </>
-          ) : feed.status === "loading" || feed.status === "refreshing" ? (
-            <ActivityIndicator color={theme.colors.onGradient} />
-          ) : (
-            <>
-              <Icon
-                name={
-                  feed.status === "error"
-                    ? "cloud-offline-outline"
-                    : "film-outline"
-                }
-                size={40}
-                color={theme.colors.onGradientMuted}
+    <View style={{ flex: 1, backgroundColor: theme.colors.mediaInk }}>
+      <View style={{ height }}>
+        <StatusBar style="light" />
+        {items.length ? (
+          <FlatList
+            key={tab}
+            data={items}
+            keyExtractor={(i) => i.id}
+            renderItem={({ item, index }) => (
+              <Reel
+                item={item}
+                active={focused && index === activeIndex}
+                height={height}
+                muted={muted}
+                showMute={showMute}
+                onToggleMute={toggleMute}
+                onReact={(i, t) => void onReact(i, t)}
               />
-              <AppText
-                variant="title"
-                style={{ color: theme.colors.onGradient, textAlign: "center" }}
-              >
-                {feed.status === "error"
-                  ? "Reels couldn't load"
-                  : tab === "ai"
-                    ? "No AI Reels yet"
-                    : "No reels here yet"}
-              </AppText>
-              {feed.status === "error" ? (
+            )}
+            pagingEnabled
+            snapToInterval={height}
+            decelerationRate="fast"
+            showsVerticalScrollIndicator={false}
+            getItemLayout={(_, index) => ({
+              length: height,
+              offset: height * index,
+              index,
+            })}
+            onViewableItemsChanged={onViewable}
+            viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
+            onEndReached={() => void feed.loadMore()}
+            onEndReachedThreshold={2}
+            initialNumToRender={1}
+            maxToRenderPerBatch={2}
+            windowSize={3}
+            contentInsetAdjustmentBehavior="never"
+          />
+        ) : (
+          <View
+            style={{
+              flex: 1,
+              alignItems: "center",
+              justifyContent: "center",
+              padding: theme.spacing.xl,
+              gap: theme.spacing.md,
+            }}
+          >
+            {needsSignIn ? (
+              <>
+                <AppText
+                  variant="title"
+                  style={{
+                    color: theme.colors.onGradient,
+                    textAlign: "center",
+                  }}
+                >
+                  Reels from people you follow
+                </AppText>
                 <Button
-                  label="Try again"
-                  variant="outline"
-                  icon="refresh"
-                  onPress={() => feed.refresh()}
+                  label="Sign in"
+                  onPress={() => router.push("/sign-in")}
                 />
-              ) : null}
-            </>
-          )}
-        </View>
-      )}
+              </>
+            ) : feed.status === "loading" || feed.status === "refreshing" ? (
+              <ActivityIndicator color={theme.colors.onGradient} />
+            ) : (
+              <>
+                <Icon
+                  name={
+                    feed.status === "error"
+                      ? "cloud-offline-outline"
+                      : "film-outline"
+                  }
+                  size={40}
+                  color={theme.colors.onGradientMuted}
+                />
+                <AppText
+                  variant="title"
+                  style={{
+                    color: theme.colors.onGradient,
+                    textAlign: "center",
+                  }}
+                >
+                  {feed.status === "error"
+                    ? "Reels couldn't load"
+                    : tab === "ai"
+                      ? "No AI Reels yet"
+                      : "No reels here yet"}
+                </AppText>
+                {feed.status === "error" ? (
+                  <Button
+                    label="Try again"
+                    variant="outline"
+                    icon="refresh"
+                    onPress={() => feed.refresh()}
+                  />
+                ) : null}
+              </>
+            )}
+          </View>
+        )}
+      </View>
 
       {/* Top controls over the video: Close · the tab pill · Search. */}
       <View
@@ -487,54 +520,84 @@ export default function ReelsScreen() {
         }}
       >
         <GlassButton
-          icon="close"
-          accessibilityLabel="Close Reels"
-          onPress={() => router.back()}
+          icon="chevron-back"
+          dark
+          accessibilityLabel="Back"
+          onPress={() =>
+            router.canGoBack() ? router.back() : router.navigate("/")
+          }
         />
-        <GlassSurface
-          style={{
-            flex: 1,
-            flexDirection: "row",
-            borderRadius: 999,
-            padding: 4,
-            height: 44,
-          }}
-        >
-          {TABS.map((t) => {
-            const on = t.key === tab;
-            return (
-              <Pressable
-                key={t.key}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                onPress={() => {
-                  setActiveIndex(0);
-                  setTab(t.key);
-                }}
-                style={{
-                  flex: 1,
-                  borderRadius: 999,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: on ? theme.colors.onGradient : "transparent",
-                }}
-              >
-                <AppText
-                  variant="bodyStrong"
-                  numberOfLines={1}
+        <View style={{ flex: 1, alignItems: "center" }}>
+          <GlassSurface
+            dark
+            style={{
+              flexDirection: "row",
+              borderRadius: 999,
+              padding: 4,
+              height: 42,
+            }}
+          >
+            {TABS.map((t) => {
+              const on = t.key === tab;
+              return (
+                <Pressable
+                  key={t.key}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => {
+                    setActiveIndex(0);
+                    setTab(t.key);
+                  }}
                   style={{
-                    fontSize: 13.5,
-                    color: on ? "#000" : theme.colors.text,
+                    flexDirection: "row",
+                    gap: 5,
+                    paddingHorizontal: 12,
+                    borderRadius: 999,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: on
+                      ? theme.colors.onMedia
+                      : theme.colors.transparent,
                   }}
                 >
-                  {t.label}
-                </AppText>
-              </Pressable>
-            );
-          })}
-        </GlassSurface>
+                  {t.key === "ai" ? (
+                    <View
+                      style={{
+                        backgroundColor: theme.colors.brand,
+                        borderRadius: 5,
+                        paddingHorizontal: 4,
+                        paddingVertical: 1,
+                      }}
+                    >
+                      <AppText
+                        variant="label"
+                        style={{ color: theme.colors.onMedia, fontSize: 10 }}
+                      >
+                        AI
+                      </AppText>
+                    </View>
+                  ) : null}
+                  <AppText
+                    variant="bodyStrong"
+                    numberOfLines={1}
+                    style={{
+                      fontSize: 14,
+                      // Over video the glass is dark in both themes, so the unselected tabs are white.
+                      color: on
+                        ? theme.colors.mediaInk
+                        : theme.colors.onMediaMuted,
+                    }}
+                  >
+                    {t.key === "ai" ? "Reels" : t.label}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </GlassSurface>
+        </View>
         <GlassButton
           icon="search"
+          dark
           accessibilityLabel="Search"
           onPress={() => router.push("/explore")}
         />

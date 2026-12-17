@@ -10,7 +10,7 @@
  * Owner, 2026-12-17: Wallpapers sits in the action row where it's clearly visible;
  * Scan & Rewatch and the rest live behind the smaller Tools button.
  */
-import type { OwnProfile, ProfileTile } from "@frenzsave/sdk";
+import type { OwnProfile } from "@frenzsave/sdk";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -21,13 +21,14 @@ import {
   Pressable,
   Share,
   StyleSheet,
-  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/AuthProvider";
+import { FloatingTopBar } from "@/components/FloatingTopBar";
 import { GlassButton } from "@/components/Glass";
+import { PostGrid } from "@/components/PostGrid";
 import {
   AppText,
   Avatar,
@@ -177,62 +178,16 @@ function Stat({
   );
 }
 
-function Grid({ tiles }: { tiles: ProfileTile[] }) {
-  const { theme } = useTheme();
-  const { width } = useWindowDimensions();
-  const size = Math.floor((width - 4) / 3);
-  return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2 }}>
-      {tiles.map((t) => {
-        const uri =
-          t.thumbnailUrl ?? (t.mediaKind === "image" ? t.mediaUrl : null);
-        return (
-          <View
-            key={t.id}
-            style={{
-              width: size,
-              height: size * 1.25,
-              backgroundColor: theme.colors.fill,
-            }}
-          >
-            {uri ? (
-              <Image
-                source={{ uri }}
-                style={StyleSheet.absoluteFill}
-                resizeMode="cover"
-                accessibilityLabel="Post"
-              />
-            ) : null}
-            {t.mediaKind === "video" ? (
-              <View style={{ position: "absolute", top: 6, right: 6 }}>
-                <Icon name="play" size={16} color={theme.colors.onGradient} />
-              </View>
-            ) : t.albumCount > 1 ? (
-              <View style={{ position: "absolute", top: 6, right: 6 }}>
-                <Icon name="copy" size={15} color={theme.colors.onGradient} />
-              </View>
-            ) : null}
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
 function SignedIn({
   p,
   limited,
-  onSettings,
   onTools,
   onEdit,
-  onSearch,
 }: {
   p: OwnProfile;
   limited: boolean;
-  onSettings(): void;
   onTools(): void;
   onEdit(): void;
-  onSearch(): void;
 }) {
   const { theme } = useTheme();
   const [tab, setTab] = useState<Tab>("Posts");
@@ -254,26 +209,8 @@ function SignedIn({
 
   return (
     <View>
-      <Cover bannerUrl={p.bannerUrl}>
-        {/* Like the website: Search on the left, ⋯ (settings) on the right. */}
-        <View
-          style={{
-            flexDirection: "row",
-            justifyContent: "space-between",
-          }}
-        >
-          <GlassButton
-            icon="search"
-            accessibilityLabel="Search"
-            onPress={onSearch}
-          />
-          <GlassButton
-            icon="ellipsis-horizontal"
-            accessibilityLabel="Settings and more"
-            onPress={onSettings}
-          />
-        </View>
-      </Cover>
+      {/* The cover's buttons float over the page (ProfileScreen's FloatingTopBar). */}
+      <Cover bannerUrl={p.bannerUrl} />
 
       <View style={{ paddingHorizontal: 20, gap: 12, marginTop: -44 }}>
         <View
@@ -561,7 +498,7 @@ function SignedIn({
 
           {tiles.length ? (
             <View style={{ marginTop: 2 }}>
-              <Grid tiles={tiles} />
+              <PostGrid tiles={tiles} />
             </View>
           ) : (
             <EmptyState
@@ -603,112 +540,142 @@ export default function ProfileScreen() {
     signedIn,
   );
 
+  // Like the website: Search on the left; Add friends and ⋯ (settings) on the right. They float on scroll.
+  const bar = (
+    <FloatingTopBar
+      left={
+        <GlassButton
+          icon="search"
+          accessibilityLabel="Search"
+          onPress={() =>
+            router.push({ pathname: "/explore", params: { focus: "1" } })
+          }
+        />
+      }
+      right={
+        <>
+          <GlassButton
+            icon="person-add-outline"
+            accessibilityLabel="Add friends"
+            onPress={() => router.push("/explore")}
+          />
+          <GlassButton
+            icon="ellipsis-horizontal"
+            accessibilityLabel="Settings and more"
+            onPress={() => router.push("/settings")}
+          />
+        </>
+      }
+    />
+  );
+
   if (signedIn && state.status === "ready") {
     return (
+      <View style={{ flex: 1 }}>
+        <Screen
+          edges={[]}
+          fullBleed
+          contentStyle={{ paddingHorizontal: 0, gap: 0 }}
+        >
+          <SignedIn
+            p={state.profile}
+            limited={state.limited ?? false}
+            onTools={() => router.push("/tools")}
+            onEdit={() => router.push("/edit-profile")}
+          />
+        </Screen>
+        {bar}
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ flex: 1 }}>
       <Screen
         edges={[]}
         fullBleed
         contentStyle={{ paddingHorizontal: 0, gap: 0 }}
       >
-        <SignedIn
-          p={state.profile}
-          limited={state.limited ?? false}
-          onSettings={() => router.push("/settings")}
-          onTools={() => router.push("/tools")}
-          onEdit={() => router.push("/edit-profile")}
-          onSearch={() => router.push("/explore")}
-        />
-      </Screen>
-    );
-  }
+        <Cover bannerUrl={null} />
+        <View
+          style={{
+            paddingHorizontal: 20,
+            marginTop: -44,
+            gap: theme.spacing.lg,
+          }}
+        >
+          <Avatar size={96} label="No profile photo" />
 
-  return (
-    <Screen
-      edges={[]}
-      fullBleed
-      contentStyle={{ paddingHorizontal: 0, gap: 0 }}
-    >
-      <Cover bannerUrl={null}>
-        <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-          <GlassButton
-            icon="settings-outline"
-            accessibilityLabel="Settings"
-            onPress={() => router.push("/settings")}
-          />
+          {auth.status === "unconfigured" ? (
+            <Notice tone="error">{`Sign-in isn't set up in this build yet. Missing: ${missingEnv().join(", ")}.`}</Notice>
+          ) : null}
+
+          {auth.status === "loading" ||
+          (signedIn && state.status !== "error") ? (
+            <View
+              accessibilityLabel="Loading your profile"
+              style={{ paddingVertical: theme.spacing.xl }}
+            >
+              <ActivityIndicator color={theme.colors.textSecondary} />
+            </View>
+          ) : null}
+
+          {signedIn && state.status === "error" ? (
+            <View style={{ gap: theme.spacing.md }}>
+              <Notice tone="error">{state.message}</Notice>
+              {state.code === "unauthorized" ? (
+                <Button
+                  label="Sign in again"
+                  onPress={() =>
+                    void auth.signOut().then(() => router.push("/sign-in"))
+                  }
+                />
+              ) : (
+                <Button
+                  label="Try again"
+                  variant="outline"
+                  icon="refresh"
+                  onPress={reload}
+                />
+              )}
+            </View>
+          ) : null}
+
+          {auth.status === "signed-out" ? (
+            <View style={{ gap: theme.spacing.lg }}>
+              <View style={{ gap: theme.spacing.xs }}>
+                <AppText variant="display">Join Frenz</AppText>
+                <AppText variant="body" tone="secondary">
+                  Sign in with your FrenzSave account to see your profile,
+                  friends and saved moments.
+                </AppText>
+              </View>
+              <Button
+                label="Sign in"
+                icon="log-in-outline"
+                onPress={() => router.push("/sign-in")}
+              />
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <Button
+                  label="Wallpapers"
+                  icon="images-outline"
+                  variant="outline"
+                  flex
+                  onPress={() => router.push("/wallpapers")}
+                />
+                <Button
+                  label="Tools"
+                  icon="grid-outline"
+                  variant="outline"
+                  flex
+                  onPress={() => router.push("/tools")}
+                />
+              </View>
+            </View>
+          ) : null}
         </View>
-      </Cover>
-      <View
-        style={{ paddingHorizontal: 20, marginTop: -44, gap: theme.spacing.lg }}
-      >
-        <Avatar size={96} label="No profile photo" />
-
-        {auth.status === "unconfigured" ? (
-          <Notice tone="error">{`Sign-in isn't set up in this build yet. Missing: ${missingEnv().join(", ")}.`}</Notice>
-        ) : null}
-
-        {auth.status === "loading" || (signedIn && state.status !== "error") ? (
-          <View
-            accessibilityLabel="Loading your profile"
-            style={{ paddingVertical: theme.spacing.xl }}
-          >
-            <ActivityIndicator color={theme.colors.textSecondary} />
-          </View>
-        ) : null}
-
-        {signedIn && state.status === "error" ? (
-          <View style={{ gap: theme.spacing.md }}>
-            <Notice tone="error">{state.message}</Notice>
-            {state.code === "unauthorized" ? (
-              <Button
-                label="Sign in again"
-                onPress={() =>
-                  void auth.signOut().then(() => router.push("/sign-in"))
-                }
-              />
-            ) : (
-              <Button
-                label="Try again"
-                variant="outline"
-                icon="refresh"
-                onPress={reload}
-              />
-            )}
-          </View>
-        ) : null}
-
-        {auth.status === "signed-out" ? (
-          <View style={{ gap: theme.spacing.lg }}>
-            <View style={{ gap: theme.spacing.xs }}>
-              <AppText variant="display">Join Frenz</AppText>
-              <AppText variant="body" tone="secondary">
-                Sign in with your FrenzSave account to see your profile, friends
-                and saved moments.
-              </AppText>
-            </View>
-            <Button
-              label="Sign in"
-              icon="log-in-outline"
-              onPress={() => router.push("/sign-in")}
-            />
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <Button
-                label="Wallpapers"
-                icon="images-outline"
-                variant="outline"
-                flex
-                onPress={() => router.push("/wallpapers")}
-              />
-              <Button
-                label="Tools"
-                icon="grid-outline"
-                variant="outline"
-                flex
-                onPress={() => router.push("/tools")}
-              />
-            </View>
-          </View>
-        ) : null}
-      </View>
-    </Screen>
+      </Screen>
+      {bar}
+    </View>
   );
 }

@@ -10,6 +10,10 @@ import {
 } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
+import {
+  FloatingTopBar,
+  FLOATING_BAR_HEIGHT,
+} from "@/components/FloatingTopBar";
 import { GlassButton } from "@/components/Glass";
 import {
   AppText,
@@ -71,18 +75,8 @@ export default function HomeScreen() {
             gap: theme.spacing.sm,
           }}
         >
-          {/* Like the website: Search on the left, Add friend on the right (Create lives in the bottom nav). */}
-          <GlassButton
-            icon="search"
-            accessibilityLabel="Search"
-            onPress={() => router.push("/explore")}
-          />
-          <View style={{ flex: 1 }} />
-          <GlassButton
-            icon="person-add-outline"
-            accessibilityLabel="Add friends"
-            onPress={() => router.push("/explore")}
-          />
+          {/* Room for the floating Search and Add friends buttons (drawn over the list, below). */}
+          <View style={{ height: FLOATING_BAR_HEIGHT }} />
         </View>
 
         <Pressable
@@ -282,6 +276,25 @@ export default function HomeScreen() {
         initialNumToRender={4}
         windowSize={7}
         removeClippedSubviews
+      />
+      {/* Like the website: Search on the left, Add friends on the right (Create lives in the bottom nav). Float on scroll. */}
+      <FloatingTopBar
+        left={
+          <GlassButton
+            icon="search"
+            accessibilityLabel="Search"
+            onPress={() =>
+              router.push({ pathname: "/explore", params: { focus: "1" } })
+            }
+          />
+        }
+        right={
+          <GlassButton
+            icon="person-add-outline"
+            accessibilityLabel="Add friends"
+            onPress={() => router.push("/explore")}
+          />
+        }
       />
     </View>
   );

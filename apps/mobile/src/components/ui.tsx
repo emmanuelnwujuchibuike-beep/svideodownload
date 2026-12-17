@@ -28,14 +28,35 @@ import type { TypeVariant } from "@/theme/theme";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
 
-export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color?: ComponentProps<typeof Ionicons>["color"] }) {
+export function Icon({
+  name,
+  size = 22,
+  color,
+}: {
+  name: IconName;
+  size?: number;
+  color?: ComponentProps<typeof Ionicons>["color"];
+}) {
   const { theme } = useTheme();
-  return <Ionicons name={name} size={size} color={color ?? theme.colors.text} />;
+  return (
+    <Ionicons name={name} size={size} color={color ?? theme.colors.text} />
+  );
 }
 
-export type Tone = "primary" | "secondary" | "accent" | "danger" | "onGradient" | "onGradientMuted";
+export type Tone =
+  | "primary"
+  | "secondary"
+  | "accent"
+  | "danger"
+  | "onGradient"
+  | "onGradientMuted";
 
-export function AppText({ variant = "body", tone = "primary", style, ...rest }: TextProps & { variant?: TypeVariant; tone?: Tone }) {
+export function AppText({
+  variant = "body",
+  tone = "primary",
+  style,
+  ...rest
+}: TextProps & { variant?: TypeVariant; tone?: Tone }) {
   const { theme } = useTheme();
   const color = {
     primary: theme.colors.text,
@@ -45,7 +66,12 @@ export function AppText({ variant = "body", tone = "primary", style, ...rest }: 
     onGradient: theme.colors.onGradient,
     onGradientMuted: theme.colors.onGradientMuted,
   }[tone];
-  return <Text {...rest} style={[theme.typography[variant] as TextStyle, { color }, style]} />;
+  return (
+    <Text
+      {...rest}
+      style={[theme.typography[variant] as TextStyle, { color }, style]}
+    />
+  );
 }
 
 /**
@@ -87,10 +113,20 @@ export function Screen({
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior={fullBleed ? "never" : "automatic"}
         // With insets off, leave room for the floating tab bar by hand.
-        contentContainerStyle={{ paddingTop: topPad, paddingBottom: fullBleed ? 120 : theme.spacing.xxxl }}
+        contentContainerStyle={{
+          paddingTop: topPad,
+          paddingBottom: fullBleed ? 120 : theme.spacing.xxxl,
+        }}
       >
         {band ? <BrandBand /> : null}
-        <View style={[{ paddingHorizontal: theme.spacing.lg, gap: theme.spacing.xl }, contentStyle]}>{children}</View>
+        <View
+          style={[
+            { paddingHorizontal: theme.spacing.lg, gap: theme.spacing.xl },
+            contentStyle,
+          ]}
+        >
+          {children}
+        </View>
       </ScrollView>
     </View>
   );
@@ -104,19 +140,51 @@ export function BrandBand({ height = 460 }: { height?: number }) {
   const { theme } = useTheme();
   const lift = Platform.OS === "ios" ? 160 : 0;
   return (
-    <View style={{ position: "absolute", top: -lift, left: 0, right: 0, height }} pointerEvents="none">
-      <LinearGradient colors={theme.colors.bandTint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-      <LinearGradient colors={[theme.colors.transparent, theme.colors.background]} locations={[0.4, 1]} style={StyleSheet.absoluteFill} />
+    <View
+      style={{ position: "absolute", top: -lift, left: 0, right: 0, height }}
+      pointerEvents="none"
+    >
+      <LinearGradient
+        colors={theme.colors.bandTint}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <LinearGradient
+        colors={[theme.colors.transparent, theme.colors.background]}
+        locations={[0.4, 1]}
+        style={StyleSheet.absoluteFill}
+      />
     </View>
   );
 }
 
-export function ScreenHeader({ title, subtitle, right, display }: { title: string; subtitle?: string; right?: ReactNode; display?: boolean }) {
+export function ScreenHeader({
+  title,
+  subtitle,
+  right,
+  display,
+}: {
+  title: string;
+  subtitle?: string;
+  right?: ReactNode;
+  display?: boolean;
+}) {
   const { theme } = useTheme();
   return (
-    <View style={{ paddingTop: theme.spacing.sm, flexDirection: "row", alignItems: "center", gap: theme.spacing.md }}>
+    <View
+      style={{
+        paddingTop: theme.spacing.sm,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: theme.spacing.md,
+      }}
+    >
       <View style={{ flex: 1, gap: theme.spacing.xs }}>
-        <AppText variant={display ? "display" : "largeTitle"} accessibilityRole="header">
+        <AppText
+          variant={display ? "display" : "largeTitle"}
+          accessibilityRole="header"
+        >
           {title}
         </AppText>
         {subtitle ? (
@@ -125,17 +193,37 @@ export function ScreenHeader({ title, subtitle, right, display }: { title: strin
           </AppText>
         ) : null}
       </View>
-      {right ? <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>{right}</View> : null}
+      {right ? (
+        <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
+          {right}
+        </View>
+      ) : null}
     </View>
   );
 }
 
-export function SectionHeader({ title, action }: { title: string; action?: { label: string; onPress(): void } }) {
+export function SectionHeader({
+  title,
+  action,
+}: {
+  title: string;
+  action?: { label: string; onPress(): void };
+}) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+      }}
+    >
       <AppText variant="title">{title}</AppText>
       {action ? (
-        <Pressable accessibilityRole="button" onPress={action.onPress} hitSlop={10}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={action.onPress}
+          hitSlop={10}
+        >
           <AppText variant="bodyStrong" tone="accent">
             {action.label}
           </AppText>
@@ -173,11 +261,20 @@ export function Button({
 }) {
   const { theme } = useTheme();
   const c = theme.colors;
-  const fg = variant === "primary" ? c.onGradient : variant === "ink" ? c.background : c.text;
+  const fg =
+    variant === "primary"
+      ? c.onGradient
+      : variant === "ink"
+        ? c.background
+        : c.text;
   const off = !!(disabled || loading);
   const body = (
     <>
-      {loading ? <ActivityIndicator color={fg} /> : icon ? <Icon name={icon} size={19} color={fg} /> : null}
+      {loading ? (
+        <ActivityIndicator color={fg} />
+      ) : icon ? (
+        <Icon name={icon} size={19} color={fg} />
+      ) : null}
       <AppText variant="button" style={{ color: fg }}>
         {label}
       </AppText>
@@ -207,24 +304,57 @@ export function Button({
       ]}
     >
       {variant === "primary" ? (
-        <LinearGradient colors={c.gradientButton} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={shape}>
+        <LinearGradient
+          colors={c.gradientButton}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={shape}
+        >
           {body}
         </LinearGradient>
       ) : (
-        <View style={[shape, variant === "ink" ? { backgroundColor: c.text } : { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border }]}>{body}</View>
+        <View
+          style={[
+            shape,
+            variant === "ink"
+              ? { backgroundColor: c.text }
+              : {
+                  backgroundColor: c.surface,
+                  borderWidth: 1,
+                  borderColor: c.border,
+                },
+          ]}
+        >
+          {body}
+        </View>
       )}
     </Pressable>
   );
 }
 
 /** White card with the lilac hairline (the website's `frenz-card` + `frenz-line`). */
-export function Card({ children, style, padded = true }: { children: ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean }) {
+export function Card({
+  children,
+  style,
+  padded = true,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  padded?: boolean;
+}) {
   const { theme } = useTheme();
   return (
     <View
       style={[
-        { backgroundColor: theme.colors.surface, borderRadius: theme.radius.lg, borderWidth: 1, borderColor: theme.colors.border },
-        padded ? { padding: theme.spacing.lg } : { paddingHorizontal: theme.spacing.lg },
+        {
+          backgroundColor: theme.colors.surface,
+          borderRadius: theme.radius.lg,
+          borderWidth: 1,
+          borderColor: theme.colors.border,
+        },
+        padded
+          ? { padding: theme.spacing.lg }
+          : { paddingHorizontal: theme.spacing.lg },
         theme.shadows.card,
         style,
       ]}
@@ -235,12 +365,34 @@ export function Card({ children, style, padded = true }: { children: ReactNode; 
 }
 
 /** A rounded-square icon on a soft violet fill. */
-export function IconChip({ name, size = 40, tone = "accent" }: { name: IconName; size?: number; tone?: "accent" | "neutral" | "danger" }) {
+export function IconChip({
+  name,
+  size = 40,
+  tone = "accent",
+}: {
+  name: IconName;
+  size?: number;
+  tone?: "accent" | "neutral" | "danger";
+}) {
   const { theme } = useTheme();
   const bg = tone === "accent" ? theme.colors.accentSoft : theme.colors.fill;
-  const fg = tone === "accent" ? theme.colors.accentInk : tone === "danger" ? theme.colors.danger : theme.colors.textSecondary;
+  const fg =
+    tone === "accent"
+      ? theme.colors.accentInk
+      : tone === "danger"
+        ? theme.colors.danger
+        : theme.colors.textSecondary;
   return (
-    <View style={{ width: size, height: size, borderRadius: Math.round(size * 0.32), backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: Math.round(size * 0.32),
+        backgroundColor: bg,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
       <Icon name={name} size={Math.round(size * 0.5)} color={fg} />
     </View>
   );
@@ -283,9 +435,16 @@ export function ListRow({
         opacity: pressed ? 0.6 : 1,
       })}
     >
-      <IconChip name={icon} size={36} tone={tone === "danger" ? "danger" : soon ? "neutral" : "accent"} />
+      <IconChip
+        name={icon}
+        size={36}
+        tone={tone === "danger" ? "danger" : soon ? "neutral" : "accent"}
+      />
       <View style={{ flex: 1, gap: 1 }}>
-        <AppText variant="bodyStrong" tone={tone === "danger" ? "danger" : soon ? "secondary" : "primary"}>
+        <AppText
+          variant="bodyStrong"
+          tone={tone === "danger" ? "danger" : soon ? "secondary" : "primary"}
+        >
           {title}
         </AppText>
         {detail ? (
@@ -294,17 +453,51 @@ export function ListRow({
           </AppText>
         ) : null}
       </View>
-      {soon ? <Badge label="Soon" tone="neutral" /> : interactive ? <Icon name="chevron-forward" size={18} color={theme.colors.textSecondary} /> : null}
+      {soon ? (
+        <Badge label="Soon" tone="neutral" />
+      ) : interactive ? (
+        <Icon
+          name="chevron-forward"
+          size={18}
+          color={theme.colors.textSecondary}
+        />
+      ) : null}
     </Pressable>
   );
 }
 
-export function Badge({ label, tone = "accent", center }: { label: string; tone?: "accent" | "neutral" | "onGradient"; center?: boolean }) {
+export function Badge({
+  label,
+  tone = "accent",
+  center,
+}: {
+  label: string;
+  tone?: "accent" | "neutral" | "onGradient";
+  center?: boolean;
+}) {
   const { theme } = useTheme();
-  const bg = tone === "neutral" ? theme.colors.fill : tone === "onGradient" ? theme.colors.onGradientSoft : theme.colors.accentSoft;
-  const fg = tone === "neutral" ? theme.colors.textSecondary : tone === "onGradient" ? theme.colors.onGradient : theme.colors.accentInk;
+  const bg =
+    tone === "neutral"
+      ? theme.colors.fill
+      : tone === "onGradient"
+        ? theme.colors.onGradientSoft
+        : theme.colors.accentSoft;
+  const fg =
+    tone === "neutral"
+      ? theme.colors.textSecondary
+      : tone === "onGradient"
+        ? theme.colors.onGradient
+        : theme.colors.accentInk;
   return (
-    <View style={{ backgroundColor: bg, borderRadius: theme.radius.pill, paddingHorizontal: 9, paddingVertical: 3, alignSelf: center ? "center" : "flex-start" }}>
+    <View
+      style={{
+        backgroundColor: bg,
+        borderRadius: theme.radius.pill,
+        paddingHorizontal: 9,
+        paddingVertical: 3,
+        alignSelf: center ? "center" : "flex-start",
+      }}
+    >
       <AppText variant="label" style={{ color: fg }}>
         {label.toUpperCase()}
       </AppText>
@@ -331,24 +524,77 @@ export function FeatureTile({
   const { theme } = useTheme();
   const c = theme.colors;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flex: 1,
+        transform: [{ scale: pressed ? 0.97 : 1 }],
+      })}
+    >
       <LinearGradient
         colors={colors}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={{ borderRadius: theme.radius.lg, padding: theme.spacing.lg, minHeight: 156, justifyContent: "space-between", overflow: "hidden" }}
+        style={{
+          borderRadius: theme.radius.lg,
+          padding: theme.spacing.lg,
+          minHeight: 156,
+          justifyContent: "space-between",
+          overflow: "hidden",
+        }}
       >
         {/* Two soft discs for depth: static, no blur, no animation (the website's no-heat rule). */}
-        <View style={{ position: "absolute", width: 140, height: 140, borderRadius: 70, right: -44, top: -46, backgroundColor: c.onGradientSoft }} />
-        <View style={{ position: "absolute", width: 76, height: 76, borderRadius: 38, right: 30, bottom: -40, backgroundColor: c.onGradientFaint }} />
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
-          <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: c.onGradientSoft, alignItems: "center", justifyContent: "center" }}>
+        <View
+          style={{
+            position: "absolute",
+            width: 140,
+            height: 140,
+            borderRadius: 70,
+            right: -44,
+            top: -46,
+            backgroundColor: c.onGradientSoft,
+          }}
+        />
+        <View
+          style={{
+            position: "absolute",
+            width: 76,
+            height: 76,
+            borderRadius: 38,
+            right: 30,
+            bottom: -40,
+            backgroundColor: c.onGradientFaint,
+          }}
+        />
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+          }}
+        >
+          <View
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 13,
+              backgroundColor: c.onGradientSoft,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
             <Icon name={icon} size={21} color={c.onGradient} />
           </View>
           {badge ? <Badge label={badge} tone="onGradient" /> : null}
         </View>
         <View style={{ gap: 2 }}>
-          <AppText variant="heading" tone="onGradient" style={{ fontSize: 17, lineHeight: 22 }}>
+          <AppText
+            variant="heading"
+            tone="onGradient"
+            style={{ fontSize: 17, lineHeight: 22 }}
+          >
             {title}
           </AppText>
           <AppText variant="caption" tone="onGradientMuted">
@@ -376,20 +622,48 @@ export function EmptyState({
 }) {
   const { theme } = useTheme();
   return (
-    <View style={{ alignItems: "center", gap: theme.spacing.md, paddingVertical: theme.spacing.xxl, paddingHorizontal: theme.spacing.md }}>
-      <LinearGradient colors={theme.colors.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 78, height: 78, borderRadius: 39, padding: 2.5 }}>
-        <View style={{ flex: 1, borderRadius: 37, backgroundColor: theme.colors.background, alignItems: "center", justifyContent: "center" }}>
+    <View
+      style={{
+        alignItems: "center",
+        gap: theme.spacing.md,
+        paddingVertical: theme.spacing.xxl,
+        paddingHorizontal: theme.spacing.md,
+      }}
+    >
+      <LinearGradient
+        colors={theme.colors.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{ width: 78, height: 78, borderRadius: 39, padding: 2.5 }}
+      >
+        <View
+          style={{
+            flex: 1,
+            borderRadius: 37,
+            backgroundColor: theme.colors.background,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
           <Icon name={icon} size={32} color={theme.colors.accentInk} />
         </View>
       </LinearGradient>
       <AppText variant="title" style={{ textAlign: "center" }}>
         {title}
       </AppText>
-      <AppText variant="callout" tone="secondary" style={{ textAlign: "center", maxWidth: 300 }}>
+      <AppText
+        variant="callout"
+        tone="secondary"
+        style={{ textAlign: "center", maxWidth: 300 }}
+      >
         {body}
       </AppText>
       {tag ? <Badge label={tag} center /> : null}
-      {action ? <View style={{ alignSelf: "stretch", marginTop: theme.spacing.xs }}>{action}</View> : null}
+      {action ? (
+        <View style={{ alignSelf: "stretch", marginTop: theme.spacing.xs }}>
+          {action}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -407,7 +681,16 @@ export function Segmented<T extends string>({
 }) {
   const { theme } = useTheme();
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: "row", backgroundColor: theme.colors.fill, borderRadius: theme.radius.md, padding: 4 }}>
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      style={{
+        flexDirection: "row",
+        backgroundColor: theme.colors.fill,
+        borderRadius: theme.radius.md,
+        padding: 4,
+      }}
+    >
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -418,12 +701,37 @@ export function Segmented<T extends string>({
             accessibilityLabel={o.label}
             onPress={() => onChange(o.value)}
             style={[
-              { flex: 1, minHeight: 42, borderRadius: theme.radius.sm, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6 },
-              on ? [{ backgroundColor: theme.colors.surface }, theme.shadows.card] : null,
+              {
+                flex: 1,
+                minHeight: 42,
+                borderRadius: theme.radius.sm,
+                alignItems: "center",
+                justifyContent: "center",
+                flexDirection: "row",
+                gap: 6,
+              },
+              on
+                ? [
+                    { backgroundColor: theme.colors.surface },
+                    theme.shadows.card,
+                  ]
+                : null,
             ]}
           >
-            {o.icon ? <Icon name={o.icon} size={16} color={on ? theme.colors.text : theme.colors.textSecondary} /> : null}
-            <AppText variant="bodyStrong" style={{ fontSize: 14, color: on ? theme.colors.text : theme.colors.textSecondary }}>
+            {o.icon ? (
+              <Icon
+                name={o.icon}
+                size={16}
+                color={on ? theme.colors.text : theme.colors.textSecondary}
+              />
+            ) : null}
+            <AppText
+              variant="bodyStrong"
+              style={{
+                fontSize: 14,
+                color: on ? theme.colors.text : theme.colors.textSecondary,
+              }}
+            >
               {o.label}
             </AppText>
           </Pressable>
@@ -433,15 +741,32 @@ export function Segmented<T extends string>({
   );
 }
 
-export function Notice({ tone = "info", children }: { tone?: "info" | "error" | "success"; children: ReactNode }) {
+export function Notice({
+  tone = "info",
+  children,
+}: {
+  tone?: "info" | "error" | "success";
+  children: ReactNode;
+}) {
   const { theme } = useTheme();
-  const icon: IconName = tone === "error" ? "alert-circle" : tone === "success" ? "checkmark-circle" : "information-circle";
-  const color = tone === "error" ? theme.colors.danger : tone === "success" ? theme.colors.accentInk : theme.colors.textSecondary;
+  const icon: IconName =
+    tone === "error"
+      ? "alert-circle"
+      : tone === "success"
+        ? "checkmark-circle"
+        : "information-circle";
+  const color =
+    tone === "error"
+      ? theme.colors.danger
+      : tone === "success"
+        ? theme.colors.accentInk
+        : theme.colors.textSecondary;
   return (
     <View
       accessibilityRole={tone === "error" ? "alert" : undefined}
       style={{
-        backgroundColor: tone === "info" ? theme.colors.fill : theme.colors.accentSoft,
+        backgroundColor:
+          tone === "info" ? theme.colors.fill : theme.colors.accentSoft,
         borderRadius: theme.radius.md,
         padding: theme.spacing.md,
         flexDirection: "row",
@@ -449,7 +774,15 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "error" | 
       }}
     >
       <Icon name={icon} size={18} color={color} />
-      <AppText variant="callout" style={{ flex: 1, fontSize: 14, lineHeight: 20, color: tone === "error" ? theme.colors.danger : theme.colors.text }}>
+      <AppText
+        variant="callout"
+        style={{
+          flex: 1,
+          fontSize: 14,
+          lineHeight: 20,
+          color: tone === "error" ? theme.colors.danger : theme.colors.text,
+        }}
+      >
         {children}
       </AppText>
     </View>
@@ -457,40 +790,120 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "error" | 
 }
 
 /** A round avatar with the brand-gradient ring. Shows the photo when there is one. */
-export function Avatar({ uri, size = 72, ring = true, label }: { uri?: string | null; size?: number; ring?: boolean; label: string }) {
+export function Avatar({
+  uri,
+  size = 72,
+  ring = true,
+  label,
+}: {
+  uri?: string | null;
+  size?: number;
+  ring?: boolean;
+  label: string;
+}) {
   const { theme } = useTheme();
   const inner = size - (ring ? 8 : 0);
   const face = uri ? (
-    <Image source={{ uri }} accessibilityLabel={label} style={{ width: inner, height: inner, borderRadius: inner / 2, backgroundColor: theme.colors.fill }} />
+    <Image
+      source={{ uri }}
+      accessibilityLabel={label}
+      style={{
+        width: inner,
+        height: inner,
+        borderRadius: inner / 2,
+        backgroundColor: theme.colors.fill,
+      }}
+    />
   ) : (
-    <View accessibilityLabel={label} style={{ width: inner, height: inner, borderRadius: inner / 2, backgroundColor: theme.colors.accentSoft, alignItems: "center", justifyContent: "center" }}>
-      <Icon name="person" size={Math.round(inner * 0.46)} color={theme.colors.accentInk} />
+    <View
+      accessibilityLabel={label}
+      style={{
+        width: inner,
+        height: inner,
+        borderRadius: inner / 2,
+        backgroundColor: theme.colors.accentSoft,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Icon
+        name="person"
+        size={Math.round(inner * 0.46)}
+        color={theme.colors.accentInk}
+      />
     </View>
   );
   if (!ring) return face;
   return (
-    <LinearGradient colors={theme.colors.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: size, borderRadius: size / 2, alignItems: "center", justifyContent: "center" }}>
-      <View style={{ width: size - 4, height: size - 4, borderRadius: (size - 4) / 2, backgroundColor: theme.colors.background, alignItems: "center", justifyContent: "center" }}>{face}</View>
+    <LinearGradient
+      colors={theme.colors.gradient}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <View
+        style={{
+          width: size - 4,
+          height: size - 4,
+          borderRadius: (size - 4) / 2,
+          backgroundColor: theme.colors.background,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        {face}
+      </View>
     </LinearGradient>
   );
 }
 
 /** The Frenz mark (from public/icon-1024.png, transparent background). */
 export function FrenzMark({ size = 36 }: { size?: number }) {
-  return <Image source={require("../../assets/splash-icon.png")} accessibilityLabel="Frenz" style={{ width: size, height: size }} resizeMode="contain" />;
+  return (
+    <Image
+      source={require("../../assets/splash-icon.png")}
+      accessibilityLabel="Frenz"
+      style={{ width: size, height: size }}
+      resizeMode="contain"
+    />
+  );
 }
 
 export function Divider({ label }: { label?: string }) {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md }}>
-      <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border }} />
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: theme.spacing.md,
+      }}
+    >
+      <View
+        style={{
+          flex: 1,
+          height: StyleSheet.hairlineWidth,
+          backgroundColor: theme.colors.border,
+        }}
+      />
       {label ? (
         <AppText variant="caption" tone="secondary">
           {label}
         </AppText>
       ) : null}
-      <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border }} />
+      <View
+        style={{
+          flex: 1,
+          height: StyleSheet.hairlineWidth,
+          backgroundColor: theme.colors.border,
+        }}
+      />
     </View>
   );
 }

@@ -228,3 +228,56 @@ export interface AppMediaPreview {
   creator: string | null;
   formats: { formatId: string; kind: "video" | "audio" | "image"; label: string; ext: string; filesize: number | null }[];
 }
+
+/* ── Friends & Explore (website routes /api/search, /api/friends, /api/people/suggestions, /api/explore) ── */
+
+export type FriendshipState = "self" | "friends" | "outgoing" | "incoming" | "none";
+
+/** A person in search results or suggestions. */
+export interface PersonCard {
+  id: string;
+  handle: string;
+  displayName: string;
+  avatarUrl: string | null;
+  isVerified: boolean;
+  followersCount: number;
+  isFollowing: boolean;
+  /** Suggestions only: why they're suggested (never names a private connection). */
+  reason?: string;
+}
+
+/** A post as the grids draw it (a subset of the website's PostCard). */
+export interface PostTile {
+  id: string;
+  mediaKind: "video" | "audio" | "image";
+  thumbnailUrl: string | null;
+  mediaUrl: string | null;
+  albumCount?: number;
+  likesCount: number;
+}
+
+export interface SearchResults {
+  people: PersonCard[];
+  posts: PostTile[];
+}
+
+export interface FriendUser {
+  id: string;
+  handle: string;
+  displayName: string;
+  avatarUrl: string | null;
+  isVerified: boolean;
+}
+
+export interface FriendRequest {
+  id: string;
+  note: string | null;
+  createdAt: string;
+  user: FriendUser;
+}
+
+export interface FriendsList {
+  friends: { since: string; user: FriendUser }[];
+  incoming: FriendRequest[];
+  outgoing: FriendRequest[];
+}

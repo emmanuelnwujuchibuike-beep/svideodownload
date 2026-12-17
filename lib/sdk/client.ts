@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse } from "./types";
+import type { ApiEnvelope, FriendshipState, FriendsList, PersonCard, PostTile, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -107,6 +107,38 @@ export class FrenzsaveClient {
   /** The current Bearer token, for a request the SDK doesn't make itself (a native file download). */
   async bearerToken(): Promise<string | null> {
     return this.getToken ? ((await this.getToken()) ?? null) : null;
+  }
+
+  /** Search people and posts (website /api/search; Bearer gives "already following" flags). */
+  async search(q: string, signal?: AbortSignal): Promise<SearchResults> {
+    const r = await this.action<Partial<SearchResults>>("/api/search", { query: { q, type: "all" }, signal });
+    return { people: r.people ?? [], posts: r.posts ?? [] };
+  }
+
+  /** The member's friends and pending requests (website /api/friends). */
+  async friends(signal?: AbortSignal): Promise<FriendsList> {
+    const r = await this.action<Partial<FriendsList>>("/api/friends", { signal });
+    return { friends: r.friends ?? [], incoming: r.incoming ?? [], outgoing: r.outgoing ?? [] };
+  }
+
+  /** Send, accept, decline or ignore a friend request with someone. */
+  friendAction(userId: string, action: "request" | "accept" | "decline" | "ignore", source: "search" | "suggestion" | "profile" | "other" = "other"): Promise<{ ok: true; state: FriendshipState }> {
+    return this.action(`/api/friends/${encodeURIComponent(userId)}`, { method: "POST", body: action === "request" ? { action, source } : { action } });
+  }
+
+  /** Cancel your pending request to someone, or unfriend them. */
+  friendRemove(userId: string): Promise<{ ok: true; state: FriendshipState }> {
+    return this.action(`/api/friends/${encodeURIComponent(userId)}`, { method: "DELETE" });
+  }
+
+  /** People you may know (website /api/people/suggestions). */
+  async peopleSuggestions(limit = 20, signal?: AbortSignal): Promise<PersonCard[]> {
+    return (await this.action<{ people?: PersonCard[] }>("/api/people/suggestions", { query: { limit }, signal })).people ?? [];
+  }
+
+  /** Explore's trending posts (website /api/explore). */
+  async explore(signal?: AbortSignal): Promise<PostTile[]> {
+    return (await this.action<{ posts?: PostTile[] }>("/api/explore", { query: { sort: "trending" }, signal })).posts ?? [];
   }
 
   /** The signed-in member's own profile: hero fields, figures, first posts and saved posts. */

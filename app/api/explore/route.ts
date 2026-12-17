@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { isCategory } from "@/lib/social/categories";
 import { getFeed, type FeedSort } from "@/lib/social/feed";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestUser } from "@/lib/auth/request-user";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,11 +19,8 @@ export async function GET(request: Request) {
 
   let viewerId: string | null = null;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    viewerId = user?.id ?? null;
+    // Website cookie or the native app's Bearer token (signed-out visitors still get the trending page).
+    viewerId = (await getRequestUser(request))?.id ?? null;
   } catch {
     /* anon */
   }

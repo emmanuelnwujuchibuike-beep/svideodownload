@@ -1,0 +1,56 @@
+import { Image, StyleSheet, useWindowDimensions, View } from "react-native";
+
+import { Icon } from "@/components/ui";
+import { useTheme } from "@/theme/ThemeProvider";
+
+/** What a grid tile needs — a profile tile or an Explore/search post. */
+export interface GridTile {
+  id: string;
+  mediaKind: "video" | "audio" | "image";
+  thumbnailUrl: string | null;
+  mediaUrl: string | null;
+  albumCount?: number;
+}
+
+/** The 3-column post grid used on Profile and Explore (4:5 tiles, a play mark on videos, a stack mark on albums). */
+export function PostGrid({ tiles }: { tiles: GridTile[] }) {
+  const { theme } = useTheme();
+  const { width } = useWindowDimensions();
+  const size = Math.floor((width - 4) / 3);
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2 }}>
+      {tiles.map((t) => {
+        const uri =
+          t.thumbnailUrl ?? (t.mediaKind === "image" ? t.mediaUrl : null);
+        return (
+          <View
+            key={t.id}
+            style={{
+              width: size,
+              height: size * 1.25,
+              backgroundColor: theme.colors.fill,
+            }}
+          >
+            {uri ? (
+              <Image
+                source={{ uri }}
+                style={StyleSheet.absoluteFill}
+                resizeMode="cover"
+                accessibilityLabel="Post"
+              />
+            ) : null}
+            {t.mediaKind === "video" ? (
+              <View style={{ position: "absolute", top: 6, right: 6 }}>
+                <Icon name="play" size={16} color={theme.colors.onGradient} />
+              </View>
+            ) : (t.albumCount ?? 1) > 1 ? (
+              <View style={{ position: "absolute", top: 6, right: 6 }}>
+                <Icon name="copy" size={15} color={theme.colors.onGradient} />
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}

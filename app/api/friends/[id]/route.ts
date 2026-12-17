@@ -12,7 +12,7 @@ import {
 import { friendErrorFor } from "@/lib/social/friend-requests/errors";
 import { NOTE_MAX, REQUEST_SOURCES } from "@/lib/social/friend-requests/trust";
 import { bumpSuggestionVersion } from "@/lib/social/people/engine";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestUser } from "@/lib/auth/request-user";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,12 +29,9 @@ const schema = z.object({
   source: z.enum(REQUEST_SOURCES).optional(),
 });
 
-async function requireUser() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  return user;
+/** Website cookie or the native app's Bearer token. The writes below run server-side with the user's id. */
+async function requireUser(request: Request) {
+  return getRequestUser(request);
 }
 
 /** POST /api/friends/:id — { action: request|accept|decline, note? } toward user :id. */
@@ -42,7 +39,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Bad id." }, { status: 400 });
 
-  const user = await requireUser();
+  const user = await requireUser(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const { success } = await assistantLimiter.limit(`friend:${user.id}`);
@@ -73,11 +70,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 }
 
 /** DELETE /api/friends/:id — cancel your pending request, or unfriend. */
-export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Bad id." }, { status: 400 });
 
-  const user = await requireUser();
+  const user = await requireUser(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const state = await friendshipState(user.id, id);

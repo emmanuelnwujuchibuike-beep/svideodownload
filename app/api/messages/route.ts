@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 
+import { getSessionUser } from "@/lib/api/authenticate";
 import { type PushPriority, sendSmartPush } from "@/lib/notifications/smart-delivery";
 import { messageLimiter } from "@/lib/rate-limit";
 import { parseMentionedHandles } from "@/lib/social/message-meta";
@@ -10,7 +11,6 @@ import { listIncomingFriendRequests } from "@/lib/social/friends";
 import { listConversations, sendMessage, viewerTypingIndicatorsEnabled, type AttachmentInput } from "@/lib/social/messages";
 import { readSubPostGate } from "@/lib/sub/posts";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,10 +21,8 @@ const MAX_PARTIAL_IDS = 20;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Web (cookie) or the native app (Authorization: Bearer) — docs/API.md.
+  const user = await getSessionUser(request);
   if (!user) return NextResponse.json({ conversations: [] });
 
   /*
@@ -159,10 +157,8 @@ const schema = z
 
 /** POST /api/messages — send a message in a conversation (direct or group). */
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Web (cookie) or the native app (Authorization: Bearer) — docs/API.md.
+  const user = await getSessionUser(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const { success } = await messageLimiter.limit(`msg:${user.id}`);

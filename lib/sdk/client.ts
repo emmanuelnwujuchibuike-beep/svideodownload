@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedResponse, FeedSort, MeResponse, Page } from "./types";
+import type { ApiEnvelope, FeedResponse, FeedSort, InboxResponse, MeResponse, Page, ThreadResponse } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -128,6 +128,28 @@ export class FrenzsaveClient {
   /** Authorize a direct download (enforces the free daily cap server-side). */
   authorizeDownload(postId: string): Promise<{ url: string; filename: string; remaining: number | null }> {
     return this.action(`/api/posts/${postId}/download`, { method: "POST" });
+  }
+
+  /* ------------------------------- messaging ------------------------------ */
+
+  /** The signed-in member's inbox (pinned first, then newest). Signed out → empty. */
+  inbox(signal?: AbortSignal): Promise<InboxResponse> {
+    return this.action<InboxResponse>("/api/messages", { method: "GET", signal });
+  }
+  /**
+   * One thread. Opening it marks it read unless `peek`; pass the previous
+   * response's `syncedAt` as `since` to get only what changed.
+   */
+  thread(conversationId: string, opts: { since?: string; peek?: boolean; signal?: AbortSignal } = {}): Promise<ThreadResponse> {
+    return this.action<ThreadResponse>(`/api/messages/${conversationId}`, {
+      method: "GET",
+      query: { since: opts.since, peek: opts.peek ? 1 : undefined },
+      signal: opts.signal,
+    });
+  }
+  /** Send a text message. `clientId` makes a retried send safe (the server dedupes on it). */
+  sendMessage(input: { conversationId: string; body: string; clientId: string }): Promise<{ ok: true; id: string; duplicate: boolean }> {
+    return this.action(`/api/messages`, { method: "POST", body: input });
   }
 
   /**

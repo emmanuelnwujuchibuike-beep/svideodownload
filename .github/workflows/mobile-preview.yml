@@ -9,6 +9,7 @@
 #   EXPO_TOKEN                     required — an expo.dev access token
 #   EXPO_PUBLIC_SUPABASE_URL       optional — same value as the website's NEXT_PUBLIC_SUPABASE_URL
 #   EXPO_PUBLIC_SUPABASE_ANON_KEY  optional — the PUBLIC anon key only, never the service-role key
+#   EXPO_PUBLIC_CF_STREAM_CUSTOMER_CODE optional — the website's NEXT_PUBLIC_CF_STREAM_CUSTOMER_CODE
 # Without the Supabase pair the app opens but shows that sign-in isn't set up.
 name: Mobile preview (Expo Go)
 
@@ -72,6 +73,7 @@ jobs:
         env:
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_CF_STREAM_CUSTOMER_CODE: ${{ secrets.EXPO_PUBLIC_CF_STREAM_CUSTOMER_CODE }}
         run: eas update --branch preview --message "${{ github.sha }}" --non-interactive
 
       - name: Where to open it

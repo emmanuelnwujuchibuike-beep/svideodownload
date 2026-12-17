@@ -11,6 +11,8 @@ export interface PublicEnv {
   supabaseAnonKey: string | null;
   googleEnabled: boolean;
   appleEnabled: boolean;
+  /** Cloudflare Stream's public customer code (the website's NEXT_PUBLIC_CF_STREAM_CUSTOMER_CODE), for videos stored only in Stream. */
+  streamCustomerCode: string | null;
 }
 
 function clean(value: string | undefined): string | null {
@@ -24,6 +26,7 @@ export const env: PublicEnv = {
   supabaseAnonKey: clean(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY),
   googleEnabled: process.env.EXPO_PUBLIC_AUTH_GOOGLE === "1",
   appleEnabled: process.env.EXPO_PUBLIC_AUTH_APPLE === "1",
+  streamCustomerCode: clean(process.env.EXPO_PUBLIC_CF_STREAM_CUSTOMER_CODE),
 };
 
 /** Names of the variables still missing — shown in the app instead of a silent failure. */

@@ -81,6 +81,15 @@ export interface FeedItem {
   viewerSaved: boolean;
   isFollowing: boolean;
   isOwner: boolean;
+  /** Cloudflare Stream UID (null → play `mediaUrl`). */
+  streamUid?: string | null;
+  /** Natural pixel size of the media, when known. */
+  mediaWidth?: number | null;
+  mediaHeight?: number | null;
+  /** Album/carousel items, in order (multi-media posts only). */
+  mediaItems?: { url: string; kind: "image" | "video"; thumbnailUrl: string | null; width: number | null; height: number | null }[];
+  /** Present only on Frenz AI posts. */
+  contentType?: "ai_video" | "ai_audio";
 }
 
 export interface FeedResponse {
@@ -92,4 +101,75 @@ export interface FeedResponse {
 export interface Page<T> {
   items: T[];
   nextCursor: string | null;
+}
+
+/* ------------------------------- messaging ------------------------------- */
+// Mirrors (a subset of) lib/social/messages.ts — the fields every client renders.
+
+export interface ChatUser {
+  id: string;
+  handle: string;
+  displayName: string;
+  avatarUrl: string | null;
+  isVerified: boolean;
+}
+
+export type ChatLastKind = "location" | "contact" | "poll" | "image" | "video" | "audio" | "file" | null;
+
+export interface ChatConversation {
+  id: string;
+  type: "direct" | "group" | "secret";
+  title: string | null;
+  avatarUrl: string | null;
+  other: ChatUser | null;
+  memberCount: number;
+  lastBody: string | null;
+  lastMessageKind: ChatLastKind;
+  lastAt: string;
+  fromMe: boolean;
+  lastStatus: "sent" | "delivered" | "seen" | null;
+  unread: boolean;
+  unreadCount: number;
+  muted: boolean;
+  archived: boolean;
+  pinned: boolean;
+  streakDays: number;
+}
+
+export interface InboxResponse {
+  conversations: ChatConversation[];
+  unread?: number;
+}
+
+export interface ChatAttachment {
+  id: string;
+  kind: "image" | "video" | "audio" | "file";
+  url: string;
+  thumbnailUrl: string | null;
+  width: number | null;
+  height: number | null;
+  durationMs: number | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  body: string;
+  createdAt: string;
+  mine: boolean;
+  senderId: string;
+  encryptionIv: string | null;
+  deliveredAt: string | null;
+  readAt: string | null;
+  replyTo: { id: string; body: string; senderId: string; deleted: boolean } | null;
+  editedAt: string | null;
+  deletedAt: string | null;
+  pinned: boolean;
+  reactions: { emoji: string; count: number; mine: boolean }[];
+  attachments: ChatAttachment[];
+  metadata: Record<string, unknown> | null;
+}
+
+export interface ThreadResponse {
+  messages: ChatMessage[];
+  syncedAt: string;
 }

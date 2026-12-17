@@ -3,8 +3,8 @@ import { z } from "zod";
 
 import { pushSocialEvent } from "@/lib/push/social-push";
 import { trackLimiter } from "@/lib/rate-limit";
-import { createClient } from "@/lib/supabase/server";
 import { isMissingColumn } from "@/lib/supabase/missing-column";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,10 +20,8 @@ const schema = z.object({
 async function ctx(request: Request, idPromise: Promise<{ id: string }>) {
   const { id } = await idPromise;
   if (!UUID.test(id)) return { error: NextResponse.json({ error: "Bad id." }, { status: 400 }) } as const;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Web (cookie) or the native app (Authorization: Bearer); either way the writes run under the member's own RLS.
+  const { supabase, user } = await getRequestSupabase(request);
   if (!user) return { error: NextResponse.json({ error: "Sign in required." }, { status: 401 }) } as const;
   let body: unknown;
   try {

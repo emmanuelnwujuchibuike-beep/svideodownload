@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { getSessionUser } from "@/lib/api/authenticate";
 import { getConversation } from "@/lib/social/messages";
-import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,10 +32,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Web (cookie) or the native app (Authorization: Bearer) — docs/API.md.
+  const user = await getSessionUser(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const url = new URL(request.url);

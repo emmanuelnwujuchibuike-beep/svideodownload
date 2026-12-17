@@ -68,6 +68,10 @@ export interface Colors {
   /** White washes on gradients (discs, icon wells, badges). */
   onGradientSoft: string;
   onGradientFaint: string;
+  /** The chat's lilac ground and the sent bubble's gradient (design/Chat.dc.html). */
+  chatGround: string;
+  bubbleMine: [string, string];
+  bubbleTheirs: string;
   /** The page colour at 0 alpha — fades end in the page's own hue, never grey. */
   transparent: string;
   danger: string;
@@ -102,6 +106,9 @@ export function colorsFor(scheme: Scheme): Colors {
     onGradientSoft: hslaFromChannels(token("primary-foreground")[scheme], 0.2),
     onGradientFaint: hslaFromChannels(token("primary-foreground")[scheme], 0.1),
     transparent: hslaFromChannels(token("frenz-page")[scheme], 0),
+    chatGround: pick("frenz-chat", scheme),
+    bubbleMine: [pick("frenz-blue", scheme), pick("frenz-bubble-end", scheme)],
+    bubbleTheirs: pick(scheme === "light" ? "frenz-card" : "secondary", scheme),
     // The registry has no destructive token yet; this is the only native-only colour (see AGENTS.md → Gap ledger).
     danger: scheme === "light" ? "hsl(0, 72%, 45%)" : "hsl(0, 85%, 66%)",
     tabInactive: pick("frenz-muted", scheme),

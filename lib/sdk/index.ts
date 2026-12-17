@@ -13,6 +13,13 @@ export type { FrenzsaveClientOptions, TokenProvider } from "./client";
 export type {
   ApiEnvelope,
   BillingPlan,
+  ChatAttachment,
+  ChatConversation,
+  ChatLastKind,
+  ChatMessage,
+  ChatUser,
+  InboxResponse,
+  ThreadResponse,
   ErrorCode,
   FeedItem,
   FeedPublisher,

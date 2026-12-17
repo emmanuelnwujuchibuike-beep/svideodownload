@@ -138,10 +138,24 @@ export function Screen({
  */
 export function BrandBand({ height = 460 }: { height?: number }) {
   const { theme } = useTheme();
+  /*
+    iOS lets a page be pulled down past its top (the bounce, and pull-to-refresh). The band reaches far above
+    the screen so that pull shows the brand tint, never the white page behind it (owner, 2026-12-17). Where it
+    ends at the bottom, and where it starts fading, are exactly as before.
+  */
+  const above = Platform.OS === "ios" ? 1200 : 0;
   const lift = Platform.OS === "ios" ? 160 : 0;
+  const total = height + above - lift;
+  const fadeFrom = (above - lift + 0.4 * height) / total;
   return (
     <View
-      style={{ position: "absolute", top: -lift, left: 0, right: 0, height }}
+      style={{
+        position: "absolute",
+        top: -above,
+        left: 0,
+        right: 0,
+        height: total,
+      }}
       pointerEvents="none"
     >
       <LinearGradient
@@ -152,7 +166,7 @@ export function BrandBand({ height = 460 }: { height?: number }) {
       />
       <LinearGradient
         colors={[theme.colors.transparent, theme.colors.background]}
-        locations={[0.4, 1]}
+        locations={[fadeFrom, 1]}
         style={StyleSheet.absoluteFill}
       />
     </View>

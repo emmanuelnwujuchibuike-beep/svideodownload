@@ -18,6 +18,7 @@ import {
   ActivityIndicator,
   Image,
   Linking,
+  Platform,
   Pressable,
   Share,
   StyleSheet,
@@ -80,43 +81,61 @@ function Cover({
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ height: 176 + insets.top, overflow: "hidden" }}>
-      {bannerUrl ? (
-        <>
-          <Image
-            source={{ uri: bannerUrl }}
-            style={StyleSheet.absoluteFill}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
-          <LinearGradient
-            colors={[theme.colors.transparent, theme.colors.background]}
-            locations={[0.45, 1]}
-            style={StyleSheet.absoluteFill}
-          />
-        </>
-      ) : (
-        <>
-          <LinearGradient
-            colors={theme.colors.bandTint}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={StyleSheet.absoluteFill}
-          />
-          <LinearGradient
-            colors={[theme.colors.transparent, theme.colors.background]}
-            locations={[0.5, 1]}
-            style={StyleSheet.absoluteFill}
-          />
-        </>
-      )}
-      <View
-        style={{
-          paddingTop: insets.top + theme.spacing.sm,
-          paddingHorizontal: theme.spacing.lg,
-        }}
-      >
-        {children}
+    <View style={{ height: 176 + insets.top }}>
+      {/* iOS lets the page be pulled down past its top: show the brand tint there, never the white behind. */}
+      {Platform.OS === "ios" ? (
+        <LinearGradient
+          colors={theme.colors.bandTint}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: -1200,
+            left: 0,
+            right: 0,
+            height: 1200,
+          }}
+        />
+      ) : null}
+      <View style={{ height: 176 + insets.top, overflow: "hidden" }}>
+        {bannerUrl ? (
+          <>
+            <Image
+              source={{ uri: bannerUrl }}
+              style={StyleSheet.absoluteFill}
+              resizeMode="cover"
+              accessibilityIgnoresInvertColors
+            />
+            <LinearGradient
+              colors={[theme.colors.transparent, theme.colors.background]}
+              locations={[0.45, 1]}
+              style={StyleSheet.absoluteFill}
+            />
+          </>
+        ) : (
+          <>
+            <LinearGradient
+              colors={theme.colors.bandTint}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              colors={[theme.colors.transparent, theme.colors.background]}
+              locations={[0.5, 1]}
+              style={StyleSheet.absoluteFill}
+            />
+          </>
+        )}
+        <View
+          style={{
+            paddingTop: insets.top + theme.spacing.sm,
+            paddingHorizontal: theme.spacing.lg,
+          }}
+        >
+          {children}
+        </View>
       </View>
     </View>
   );

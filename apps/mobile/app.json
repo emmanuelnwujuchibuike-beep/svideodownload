@@ -48,6 +48,12 @@
     },
     "runtimeVersion": {
       "policy": "appVersion"
+    },
+    "owner": "emmanuelstudios-team",
+    "extra": {
+      "eas": {
+        "projectId": "79b45a3f-28a0-4cc3-bebe-92e6f77bffc3"
+      }
     }
   }
 }

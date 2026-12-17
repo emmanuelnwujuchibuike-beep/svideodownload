@@ -63,13 +63,10 @@ jobs:
       - name: Checks
         run: npm run typecheck && npm run lint && npm test
 
-      # Links (or on the first run, creates) the "frenz" project in the token's Expo
-      # account and fills in its update settings. Only this runner's copy of app.json
-      # changes; nothing is committed back.
-      - name: Link Expo project
-        run: |
-          eas init --non-interactive --force
-          eas update:configure --platform all --non-interactive
+      # app.json already names the Expo project (owner + extra.eas.projectId). This
+      # fills in its update settings on this runner's copy only; nothing is committed back.
+      - name: Configure updates
+        run: eas update:configure --platform all --non-interactive
 
       - name: Publish update
         env:
@@ -79,6 +76,5 @@ jobs:
 
       - name: Where to open it
         run: |
-          OWNER=$(eas whoami 2>/dev/null | head -n1)
           echo "### Open in Expo Go" >> "$GITHUB_STEP_SUMMARY"
-          echo "https://expo.dev/accounts/${OWNER}/projects/frenz/updates — tap the newest update, then **Open with Expo Go** (or scan its QR code)." >> "$GITHUB_STEP_SUMMARY"
+          echo "https://expo.dev/accounts/emmanuelstudios-team/projects/frenz/updates — tap the newest update, then **Open with Expo Go** (or scan its QR code)." >> "$GITHUB_STEP_SUMMARY"

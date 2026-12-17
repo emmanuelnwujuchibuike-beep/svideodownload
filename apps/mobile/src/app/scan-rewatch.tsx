@@ -301,7 +301,33 @@ export default function ScanRewatchScreen() {
                 paddingVertical: theme.spacing.md,
               }}
             />
-            {link ? null : (
+            {link ? (
+              // Clears the link and whatever it showed (the message, the preview, or the finished save).
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Clear link"
+                hitSlop={8}
+                disabled={save.status === "saving"}
+                onPress={() => {
+                  setLink("");
+                  setResult({ kind: "empty" });
+                  setSave({ status: "idle" });
+                }}
+                style={({ pressed }) => ({
+                  width: 44,
+                  height: 44,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: save.status === "saving" ? 0.3 : pressed ? 0.6 : 1,
+                })}
+              >
+                <Icon
+                  name="close-circle"
+                  size={22}
+                  color={theme.colors.textSecondary}
+                />
+              </Pressable>
+            ) : (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Paste from clipboard"

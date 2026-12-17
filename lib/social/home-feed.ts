@@ -513,13 +513,15 @@ function seededUnit(seed: string, id: string): number {
  * viewer is genuinely allowed to see (their own, or a followed friend's
  * followers-only post) must still open instantly from their own grid.
  */
-export async function getFeedItemById(id: string, viewerId: string | null): Promise<FeedItem | null> {
+export async function getFeedItemById(id: string, viewerId: string | null, opts: { safeOnly?: boolean } = {}): Promise<FeedItem | null> {
   if (!hasSupabase) return null;
   try {
     const db = createAdminClient();
     const { data } = await db.from("posts").select(SELECT).eq("id", id).maybeSingle();
     const row = data as Row | null;
     if (!row || !(await canSeePost(db, { ...row, visibility: row.visibility as Visibility }, viewerId))) return null;
+    // The native apps never show a post marked sensitive, whatever the viewer's setting (as getHomeFeed's safeOnly).
+    if (opts.safeOnly && row.is_nsfw) return null;
 
     const { data: prof } = await db
       .from("profiles")

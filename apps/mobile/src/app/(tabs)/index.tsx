@@ -238,6 +238,7 @@ export default function HomeScreen() {
             signedIn={signedIn}
             onReact={(i, t) => void onReact(i, t)}
             onNeedSignIn={() => router.push("/sign-in")}
+            onComments={(i) => router.push(`/post/${i.id}`)}
           />
         )}
         ListHeaderComponent={header}

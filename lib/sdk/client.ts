@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FriendshipState, FriendsList, PersonCard, PostTile, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse } from "./types";
+import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -139,6 +139,22 @@ export class FrenzsaveClient {
   /** Explore's trending posts (website /api/explore). */
   async explore(signal?: AbortSignal): Promise<PostTile[]> {
     return (await this.action<{ posts?: PostTile[] }>("/api/explore", { query: { sort: "trending" }, signal })).posts ?? [];
+  }
+
+  /** One post in the feed's shape (website /api/posts/[id]/feed-item; the apps never get a sensitive post). */
+  async postItem(id: string, signal?: AbortSignal): Promise<FeedItem> {
+    return (await this.action<{ item: FeedItem }>(`/api/posts/${encodeURIComponent(id)}/feed-item`, { signal })).item;
+  }
+
+  /** A post's comments, threaded, and whether the viewer may comment. */
+  async comments(postId: string, signal?: AbortSignal): Promise<CommentsResponse> {
+    const r = await this.action<Partial<CommentsResponse>>(`/api/posts/${encodeURIComponent(postId)}/comments`, { signal });
+    return { comments: r.comments ?? [], canComment: !!r.canComment, loggedIn: !!r.loggedIn };
+  }
+
+  /** Post a comment (or a reply, with parentId). Blocks, mutes, filters and rate limits apply on the server. */
+  addComment(postId: string, body: string, parentId: string | null = null): Promise<{ ok: true; id: string }> {
+    return this.action(`/api/posts/${encodeURIComponent(postId)}/comments`, { method: "POST", body: { body, parentId } });
   }
 
   /** The signed-in member's own profile: hero fields, figures, first posts and saved posts. */

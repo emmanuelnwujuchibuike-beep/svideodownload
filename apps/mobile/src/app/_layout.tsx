@@ -57,6 +57,7 @@ function RootStack() {
         <Stack.Screen name="settings" options={{ title: "" }} />
         <Stack.Screen name="chat/[id]" options={{ title: "" }} />
         <Stack.Screen name="edit-profile" options={{ title: "" }} />
+        <Stack.Screen name="post/[id]" options={{ title: "" }} />
         <Stack.Screen
           name="tools"
           options={{

@@ -202,11 +202,13 @@ function SignedIn({
   limited,
   onTools,
   onEdit,
+  onOpen,
 }: {
   p: OwnProfile;
   limited: boolean;
   onTools(): void;
   onEdit(): void;
+  onOpen(id: string): void;
 }) {
   const { theme } = useTheme();
   const [tab, setTab] = useState<Tab>("Posts");
@@ -517,7 +519,7 @@ function SignedIn({
 
           {tiles.length ? (
             <View style={{ marginTop: 2 }}>
-              <PostGrid tiles={tiles} />
+              <PostGrid tiles={tiles} onOpen={onOpen} />
             </View>
           ) : (
             <EmptyState
@@ -601,6 +603,7 @@ export default function ProfileScreen() {
             limited={state.limited ?? false}
             onTools={() => router.push("/tools")}
             onEdit={() => router.push("/edit-profile")}
+            onOpen={(id) => router.push(`/post/${id}`)}
           />
         </Screen>
         {bar}

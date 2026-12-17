@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getFeedItemById } from "@/lib/social/home-feed";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestUser } from "@/lib/auth/request-user";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,16 +16,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * PostViewer) instead of navigating to `/p/[id]` — owner: "the images in
  * feed enters another page before opening, i want it to open instantly."
  */
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  const item = await getFeedItemById(id, user?.id ?? null);
+  // Website cookie or the native app's Bearer token. The apps never open a post marked sensitive (as in their feed).
+  const user = await getRequestUser(request);
+  const client = request.headers.get("x-client");
+  const item = await getFeedItemById(id, user?.id ?? null, { safeOnly: client === "ios" || client === "android" });
   if (!item) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
   return NextResponse.json({ item }, { headers: { "Cache-Control": "private, no-store" } });

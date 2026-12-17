@@ -1,4 +1,10 @@
-import { Image, StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+  Image,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 import { Icon } from "@/components/ui";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -13,7 +19,13 @@ export interface GridTile {
 }
 
 /** The 3-column post grid used on Profile and Explore (4:5 tiles, a play mark on videos, a stack mark on albums). */
-export function PostGrid({ tiles }: { tiles: GridTile[] }) {
+export function PostGrid({
+  tiles,
+  onOpen,
+}: {
+  tiles: GridTile[];
+  onOpen?(id: string): void;
+}) {
   const { theme } = useTheme();
   const { width } = useWindowDimensions();
   const size = Math.floor((width - 4) / 3);
@@ -23,20 +35,27 @@ export function PostGrid({ tiles }: { tiles: GridTile[] }) {
         const uri =
           t.thumbnailUrl ?? (t.mediaKind === "image" ? t.mediaUrl : null);
         return (
-          <View
+          <Pressable
             key={t.id}
-            style={{
+            accessibilityRole="button"
+            accessibilityLabel={
+              t.mediaKind === "video" ? "Open video" : "Open post"
+            }
+            disabled={!onOpen}
+            onPress={() => onOpen?.(t.id)}
+            style={({ pressed }) => ({
               width: size,
               height: size * 1.25,
               backgroundColor: theme.colors.fill,
-            }}
+              opacity: pressed ? 0.85 : 1,
+            })}
           >
             {uri ? (
               <Image
                 source={{ uri }}
                 style={StyleSheet.absoluteFill}
                 resizeMode="cover"
-                accessibilityLabel="Post"
+                accessibilityIgnoresInvertColors
               />
             ) : null}
             {t.mediaKind === "video" ? (
@@ -48,7 +67,7 @@ export function PostGrid({ tiles }: { tiles: GridTile[] }) {
                 <Icon name="copy" size={15} color={theme.colors.onGradient} />
               </View>
             ) : null}
-          </View>
+          </Pressable>
         );
       })}
     </View>

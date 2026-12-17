@@ -364,7 +364,10 @@ export default function ExploreScreen() {
                 <View style={{ paddingHorizontal: theme.spacing.lg }}>
                   <SectionHeader title="Posts" />
                 </View>
-                <PostGrid tiles={current.data.posts} />
+                <PostGrid
+                  tiles={current.data.posts}
+                  onOpen={(id) => router.push(`/post/${id}`)}
+                />
               </View>
             ) : null}
           </View>
@@ -478,7 +481,10 @@ export default function ExploreScreen() {
               <View style={{ paddingHorizontal: theme.spacing.lg }}>
                 <SectionHeader title="Trending" />
               </View>
-              <PostGrid tiles={home.trending} />
+              <PostGrid
+                tiles={home.trending}
+                onOpen={(id) => router.push(`/post/${id}`)}
+              />
             </View>
           ) : null}
         </View>

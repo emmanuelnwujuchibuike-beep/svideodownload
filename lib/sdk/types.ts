@@ -281,3 +281,35 @@ export interface FriendsList {
   incoming: FriendRequest[];
   outgoing: FriendRequest[];
 }
+
+/* ── A post and its comments (website /api/posts/[id]/feed-item and /comments) ── */
+
+export interface CommentAuthor {
+  id: string;
+  handle: string;
+  displayName: string;
+  avatarUrl: string | null;
+  isVerified: boolean;
+}
+
+/** A comment as the app draws it (a subset of the website's CommentNode; richer kinds show their text only). */
+export interface PostComment {
+  id: string;
+  body: string;
+  sticker: string | null;
+  imageUrl: string | null;
+  likesCount: number;
+  viewerLiked: boolean;
+  pinned: boolean;
+  createdAt: string;
+  author: CommentAuthor | null;
+  canDelete: boolean;
+  replies: PostComment[];
+}
+
+export interface CommentsResponse {
+  comments: PostComment[];
+  /** Whether the signed-in viewer may comment (off, followers-only, blocked and muted say no). */
+  canComment: boolean;
+  loggedIn: boolean;
+}

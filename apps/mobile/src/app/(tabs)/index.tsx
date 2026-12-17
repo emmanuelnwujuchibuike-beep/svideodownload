@@ -19,7 +19,6 @@ import {
   useScrollTopPad,
   Card,
   EmptyState,
-  FrenzMark,
   Icon,
   Notice,
 } from "@/components/ui";
@@ -72,19 +71,17 @@ export default function HomeScreen() {
             gap: theme.spacing.sm,
           }}
         >
-          <FrenzMark size={34} />
-          <AppText variant="title" style={{ flex: 1, fontSize: 23 }}>
-            Frenz
-          </AppText>
+          {/* Like the website: Search on the left, Add friend on the right (Create lives in the bottom nav). */}
           <GlassButton
             icon="search"
             accessibilityLabel="Search"
             onPress={() => router.push("/explore")}
           />
+          <View style={{ flex: 1 }} />
           <GlassButton
-            icon="add"
-            accessibilityLabel="Create"
-            onPress={() => router.push("/create")}
+            icon="person-add-outline"
+            accessibilityLabel="Add friends"
+            onPress={() => router.push("/explore")}
           />
         </View>
 

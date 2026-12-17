@@ -46,6 +46,10 @@ function RootStack() {
         <Stack.Screen name="wallpapers" options={{ title: "" }} />
         <Stack.Screen name="settings" options={{ title: "" }} />
         <Stack.Screen name="chat/[id]" options={{ title: "" }} />
+        <Stack.Screen
+          name="tools"
+          options={{ headerShown: false, presentation: "formSheet", sheetAllowedDetents: [0.32], sheetGrabberVisible: true, sheetCornerRadius: 26 }}
+        />
       </Stack>
     </>
   );

@@ -32,6 +32,39 @@ function Cover({ children }: { children?: React.ReactNode }) {
   );
 }
 
+/** Wallpapers gets the big, clear banner; everything else sits behind the smaller Tools button (owner, 2026-12-17). */
+function ToolsBlock() {
+  const router = useRouter();
+  const { theme } = useTheme();
+  return (
+    <View style={{ gap: theme.spacing.md }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Wallpapers" onPress={() => router.push("/wallpapers")} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+        <LinearGradient
+          colors={theme.colors.gradientTileB}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ borderRadius: theme.radius.lg, padding: theme.spacing.lg, flexDirection: "row", alignItems: "center", gap: theme.spacing.md, overflow: "hidden" }}
+        >
+          <View style={{ position: "absolute", width: 150, height: 150, borderRadius: 75, right: -40, top: -60, backgroundColor: theme.colors.onGradientSoft }} />
+          <View style={{ width: 48, height: 48, borderRadius: 15, backgroundColor: theme.colors.onGradientSoft, alignItems: "center", justifyContent: "center" }}>
+            <Icon name="images" size={24} color={theme.colors.onGradient} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <AppText variant="heading" tone="onGradient" style={{ fontSize: 18, lineHeight: 23 }}>
+              Wallpapers
+            </AppText>
+            <AppText variant="caption" tone="onGradientMuted">
+              HD designs for your screen
+            </AppText>
+          </View>
+          <Icon name="chevron-forward" size={20} color={theme.colors.onGradient} />
+        </LinearGradient>
+      </Pressable>
+      <Button label="Tools" icon="grid-outline" variant="outline" onPress={() => router.push("/tools")} />
+    </View>
+  );
+}
+
 export default function ProfileScreen() {
   const router = useRouter();
   const { theme } = useTheme();
@@ -71,6 +104,7 @@ export default function ProfileScreen() {
             </View>
             <Button label="Sign in" icon="log-in-outline" onPress={() => router.push("/sign-in")} />
             <Button label="Create an account" variant="outline" onPress={() => router.push({ pathname: "/sign-in", params: { mode: "register" } })} />
+            <ToolsBlock />
           </View>
         ) : null}
 
@@ -123,6 +157,8 @@ export default function ProfileScreen() {
                 />
               ) : null}
             </View>
+
+            <ToolsBlock />
 
             {/* Tabs like the website's profile; each is honest about what's here yet. */}
             <View style={{ flexDirection: "row", gap: theme.spacing.xl, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>

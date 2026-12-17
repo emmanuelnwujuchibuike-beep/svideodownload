@@ -6,7 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { GlassButton } from "@/components/Glass";
-import { AppText, Avatar, BrandBand, Button, Card, EmptyState, FeatureTile, FrenzMark, Icon, Notice, SectionHeader } from "@/components/ui";
+import { AppText, Avatar, BrandBand, Button, Card, EmptyState, FrenzMark, Icon, Notice } from "@/components/ui";
 import { FeedCard } from "@/features/feed/FeedCard";
 import { useFeed } from "@/features/feed/use-feed";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -72,14 +72,6 @@ export default function HomeScreen() {
           </View>
           <AppText variant="caption">Your story</AppText>
         </Pressable>
-
-        <View style={{ gap: theme.spacing.md }}>
-          <SectionHeader title="Tools" />
-          <View style={{ flexDirection: "row", gap: theme.spacing.md }}>
-            <FeatureTile title="Scan & Rewatch" subtitle="Your moments, kept close" icon="scan" colors={theme.colors.gradientTileA} badge="New" onPress={() => router.push("/scan-rewatch")} />
-            <FeatureTile title="Wallpapers" subtitle="HD for your screen" icon="images" colors={theme.colors.gradientTileB} onPress={() => router.push("/wallpapers")} />
-          </View>
-        </View>
 
         {/* Feed tabs, like the website's For You · Following row. */}
         <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: theme.spacing.xl, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>

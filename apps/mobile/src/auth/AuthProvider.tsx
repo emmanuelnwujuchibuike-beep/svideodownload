@@ -50,7 +50,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (email: string, password: string): Promise<AuthResult> => {
       if (!sb) return { ok: false, message: "Sign-in isn't configured in this build." };
       const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
-      return error ? { ok: false, message: error.message } : { ok: true };
+      if (!error) return { ok: true };
+      // Most FrenzSave accounts sign in with Google or an emailed code and never set a password.
+      if (/invalid login credentials/i.test(error.message)) {
+        return { ok: false, message: "Incorrect email or password. If you usually sign in with Google or an emailed code, your account has no password yet — use Continue with Google, or set a password on frenzsave.com in Account → Password." };
+      }
+      if (/captcha/i.test(error.message)) return { ok: false, message: "Password sign-in is blocked by the website's bot check for now. Use Continue with Google." };
+      return { ok: false, message: error.message };
     },
     [sb],
   );

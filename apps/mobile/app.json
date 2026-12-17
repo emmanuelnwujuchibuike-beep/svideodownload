@@ -50,6 +50,12 @@
           "savePhotosPermission": "Frenz saves the photos and videos you choose to keep to your library.",
           "isAccessMediaLocationEnabled": false
         }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Frenz uses Face ID to unlock your Private history."
+        }
       ]
     ],
     "experiments": {

@@ -1,0 +1,472 @@
+/**
+ * History — everything saved from Scan & Rewatch, kept on this phone until the app is uninstalled or its storage
+ * cleared (store.ts). Like the website's: Recent (All / Videos / Images / Audio), Favourites, Failed and Private,
+ * search, and per-item Favourite, Save again, Copy link, Move to Private and Remove. Private opens only after
+ * Face ID, Touch ID or the phone's passcode, and locks again when you leave.
+ */
+import * as Clipboard from "expo-clipboard";
+import * as LocalAuthentication from "expo-local-authentication";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Pressable,
+  TextInput,
+  View,
+} from "react-native";
+
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  Notice,
+  Screen,
+  ScreenHeader,
+} from "@/components/ui";
+import {
+  visible,
+  type HistoryRecord,
+  type HistoryTab,
+  type KindFilter,
+} from "@/features/history/history-state";
+import { history, useHistory } from "@/features/history/store";
+import { relativeTime } from "@/lib/format";
+import { useTheme } from "@/theme/ThemeProvider";
+
+const TABS: { key: HistoryTab; label: string }[] = [
+  { key: "recent", label: "Recent" },
+  { key: "favorites", label: "Favourites" },
+  { key: "failed", label: "Failed" },
+  { key: "private", label: "Private" },
+];
+const KINDS: { key: KindFilter; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "video", label: "Videos" },
+  { key: "image", label: "Images" },
+  { key: "audio", label: "Audio" },
+];
+
+function Chip({
+  label,
+  on,
+  onPress,
+  icon,
+}: {
+  label: string;
+  on: boolean;
+  onPress(): void;
+  icon?: React.ComponentProps<typeof Icon>["name"];
+}) {
+  const { theme } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 5,
+        paddingHorizontal: 14,
+        height: 36,
+        borderRadius: theme.radius.pill,
+        backgroundColor: on ? theme.colors.text : theme.colors.surface,
+        borderWidth: 1,
+        borderColor: on ? theme.colors.text : theme.colors.border,
+      }}
+    >
+      {icon ? (
+        <Icon
+          name={icon}
+          size={14}
+          color={on ? theme.colors.background : theme.colors.text}
+        />
+      ) : null}
+      <AppText
+        variant="bodyStrong"
+        style={{
+          fontSize: 14,
+          color: on ? theme.colors.background : theme.colors.text,
+        }}
+      >
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
+function Row({
+  r,
+  onMenu,
+}: {
+  r: HistoryRecord;
+  onMenu(r: HistoryRecord): void;
+}) {
+  const { theme } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${r.title || "Untitled"}, more options`}
+      onPress={() => onMenu(r)}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        gap: theme.spacing.md,
+        alignItems: "center",
+        paddingVertical: 10,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <View
+        style={{
+          width: 64,
+          height: 80,
+          borderRadius: theme.radius.md,
+          backgroundColor: theme.colors.fill,
+          overflow: "hidden",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        {r.thumbnail ? (
+          <Image
+            source={{ uri: r.thumbnail }}
+            style={{ width: "100%", height: "100%" }}
+            accessibilityIgnoresInvertColors
+          />
+        ) : (
+          <Icon
+            name={
+              r.kind === "audio"
+                ? "musical-notes"
+                : r.kind === "image"
+                  ? "image"
+                  : "film"
+            }
+            size={22}
+            color={theme.colors.accentInk}
+          />
+        )}
+      </View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <AppText variant="bodyStrong" numberOfLines={2}>
+          {r.title || "Untitled"}
+        </AppText>
+        <AppText variant="caption" tone="secondary" numberOfLines={1}>
+          {[r.platformName, r.label, relativeTime(r.savedAt)]
+            .filter(Boolean)
+            .join(" · ")}
+        </AppText>
+        {r.status === "failed" ? (
+          <AppText
+            variant="caption"
+            style={{ color: theme.colors.danger }}
+            numberOfLines={2}
+          >
+            {r.error || "Didn't save"}
+          </AppText>
+        ) : null}
+      </View>
+      {r.favorite ? (
+        <Icon name="heart" size={16} color={theme.colors.gradient[2]} />
+      ) : null}
+      <Icon
+        name="ellipsis-horizontal"
+        size={18}
+        color={theme.colors.textSecondary}
+      />
+    </Pressable>
+  );
+}
+
+export default function HistoryScreen() {
+  const router = useRouter();
+  const { theme } = useTheme();
+  const { items, ready } = useHistory();
+  const [tab, setTab] = useState<HistoryTab>("recent");
+  const [kind, setKind] = useState<KindFilter>("all");
+  const [query, setQuery] = useState("");
+  const [unlocked, setUnlocked] = useState(false);
+  const [lockError, setLockError] = useState<string | null>(null);
+
+  const list = visible(items, { tab, kind, query });
+  const count = (t: HistoryTab) =>
+    visible(items, { tab: t, kind: "all", query: "" }).length;
+  const locked = tab === "private" && !unlocked;
+
+  async function unlock() {
+    setLockError(null);
+    try {
+      const enrolled =
+        (await LocalAuthentication.hasHardwareAsync()) &&
+        (await LocalAuthentication.isEnrolledAsync());
+      const res = await LocalAuthentication.authenticateAsync({
+        promptMessage: "Unlock Private",
+        fallbackLabel: "Use passcode",
+        disableDeviceFallback: false,
+      });
+      if (res.success) setUnlocked(true);
+      else if (!enrolled && res.error === "not_enrolled")
+        setLockError(
+          "Set up Face ID, Touch ID or a passcode on this phone to use Private.",
+        );
+      else if (
+        res.error !== "user_cancel" &&
+        res.error !== "system_cancel" &&
+        res.error !== "app_cancel"
+      )
+        setLockError("Couldn't unlock Private. Try again.");
+    } catch {
+      setLockError("Couldn't unlock Private. Try again.");
+    }
+  }
+
+  function menu(r: HistoryRecord) {
+    const buttons: {
+      text: string;
+      style?: "cancel" | "destructive";
+      onPress?(): void;
+    }[] = [
+      {
+        text: r.favorite ? "Remove from Favourites" : "Add to Favourites",
+        onPress: () => history.setFavorite(r.id, !r.favorite),
+      },
+      {
+        text: "Save again",
+        onPress: () =>
+          router.push({ pathname: "/scan-rewatch", params: { link: r.url } }),
+      },
+      {
+        text: "Copy link",
+        onPress: () => void Clipboard.setStringAsync(r.url),
+      },
+      r.private
+        ? {
+            text: "Return from Private",
+            onPress: () => history.setPrivate([r.id], false),
+          }
+        : {
+            text: "Move to Private",
+            onPress: () => history.setPrivate([r.id], true),
+          },
+      {
+        text: "Remove from History",
+        style: "destructive",
+        onPress: () => history.remove([r.id]),
+      },
+      { text: "Cancel", style: "cancel" },
+    ];
+    Alert.alert(r.title || "Untitled", r.platformName, buttons);
+  }
+
+  function confirmClear() {
+    const inPrivate = tab === "private";
+    Alert.alert(
+      inPrivate ? "Clear Private?" : "Clear your history?",
+      inPrivate
+        ? "Everything in Private is removed from this phone. Your Photos aren't touched."
+        : "Everything except Private is removed from this phone. Your Photos aren't touched.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Clear",
+          style: "destructive",
+          onPress: () =>
+            inPrivate
+              ? history.remove(items.filter((i) => i.private).map((i) => i.id))
+              : history.clearAll(false),
+        },
+      ],
+    );
+  }
+
+  return (
+    <Screen edges={[]} band>
+      <ScreenHeader
+        title="History"
+        subtitle="Kept on this phone until you clear it."
+        right={
+          list.length && !locked ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear all"
+              onPress={confirmClear}
+              hitSlop={8}
+            >
+              <AppText
+                variant="bodyStrong"
+                style={{ color: theme.colors.danger }}
+              >
+                Clear all
+              </AppText>
+            </Pressable>
+          ) : undefined
+        }
+      />
+
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: theme.spacing.sm,
+          minHeight: 48,
+          paddingHorizontal: theme.spacing.lg,
+          borderRadius: theme.radius.pill,
+          backgroundColor: theme.colors.surface,
+          borderWidth: 1,
+          borderColor: theme.colors.border,
+        }}
+      >
+        <Icon name="search" size={17} color={theme.colors.textSecondary} />
+        <TextInput
+          accessibilityLabel="Search your history"
+          placeholder="Search your history"
+          placeholderTextColor={theme.colors.textSecondary}
+          value={query}
+          onChangeText={setQuery}
+          autoCorrect={false}
+          style={{
+            flex: 1,
+            color: theme.colors.text,
+            fontFamily: theme.typography.body.fontFamily,
+            fontSize: 16,
+            paddingVertical: 10,
+          }}
+        />
+        {query ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+            hitSlop={8}
+            onPress={() => setQuery("")}
+          >
+            <Icon
+              name="close-circle"
+              size={18}
+              color={theme.colors.textSecondary}
+            />
+          </Pressable>
+        ) : null}
+      </View>
+
+      <View
+        accessibilityRole="tablist"
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          gap: theme.spacing.sm,
+        }}
+      >
+        {TABS.map((t) => {
+          const n = count(t.key);
+          return (
+            <Chip
+              key={t.key}
+              icon={
+                t.key === "private"
+                  ? unlocked
+                    ? "lock-open-outline"
+                    : "lock-closed-outline"
+                  : undefined
+              }
+              label={t.key === "private" || !n ? t.label : `${t.label} ${n}`}
+              on={tab === t.key}
+              onPress={() => setTab(t.key)}
+            />
+          );
+        })}
+      </View>
+      {tab === "recent" ? (
+        <View style={{ flexDirection: "row", gap: theme.spacing.lg }}>
+          {KINDS.map((k) => (
+            <Pressable
+              key={k.key}
+              accessibilityRole="button"
+              accessibilityState={{ selected: kind === k.key }}
+              onPress={() => setKind(k.key)}
+              hitSlop={6}
+            >
+              <AppText
+                variant="bodyStrong"
+                tone={kind === k.key ? "primary" : "secondary"}
+                style={{ fontSize: 14 }}
+              >
+                {k.label}
+              </AppText>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      {!ready ? (
+        <ActivityIndicator
+          style={{ marginTop: theme.spacing.xl }}
+          color={theme.colors.textSecondary}
+        />
+      ) : locked ? (
+        <Card>
+          <EmptyState
+            icon="lock-closed-outline"
+            title="Private is locked"
+            body="What you move to Private stays out of your other tabs. Unlock it with Face ID, Touch ID or your phone's passcode."
+            tag={null}
+            action={
+              <Button
+                label="Unlock Private"
+                icon="lock-open-outline"
+                onPress={() => void unlock()}
+              />
+            }
+          />
+          {lockError ? <Notice tone="error">{lockError}</Notice> : null}
+        </Card>
+      ) : list.length ? (
+        <View>
+          {list.map((r) => (
+            <Row key={r.id} r={r} onMenu={menu} />
+          ))}
+        </View>
+      ) : (
+        <Card>
+          <EmptyState
+            icon={
+              tab === "private"
+                ? "lock-open-outline"
+                : tab === "favorites"
+                  ? "heart-outline"
+                  : tab === "failed"
+                    ? "checkmark-circle-outline"
+                    : "time-outline"
+            }
+            title={
+              query
+                ? "No matches"
+                : tab === "private"
+                  ? "Nothing in Private"
+                  : tab === "favorites"
+                    ? "No favourites yet"
+                    : tab === "failed"
+                      ? "Nothing failed"
+                      : "Nothing saved yet"
+            }
+            body={
+              query
+                ? `Nothing in this tab matches "${query.trim()}".`
+                : tab === "private"
+                  ? "Move something here from its menu (tap any item) to keep it out of your other tabs."
+                  : tab === "favorites"
+                    ? "Tap an item and choose Add to Favourites."
+                    : tab === "failed"
+                      ? "Saves that don't finish show up here so you can try them again."
+                      : "What you save in Scan & Rewatch shows up here, newest first."
+            }
+            tag={null}
+          />
+        </Card>
+      )}
+    </Screen>
+  );
+}

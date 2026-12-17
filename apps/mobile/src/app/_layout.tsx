@@ -58,12 +58,13 @@ function RootStack() {
         <Stack.Screen name="chat/[id]" options={{ title: "" }} />
         <Stack.Screen name="edit-profile" options={{ title: "" }} />
         <Stack.Screen name="post/[id]" options={{ title: "" }} />
+        <Stack.Screen name="history" options={{ title: "" }} />
         <Stack.Screen
           name="tools"
           options={{
             headerShown: false,
             presentation: "formSheet",
-            sheetAllowedDetents: [0.32],
+            sheetAllowedDetents: [0.42],
             sheetGrabberVisible: true,
             sheetCornerRadius: 26,
           }}

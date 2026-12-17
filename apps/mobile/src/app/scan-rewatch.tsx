@@ -3,7 +3,7 @@ import * as Clipboard from "expo-clipboard";
 import { File, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { Asset, requestPermissionsAsync } from "expo-media-library";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Image, Pressable, TextInput, View } from "react-native";
 
@@ -32,6 +32,8 @@ import {
   saveProgress,
   type SaveProgress,
 } from "@/features/scan-rewatch/save-plan";
+import { history, useHistory } from "@/features/history/store";
+import type { HistoryRecord } from "@/features/history/history-state";
 import { getApi } from "@/lib/api";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -58,14 +60,44 @@ function fullUrl(raw: string): string {
   return /^[a-z][a-z0-9+.-]*:\/\//i.test(t) ? t : `https://${t}`;
 }
 
+function historyRecord(
+  url: string,
+  preview: AppMediaPreview,
+  format: {
+    formatId: string;
+    kind: "video" | "audio" | "image";
+    label: string;
+  },
+  status: "saved" | "failed",
+  error: string | null = null,
+): HistoryRecord {
+  return {
+    id: newSaveId(),
+    url,
+    formatId: format.formatId,
+    kind: format.kind,
+    title: preview.title,
+    platformName: preview.platformName,
+    thumbnail: preview.thumbnail,
+    label: format.label,
+    savedAt: new Date().toISOString(),
+    status,
+    error,
+    favorite: false,
+    private: false,
+  };
+}
+
 function newSaveId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export default function ScanRewatchScreen() {
   const router = useRouter();
+  // "Save again" from History opens this screen with the link already in the box.
+  const params = useLocalSearchParams<{ link?: string }>();
   const { theme } = useTheme();
-  const [link, setLink] = useState("");
+  const [link, setLink] = useState(params.link ?? "");
   const [result, setResult] = useState<LinkCheck>({ kind: "empty" });
   const [picked, setPicked] = useState<ImagePicker.ImagePickerAsset | null>(
     null,
@@ -75,6 +107,10 @@ export default function ScanRewatchScreen() {
   const signedIn = auth.status === "signed-in";
   const [mediaSaving, setMediaSaving] = useState(false);
   const [save, setSave] = useState<LinkSave>({ status: "idle" });
+  // The latest saves from History (Private stays out), newest first.
+  const recent = useHistory()
+    .items.filter((r) => !r.private)
+    .slice(0, 4);
 
   // The admin switch, read once per sign-in. Until it answers (or if it can't), saving stays OFF.
   const sessionKey = auth.session?.user.id ?? "anon";
@@ -83,17 +119,22 @@ export default function ScanRewatchScreen() {
     getApi()
       .appConfig()
       .then(
-        (c) => live && setMediaSaving(c.mediaSaving),
+        (c) => {
+          if (!live) return;
+          setMediaSaving(c.mediaSaving);
+          if (params.link) check(params.link, c.mediaSaving);
+        },
         () => live && setMediaSaving(false),
       );
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read the switch once per sign-in; the link only seeds it
   }, [sessionKey]);
 
-  function check(text: string) {
+  function check(text: string, savingOn: boolean = mediaSaving) {
     const r = checkLink(text);
-    if (r.kind === "third-party" && mediaSaving) {
+    if (r.kind === "third-party" && savingOn) {
       setResult({ kind: "empty" });
       if (!signedIn) {
         router.push("/sign-in");
@@ -187,6 +228,7 @@ export default function ScanRewatchScreen() {
       });
       await Asset.create(file.uri);
       setSave({ status: "saved", url, preview });
+      history.add(historyRecord(url, preview, format, "saved"));
     } catch (e) {
       const message = saveErrorMessage(e);
       if (message === MESSAGES.thirdParty) {
@@ -196,6 +238,7 @@ export default function ScanRewatchScreen() {
         return;
       }
       setSave({ status: "error", message });
+      history.add(historyRecord(url, preview, format, "failed", message));
     } finally {
       try {
         file?.delete();
@@ -472,14 +515,73 @@ export default function ScanRewatchScreen() {
       ) : null}
 
       <View style={{ gap: theme.spacing.md }}>
-        <SectionHeader title="Your library" />
-        <Card>
-          <EmptyState
-            icon="albums-outline"
-            title="Nothing saved yet"
-            body="Photos and videos you keep here will be ready to rewatch any time, on any device."
-          />
-        </Card>
+        <SectionHeader
+          title="Your library"
+          action={{ label: "See all", onPress: () => router.push("/history") }}
+        />
+        {recent.length ? (
+          <Card>
+            {recent.map((r) => (
+              <Pressable
+                key={r.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${r.title || "Untitled"} in History`}
+                onPress={() => router.push("/history")}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: theme.spacing.md,
+                  paddingVertical: 8,
+                }}
+              >
+                <View
+                  style={{
+                    width: 44,
+                    height: 56,
+                    borderRadius: theme.radius.sm,
+                    backgroundColor: theme.colors.fill,
+                    overflow: "hidden",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {r.thumbnail ? (
+                    <Image
+                      source={{ uri: r.thumbnail }}
+                      style={{ width: "100%", height: "100%" }}
+                      accessibilityIgnoresInvertColors
+                    />
+                  ) : (
+                    <Icon
+                      name="film-outline"
+                      size={18}
+                      color={theme.colors.accentInk}
+                    />
+                  )}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText variant="bodyStrong" numberOfLines={1}>
+                    {r.title || "Untitled"}
+                  </AppText>
+                  <AppText variant="caption" tone="secondary" numberOfLines={1}>
+                    {r.status === "failed"
+                      ? "Didn't save"
+                      : `${r.platformName} · ${r.label}`}
+                  </AppText>
+                </View>
+              </Pressable>
+            ))}
+          </Card>
+        ) : (
+          <Card>
+            <EmptyState
+              icon="albums-outline"
+              title="Nothing saved yet"
+              body="Photos and videos you save here stay in your History on this phone."
+              tag={null}
+            />
+          </Card>
+        )}
       </View>
     </Screen>
   );

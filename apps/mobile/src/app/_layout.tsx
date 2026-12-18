@@ -6,7 +6,9 @@ import { useEffect } from "react";
 import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { AuthProvider } from "@/auth/AuthProvider";
+import { AuthProvider, useAuth } from "@/auth/AuthProvider";
+import { AppLoader } from "@/components/AppLoader";
+import { loaderReady } from "@/lib/app-loader-rules";
 import { canDrawLiquidGlass } from "@/components/Glass";
 import { FONT_ASSETS, fonts } from "@/theme/fonts";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
@@ -90,21 +92,30 @@ function RootStack() {
   );
 }
 
+/** The app, with the loader over it until the saved sign-in has been read (components/AppLoader.tsx). */
+function App({ fonts }: { fonts: { loaded: boolean; error: boolean } }) {
+  const auth = useAuth();
+  return (
+    <>
+      <RootStack />
+      <AppLoader ready={loaderReady(fonts, auth.status)} />
+    </>
+  );
+}
+
 export default function RootLayout() {
   const [loaded, error] = useFonts(FONT_ASSETS);
 
+  // The native splash hands over to the loader (same F, same place) as soon as there's something to draw.
   useEffect(() => {
-    if (loaded || error) void SplashScreen.hideAsync().catch(() => undefined);
-  }, [loaded, error]);
-
-  // On a font failure, carry on in the system font rather than holding the splash forever.
-  if (!loaded && !error) return null;
+    void SplashScreen.hideAsync().catch(() => undefined);
+  }, []);
 
   return (
     <SafeAreaProvider>
       <ThemeProvider>
         <AuthProvider>
-          <RootStack />
+          <App fonts={{ loaded, error: !!error }} />
         </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>

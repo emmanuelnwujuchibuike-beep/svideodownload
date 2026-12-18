@@ -31,6 +31,11 @@ describe("every build stays up to date", () => {
   it("the store key is never committed or uploaded with a build", () => {
     expect(read(".gitignore")).toMatch(/^google-service-account\.json$/m);
   });
+  it("each new build's download link is printed when it finishes (owner: \"I want to see the new build\")", () => {
+    expect(workflow).toMatch(/--no-wait --json/);
+    expect(workflow).toMatch(/eas build:view "\$id" --json/);
+    expect(workflow).toMatch(/applicationArchiveUrl/);
+  });
   it("the check has teeth", () => {
     expect(releaseProblems("eas update --branch preview", "appVersion", ["preview", "production"])).toEqual([
       "no update for production",

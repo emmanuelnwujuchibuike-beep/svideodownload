@@ -3,7 +3,7 @@ import { join, relative, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_LOCKS, lockName, needsAuthToChange, parseLocks } from "./lock-rules";
+import { DEFAULT_LOCKS, lockName, needsAuthToChange, parseLocks, paymentLockOn } from "./lock-rules";
 
 /* Owner 2026-12-18: Private History with Face ID; the wallet balance shown with Face ID or PIN; Face ID or PIN for
    every wallet purchase. */
@@ -27,7 +27,7 @@ function unguardedSpends(src: string): number {
 
 describe("lock settings", () => {
   it("are all on by default, and a broken or partial stored value never turns one off", () => {
-    expect(DEFAULT_LOCKS).toEqual({ privateHistory: true, walletBalance: true, walletPayments: true, secretChats: true });
+    expect(DEFAULT_LOCKS).toEqual({ privateHistory: true, walletBalance: true, walletPayments: true, secretChats: true, gifts: true });
     expect(parseLocks(null)).toEqual(DEFAULT_LOCKS);
     expect(parseLocks("{not json")).toEqual(DEFAULT_LOCKS);
     expect(parseLocks('{"walletBalance":"no"}')).toEqual(DEFAULT_LOCKS);
@@ -37,6 +37,14 @@ describe("lock settings", () => {
     expect(needsAuthToChange(true, false)).toBe(true);
     expect(needsAuthToChange(false, true)).toBe(false);
     expect(needsAuthToChange(true, true)).toBe(false);
+  });
+  it("gifts have their own switch; every other payment follows Wallet payments", () => {
+    expect(paymentLockOn({ ...DEFAULT_LOCKS, gifts: false }, "gift")).toBe(false);
+    expect(paymentLockOn({ ...DEFAULT_LOCKS, gifts: false }, "payment")).toBe(true);
+    expect(paymentLockOn({ ...DEFAULT_LOCKS, walletPayments: false }, "gift")).toBe(true);
+    expect(parseLocks('{"gifts":false}').gifts).toBe(false);
+    expect(read("features/gift/GiftSheet.tsx")).toMatch(/confirmWalletPayment\([^;]*, "gift"\)/);
+    expect(read("app/security.tsx")).toMatch(/title="Gifts"[^\n]*change\("gifts", v\)/);
   });
   it("names the phone's own unlock", () => {
     expect(lockName("face", true)).toBe("Face ID");

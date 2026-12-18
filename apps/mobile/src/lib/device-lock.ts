@@ -8,7 +8,7 @@ import * as LocalAuthentication from "expo-local-authentication";
 import { AppState, Platform } from "react-native";
 import { useSyncExternalStore } from "react";
 
-import { DEFAULT_LOCKS, lockName, parseLocks, type LockKind, type LockSettings } from "./lock-rules";
+import { DEFAULT_LOCKS, lockName, parseLocks, paymentLockOn, type LockKind, type LockSettings } from "./lock-rules";
 
 const KEY = "frenz.locks.v1";
 
@@ -121,9 +121,9 @@ export function closeBalance() {
 }
 
 /** Before any payment from the wallet. True when it may go ahead. */
-export async function confirmWalletPayment(what: string): Promise<boolean> {
+export async function confirmWalletPayment(what: string, kind: "payment" | "gift" = "payment"): Promise<boolean> {
   await loadLocks();
-  if (!locks.walletPayments) return true;
+  if (!paymentLockOn(locks, kind)) return true;
   return (await unlock(what)) === "ok";
 }
 

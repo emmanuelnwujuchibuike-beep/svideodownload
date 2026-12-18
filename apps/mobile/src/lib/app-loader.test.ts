@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { LOADER_BG, LOADER_MARK, LOADER_MAX_MS, LOADER_MIN_MS, loaderReady } from "./app-loader-rules";
+import { LOADER_BG, LOADER_FEED_WAIT_MS, LOADER_MARK, LOADER_MAX_MS, LOADER_MIN_MS, loaderLeaves, loaderReady } from "./app-loader-rules";
 
 /* Owner 2026-12-18: "set up app loader". */
 const read = (p: string) => readFileSync(resolve(__dirname, p), "utf8");
@@ -37,5 +37,20 @@ describe("the app loader", () => {
     const layout = read("../app/_layout.tsx");
     expect(layout).toMatch(/<AppLoader ready=\{loaderReady\(fonts, auth\.status\)\} \/>/);
     expect(layout).not.toMatch(/if \(!loaded && !error\) return null;/);
+  });
+  it("holds for the feed's first video, but never past its wait or the failsafe", () => {
+    const s = { appReady: true, feedReady: false, feedWaitOver: false, failsafe: false };
+    expect(loaderLeaves(s)).toBe(false);
+    expect(loaderLeaves({ ...s, feedReady: true })).toBe(true);
+    expect(loaderLeaves({ ...s, feedWaitOver: true })).toBe(true);
+    expect(loaderLeaves({ ...s, appReady: false, feedReady: true })).toBe(false);
+    expect(loaderLeaves({ ...s, appReady: false, failsafe: true })).toBe(true);
+    expect(LOADER_FEED_WAIT_MS).toBeLessThan(LOADER_MAX_MS);
+    expect(read("../components/AppLoader.tsx")).toMatch(/useFeedReady\(\)/);
+  });
+  it("the sheen stays on the F: a white copy of the mark inside a clipping window", () => {
+    const src = read("../components/AppLoader.tsx");
+    expect(src).toMatch(/overflow: "hidden"/);
+    expect(src).toMatch(/tintColor: theme\.colors\.onGradient/);
   });
 });

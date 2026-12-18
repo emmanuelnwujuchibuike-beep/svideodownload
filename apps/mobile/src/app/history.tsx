@@ -25,6 +25,7 @@ import {
   Screen,
   ScreenHeader,
 } from "@/components/ui";
+import { prefetchSource } from "@/features/history/media-source";
 import { openHistoryMenu } from "@/features/history/menu";
 import { setViewerQueue } from "@/features/history/viewer-queue";
 import {
@@ -232,6 +233,7 @@ export default function HistoryScreen() {
   const play = (r: HistoryRecord) => {
     const q = viewerQueue(list, r.id);
     setViewerQueue(r.id, q.ids);
+    prefetchSource(r); // already being found while the viewer opens
     router.push({ pathname: "/history-view", params: { id: r.id } });
   };
 

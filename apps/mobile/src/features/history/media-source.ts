@@ -59,11 +59,44 @@ async function fromServer(r: HistoryRecord): Promise<MediaSource> {
   return { uri: file.uri };
 }
 
-/** `fromServerOnly` after the Photos copy wouldn't play: fetch the server's copy instead. */
-export async function mediaSourceFor(r: HistoryRecord, fromServerOnly = false): Promise<MediaSource> {
+async function resolve(r: HistoryRecord, fromServerOnly: boolean): Promise<MediaSource> {
   if (r.assetId && !fromServerOnly) {
     const local = await fromPhotos(r.assetId);
     if (local) return local;
   }
   return fromServer(r);
+}
+
+/**
+ * Sources already found (or being found), so an item opens instantly (owner 2026-12-18: "it should be opening
+ * instantly and next instantly"): History starts the tapped item on tap, and the viewer starts the items either
+ * side of the one playing. A failure is forgotten, so the next try starts afresh.
+ */
+const found = new Map<string, Promise<MediaSource>>();
+const MAX_FOUND = 40;
+
+export function sourceKey(r: Pick<HistoryRecord, "id">, fromServerOnly: boolean): string {
+  return `${r.id}:${fromServerOnly ? "server" : "any"}`;
+}
+
+/** `fromServerOnly` after the Photos copy wouldn't play: fetch the server's copy instead. */
+export function mediaSourceFor(r: HistoryRecord, fromServerOnly = false): Promise<MediaSource> {
+  const key = sourceKey(r, fromServerOnly);
+  const known = found.get(key);
+  if (known) return known;
+  const p = resolve(r, fromServerOnly);
+  found.set(key, p);
+  p.catch(() => found.delete(key));
+  if (found.size > MAX_FOUND) found.delete(found.keys().next().value as string);
+  return p;
+}
+
+/** Start finding a record's source now, so it's ready when it's opened. */
+export function prefetchSource(r: HistoryRecord): void {
+  mediaSourceFor(r).catch(() => undefined);
+}
+
+/** Drop a source that turned out not to play, so the next open looks again. */
+export function forgetSource(r: Pick<HistoryRecord, "id">, fromServerOnly: boolean): void {
+  found.delete(sourceKey(r, fromServerOnly));
 }

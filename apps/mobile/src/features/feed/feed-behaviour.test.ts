@@ -13,7 +13,9 @@ const read = (p: string) => readFileSync(resolve(__dirname, "../..", p), "utf8")
 export const feedVideoProblems = (src: string): string[] => {
   const out: string[] = [];
   if (/nativeControls(?!=\{false\})/.test(src)) out.push("native player");
-  if (!/playing\s*\?\s*\(?\s*<PlayingVideo/.test(src)) out.push("player not tied to playing");
+  // a player exists only near the post in view (in view, or warm), and it only plays while in view
+  if (!/playing \|\| warm \? \(\s*<FeedVideo[^>]*active=\{playing\}/.test(src)) out.push("player not tied to playing");
+  if (!/playWhen\(player, active\)/.test(src) || /useVideoPlayer\(uri, \(p\) => \{[^}]*p\.play\(\)/.test(src)) out.push("warm player plays");
   return out;
 };
 
@@ -28,7 +30,10 @@ describe("feed video", () => {
   });
   it("the check has teeth", () => {
     expect(feedVideoProblems("<VideoView nativeControls />")).toContain("native player");
-    expect(feedVideoProblems("{started ? <PlayingVideo uri={u} /> : null}")).toContain("player not tied to playing");
+    expect(feedVideoProblems("{started ? <FeedVideo uri={u} active /> : null}")).toContain("player not tied to playing");
+    const ok = "{playing || warm ? (\n <FeedVideo uri={plan.uri} active={playing} />) : null} playWhen(player, active)";
+    expect(feedVideoProblems(ok)).toEqual([]);
+    expect(feedVideoProblems(ok + " useVideoPlayer(uri, (p) => { p.loop = true; p.play(); })")).toContain("warm player plays");
   });
 });
 

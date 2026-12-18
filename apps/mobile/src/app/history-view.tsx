@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassButton, GlassSurface } from "@/components/Glass";
 import { AppText, Icon } from "@/components/ui";
 import { playable, viewerSubtitle, type HistoryRecord } from "@/features/history/history-state";
-import { mediaSourceFor, type MediaSource } from "@/features/history/media-source";
+import { forgetSource, mediaSourceFor, type MediaSource } from "@/features/history/media-source";
 import { openHistoryMenu } from "@/features/history/menu";
 import { history, useHistory } from "@/features/history/store";
 import { takeViewerQueue } from "@/features/history/viewer-queue";
@@ -43,22 +43,30 @@ function CreatorAvatar({ uri }: { uri: string | null | undefined }) {
   );
 }
 
-function VideoStage({ source, paused, onProgress, onEnd, onError, poster }: { source: MediaSource; paused: boolean; onProgress(p: number): void; onEnd(): void; onError(): void; poster: string | null }) {
+/**
+ * One video's player. The items either side of the one on screen have theirs made too, loaded and parked at the
+ * start, so stepping to them is instant (owner 2026-12-18: "opening instantly and next instantly"). Only the item on
+ * screen has a view, plays, and reports.
+ */
+function VideoStage({ source, active, paused, onProgress, onEnd, onError, poster }: { source: MediaSource; active: boolean; paused: boolean; onProgress(p: number): void; onEnd(): void; onError(): void; poster: string | null }) {
   const player = useVideoPlayer({ uri: source.uri, headers: source.headers }, (p) => {
     p.loop = false;
     p.timeUpdateEventInterval = 0.2;
-    p.play();
   });
-  useEffect(() => setPlaying(player, !paused), [player, paused]);
+  useEffect(() => {
+    if (!active) rewind(player);
+  }, [player, active]);
+  useEffect(() => setPlaying(player, active && !paused), [player, active, paused]);
   useEventListener(player, "timeUpdate", ({ currentTime }) => {
     const d = player.duration;
-    if (d > 0) onProgress(Math.min(1, currentTime / d));
+    if (active && d > 0) onProgress(Math.min(1, currentTime / d));
   });
-  useEventListener(player, "playToEnd", onEnd);
+  useEventListener(player, "playToEnd", () => active && onEnd());
   // the app's own message, not iOS's crossed-out play icon, when a file won't play
   useEventListener(player, "statusChange", ({ status }) => {
     if (status === "error") onError();
   });
+  if (!active) return null;
   return (
     <>
       {poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="contain" blurRadius={0} /> : null}
@@ -66,6 +74,13 @@ function VideoStage({ source, paused, onProgress, onEnd, onError, poster }: { so
     </>
   );
 }
+
+function rewind(player: VideoPlayer) {
+  player.pause();
+  player.currentTime = 0;
+}
+
+type Found = { src: MediaSource | null; error: boolean; server?: boolean };
 
 export default function HistoryViewer() {
   const router = useRouter();
@@ -80,37 +95,46 @@ export default function HistoryViewer() {
   const index = Math.max(0, queue.findIndex((r) => r.id === currentId));
   const r = queue[index] ?? null;
 
-  const [source, setSource] = useState<{ id: string; src: MediaSource | null; error: boolean; server?: boolean } | null>(null);
+  // every source found so far, by item id; the one on screen first, then the ones either side
+  const [sources, setSources] = useState<Record<string, Found>>({});
   const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
   const [holding, setHolding] = useState(false);
   const [captionOpen, setCaptionOpen] = useState(false);
 
+  const near = [queue[index], queue[index + 1], queue[index - 1]].filter((x): x is HistoryRecord => !!x);
+  const nearKey = near.map((x) => x.id).join();
   useEffect(() => {
-    if (!r) return;
     let live = true;
-    mediaSourceFor(r).then(
-      (src) => live && setSource({ id: r.id, src, error: false }),
-      () => live && setSource({ id: r.id, src: null, error: true }),
-    );
+    for (const x of near) {
+      if (sources[x.id]) continue;
+      mediaSourceFor(x).then(
+        (src) => live && setSources((m) => (m[x.id] ? m : { ...m, [x.id]: { src, error: false } })),
+        () => live && setSources((m) => (m[x.id] ? m : { ...m, [x.id]: { src: null, error: true } })),
+      );
+    }
     return () => {
       live = false;
     };
-    // the source only changes with the item, not with its favourite or Private marks
+    // only when the items around the one on screen change, not with their favourite or Private marks
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [r?.id]);
+  }, [nearKey]);
 
-  // The Photos copy wouldn't play: try the server's copy once, then say so.
-  const playFailed = () => {
-    if (!r) return;
-    const tried = source?.id === r.id && source.server;
-    if (tried) return setSource({ id: r.id, src: null, error: true, server: true });
-    setSource(null);
-    mediaSourceFor(r, true).then(
-      (src) => setSource((s) => (s === null ? { id: r.id, src, error: false, server: true } : s)),
-      () => setSource((s) => (s === null ? { id: r.id, src: null, error: true, server: true } : s)),
+  // A copy wouldn't play: try the server's copy once, then say so.
+  const failed = (x: HistoryRecord) => {
+    const was = sources[x.id];
+    forgetSource(x, !!was?.server);
+    if (was?.server) return setSources((m) => ({ ...m, [x.id]: { src: null, error: true, server: true } }));
+    setSources((m) => {
+      const { [x.id]: _gone, ...rest } = m;
+      return rest;
+    });
+    mediaSourceFor(x, true).then(
+      (src) => setSources((m) => ({ ...m, [x.id]: { src, error: false, server: true } })),
+      () => setSources((m) => ({ ...m, [x.id]: { src: null, error: true, server: true } })),
     );
   };
+  const playFailed = () => r && failed(r);
 
   const close = () => router.back();
   const go = (to: number) => {
@@ -141,7 +165,7 @@ export default function HistoryViewer() {
     );
   }
 
-  const current = source?.id === r.id ? source : null;
+  const current = sources[r.id] ?? null;
   const total = queue.length;
   const segments = Math.min(total, MAX_SEGMENTS);
   // with more items than segments, the bar shows the place in the whole queue as one line
@@ -169,8 +193,32 @@ export default function HistoryViewer() {
         ) : r.kind === "image" ? (
           <Image source={{ uri: current.src.uri, headers: current.src.headers }} style={StyleSheet.absoluteFill} resizeMode="contain" onError={playFailed} accessibilityLabel={r.title || "Saved picture"} />
         ) : (
-          <VideoStage key={`${r.id}:${current.src.uri}`} source={current.src} onError={playFailed} paused={paused || holding} poster={r.kind === "audio" ? r.thumbnail : null} onProgress={setProgress} onEnd={() => (total > 1 ? go(index + 1) : setProgress(1))} />
+          <View style={StyleSheet.absoluteFill} />
         )}
+        {/* the players: the one on screen, and the ones either side waiting, loaded, at their start */}
+        {near.map((x) => {
+          const f = sources[x.id];
+          if (x.kind === "image" || !f?.src) return null;
+          const on = x.id === r.id;
+          return (
+            <View key={`${x.id}:${f.src.uri}`} pointerEvents="none" style={on ? StyleSheet.absoluteFill : { width: 0, height: 0 }}>
+              <VideoStage
+                source={f.src}
+                active={on}
+                onError={() => failed(x)}
+                paused={paused || holding}
+                poster={x.kind === "audio" ? x.thumbnail : null}
+                onProgress={setProgress}
+                onEnd={() => (total > 1 ? go(index + 1) : setProgress(1))}
+              />
+            </View>
+          );
+        })}
+        {/* the next and previous pictures, decoded ahead */}
+        {near.map((x) => {
+          const f = sources[x.id];
+          return x.kind === "image" && x.id !== r.id && f?.src ? <Image key={`pre:${x.id}`} source={{ uri: f.src.uri, headers: f.src.headers }} style={{ width: 1, height: 1, opacity: 0, position: "absolute" }} /> : null;
+        })}
 
         {/* Tap zones: left = previous, middle = pause, right = next; hold anywhere to pause and hide the controls. */}
         <View style={[StyleSheet.absoluteFill, { flexDirection: "row" }]}>

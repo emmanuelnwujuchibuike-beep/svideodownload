@@ -41,33 +41,38 @@ function useFeedMuted(): boolean {
 
 /**
  * A feed video (owner 2026-12-18): it plays by itself while it is the post in view and the page is on screen, and
- * stops the moment you scroll past it or leave the page. It plays in the card, not in the iOS player. Only the
- * video in view has a player at all: the rest are their poster, so a scrolling feed never decodes videos nobody
- * is looking at.
+ * stops the moment you scroll past it or leave the page. It plays in the card, not in the iOS player.
+ *
+ * Instant start, like TikTok (owner 2026-12-18): the video in view and the ones either side of it are "warm" — they
+ * already have a player that has loaded and drawn its first frame behind the poster — so when you scroll to one it
+ * is already on screen and simply starts. Everything further away is just its poster, so a long feed never decodes
+ * videos nobody is near.
  */
-function VideoMedia({ plan, playing, views }: { plan: Extract<MediaPlan, { kind: "video" }>; playing: boolean; views: number }) {
+function VideoMedia({ plan, playing, warm, views, onFirstFrame }: { plan: Extract<MediaPlan, { kind: "video" }>; playing: boolean; warm: boolean; views: number; onFirstFrame?: () => void }) {
   const { theme } = useTheme();
   return (
     <View style={{ width: "100%", aspectRatio: plan.aspect, backgroundColor: theme.colors.fill }}>
+      {playing || warm ? (
+        <FeedVideo uri={plan.uri} poster={plan.poster} active={playing} onFirstFrame={onFirstFrame} />
+      ) : plan.poster ? (
+        <Image source={{ uri: plan.poster }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      ) : null}
+      {!playing ? (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
+          <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: theme.colors.onGradientSoft, alignItems: "center", justifyContent: "center" }}>
+            <Icon name="play" size={28} color={theme.colors.onGradient} />
+          </View>
+        </View>
+      ) : null}
       {/* the post's own view count, like the website's ▶ 1.2K */}
       {views > 0 ? (
-        <View pointerEvents="none" style={{ position: "absolute", left: 10, bottom: 10, zIndex: 2, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: theme.radius.pill, backgroundColor: theme.colors.mediaScrim }}>
+        <View pointerEvents="none" style={{ position: "absolute", left: 10, bottom: 10, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: theme.radius.pill, backgroundColor: theme.colors.mediaScrim }}>
           <Icon name="play" size={12} color={theme.colors.onGradient} />
           <AppText variant="caption" style={{ color: theme.colors.onGradient, fontWeight: "700" }}>
             {compactCount(views)}
           </AppText>
         </View>
       ) : null}
-      {plan.poster ? <Image source={{ uri: plan.poster }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-      {playing ? (
-        <PlayingVideo uri={plan.uri} />
-      ) : (
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
-          <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: theme.colors.onGradientSoft, alignItems: "center", justifyContent: "center" }}>
-            <Icon name="play" size={28} color={theme.colors.onGradient} />
-          </View>
-        </View>
-      )}
     </View>
   );
 }
@@ -76,24 +81,49 @@ function applyMuted(player: VideoPlayer, muted: boolean) {
   player.muted = muted;
 }
 
-function PlayingVideo({ uri }: { uri: string }) {
+function playWhen(player: VideoPlayer, on: boolean) {
+  if (on) player.play();
+  else player.pause();
+}
+
+function FeedVideo({ uri, poster, active, onFirstFrame }: { uri: string; poster: string | null; active: boolean; onFirstFrame?: () => void }) {
   const muted = useFeedMuted();
+  // made (and loading) as soon as the card is warm, before it is in view; it plays only once it is
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
     p.muted = feedMuted;
-    p.play();
   });
+  const [framed, setFramed] = useState(false);
   useEffect(() => {
     applyMuted(player, muted);
   }, [player, muted]);
+  useEffect(() => playWhen(player, active), [player, active]);
   return (
     <>
-      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} allowsPictureInPicture={false} />
+      {/* a TextureView on Android, so it scrolls and layers with the poster cleanly */}
+      <VideoView
+        player={player}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        nativeControls={false}
+        allowsPictureInPicture={false}
+        surfaceType="textureView"
+        onFirstFrameRender={() => {
+          setFramed(true);
+          onFirstFrame?.();
+        }}
+      />
+      {/* the poster covers it until the first frame is drawn, so there is never a black flash */}
+      {poster && !framed ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+      {!active ? null : (
+        <>
       {/* Tap the video to turn sound on or off. */}
       <Pressable accessibilityRole="button" accessibilityLabel={muted ? "Turn sound on" : "Turn sound off"} onPress={() => setFeedMuted(!muted)} style={StyleSheet.absoluteFill} />
       <View style={{ position: "absolute", right: 12, bottom: 12 }}>
         <GlassButton icon={muted ? "volume-mute" : "volume-high"} dark size={34} accessibilityLabel={muted ? "Turn sound on" : "Turn sound off"} onPress={() => setFeedMuted(!muted)} />
       </View>
+        </>
+      )}
     </>
   );
 }
@@ -158,6 +188,8 @@ export const FeedCard = memo(function FeedCard({
   signedIn,
   onComments,
   playing = false,
+  warm = false,
+  onFirstFrame,
   onWow,
   onRepost,
   onFollow,
@@ -175,6 +207,10 @@ export const FeedCard = memo(function FeedCard({
   onGift?(item: FeedItem): void;
   /** This post is the one in view on a page that is on screen: its video plays. */
   playing?: boolean;
+  /** Near the post in view: its video loads now (behind the poster) so it starts the instant it is in view. */
+  warm?: boolean;
+  /** Its video has drawn its first frame (the feed uses this to open already playing). */
+  onFirstFrame?(item: FeedItem): void;
   onReact(item: FeedItem, type: "like" | "save"): void;
   onNeedSignIn(): void;
   signedIn: boolean;
@@ -274,7 +310,7 @@ export const FeedCard = memo(function FeedCard({
           }}
         />
       ) : plan.kind === "video" ? (
-        <VideoMedia plan={plan} playing={playing} views={item.viewsCount} />
+        <VideoMedia plan={plan} playing={playing} warm={warm} views={item.viewsCount} onFirstFrame={onFirstFrame ? () => onFirstFrame(item) : undefined} />
       ) : null}
 
       <View

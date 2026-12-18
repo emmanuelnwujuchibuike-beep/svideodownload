@@ -4,6 +4,13 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0v · 2026-12-18 — App: premium loader, TikTok-style instant feed video, instant History
+
+- **Loader** (`src/components/AppLoader.tsx`): a soft light sweeps across the F, clipped to the letter itself; a slim violet line shows only on a slow start; a FRENZ wordmark sits at the foot. On the way out the F lifts while the page fades. It now also waits (max `LOADER_FEED_WAIT_MS` 2.5 s, 6 s failsafe) for the feed's first video to draw its first frame (`src/lib/boot-signal.ts`), so the feed opens already playing.
+- **Feed** (`FeedCard` + `warmVideoIds`): the video in view, 2 ahead and 1 behind have live players. They load behind their posters (TextureView on Android), and the poster lifts on the first frame, so scrolling onto a video starts it instantly. The posters of the next 6 posts are prefetched.
+- **History**: a source is looked up once and cached (`mediaSourceFor`). A tap starts it before the viewer opens, and the viewer keeps players ready for the next and previous items, so stepping is instant.
+- **CI fix**: `/api/explore/topics` (Explore 2.0) caches on purpose and was missing from the no-store carve-out in `next.config.ts`; that's why CI on main was red.
+
 ## 0u · 2026-12-18 — App: a real app loader
 
 Owner: "can you set up app loader". The native splash (expo-splash-screen, app.json) now shows the Frenz mark at 160 on white / #050816 dark — the same ground as the website's boot splash — and `src/components/AppLoader.tsx` takes over in JS: the same mark, breathing while fonts load and the saved sign-in is read (`loaderReady` in `src/lib/app-loader-rules.ts`), then a 400 ms fade-and-pop. It never flickers (350 ms minimum) and never traps you (6 s failsafe). The native splash is hidden at once so there's no double hand-off. Guarded by `src/lib/app-loader.test.ts` (splash ↔ loader size/colours must match). The JS loader arrives over the air on the preview channel; the native splash colours need a fresh build.

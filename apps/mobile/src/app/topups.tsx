@@ -14,7 +14,7 @@ import { GlassSurface } from "@/components/Glass";
 import { Sheet } from "@/components/Sheet";
 import { AppText, Button, Card, EmptyState, Icon, Notice, Screen, ScreenHeader, Segmented } from "@/components/ui";
 import { ORDER_POLL_LIMIT, ORDER_POLL_MS } from "@/features/store/store-spec";
-import { accountOk, billersOf, confirmText, countryName, defaultCountryIso3, isTopupOrder, normalizeMobile, planLine, plansFor, searchCountries, TOPUP_STAGE, TOPUP_TABS, type TopupTab } from "@/features/topups/topup-spec";
+import { accountOk, billersOf, confirmText, isTopupOrder, normalizeMobile, planLine, plansFor, priceText, TOPUP_COUNTRY, TOPUP_STAGE, TOPUP_TABS, type TopupTab } from "@/features/topups/topup-spec";
 import { getApi } from "@/lib/api";
 import { confirmWalletPayment } from "@/lib/device-lock";
 import { chatTime } from "@/lib/format";
@@ -49,7 +49,7 @@ function PlanRow({ p, perCoin, onPress }: { p: TopupPlan; perCoin: number; onPre
   const { theme } = useTheme();
   const line = planLine(p);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${p.name}, ${fcText(p.priceCents, perCoin)}`} onPress={onPress} style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingVertical: 10 }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${p.name}, ${priceText(p, (c) => fcText(c, perCoin))}`} onPress={onPress} style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingVertical: 10 }}>
       <View style={{ flex: 1 }}>
         <AppText variant="bodyStrong" numberOfLines={2}>
           {p.name}
@@ -60,7 +60,14 @@ function PlanRow({ p, perCoin, onPress }: { p: TopupPlan; perCoin: number; onPre
           </AppText>
         ) : null}
       </View>
-      <AppText variant="bodyStrong">{fcText(p.priceCents, perCoin)}</AppText>
+      <View style={{ alignItems: "flex-end" }}>
+        <AppText variant="bodyStrong">{priceText(p, (c) => fcText(c, perCoin))}</AppText>
+        {typeof p.priceKobo === "number" ? (
+          <AppText variant="caption" tone="secondary">
+            {fcText(p.priceCents, perCoin)}
+          </AppText>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
@@ -131,7 +138,9 @@ function PaySheet({ plan, presetRecipient, coin, onClose }: { plan: TopupPlan | 
   const key = useRef<{ sig: string; key: string } | null>(null);
   if (!plan) return null;
   const perCoin = coin.centsPerCoin;
-  const price = fcText(plan.priceCents, perCoin);
+  // billed in naira (owner 2026-12-18), taken from the wallet as the coins it converts to
+  const price = priceText(plan, (c) => fcText(c, perCoin));
+  const coins = fcText(plan.priceCents, perCoin);
   const short = coin.availableCents < plan.priceCents;
   const isPhone = plan.recipient === "mobile_number";
   const cleaned = isPhone ? normalizeMobile(recipient) : accountOk(recipient) ? recipient.trim() : null;
@@ -188,7 +197,7 @@ function PaySheet({ plan, presetRecipient, coin, onClose }: { plan: TopupPlan | 
             )}
             <AppText variant="title">{price}</AppText>
             <AppText variant="caption" tone="secondary">
-              You have {fcText(coin.availableCents, perCoin)} to spend.
+              {price !== coins ? `${coins} from your wallet. ` : ""}You have {fcText(coin.availableCents, perCoin)} to spend.
             </AppText>
             {error ? <Notice tone="error">{error.text}</Notice> : null}
             {short || error?.short ? <Button label="Add Frenz Coins" variant="outline" icon="add-circle-outline" onPress={() => (onClose(), router.push("/wallet"))} /> : null}
@@ -287,12 +296,9 @@ function PhoneTab({ service, perCoin, onPick }: { service: Exclude<TopupService,
   );
 }
 
-/** Bills: a country → its billers → a plan → the account number (asked in the pay sheet). */
+/** Bills in Nigeria: its billers → a plan → the account number (asked in the pay sheet). */
 function BillsTab({ perCoin, onPick }: { perCoin: number; onPick(p: TopupPlan): void }) {
   const { theme } = useTheme();
-  const [country, setCountry] = useState(() => defaultCountryIso3(Intl.DateTimeFormat().resolvedOptions().locale));
-  const [picking, setPicking] = useState(false);
-  const [q, setQ] = useState("");
   const [plans, setPlans] = useState<TopupPlan[] | null>(null);
   const [biller, setBiller] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -300,33 +306,24 @@ function BillsTab({ perCoin, onPick }: { perCoin: number; onPick(p: TopupPlan): 
   useEffect(() => {
     const ctl = new AbortController();
     getApi()
-      .topupPlans({ country }, ctl.signal)
+      .topupPlans({ country: TOPUP_COUNTRY }, ctl.signal)
       .then(
         (p) => !ctl.signal.aborted && setPlans(p),
         (e) => !ctl.signal.aborted && (setPlans([]), setError(errText(e, "We couldn't load the bills."))),
       );
     return () => ctl.abort();
-  }, [country]);
+  }, []);
 
   const billers = useMemo(() => billersOf(plans ?? []), [plans]);
   const shown = useMemo(() => plansFor(plans ?? [], "bill").filter((p) => !biller || p.operatorId === biller), [plans, biller]);
   return (
     <View style={{ gap: theme.spacing.md }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Country: ${countryName(country)}. Change`} onPress={() => setPicking(true)}>
-        <GlassSurface interactive style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, height: 48, borderRadius: theme.radius.pill }}>
-          <Icon name="globe-outline" size={18} color={theme.colors.textSecondary} />
-          <AppText variant="bodyStrong" style={{ flex: 1 }}>
-            {countryName(country)}
-          </AppText>
-          <Icon name="chevron-down" size={16} color={theme.colors.textSecondary} />
-        </GlassSurface>
-      </Pressable>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {!plans ? (
         <ActivityIndicator color={theme.colors.textSecondary} />
       ) : !billers.length ? (
         <Card>
-          <EmptyState icon="flash-outline" title="No bills here yet" body={`There are no electricity, TV, internet or water bills we can pay in ${countryName(country)} right now.`} tag={null} />
+          <EmptyState icon="flash-outline" title="No bills here yet" body={`There are no electricity, TV, internet or water bills we can pay in Nigeria right now.`} tag={null} />
         </Card>
       ) : (
         <>
@@ -343,19 +340,6 @@ function BillsTab({ perCoin, onPick }: { perCoin: number; onPick(p: TopupPlan): 
           </View>
         </>
       )}
-      <Sheet visible={picking} onClose={() => setPicking(false)} title="Country">
-        <View style={{ paddingHorizontal: theme.spacing.lg, gap: theme.spacing.sm }}>
-          <GlassInput label="Search countries" value={q} onChangeText={setQ} placeholder="Search" icon="search" />
-          <ScrollView style={{ maxHeight: 420 }} keyboardShouldPersistTaps="handled">
-            {searchCountries(q).map(([iso3, , name]) => (
-              <Pressable key={iso3} accessibilityRole="button" accessibilityState={{ selected: iso3 === country }} onPress={() => (iso3 !== country && (setPlans(null), setBiller(null), setError(null), setCountry(iso3)), setPicking(false), setQ(""))} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 12 }}>
-                <AppText style={{ flex: 1 }}>{name}</AppText>
-                {iso3 === country ? <Icon name="checkmark" size={18} color={theme.colors.accentInk} /> : null}
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-      </Sheet>
     </View>
   );
 }

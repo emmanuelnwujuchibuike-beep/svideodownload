@@ -28,6 +28,7 @@ import { AppText, Button, Card, EmptyState, Icon, Notice, Screen, ScreenHeader, 
 import { AddCoinsSheet } from "@/features/wallet/AddCoinsSheet";
 import { parseCoinAmount } from "@/features/wallet/amount";
 import { Sticker } from "@/features/gift/Sticker";
+import { isNigeriaUser } from "@/features/topups/topup-spec";
 import { getApi } from "@/lib/api";
 import { closeBalance, confirmWalletPayment, openBalance, useLocks } from "@/lib/device-lock";
 import { chatTime } from "@/lib/format";
@@ -40,6 +41,8 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "sent", label: "Sent" },
 ];
 
+/** Airtime, data & bills are for members in Nigeria: the phone's region or time zone says so. */
+const NIGERIA = isNigeriaUser(Intl.DateTimeFormat().resolvedOptions().locale, Intl.DateTimeFormat().resolvedOptions().timeZone);
 function errText(e: unknown, fallback: string) {
   return e instanceof FrenzsaveError && e.message ? e.message : fallback;
 }
@@ -365,18 +368,21 @@ export default function WalletScreen() {
           <Icon name="chevron-forward" size={18} color={theme.colors.textSecondary} />
         </GlassSurface>
       </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => router.push("/topups")}>
-        <GlassSurface interactive style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, padding: theme.spacing.md, borderRadius: theme.radius.lg }}>
-          <Icon name="phone-portrait-outline" size={22} color={theme.colors.accentInk} />
-          <View style={{ flex: 1 }}>
-            <AppText variant="bodyStrong">Airtime, data &amp; bills</AppText>
-            <AppText variant="caption" tone="secondary">
-              Top up any phone or pay a bill from your Frenz Coins
-            </AppText>
-          </View>
-          <Icon name="chevron-forward" size={18} color={theme.colors.textSecondary} />
-        </GlassSurface>
-      </Pressable>
+      {/* Nigeria only (owner 2026-12-18; the server refuses anything else) */}
+      {NIGERIA ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push("/topups")}>
+          <GlassSurface interactive style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, padding: theme.spacing.md, borderRadius: theme.radius.lg }}>
+            <Icon name="phone-portrait-outline" size={22} color={theme.colors.accentInk} />
+            <View style={{ flex: 1 }}>
+              <AppText variant="bodyStrong">Airtime, data &amp; bills</AppText>
+              <AppText variant="caption" tone="secondary">
+                Top up a Nigerian line or pay a bill, priced in naira
+              </AppText>
+            </View>
+            <Icon name="chevron-forward" size={18} color={theme.colors.textSecondary} />
+          </GlassSurface>
+        </Pressable>
+      ) : null}
       <Pressable accessibilityRole="button" onPress={() => router.push("/ads")}>
         <GlassSurface interactive style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, padding: theme.spacing.md, borderRadius: theme.radius.lg }}>
           <Icon name="megaphone-outline" size={22} color={theme.colors.accentInk} />

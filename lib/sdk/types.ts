@@ -977,6 +977,8 @@ export interface TopupPlan {
   /** what the member must enter: a phone number (E.164) or an account / meter / smartcard number */
   recipient: "mobile_number" | "account_number";
   priceCents: number;
+  /** the same price in naira (kobo), at the rate a naira deposit buys coins at; null when there's no rate */
+  priceKobo?: number | null;
 }
 
 export interface TopupBuyInput {

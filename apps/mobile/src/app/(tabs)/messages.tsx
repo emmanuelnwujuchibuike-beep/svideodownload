@@ -305,6 +305,22 @@ export default function MessagesScreen() {
                     </Pressable>
                   );
                 })}
+                {archivedCount > 0 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Archived chats, ${archivedCount}`}
+                    onPress={() => setShowArchived(true)}
+                    style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, height: 38, borderRadius: theme.radius.pill, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border }}
+                  >
+                    <Icon name="archive-outline" size={16} color={theme.colors.text} />
+                    <AppText variant="bodyStrong" style={{ fontSize: 14 }}>
+                      Archived
+                    </AppText>
+                    <AppText variant="caption" tone="secondary">
+                      {archivedCount}
+                    </AppText>
+                  </Pressable>
+                ) : null}
               </View>
             )}
           </>
@@ -312,20 +328,6 @@ export default function MessagesScreen() {
       </View>
     </View>
   );
-
-  const footer =
-    signedIn && !showArchived && archivedCount > 0 && filter !== "requests" ? (
-      <Pressable accessibilityRole="button" onPress={() => setShowArchived(true)} style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingVertical: 14 }}>
-        <Icon name="archive-outline" size={20} color={theme.colors.textSecondary} />
-        <AppText variant="bodyStrong" style={{ flex: 1 }}>
-          Archived
-        </AppText>
-        <AppText variant="caption" tone="secondary">
-          {archivedCount}
-        </AppText>
-        <Icon name="chevron-forward" size={18} color={theme.colors.textSecondary} />
-      </Pressable>
-    ) : undefined;
 
   let empty: React.ReactElement;
   if (auth.status === "loading" || (signedIn && inbox.status === "loading")) {
@@ -372,7 +374,6 @@ export default function MessagesScreen() {
         renderItem={({ item }) => (item.kind === "chat" ? <Row c={item.c} onPress={() => openChat(item.c)} onLongPress={() => rowMenu(item.c)} /> : <RequestRow r={item.r} busy={answering === item.r.id} onAnswer={(a) => void answer(item.r, a)} />)}
         ItemSeparatorComponent={ChatSeparator}
         ListHeaderComponent={header}
-        ListFooterComponent={footer}
         ListEmptyComponent={empty}
         keyboardShouldPersistTaps="handled"
         refreshControl={

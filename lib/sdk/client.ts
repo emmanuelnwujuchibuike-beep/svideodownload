@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
+import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiQuoteAnswer, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -272,6 +272,25 @@ export class FrenzsaveClient {
     return this.action(`/api/profile/location`, { method: "PUT", body: loc });
   }
   /** Every privacy setting, with the website's defaults. */
+  /** Frenz AI · Text to Video: the server's price for these settings (or its reason it can't be made). */
+  aiVideoQuote(input: AiTextToVideoInput, signal?: AbortSignal): Promise<AiQuoteAnswer> {
+    return this.action<AiQuoteAnswer>("/api/ai/video/quote", { method: "POST", body: { feature: "text_to_video", input }, signal });
+  }
+  /** Generate. `clientRequestId` stays the same across retries of one request, so a lost reply never pays twice. */
+  async startAiVideo(input: AiTextToVideoInput, clientRequestId: string, shownTotalCents?: number): Promise<{ jobId: string }> {
+    return this.action<{ jobId: string }>("/api/ai/video/jobs", { method: "POST", body: { feature: "text_to_video", input, clientRequestId, ...(shownTotalCents !== undefined ? { shownTotalCents } : {}) }, timeoutMs: 60_000 });
+  }
+  async aiJob(id: string, signal?: AbortSignal): Promise<AiJob> {
+    return (await this.action<{ job: AiJob }>(`/api/ai/jobs/${enc(id)}`, { signal })).job;
+  }
+  async aiJobs(cursor?: string | null, signal?: AbortSignal): Promise<{ jobs: AiJob[]; nextCursor: string | null }> {
+    const r = await this.action<{ jobs?: AiJob[]; nextCursor?: string | null }>("/api/ai/jobs", { query: { cursor: cursor ?? undefined }, signal });
+    return { jobs: r.jobs ?? [], nextCursor: r.nextCursor ?? null };
+  }
+  /** A short-lived link to a finished video (it re-signs on every call). */
+  async aiResultUrl(id: string): Promise<string> {
+    return (await this.action<{ url: string }>(`/api/ai/jobs/${enc(id)}/result`)).url;
+  }
   /** Your story settings: who new stories go to, who may reply, resharing. */
   async storySettings(signal?: AbortSignal): Promise<StorySettings> {
     return (await this.action<{ settings: StorySettings }>("/api/stories/settings", { signal })).settings;

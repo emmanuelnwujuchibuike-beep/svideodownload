@@ -64,7 +64,7 @@ export default function CreateScreen() {
         </View>
         <Card>
           {AI_TOOLS.map((t, i) => (
-            <ListRow key={t.id} icon={t.icon} title={t.label} detail={t.hint} last={i === AI_TOOLS.length - 1} onPress={() => void openExternal(`${env.apiBaseUrl}${t.path}`, { why: `${t.label} runs on the Frenz website.` })} />
+            <ListRow key={t.id} icon={t.icon} title={t.label} detail={t.hint} last={i === AI_TOOLS.length - 1} onPress={() => (t.id === "text-to-video" ? go("/ai-video") : void openExternal(`${env.apiBaseUrl}${t.path}`, { why: `${t.label} runs on the Frenz website.` }))} />
           ))}
         </Card>
       </View>

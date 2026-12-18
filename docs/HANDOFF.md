@@ -4,6 +4,16 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0j · 2026-12-18 — Native app: Explore split, Messages glass (pushed to main)
+
+- **Explore was the Add-friends page.** It is now three: Explore tab (people-around-you rail from
+  `peopleSuggestions(limit, signal, "nearby")`, falling back to general suggestions with an honest label; trending
+  videos in a 2-column `PostGrid`), `/friends` (search people, requests, suggestions; no grid) and `/search`
+  (people + posts). Shared parts: `apps/mobile/src/features/explore/PeopleParts.tsx`. Home/Profile/Reels search and
+  add-friend buttons point at `/search` and `/friends`.
+- SDK: `SUGGESTION_FILTERS` (pinned to `lib/social/graph/suggestions.ts` in `lib/sdk/account.test.ts`).
+- Messages: header buttons are `GlassButton`, the search field is `GlassSurface`, a hairline separates chats.
+
 ## 0i · 2026-12-18 — Native app: Create, Reels fix, phone updates from main (pushed to main)
 
 - **Phone updates:** `.github/workflows/mobile-preview.yml` published only from `feat/mobile-phase-0`, so nothing merged to

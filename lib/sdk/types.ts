@@ -367,6 +367,10 @@ export interface AppMediaPreview {
 
 /* ── Friends & Explore (website routes /api/search, /api/friends, /api/people/suggestions, /api/explore) ── */
 
+/** The suggestion filters the website's /api/people/suggestions accepts (lib/social/graph/suggestions.ts). */
+export const SUGGESTION_FILTERS = ["all", "mutual", "creators", "businesses", "professionals", "verified", "nearby"] as const;
+export type SuggestionFilter = (typeof SUGGESTION_FILTERS)[number];
+
 export type FriendshipState = "self" | "friends" | "outgoing" | "incoming" | "none";
 
 /** A person in search results or suggestions. */

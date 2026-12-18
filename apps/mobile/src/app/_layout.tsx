@@ -59,6 +59,8 @@ function RootStack() {
         <Stack.Screen name="create/reel" options={{ title: "" }} />
         <Stack.Screen name="create/story" options={{ title: "" }} />
         <Stack.Screen name="settings" options={{ title: "" }} />
+        <Stack.Screen name="friends" options={{ title: "" }} />
+        <Stack.Screen name="search" options={{ title: "" }} />
         <Stack.Screen name="account/[section]" options={{ title: "" }} />
         <Stack.Screen name="chat/[id]" options={{ title: "" }} />
         <Stack.Screen name="edit-profile" options={{ title: "" }} />

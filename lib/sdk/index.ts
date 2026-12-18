@@ -10,7 +10,7 @@
  */
 export { FrenzsaveClient, FrenzsaveError } from "./client";
 export type { FrenzsaveClientOptions, TokenProvider } from "./client";
-export { MESSAGE_REACTIONS, POST_AUDIENCES, PROFILE_ACCENT_KEYS, PROFILE_ACCENT_LABELS, PROFILE_MOODS } from "./types";
+export { MESSAGE_REACTIONS, POST_AUDIENCES, PROFILE_ACCENT_KEYS, PROFILE_ACCENT_LABELS, PROFILE_MOODS, SUGGESTION_FILTERS } from "./types";
 export { COUNTRIES, countryNameOf } from "./countries";
 export type {
   ApiEnvelope,
@@ -32,6 +32,7 @@ export type {
   CommentsResponse,
   PostComment,
   FriendshipState,
+  SuggestionFilter,
   FriendsList,
   FriendRequest,
   FriendUser,

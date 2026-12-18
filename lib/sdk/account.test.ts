@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { COUNTRY_CODES } from "@/lib/geo/countries";
+import { SUGGESTION_FILTERS as SERVER_SUGGESTION_FILTERS } from "@/lib/social/graph/suggestions";
 import { PROFILE_ACCENTS as SERVER_ACCENT_LIST, PROFILE_ACCENT_KEYS as SERVER_ACCENTS, PROFILE_MOODS as SERVER_MOODS } from "@/lib/social/profile-moods";
 
-import { COUNTRIES, countryNameOf, FrenzsaveClient, PROFILE_ACCENT_KEYS, PROFILE_ACCENT_LABELS, PROFILE_MOODS } from "./index";
+import { COUNTRIES, countryNameOf, FrenzsaveClient, PROFILE_ACCENT_KEYS, PROFILE_ACCENT_LABELS, PROFILE_MOODS, SUGGESTION_FILTERS } from "./index";
 
 /* The app's Profile and Settings calls: each pinned to the website's route, method and body, and the lists the app
    offers pinned to the server's own, so a choice the server would reject can never be offered. */
@@ -92,5 +93,20 @@ describe("plain-route reads are GET", () => {
     await (call(api) as Promise<unknown>).catch(() => undefined);
     expect(calls[0]!.method).toBe("GET");
     expect(calls[0]!.body).toBeUndefined();
+  });
+});
+
+describe("people suggestions (Explore's 'around you' rail, Add friends)", () => {
+  it("offers the server's filters, no more, no fewer", () => {
+    expect([...SUGGESTION_FILTERS]).toEqual([...SERVER_SUGGESTION_FILTERS]);
+  });
+  it("sends GET with the filter only when it narrows", async () => {
+    const h = harness({ people: [{ id: "u1" }] });
+    expect(await h.api.peopleSuggestions(12, undefined, "nearby")).toEqual([{ id: "u1" }]);
+    await h.api.peopleSuggestions(20);
+    expect(h.calls.map((c) => [c.method, c.url.pathname, c.url.search])).toEqual([
+      ["GET", "/api/people/suggestions", "?limit=12&filter=nearby"],
+      ["GET", "/api/people/suggestions", "?limit=20"],
+    ]);
   });
 });

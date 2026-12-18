@@ -269,7 +269,7 @@ export default function HomeScreen() {
             icon="search"
             accessibilityLabel="Search"
             onPress={() =>
-              router.push({ pathname: "/explore", params: { focus: "1" } })
+              router.push("/search")
             }
           />
         }
@@ -277,7 +277,7 @@ export default function HomeScreen() {
           <GlassButton
             icon="person-add-outline"
             accessibilityLabel="Add friends"
-            onPress={() => router.push("/explore")}
+            onPress={() => router.push("/friends")}
           />
         }
       />

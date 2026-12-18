@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
+import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SuggestionFilter, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -132,8 +132,9 @@ export class FrenzsaveClient {
   }
 
   /** People you may know (website /api/people/suggestions). */
-  async peopleSuggestions(limit = 20, signal?: AbortSignal): Promise<PersonCard[]> {
-    return (await this.action<{ people?: PersonCard[] }>("/api/people/suggestions", { query: { limit }, signal })).people ?? [];
+  async peopleSuggestions(limit = 20, signal?: AbortSignal, filter: SuggestionFilter = "all"): Promise<PersonCard[]> {
+    const query = filter === "all" ? { limit } : { limit, filter };
+    return (await this.action<{ people?: PersonCard[] }>("/api/people/suggestions", { query, signal })).people ?? [];
   }
 
   /** Explore's trending posts (website /api/explore). */

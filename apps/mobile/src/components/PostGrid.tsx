@@ -18,17 +18,19 @@ export interface GridTile {
   albumCount?: number;
 }
 
-/** The 3-column post grid used on Profile and Explore (4:5 tiles, a play mark on videos, a stack mark on albums). */
+/** The post grid: 3 columns on Profile and Search, 2 on Explore (4:5 tiles, a play mark on videos, a stack mark on albums). */
 export function PostGrid({
   tiles,
   onOpen,
+  columns = 3,
 }: {
   tiles: GridTile[];
   onOpen?(id: string): void;
+  columns?: 2 | 3;
 }) {
   const { theme } = useTheme();
   const { width } = useWindowDimensions();
-  const size = Math.floor((width - 4) / 3);
+  const size = Math.floor((width - 2 * (columns - 1)) / columns);
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2 }}>
       {tiles.map((t) => {

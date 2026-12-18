@@ -7,9 +7,10 @@
 import type { ChatConversation, ChatSearchHit, FriendRequest } from "@frenzsave/sdk";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, TextInput, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
+import { GlassButton, GlassSurface } from "@/components/Glass";
 import { AppText, Avatar, BrandBand, Button, useScrollTopPad, Card, EmptyState, Icon, ScreenHeader } from "@/components/ui";
 import { conversationTitle, previewFor, SECRET_NOTE } from "@/features/chat/chat-state";
 import { ChatSearchSheet, PeoplePickerSheet, StarredSheet } from "@/features/chat/ChatSheets";
@@ -116,13 +117,10 @@ function RequestRow({ r, busy, onAnswer }: { r: FriendRequest; busy: boolean; on
   );
 }
 
-function HeaderButton({ icon, label, onPress }: { icon: React.ComponentProps<typeof Icon>["name"]; label: string; onPress(): void }) {
+/** The hairline between chats, indented past the avatar like the website's list. */
+function ChatSeparator() {
   const { theme } = useTheme();
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? theme.colors.fill : theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border })}>
-      <Icon name={icon} size={20} />
-    </Pressable>
-  );
+  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border, marginLeft: theme.spacing.lg + 56 + theme.spacing.md, marginRight: theme.spacing.lg }} />;
 }
 
 export default function MessagesScreen() {
@@ -242,16 +240,16 @@ export default function MessagesScreen() {
           right={
             signedIn ? (
               <>
-                <HeaderButton icon="search" label="Search messages" onPress={() => setSheet("search")} />
-                <HeaderButton icon="star-outline" label="Starred messages" onPress={() => setSheet("starred")} />
-                <HeaderButton icon="create-outline" label="New message" onPress={compose} />
+                <GlassButton icon="search" accessibilityLabel="Search messages" size={40} onPress={() => setSheet("search")} />
+                <GlassButton icon="star-outline" accessibilityLabel="Starred messages" size={40} onPress={() => setSheet("starred")} />
+                <GlassButton icon="create-outline" accessibilityLabel="New message" size={40} onPress={compose} />
               </>
             ) : undefined
           }
         />
         {signedIn ? (
           <>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, height: 42, borderRadius: theme.radius.pill, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border }}>
+            <GlassSurface style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, height: 42, borderRadius: theme.radius.pill }}>
               <Icon name="search" size={18} color={theme.colors.textSecondary} />
               <TextInput
                 accessibilityLabel="Search chats"
@@ -268,7 +266,7 @@ export default function MessagesScreen() {
                   <Icon name="close-circle" size={18} color={theme.colors.textSecondary} />
                 </Pressable>
               ) : null}
-            </View>
+            </GlassSurface>
             {showArchived ? (
               <Pressable accessibilityRole="button" onPress={() => setShowArchived(false)} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <Icon name="chevron-back" size={18} color={theme.colors.accentInk} />
@@ -371,6 +369,7 @@ export default function MessagesScreen() {
         data={items}
         keyExtractor={(i) => (i.kind === "chat" ? i.c.id : `req-${i.r.id}`)}
         renderItem={({ item }) => (item.kind === "chat" ? <Row c={item.c} onPress={() => openChat(item.c)} onLongPress={() => rowMenu(item.c)} /> : <RequestRow r={item.r} busy={answering === item.r.id} onAnswer={(a) => void answer(item.r, a)} />)}
+        ItemSeparatorComponent={ChatSeparator}
         ListHeaderComponent={header}
         ListFooterComponent={footer}
         ListEmptyComponent={empty}

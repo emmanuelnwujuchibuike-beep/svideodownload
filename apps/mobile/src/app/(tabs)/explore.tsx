@@ -1,128 +1,71 @@
 /**
- * Explore — find people and posts, and manage friend requests.
+ * Explore — discover people and videos (search and Add friends are their own pages: /search, /friends).
  *
- * Before typing: your incoming friend requests (Accept / Decline), People you may know (Add friend), and
- * trending posts. Typing searches people and posts (website /api/search). The Add friend button follows the
- * server's answer every time (friend-state.ts); nothing here is sample data.
+ * Top: a glass search field that opens Search. Then a sideways rail of people recommended around you (the
+ * website's suggestions with filter=nearby — same country or city); when nobody near you is on Frenz yet the
+ * rail shows general recommendations and says so. Below: trending videos in two columns. Nothing is sample data.
  */
-import {
-  FrenzsaveError,
-  type FriendRequest,
-  type FriendshipState,
-  type PersonCard,
-  type PostTile,
-  type SearchResults,
-} from "@frenzsave/sdk";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
+import type { PersonCard, PostTile } from "@frenzsave/sdk";
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
+import { GlassButton, GlassSurface } from "@/components/Glass";
 import { PostGrid } from "@/components/PostGrid";
-import {
-  AppText,
-  Avatar,
-  Button,
-  Card,
-  EmptyState,
-  Icon,
-  Notice,
-  Screen,
-  ScreenHeader,
-  SectionHeader,
-} from "@/components/ui";
-import {
-  buttonFor,
-  statesFrom,
-  type FriendStates,
-} from "@/features/explore/friend-state";
+import { AppText, Avatar, Button, Card, EmptyState, Icon, Notice, Screen, ScreenHeader, SectionHeader } from "@/components/ui";
+import { buttonFor, statesFrom, type FriendStates } from "@/features/explore/friend-state";
+import { messageFor, SearchField, useFriendActions } from "@/features/explore/PeopleParts";
 import { getApi } from "@/lib/api";
-import { compactCount } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 
 type Home = {
   key: string;
-  incoming: FriendRequest[];
   people: PersonCard[];
-  trending: PostTile[];
+  /** true when the rail is people near you; false when it fell back to general recommendations. */
+  nearby: boolean;
+  videos: PostTile[];
   states: FriendStates;
   error: string | null;
 };
 
-function messageFor(e: unknown): string {
-  return e instanceof FrenzsaveError && e.message
-    ? e.message
-    : "Something didn't load. Pull down or try again.";
-}
+const CARD = 148;
 
-function PersonRow({
-  name,
-  handle,
-  avatarUrl,
-  verified,
-  sub,
+function PersonCardView({
+  p,
   state,
   busy,
   onAction,
 }: {
-  name: string;
-  handle: string;
-  avatarUrl: string | null;
-  verified: boolean;
-  sub?: string | null;
-  state: FriendshipState;
+  p: PersonCard;
+  state: FriendStates[string];
   busy: boolean;
-  onAction(action: "request" | "cancel" | "accept"): void;
+  onAction(a: "request" | "cancel" | "accept"): void;
 }) {
   const { theme } = useTheme();
-  const b = buttonFor(state);
+  const b = buttonFor(state ?? "none");
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: theme.spacing.md,
-        paddingVertical: 10,
-      }}
-    >
-      <Avatar
-        uri={avatarUrl}
-        size={52}
-        ring={false}
-        label={`${name}'s photo`}
-      />
-      <View style={{ flex: 1, gap: 2 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <AppText
-            variant="bodyStrong"
-            numberOfLines={1}
-            style={{ flexShrink: 1 }}
-          >
-            {name}
-          </AppText>
-          {verified ? (
-            <Icon
-              name="checkmark-circle"
-              size={15}
-              color={theme.colors.brand}
-            />
-          ) : null}
-        </View>
-        <AppText variant="caption" tone="secondary" numberOfLines={1}>
-          @{handle}
-          {sub ? ` · ${sub}` : ""}
+    <GlassSurface style={{ width: CARD, borderRadius: theme.radius.lg, padding: theme.spacing.md, alignItems: "center", gap: 6 }}>
+      <Avatar uri={p.avatarUrl} size={72} ring={false} label={`${p.displayName}'s photo`} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 3, maxWidth: "100%" }}>
+        <AppText variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
+          {p.displayName}
         </AppText>
+        {p.isVerified ? <Icon name="checkmark-circle" size={14} color={theme.colors.brand} /> : null}
       </View>
+      <AppText variant="caption" tone="secondary" numberOfLines={1}>
+        {p.reason ?? `@${p.handle}`}
+      </AppText>
       {b.action || state === "friends" ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${b.label}: ${name}`}
+          accessibilityLabel={`${b.label}: ${p.displayName}`}
           disabled={!b.action || busy}
           onPress={() => b.action && onAction(b.action)}
           style={({ pressed }) => ({
-            minWidth: 104,
-            height: 38,
-            paddingHorizontal: 14,
+            alignSelf: "stretch",
+            height: 34,
+            marginTop: 4,
             borderRadius: theme.radius.pill,
             alignItems: "center",
             justifyContent: "center",
@@ -131,76 +74,49 @@ function PersonRow({
           })}
         >
           {busy ? (
-            <ActivityIndicator
-              size="small"
-              color={b.quiet ? theme.colors.text : theme.colors.background}
-            />
+            <ActivityIndicator size="small" color={b.quiet ? theme.colors.text : theme.colors.background} />
           ) : (
-            <AppText
-              variant="bodyStrong"
-              style={{
-                fontSize: 14,
-                color: b.quiet ? theme.colors.text : theme.colors.background,
-              }}
-            >
+            <AppText variant="bodyStrong" style={{ fontSize: 14, color: b.quiet ? theme.colors.text : theme.colors.background }}>
               {b.label}
             </AppText>
           )}
         </Pressable>
       ) : null}
-    </View>
+    </GlassSurface>
   );
 }
 
 export default function ExploreScreen() {
   const router = useRouter();
   const { theme } = useTheme();
-  const params = useLocalSearchParams<{ focus?: string }>();
   const auth = useAuth();
   const signedIn = auth.status === "signed-in";
   const selfId = auth.session?.user.id ?? null;
-  const sessionKey = `${selfId ?? "anon"}`;
-
   const [nonce, setNonce] = useState(0);
-  const homeKey = `${sessionKey}|${nonce}`;
+  const homeKey = `${selfId ?? "anon"}|${nonce}`;
   const [home, setHome] = useState<Home | null>(null);
-  const [states, setStates] = useState<FriendStates>({});
-  const [busy, setBusy] = useState<Record<string, boolean>>({});
-  const [actionError, setActionError] = useState<string | null>(null);
+  const friends = useFriendActions();
 
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<{
-    q: string;
-    data: SearchResults | null;
-    error: string | null;
-  } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Requests, suggestions and trending posts, together. Signed out: trending only.
   useEffect(() => {
     let live = true;
     const api = getApi();
-    Promise.allSettled([
-      signedIn
-        ? api.friends()
-        : Promise.resolve({ friends: [], incoming: [], outgoing: [] }),
-      signedIn ? api.peopleSuggestions(20) : Promise.resolve([]),
-      api.explore(),
-    ]).then(([f, p, t]) => {
+    const empty = { friends: [], incoming: [], outgoing: [] };
+    // People near you first; if nobody near you is on Frenz yet, general recommendations (labelled as such).
+    const people = signedIn
+      ? api.peopleSuggestions(20, undefined, "nearby").then(async (near) => (near.length ? { list: near, nearby: true } : { list: await api.peopleSuggestions(20), nearby: false }))
+      : Promise.resolve({ list: [] as PersonCard[], nearby: false });
+    Promise.allSettled([people, api.explore(), signedIn ? api.friends() : Promise.resolve(empty)]).then(([p, t, f]) => {
       if (!live) return;
-      const list =
-        f.status === "fulfilled"
-          ? f.value
-          : { friends: [], incoming: [], outgoing: [] };
-      const failed = [f, p, t].find((r) => r.status === "rejected") as
-        | PromiseRejectedResult
-        | undefined;
+      const posts = t.status === "fulfilled" ? t.value : [];
+      const videos = posts.filter((x) => x.mediaKind === "video");
+      const failed = [p, t].find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
       setHome({
         key: homeKey,
-        incoming: list.incoming,
-        people: p.status === "fulfilled" ? p.value : [],
-        trending: t.status === "fulfilled" ? t.value : [],
-        states: statesFrom(list, selfId),
+        people: p.status === "fulfilled" ? p.value.list : [],
+        nearby: p.status === "fulfilled" && p.value.nearby,
+        // Videos first; if trending has none right now, every trending post rather than an empty page.
+        videos: videos.length ? videos : posts,
+        states: statesFrom(f.status === "fulfilled" ? f.value : empty, selfId),
         error: failed ? messageFor(failed.reason) : null,
       });
     });
@@ -209,283 +125,80 @@ export default function ExploreScreen() {
     };
   }, [homeKey, signedIn, selfId]);
 
-  // The server's states, then whatever this screen changed since.
-  const merged: FriendStates = { ...(home?.states ?? {}), ...states };
-
-  function onType(text: string) {
-    setQuery(text);
-    if (timer.current) clearTimeout(timer.current);
-    const q = text.trim();
-    if (q.length < 2) {
-      setResults(null);
-      return;
-    }
-    timer.current = setTimeout(() => {
-      getApi()
-        .search(q)
-        .then(
-          (data) => setResults({ q, data, error: null }),
-          (e: unknown) => setResults({ q, data: null, error: messageFor(e) }),
-        );
-    }, 300);
-  }
-
-  async function act(
-    userId: string,
-    action: "request" | "cancel" | "accept" | "decline",
-    source: "search" | "suggestion" | "other",
-  ) {
-    if (!signedIn) {
-      router.push("/sign-in");
-      return;
-    }
-    setActionError(null);
-    setBusy((b) => ({ ...b, [userId]: true }));
-    try {
-      const api = getApi();
-      const res =
-        action === "cancel"
-          ? await api.friendRemove(userId)
-          : await api.friendAction(userId, action, source);
-      setStates((s) => ({ ...s, [userId]: res.state }));
-    } catch (e) {
-      setActionError(messageFor(e));
-    } finally {
-      setBusy((b) => ({ ...b, [userId]: false }));
-    }
-  }
-
-  const searching = query.trim().length >= 2;
-  const current = results && results.q === query.trim() ? results : null;
-  const incoming = (home?.incoming ?? []).filter(
-    (r) => (merged[r.user.id] ?? "incoming") === "incoming",
-  );
+  const merged: FriendStates = { ...(home?.states ?? {}), ...friends.states };
+  const ready = home && home.key === homeKey;
 
   return (
     <Screen band>
       <ScreenHeader
         title="Explore"
-        subtitle="Find friends and see what everyone's watching."
+        right={<GlassButton icon="person-add-outline" accessibilityLabel="Add friends" size={40} onPress={() => router.push("/friends")} />}
       />
+      <SearchField placeholder="Search people and videos" onPress={() => router.push("/search")} />
+      {friends.error ? <Notice tone="error">{friends.error}</Notice> : null}
 
-      <View
-        style={[
-          {
-            flexDirection: "row",
-            alignItems: "center",
-            gap: theme.spacing.sm,
-            minHeight: 52,
-            paddingHorizontal: theme.spacing.lg,
-            borderRadius: theme.radius.pill,
-            backgroundColor: theme.colors.surface,
-            borderWidth: 1,
-            borderColor: theme.colors.border,
-          },
-          theme.shadows.card,
-        ]}
-      >
-        <Icon name="search" size={18} color={theme.colors.textSecondary} />
-        <TextInput
-          accessibilityLabel="Search people and posts"
-          placeholder="Search people and posts"
-          placeholderTextColor={theme.colors.textSecondary}
-          value={query}
-          onChangeText={onType}
-          autoFocus={params.focus === "1"}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-          style={{
-            flex: 1,
-            color: theme.colors.text,
-            fontFamily: theme.typography.body.fontFamily,
-            fontSize: 16,
-            paddingVertical: 12,
-          }}
-        />
-        {query ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Clear search"
-            hitSlop={8}
-            onPress={() => onType("")}
-          >
-            <Icon
-              name="close-circle"
-              size={18}
-              color={theme.colors.textSecondary}
-            />
-          </Pressable>
-        ) : null}
-      </View>
-
-      {actionError ? <Notice tone="error">{actionError}</Notice> : null}
-
-      {searching ? (
-        !current ? (
-          <ActivityIndicator
-            style={{ marginTop: theme.spacing.lg }}
-            color={theme.colors.textSecondary}
-          />
-        ) : current.error ? (
-          <Notice tone="error">{current.error}</Notice>
-        ) : current.data &&
-          (current.data.people.length || current.data.posts.length) ? (
-          <View style={{ gap: theme.spacing.lg }}>
-            {current.data.people.length ? (
-              <View>
-                <SectionHeader title="People" />
-                {current.data.people.map((p) => (
-                  <PersonRow
-                    key={p.id}
-                    name={p.displayName}
-                    handle={p.handle}
-                    avatarUrl={p.avatarUrl}
-                    verified={p.isVerified}
-                    sub={
-                      p.followersCount
-                        ? `${compactCount(p.followersCount)} followers`
-                        : null
-                    }
-                    state={merged[p.id] ?? "none"}
-                    busy={!!busy[p.id]}
-                    onAction={(a) => void act(p.id, a, "search")}
-                  />
-                ))}
-              </View>
-            ) : null}
-            {current.data.posts.length ? (
-              <View
-                style={{
-                  gap: theme.spacing.sm,
-                  marginHorizontal: -theme.spacing.lg,
-                }}
-              >
-                <View style={{ paddingHorizontal: theme.spacing.lg }}>
-                  <SectionHeader title="Posts" />
-                </View>
-                <PostGrid
-                  tiles={current.data.posts}
-                  onOpen={(id) => router.push(`/post/${id}`)}
-                />
-              </View>
-            ) : null}
-          </View>
-        ) : (
-          <Card>
-            <EmptyState
-              icon="search-outline"
-              title="No matches"
-              body={`Nothing on Frenz matches "${current.q}" yet. Try a name or @handle.`}
-              tag={null}
-            />
-          </Card>
-        )
-      ) : !home || home.key !== homeKey ? (
-        <ActivityIndicator
-          style={{ marginTop: theme.spacing.lg }}
-          color={theme.colors.textSecondary}
-        />
+      {!ready ? (
+        <ActivityIndicator style={{ marginTop: theme.spacing.lg }} color={theme.colors.textSecondary} />
       ) : (
         <View style={{ gap: theme.spacing.xl }}>
           {home.error ? (
             <View style={{ gap: theme.spacing.sm }}>
               <Notice tone="error">{home.error}</Notice>
-              <Button
-                label="Try again"
-                variant="outline"
-                icon="refresh"
-                onPress={() => setNonce((n) => n + 1)}
-              />
-            </View>
-          ) : null}
-
-          {incoming.length ? (
-            <View>
-              <SectionHeader title={`Friend requests · ${incoming.length}`} />
-              {incoming.map((r) => (
-                <View key={r.id}>
-                  <PersonRow
-                    name={r.user.displayName}
-                    handle={r.user.handle}
-                    avatarUrl={r.user.avatarUrl}
-                    verified={r.user.isVerified}
-                    sub={r.note}
-                    state="incoming"
-                    busy={!!busy[r.user.id]}
-                    onAction={() => void act(r.user.id, "accept", "other")}
-                  />
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Decline ${r.user.displayName}'s request`}
-                    disabled={!!busy[r.user.id]}
-                    onPress={() => void act(r.user.id, "decline", "other")}
-                    style={{
-                      alignSelf: "flex-end",
-                      paddingVertical: 4,
-                      paddingHorizontal: 8,
-                    }}
-                  >
-                    <AppText variant="caption" tone="secondary">
-                      Decline
-                    </AppText>
-                  </Pressable>
-                </View>
-              ))}
+              <Button label="Try again" variant="outline" icon="refresh" onPress={() => setNonce((n) => n + 1)} />
             </View>
           ) : null}
 
           {signedIn ? (
             home.people.length ? (
-              <View>
-                <SectionHeader title="People you may know" />
-                {home.people.map((p) => (
-                  <PersonRow
-                    key={p.id}
-                    name={p.displayName}
-                    handle={p.handle}
-                    avatarUrl={p.avatarUrl}
-                    verified={p.isVerified}
-                    sub={p.reason ?? null}
-                    state={merged[p.id] ?? "none"}
-                    busy={!!busy[p.id]}
-                    onAction={(a) => void act(p.id, a, "suggestion")}
-                  />
-                ))}
+              <View style={{ gap: theme.spacing.sm, marginHorizontal: -theme.spacing.lg }}>
+                <View style={{ paddingHorizontal: theme.spacing.lg }}>
+                  <SectionHeader title={home.nearby ? "People around you" : "Recommended for you"} />
+                  {!home.nearby ? (
+                    <AppText variant="caption" tone="secondary">
+                      No one near you is on Frenz yet. Setting your city in Edit profile helps find them.
+                    </AppText>
+                  ) : null}
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingVertical: 4 }}
+                >
+                  {home.people.map((p) => (
+                    <PersonCardView
+                      key={p.id}
+                      p={p}
+                      state={merged[p.id] ?? "none"}
+                      busy={!!friends.busy[p.id]}
+                      onAction={(a) => void friends.act(p.id, a, "suggestion")}
+                    />
+                  ))}
+                </ScrollView>
               </View>
             ) : null
           ) : (
             <Card>
               <EmptyState
                 icon="people-outline"
-                title="Find your friends"
-                body="Sign in to see people you may know and send friend requests."
+                title="See who's around you"
+                body="Sign in to see people near you and add friends."
                 tag={null}
-                action={
-                  <Button
-                    label="Sign in"
-                    onPress={() => router.push("/sign-in")}
-                  />
-                }
+                action={<Button label="Sign in" onPress={() => router.push("/sign-in")} />}
               />
             </Card>
           )}
 
-          {home.trending.length ? (
-            <View
-              style={{
-                gap: theme.spacing.sm,
-                marginHorizontal: -theme.spacing.lg,
-              }}
-            >
+          {home.videos.length ? (
+            <View style={{ gap: theme.spacing.sm, marginHorizontal: -theme.spacing.lg }}>
               <View style={{ paddingHorizontal: theme.spacing.lg }}>
-                <SectionHeader title="Trending" />
+                <SectionHeader title="Trending videos" />
               </View>
-              <PostGrid
-                tiles={home.trending}
-                onOpen={(id) => router.push(`/post/${id}`)}
-              />
+              <PostGrid tiles={home.videos} columns={2} onOpen={(id) => router.push(`/post/${id}`)} />
             </View>
+          ) : !home.error ? (
+            <Card>
+              <EmptyState icon="videocam-outline" title="Nothing trending yet" body="New videos show up here as people post them." tag={null} />
+            </Card>
           ) : null}
         </View>
       )}

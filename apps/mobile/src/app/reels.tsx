@@ -600,7 +600,7 @@ export default function ReelsScreen() {
           icon="search"
           dark
           accessibilityLabel="Search"
-          onPress={() => router.push("/explore")}
+          onPress={() => router.push("/search")}
         />
       </View>
     </View>

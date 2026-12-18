@@ -200,6 +200,7 @@ const Reel = memo(function Reel({
         <View>
           <Avatar
             uri={item.publisher.avatarUrl}
+            handle={item.publisher.handle}
             size={44}
             ring={false}
             label={`${item.publisher.displayName}'s photo`}

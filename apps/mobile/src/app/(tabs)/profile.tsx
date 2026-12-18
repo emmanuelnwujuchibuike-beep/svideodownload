@@ -40,9 +40,11 @@ import {
   Notice,
   Screen,
 } from "@/components/ui";
+import { PhotoViewer } from "@/features/me/PhotoViewer";
 import { openPhotoMenu } from "@/features/me/profile-photo";
 import { WalletCard } from "@/features/wallet/WalletCard";
 import { useOwnProfile } from "@/features/me/use-profile";
+import { choose } from "@/lib/choose";
 import { env, missingEnv } from "@/lib/env";
 import { compactCount } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -78,12 +80,15 @@ function Cover({
   bannerUrl,
   children,
   onEditCover,
+  onPressCover,
   busy,
 }: {
   bannerUrl: string | null;
   children?: React.ReactNode;
-  /** Shows the website's "Edit cover" button on your own profile. */
+  /** Shows the "Add cover" button on your own profile while there is no cover picture yet. */
   onEditCover?: () => void;
+  /** Tapping the cover picture (owner 2026-12-18: View and Edit, instead of an always-there Edit cover button). */
+  onPressCover?: () => void;
   busy?: boolean;
 }) {
   const { theme } = useTheme();
@@ -121,6 +126,20 @@ function Cover({
               locations={[0.45, 1]}
               style={StyleSheet.absoluteFill}
             />
+            {onPressCover ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cover picture"
+                accessibilityHint="Shows View and Edit"
+                onPress={onPressCover}
+                style={StyleSheet.absoluteFill}
+              />
+            ) : null}
+            {busy ? (
+              <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
+                <ActivityIndicator color={theme.colors.text} />
+              </View>
+            ) : null}
           </>
         ) : (
           <>
@@ -146,10 +165,10 @@ function Cover({
           {children}
         </View>
       </View>
-      {onEditCover ? (
+      {onEditCover && !bannerUrl ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={bannerUrl ? "Edit cover" : "Add a cover"}
+          accessibilityLabel="Add a cover"
           onPress={onEditCover}
           disabled={busy}
           hitSlop={8}
@@ -177,7 +196,7 @@ function Cover({
               <Icon name="image-outline" size={16} />
             )}
             <AppText variant="caption" style={{ fontWeight: "600" }}>
-              {bannerUrl ? "Edit cover" : "Add cover"}
+              Add cover
             </AppText>
           </GlassSurface>
         </Pressable>
@@ -261,12 +280,27 @@ function SignedIn({
   const { theme } = useTheme();
   const [tab, setTab] = useState<Tab>("Posts");
   const [coverBusy, setCoverBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [viewing, setViewing] = useState<"avatar" | "banner" | null>(null);
   const editCover = () =>
     openPhotoMenu("banner", !!p.bannerUrl, {
       onBusy: setCoverBusy,
       onDone: onChanged,
       onError: (m) => Alert.alert("Cover", m),
     });
+  const editPhoto = () =>
+    openPhotoMenu("avatar", !!p.avatarUrl, {
+      onBusy: setPhotoBusy,
+      onDone: onChanged,
+      onError: (m) => Alert.alert("Profile photo", m),
+    });
+  // Tapping a picture offers View and Edit; Edit then asks how to change it (library, camera or remove).
+  // The second sheet waits for the first to finish closing: iOS drops a sheet opened while another is leaving.
+  const pictureMenu = (kind: "avatar" | "banner") =>
+    choose(kind === "avatar" ? "Profile photo" : "Cover", [
+      { label: kind === "avatar" ? "View photo" : "View cover", run: () => setViewing(kind) },
+      { label: kind === "avatar" ? "Edit photo" : "Edit cover", run: () => setTimeout(kind === "avatar" ? editPhoto : editCover, 350) },
+    ]);
   // The plan badge, unless the profile type already says the same word (a Business plan on a Business profile).
   const planLabel = PLAN_LABEL[p.plan];
   const plan =
@@ -289,7 +323,14 @@ function SignedIn({
       <Cover
         bannerUrl={p.bannerUrl}
         onEditCover={limited ? undefined : editCover}
+        onPressCover={limited ? () => setViewing("banner") : () => pictureMenu("banner")}
         busy={coverBusy}
+      />
+      <PhotoViewer
+        uri={viewing === "avatar" ? p.avatarUrl : viewing === "banner" ? p.bannerUrl : null}
+        round={viewing === "avatar"}
+        label={viewing === "avatar" ? `${p.displayName}'s photo` : `${p.displayName}'s cover`}
+        onClose={() => setViewing(null)}
       />
 
       <View style={{ paddingHorizontal: 20, gap: 12, marginTop: -44 }}>
@@ -302,14 +343,21 @@ function SignedIn({
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Change profile photo"
-            onPress={onEdit}
+            accessibilityLabel="Profile photo"
+            accessibilityHint={p.avatarUrl ? "Shows View and Edit" : "Add a profile photo"}
+            disabled={photoBusy}
+            onPress={() => (p.avatarUrl ? (limited ? setViewing("avatar") : pictureMenu("avatar")) : limited ? undefined : editPhoto())}
           >
             <Avatar
               uri={p.avatarUrl}
               size={96}
               label={`${p.displayName}'s photo`}
             />
+            {photoBusy ? (
+              <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
+                <ActivityIndicator color={theme.colors.text} />
+              </View>
+            ) : null}
             <View
               style={{
                 position: "absolute",

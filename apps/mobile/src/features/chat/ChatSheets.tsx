@@ -85,12 +85,12 @@ export function MessageActionsSheet({
 export function ReactorsSheet({ messageId, onClose }: { messageId: string | null; onClose(): void }) {
   return (
     <Sheet visible={!!messageId} onClose={onClose} title="Reactions">
-      {messageId ? <ReactorsList key={messageId} messageId={messageId} /> : null}
+      {messageId ? <ReactorsList key={messageId} messageId={messageId} onClose={onClose} /> : null}
     </Sheet>
   );
 }
 
-function ReactorsList({ messageId }: { messageId: string }) {
+function ReactorsList({ messageId, onClose }: { messageId: string; onClose(): void }) {
   const { theme } = useTheme();
   const [list, setList] = useState<ChatReactor[] | null>(null);
   useEffect(() => {
@@ -110,7 +110,7 @@ function ReactorsList({ messageId }: { messageId: string }) {
       ListEmptyComponent={<AppText tone="secondary" style={{ textAlign: "center", padding: theme.spacing.lg }}>No reactions to show.</AppText>}
       renderItem={({ item }) => (
         <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingVertical: 8 }}>
-          <Avatar uri={item.avatarUrl} size={40} ring={false} label={`${item.displayName}'s photo`} />
+          <Avatar uri={item.avatarUrl} handle={item.handle} onOpen={onClose} size={40} ring={false} label={`${item.displayName}'s photo`} />
           <View style={{ flex: 1 }}>
             <AppText variant="bodyStrong">{item.displayName}</AppText>
             <AppText variant="caption" tone="secondary">@{item.handle}</AppText>
@@ -645,7 +645,7 @@ export function MembersSheet({ visible, conversationId, viewerId, onClose, onLef
                 accessibilityHint={canManage && item.id !== viewerId && item.role !== "owner" ? "Long-press to manage" : undefined}
                 style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingVertical: 8 }}
               >
-                <Avatar uri={item.avatarUrl} size={44} ring={false} label={`${item.displayName}'s photo`} />
+                <Avatar uri={item.avatarUrl} handle={item.handle} onOpen={onClose} size={44} ring={false} label={`${item.displayName}'s photo`} />
                 <View style={{ flex: 1 }}>
                   <AppText variant="bodyStrong" numberOfLines={1}>
                     {item.displayName}

@@ -3,11 +3,12 @@
  * Explore and Search. Every button follows the server's friendship state; nothing here is sample data.
  */
 import type { FriendRequest, PersonCard } from "@frenzsave/sdk";
-import { useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
+import { HeaderGlassButton } from "@/components/Glass";
 import { AppText, Button, Card, EmptyState, Notice, Screen, ScreenHeader, SectionHeader } from "@/components/ui";
 import { statesFrom, type FriendStates } from "@/features/explore/friend-state";
 import { messageFor, PersonRow, SearchField, useFriendActions, useSearch } from "@/features/explore/PeopleParts";
@@ -56,6 +57,12 @@ export default function AddFriendsScreen() {
 
   return (
     <Screen edges={[]}>
+      {/* Your friends list, at the top opposite the back button (owner 2026-12-18). */}
+      <Stack.Screen
+        options={{
+          headerRight: () => (signedIn ? <HeaderGlassButton icon="people-outline" accessibilityLabel="Your friends" onPress={() => router.push("/friends-list")} /> : null),
+        }}
+      />
       <ScreenHeader title="Add friends" subtitle="Find people you know on Frenz." />
       <SearchField placeholder="Search by name or @handle" value={search.query} onChangeText={search.onType} />
       {friends.error ? <Notice tone="error">{friends.error}</Notice> : null}

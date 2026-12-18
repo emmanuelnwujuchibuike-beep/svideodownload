@@ -19,6 +19,7 @@ import { GiftSheet } from "@/features/gift/GiftSheet";
 import { getApi } from "@/lib/api";
 import { choose } from "@/lib/choose";
 import { compactCount } from "@/lib/format";
+import { PhotoViewer } from "@/features/me/PhotoViewer";
 import { useTheme } from "@/theme/ThemeProvider";
 import { openExternal } from "@/features/links/leave";
 
@@ -49,6 +50,7 @@ export default function PersonScreen() {
   const [friend, setFriend] = useState<FriendshipState | null>(null);
   const [busy, setBusy] = useState(false);
   const [gifting, setGifting] = useState(false);
+  const [viewing, setViewing] = useState<"avatar" | "banner" | null>(null);
 
   useEffect(() => {
     const ctl = new AbortController();
@@ -170,7 +172,9 @@ export default function PersonScreen() {
         {/* The cover: the member's picture, or — with none — the cover tint, the only place the tint is used (owner 2026-12-18). */}
         <View style={{ height: 200 }}>
           {p.bannerUrl ? (
-            <Image source={{ uri: p.bannerUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
+            <Pressable accessibilityRole="button" accessibilityLabel={`View ${p.displayName}'s cover`} onPress={() => setViewing("banner")} style={StyleSheet.absoluteFill}>
+              <Image source={{ uri: p.bannerUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
+            </Pressable>
           ) : (
             <>
               <LinearGradient colors={theme.colors.bandTint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
@@ -179,7 +183,15 @@ export default function PersonScreen() {
           )}
         </View>
         <View style={{ paddingHorizontal: theme.spacing.lg, marginTop: -44, gap: theme.spacing.md }}>
-          <Avatar uri={p.avatarUrl} size={88} ring={false} label={`${p.displayName}'s photo`} />
+          <Pressable accessibilityRole="button" accessibilityLabel={`View ${p.displayName}'s photo`} disabled={!p.avatarUrl} onPress={() => setViewing("avatar")} style={{ alignSelf: "flex-start" }}>
+            <Avatar uri={p.avatarUrl} size={88} ring={false} label={`${p.displayName}'s photo`} />
+          </Pressable>
+          <PhotoViewer
+            uri={viewing === "avatar" ? p.avatarUrl : viewing === "banner" ? p.bannerUrl : null}
+            round={viewing === "avatar"}
+            label={viewing === "avatar" ? `${p.displayName}'s photo` : `${p.displayName}'s cover`}
+            onClose={() => setViewing(null)}
+          />
           <View style={{ gap: 2 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
               <AppText variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>

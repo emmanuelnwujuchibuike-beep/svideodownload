@@ -36,7 +36,7 @@ function Row({ c, onPress, onLongPress }: { c: ChatConversation; onPress(): void
       delayLongPress={350}
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingVertical: 10, backgroundColor: pressed ? theme.colors.fill : theme.colors.transparent })}
     >
-      <Avatar uri={avatar} size={56} ring={c.unread} label={`${title}'s photo`} />
+      <Avatar uri={avatar} handle={c.type === "group" ? null : c.other?.handle} size={56} ring={c.unread} label={`${title}'s photo`} />
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
           {c.type === "secret" ? <Icon name="lock-closed" size={13} color={theme.colors.textSecondary} /> : null}
@@ -85,7 +85,7 @@ function RequestRow({ r, busy, onAnswer }: { r: FriendRequest; busy: boolean; on
   const { theme } = useTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingVertical: 10 }}>
-      <Avatar uri={r.user.avatarUrl} size={52} ring={false} label={`${r.user.displayName}'s photo`} />
+      <Avatar uri={r.user.avatarUrl} handle={r.user.handle} size={52} ring={false} label={`${r.user.displayName}'s photo`} />
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
           <AppText variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>

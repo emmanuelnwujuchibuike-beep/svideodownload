@@ -1,10 +1,12 @@
 import type { FeedItem, FeedSort } from "@frenzsave/sdk";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useIsFocused, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   FlatList,
   Pressable,
+  type FlatListProps,
   RefreshControl,
   View,
 } from "react-native";
@@ -27,8 +29,15 @@ import {
   Notice,
 } from "@/components/ui";
 import { FeedCard } from "@/features/feed/FeedCard";
+import { mediaPlan } from "@/features/feed/feed-state";
 import { useFeed } from "@/features/feed/use-feed";
+import { env } from "@/lib/env";
 import { useTheme } from "@/theme/ThemeProvider";
+
+const isVideo = (item: FeedItem) => mediaPlan(item, env.streamCustomerCode).kind === "video";
+
+/** A video counts as in view once 60% of it has been on screen for a moment. */
+const VIEWABILITY = { itemVisiblePercentThreshold: 60, minimumViewTime: 150 };
 
 const SORTS: { value: FeedSort; label: string }[] = [
   { value: "for_you", label: "For You" },
@@ -49,6 +58,20 @@ export default function HomeScreen() {
   );
   const [reactError, setReactError] = useState<string | null>(null);
   const topPad = useScrollTopPad(true);
+  // The video that plays: the first video post mostly in view, and only while this page is on screen and the app
+  // is in front (owner 2026-12-18: the feed plays by itself, and stops when you scroll past or leave the page).
+  const focused = useIsFocused();
+  const [inView, setInView] = useState<string | null>(null);
+  const [appActive, setAppActive] = useState(AppState.currentState === "active");
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => setAppActive(s === "active"));
+    return () => sub.remove();
+  }, []);
+  const onViewable = useCallback<NonNullable<FlatListProps<FeedItem>["onViewableItemsChanged"]>>(({ viewableItems }) => {
+    const first = viewableItems.find((v) => v.isViewable && v.item && isVideo(v.item));
+    setInView(first?.item?.id ?? null);
+  }, []);
+  const playingId = focused && appActive ? inView : null;
 
   async function onReact(item: FeedItem, type: "like" | "save") {
     const ok = await feed.react(item, type);
@@ -222,6 +245,7 @@ export default function HomeScreen() {
             onReact={(i, t) => void onReact(i, t)}
             onNeedSignIn={() => router.push("/sign-in")}
             onComments={(i) => router.push(`/post/${i.id}`)}
+            playing={item.id === playingId}
           />
         )}
         ListHeaderComponent={header}
@@ -243,6 +267,9 @@ export default function HomeScreen() {
             }}
           />
         )}
+        viewabilityConfig={VIEWABILITY}
+        onViewableItemsChanged={onViewable}
+        extraData={playingId}
         onEndReached={() => void feed.loadMore()}
         onEndReachedThreshold={0.6}
         refreshControl={

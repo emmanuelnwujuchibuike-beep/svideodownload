@@ -23,6 +23,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { GlassButton } from "@/components/Glass";
 import { AppText, Avatar, Icon } from "@/components/ui";
 import { CommentsSheet } from "@/features/comments/CommentsSheet";
+import { MediaTap } from "@/features/feed/MediaTap";
 import type { DiscoverVideo } from "@/features/explore/discover";
 import { takeWatchQueue } from "@/features/explore/watch-queue";
 import { toggled } from "@/features/feed/feed-state";
@@ -100,7 +101,16 @@ function Page({ v, height, active, onOpenComments, post, onPost }: { v: Discover
           onLoad={(e) => setPoster({ width: e.nativeEvent.source.width, height: e.nativeEvent.source.height })}
         />
       ) : null}
-      <Pressable accessibilityRole="button" accessibilityLabel={paused ? "Play" : "Pause"} onPress={() => setPaused((p) => !p)} style={StyleSheet.absoluteFill} />
+      {/* one tap: pause / play; two quick taps: like, with a heart (never unlikes) */}
+      <MediaTap
+        label={paused ? "Video, paused. Tap to play" : "Video. Tap to pause"}
+        style={StyleSheet.absoluteFill}
+        onSingle={() => setPaused((p) => !p)}
+        onDouble={() => {
+          if (post && !post.viewerLiked) void like();
+          else if (!post && auth.status !== "signed-in") router.push("/sign-in");
+        }}
+      />
       {slow ? (
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
           <ActivityIndicator color={theme.colors.onGradient} />

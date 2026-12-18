@@ -34,3 +34,15 @@ describe("feed sound", () => {
     expect(layout).toMatch(/setAudioModeAsync\(\{ playsInSilentMode: true \}\)/);
   });
 });
+
+describe("double tap on full-screen video", () => {
+  const reels = readFileSync(join(__dirname, "..", "..", "app", "reels.tsx"), "utf8");
+  const watch = readFileSync(join(__dirname, "..", "..", "app", "watch.tsx"), "utf8");
+  it("Reels: one tap is sound, two taps like an unliked reel", () => {
+    expect(reels).toMatch(/<MediaTap[\s\S]*onSingle=\{onToggleMute\}[\s\S]*if \(!item\.viewerLiked\) onReact\(item, "like"\)/);
+    expect(reels).not.toMatch(/onPress=\{onToggleMute\}\s*style=\{StyleSheet\.absoluteFill\}/);
+  });
+  it("Explore's watch page: one tap pauses, two taps like", () => {
+    expect(watch).toMatch(/<MediaTap[\s\S]*onSingle=\{\(\) => setPaused\(\(p\) => !p\)\}[\s\S]*!post\.viewerLiked\) void like\(\)/);
+  });
+});

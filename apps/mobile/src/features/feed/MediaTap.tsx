@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { Icon } from "@/components/ui";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -9,9 +9,10 @@ import { DOUBLE_TAP_MS, tapKind } from "./media-tap";
 /**
  * The tap layer over a post's media: a double tap calls `onDouble` and bursts a heart where the media is; a
  * single tap calls `onSingle` once it's clear no second tap is coming. Inner buttons (the sound button) still
- * take their own taps, and a swipe through an album is not a tap.
+ * take their own taps, and a swipe through an album is not a tap. With no children and a fill `style` it is a
+ * layer over a full-screen video (Reels, Explore's watch page).
  */
-export function MediaTap({ onSingle, onDouble, label, children }: { onSingle?: () => void; onDouble: () => void; label: string; children: React.ReactNode }) {
+export function MediaTap({ onSingle, onDouble, label, style, children }: { onSingle?: () => void; onDouble: () => void; label: string; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
   const { theme } = useTheme();
   const last = useRef<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -51,7 +52,7 @@ export function MediaTap({ onSingle, onDouble, label, children }: { onSingle?: (
   };
 
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Double-tap quickly to like" onPress={onPress}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Double-tap quickly to like" onPress={onPress} style={style}>
       {children}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
         <Animated.View style={{ opacity, transform: [{ scale }] }}>

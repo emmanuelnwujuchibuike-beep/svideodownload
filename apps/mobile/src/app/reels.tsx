@@ -32,6 +32,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { GlassButton, GlassSurface } from "@/components/Glass";
 import { AppText, Avatar, Button, Icon } from "@/components/ui";
 import { mediaPlan } from "@/features/feed/feed-state";
+import { MediaTap } from "@/features/feed/MediaTap";
 import { knownRatio, reelFit } from "@/features/feed/reel-fit";
 import { useFeed } from "@/features/feed/use-feed";
 import { env } from "@/lib/env";
@@ -186,12 +187,14 @@ const Reel = memo(function Reel({
           nativeControls={false}
         />
       ) : null}
-      {/* Tap anywhere to mute / unmute, like the website. */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={muted ? "Turn sound on" : "Turn sound off"}
-        onPress={onToggleMute}
+      {/* One tap: sound on / off, like the website. Two quick taps: like it, with a heart (never unlikes). */}
+      <MediaTap
+        label={muted ? "Reel. Tap to turn sound on" : "Reel. Tap to turn sound off"}
         style={StyleSheet.absoluteFill}
+        onSingle={onToggleMute}
+        onDouble={() => {
+          if (!item.viewerLiked) onReact(item, "like");
+        }}
       />
       <LinearGradient
         colors={[theme.colors.transparent, theme.colors.mediaScrim]}

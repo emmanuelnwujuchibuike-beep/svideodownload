@@ -101,7 +101,7 @@ Note: `npx expo install` needs `api.expo.dev`. Where that host is blocked, prefi
 | Messages | Built (2026-12-18): inbox search, All / Unread / Groups / Requests, Archived, pin / mute / archive / delete, new chat and new group; in a chat: reactions, replies, edit, unsend, pin, star, forward, polls, typing, Online, search, starred, group members and roles. Not yet in the app: sending photos, videos, voice notes, stickers and GIFs, chat themes and wallpapers, gifts and credits, Secret chats (end-to-end encrypted, open on the website), stories in chat. |
 | Create, Wallpapers | Placeholder screens, clearly labelled. |
 | Scan & Rewatch saving | Frenz links: needs a Bearer-capable route that resolves a post's own media. Own uploads: picked and previewed only; nothing is uploaded yet. |
-| Account settings, sessions, devices, security, Private History, account deletion | Settings screen says they're being connected. `/api/account/delete` is cookie-only today. |
+| Profile and Settings | Built (2026-12-18): Edit profile (photo and cover from the library or camera, or removed; name, username, bio, status, website, mood, accent, who sees the profile, country / city / who sees the place); "Edit cover" on the profile; Settings → Online status, Privacy (every row of the website's privacy editor plus the comment word filter), Notifications (channels, categories, quiet hours, smart delivery, digest, lock screen), Sessions and devices, Change password (with the emailed code when needed), Your data (download) and account deletion (30-day grace, money blockers listed). Not yet in the app: Private History, passkeys and two-step sign-in, profile video and avatar identity, the profile appearance and modules editors, offerings, admin (website only, by design). |
 | App icon / splash | Made from `public/icon-1024.png`; a dedicated splash design is still to do. |
 | Payments | Not started (by design). |
 
@@ -116,12 +116,12 @@ the rest read the cookie only. For the next screens:
 | Feed actions | `/api/posts/*` | 6 of 19 |
 | Reels | `/api/reels` | 0 of 1 |
 | Chat | `/api/messages/*`, `/api/conversations/*` | all 25 (2026-12-18; guarded by `app/api/messages/native-chat-actions.server.test.ts`) |
-| Profile | `/api/profile/*` | 0 of 9 |
+| Profile | `/api/profile`, `/details`, `/location` | 3 of 8 (2026-12-18); appearance, credentials, modules, offerings, versions are cookie-only |
 | AI | `/api/ai/*` | 0 of 62 |
 | Gifts | `/api/gift/*` | 0 of 5 |
 | History | `/api/history` | 0 of 1 |
-| Account deletion | `/api/account/delete` | no |
-| Report / block | `/api/report`, `/api/block/[id]` | no |
+| Account settings | `/api/account/delete`, `/export`, `/api/privacy`, `/api/notification-settings`, `/api/presence-status`, `/api/stories/settings` … | yes (2026-12-18; guarded by `app/api/account/native-account-routes.server.test.ts`) |
+| Report / block | `/api/report`, `/api/block/[id]` | block yes, report no |
 
 Per feature: list its routes, switch only those to `getSessionUser(request)` (cookie
 still works for the website), and add a test for each changed route.

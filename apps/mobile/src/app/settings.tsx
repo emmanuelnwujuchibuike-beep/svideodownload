@@ -1,8 +1,14 @@
-import { useRouter } from "expo-router";
+/**
+ * Settings — the website's account settings on the phone (admin tools stay on the website). Each row opens a
+ * section in app/account/[section].tsx; help pages open in the in-app browser.
+ */
+import { useRouter, type Href } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import { View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { AppText, Card, ListRow, Screen, ScreenHeader, Segmented } from "@/components/ui";
+import { env } from "@/lib/env";
 import { useTheme, type ThemeMode } from "@/theme/ThemeProvider";
 
 const MODES: { value: ThemeMode; label: string; icon: "sunny-outline" | "moon-outline" | "phone-portrait-outline" }[] = [
@@ -23,10 +29,14 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
+const web = (path: string) => () => void WebBrowser.openBrowserAsync(`${env.apiBaseUrl}${path}`);
+
 export default function SettingsScreen() {
   const router = useRouter();
   const { mode, setMode } = useTheme();
   const auth = useAuth();
+  const signedIn = auth.status === "signed-in";
+  const open = (section: string) => () => router.push(`/account/${section}` as Href);
 
   return (
     <Screen edges={[]} band>
@@ -36,22 +46,42 @@ export default function SettingsScreen() {
         <Segmented label="Appearance" options={MODES} value={mode} onChange={setMode} />
       </Group>
 
-      <Group title="Account">
-        <Card padded={false}>
-          <ListRow icon="phone-portrait-outline" title="Sessions and devices" detail="Where you're signed in" soon />
-          <ListRow icon="shield-checkmark-outline" title="Security" detail="Password, passkeys, two-step sign-in" soon />
-          <ListRow icon="lock-closed-outline" title="Private History" detail="Protected with your PIN" soon />
-          <ListRow icon="trash-outline" title="Delete account" detail="Permanently remove your account" soon last />
-        </Card>
-      </Group>
+      {signedIn ? (
+        <>
+          <Group title="Profile">
+            <Card padded={false}>
+              <ListRow icon="person-circle-outline" title="Edit profile" detail="Photo, cover, name, username, bio" onPress={() => router.push("/edit-profile")} />
+              <ListRow icon="radio-button-on-outline" title="Online status" detail="Available, away, busy, invisible" onPress={open("status")} last />
+            </Card>
+          </Group>
+
+          <Group title="Privacy and notifications">
+            <Card padded={false}>
+              <ListRow icon="eye-off-outline" title="Privacy" detail="Who sees your activity and who can reach you" onPress={open("privacy")} />
+              <ListRow icon="notifications-outline" title="Notifications" detail="What you hear about, quiet hours, lock screen" onPress={open("notifications")} last />
+            </Card>
+          </Group>
+
+          <Group title="Account">
+            <Card padded={false}>
+              <ListRow icon="phone-portrait-outline" title="Sessions and devices" detail="Where you're signed in" onPress={open("sessions")} />
+              <ListRow icon="key-outline" title="Change password" onPress={open("password")} />
+              <ListRow icon="lock-closed-outline" title="Private History" detail="Protected with your PIN" soon />
+              <ListRow icon="download-outline" title="Your data and account" detail="Download your data or delete your account" onPress={open("data")} last />
+            </Card>
+          </Group>
+        </>
+      ) : null}
 
       <Group title="Help">
         <Card padded={false}>
-          <ListRow icon="help-buoy-outline" title="Help and support" soon last />
+          <ListRow icon="help-buoy-outline" title="Help and support" onPress={web("/help")} />
+          <ListRow icon="document-text-outline" title="Terms" onPress={web("/terms")} />
+          <ListRow icon="shield-outline" title="Privacy policy" onPress={web("/privacy")} last />
         </Card>
       </Group>
 
-      {auth.status === "signed-in" ? (
+      {signedIn ? (
         <Card padded={false}>
           <ListRow icon="log-out-outline" title="Sign out" tone="danger" last onPress={() => void auth.signOut().then(() => router.back())} />
         </Card>

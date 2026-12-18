@@ -55,6 +55,7 @@ function RootStack() {
         <Stack.Screen name="scan-rewatch" options={{ title: "" }} />
         <Stack.Screen name="wallpapers" options={{ title: "" }} />
         <Stack.Screen name="settings" options={{ title: "" }} />
+        <Stack.Screen name="account/[section]" options={{ title: "" }} />
         <Stack.Screen name="chat/[id]" options={{ title: "" }} />
         <Stack.Screen name="edit-profile" options={{ title: "" }} />
         <Stack.Screen name="post/[id]" options={{ title: "" }} />

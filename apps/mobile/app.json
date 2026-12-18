@@ -37,7 +37,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Frenz opens your photo library only when you choose media of your own to add."
+          "photosPermission": "Frenz opens your photo library only when you choose media of your own to add.",
+          "cameraPermission": "Frenz uses the camera only when you choose to take a new profile photo or cover."
         }
       ],
       "expo-font",

@@ -12,10 +12,11 @@
  */
 import type { OwnProfile } from "@frenzsave/sdk";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Image,
   Linking,
   Platform,
@@ -40,6 +41,7 @@ import {
   Notice,
   Screen,
 } from "@/components/ui";
+import { openPhotoMenu } from "@/features/me/profile-photo";
 import { useOwnProfile } from "@/features/me/use-profile";
 import { env, missingEnv } from "@/lib/env";
 import { compactCount } from "@/lib/format";
@@ -74,9 +76,14 @@ function joinedLabel(iso: string): string | null {
 function Cover({
   bannerUrl,
   children,
+  onEditCover,
+  busy,
 }: {
   bannerUrl: string | null;
   children?: React.ReactNode;
+  /** Shows the website's "Edit cover" button on your own profile. */
+  onEditCover?: () => void;
+  busy?: boolean;
 }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -137,6 +144,38 @@ function Cover({
           {children}
         </View>
       </View>
+      {onEditCover ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={bannerUrl ? "Edit cover" : "Add a cover"}
+          onPress={onEditCover}
+          disabled={busy}
+          hitSlop={8}
+          style={{
+            position: "absolute",
+            right: theme.spacing.lg,
+            bottom: 52,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+            paddingHorizontal: 12,
+            height: 32,
+            borderRadius: 16,
+            backgroundColor: theme.colors.surface,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+          }}
+        >
+          {busy ? (
+            <ActivityIndicator size="small" color={theme.colors.text} />
+          ) : (
+            <Icon name="image-outline" size={15} />
+          )}
+          <AppText variant="caption">
+            {bannerUrl ? "Edit cover" : "Add cover"}
+          </AppText>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -203,15 +242,25 @@ function SignedIn({
   onTools,
   onEdit,
   onOpen,
+  onChanged,
 }: {
   p: OwnProfile;
   limited: boolean;
   onTools(): void;
   onEdit(): void;
   onOpen(id: string): void;
+  /** A picture changed here: reload the profile. */
+  onChanged(): void;
 }) {
   const { theme } = useTheme();
   const [tab, setTab] = useState<Tab>("Posts");
+  const [coverBusy, setCoverBusy] = useState(false);
+  const editCover = () =>
+    openPhotoMenu("banner", !!p.bannerUrl, {
+      onBusy: setCoverBusy,
+      onDone: onChanged,
+      onError: (m) => Alert.alert("Cover", m),
+    });
   // The plan badge, unless the profile type already says the same word (a Business plan on a Business profile).
   const planLabel = PLAN_LABEL[p.plan];
   const plan =
@@ -231,7 +280,11 @@ function SignedIn({
   return (
     <View>
       {/* The cover's buttons float over the page (ProfileScreen's FloatingTopBar). */}
-      <Cover bannerUrl={p.bannerUrl} />
+      <Cover
+        bannerUrl={p.bannerUrl}
+        onEditCover={limited ? undefined : editCover}
+        busy={coverBusy}
+      />
 
       <View style={{ paddingHorizontal: 20, gap: 12, marginTop: -44 }}>
         <View
@@ -560,6 +613,16 @@ export default function ProfileScreen() {
     auth.session?.user.id ?? null,
     signedIn,
   );
+  // Coming back from Edit profile (or anywhere): show what changed. The first focus is the first load.
+  const seen = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (seen.current) reload();
+      seen.current = true;
+      // reload is a fresh function each render; the effect only needs to run on focus
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []),
+  );
 
   // Like the website: Search on the left; Add friends and ⋯ (settings) on the right. They float on scroll.
   const bar = (
@@ -604,6 +667,7 @@ export default function ProfileScreen() {
             onTools={() => router.push("/tools")}
             onEdit={() => router.push("/edit-profile")}
             onOpen={(id) => router.push(`/post/${id}`)}
+            onChanged={reload}
           />
         </Screen>
         {bar}

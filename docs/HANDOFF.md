@@ -4,6 +4,20 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0h · 2026-12-18 — Native app: Profile and Settings (pushed to main)
+
+- 15 account routes take the app's Bearer sign-in (profile details and location, privacy, notification settings,
+  presence, home preferences, account delete and export, story and discovery settings, block);
+  `app/api/account/native-account-routes.server.test.ts` fails if one goes back to cookie-only.
+- **SDK fix:** `action()` sent POST whenever no method was given, so every plain-route read from the app (search,
+  friends, suggestions, explore, comments, group members, reactors, starred, polls) went out as POST and was
+  refused. A call with no body is now GET; `lib/sdk/account.test.ts` pins it. A refused plain route keeps its JSON
+  body as `FrenzsaveError.details`.
+- App: `edit-profile.tsx`, `account/[section].tsx` with `features/settings/sections.tsx`; the rows, choices and
+  limits are data in `features/settings/spec.ts`, and `spec.test.ts` reads the server files and fails on a key or
+  value the server would refuse. Photo and cover upload: `features/me/profile-photo.ts` (bucket `media`, own folder).
+- What's still missing: `apps/mobile/README.md` → Profile and Settings row.
+
 ## 0g · 2026-12-18 — Native app: Messages (pushed to main)
 
 - Every `/api/messages/*` and `/api/conversations/*` route takes the app's Bearer sign-in (`getRequestSupabase`);

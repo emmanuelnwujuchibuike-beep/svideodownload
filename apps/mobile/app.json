@@ -72,7 +72,10 @@
       "typedRoutes": true
     },
     "runtimeVersion": {
-      "policy": "appVersion"
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/79b45a3f-28a0-4cc3-bebe-92e6f77bffc3"
     },
     "owner": "emmanuelstudio",
     "extra": {

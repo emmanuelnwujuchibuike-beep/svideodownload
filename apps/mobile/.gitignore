@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# the Play Console key, written only on the release runner (.github/workflows/mobile-preview.yml); never committed or uploaded
+google-service-account.json

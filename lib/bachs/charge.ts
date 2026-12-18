@@ -34,7 +34,11 @@ async function cardUsdRequested(): Promise<boolean> {
 
 export const bachsCurrencyFor = (country: string | null | undefined): "NGN" | "USD" => ((country ?? "").toUpperCase() === "NG" ? "NGN" : "USD");
 
-export async function bachsChargeFor(usdCents: number, country: string | null | undefined, opts: { cardUsd?: boolean } = {}): Promise<BachsCharge> {
+/**
+ * `minorPerUsd`: a fixed naira rate (kobo per $1) set by the admin for this purchase — the Frenz Coin buying rate.
+ * Absent = the live checkout rate.
+ */
+export async function bachsChargeFor(usdCents: number, country: string | null | undefined, opts: { cardUsd?: boolean; minorPerUsd?: number | null } = {}): Promise<BachsCharge> {
   if (!Number.isInteger(usdCents) || usdCents <= 0) return { ok: false };
   // "Pay by card in USD" (owner 2026-12-13, for Ghana): a card-only dollar checkout outside Nigeria. Nigeria never gets
   // it (owner 2026-12-14: "That USD card check shouldn't be showing for Nigeria users") — a naira checkout as always.
@@ -51,8 +55,9 @@ export async function bachsChargeFor(usdCents: number, country: string | null | 
   }
   if (bachsCurrencyFor(country) === "USD") return { ok: true, currency: "USD", amountMinor: usdCents, fxMinorPerUsd: null };
   try {
-    const cr = (await getLandingSettings()).frenzAiCharacterReplace;
-    const rate = await resolveCheckoutRate({ ...cr, recharge: { ...cr.recharge, checkoutCurrency: "NGN" } }, "USD");
+    const fixed = opts.minorPerUsd && Number.isSafeInteger(opts.minorPerUsd) && opts.minorPerUsd > 0 ? opts.minorPerUsd : null;
+    const cr = fixed ? null : (await getLandingSettings()).frenzAiCharacterReplace;
+    const rate = fixed ? { minorPerUsd: fixed } : await resolveCheckoutRate({ ...cr!, recharge: { ...cr!.recharge, checkoutCurrency: "NGN" } }, "USD");
     if (!rate || "error" in rate) {
       console.error("[bachs] no USD→NGN rate — checkout not opened");
       return { ok: false };

@@ -41,7 +41,7 @@ export function CoinSettings({ config, sensitiveFetch }: { config: FrenzCoinConf
     setConfirming(false);
     setForm((f) => ({ ...f, [k]: v }));
   };
-  const sub = <K extends "deposits" | "transfers" | "withdrawals" | "pin">(k: K, patch: Partial<CoinSettingsForm[K]>) => set(k, { ...form[k], ...patch });
+  const sub = <K extends "deposits" | "buyRate" | "transfers" | "withdrawals" | "pin">(k: K, patch: Partial<CoinSettingsForm[K]>) => set(k, { ...form[k], ...patch });
 
   const save = async () => {
     if (!result.ok || !result.changes.length || busy) return;
@@ -102,6 +102,33 @@ export function CoinSettings({ config, sensitiveFetch }: { config: FrenzCoinConf
             <input id="fc-dep-max" inputMode="decimal" className={INPUT} value={d.max} onChange={(e) => sub("deposits", { max: e.target.value })} />
           </Field>
         </div>
+        <fieldset className="mt-5 rounded-2xl border border-border p-4">
+          <legend className="px-1 text-sm font-semibold">Buying rate (naira)</legend>
+          <p className="mb-3 text-xs text-muted-foreground">What a member pays in naira for $1 of Frenz Coins on a card or bank-transfer top-up. The selling rate is the payout rate under Withdrawals.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(
+              [
+                ["market", "Market", "The live rate every naira checkout uses, with the checkout markup."],
+                ["fixed", "Fixed", "Your own rate below, used for every top-up until you change it."],
+              ] as const
+            ).map(([v, label, hint]) => (
+              <label key={v} htmlFor={`fc-buy-${v}`} className={`flex cursor-pointer gap-2 rounded-xl border p-3 text-sm ${form.buyRate.source === v ? "border-primary bg-primary/5" : "border-border"}`}>
+                <input id={`fc-buy-${v}`} type="radio" name="fc-buy" value={v} checked={form.buyRate.source === v} onChange={() => sub("buyRate", { source: v })} className="mt-0.5" />
+                <span className="flex flex-col gap-0.5">
+                  <span className="font-semibold">{label}</span>
+                  <span className="text-xs text-muted-foreground">{hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          {form.buyRate.source === "fixed" ? (
+            <div className="mt-3 max-w-xs">
+              <Field htmlFor="fc-buy-value" label="Buying rate: naira per $1" hint="There is no default." error={errs["buyRate.nairaPerUsd"]}>
+                <input id="fc-buy-value" inputMode="decimal" placeholder="e.g. your buying rate" className={INPUT} value={form.buyRate.nairaPerUsd} onChange={(e) => sub("buyRate", { nairaPerUsd: e.target.value })} />
+              </Field>
+            </div>
+          ) : null}
+        </fieldset>
       </Card>
 
       <Card title="Transfers">
@@ -167,7 +194,7 @@ export function CoinSettings({ config, sensitiveFetch }: { config: FrenzCoinConf
         </div>
 
         <fieldset className="mt-5 rounded-2xl border border-border p-4">
-          <legend className="px-1 text-sm font-semibold">Payout rate (naira)</legend>
+          <legend className="px-1 text-sm font-semibold">Selling rate — payout (naira)</legend>
           <div className="grid gap-3 sm:grid-cols-3">
             {(
               [

@@ -38,6 +38,8 @@ export interface CoinSettingsForm {
   adminAlerts: CoinAdminAlerts;
   payoutProvider: CoinPayoutProvider;
   deposits: { enabled: boolean; holdHours: string; min: string; max: string };
+  /** 2026-12-18: the buying rate — naira per $1 on a top-up */
+  buyRate: { source: "market" | "fixed"; nairaPerUsd: string };
   transfers: { enabled: boolean; percent: string; low: string; high: string; flatBelow: string; flatMid: string; flatAbove: string; min: string; max: string; dailyMax: string };
   withdrawals: { enabled: boolean; percent: string; flat: string; min: string; max: string; maxPerDay: string; maxMonth: string; requireQualification: boolean; requireEmailConfirmed: boolean; rateSource: "none" | "fixed" | "market"; nairaPerUsd: string };
   pin: { maxAttempts: string; lockMinutes: string; resetTtlMinutes: string; resetMaxPerHour: string; resetCodeMaxAttempts: string };
@@ -51,6 +53,7 @@ export function formFromConfig(c: FrenzCoinConfig): CoinSettingsForm {
     adminAlerts: c.adminAlerts,
     payoutProvider: c.payoutProvider,
     deposits: { enabled: c.deposits.enabled, holdHours: String(c.deposits.holdHours), min: centsToDollars(c.deposits.minCents), max: centsToDollars(c.deposits.maxCents) },
+    buyRate: { source: c.buyRate.source, nairaPerUsd: c.buyRate.minorPerUsd ? centsToDollars(c.buyRate.minorPerUsd) : "" },
     transfers: { enabled: t.enabled, percent: bpToPercent(t.percentBp), low: centsToDollars(t.lowThresholdCents), high: centsToDollars(t.highThresholdCents), flatBelow: centsToDollars(t.flatBelowCents), flatMid: centsToDollars(t.flatMidCents), flatAbove: centsToDollars(t.flatAboveCents), min: centsToDollars(t.minCents), max: centsToDollars(t.maxCents), dailyMax: centsToDollars(t.dailyMaxCents) },
     withdrawals: {
       enabled: w.enabled,
@@ -103,6 +106,7 @@ export function buildCoinPatch(form: CoinSettingsForm, current: FrenzCoinConfig)
     adminAlerts: form.adminAlerts,
     payoutProvider: form.payoutProvider,
     deposits: { enabled: d.enabled, holdHours: whole("deposits.holdHours", d.holdHours, 0, 2_160), minCents: money("deposits.min", d.min, 1), maxCents: money("deposits.max", d.max, 1) },
+    buyRate: { source: form.buyRate.source, minorPerUsd: form.buyRate.source === "fixed" ? dollarsToCents(form.buyRate.nairaPerUsd) : current.buyRate.minorPerUsd },
     transfers: {
       enabled: t.enabled,
       percentBp: pct("transfers.percent", t.percent),
@@ -141,6 +145,10 @@ export function buildCoinPatch(form: CoinSettingsForm, current: FrenzCoinConfig)
   if (next.transfers.maxCents < next.transfers.minCents) problems.push({ field: "transfers.max", message: "The largest transfer can't be below the smallest." });
   if (next.transfers.highThresholdCents < next.transfers.lowThresholdCents) problems.push({ field: "transfers.high", message: "The upper bracket must start at or above the lower one." });
   if (next.withdrawals.maxCents < next.withdrawals.minCents) problems.push({ field: "withdrawals.max", message: "The largest withdrawal can't be below the smallest." });
+  if (form.buyRate.source === "fixed") {
+    const r = dollarsToCents(form.buyRate.nairaPerUsd);
+    if (r === null || r <= 0 || r > 999_999_999) problems.push({ field: "buyRate.nairaPerUsd", message: "A fixed buying rate needs the naira amount per US dollar." });
+  }
   if (w.rateSource === "fixed") {
     const r = dollarsToCents(w.nairaPerUsd);
     if (r === null || r <= 0 || r > 999_999_999) problems.push({ field: "withdrawals.nairaPerUsd", message: "A fixed payout needs the approved naira rate per US dollar." });
@@ -173,6 +181,8 @@ export function riskyChanges(changes: string[], form: CoinSettingsForm): string[
   const out: string[] = [];
   if (changes.includes("enabled") && form.enabled) out.push("Frenz Coin will be switched ON for members.");
   if (changes.includes("enabled") && !form.enabled) out.push("Frenz Coin will be switched OFF for members.");
+  if (changes.includes("buyRate.source")) out.push(form.buyRate.source === "fixed" ? "Top-ups will use your fixed buying rate." : "Top-ups will use the live market rate.");
+  if (changes.includes("buyRate.minorPerUsd")) out.push(`The buying rate becomes ₦${form.buyRate.nairaPerUsd} per $1.`);
   if (changes.includes("withdrawals.payoutRateSource")) out.push(form.withdrawals.rateSource === "none" ? "Bank payouts will stop: no payout rate." : `Bank payouts will use the ${form.withdrawals.rateSource} rate.`);
   if (changes.includes("withdrawals.payoutMinorPerUsd")) out.push(`The fixed payout rate becomes ₦${form.withdrawals.nairaPerUsd} per $1.`);
   if (changes.some((c) => /percentBp|flat/.test(c))) out.push("Fees change for new transfers or withdrawals.");

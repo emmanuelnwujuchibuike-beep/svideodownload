@@ -6,7 +6,6 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { FrenzsaveError, type FriendshipState, type PersonProfile } from "@frenzsave/sdk";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
@@ -21,6 +20,7 @@ import { getApi } from "@/lib/api";
 import { choose } from "@/lib/choose";
 import { compactCount } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
+import { openExternal } from "@/features/links/leave";
 
 function errText(e: unknown, fallback: string) {
   return e instanceof FrenzsaveError && e.message ? e.message : fallback;
@@ -191,7 +191,7 @@ export default function PersonScreen() {
           </View>
           {p.bio ? <AppText>{p.bio}</AppText> : null}
           {p.website ? (
-            <Pressable accessibilityRole="link" onPress={() => void WebBrowser.openBrowserAsync(p.website!)}>
+            <Pressable accessibilityRole="link" onPress={() => void openExternal(p.website!)}>
               <AppText tone="accent" numberOfLines={1}>
                 {p.website.replace(/^https?:\/\//, "")}
               </AppText>

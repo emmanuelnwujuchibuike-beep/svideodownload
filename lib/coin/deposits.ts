@@ -1,6 +1,6 @@
 import "server-only";
 
-import { depositRulesForDb, type FrenzCoinConfig } from "@/lib/coin/config";
+import { coinBuyMinorPerUsd, depositRulesForDb, type FrenzCoinConfig } from "@/lib/coin/config";
 import { verifyFlutterwaveByReference } from "@/lib/flutterwave/client";
 import { FLUTTERWAVE_CHECKOUT_CURRENCY, flutterwaveConfigured, getFlutterwaveConfig } from "@/lib/flutterwave/config";
 import { bachsChargeFor } from "@/lib/bachs/charge";
@@ -164,7 +164,8 @@ const refusedOut = (definite: boolean) => (definite ? fail(503, "checkout_refuse
 /** The Bachs rail (2026-12-11): naira in Nigeria at the live rate, the dollar amount elsewhere in Africa. */
 async function openBachsDeposit(opts: { userId: string; email: string; africaCountry: string }, amount: number, key: string, c: FrenzCoinConfig): Promise<Opened> {
   // what Bachs charges (naira at the live rate, or the dollars); the coins credited are always the dollar amount
-  const charge = await bachsChargeFor(amount, opts.africaCountry);
+  // the admin's fixed buying rate when set (owner 2026-12-18), else the live rate
+  const charge = await bachsChargeFor(amount, opts.africaCountry, { minorPerUsd: coinBuyMinorPerUsd(c) });
   if (!charge.ok) return { out: fail(503, "checkout_refused", "Deposits by card aren't available right now. Try again shortly."), next: false, wrote: false };
   const reference = newBachsReference("coin_deposit");
   // 🔴 written BEFORE the provider is called: a checkout never exists without its attempt row

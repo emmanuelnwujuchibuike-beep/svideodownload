@@ -11,7 +11,6 @@ import {
   type BankTransferInfo,
   type CoinWallet,
 } from "@frenzsave/sdk";
-import * as WebBrowser from "expo-web-browser";
 import { useEffect, useRef, useState } from "react";
 import { TextInput, View } from "react-native";
 
@@ -22,6 +21,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 import { BankTransferPanel } from "./BankTransferPanel";
 import { depositAmount, depositResultText, usdText } from "./deposit";
+import { confirmLeave, openAfterConfirm } from "@/features/links/leave";
 
 type Way = "checkout" | "bank";
 const WAYS: { value: Way; label: string }[] = [
@@ -99,6 +99,8 @@ export function AddCoinsSheet({
         cents: amount.amountCents,
         key: giftKey().replace("gift_", "dep_"),
       };
+    // say where the payment happens before anything is started (owner: never a website without a warning)
+    if (!(await confirmLeave("Bachs secure checkout", "You'll pay on Bachs, our payment partner, then come back here."))) return;
     setBusy(true);
     setResult(null);
     try {
@@ -106,9 +108,7 @@ export function AddCoinsSheet({
         amount.amountCents,
         key.current.key,
       );
-      await WebBrowser.openBrowserAsync(dep.url, {
-        presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
-      });
+      await openAfterConfirm(dep.url);
       await verify(dep.reference, dep.holdHours);
     } catch (e) {
       setResult({

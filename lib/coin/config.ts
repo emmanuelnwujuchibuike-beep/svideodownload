@@ -89,6 +89,13 @@ export interface FrenzCoinConfig {
    */
   deposits: { enabled: boolean; holdHours: number; minCents: number; maxCents: number };
   /**
+   * The BUYING rate (owner, 2026-12-18): what a member pays in naira for $1 of Frenz Coins on a card or bank-transfer
+   * top-up. "market" = the live rate every naira checkout uses (with the admin's markup); "fixed" = the admin's own rate,
+   * in kobo per $1. The SELLING rate is `withdrawals.payoutRateSource` / `payoutMinorPerUsd`; the general fee is
+   * `withdrawals.percentBp` (6% by default). Prices money, so it bumps the version.
+   */
+  buyRate: { source: "market" | "fixed"; minorPerUsd: number | null };
+  /**
    * The transaction PIN (Part 4.2, 0282): attempts before a lock, the first lock (it doubles, at most 24 hours), and the
    * emailed reset code. The database clamps every number again (coin_pin_setting).
    */
@@ -147,6 +154,7 @@ export const COIN_DEFAULTS: FrenzCoinConfig = {
   transfers: { enabled: true, percentBp: 1_000, lowThresholdCents: 10_000, highThresholdCents: 50_000, flatBelowCents: 100, flatMidCents: 0, flatAboveCents: 500, minCents: 100, maxCents: 500_000, dailyMaxCents: 1_000_000 },
   withdrawals: { enabled: true, percentBp: 600, flatCents: 0, minCents: 500, maxCents: 500_000, maxPerDay: 1, maxMonthCents: 2_000_000, requireQualification: false, requireEmailConfirmed: true, payoutCurrency: "NGN", payoutMinorPerUsd: null, payoutRateSource: "none" },
   deposits: { enabled: false, holdHours: 1, minCents: 100, maxCents: 500_000 },
+  buyRate: { source: "market", minorPerUsd: null },
   pin: { maxAttempts: 5, lockMinutes: 15, resetTtlMinutes: 10, resetMaxPerHour: 3, resetCodeMaxAttempts: 5 },
   adminAlerts: "both",
   payoutProvider: "korapay",
@@ -161,6 +169,17 @@ const int = (v: unknown, d: number, min: number, max: number) => (typeof v === "
 const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
 /** The same bounds the database enforces (0279 coin_rules_ok): a rule set outside them is refused there. */
 export const COIN_BOUNDS = { maxBp: 5_000, maxCents: 100_000_000, maxFlatCents: 100_000, maxPerDay: 100, minHoldHours: 0, maxHoldHours: 2_160 } as const;
+
+function buyRateOf(raw: unknown): FrenzCoinConfig["buyRate"] {
+  const b = isRecord(raw) ? raw : {};
+  const rate = typeof b.minorPerUsd === "number" && Number.isSafeInteger(b.minorPerUsd) && b.minorPerUsd > 0 && b.minorPerUsd <= 999_999_999 ? b.minorPerUsd : null;
+  return { source: b.source === "fixed" ? "fixed" : "market", minorPerUsd: rate };
+}
+
+/** The admin's fixed buying rate (kobo per $1) when that is the chosen source and set; null = use the market rate. */
+export function coinBuyMinorPerUsd(c: Pick<FrenzCoinConfig, "buyRate">): number | null {
+  return c.buyRate.source === "fixed" && c.buyRate.minorPerUsd ? c.buyRate.minorPerUsd : null;
+}
 
 export function normalizeCoinConfig(raw: unknown): FrenzCoinConfig {
   const r = isRecord(raw) ? raw : {};
@@ -212,6 +231,7 @@ export function normalizeCoinConfig(raw: unknown): FrenzCoinConfig {
       minCents: depMin,
       maxCents: Math.max(depMin, int(dep.maxCents, d.deposits.maxCents, 1, B.maxCents)),
     },
+    buyRate: buyRateOf(r.buyRate),
     // the same bounds as 0282 coin_pin_setting
     pin: {
       maxAttempts: int(pin.maxAttempts, d.pin.maxAttempts, 3, 10),
@@ -236,7 +256,7 @@ export function normalizeCoinConfig(raw: unknown): FrenzCoinConfig {
 
 /** The version bumps when anything that moves or prices money changed (stamped on every operation's snapshot). */
 export function versionCoinConfig(previous: FrenzCoinConfig, next: FrenzCoinConfig, now: Date = new Date()): FrenzCoinConfig {
-  const fp = (c: FrenzCoinConfig) => JSON.stringify({ e: c.enabled, c: c.currency, k: c.centsPerCoin, t: c.transfers, w: c.withdrawals, d: c.deposits, p: c.pin, x: c.crypto });
+  const fp = (c: FrenzCoinConfig) => JSON.stringify({ e: c.enabled, c: c.currency, k: c.centsPerCoin, t: c.transfers, w: c.withdrawals, d: c.deposits, b: c.buyRate, p: c.pin, x: c.crypto });
   if (fp(previous) === fp(next)) return { ...next, version: previous.version, updatedAt: previous.updatedAt };
   return { ...next, version: previous.version + 1, updatedAt: now.toISOString() };
 }

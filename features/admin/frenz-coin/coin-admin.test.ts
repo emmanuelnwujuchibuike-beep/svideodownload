@@ -162,8 +162,12 @@ describe("first paint", () => {
   const sf = async () => new Response("{}");
   it("settings: the payout rate choice is explicit; none says withdrawals can't be paid; no rate field until fixed", () => {
     const m = renderToStaticMarkup(createElement(CoinSettings, { config: cfg(), sensitiveFetch: sf }));
-    expect(m).toContain("Payout rate (naira)");
+    expect(m).toContain("Selling rate — payout (naira)");
     expect(m).toMatch(/value="none"[^>]*checked|checked[^>]*value="none"/);
+    // 2026-12-18: the buying rate sits beside it — market by default, no rate field until fixed
+    expect(m).toContain("Buying rate (naira)");
+    expect(m).toMatch(/value="market"[^>]*checked|checked[^>]*value="market"/);
+    expect(m).not.toContain("fc-buy-value");
     expect(m).toContain("no bank payout is sent");
     expect(m).not.toContain("fc-rate-value");
     expect(m).toContain("Admin alerts for transfers and withdrawals");

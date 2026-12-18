@@ -7,7 +7,6 @@
  * Go Live is not shown until it exists.
  */
 import { useRouter, type Href } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { Pressable, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
@@ -15,6 +14,7 @@ import { AppText, Card, IconChip, ListRow, Screen, ScreenHeader } from "@/compon
 import { AI_TOOLS, SHARE } from "@/features/create/create-menu";
 import { env } from "@/lib/env";
 import { useTheme } from "@/theme/ThemeProvider";
+import { openExternal } from "@/features/links/leave";
 
 export default function CreateScreen() {
   const { theme } = useTheme();
@@ -61,7 +61,7 @@ export default function CreateScreen() {
         </View>
         <Card>
           {AI_TOOLS.map((t, i) => (
-            <ListRow key={t.id} icon={t.icon} title={t.label} detail={t.hint} last={i === AI_TOOLS.length - 1} onPress={() => void WebBrowser.openBrowserAsync(`${env.apiBaseUrl}${t.path}`)} />
+            <ListRow key={t.id} icon={t.icon} title={t.label} detail={t.hint} last={i === AI_TOOLS.length - 1} onPress={() => void openExternal(`${env.apiBaseUrl}${t.path}`, { why: `${t.label} runs on the Frenz website.` })} />
           ))}
         </Card>
       </View>

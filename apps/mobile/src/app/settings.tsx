@@ -3,13 +3,13 @@
  * section in app/account/[section].tsx; help pages open in the in-app browser.
  */
 import { useRouter, type Href } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { AppText, Card, ListRow, Screen, ScreenHeader, Segmented } from "@/components/ui";
 import { env } from "@/lib/env";
 import { useTheme, type ThemeMode } from "@/theme/ThemeProvider";
+import { openExternal } from "@/features/links/leave";
 
 const MODES: { value: ThemeMode; label: string; icon: "sunny-outline" | "moon-outline" | "phone-portrait-outline" }[] = [
   { value: "light", label: "Light", icon: "sunny-outline" },
@@ -29,7 +29,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-const web = (path: string) => () => void WebBrowser.openBrowserAsync(`${env.apiBaseUrl}${path}`);
+const web = (path: string) => () => void openExternal(`${env.apiBaseUrl}${path}`);
 
 export default function SettingsScreen() {
   const router = useRouter();

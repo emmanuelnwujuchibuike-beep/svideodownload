@@ -1,0 +1,50 @@
+/**
+ * Leaving the app (owner, 2026-12-18): nothing opens a website without saying so first, like X/Twitter's
+ * "You're leaving" notice. Every website, Safari or other browser the app opens goes through `openExternal`, which asks
+ * first and names where the person is going. Sign-in with Google/Apple is not here: iOS shows its own sign-in sheet.
+ */
+import { Alert, Linking } from "react-native";
+import * as WebBrowser from "expo-web-browser";
+
+/** The site's name as people read it: "frenzsave.com", "checkout.bachs.io". Null for anything that isn't a web link. */
+export function siteOf(url: string): string | null {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.hostname.replace(/^www\./, "") : null;
+  } catch {
+    return null;
+  }
+}
+
+export function leaveText(site: string, why?: string): { title: string; body: string } {
+  return { title: "You're leaving Frenz", body: `${why ? `${why}\n\n` : ""}This opens ${site} in your browser. Frenz doesn't control other websites.` };
+}
+
+/** Ask before leaving. Resolves true only when the person taps Continue. */
+export function confirmLeave(site: string, why?: string): Promise<boolean> {
+  const t = leaveText(site, why);
+  return new Promise((resolve) =>
+    Alert.alert(t.title, t.body, [
+      { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+      { text: "Continue", onPress: () => resolve(true) },
+    ], { cancelable: true, onDismiss: () => resolve(false) }),
+  );
+}
+
+/**
+ * Open a website after asking. `system` opens the device's own browser (Safari); otherwise the in-app browser sheet.
+ * Resolves false when the person stays, or the link isn't a web address (never opened).
+ */
+export async function openExternal(url: string, opts: { why?: string; system?: boolean } = {}): Promise<boolean> {
+  const site = siteOf(url);
+  if (!site) return false;
+  if (!(await confirmLeave(site, opts.why))) return false;
+  if (opts.system) await Linking.openURL(url).catch(() => undefined);
+  else await WebBrowser.openBrowserAsync(url, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET });
+  return true;
+}
+
+/** Open a page the person already agreed to leave for (`confirmLeave` asked first, before anything was started). */
+export async function openAfterConfirm(url: string): Promise<void> {
+  await WebBrowser.openBrowserAsync(url, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET });
+}

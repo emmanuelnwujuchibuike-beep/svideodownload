@@ -3,6 +3,7 @@ import "server-only";
 import { resolveCheckoutRate } from "@/lib/ai/character-replace/fx-rate-server";
 import { ensureBachsVirtualAccount, type BachsVirtualAccount } from "@/lib/bachs/client";
 import { BACHS_SINGLE_DEPOSIT_LIMIT_KOBO, decideDepositMatch, nairaToUsdCents, walletNumbersIn, type VirtualAccountDeposit } from "@/lib/bachs/virtual-account";
+import { coinBuyMinorPerUsd } from "@/lib/coin/config";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -25,9 +26,13 @@ export type DepositOutcome = "credited" | "duplicate" | "review" | "error";
 const db = () => createAdminClient();
 
 /** The naira rate (kobo per US dollar) the checkouts use; null when none is known — then nothing is credited. */
+/** The naira a bank-transfer top-up is credited at: the admin's fixed Frenz Coin buying rate when set, else the live rate. */
 async function nairaRate(): Promise<number | null> {
   try {
-    const cr = (await getLandingSettings()).frenzAiCharacterReplace;
+    const settings = await getLandingSettings();
+    const fixed = coinBuyMinorPerUsd(settings.frenzCoin);
+    if (fixed) return fixed;
+    const cr = settings.frenzAiCharacterReplace;
     const rate = await resolveCheckoutRate({ ...cr, recharge: { ...cr.recharge, checkoutCurrency: "NGN" } }, "USD");
     return rate && !("error" in rate) && Number.isSafeInteger(rate.minorPerUsd) && rate.minorPerUsd > 0 ? rate.minorPerUsd : null;
   } catch {

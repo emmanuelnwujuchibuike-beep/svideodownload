@@ -12,7 +12,6 @@
  */
 import { fcText, type AdPaymentView, type AdQuote, type CoinWallet } from "@frenzsave/sdk";
 import { useRouter } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Image, Pressable, View } from "react-native";
 
@@ -48,6 +47,7 @@ import { adError, loadAdMenu, loadMyCampaigns, pickAdPicture, uploadAdPicture, t
 import { getApi } from "@/lib/api";
 import { env } from "@/lib/env";
 import { useTheme } from "@/theme/ThemeProvider";
+import { openExternal } from "@/features/links/leave";
 
 type Tab = "new" | "mine";
 const TABS: { value: Tab; label: string }[] = [
@@ -407,7 +407,7 @@ function NewAd({ menu, coin, onFinished, onCoinChange }: { menu: AdMenu; coin: C
         {list !== null && !quote ? <AppText tone="secondary">List price {moneyText(list, menu.currency)}</AppText> : null}
       </GlassSurface>
       <SwitchRow title="I agree to the Advertising Rules" detail={RULES_CHECKBOX_TEXT} value={rules} onChange={(v) => (setRules(v), setQuote(null))} last />
-      <Pressable accessibilityRole="link" onPress={() => void WebBrowser.openBrowserAsync(`${env.apiBaseUrl}/advertise/rules`)}>
+      <Pressable accessibilityRole="link" onPress={() => void openExternal(`${env.apiBaseUrl}/advertise/rules`)}>
         <AppText variant="bodyStrong" style={{ color: theme.colors.accentInk }}>
           Read the Advertising Rules
         </AppText>

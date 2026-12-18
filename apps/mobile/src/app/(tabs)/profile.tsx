@@ -18,7 +18,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Linking,
   Platform,
   Pressable,
   Share,
@@ -47,6 +46,7 @@ import { useOwnProfile } from "@/features/me/use-profile";
 import { env, missingEnv } from "@/lib/env";
 import { compactCount } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
+import { openExternal } from "@/features/links/leave";
 
 const PLAN_LABEL = { free: null, pro: "Pro", business: "Business" } as const;
 const TABS = ["Posts", "Reels", "Saved"] as const;
@@ -439,9 +439,7 @@ function SignedIn({
             {p.website ? (
               <Pressable
                 accessibilityRole="link"
-                onPress={() =>
-                  void Linking.openURL(p.website!).catch(() => undefined)
-                }
+                onPress={() => void openExternal(p.website!, { system: true })}
               >
                 <AppText
                   variant="caption"

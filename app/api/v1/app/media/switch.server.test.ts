@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
   a button. OFF: both media routes answer 403 with the app's sentence and never reach extraction, the quota
   or the worker. ON: they proceed. A switch that can't be read counts as OFF.
 */
-const state = { on: false as boolean | "throw", user: { id: "u1" } as { id: string } | null };
+const state = { on: false as boolean | "throw", user: { id: "u1" } as { id: string } | null, freeSave: { ok: true, pro: false } as { ok: true; pro: boolean } | { ok: false; reason: "used_up" | "unavailable" } };
+const claimed = vi.fn();
 const extracted = vi.fn();
 const proxied = vi.fn();
 const charged = vi.fn();
@@ -37,6 +38,13 @@ vi.mock("@/lib/api/download-quota", () => ({
   },
 }));
 
+// 0359: Pro, or 5 free saves per account and phone — the counting is proven in supabase/tests/0359_*.pglite.mjs
+vi.mock("@/lib/downloads/app-free-saves", async (orig) => ({
+  ...(await orig<typeof import("@/lib/downloads/app-free-saves")>()),
+  claimAppSave: async (...a: unknown[]) => (claimed(...a), state.freeSave),
+  appSaveAllowance: async () => ({ pro: false, freeLimit: 5, freeUsed: 2 }),
+}));
+
 const config = await import("../config/route");
 const media = await import("./route");
 const file = await import("./file/route");
@@ -48,17 +56,19 @@ describe("app media saving behind the admin switch", () => {
   beforeEach(() => {
     state.on = false;
     state.user = { id: "u1" };
-    [extracted, proxied, charged].forEach((f) => f.mockClear());
+    state.freeSave = { ok: true, pro: false };
+    [extracted, proxied, charged, claimed].forEach((f) => f.mockClear());
   });
 
   it("OFF (the default): config says no, both routes refuse with the app's sentence and touch nothing", async () => {
-    expect((await (await config.GET(new Request("https://x"))).json()).data).toEqual({ mediaSaving: false });
+    expect((await (await config.GET(new Request("https://x"))).json()).data).toEqual({ mediaSaving: false, saves: { pro: false, freeLimit: 5, freeUsed: 2 } });
     for (const res of [await preview(), await fetchFile()]) {
       expect(res.status).toBe(403);
       expect((await res.json()).error.message).toMatch(/can't save media from other apps or sites/);
     }
     expect(proxied).not.toHaveBeenCalled();
     expect(charged).not.toHaveBeenCalled();
+    expect(claimed).not.toHaveBeenCalled();
   });
 
   it("a switch that can't be read counts as OFF", async () => {
@@ -78,6 +88,25 @@ describe("app media saving behind the admin switch", () => {
     const f = await fetchFile();
     expect(f.status).toBe(200);
     expect(charged).toHaveBeenCalledWith(expect.anything(), "1.1.1.1", "s1", null, `${LINK}|720|video`, "u1", null, null);
+  });
+
+  it("🔴 0359: a free member whose free saves are used up gets 402 and no bytes", async () => {
+    state.on = true;
+    state.freeSave = { ok: false, reason: "used_up" };
+    const f = await fetchFile();
+    expect(f.status).toBe(402);
+    expect((await f.json()).error.message).toMatch(/used your 5 free saves/);
+    expect(proxied).not.toHaveBeenCalled();
+  });
+
+  it("0359: the free save is claimed for this member, link and format (and fails closed)", async () => {
+    state.on = true;
+    expect((await fetchFile()).status).toBe(200);
+    expect(claimed).toHaveBeenCalledWith("u1", null, expect.stringMatching(/^[A-Za-z0-9_-]{43}$/));
+    state.freeSave = { ok: false, reason: "unavailable" };
+    proxied.mockClear();
+    expect((await fetchFile()).status).toBe(503);
+    expect(proxied).not.toHaveBeenCalled();
   });
 
   it("signed out is refused even when ON", async () => {

@@ -31,6 +31,8 @@ import {
   saveErrorMessage,
   saveProgress,
   type SaveProgress,
+  allowanceView,
+  type SaveAllowance,
 } from "@/features/scan-rewatch/save-plan";
 import { history, useHistory } from "@/features/history/store";
 import type { HistoryRecord } from "@/features/history/history-state";
@@ -107,6 +109,9 @@ export default function ScanRewatchScreen() {
   const signedIn = auth.status === "signed-in";
   const [mediaSaving, setMediaSaving] = useState(false);
   const [save, setSave] = useState<LinkSave>({ status: "idle" });
+  // 0359: Pro, or how many free saves this account and phone have left (the server enforces it)
+  const [allowance, setAllowance] = useState<SaveAllowance>(null);
+  const allow = allowanceView(allowance);
   // The latest saves from History (Private stays out), newest first.
   const recent = useHistory()
     .items.filter((r) => !r.private)
@@ -122,6 +127,7 @@ export default function ScanRewatchScreen() {
         (c) => {
           if (!live) return;
           setMediaSaving(c.mediaSaving);
+          setAllowance(c.saves);
           if (params.link) check(params.link, c.mediaSaving);
         },
         () => live && setMediaSaving(false),
@@ -195,7 +201,7 @@ export default function ScanRewatchScreen() {
         return;
       }
       const api = getApi();
-      const token = await api.bearerToken();
+      const [token, device] = await Promise.all([api.bearerToken(), api.deviceId()]);
       file = await File.downloadFileAsync(
         api.mediaFileUrl({
           url,
@@ -205,7 +211,7 @@ export default function ScanRewatchScreen() {
         }),
         new File(Paths.cache, fileNameFor(saveId, format)),
         {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(device ? { "X-Frenz-Device": device } : {}) },
           idempotent: true,
           // Real progress from the bytes arriving; the label only changes when the whole percent (or MB) does.
           onProgress: ({ bytesWritten, totalBytes }) => {
@@ -229,6 +235,13 @@ export default function ScanRewatchScreen() {
       await Asset.create(file.uri);
       setSave({ status: "saved", url, preview });
       history.add(historyRecord(url, preview, format, "saved"));
+      // the count moved on the server: read it again
+      getApi()
+        .appConfig()
+        .then(
+          (c) => setAllowance(c.saves),
+          () => undefined,
+        );
     } catch (e) {
       const message = saveErrorMessage(e);
       if (message === MESSAGES.thirdParty) {
@@ -238,6 +251,7 @@ export default function ScanRewatchScreen() {
         return;
       }
       setSave({ status: "error", message });
+      if (/\b402\b/.test(e instanceof Error ? e.message : "")) setAllowance((a) => (a ? { ...a, freeUsed: a.freeLimit } : a));
       history.add(historyRecord(url, preview, format, "failed", message));
     } finally {
       try {
@@ -468,11 +482,19 @@ export default function ScanRewatchScreen() {
                   label={save.progress.label}
                 />
               ) : (
-                <Button
-                  label="Save to Photos"
-                  icon="download-outline"
-                  onPress={() => void saveToPhotos(save.url, save.preview)}
-                />
+                <View style={{ gap: theme.spacing.sm }}>
+                  <Button
+                    label="Save to Photos"
+                    icon="download-outline"
+                    disabled={!allow.canSave}
+                    onPress={() => void saveToPhotos(save.url, save.preview)}
+                  />
+                  {allow.line ? (
+                    <AppText variant="caption" tone="secondary">
+                      {allow.line}
+                    </AppText>
+                  ) : null}
+                </View>
               )}
             </View>
           </Card>

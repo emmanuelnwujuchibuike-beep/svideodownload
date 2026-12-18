@@ -218,6 +218,8 @@ export const NOT_EXPORTED: Record<string, string> = {
     "Your current balance for one paid AI product (Character Replace). Like ai_balances, a running total of its ledger and not a separate fact — every change is in ai_product_ledger, which is exported.",
   ai_free_entitlements:
     "How many complimentary Character Replace creations your account was given and how many are used. A running total of ai_free_uses, which is exported — and a pseudonymous device identifier that is a one-way hash of a cookie, which identifies nobody.",
+  app_free_saves:
+    "0359: a count of the free saves your account made in the app, kept as one-way hashes of what was saved and of the app's random install id, so the 5 free saves can't be claimed again with a new account. It holds no link, no file, no phone identifier and nothing about you that means anything outside this system; your saves themselves are in the History on your phone.",
   ai_device_associations:
     "A one-way hash of a cookie this browser carried when your account first used Character Replace, kept so the complimentary offer cannot be claimed without limit by making new accounts. It holds no fingerprint, no IP address and nothing about you; it is not personal data in a form that means anything outside this system.",
 

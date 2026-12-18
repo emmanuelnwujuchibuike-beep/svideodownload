@@ -564,8 +564,17 @@ export class FrenzsaveClient {
     return this.action<ChatSettings>(`/api/conversations/${enc(conversationId)}`, { signal });
   }
   /** Change a chat's shared theme or disappearing-messages timer (null = off / the default look). */
-  saveChatSettings(conversationId: string, patch: { theme?: ChatTheme | null; disappearAfterSeconds?: number | null }): Promise<{ ok: true }> {
+  saveChatSettings(conversationId: string, patch: { theme?: ChatTheme | null; disappearAfterSeconds?: number | null; wallpaperUrl?: string | null }): Promise<{ ok: true }> {
     return this.action(`/api/conversations/${enc(conversationId)}`, { method: "PATCH", body: patch });
+  }
+  /** Your own look for one chat — the "Only you" wallpaper (it shows instead of the shared one). */
+  async chatAppearance(conversationId: string, signal?: AbortSignal): Promise<{ wallpaperUrl: string | null }> {
+    const r = await this.action<{ appearance?: { wallpaperUrl?: string | null } }>(`/api/chat-appearance-preferences`, { query: { conversationId }, signal });
+    return { wallpaperUrl: r.appearance?.wallpaperUrl ?? null };
+  }
+  /** Set or clear (null) your own wallpaper for one chat; the picture must be uploaded first (presignUpload). */
+  saveChatAppearance(conversationId: string, patch: { wallpaperUrl: string | null }): Promise<unknown> {
+    return this.action(`/api/chat-appearance-preferences`, { method: "PATCH", body: { conversationId, ...patch } });
   }
   /** Report a post, comment or member for review. */
   report(targetType: ReportTarget, targetId: string, reason: string, note?: string): Promise<{ ok: true }> {

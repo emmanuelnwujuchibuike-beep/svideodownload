@@ -12,6 +12,7 @@ import {
   setGroupAvatar,
   setGroupSendPermission,
 } from "@/lib/social/messages";
+import { isOwnStorageUrl } from "@/lib/storage/own-url";
 import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
@@ -27,7 +28,8 @@ const schema = z.object({
   /** Chat Themes (inbox mockup completion) — null turns it off (app default). */
   theme: z.enum(CONVERSATION_THEMES).nullable().optional(),
   /** Chat wallpaper (migration 0073) — null removes the custom background. */
-  wallpaperUrl: z.string().url().nullable().optional(),
+  // only a picture uploaded to our own storage: the other member's phone loads it (lib/storage/own-url.ts)
+  wallpaperUrl: z.string().url().refine(isOwnStorageUrl, "Upload the wallpaper first.").nullable().optional(),
 });
 
 /**

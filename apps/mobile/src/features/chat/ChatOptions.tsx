@@ -14,6 +14,7 @@ import { choose } from "@/lib/choose";
 import { useTheme } from "@/theme/ThemeProvider";
 
 import { DISAPPEAR_CHOICES, disappearLabel, REPORT_REASONS } from "./options-spec";
+import { WallpaperPicker } from "./WallpaperPicker";
 
 function errText(e: unknown, fallback: string) {
   return e instanceof Error && e.message ? e.message : fallback;
@@ -32,7 +33,12 @@ export function ChatOptionsSheet({
   onGift,
   onProfile,
   onGone,
+  myWallpaper,
+  onMyWallpaper,
 }: {
+  /** Your own ("Only you") wallpaper for this chat, and where a change to it goes. */
+  myWallpaper: string | null;
+  onMyWallpaper(url: string | null): void;
   visible: boolean;
   conversationId: string;
   muted: boolean;
@@ -214,6 +220,22 @@ export function ChatOptionsSheet({
               );
             })}
           </View>
+
+          {s.type !== "secret" ? (
+            <WallpaperPicker
+              conversationId={conversationId}
+              shared={s.wallpaperUrl}
+              mine={myWallpaper}
+              onChange={(next) => {
+                if (next.shared !== s.wallpaperUrl) {
+                  const updated = { ...s, wallpaperUrl: next.shared };
+                  setS(updated);
+                  onSettings(updated);
+                }
+                if (next.mine !== myWallpaper) onMyWallpaper(next.mine);
+              }}
+            />
+          ) : null}
 
           {canChangeTimer ? (
             <>

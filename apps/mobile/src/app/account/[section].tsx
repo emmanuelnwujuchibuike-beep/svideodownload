@@ -9,6 +9,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { Button, Notice, Screen, ScreenHeader } from "@/components/ui";
 import {
   DataSection,
+  MessagesSection,
   NotificationsSection,
   PasswordSection,
   PrivacySection,
@@ -23,6 +24,7 @@ const SECTIONS = {
   sessions: "Sessions and devices",
   password: "Change password",
   data: "Your data and account",
+  messages: "Message settings",
 } as const;
 type Section = keyof typeof SECTIONS;
 
@@ -44,6 +46,8 @@ export default function AccountSectionScreen() {
     <StatusSection />
   ) : key === "sessions" ? (
     <SessionsSection />
+  ) : key === "messages" ? (
+    <MessagesSection />
   ) : key === "password" ? (
     <PasswordSection onDone={() => router.back()} />
   ) : (

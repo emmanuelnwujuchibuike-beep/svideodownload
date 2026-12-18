@@ -240,6 +240,7 @@ export default function MessagesScreen() {
           right={
             signedIn ? (
               <>
+                <GlassButton icon="settings-outline" accessibilityLabel="Message settings" size={40} onPress={() => router.push("/account/messages")} />
                 <GlassButton icon="search" accessibilityLabel="Search messages" size={40} onPress={() => setSheet("search")} />
                 <GlassButton icon="star-outline" accessibilityLabel="Starred messages" size={40} onPress={() => setSheet("starred")} />
                 <GlassButton icon="create-outline" accessibilityLabel="New message" size={40} onPress={compose} />

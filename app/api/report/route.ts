@@ -5,7 +5,7 @@ import { scoreReportedTarget } from "@/lib/moderation/risk-score";
 import { sendPushToUser } from "@/lib/push/web-push";
 import { clientId, trackLimiter } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,10 +20,8 @@ const schema = z.object({
 
 /** POST /api/report — file a moderation report (auth required). */
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; the report is inserted as the member (RLS).
+  const { supabase, user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const { success } = await trackLimiter.limit(`report:${clientId(request.headers)}`);

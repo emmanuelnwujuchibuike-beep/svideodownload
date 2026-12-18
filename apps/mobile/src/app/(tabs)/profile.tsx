@@ -29,7 +29,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { FloatingTopBar } from "@/components/FloatingTopBar";
-import { GlassButton } from "@/components/Glass";
+import { GlassButton, GlassSurface } from "@/components/Glass";
 import { PostGrid } from "@/components/PostGrid";
 import {
   AppText,
@@ -151,29 +151,33 @@ function Cover({
           onPress={onEditCover}
           disabled={busy}
           hitSlop={8}
-          style={{
+          style={({ pressed }) => ({
             position: "absolute",
             right: theme.spacing.lg,
             bottom: 52,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 6,
-            paddingHorizontal: 12,
-            height: 32,
-            borderRadius: 16,
-            backgroundColor: theme.colors.surface,
-            borderWidth: 1,
-            borderColor: theme.colors.border,
-          }}
+            transform: [{ scale: pressed ? 0.96 : 1 }],
+          })}
         >
-          {busy ? (
-            <ActivityIndicator size="small" color={theme.colors.text} />
-          ) : (
-            <Icon name="image-outline" size={15} />
-          )}
-          <AppText variant="caption">
-            {bannerUrl ? "Edit cover" : "Add cover"}
-          </AppText>
+          <GlassSurface
+            interactive
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              paddingHorizontal: 14,
+              height: 36,
+              borderRadius: theme.radius.pill,
+            }}
+          >
+            {busy ? (
+              <ActivityIndicator size="small" color={theme.colors.text} />
+            ) : (
+              <Icon name="image-outline" size={16} />
+            )}
+            <AppText variant="caption" style={{ fontWeight: "600" }}>
+              {bannerUrl ? "Edit cover" : "Add cover"}
+            </AppText>
+          </GlassSurface>
         </Pressable>
       ) : null}
     </View>
@@ -505,19 +509,11 @@ function SignedIn({
             accessibilityRole="button"
             accessibilityLabel="Tools"
             onPress={onTools}
-            style={({ pressed }) => ({
-              width: 54,
-              height: 54,
-              borderRadius: theme.radius.lg,
-              borderWidth: 1,
-              borderColor: theme.colors.border,
-              backgroundColor: theme.colors.surface,
-              alignItems: "center",
-              justifyContent: "center",
-              transform: [{ scale: pressed ? 0.95 : 1 }],
-            })}
+            style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }] })}
           >
-            <Icon name="grid-outline" size={22} />
+            <GlassSurface interactive style={{ width: 54, height: 54, borderRadius: theme.radius.lg, alignItems: "center", justifyContent: "center" }}>
+              <Icon name="grid-outline" size={22} />
+            </GlassSurface>
           </Pressable>
         </View>
       </View>

@@ -57,6 +57,7 @@ export default function SettingsScreen() {
 
           <Group title="Privacy and notifications">
             <Card padded={false}>
+              <ListRow icon="chatbubbles-outline" title="Message settings" detail="Who can message you, read receipts, message and gift alerts" onPress={open("messages")} />
               <ListRow icon="eye-off-outline" title="Privacy" detail="Who sees your activity and who can reach you" onPress={open("privacy")} />
               <ListRow icon="notifications-outline" title="Notifications" detail="What you hear about, quiet hours, lock screen" onPress={open("notifications")} last />
             </Card>

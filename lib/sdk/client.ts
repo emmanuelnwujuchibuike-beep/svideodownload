@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SuggestionFilter, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
+import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SuggestionFilter, ChatSettings, ChatTheme, ReportTarget, MessageNotifyPrefs, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -252,6 +252,19 @@ export class FrenzsaveClient {
   async notificationSettings(signal?: AbortSignal): Promise<NotificationSettings> {
     return (await this.action<{ settings: NotificationSettings }>(`/api/notification-settings`, { method: "GET", signal })).settings;
   }
+  /** The message, message-request and gift switches (they ride beside the notification settings). */
+  async messageNotifyPrefs(signal?: AbortSignal): Promise<MessageNotifyPrefs> {
+    const r = await this.action<Partial<MessageNotifyPrefs>>(`/api/notification-settings`, { signal });
+    return {
+      messageEmail: r.messageEmail ?? { on: true, hasPush: false, ready: false },
+      messageRequest: r.messageRequest ?? { push: true, email: true, ready: false },
+      giftNotify: r.giftNotify ?? { push: true, email: true, ready: false },
+    };
+  }
+  /** Save one of those switches; each changes only itself. */
+  saveMessageNotifyPref(patch: { messageEmail?: boolean; messageRequestPush?: boolean; messageRequestEmail?: boolean; giftPush?: boolean; giftEmail?: boolean }): Promise<{ ok: true }> {
+    return this.action(`/api/notification-settings`, { method: "PATCH", body: patch });
+  }
   /** Save any subset of notification settings. */
   saveNotificationSettings(patch: Partial<NotificationSettings>): Promise<{ ok: true }> {
     return this.action(`/api/notification-settings`, { method: "PATCH", body: patch });
@@ -377,6 +390,18 @@ export class FrenzsaveClient {
     return this.action(`/api/conversations/${enc(conversationId)}`, { method: "PATCH", body: { title } });
   }
   /** Mute, pin, archive or hide a chat for yourself. */
+  /** A chat's shared settings (theme, disappearing messages, the other member) for its options sheet. */
+  chatSettings(conversationId: string, signal?: AbortSignal): Promise<ChatSettings> {
+    return this.action<ChatSettings>(`/api/conversations/${enc(conversationId)}`, { signal });
+  }
+  /** Change a chat's shared theme or disappearing-messages timer (null = off / the default look). */
+  saveChatSettings(conversationId: string, patch: { theme?: ChatTheme | null; disappearAfterSeconds?: number | null }): Promise<{ ok: true }> {
+    return this.action(`/api/conversations/${enc(conversationId)}`, { method: "PATCH", body: patch });
+  }
+  /** Report a post, comment or member for review. */
+  report(targetType: ReportTarget, targetId: string, reason: string, note?: string): Promise<{ ok: true }> {
+    return this.action(`/api/report`, { method: "POST", body: note ? { targetType, targetId, reason, note } : { targetType, targetId, reason } });
+  }
   setChatPrefs(conversationId: string, prefs: ChatPrefs): Promise<{ ok: true }> {
     return this.action(`/api/conversations/${enc(conversationId)}/me`, { method: "PATCH", body: prefs });
   }

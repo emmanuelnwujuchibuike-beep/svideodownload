@@ -10,6 +10,7 @@ import { Alert, KeyboardAvoidingView, Platform, Pressable, TextInput, View } fro
 
 import { AppText, Button, Icon, Notice, Screen, ScreenHeader } from "@/components/ui";
 import { getApi } from "@/lib/api";
+import { GlassSurface } from "@/components/Glass";
 import { useTheme } from "@/theme/ThemeProvider";
 
 import { MediaPreview, PickButtons, ProgressLine } from "./CreateParts";
@@ -82,9 +83,11 @@ export function SingleComposer({ mode }: { mode: "reel" | "story" }) {
                 accessibilityRole="button"
                 accessibilityLabel="Remove"
                 onPress={() => setMedia(null)}
-                style={{ position: "absolute", right: 10, top: 10, width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.surface }}
+                style={{ position: "absolute", right: 10, top: 10 }}
               >
-                <Icon name="close" size={18} />
+                <GlassSurface dark interactive style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" }}>
+                  <Icon name="close" size={18} color={theme.colors.onMedia} />
+                </GlassSurface>
               </Pressable>
             )}
           </View>

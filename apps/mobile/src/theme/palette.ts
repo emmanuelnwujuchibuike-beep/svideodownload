@@ -82,6 +82,9 @@ export interface Colors {
   chatGround: string;
   bubbleMine: [string, string];
   bubbleTheirs: string;
+  /** A chat theme's wash over the chat ground (the website's THEME_WASH_CLASS), and its swatch. */
+  chatWash: Record<"blue" | "purple" | "pink" | "midnight" | "mono", string>;
+  chatSwatch: Record<"blue" | "purple" | "pink" | "midnight" | "mono", string>;
   /** The page colour at 0 alpha — fades end in the page's own hue, never grey. */
   transparent: string;
   /** Over photos and video, the same in light and dark: ink, and white on it, a scrim and dark glass. */
@@ -156,6 +159,20 @@ export function colorsFor(scheme: Scheme): Colors {
     chatGround: pick("frenz-chat", scheme),
     bubbleMine: [pick("frenz-blue", scheme), pick("frenz-bubble-end", scheme)],
     bubbleTheirs: pick(scheme === "light" ? "frenz-card" : "secondary", scheme),
+    chatWash: {
+      blue: hslaFromChannels(token("frenz-blue")[scheme], scheme === "light" ? 0.12 : 0.14),
+      purple: hslaFromChannels(token("frenz-violet")[scheme], scheme === "light" ? 0.12 : 0.14),
+      pink: hslaFromChannels(token("frenz-magenta")[scheme], scheme === "light" ? 0.12 : 0.14),
+      midnight: hslaFromChannels(token("frenz-violet")[scheme], scheme === "light" ? 0.08 : 0.12),
+      mono: hslaFromChannels(token("frenz-ink")[scheme], 0.05),
+    },
+    chatSwatch: {
+      blue: pick("frenz-blue", scheme),
+      purple: pick("frenz-violet", scheme),
+      pink: pick("frenz-magenta", scheme),
+      midnight: hslFromChannels(token("frenz-ink").light),
+      mono: pick("frenz-muted", scheme),
+    },
     // The registry has no destructive token yet; this is the only native-only colour (see AGENTS.md → Gap ledger).
     danger: scheme === "light" ? "hsl(0, 72%, 45%)" : "hsl(0, 85%, 66%)",
     tabInactive: pick("frenz-muted", scheme),

@@ -7,11 +7,13 @@
  *   sessions       — the website's Sessions page               → /api/v1/app/sessions
  *   password       — the website's Security page               → /api/v1/app/security/password(+/code)
  *   data           — features/account/data-controls.tsx        → /api/account/export, /api/account/delete
+ *   messages       — the Messages privacy rows + message/gift notifications → /api/privacy, /api/notification-settings
  */
 import {
   FrenzsaveError,
   type AccountSession,
   type DeletionState,
+  type MessageNotifyPrefs,
   type NotificationSettings,
   type PresenceStatus,
   type PrivacySettings,
@@ -670,6 +672,83 @@ export function DataSection() {
           </Pressable>
         </FormGroup>
       )}
+    </View>
+  );
+}
+
+/* ─────────────────────────── Message settings ─────────────────────────── */
+
+/**
+ * Message settings — everything about chatting in one place: who can reach you and what they see (the Messages
+ * rows of Privacy, plus who can message you), and the message, message-request and gift notifications.
+ */
+export function MessagesSection() {
+  const { theme } = useTheme();
+  const privacy = useLoad((s) => getApi().privacySettings(s));
+  const notify = useLoad((s) => getApi().messageNotifyPrefs(s));
+  const [localP, setLocalP] = useState<PrivacySettings | null>(null);
+  const [localN, setLocalN] = useState<MessageNotifyPrefs | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const p = localP ?? privacy.data ?? null;
+  const n = localN ?? notify.data ?? null;
+
+  if (privacy.loading || !p) return <Loading error={privacy.error} onRetry={privacy.reload} />;
+
+  const rows = [
+    ...PRIVACY_GROUPS.flatMap((g) => g.rows).filter((r) => r.key === "messages_policy"),
+    ...(PRIVACY_GROUPS.find((g) => g.title === "Messages")?.rows ?? []),
+  ];
+  const saveP = (patch: PrivacySettings) => {
+    const before = p;
+    setLocalP({ ...p, ...patch });
+    setMsg(null);
+    getApi()
+      .savePrivacy(patch)
+      .catch((e: unknown) => (setLocalP(before), setMsg(errText(e, "That didn't save. Try again."))));
+  };
+  const saveN = (next: MessageNotifyPrefs, patch: Parameters<ReturnType<typeof getApi>["saveMessageNotifyPref"]>[0]) => {
+    if (!n) return;
+    const before = n;
+    setLocalN(next);
+    setMsg(null);
+    getApi()
+      .saveMessageNotifyPref(patch)
+      .catch((e: unknown) => (setLocalN(before), setMsg(errText(e, "That didn't save. Try again."))));
+  };
+
+  return (
+    <View style={{ gap: theme.spacing.xl }}>
+      {msg ? <Notice tone="error">{msg}</Notice> : null}
+      <FormGroup title="Who can reach you">
+        {rows.map((r, i) =>
+          r.kind === "toggle" ? (
+            <SwitchRow key={r.key} title={r.title} detail={r.desc} value={p[r.key] !== false} onChange={(v) => saveP({ [r.key]: v })} last={i === rows.length - 1} />
+          ) : (
+            <ChoiceRow key={r.key} title={r.title} desc={r.desc} value={String(p[r.key] ?? r.choices[0]!.value)} choices={r.choices} onChange={(v) => saveP({ [r.key]: v })} last={i === rows.length - 1} />
+          ),
+        )}
+      </FormGroup>
+      {n ? (
+        <>
+          <FormGroup title="Message notifications" note={!n.messageEmail.hasPush && n.messageEmail.on ? "Turn on notifications for Frenz to switch message emails off." : undefined}>
+            <SwitchRow
+              title="Email me new messages"
+              detail={n.messageEmail.on ? "When you're away, we email you new messages." : "Off — you get push notifications only."}
+              value={n.messageEmail.on}
+              disabled={!n.messageEmail.ready || (n.messageEmail.on && !n.messageEmail.hasPush)}
+              onChange={(v) => saveN({ ...n, messageEmail: { ...n.messageEmail, on: v } }, { messageEmail: v })}
+            />
+            <SwitchRow title="Message requests · push" detail="Someone new wants to message you" value={n.messageRequest.push} onChange={(v) => saveN({ ...n, messageRequest: { ...n.messageRequest, push: v } }, { messageRequestPush: v })} />
+            <SwitchRow title="Message requests · email" value={n.messageRequest.email} onChange={(v) => saveN({ ...n, messageRequest: { ...n.messageRequest, email: v } }, { messageRequestEmail: v })} last />
+          </FormGroup>
+          <FormGroup title="Gifts">
+            <SwitchRow title="Gifts · push" detail="Someone sent you a gift" value={n.giftNotify.push} onChange={(v) => saveN({ ...n, giftNotify: { ...n.giftNotify, push: v } }, { giftPush: v })} />
+            <SwitchRow title="Gifts · email" value={n.giftNotify.email} onChange={(v) => saveN({ ...n, giftNotify: { ...n.giftNotify, email: v } }, { giftEmail: v })} last />
+          </FormGroup>
+        </>
+      ) : notify.error ? (
+        <Notice tone="error">{notify.error}</Notice>
+      ) : null}
     </View>
   );
 }

@@ -74,3 +74,31 @@ describe("SDK chat calls hit the website's routes", () => {
     expect(new URL(calls[0]!.url).pathname).not.toBe(`/api/messages/${M}`);
   });
 });
+
+describe("chat options sheet", () => {
+  it("offers exactly the website's pickable themes, each one the server accepts", async () => {
+    const { CHAT_THEMES } = await import("./index");
+    const { CONVERSATION_THEMES } = await import("@/lib/social/message-meta");
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("features/social/thread-options-sheet.tsx", "utf8");
+    const line = /PICKABLE_THEMES[^=]*=\s*\[([^\]]*)\]/.exec(src)?.[1] ?? "";
+    const website = [...line.matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
+    expect(website.length).toBeGreaterThan(0);
+    expect([...CHAT_THEMES]).toEqual(website);
+    for (const t of CHAT_THEMES) expect(CONVERSATION_THEMES).toContain(t);
+  });
+  it("reads and saves settings, and reports, on the website's routes", async () => {
+    const { api, calls } = harness();
+    await api.chatSettings(C);
+    await api.saveChatSettings(C, { theme: "pink" });
+    await api.saveChatSettings(C, { disappearAfterSeconds: null });
+    await api.report("user", "u-9", "Spam");
+    expect(calls.map((c) => [c.method, c.url, c.body])).toEqual([
+      ["GET", `https://frenz.test/api/conversations/${C}`, undefined],
+      ["PATCH", `https://frenz.test/api/conversations/${C}`, { theme: "pink" }],
+      ["PATCH", `https://frenz.test/api/conversations/${C}`, { disappearAfterSeconds: null }],
+      ["POST", "https://frenz.test/api/report", { targetType: "user", targetId: "u-9", reason: "Spam" }],
+    ]);
+    expect(calls.every((c) => c.auth === "Bearer jwt")).toBe(true);
+  });
+});

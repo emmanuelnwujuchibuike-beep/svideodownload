@@ -150,6 +150,27 @@ export interface InboxResponse {
 export const MESSAGE_REACTIONS = ["❤️", "👍", "🔥", "😂", "👏", "😮", "😢", "🎉"] as const;
 
 /** PATCH /api/conversations/[id]/me — a chat's settings for the viewer alone. */
+/** The chat themes a member can pick (the website's PICKABLE_THEMES; null = the default look). */
+export const CHAT_THEMES = ["blue", "purple", "pink", "midnight", "mono"] as const;
+export type ChatTheme = (typeof CHAT_THEMES)[number];
+
+/** GET /api/conversations/[id] — a chat's shared settings, for its options sheet. */
+export interface ChatSettings {
+  id: string;
+  type: "direct" | "group" | "secret";
+  title: string | null;
+  other: { id: string; handle: string; displayName: string; avatarUrl: string | null; isVerified: boolean } | null;
+  viewerRole: "owner" | "admin" | "member" | null;
+  onlyAdminsCanSend: boolean;
+  disappearAfterSeconds: number | null;
+  /** May be a theme the website set that the app can't pick (green, orange): shown, not offered. */
+  theme: string | null;
+  wallpaperUrl: string | null;
+}
+
+/** What a report can be about (website /api/report). */
+export type ReportTarget = "post" | "comment" | "user";
+
 export interface ChatPrefs {
   muted?: boolean;
   archived?: boolean;
@@ -329,6 +350,14 @@ export interface NotificationSettings {
   hidePushPreview: boolean;
   digestEnabled: boolean;
   [key: string]: unknown;
+}
+
+/** The message-related switches GET /api/notification-settings returns beside the settings. */
+export interface MessageNotifyPrefs {
+  /** Email me new messages — turning it off needs push on a device (hasPush). */
+  messageEmail: { on: boolean; hasPush: boolean; ready: boolean };
+  messageRequest: { push: boolean; email: boolean; ready: boolean };
+  giftNotify: { push: boolean; email: boolean; ready: boolean };
 }
 
 export type PresenceStatus = "available" | "away" | "busy" | "dnd" | "invisible";

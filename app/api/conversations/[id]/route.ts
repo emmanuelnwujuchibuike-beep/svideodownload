@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import {
   CONVERSATION_THEMES,
+  getConversation,
   GROUP_TITLE_MAX,
   renameGroup,
   setConversationTheme,
@@ -28,6 +29,36 @@ const schema = z.object({
   /** Chat wallpaper (migration 0073) — null removes the custom background. */
   wallpaperUrl: z.string().url().nullable().optional(),
 });
+
+/**
+ * GET /api/conversations/[id] — a chat's shared settings for its options sheet (the native app; the website reads them
+ * while rendering the thread): type, the other member, the viewer's role, theme, disappearing messages, wallpaper.
+ * Members only (getConversation returns null otherwise). A peek: reading settings never marks messages read.
+ */
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!UUID.test(id)) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  const { user } = await getRequestSupabase(request);
+  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  // "since now" keeps the message read empty: only the settings are wanted
+  const view = await getConversation(id, user.id, new Date().toISOString(), { peek: true });
+  if (!view) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  const other = view.other ? { id: view.other.id, handle: view.other.handle, displayName: view.other.displayName, avatarUrl: view.other.avatarUrl, isVerified: view.other.isVerified } : null;
+  return NextResponse.json(
+    {
+      id: view.id,
+      type: view.type,
+      title: view.title,
+      other,
+      viewerRole: view.viewerRole,
+      onlyAdminsCanSend: view.onlyAdminsCanSend,
+      disappearAfterSeconds: view.disappearAfterSeconds,
+      theme: view.theme,
+      wallpaperUrl: view.wallpaperUrl,
+    },
+    { headers: { "cache-control": "private, no-store" } },
+  );
+}
 
 /** PATCH /api/conversations/[id] — rename/re-avatar/send-permission a group (owner/admin only). */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {

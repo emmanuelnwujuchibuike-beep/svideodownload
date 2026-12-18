@@ -13,11 +13,13 @@ import * as Clipboard from "expo-clipboard";
 import { LinearGradient } from "expo-linear-gradient";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/AuthProvider";
+import { GlassButton, GlassSurface } from "@/components/Glass";
 import { AppText, Avatar, Button, EmptyState, Icon } from "@/components/ui";
+import { ChatOptionsSheet } from "@/features/chat/ChatOptions";
 import { bubbleContent, dayLabel, type PendingMessage } from "@/features/chat/chat-state";
 import { ChatPickerSheet, ChatSearchSheet, MembersSheet, MessageActionsSheet, PollBubble, PollComposerSheet, ReactorsSheet, StarredSheet } from "@/features/chat/ChatSheets";
 import { typingSettingOn, useOnline, useTyping } from "@/features/chat/live";
@@ -156,7 +158,8 @@ export default function ChatScreen() {
   const [menuFor, setMenuFor] = useState<ChatMessage | null>(null);
   const [reactorsFor, setReactorsFor] = useState<string | null>(null);
   const [forwarding, setForwarding] = useState<ChatMessage | null>(null);
-  const [sheet, setSheet] = useState<null | "poll" | "search" | "starred" | "members">(null);
+  const [sheet, setSheet] = useState<null | "poll" | "search" | "starred" | "members" | "options">(null);
+  const [chatTheme, setChatTheme] = useState<string | null>(null);
   const [muted, setMuted] = useState(params.muted === "1");
   const [highlight, setHighlight] = useState<string | null>(null);
   const [members, setMembers] = useState<ChatMember[]>([]);
@@ -292,19 +295,28 @@ export default function ChatScreen() {
     }
   };
 
-  const openMenu = () =>
-    choose(params.title ?? "Chat", [
-      { label: "Search in chat", run: () => setSheet("search") },
-      { label: "Starred messages", run: () => setSheet("starred") },
-      { label: muted ? "Unmute notifications" : "Mute notifications", run: () => void toggleMute() },
-      ...(isGroup ? [{ label: "Members", run: () => setSheet("members") }] : []),
-    ]);
+  const openMenu = () => setSheet("options");
+  const openAttach = () => choose("Send", [{ label: "Poll", run: () => setSheet("poll") }]);
+
+  // The chat's shared theme (set here or on the website) paints a wash over the chat ground. Fails open to the default.
+  useEffect(() => {
+    const ctl = new AbortController();
+    getApi()
+      .chatSettings(id, ctl.signal)
+      .then(
+        (v) => setChatTheme(v.theme),
+        () => undefined,
+      );
+    return () => ctl.abort();
+  }, [id]);
+  const wash = chatTheme && chatTheme in theme.colors.chatWash ? theme.colors.chatWash[chatTheme as keyof typeof theme.colors.chatWash] : null;
 
   const typingText = typingLabel(typing.typingNames);
   const subtitle = typingText ?? (isGroup ? (members.length ? `${members.length} members` : null) : otherOnline ? "Online" : params.handle ? `@${params.handle}` : null);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.chatGround }}>
+      {wash ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: wash }]} /> : null}
       <Stack.Screen
         options={{
           // An inverted message list can't scroll under a see-through bar, so this one bar is solid in the chat's own colour.
@@ -332,9 +344,7 @@ export default function ChatScreen() {
             </View>
           ),
           headerRight: () => (
-            <Pressable accessibilityRole="button" accessibilityLabel="Chat options" onPress={openMenu} hitSlop={10}>
-              <Icon name="ellipsis-horizontal-circle" size={26} color={theme.colors.text} />
-            </Pressable>
+            <GlassButton icon="ellipsis-horizontal" accessibilityLabel="Chat options" size={38} onPress={openMenu} />
           ),
         }}
       />
@@ -495,17 +505,11 @@ export default function ChatScreen() {
           </View>
         ) : null}
 
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.sm, paddingBottom: Math.max(insets.bottom, theme.spacing.sm), backgroundColor: theme.colors.chatGround }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.sm, paddingBottom: Math.max(insets.bottom, theme.spacing.sm), backgroundColor: wash ? theme.colors.transparent : theme.colors.chatGround }}>
           {!editing ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="More: poll"
-              onPress={() => choose("Send", [{ label: "Poll", run: () => setSheet("poll") }])}
-              style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, transform: [{ scale: pressed ? 0.92 : 1 }] })}
-            >
-              <Icon name="add" size={24} color={theme.colors.text} />
-            </Pressable>
+            <GlassButton icon="add" accessibilityLabel="Attach: poll, gift" size={46} onPress={openAttach} />
           ) : null}
+          <GlassSurface style={{ flex: 1, borderRadius: 23 }}>
           <TextInput
             ref={inputRef}
             accessibilityLabel="Message"
@@ -517,21 +521,17 @@ export default function ChatScreen() {
             multiline
             maxLength={editing ? 2000 : 2800}
             style={{
-              flex: 1,
               minHeight: 46,
               maxHeight: 140,
-              backgroundColor: theme.colors.surface,
-              borderRadius: 23,
               paddingHorizontal: theme.spacing.lg,
               paddingTop: 12,
               paddingBottom: 12,
               color: theme.colors.text,
               fontFamily: theme.typography.body.fontFamily,
               fontSize: 16,
-              borderWidth: 1,
-              borderColor: theme.colors.border,
             }}
           />
+          </GlassSurface>
           <Pressable accessibilityRole="button" accessibilityLabel={editing ? "Save edit" : "Send"} disabled={!text.trim()} onPress={send} style={({ pressed }) => ({ opacity: text.trim() ? 1 : 0.45, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
             <LinearGradient colors={theme.colors.gradientButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" }}>
               <Icon name={editing ? "checkmark" : "arrow-up"} size={22} color={theme.colors.onGradient} />
@@ -558,6 +558,18 @@ export default function ChatScreen() {
       <PollComposerSheet conversationId={id} visible={sheet === "poll"} onClose={() => setSheet(null)} onSent={() => thread.reload()} />
       <ChatSearchSheet visible={sheet === "search"} conversationId={id} onClose={() => setSheet(null)} onOpen={openHit} />
       <StarredSheet visible={sheet === "starred"} conversationId={id} onClose={() => setSheet(null)} onOpen={openHit} />
+      <ChatOptionsSheet
+        visible={sheet === "options"}
+        conversationId={id}
+        muted={muted}
+        onClose={() => setSheet(null)}
+        onSettings={(v) => setChatTheme(v.theme)}
+        onSearch={() => setSheet("search")}
+        onStarred={() => setSheet("starred")}
+        onMembers={isGroup ? () => setSheet("members") : undefined}
+        onToggleMute={() => void toggleMute()}
+        onGone={() => router.back()}
+      />
       {isGroup ? <MembersSheet visible={sheet === "members"} conversationId={id} viewerId={viewerId} onClose={() => setSheet(null)} onLeft={() => (setSheet(null), router.back())} /> : null}
     </View>
   );

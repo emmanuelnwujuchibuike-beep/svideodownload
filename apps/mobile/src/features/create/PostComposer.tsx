@@ -13,6 +13,7 @@ import { FormGroup, SwitchRow } from "@/components/forms";
 import { AppText, Button, Icon, Notice, Screen, ScreenHeader } from "@/components/ui";
 import { getApi } from "@/lib/api";
 import { choose } from "@/lib/choose";
+import { GlassSurface } from "@/components/Glass";
 import { useTheme } from "@/theme/ThemeProvider";
 
 import { PickButtons, ProgressLine } from "./CreateParts";
@@ -270,16 +271,22 @@ export function PostComposer() {
                 ) : (
                   <Image source={{ uri: it.m.uri }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
                 )}
-                <Pressable accessibilityRole="button" accessibilityLabel="Remove" onPress={() => remove(it)} style={{ position: "absolute", right: 4, top: 4, width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.surface }}>
-                  <Icon name="close" size={16} />
+                <Pressable accessibilityRole="button" accessibilityLabel="Remove" onPress={() => remove(it)} style={{ position: "absolute", right: 4, top: 4 }}>
+                  <GlassSurface dark interactive style={{ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" }}>
+                    <Icon name="close" size={16} color={theme.colors.onMedia} />
+                  </GlassSurface>
                 </Pressable>
                 {items.length > 1 ? (
                   <View style={{ position: "absolute", left: 4, bottom: 4, flexDirection: "row", gap: 4 }}>
-                    <Pressable accessibilityRole="button" accessibilityLabel="Move earlier" disabled={i === 0} onPress={() => move(i, -1)} style={{ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.surface, opacity: i === 0 ? 0.4 : 1 }}>
-                      <Icon name="chevron-back" size={16} />
+                    <Pressable accessibilityRole="button" accessibilityLabel="Move earlier" disabled={i === 0} onPress={() => move(i, -1)} style={{ opacity: i === 0 ? 0.4 : 1 }}>
+                      <GlassSurface dark interactive style={{ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" }}>
+                        <Icon name="chevron-back" size={16} color={theme.colors.onMedia} />
+                      </GlassSurface>
                     </Pressable>
-                    <Pressable accessibilityRole="button" accessibilityLabel="Move later" disabled={i === items.length - 1} onPress={() => move(i, 1)} style={{ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.surface, opacity: i === items.length - 1 ? 0.4 : 1 }}>
-                      <Icon name="chevron-forward" size={16} />
+                    <Pressable accessibilityRole="button" accessibilityLabel="Move later" disabled={i === items.length - 1} onPress={() => move(i, 1)} style={{ opacity: i === items.length - 1 ? 0.4 : 1 }}>
+                      <GlassSurface dark interactive style={{ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" }}>
+                        <Icon name="chevron-forward" size={16} color={theme.colors.onMedia} />
+                      </GlassSurface>
                     </Pressable>
                   </View>
                 ) : null}

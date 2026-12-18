@@ -110,3 +110,20 @@ describe("people suggestions (Explore's 'around you' rail, Add friends)", () => 
     ]);
   });
 });
+
+describe("message settings", () => {
+  it("reads the message switches and saves each on its own, with keys the route's schema reads", async () => {
+    const h = harness({ settings: {}, messageEmail: { on: false, hasPush: true, ready: true }, messageRequest: { push: true, email: false, ready: true }, giftNotify: { push: false, email: true, ready: true } });
+    const p = await h.api.messageNotifyPrefs();
+    expect(p.messageEmail.on).toBe(false);
+    expect(p.giftNotify.push).toBe(false);
+    await h.api.saveMessageNotifyPref({ giftPush: true });
+    expect(h.calls.map((c) => [c.method, c.url.pathname, c.body])).toEqual([
+      ["GET", "/api/notification-settings", undefined],
+      ["PATCH", "/api/notification-settings", { giftPush: true }],
+    ]);
+    const { readFileSync } = await import("node:fs");
+    const route = readFileSync("app/api/notification-settings/route.ts", "utf8");
+    for (const k of ["messageEmail", "messageRequestPush", "messageRequestEmail", "giftPush", "giftEmail"]) expect(route).toContain(`${k}: z.boolean()`);
+  });
+});

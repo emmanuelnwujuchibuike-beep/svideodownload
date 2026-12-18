@@ -8,7 +8,7 @@
  * server's (GET /api/v1/app/profile).
  *
  * Owner, 2026-12-17: Wallpapers sits in the action row where it's clearly visible;
- * Scan & Rewatch and the rest live behind the smaller Tools button.
+ * Scan & Rewatch and the rest live behind the smaller Arcade button (renamed from Tools 2026-12-18).
  */
 import type { OwnProfile } from "@frenzsave/sdk";
 import { LinearGradient } from "expo-linear-gradient";
@@ -245,14 +245,14 @@ function Stat({
 function SignedIn({
   p,
   limited,
-  onTools,
+  onArcade,
   onEdit,
   onOpen,
   onChanged,
 }: {
   p: OwnProfile;
   limited: boolean;
-  onTools(): void;
+  onArcade(): void;
   onEdit(): void;
   onOpen(id: string): void;
   /** A picture changed here: reload the profile. */
@@ -507,8 +507,8 @@ function SignedIn({
           />
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Tools"
-            onPress={onTools}
+            accessibilityLabel="Arcade"
+            onPress={onArcade}
             style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }] })}
           >
             <GlassSurface interactive style={{ width: 54, height: 54, borderRadius: theme.radius.lg, alignItems: "center", justifyContent: "center" }}>
@@ -661,7 +661,7 @@ export default function ProfileScreen() {
           <SignedIn
             p={state.profile}
             limited={state.limited ?? false}
-            onTools={() => router.push("/tools")}
+            onArcade={() => router.push("/arcade")}
             onEdit={() => router.push("/edit-profile")}
             onOpen={(id) => router.push(`/post/${id}`)}
             onChanged={reload}
@@ -747,11 +747,11 @@ export default function ProfileScreen() {
                   onPress={() => router.push("/wallpapers")}
                 />
                 <Button
-                  label="Tools"
+                  label="Arcade"
                   icon="grid-outline"
                   variant="outline"
                   flex
-                  onPress={() => router.push("/tools")}
+                  onPress={() => router.push("/arcade")}
                 />
               </View>
             </View>

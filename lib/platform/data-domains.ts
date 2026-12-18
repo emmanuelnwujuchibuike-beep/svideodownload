@@ -331,8 +331,9 @@ export const DATA_DOMAINS: DataDomain[] = [
     id: "media",
     name: "Media & Downloads",
     owner: "lib/media, lib/storage",
-    description: "Extracted/stored media, streaming assets and the download ledger.",
-    tables: ["media_assets", "asset_usage", "downloads", "download_events"],
+    description:
+      "Extracted/stored media, streaming assets and the download ledger. `app_free_saves` (0359) is one row per free save a member made from a link in the native app (Pro saves are not counted): the member, a keyed hash of the app's random install id (never the id) and a hash of the link and format, so a free member's 5 saves are counted per account and per phone together and a retry is not a second save. Written only by claim_app_free_save; service role only. Kept (member set to null) when an account is deleted, so deleting an account does not refill the phone's count.",
+    tables: ["media_assets", "asset_usage", "downloads", "download_events", "app_free_saves"],
     storage: ["relational", "object"],
   },
   {

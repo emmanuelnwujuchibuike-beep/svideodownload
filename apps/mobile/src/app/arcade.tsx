@@ -1,6 +1,9 @@
 /**
- * Tools — a small sheet opened from the Profile page's Tools button: one compact row
- * per tool. More tools can be added to TOOLS without touching any screen.
+ * Arcade — a small sheet opened from the Profile page's Arcade button: one compact row
+ * per entry. More can be added to ARCADE without touching any screen.
+ *
+ * Owner, 2026-12-18: renamed from Tools; History left this sheet because Scan & Rewatch
+ * already shows the latest saves with "See all", which opens History.
  */
 import { useRouter, type Href } from "expo-router";
 import { Pressable, View } from "react-native";
@@ -8,7 +11,7 @@ import { Pressable, View } from "react-native";
 import { AppText, Icon, IconChip, type IconName } from "@/components/ui";
 import { useTheme } from "@/theme/ThemeProvider";
 
-export const TOOLS: {
+export const ARCADE: {
   title: string;
   detail: string;
   icon: IconName;
@@ -26,15 +29,9 @@ export const TOOLS: {
     icon: "scan",
     href: "/scan-rewatch",
   },
-  {
-    title: "History",
-    detail: "Everything you've saved",
-    icon: "time",
-    href: "/history",
-  },
 ];
 
-export default function ToolsSheet() {
+export default function ArcadeSheet() {
   const router = useRouter();
   const { theme } = useTheme();
   return (
@@ -48,9 +45,9 @@ export default function ToolsSheet() {
       }}
     >
       <AppText variant="title" style={{ marginBottom: theme.spacing.xs }}>
-        Tools
+        Arcade
       </AppText>
-      {TOOLS.map((t) => (
+      {ARCADE.map((t) => (
         <Pressable
           key={t.title}
           accessibilityRole="button"

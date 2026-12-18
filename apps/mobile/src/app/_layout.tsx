@@ -72,7 +72,7 @@ function RootStack() {
         <Stack.Screen name="post/[id]" options={{ title: "" }} />
         <Stack.Screen name="history" options={{ title: "" }} />
         <Stack.Screen
-          name="tools"
+          name="arcade"
           options={{
             headerShown: false,
             presentation: "formSheet",

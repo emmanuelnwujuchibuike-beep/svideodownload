@@ -4,6 +4,15 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0q · 2026-12-18 — App: Arcade, and saving is Pro (5 free per account + phone) (0359)
+
+- Profile's **Tools** sheet is now **Arcade** (`apps/mobile/src/app/arcade.tsx`, route `/arcade`). History left it: Scan & Rewatch's "See all" opens History.
+- **Saving from a link in the app is for Pro and Business.** A free member gets 5 free saves, counted for the account and the phone together. Enforced in `GET /api/v1/app/media/file` (`lib/downloads/app-free-saves.ts`, `claim_app_free_save`). The free save is taken after the daily limit allows the save; the same link and format retried counts once. When the 5 are used: 402 `upgrade_required`.
+- The phone is a random install id the app keeps in the Keychain (`apps/mobile/src/lib/device-id.ts`), sent as `X-Frenz-Device`; the server stores only an HMAC of it. Rows survive account deletion (user set to null), so delete-and-sign-up doesn't refill a phone.
+- `GET /api/v1/app/config` now returns `saves { pro, freeLimit, freeUsed }`; the screen shows "3 of 5 free saves left" and disables Save at 0.
+- **No upgrade button in the app yet:** buying Pro on iOS needs in-app purchase (planned, needs App Store Connect products).
+- **Migration 0359 must be applied before deploying.** Free saves fail closed without the table. Checked in PGlite with 4 mutants (`supabase/tests/0359_app_free_saves.pglite.mjs`).
+
 ## 0p · 2026-12-18 — Airtime, data & bills from the wallet (0358, pushed to main)
 
 - **What:** members top up any phone (airtime, data) or pay a bill from Frenz Coins. App: Wallet → "Airtime, data & bills" (`apps/mobile/src/app/topups.tsx`). Routes: `POST /api/topups/lookup`, `GET /api/topups/plans`, `POST /api/topups/orders`; follow an order with `GET /api/store/orders/[id]`.

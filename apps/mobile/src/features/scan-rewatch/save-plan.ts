@@ -38,11 +38,30 @@ export function fileNameFor(saveId: string, format: SaveFormat): string {
 export function saveErrorMessage(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error ?? "");
   if (/\b403\b/.test(text)) return MESSAGES.thirdParty;
+  if (/\b402\b/.test(text)) return FREE_SAVES_USED_UP;
   if (/\b429\b/.test(text)) return "You've reached today's saving limit.";
   if (/\b401\b/.test(text)) return "Sign in to save media.";
   if (/\b413\b/.test(text))
     return "That file is too large to save on your plan.";
   return "That didn't save. Check your connection and try again.";
+}
+
+/**
+ * 0359 (owner 2026-12-18): on the app, saving is for Pro members; a free member has APP_FREE_SAVES saves per
+ * account and phone. The server (GET /api/v1/app/media/file) decides; this is only what the screen says.
+ */
+export const APP_FREE_SAVES = 5;
+export const FREE_SAVES_USED_UP = `You've used your ${APP_FREE_SAVES} free saves. Saving in the app is for Pro members.`;
+
+export type SaveAllowance = { pro: boolean; freeLimit: number; freeUsed: number } | null | undefined;
+
+/** Whether the Save button can be used, and the line under it ("3 of 5 free saves left"). */
+export function allowanceView(a: SaveAllowance): { canSave: boolean; line: string | null } {
+  if (!a) return { canSave: true, line: null };
+  if (a.pro) return { canSave: true, line: null };
+  const left = Math.max(0, a.freeLimit - a.freeUsed);
+  if (left === 0) return { canSave: false, line: FREE_SAVES_USED_UP };
+  return { canSave: true, line: `${left} of ${a.freeLimit} free saves left. Pro members save without a limit.` };
 }
 
 /** Progress of a save: a 0–1 fraction (null when the size isn't known) and the line under the bar. */

@@ -17,6 +17,7 @@ export type ErrorCode =
   | "validation_failed"
   | "rate_limited"
   | "quota_exceeded"
+  | "upgrade_required"
   | "upstream_error"
   | "unavailable"
   | "internal"
@@ -382,6 +383,8 @@ export interface DeletionState {
 export interface AppConfig {
   /** Scan & Rewatch may save media from pasted links (admin switch `app-media-saving`, OFF by default). */
   mediaSaving: boolean;
+  /** 0359: Pro saves freely; a free member has `freeLimit` saves per account and phone. Null when signed out. */
+  saves?: { pro: boolean; freeLimit: number; freeUsed: number } | null;
 }
 
 /** POST /api/v1/app/media — a pasted link's preview: what it is and which formats can be saved. */

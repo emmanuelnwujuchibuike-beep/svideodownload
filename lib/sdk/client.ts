@@ -34,6 +34,11 @@ export interface FrenzsaveClientOptions {
   maxRetries?: number;
   /** Client tag sent as X-Client (e.g. "web", "ios", "android", "desktop"). */
   client?: string;
+  /**
+   * 0359: the native app's random install id (kept in the Keychain), sent as X-Frenz-Device so free saves are
+   * counted per phone as well as per account. The server stores only a keyed hash of it. Not set on the website.
+   */
+  getDeviceId?: () => Promise<string | null>;
 }
 
 export class FrenzsaveError extends Error {
@@ -71,6 +76,7 @@ export class FrenzsaveClient {
   private readonly timeoutMs: number;
   private readonly maxRetries: number;
   private readonly client?: string;
+  private readonly getDeviceIdImpl?: () => Promise<string | null>;
   private readonly inflight = new Map<string, Promise<unknown>>();
 
   constructor(opts: FrenzsaveClientOptions) {
@@ -80,6 +86,12 @@ export class FrenzsaveClient {
     this.timeoutMs = opts.timeoutMs ?? 15000;
     this.maxRetries = opts.maxRetries ?? 2;
     this.client = opts.client;
+    this.getDeviceIdImpl = opts.getDeviceId;
+  }
+
+  /** The app's install id (0359), or null — for downloads that send their own headers. */
+  async deviceId(): Promise<string | null> {
+    return this.getDeviceIdImpl ? await this.getDeviceIdImpl().catch(() => null) : null;
   }
 
   /* --------------------------- typed endpoints --------------------------- */
@@ -714,6 +726,8 @@ export class FrenzsaveClient {
   private async once<T>(method: string, url: string, options: RequestOptions): Promise<{ data: T; meta?: ApiEnvelopeMeta }> {
     const headers: Record<string, string> = { Accept: "application/json" };
     if (this.client) headers["X-Client"] = this.client;
+    const device = await this.deviceId();
+    if (device) headers["X-Frenz-Device"] = device;
     const token = this.getToken ? await this.getToken() : null;
     if (token) headers.Authorization = `Bearer ${token}`;
     if (options.body !== undefined) headers["Content-Type"] = "application/json";

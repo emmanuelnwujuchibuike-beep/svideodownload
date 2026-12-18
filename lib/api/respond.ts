@@ -34,6 +34,7 @@ export const ERROR = {
   validation_failed: { status: 422, message: "Validation failed." },
   rate_limited: { status: 429, message: "Too many requests." },
   quota_exceeded: { status: 429, message: "Your plan's quota is exhausted." },
+  upgrade_required: { status: 402, message: "This needs a Pro plan." },
   upstream_error: { status: 502, message: "An upstream service failed." },
   unavailable: { status: 503, message: "Temporarily unavailable." },
   internal: { status: 500, message: "Something went wrong." },

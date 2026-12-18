@@ -8,8 +8,13 @@ export const LOADER_BG = { light: "#FFFFFF", dark: "#050816" } as const;
 export const LOADER_MARK = 160;
 /** The fade out (the website's `.4s ease`). */
 export const LOADER_FADE_MS = 400;
-/** Shown at least this long once it is up, so a fast start doesn't flicker. */
-export const LOADER_MIN_MS = 350;
+/** The F's lift out of the splash, before the word starts to build under it. */
+export const LOADER_LIFT_MS = 260;
+/**
+ * Shown at least this long: the F lifts and the whole word assembles before the app is shown (the website's boot
+ * cover also stays for its assembly). Fonts and the feed load meanwhile, so it costs nothing on a normal start.
+ */
+export const LOADER_MIN_MS = 1850;
 /** Whatever happens, the app shows after this (the website's failsafe is 6 s). */
 export const LOADER_MAX_MS = 6000;
 

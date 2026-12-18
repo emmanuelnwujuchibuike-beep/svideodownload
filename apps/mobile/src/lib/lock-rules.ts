@@ -1,6 +1,6 @@
 /**
- * Face ID / passcode locks (owner 2026-12-18): Private History, showing the wallet balance, and paying from the
- * wallet. Pure rules here (tests); device-lock.ts asks the phone.
+ * Face ID / passcode locks (owner 2026-12-18): Private History, showing the wallet balance, paying from the
+ * wallet, and Secret Chats. Pure rules here (tests); device-lock.ts asks the phone.
  */
 export interface LockSettings {
   /** Private History opens only after Face ID, Touch ID or the phone's passcode. */
@@ -9,17 +9,19 @@ export interface LockSettings {
   walletBalance: boolean;
   /** Every payment from the wallet asks for Face ID or the passcode first. */
   walletPayments: boolean;
+  /** Secret Chats open only after Face ID, Touch ID or the phone's passcode (owner: "private chat"). */
+  secretChats: boolean;
 }
 
 /** On by default: a member turns a lock off, never has to find it to turn it on. */
-export const DEFAULT_LOCKS: LockSettings = { privateHistory: true, walletBalance: true, walletPayments: true };
+export const DEFAULT_LOCKS: LockSettings = { privateHistory: true, walletBalance: true, walletPayments: true, secretChats: true };
 
 export function parseLocks(raw: string | null): LockSettings {
   if (!raw) return DEFAULT_LOCKS;
   try {
     const v = JSON.parse(raw) as Partial<Record<keyof LockSettings, unknown>>;
     const pick = (k: keyof LockSettings) => (typeof v[k] === "boolean" ? (v[k] as boolean) : DEFAULT_LOCKS[k]);
-    return { privateHistory: pick("privateHistory"), walletBalance: pick("walletBalance"), walletPayments: pick("walletPayments") };
+    return { privateHistory: pick("privateHistory"), walletBalance: pick("walletBalance"), walletPayments: pick("walletPayments"), secretChats: pick("secretChats") };
   } catch {
     return DEFAULT_LOCKS;
   }

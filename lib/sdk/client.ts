@@ -408,8 +408,24 @@ export class FrenzsaveClient {
    * it). `attachments` (≤10, uploaded first with presignUpload) and `metadata` (a place or a friend) may go with an
    * empty body.
    */
-  sendMessage(input: { conversationId: string; body: string; clientId: string; replyToId?: string; attachments?: ChatAttachmentInput[]; metadata?: ChatShareMeta }): Promise<{ ok: true; id: string; duplicate: boolean }> {
+  sendMessage(input: { conversationId: string; body: string; clientId: string; replyToId?: string; attachments?: ChatAttachmentInput[]; metadata?: ChatShareMeta; encryptionIv?: string }): Promise<{ ok: true; id: string; duplicate: boolean }> {
     return this.action(`/api/messages`, { method: "POST", body: input });
+  }
+
+  /* ── Secret Chats (end-to-end encrypted; the server only ever sees public keys and ciphertext) ── */
+
+  /** Someone's Secret Chat public key (base64 SPKI, P-256), or null when they haven't set Secret Chats up. */
+  async secretPublicKey(userId: string, signal?: AbortSignal): Promise<string | null> {
+    const r = await this.action<{ publicKey?: string | null }>(`/api/messages/keys/${enc(userId)}`, { signal });
+    return r.publicKey ?? null;
+  }
+  /** Publish this device's public key; it becomes the one others encrypt to (one device per account, migration 0062). */
+  uploadSecretPublicKey(publicKey: string): Promise<{ ok: true }> {
+    return this.action(`/api/messages/keys`, { method: "POST", body: { publicKey } });
+  }
+  /** Open (or create) the Secret Chat with one person; 409 when they haven't set Secret Chats up. */
+  startSecretChat(recipientId: string): Promise<{ ok: true; id: string }> {
+    return this.action(`/api/messages/secret`, { method: "POST", body: { recipientId } });
   }
 
   /** Open (or create) the direct chat with one person; the website's /messages/new/[id] for the apps. */

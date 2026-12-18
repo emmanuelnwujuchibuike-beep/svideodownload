@@ -133,3 +133,10 @@ export async function unlockPrivateHistory(): Promise<"ok" | "cancelled" | "fail
   if (!locks.privateHistory) return "ok";
   return unlock("Unlock Private");
 }
+
+/** Before opening a Secret Chat. */
+export async function unlockSecretChats(): Promise<"ok" | "cancelled" | "failed"> {
+  await loadLocks();
+  if (!locks.secretChats) return "ok";
+  return unlock("Open Secret Chats");
+}

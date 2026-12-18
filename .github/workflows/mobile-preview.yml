@@ -122,10 +122,11 @@ jobs:
           want() { # platform profile
             local rv count
             rv=$(npx expo-updates runtimeversion:resolve --platform "$1" 2>/dev/null | tail -1 | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).runtimeVersion))')
-            count=$(eas build:list --platform "$1" --build-profile "$2" --runtime-version "$rv" --limit 10 --json --non-interactive 2>/dev/null \
-              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const b=JSON.parse(s);console.log(b.filter(x=>!["ERRORED","CANCELED"].includes(x.status)).length)}catch{console.log(0)}})')
-            if [ "$count" -gt 0 ]; then
+            existing=$(eas build:list --platform "$1" --build-profile "$2" --runtime-version "$rv" --limit 10 --json --non-interactive 2>/dev/null \
+              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const b=JSON.parse(s.slice(s.indexOf("[")));const ok=b.filter(x=>!["ERRORED","CANCELED"].includes(x.status));console.log(ok[0]?ok[0].id:"")}catch{console.log("")}})')
+            if [ -n "$existing" ]; then
               echo "- $1 · $2: up to date (native layer \`${rv:0:8}\`)" >> "$summary"
+              echo "$existing" >> builds.txt # its link is printed below too
               return
             fi
             local submit=""
@@ -147,19 +148,30 @@ jobs:
           echo "Builds and their download links: https://expo.dev/accounts/emmanuelstudio/projects/frenz/builds" >> "$summary"
           echo "Updates: https://expo.dev/accounts/emmanuelstudio/projects/frenz/updates" >> "$summary"
 
-      # 4. the new builds' download links, printed here when they finish (APK: install on the phone; .aab: Play Console)
-      - name: Wait for the new builds and print their links
+      # 4. the download link of the build for this native layer (new or already made), printed when it is ready
+      - name: Wait for the builds and print their links
         timeout-minutes: 75
         run: |
-          [ -s builds.txt ] || { echo "No new builds."; exit 0; }
-          echo "### New builds" >> "$GITHUB_STEP_SUMMARY"
-          for id in $(cat builds.txt); do
-            for i in $(seq 1 140); do
-              out=$(eas build:view "$id" --json --non-interactive 2>/dev/null || echo '{}')
-              st=$(echo "$out" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).status||"")}catch{console.log("")}})')
+          [ -s builds.txt ] || { echo "No builds."; exit 0; }
+          echo "### Builds for this version" >> "$GITHUB_STEP_SUMMARY"
+          view() { # id → "status|platform profile|url" (build:list, which works non-interactively; build:view has no such flag)
+            eas build:list --limit 30 --json --non-interactive 2>/dev/null | node -e '
+              let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{
+                const b=JSON.parse(s.slice(s.indexOf("["))).find(x=>x.id===process.argv[1])||{};
+                console.log([b.status||"",(b.platform||"")+" "+(b.buildProfile||""),b.artifacts?.applicationArchiveUrl||b.artifacts?.buildUrl||""].join("|"))
+              }catch{console.log("||")}})' "$1"
+          }
+          for id in $(sort -u builds.txt); do
+            for i in $(seq 1 70); do
+              out=$(view "$id"); st=${out%%|*}
               case "$st" in FINISHED|ERRORED|CANCELED) break;; esac
-              sleep 30
+              echo "Build $id: ${st:-unknown}, waiting…"
+              sleep 60
             done
+            rest=${out#*|}; prof=${rest%%|*}; url=${rest#*|}
+            echo "Build $id ($prof): $st $url"
+            echo "- $prof: **${st:-still building}** ${url:-https://expo.dev/accounts/emmanuelstudio/projects/frenz/builds/$id}" >> "$GITHUB_STEP_SUMMARY"
+          done
             url=$(echo "$out" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const b=JSON.parse(s);console.log(b.artifacts?.applicationArchiveUrl||b.artifacts?.buildUrl||"")}catch{console.log("")}})')
             prof=$(echo "$out" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const b=JSON.parse(s);console.log(b.platform+" "+b.buildProfile)}catch{console.log("")}})')
             echo "Build $id ($prof): $st $url"

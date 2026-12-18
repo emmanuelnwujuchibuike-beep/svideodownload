@@ -25,6 +25,7 @@ import { bubbleContent, dayLabel, type PendingMessage } from "@/features/chat/ch
 import { AttachSheet, type AttachChoice } from "@/features/chat/AttachSheet";
 import { ChatPickerSheet, ChatSearchSheet, MembersSheet, MessageActionsSheet, PeoplePickerSheet, PollBubble, PollComposerSheet, ReactorsSheet, StarredSheet } from "@/features/chat/ChatSheets";
 import { AttachError, currentPlace, pickChatFiles, pickChatMedia, type LocalAttachment } from "@/features/chat/send-files";
+import { ContactCard, FileCard, LocationCard, MediaGrid, VoiceBubble } from "@/features/chat/MessageParts";
 import { VoiceRecorder } from "@/features/chat/VoiceRecorder";
 import { typingSettingOn, useOnline, useTyping } from "@/features/chat/live";
 import { nextReaction, pollIdOf, quoteText, typingLabel, type MessageAction } from "@/features/chat/message-actions";
@@ -142,20 +143,38 @@ function MessageBody({ m }: { m: ChatMessage }) {
       </AppText>
     );
   }
-  if (content.kind === "images") {
+  const captionText = (c: string | null) =>
+    c ? (
+      <AppText variant="body" style={{ color, marginTop: 6 }}>
+        {c}
+      </AppText>
+    ) : null;
+  if (content.kind === "media") {
     return (
-      <View style={{ gap: 6 }}>
-        {content.urls.slice(0, 4).map((u) => (
-          <Image key={u} source={{ uri: u }} accessibilityLabel="Photo" style={{ width: 220, height: 220, borderRadius: 14, backgroundColor: theme.colors.fill }} resizeMode="cover" />
-        ))}
-        {content.caption ? (
-          <AppText variant="body" style={{ color }}>
-            {content.caption}
-          </AppText>
-        ) : null}
+      <View>
+        <MediaGrid items={content.items} />
+        {captionText(content.caption)}
       </View>
     );
   }
+  if (content.kind === "voice") {
+    return (
+      <View>
+        <VoiceBubble url={content.url} durationMs={content.durationMs} waveform={content.waveform} mine={m.mine} />
+        {captionText(content.caption)}
+      </View>
+    );
+  }
+  if (content.kind === "file") {
+    return (
+      <View>
+        <FileCard url={content.url} name={content.name} sizeBytes={content.sizeBytes} mime={content.mime} mine={m.mine} />
+        {captionText(content.caption)}
+      </View>
+    );
+  }
+  if (content.kind === "location") return <LocationCard lat={content.lat} lng={content.lng} label={content.label} mine={m.mine} />;
+  if (content.kind === "contact") return <ContactCard displayName={content.displayName} handle={content.handle} avatarUrl={content.avatarUrl} mine={m.mine} />;
   if (content.kind === "gift") {
     return (
       <View style={{ alignItems: "center", gap: 4, minWidth: 140 }}>
@@ -184,6 +203,7 @@ function MessageBody({ m }: { m: ChatMessage }) {
       </View>
     );
   }
+  if (content.kind !== "text") return null;
   return (
     <AppText variant="body" style={{ color }}>
       {content.text}

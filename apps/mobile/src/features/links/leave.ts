@@ -45,6 +45,23 @@ export async function openExternal(url: string, opts: { why?: string; system?: b
 }
 
 /**
+ * A place shared in a chat, in the phone's own maps app (Apple Maps, Google Maps) — only apple maps or geo: links,
+ * and only after asking, since it leaves Frenz.
+ */
+export async function openInMaps(url: string): Promise<boolean> {
+  if (!/^(http:\/\/maps\.apple\.com\/\?|geo:)/.test(url)) return false;
+  const go = await new Promise<boolean>((resolve) =>
+    Alert.alert("Open in Maps?", "This leaves Frenz and opens the place in your maps app.", [
+      { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+      { text: "Open", onPress: () => resolve(true) },
+    ], { cancelable: true, onDismiss: () => resolve(false) }),
+  );
+  if (go) await Linking.openURL(url).catch(() => undefined);
+  return go;
+}
+
+
+/**
  * The payment partner's checkout (owner 2026-12-18: no "You're leaving" notice here). It opens in the in-app sheet over
  * Frenz, not Safari, and closes back into the app, so the person never leaves.
  */

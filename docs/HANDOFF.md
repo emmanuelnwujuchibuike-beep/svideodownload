@@ -20,6 +20,12 @@ governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 - **Reels** follow the website's fit rule (`features/feed/reel-fit.ts`): only 9:16 and taller fills the screen.
 - **Profile cover** stretches on a pull-down instead of the page dragging away from it (`features/me/cover-stretch.ts`).
 - The Photos permission text changed (app.json): needs a new native build to show.
+- **Gifts in comments** move too (`features/gift/CommentGift.tsx`, with the website's gift badge); the SDK's
+  `PostComment` now carries the `gift` the comments API already sent.
+- **Native builds**: `apps/mobile/eas.json` + `.github/workflows/mobile-build.yml` (Run workflow → android/ios,
+  preview/production) build the real app on EAS Build. Android preview = an .apk to install directly. iOS waits for
+  the Apple Developer account (and `eas credentials` once). Expo Go can't show the app's own permission texts or use
+  Face ID on iPhone — the native build can.
 
 ## 0r · 2026-12-18 — App: Explore 2.0 (video-first discovery)
 

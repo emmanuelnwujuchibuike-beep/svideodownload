@@ -498,11 +498,25 @@ export interface CommentAuthor {
   isVerified: boolean;
 }
 
+/** What a gift comment shows (lib/gift/comment-gifts.ts CommentGift). */
+export interface CommentGiftCard {
+  giftId: string;
+  name: string;
+  imageUrl: string | null;
+  animationUrl: string | null;
+  rarity: string;
+  priceFgc: number;
+  quantity: number;
+  recipientName: string;
+}
+
 /** A comment as the app draws it (a subset of the website's CommentNode; richer kinds show their text only). */
 export interface PostComment {
   id: string;
   body: string;
   sticker: string | null;
+  /** A sticker gift sent on the post (`gf:<gift id>`, 0304): the gift's own snapshot, never the comment's words. */
+  gift?: CommentGiftCard | null;
   imageUrl: string | null;
   likesCount: number;
   viewerLiked: boolean;

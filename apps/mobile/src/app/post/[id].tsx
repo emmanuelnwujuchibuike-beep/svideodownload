@@ -27,6 +27,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { AppText, Avatar, Button, Icon, Notice } from "@/components/ui";
 import { toggled } from "@/features/feed/feed-state";
 import { FeedCard } from "@/features/feed/FeedCard";
+import { CommentGift } from "@/features/gift/CommentGift";
 import { getApi } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -93,6 +94,7 @@ function CommentRow({
           ) : null}
         </View>
         {c.body ? <AppText variant="callout">{c.body}</AppText> : null}
+        {c.gift ? <CommentGift gift={c.gift} /> : null}
         {c.imageUrl ? (
           <Image
             source={{ uri: c.imageUrl }}
@@ -105,7 +107,7 @@ function CommentRow({
             }}
           />
         ) : null}
-        {!c.body && !c.imageUrl ? (
+        {!c.body && !c.imageUrl && !c.gift ? (
           <AppText variant="caption" tone="secondary">
             Sent a sticker or a voice or video reply — open it on frenzsave.com.
           </AppText>

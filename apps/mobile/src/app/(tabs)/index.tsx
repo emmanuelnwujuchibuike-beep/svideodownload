@@ -17,7 +17,7 @@ import {
   FloatingTopBar,
   FLOATING_BAR_HEIGHT,
 } from "@/components/FloatingTopBar";
-import { GlassButton } from "@/components/Glass";
+import { GlassButton, GlassSurface } from "@/components/Glass";
 import {
   AppText,
   Avatar,
@@ -123,7 +123,7 @@ export default function HomeScreen() {
             gap: theme.spacing.sm,
           }}
         >
-          {/* Room for the floating Search and Add friends buttons (drawn over the list, below). */}
+          {/* Room for the floating header: Search, the feed tabs and Add friends (drawn over the list, below). */}
           <View style={{ height: FLOATING_BAR_HEIGHT }} />
         </View>
 
@@ -158,40 +158,6 @@ export default function HomeScreen() {
           <AppText variant="caption">Your story</AppText>
         </Pressable>
 
-        {/* Feed tabs, like the website's For You · Following · Reels row: three equal thirds (left, middle,
-            right), big enough to hit with a thumb. Reels opens the full-screen Reels viewer. */}
-        <View
-          accessibilityRole="tablist"
-          style={{
-            flexDirection: "row",
-            borderBottomWidth: 1,
-            borderBottomColor: theme.colors.border,
-          }}
-        >
-          {[...SORTS.map((s) => ({ key: s.value, label: s.label, on: s.value === sort, press: () => setSort(s.value) })), { key: "reels", label: "Reels", on: false, press: () => router.push("/reels") }].map((t) => (
-            <Pressable
-              key={t.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: t.on }}
-              accessibilityLabel={t.label}
-              onPress={t.press}
-              style={({ pressed }) => ({
-                flex: 1,
-                alignItems: "center",
-                paddingTop: 6,
-                paddingBottom: 12,
-                marginBottom: -1,
-                borderBottomWidth: 3,
-                borderBottomColor: t.on ? theme.colors.accentInk : theme.colors.transparent,
-                opacity: pressed ? 0.6 : 1,
-              })}
-            >
-              <AppText variant="title" tone={t.on ? "primary" : "secondary"} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                {t.label}
-              </AppText>
-            </Pressable>
-          ))}
-        </View>
         {reactError ? <Notice tone="error">{reactError}</Notice> : null}
       </View>
     </View>
@@ -319,6 +285,30 @@ export default function HomeScreen() {
       />
       {/* Like the website: Search on the left, Add friends on the right (Create lives in the bottom nav). Float on scroll. */}
       <FloatingTopBar
+        center={
+          /* The feed tabs, like the website's For You · Following · Reels row (owner 2026-12-18: "put this tab on
+             the top header that floats on scroll"): one Liquid Glass pill between Search and Add friends, equal
+             thirds, the one you're on in ink with the violet bar under it. Reels opens the full-screen viewer. */
+          <GlassSurface interactive style={{ height: FLOATING_BAR_HEIGHT, borderRadius: FLOATING_BAR_HEIGHT / 2, flexDirection: "row", alignItems: "stretch", paddingHorizontal: 4 }}>
+            <View accessibilityRole="tablist" style={{ flex: 1, flexDirection: "row" }}>
+              {[...SORTS.map((s) => ({ key: s.value, label: s.label, on: s.value === sort, press: () => setSort(s.value) })), { key: "reels", label: "Reels", on: false, press: () => router.push("/reels") }].map((t) => (
+                <Pressable
+                  key={t.key}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: t.on }}
+                  accessibilityLabel={t.label}
+                  onPress={t.press}
+                  style={({ pressed }) => ({ flex: t.key === "following" ? 1.25 : 1, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
+                >
+                  <AppText variant="bodyStrong" tone={t.on ? "primary" : "secondary"} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: 15 }}>
+                    {t.label}
+                  </AppText>
+                  <View style={{ position: "absolute", bottom: 5, width: 18, height: 3, borderRadius: 2, backgroundColor: t.on ? theme.colors.accentInk : theme.colors.transparent }} />
+                </Pressable>
+              ))}
+            </View>
+          </GlassSurface>
+        }
         left={
           <GlassButton
             icon="search"

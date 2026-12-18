@@ -355,7 +355,7 @@ export default function ChatScreen() {
           headerStyle: { backgroundColor: theme.colors.chatGround },
           headerTitle: () => (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Avatar uri={params.avatar || null} size={32} ring={false} label={`${params.title ?? "Chat"} photo`} />
+              <Avatar uri={params.avatar || null} handle={isGroup ? null : params.handle} size={32} ring={false} label={`${params.title ?? "Chat"} photo`} />
               <View>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                   <AppText variant="heading" numberOfLines={1} style={{ maxWidth: 180 }}>

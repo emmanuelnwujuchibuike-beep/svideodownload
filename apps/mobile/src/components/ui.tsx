@@ -6,6 +6,7 @@
  */
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
 import type { ComponentProps, ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -752,8 +753,51 @@ export function Notice({
   );
 }
 
-/** A round avatar with the brand-gradient ring. Shows the photo when there is one. */
+/**
+ * A round avatar with the brand-gradient ring. Shows the photo when there is one. Given the person's `handle`, a tap
+ * opens their profile at once (owner 2026-12-18: every avatar, in chat, comments, the feed, anywhere, opens the
+ * person's profile).
+ */
 export function Avatar({
+  handle,
+  onOpen,
+  ...rest
+}: {
+  uri?: string | null;
+  size?: number;
+  ring?: boolean;
+  label: string;
+  handle?: string | null;
+  /** Runs just before the profile opens, e.g. to close the sheet the avatar sits in. */
+  onOpen?(): void;
+}) {
+  if (!handle) return <AvatarFace {...rest} />;
+  return (
+    <ProfileLink handle={handle} name={rest.label} onOpen={onOpen}>
+      <AvatarFace {...rest} />
+    </ProfileLink>
+  );
+}
+
+function ProfileLink({ handle, name, onOpen, children }: { handle: string; name: string; onOpen?: () => void; children: ReactNode }) {
+  const router = useRouter();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Open profile: ${name.replace(/'s photo$/, "")}`}
+      hitSlop={4}
+      onPress={() => {
+        onOpen?.();
+        router.push({ pathname: "/u/[handle]", params: { handle } });
+      }}
+      style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+function AvatarFace({
   uri,
   size = 72,
   ring = true,

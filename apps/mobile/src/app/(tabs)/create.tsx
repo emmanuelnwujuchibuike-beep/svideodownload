@@ -37,17 +37,20 @@ export default function CreateScreen() {
             style={({ pressed }) => ({
               flex: 1,
               alignItems: "center",
-              gap: theme.spacing.sm,
-              paddingVertical: theme.spacing.lg,
-              borderRadius: theme.radius.lg,
+              gap: theme.spacing.xs,
+              // Compact tiles (owner 2026-12-18: smaller card backgrounds).
+              paddingVertical: theme.spacing.md,
+              borderRadius: theme.radius.md,
               backgroundColor: theme.colors.surface,
               borderWidth: 1,
               borderColor: theme.colors.border,
               transform: [{ scale: pressed ? 0.97 : 1 }],
             })}
           >
-            <IconChip name={it.icon} size={48} />
-            <AppText variant="bodyStrong">{it.label}</AppText>
+            <IconChip name={it.icon} size={36} />
+            <AppText variant="callout" style={{ fontFamily: theme.typography.bodyStrong.fontFamily }}>
+              {it.label}
+            </AppText>
           </Pressable>
         ))}
       </View>

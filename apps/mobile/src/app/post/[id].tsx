@@ -9,7 +9,7 @@ import {
   type FeedItem,
   type PostComment,
 } from "@frenzsave/sdk";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -64,6 +64,7 @@ function CommentRow({
     >
       <Avatar
         uri={c.author?.avatarUrl}
+        handle={c.author?.handle}
         size={reply ? 30 : 38}
         ring={false}
         label={`${name}'s photo`}
@@ -139,6 +140,7 @@ function CommentRow({
 
 export default function PostScreen() {
   const router = useRouter();
+  const focused = useIsFocused();
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -244,6 +246,7 @@ export default function PostScreen() {
               signedIn={signedIn}
               onReact={(p, t) => void onReact(p, t)}
               onNeedSignIn={() => router.push("/sign-in")}
+              playing={focused}
             />
             <View
               style={{

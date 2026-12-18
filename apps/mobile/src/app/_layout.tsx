@@ -60,6 +60,7 @@ function RootStack() {
         <Stack.Screen name="create/story" options={{ title: "" }} />
         <Stack.Screen name="settings" options={{ title: "" }} />
         <Stack.Screen name="friends" options={{ title: "" }} />
+        <Stack.Screen name="friends-list" options={{ title: "" }} />
         <Stack.Screen name="wallet" options={{ title: "" }} />
         <Stack.Screen name="store" options={{ title: "" }} />
         <Stack.Screen name="ads" options={{ title: "" }} />

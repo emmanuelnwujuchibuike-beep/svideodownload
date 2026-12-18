@@ -5,10 +5,11 @@
  * own — nothing is padded or invented.
  */
 import type { FeedItem } from "@frenzsave/sdk";
-import { useVideoPlayer, VideoView } from "expo-video";
-import { memo, useState } from "react";
-import { Image, Pressable, Share, View } from "react-native";
+import { useVideoPlayer, VideoView, type VideoPlayer } from "expo-video";
+import { memo, useEffect, useSyncExternalStore } from "react";
+import { Image, Pressable, Share, StyleSheet, View } from "react-native";
 
+import { GlassButton } from "@/components/Glass";
 import { AppText, Avatar, Icon } from "@/components/ui";
 import { env } from "@/lib/env";
 import { compactCount, relativeTime } from "@/lib/format";
@@ -16,77 +17,73 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 import { mediaPlan, type MediaPlan } from "./feed-state";
 
-function VideoMedia({ plan }: { plan: Extract<MediaPlan, { kind: "video" }> }) {
+/**
+ * The feed's sound setting, shared by every card: videos start muted (like Instagram and X); a tap turns sound on
+ * for the rest of the visit.
+ */
+let feedMuted = true;
+const muteListeners = new Set<() => void>();
+function setFeedMuted(m: boolean) {
+  feedMuted = m;
+  muteListeners.forEach((l) => l());
+}
+function useFeedMuted(): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      muteListeners.add(l);
+      return () => muteListeners.delete(l);
+    },
+    () => feedMuted,
+  );
+}
+
+/**
+ * A feed video (owner 2026-12-18): it plays by itself while it is the post in view and the page is on screen, and
+ * stops the moment you scroll past it or leave the page. It plays in the card, not in the iOS player. Only the
+ * video in view has a player at all: the rest are their poster, so a scrolling feed never decodes videos nobody
+ * is looking at.
+ */
+function VideoMedia({ plan, playing }: { plan: Extract<MediaPlan, { kind: "video" }>; playing: boolean }) {
   const { theme } = useTheme();
-  const [started, setStarted] = useState(false);
-  // The player exists only once tapped: a scrolling feed never decodes videos nobody asked for (no heat, no data).
-  if (!started) {
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Play video"
-        onPress={() => setStarted(true)}
-        style={{
-          width: "100%",
-          aspectRatio: plan.aspect,
-          backgroundColor: theme.colors.fill,
-        }}
-      >
-        {plan.poster ? (
-          <Image
-            source={{ uri: plan.poster }}
-            style={{ width: "100%", height: "100%" }}
-            resizeMode="cover"
-          />
-        ) : null}
-        <View
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <View
-            style={{
-              width: 60,
-              height: 60,
-              borderRadius: 30,
-              backgroundColor: theme.colors.onGradientSoft,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
+  return (
+    <View style={{ width: "100%", aspectRatio: plan.aspect, backgroundColor: theme.colors.fill }}>
+      {plan.poster ? <Image source={{ uri: plan.poster }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+      {playing ? (
+        <PlayingVideo uri={plan.uri} />
+      ) : (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
+          <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: theme.colors.onGradientSoft, alignItems: "center", justifyContent: "center" }}>
             <Icon name="play" size={28} color={theme.colors.onGradient} />
           </View>
         </View>
-      </Pressable>
-    );
-  }
-  return <PlayingVideo uri={plan.uri} aspect={plan.aspect} />;
+      )}
+    </View>
+  );
 }
 
-function PlayingVideo({ uri, aspect }: { uri: string; aspect: number }) {
-  const { theme } = useTheme();
+function applyMuted(player: VideoPlayer, muted: boolean) {
+  player.muted = muted;
+}
+
+function PlayingVideo({ uri }: { uri: string }) {
+  const muted = useFeedMuted();
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
+    p.muted = feedMuted;
     p.play();
   });
+  useEffect(() => {
+    applyMuted(player, muted);
+  }, [player, muted]);
   return (
-    <VideoView
-      player={player}
-      style={{
-        width: "100%",
-        aspectRatio: aspect,
-        backgroundColor: theme.colors.fill,
-      }}
-      contentFit="cover"
-      nativeControls
-      allowsPictureInPicture={false}
-    />
+    <>
+      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} allowsPictureInPicture={false} />
+      {/* Tap the video to turn sound on or off. */}
+      <Pressable accessibilityRole="button" accessibilityLabel={muted ? "Turn sound on" : "Turn sound off"} onPress={() => setFeedMuted(!muted)} style={StyleSheet.absoluteFill} />
+      <View style={{ position: "absolute", right: 12, bottom: 12 }}>
+        <GlassButton icon={muted ? "volume-mute" : "volume-high"} dark size={34} accessibilityLabel={muted ? "Turn sound on" : "Turn sound off"} onPress={() => setFeedMuted(!muted)} />
+      </View>
+    </>
   );
 }
 
@@ -141,8 +138,11 @@ export const FeedCard = memo(function FeedCard({
   onNeedSignIn,
   signedIn,
   onComments,
+  playing = false,
 }: {
   item: FeedItem;
+  /** This post is the one in view on a page that is on screen: its video plays. */
+  playing?: boolean;
   onReact(item: FeedItem, type: "like" | "save"): void;
   onNeedSignIn(): void;
   signedIn: boolean;
@@ -169,6 +169,7 @@ export const FeedCard = memo(function FeedCard({
       >
         <Avatar
           uri={item.publisher.avatarUrl}
+          handle={item.publisher.handle}
           size={42}
           ring={false}
           label={`${item.publisher.displayName}'s photo`}
@@ -222,7 +223,7 @@ export const FeedCard = memo(function FeedCard({
           }}
         />
       ) : plan.kind === "video" ? (
-        <VideoMedia plan={plan} />
+        <VideoMedia plan={plan} playing={playing} />
       ) : null}
 
       <View

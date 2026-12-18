@@ -1,0 +1,55 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+/* Owner 2026-12-18: the feed plays by itself and stops when you scroll past or leave the page; it plays in the card,
+   not the iOS player. Avatars open the person's profile. A tapped cover offers View and Edit, with no Edit cover
+   button over a cover that exists. These read the screens' source, as Metro can't load them in Vitest. */
+
+const read = (p: string) => readFileSync(resolve(__dirname, "../..", p), "utf8");
+
+/** a feed card that hands its video to the native iOS player, or never stops it */
+export const feedVideoProblems = (src: string): string[] => {
+  const out: string[] = [];
+  if (/nativeControls(?!=\{false\})/.test(src)) out.push("native player");
+  if (!/playing\s*\?\s*\(?\s*<PlayingVideo/.test(src)) out.push("player not tied to playing");
+  return out;
+};
+
+describe("feed video", () => {
+  it("plays in the card, only while it is the post in view", () => {
+    expect(feedVideoProblems(read("features/feed/FeedCard.tsx"))).toEqual([]);
+  });
+  it("the home feed stops when the page or app is not on screen", () => {
+    const home = read("app/(tabs)/index.tsx");
+    expect(home).toMatch(/focused && appActive \? inView : null/);
+    expect(home).toMatch(/onViewableItemsChanged=\{onViewable\}/);
+  });
+  it("the check has teeth", () => {
+    expect(feedVideoProblems("<VideoView nativeControls />")).toContain("native player");
+    expect(feedVideoProblems("{started ? <PlayingVideo uri={u} /> : null}")).toContain("player not tied to playing");
+  });
+});
+
+describe("avatars open profiles", () => {
+  it.each([
+    ["features/feed/FeedCard.tsx", "item.publisher.handle"],
+    ["app/post/[id].tsx", "c.author?.handle"],
+    ["app/reels.tsx", "item.publisher.handle"],
+    ["app/chat/[id].tsx", "params.handle"],
+    ["app/(tabs)/messages.tsx", "c.other?.handle"],
+  ])("%s passes the handle", (file, expr) => {
+    expect(read(file)).toContain(`handle={${expr}}`.replace("handle={params.handle}", "handle={isGroup ? null : params.handle}").replace("handle={c.other?.handle}", 'handle={c.type === "group" ? null : c.other?.handle}'));
+  });
+});
+
+describe("profile pictures", () => {
+  it("hides Edit cover once there is a cover; the cover itself offers View and Edit", () => {
+    const src = read("app/(tabs)/profile.tsx");
+    expect(src).toContain("onEditCover && !bannerUrl ?");
+    expect(src).not.toMatch(/"Edit cover" : "Add cover"/);
+    expect(src).toMatch(/View cover/);
+    expect(src).toMatch(/Edit cover/);
+  });
+});

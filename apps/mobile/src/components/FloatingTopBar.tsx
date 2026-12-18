@@ -13,9 +13,12 @@ export const FLOATING_BAR_HEIGHT = 44;
 
 export function FloatingTopBar({
   left,
+  center,
   right,
 }: {
   left?: ReactNode;
+  /** Between the two sides, taking the room left (Home's For You · Following · Reels tabs). */
+  center?: ReactNode;
   right?: ReactNode;
 }) {
   const { theme } = useTheme();
@@ -31,6 +34,7 @@ export function FloatingTopBar({
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
+        gap: theme.spacing.sm,
       }}
     >
       <View
@@ -39,6 +43,11 @@ export function FloatingTopBar({
       >
         {left}
       </View>
+      {center ? (
+        <View pointerEvents="box-none" style={{ flex: 1, minWidth: 0 }}>
+          {center}
+        </View>
+      ) : null}
       <View
         pointerEvents="box-none"
         style={{ flexDirection: "row", gap: theme.spacing.sm }}

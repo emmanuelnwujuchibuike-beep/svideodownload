@@ -58,3 +58,19 @@ describe("profile pictures", () => {
     expect(src).toMatch(/Edit cover/);
   });
 });
+
+describe("the feed tabs float", () => {
+  /* Owner 2026-12-18: "put this tab on the top header that float on scroll" — in Liquid Glass, like every floating control. */
+  const tabsFloat = (src: string) => {
+    const bar = src.indexOf("<FloatingTopBar");
+    const tabs = src.indexOf('accessibilityRole="tablist"');
+    // the only tab list is the one inside the floating bar's glass centre
+    return bar >= 0 && tabs > bar && /center=\{[\s\S]*<GlassSurface/.test(src.slice(bar));
+  };
+  it("For You · Following · Reels sit in the floating glass header, not in the list", () => {
+    expect(tabsFloat(read("app/(tabs)/index.tsx"))).toBe(true);
+  });
+  it("the check has teeth", () => {
+    expect(tabsFloat('<View accessibilityRole="tablist" /> ListHeaderComponent <FloatingTopBar left={x} />')).toBe(false);
+  });
+});

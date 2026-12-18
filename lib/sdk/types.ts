@@ -394,6 +394,9 @@ export interface AppMediaPreview {
   thumbnail: string | null;
   durationSeconds: number | null;
   creator: string | null;
+  /** The poster's @username and profile picture, where the platform gave them. Older servers leave them out. */
+  creatorHandle?: string | null;
+  creatorAvatar?: string | null;
   formats: { formatId: string; kind: "video" | "audio" | "image"; label: string; ext: string; filesize: number | null }[];
 }
 

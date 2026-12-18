@@ -26,6 +26,29 @@ export interface HistoryRecord {
   favorite: boolean;
   /** In Private: hidden from the other tabs, opened only after Face ID or the phone passcode. */
   private: boolean;
+  /** The copy in Photos (its library id), so History can play it. Missing on saves made before 2026-12-18. */
+  assetId?: string | null;
+  /** The save's id on the server, so playing it again from the server never counts as a new save. */
+  saveId?: string | null;
+  /** Who posted it on the platform, where the link said: name, @username and profile picture. */
+  creatorName?: string | null;
+  creatorHandle?: string | null;
+  creatorAvatar?: string | null;
+}
+
+/** Only a finished save plays; a failed one has nothing to show (the website's rule too). */
+export const playable = (r: HistoryRecord) => r.status === "saved";
+
+/** The viewer's queue: the playable records of the list on screen, in its order, starting at the one tapped. */
+export function viewerQueue(list: HistoryRecord[], startId: string): { ids: string[]; index: number } {
+  const ids = list.filter(playable).map((r) => r.id);
+  return { ids, index: Math.max(0, ids.indexOf(startId)) };
+}
+
+/** The viewer's second line: "Video · TikTok · 2h ago", or the poster's @username when the link gave one. */
+export function viewerSubtitle(r: Pick<HistoryRecord, "kind" | "platformName" | "creatorHandle">, ago: string): string {
+  const kind = r.kind === "video" ? "Video" : r.kind === "audio" ? "Audio" : "Image";
+  return [r.creatorHandle ? `@${r.creatorHandle.replace(/^@/, "")}` : kind, r.platformName, ago].filter(Boolean).join(" · ");
 }
 
 /** One record per download: the same link, format and kind. */

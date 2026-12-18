@@ -72,9 +72,15 @@ function historyRecord(
   },
   status: "saved" | "failed",
   error: string | null = null,
+  saved: { saveId: string; assetId: string | null } | null = null,
 ): HistoryRecord {
   return {
-    id: newSaveId(),
+    id: saved?.saveId ?? newSaveId(),
+    saveId: saved?.saveId ?? null,
+    assetId: saved?.assetId ?? null,
+    creatorName: preview.creator ?? null,
+    creatorHandle: preview.creatorHandle ?? null,
+    creatorAvatar: preview.creatorAvatar ?? null,
     url,
     formatId: format.formatId,
     kind: format.kind,
@@ -232,9 +238,10 @@ export default function ScanRewatchScreen() {
         preview,
         progress: { fraction: 1, label: "Adding to your Photos…" },
       });
-      await Asset.create(file.uri);
+      const asset = await Asset.create(file.uri);
       setSave({ status: "saved", url, preview });
-      history.add(historyRecord(url, preview, format, "saved"));
+      // History keeps the Photos copy's id so it can play it (owner 2026-12-18), never a second copy of the file.
+      history.add(historyRecord(url, preview, format, "saved", null, { saveId, assetId: asset.id }));
       // the count moved on the server: read it again
       getApi()
         .appConfig()

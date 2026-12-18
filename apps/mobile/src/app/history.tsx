@@ -4,7 +4,6 @@
  * search, and per-item Favourite, Save again, Copy link, Move to Private and Remove. Private opens only after
  * Face ID, Touch ID or the phone's passcode, and locks again when you leave.
  */
-import * as Clipboard from "expo-clipboard";
 import * as LocalAuthentication from "expo-local-authentication";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -27,7 +26,11 @@ import {
   Screen,
   ScreenHeader,
 } from "@/components/ui";
+import { openHistoryMenu } from "@/features/history/menu";
+import { setViewerQueue } from "@/features/history/viewer-queue";
 import {
+  playable,
+  viewerQueue,
   visible,
   type HistoryRecord,
   type HistoryTab,
@@ -102,16 +105,19 @@ function Chip({
 function Row({
   r,
   onMenu,
+  onPlay,
 }: {
   r: HistoryRecord;
   onMenu(r: HistoryRecord): void;
+  onPlay(r: HistoryRecord): void;
 }) {
   const { theme } = useTheme();
+  const canPlay = playable(r);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${r.title || "Untitled"}, more options`}
-      onPress={() => onMenu(r)}
+      accessibilityLabel={canPlay ? `Play ${r.title || "Untitled"}` : `${r.title || "Untitled"}, more options`}
+      onPress={() => (canPlay ? onPlay(r) : onMenu(r))}
       style={({ pressed }) => ({
         flexDirection: "row",
         gap: theme.spacing.md,
@@ -132,11 +138,18 @@ function Row({
         }}
       >
         {r.thumbnail ? (
-          <Image
-            source={{ uri: r.thumbnail }}
-            style={{ width: "100%", height: "100%" }}
-            accessibilityIgnoresInvertColors
-          />
+          <>
+            <Image
+              source={{ uri: r.thumbnail }}
+              style={{ width: "100%", height: "100%" }}
+              accessibilityIgnoresInvertColors
+            />
+            {canPlay && r.kind !== "image" ? (
+              <View pointerEvents="none" style={{ position: "absolute", width: 26, height: 26, borderRadius: 13, backgroundColor: theme.colors.onGradientSoft, alignItems: "center", justifyContent: "center" }}>
+                <Icon name="play" size={14} color={theme.colors.onGradient} />
+              </View>
+            ) : null}
+          </>
         ) : (
           <Icon
             name={
@@ -173,11 +186,19 @@ function Row({
       {r.favorite ? (
         <Icon name="heart" size={16} color={theme.colors.gradient[2]} />
       ) : null}
-      <Icon
-        name="ellipsis-horizontal"
-        size={18}
-        color={theme.colors.textSecondary}
-      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${r.title || "Untitled"}, more options`}
+        onPress={() => onMenu(r)}
+        hitSlop={10}
+        style={{ padding: 4 }}
+      >
+        <Icon
+          name="ellipsis-horizontal"
+          size={18}
+          color={theme.colors.textSecondary}
+        />
+      </Pressable>
     </Pressable>
   );
 }
@@ -224,43 +245,13 @@ export default function HistoryScreen() {
     }
   }
 
-  function menu(r: HistoryRecord) {
-    const buttons: {
-      text: string;
-      style?: "cancel" | "destructive";
-      onPress?(): void;
-    }[] = [
-      {
-        text: r.favorite ? "Remove from Favourites" : "Add to Favourites",
-        onPress: () => history.setFavorite(r.id, !r.favorite),
-      },
-      {
-        text: "Save again",
-        onPress: () =>
-          router.push({ pathname: "/scan-rewatch", params: { link: r.url } }),
-      },
-      {
-        text: "Copy link",
-        onPress: () => void Clipboard.setStringAsync(r.url),
-      },
-      r.private
-        ? {
-            text: "Return from Private",
-            onPress: () => history.setPrivate([r.id], false),
-          }
-        : {
-            text: "Move to Private",
-            onPress: () => history.setPrivate([r.id], true),
-          },
-      {
-        text: "Remove from History",
-        style: "destructive",
-        onPress: () => history.remove([r.id]),
-      },
-      { text: "Cancel", style: "cancel" },
-    ];
-    Alert.alert(r.title || "Untitled", r.platformName, buttons);
-  }
+  const menu = (r: HistoryRecord) => openHistoryMenu(r, router);
+  // Play in the viewer, stepping through the list on screen (owner 2026-12-18: History plays, like the website's).
+  const play = (r: HistoryRecord) => {
+    const q = viewerQueue(list, r.id);
+    setViewerQueue(r.id, q.ids);
+    router.push({ pathname: "/history-view", params: { id: r.id } });
+  };
 
   function confirmClear() {
     const inPrivate = tab === "private";
@@ -426,7 +417,7 @@ export default function HistoryScreen() {
       ) : list.length ? (
         <View>
           {list.map((r) => (
-            <Row key={r.id} r={r} onMenu={menu} />
+            <Row key={r.id} r={r} onMenu={menu} onPlay={play} />
           ))}
         </View>
       ) : (
@@ -456,9 +447,9 @@ export default function HistoryScreen() {
               query
                 ? `Nothing in this tab matches "${query.trim()}".`
                 : tab === "private"
-                  ? "Move something here from its menu (tap any item) to keep it out of your other tabs."
+                  ? "Move something here from its menu (tap the dots on any item) to keep it out of your other tabs."
                   : tab === "favorites"
-                    ? "Tap an item and choose Add to Favourites."
+                    ? "Tap the dots on an item and choose Add to Favourites."
                     : tab === "failed"
                       ? "Saves that don't finish show up here so you can try them again."
                       : "What you save in Scan & Rewatch shows up here, newest first."

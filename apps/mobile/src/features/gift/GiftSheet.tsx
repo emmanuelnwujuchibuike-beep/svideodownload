@@ -5,8 +5,8 @@
  *
  * Money rules are the server's: the member sends the sticker's revision and unit price they SAW, the database
  * multiplies and checks the whole batch, and a changed price is refused and shown again. One idempotency key per
- * intended send, so a retry is the same gift. Like the website there's no PIN: an "are you sure?" that can be
- * skipped for a week (remembered on this phone only — the server never relies on it).
+ * intended send, so a retry is the same gift. The phone's unlock (Face ID / passcode) is asked first unless the member
+ * turned "Gifts" off in Face ID & passcode; then an "are you sure?" that can be skipped for a week (remembered on this phone only — the server never relies on it).
  */
 import {
   coinText,
@@ -116,7 +116,7 @@ export function GiftSheet({
     if (!chosen || !recipient || sending || short || !noteCheck.ok) return;
     const sig = `${postId ?? conversationId ?? recipient.userId}:${recipient.userId}:${chosen.id}:${chosen.revision}:${chosen.priceFgc}:${quantity}:${noteCheck.note ?? ""}`;
     if (key.current?.sig !== sig) key.current = { sig, key: giftKey() };
-    if (!(await confirmWalletPayment(`Send ${chosen.name ?? "this gift"}`))) return;
+    if (!(await confirmWalletPayment(`Send ${chosen.name ?? "this gift"}`, "gift"))) return;
     setSending(true);
     setSendError(null);
     try {

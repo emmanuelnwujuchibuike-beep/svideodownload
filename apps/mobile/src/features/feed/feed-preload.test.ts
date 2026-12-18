@@ -50,3 +50,19 @@ describe("the feed opens already playing", () => {
     expect(card).toMatch(/poster && !framed \?/);
   });
 });
+
+describe("the video that plays is the one you're looking at", () => {
+  it("the video covering half the screen wins; else the first one wholly on screen; else none", async () => {
+    const { pickInView, COVER_PERCENT } = await import("./feed-state");
+    expect(pickInView(["tall"], ["short-above"])).toBe("tall");
+    expect(pickInView([], ["a", "b"])).toBe("a");
+    expect(pickInView([], [])).toBeNull();
+    expect(COVER_PERCENT).toBe(50); // two videos can't both cover more than half the screen
+  });
+  it("the feed watches screen coverage, not 'the first video 60% visible' (which kept a scrolled-past video playing)", () => {
+    const home = read("app/(tabs)/index.tsx");
+    expect(home).toContain("viewabilityConfigCallbackPairs={viewPairs}");
+    expect(home).toMatch(/viewAreaCoveragePercentThreshold: COVER_PERCENT/);
+    expect(home).not.toMatch(/viewableItems\.find\(\(v\) => v\.isViewable && v\.item && isVideo\(v\.item\)\)/);
+  });
+});

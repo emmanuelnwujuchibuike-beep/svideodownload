@@ -26,7 +26,7 @@ describe("feed video", () => {
   it("the home feed stops when the page or app is not on screen", () => {
     const home = read("app/(tabs)/index.tsx");
     expect(home).toMatch(/focused && appActive \? inView : null/);
-    expect(home).toMatch(/onViewableItemsChanged=\{onViewable\}/);
+    expect(home).toMatch(/viewabilityConfigCallbackPairs=\{viewPairs\}/);
   });
   it("the check has teeth", () => {
     expect(feedVideoProblems("<VideoView nativeControls />")).toContain("native player");

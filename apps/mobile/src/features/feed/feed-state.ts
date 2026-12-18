@@ -117,3 +117,10 @@ export function repostLine(badge: FeedItem["repostBadge"]): string | null {
   if (others === 1 && b) return `${a} and ${b} reposted`;
   return `${a} and ${others} others reposted`;
 }
+
+/**
+ * A fresh reshuffle token, like the website's (smart-feed.tsx `newFeedSeed`; owner: "every refresh should reshuffle
+ * the feed post arrangement like TikTok"). A new one on every open and every pull-to-refresh; the same one for that
+ * refresh's next pages, so scrolling on never reorders what you've already seen.
+ */
+export const newFeedSeed = () => Math.random().toString(36).slice(2, 10);

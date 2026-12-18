@@ -45,6 +45,7 @@ import {
 } from "@/features/ads/ad-spec";
 import { adError, loadAdMenu, loadMyCampaigns, pickAdPicture, uploadAdPicture, type MyCampaign } from "@/features/ads/ads-data";
 import { getApi } from "@/lib/api";
+import { confirmWalletPayment } from "@/lib/device-lock";
 import { env } from "@/lib/env";
 import { useTheme } from "@/theme/ThemeProvider";
 import { openExternal } from "@/features/links/leave";
@@ -249,6 +250,7 @@ function NewAd({ menu, coin, onFinished, onCoinChange }: { menu: AdMenu; coin: C
       setQuote(null);
       return setError({ text: "Your price hold ran out. Get the price again — it may have changed.", short: false });
     }
+    if (!(await confirmWalletPayment("Pay for your ad from your wallet"))) return;
     setBusy("pay");
     setError(null);
     try {

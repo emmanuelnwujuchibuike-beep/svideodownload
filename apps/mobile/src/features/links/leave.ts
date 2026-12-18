@@ -44,7 +44,10 @@ export async function openExternal(url: string, opts: { why?: string; system?: b
   return true;
 }
 
-/** Open a page the person already agreed to leave for (`confirmLeave` asked first, before anything was started). */
-export async function openAfterConfirm(url: string): Promise<void> {
+/**
+ * The payment partner's checkout (owner 2026-12-18: no "You're leaving" notice here). It opens in the in-app sheet over
+ * Frenz, not Safari, and closes back into the app, so the person never leaves.
+ */
+export async function openCheckout(url: string): Promise<void> {
   await WebBrowser.openBrowserAsync(url, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET });
 }

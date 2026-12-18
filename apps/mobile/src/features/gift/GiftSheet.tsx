@@ -21,11 +21,13 @@ import {
 } from "@frenzsave/sdk";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { Sheet } from "@/components/Sheet";
 import { AppText, Avatar, Button, Icon, Notice } from "@/components/ui";
+import { Sticker } from "./Sticker";
 import { getApi } from "@/lib/api";
+import { confirmWalletPayment } from "@/lib/device-lock";
 import { secureStore } from "@/lib/secure-storage";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -108,6 +110,7 @@ export function GiftSheet({
     if (!chosen || !recipient || sending || short || !noteCheck.ok) return;
     const sig = `${conversationId ?? recipient.userId}:${recipient.userId}:${chosen.id}:${chosen.revision}:${chosen.priceFgc}:${quantity}:${noteCheck.note ?? ""}`;
     if (key.current?.sig !== sig) key.current = { sig, key: giftKey() };
+    if (!(await confirmWalletPayment(`Send ${chosen.name ?? "this gift"}`))) return;
     setSending(true);
     setSendError(null);
     try {
@@ -201,7 +204,7 @@ export function GiftSheet({
                   onPress={() => (setChosen(s), setQuantity(1), setSendError(null))}
                   style={({ pressed }) => ({ width: "30.5%", alignItems: "center", gap: 4, padding: 8, borderRadius: 18, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, transform: [{ scale: pressed ? 0.96 : 1 }] })}
                 >
-                  {s.imageUrl ? <Image source={{ uri: s.imageUrl }} style={{ width: 64, height: 64 }} resizeMode="contain" accessibilityIgnoresInvertColors /> : <Icon name="gift" size={40} color={theme.colors.accentInk} />}
+                  <Sticker url={s.imageUrl} size={64} />
                   <AppText variant="caption" numberOfLines={1}>
                     {s.name}
                   </AppText>
@@ -222,7 +225,7 @@ export function GiftSheet({
       ) : (
         <ScrollView contentContainerStyle={{ paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.lg, gap: theme.spacing.md }} keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: "center", gap: 4 }}>
-            {chosen.imageUrl ? <Image source={{ uri: chosen.imageUrl }} style={{ width: 120, height: 120 }} resizeMode="contain" accessibilityIgnoresInvertColors /> : <Icon name="gift" size={72} color={theme.colors.accentInk} />}
+            <Sticker key={chosen.id} url={chosen.imageUrl ?? chosen.animationUrl} size={120} loop />
             {chosen.description ? (
               <AppText variant="caption" tone="secondary" style={{ textAlign: "center" }}>
                 {chosen.description}

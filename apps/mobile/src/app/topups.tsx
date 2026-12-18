@@ -16,6 +16,7 @@ import { AppText, Button, Card, EmptyState, Icon, Notice, Screen, ScreenHeader, 
 import { ORDER_POLL_LIMIT, ORDER_POLL_MS } from "@/features/store/store-spec";
 import { accountOk, billersOf, confirmText, countryName, defaultCountryIso3, isTopupOrder, normalizeMobile, planLine, plansFor, searchCountries, TOPUP_STAGE, TOPUP_TABS, type TopupTab } from "@/features/topups/topup-spec";
 import { getApi } from "@/lib/api";
+import { confirmWalletPayment } from "@/lib/device-lock";
 import { chatTime } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -139,6 +140,7 @@ function PaySheet({ plan, presetRecipient, coin, onClose }: { plan: TopupPlan | 
     if (busy || !cleaned) return;
     const sig = `${plan.id}|${cleaned}|${plan.priceCents}`;
     if (key.current?.sig !== sig) key.current = { sig, key: giftKey().replace("gift_", "topup_") };
+    if (!(await confirmWalletPayment(`Pay ${price} from your wallet`))) return;
     setBusy(true);
     setError(null);
     try {

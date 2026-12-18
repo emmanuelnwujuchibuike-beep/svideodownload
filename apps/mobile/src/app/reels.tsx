@@ -32,6 +32,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { GlassButton, GlassSurface } from "@/components/Glass";
 import { AppText, Avatar, Button, Icon } from "@/components/ui";
 import { mediaPlan } from "@/features/feed/feed-state";
+import { knownRatio, reelFit } from "@/features/feed/reel-fit";
 import { useFeed } from "@/features/feed/use-feed";
 import { env } from "@/lib/env";
 import { compactCount } from "@/lib/format";
@@ -135,6 +136,10 @@ const Reel = memo(function Reel({
   });
   const [progress, setProgress] = useState(0);
   const [expanded, setExpanded] = useState(false);
+  // the website's rule (reel-fit.ts): only 9:16 and taller fills the screen; the rest is shown whole
+  const [posterSize, setPosterSize] = useState<{ width: number; height: number } | null>(null);
+  const [trackSize, setTrackSize] = useState<{ width: number; height: number } | null>(null);
+  const fit = reelFit(knownRatio({ width: item.mediaWidth, height: item.mediaHeight }, posterSize, trackSize));
 
   useEffect(() => {
     applyMuted(player, muted);
@@ -147,6 +152,9 @@ const Reel = memo(function Reel({
     const d = player.duration;
     if (d > 0) setProgress(Math.min(1, currentTime / d));
   });
+  useEventListener(player, "videoTrackChange", ({ videoTrack }) => {
+    if (videoTrack?.size) setTrackSize(videoTrack.size);
+  });
 
   const caption = [item.title, item.description]
     .filter((t): t is string => !!t && t.trim().length > 0)
@@ -155,17 +163,22 @@ const Reel = memo(function Reel({
   return (
     <View style={{ height, backgroundColor: theme.colors.mediaInk }}>
       {poster ? (
-        <Image
-          source={{ uri: poster }}
-          style={StyleSheet.absoluteFill}
-          resizeMode="cover"
-        />
+        <>
+          {/* behind a picture shown whole: a blurred copy of itself, like the website */}
+          {fit === "contain" ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={40} /> : null}
+          <Image
+            source={{ uri: poster }}
+            style={StyleSheet.absoluteFill}
+            resizeMode={fit}
+            onLoad={(e) => setPosterSize(e.nativeEvent.source)}
+          />
+        </>
       ) : null}
       {uri ? (
         <VideoView
           player={player}
           style={StyleSheet.absoluteFill}
-          contentFit="cover"
+          contentFit={fit}
           nativeControls={false}
         />
       ) : null}

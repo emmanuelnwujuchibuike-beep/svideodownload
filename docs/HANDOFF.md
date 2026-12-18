@@ -4,6 +4,23 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0s · 2026-12-18 — App: Face ID locks, moving gifts, History playback, reel fit, stretchy cover
+
+- **Locks** (`apps/mobile/src/lib/lock-rules.ts`, `device-lock.ts`, `app/security.tsx`; Settings → "Face ID & passcode"):
+  Private History, showing the wallet balance, and wallet payments each ask for Face ID / Touch ID / the phone's
+  passcode (PIN on Android). All on by default; turning one off needs the unlock. Kept in the Keychain, per phone. A
+  phone with no passcode has nothing to ask for (the page says so). Every wallet spend (store, top-ups, ads, gifts,
+  convert) calls `confirmWalletPayment` first — `src/lib/locks.test.ts` fails on any new unguarded spend.
+- **Checkout** (Bachs) opens in the in-app sheet with no "You're leaving" notice (owner); real websites still warn.
+- **History playback**: saving asks for add-only Photos access, which can't read back — the viewer now asks for read
+  access once (even "Limited" covers what Frenz added) and otherwise downloads the server copy to the cache (same
+  save id, never a second save). AVPlayer can't play the streamed file, which was the crossed-out play icon.
+- **Gift stickers move**: `features/gift/Sticker.tsx` plays the website's 48-frame turntable strips one sticker at a
+  time (the chosen gift on the sheet loops). Old gifts' flat SVGs now show the 3D still from www.
+- **Reels** follow the website's fit rule (`features/feed/reel-fit.ts`): only 9:16 and taller fills the screen.
+- **Profile cover** stretches on a pull-down instead of the page dragging away from it (`features/me/cover-stretch.ts`).
+- The Photos permission text changed (app.json): needs a new native build to show.
+
 ## 0r · 2026-12-18 — App: Explore 2.0 (video-first discovery)
 
 From the owner's Explore 2.0 brief. `apps/mobile/src/app/(tabs)/explore.tsx` is one virtualized list: header, search

@@ -10,6 +10,7 @@ import { useRouter } from "expo-router";
 import type { ComponentProps, ReactNode } from "react";
 import {
   ActivityIndicator,
+  Animated,
   Image,
   Platform,
   Pressable,
@@ -96,19 +97,24 @@ export function Screen({
   edges = ["top"],
   contentStyle,
   fullBleed,
+  scrollY,
 }: {
   children: ReactNode;
   edges?: Edge[];
   contentStyle?: StyleProp<ViewStyle>;
   /** Content draws edge to edge from the very top (a cover); the screen handles the status bar itself. */
   fullBleed?: boolean;
+  /** Follows the scroll on the native driver, for a cover that stretches when the page is pulled down. */
+  scrollY?: Animated.Value;
 }) {
   const { theme } = useTheme();
   const topPad = useScrollTopPad(edges.includes("top") && !fullBleed);
+  const Scroller = scrollY ? Animated.ScrollView : ScrollView;
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <ScrollView
+      <Scroller
         keyboardShouldPersistTaps="handled"
+        {...(scrollY ? { scrollEventThrottle: 16, onScroll: Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true }) } : null)}
         contentInsetAdjustmentBehavior={fullBleed ? "never" : "automatic"}
         // With insets off, leave room for the floating tab bar by hand.
         contentContainerStyle={{
@@ -124,7 +130,7 @@ export function Screen({
         >
           {children}
         </View>
-      </ScrollView>
+      </Scroller>
     </View>
   );
 }

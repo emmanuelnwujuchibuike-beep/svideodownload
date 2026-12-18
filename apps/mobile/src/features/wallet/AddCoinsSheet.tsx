@@ -21,7 +21,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 import { BankTransferPanel } from "./BankTransferPanel";
 import { depositAmount, depositResultText, usdText } from "./deposit";
-import { confirmLeave, openAfterConfirm } from "@/features/links/leave";
+import { openCheckout } from "@/features/links/leave";
 
 type Way = "checkout" | "bank";
 const WAYS: { value: Way; label: string }[] = [
@@ -99,8 +99,7 @@ export function AddCoinsSheet({
         cents: amount.amountCents,
         key: giftKey().replace("gift_", "dep_"),
       };
-    // say where the payment happens before anything is started (owner: never a website without a warning)
-    if (!(await confirmLeave("Bachs secure checkout", "You'll pay on Bachs, our payment partner, then come back here."))) return;
+    // checkout opens in the in-app sheet, over Frenz: no "You're leaving" notice (owner 2026-12-18)
     setBusy(true);
     setResult(null);
     try {
@@ -108,7 +107,7 @@ export function AddCoinsSheet({
         amount.amountCents,
         key.current.key,
       );
-      await openAfterConfirm(dep.url);
+      await openCheckout(dep.url);
       await verify(dep.reference, dep.holdHours);
     } catch (e) {
       setResult({

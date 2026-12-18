@@ -37,7 +37,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Frenz opens your photo library only when you choose media of your own to add.",
+          "photosPermission": "Frenz opens your library when you choose a photo or video to add, and plays back the media you saved in your History.",
           "cameraPermission": "Frenz uses the camera only when you choose to take a new profile photo or cover."
         }
       ],
@@ -47,7 +47,7 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "Frenz saves the photos and videos you choose to keep to your library.",
+          "photosPermission": "Frenz opens your library when you choose a photo or video to add, and plays back the media you saved in your History.",
           "savePhotosPermission": "Frenz saves the photos and videos you choose to keep to your library.",
           "isAccessMediaLocationEnabled": false
         }
@@ -55,7 +55,7 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Frenz uses Face ID to unlock your Private history."
+          "faceIDPermission": "Frenz uses Face ID to unlock your Private history, show your wallet balance and confirm wallet payments."
         }
       ]
     ],

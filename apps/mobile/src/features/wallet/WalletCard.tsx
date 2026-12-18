@@ -1,7 +1,8 @@
 /**
  * The wallet's way in, on your own Profile (the app keeps the wallet inside Profile, not as its own page in the
  * menu): a glass card with both balances that opens the wallet. Nothing at all while Frenz Coin is off or the
- * balance can't be read (fail open: the profile never waits on it).
+ * balance can't be read (fail open: the profile never waits on it). With the balance lock on (Security), the amounts
+ * stay hidden until the wallet page has been unlocked with Face ID or the passcode.
  */
 import { coinText, fcText, type CoinWallet, type GiftCoinWallet } from "@frenzsave/sdk";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -11,11 +12,13 @@ import { Pressable, View } from "react-native";
 import { GlassSurface } from "@/components/Glass";
 import { AppText, Icon } from "@/components/ui";
 import { getApi } from "@/lib/api";
+import { useLocks } from "@/lib/device-lock";
 import { useTheme } from "@/theme/ThemeProvider";
 
 export function WalletCard() {
   const router = useRouter();
   const { theme } = useTheme();
+  const { locks, balanceOpen } = useLocks();
   const [w, setW] = useState<{ coin: CoinWallet; gift: GiftCoinWallet | null } | null>(null);
 
   useFocusEffect(
@@ -31,7 +34,8 @@ export function WalletCard() {
   );
 
   if (!w) return null;
-  const hidden = w.coin.hideBalance;
+  // Hidden by the person's own choice, or behind Face ID / passcode until the wallet page unlocks it.
+  const hidden = w.coin.hideBalance || (locks.walletBalance && !balanceOpen);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Wallet" onPress={() => router.push("/wallet")} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
       <GlassSurface interactive style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingVertical: 12, borderRadius: theme.radius.lg }}>

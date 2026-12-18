@@ -27,7 +27,7 @@ function unguardedSpends(src: string): number {
 
 describe("lock settings", () => {
   it("are all on by default, and a broken or partial stored value never turns one off", () => {
-    expect(DEFAULT_LOCKS).toEqual({ privateHistory: true, walletBalance: true, walletPayments: true });
+    expect(DEFAULT_LOCKS).toEqual({ privateHistory: true, walletBalance: true, walletPayments: true, secretChats: true });
     expect(parseLocks(null)).toEqual(DEFAULT_LOCKS);
     expect(parseLocks("{not json")).toEqual(DEFAULT_LOCKS);
     expect(parseLocks('{"walletBalance":"no"}')).toEqual(DEFAULT_LOCKS);

@@ -4,7 +4,7 @@
  * long-press. The compose button starts a chat with a friend or makes a group; the search button
  * searches every message, and the star lists starred ones.
  */
-import type { ChatConversation, ChatSearchHit, FriendRequest } from "@frenzsave/sdk";
+import { FrenzsaveError, type ChatConversation, type ChatSearchHit, type FriendRequest } from "@frenzsave/sdk";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, TextInput, View } from "react-native";
@@ -12,7 +12,7 @@ import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleShe
 import { useAuth } from "@/auth/AuthProvider";
 import { GlassButton, GlassSurface } from "@/components/Glass";
 import { AppText, Avatar, Button, useScrollTopPad, Card, EmptyState, Icon, ScreenHeader } from "@/components/ui";
-import { conversationTitle, previewFor, SECRET_NOTE } from "@/features/chat/chat-state";
+import { conversationTitle, previewFor } from "@/features/chat/chat-state";
 import { ChatSearchSheet, PeoplePickerSheet, StarredSheet } from "@/features/chat/ChatSheets";
 import { useInbox } from "@/features/chat/use-chat";
 import { getApi } from "@/lib/api";
@@ -133,7 +133,7 @@ export default function MessagesScreen() {
   const [filter, setFilter] = useState<Filter>("all");
   const [showArchived, setShowArchived] = useState(false);
   const [q, setQ] = useState("");
-  const [sheet, setSheet] = useState<null | "search" | "starred" | "new-chat" | "new-group">(null);
+  const [sheet, setSheet] = useState<null | "search" | "starred" | "new-chat" | "new-group" | "new-secret">(null);
   const topPad = useScrollTopPad(true);
 
   // Incoming friend requests (the Requests tab), refreshed with the inbox.
@@ -177,7 +177,8 @@ export default function MessagesScreen() {
 
   const openChat = (c: Pick<ChatConversation, "id" | "type" | "title" | "avatarUrl" | "other" | "muted">) => {
     if (c.type === "secret") {
-      Alert.alert("Secret chat", SECRET_NOTE);
+      // end-to-end encrypted: opens behind Face ID / the passcode (app/secret/[id].tsx)
+      router.push({ pathname: "/secret/[id]", params: { id: c.id, title: conversationTitle(c), avatar: c.other?.avatarUrl ?? "", handle: c.other?.handle ?? "", other: c.other?.id ?? "" } });
       return;
     }
     router.push({
@@ -234,6 +235,7 @@ export default function MessagesScreen() {
     choose("New message", [
       { label: "New chat", run: () => setSheet("new-chat") },
       { label: "New group", run: () => setSheet("new-group") },
+      { label: "New secret chat", run: () => setSheet("new-secret") },
     ]);
 
   const header = (
@@ -405,6 +407,25 @@ export default function MessagesScreen() {
             router.push({ pathname: "/chat/[id]", params: { id, title: person.displayName, avatar: person.avatarUrl ?? "", verified: person.isVerified ? "1" : "", handle: person.handle, other: person.id } });
           } catch {
             Alert.alert(`Can't message ${person.displayName}`, "Their settings may not allow new messages right now.");
+          }
+        }}
+      />
+      <PeoplePickerSheet
+        visible={sheet === "new-secret"}
+        title="New secret chat"
+        multi={false}
+        confirmLabel="Start"
+        onClose={() => setSheet(null)}
+        onDone={async ([person]) => {
+          if (!person) return;
+          try {
+            const { id } = await getApi().startSecretChat(person.id);
+            setSheet(null);
+            inbox.refresh();
+            router.push({ pathname: "/secret/[id]", params: { id, title: person.displayName, avatar: person.avatarUrl ?? "", handle: person.handle, other: person.id } });
+          } catch (e) {
+            const notSetUp = e instanceof FrenzsaveError && e.status === 409;
+            Alert.alert(notSetUp ? `${person.displayName} hasn't set up Secret Chats` : "Secret chat not started", notSetUp ? "They can turn them on by opening Secret Chats on frenzsave.com or in the app." : "Check your connection and try again.");
           }
         }}
       />

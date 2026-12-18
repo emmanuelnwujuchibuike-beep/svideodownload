@@ -42,7 +42,8 @@ export default function SecurityScreen() {
       <Card padded={false}>
         <SwitchRow title="Private History" detail={`Open Private only with ${name}`} value={locks.privateHistory} onChange={(v) => void change("privateHistory", v)} />
         <SwitchRow title="Wallet balance" detail={`Show your balances only after ${name}`} value={locks.walletBalance} onChange={(v) => void change("walletBalance", v)} />
-        <SwitchRow title="Wallet payments" detail={`Confirm every payment from your wallet with ${name}`} value={locks.walletPayments} onChange={(v) => void change("walletPayments", v)} last />
+        <SwitchRow title="Wallet payments" detail={`Confirm every payment from your wallet with ${name}`} value={locks.walletPayments} onChange={(v) => void change("walletPayments", v)} />
+        <SwitchRow title="Secret chats" detail={`Open your end-to-end encrypted chats only with ${name}`} value={locks.secretChats} onChange={(v) => void change("secretChats", v)} last />
       </Card>
     </Screen>
   );

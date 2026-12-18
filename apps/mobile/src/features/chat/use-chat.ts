@@ -77,7 +77,12 @@ export function useInbox(enabled: boolean, sessionKey: string | null) {
  * then delta syncs (`?since=`) whenever the realtime channel reports a change,
  * the app returns to the front, or a send completes.
  */
-export function useThread(conversationId: string) {
+export function useThread(conversationId: string, opts: { seal?: (plain: string) => { body: string; iv: string } } = {}) {
+  // A Secret Chat seals each text on this phone before it is sent (features/secret); the bubble keeps the plain text.
+  const sealRef = useRef(opts.seal);
+  useEffect(() => {
+    sealRef.current = opts.seal;
+  });
   const [thread, setThread] = useState<{ id: string; messages: ChatMessage[]; failed: boolean } | null>(null);
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const syncRef = useRef<() => void>(() => undefined);
@@ -169,7 +174,8 @@ export function useThread(conversationId: string) {
         update({ files: [...list], progress: 1 });
       }
       // The same clientId on a retry lets the server drop a duplicate if the first try did land.
-      const res = await getApi().sendMessage({ conversationId, body, clientId: p.clientId, ...(p.replyTo ? { replyToId: p.replyTo.id } : {}), ...(attachments ? { attachments } : {}), ...(p.meta ? { metadata: p.meta } : {}) });
+      const sealed = sealRef.current && !p.files?.length && !p.meta ? sealRef.current(body) : null;
+      const res = await getApi().sendMessage({ conversationId, body: sealed ? sealed.body : body, ...(sealed ? { encryptionIv: sealed.iv } : {}), clientId: p.clientId, ...(p.replyTo ? { replyToId: p.replyTo.id } : {}), ...(attachments ? { attachments } : {}), ...(p.meta ? { metadata: p.meta } : {}) });
       setPending((prev) => prev.map((x) => (x.clientId === p.clientId ? { ...x, state: "sent", serverId: res.id } : x)));
       syncRef.current();
     } catch {

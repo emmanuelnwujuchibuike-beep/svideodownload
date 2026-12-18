@@ -49,7 +49,6 @@ export function conversationTitle(c: Pick<ChatConversation, "type" | "title" | "
   return c.title ?? "Group chat";
 }
 
-export const SECRET_NOTE = "Secret chats are end-to-end encrypted and open on frenzsave.com for now.";
 
 /** The inbox row's preview line. */
 export function previewFor(c: Pick<ChatConversation, "type" | "lastBody" | "lastMessageKind" | "fromMe">): string {

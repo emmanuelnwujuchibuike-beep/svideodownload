@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SuggestionFilter, ChatSettings, ChatTheme, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
+import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SuggestionFilter, ChatSettings, ChatTheme, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -400,7 +400,27 @@ export class FrenzsaveClient {
   /** Your Frenz Coin wallet (balance only: the app never moves coins except a gift or a conversion you confirm). */
   async coinWallet(signal?: AbortSignal): Promise<CoinWallet> {
     const r = await this.action<CoinWallet>(`/api/coin/wallet`, { signal });
-    return { enabled: !!r.enabled, centsPerCoin: r.centsPerCoin || 100, walletNumber: r.walletNumber ?? null, hideBalance: !!r.hideBalance, availableCents: r.availableCents ?? 0, pendingCents: r.pendingCents ?? 0, heldCents: r.heldCents ?? 0, totalCents: r.totalCents ?? 0, nextReleaseAt: r.nextReleaseAt ?? null };
+    const d: Partial<CoinWallet["deposits"]> = r.deposits ?? {};
+    return {
+      enabled: !!r.enabled,
+      centsPerCoin: r.centsPerCoin || 100,
+      walletNumber: r.walletNumber ?? null,
+      hideBalance: !!r.hideBalance,
+      availableCents: r.availableCents ?? 0,
+      pendingCents: r.pendingCents ?? 0,
+      heldCents: r.heldCents ?? 0,
+      totalCents: r.totalCents ?? 0,
+      nextReleaseAt: r.nextReleaseAt ?? null,
+      deposits: { enabled: !!d.enabled, holdHours: d.holdHours ?? 0, minCents: d.minCents ?? 0, maxCents: d.maxCents ?? 0 },
+    };
+  }
+  /** Start adding Frenz Coins: the server records the attempt and returns the Bachs checkout to open. Nothing is credited yet. */
+  startCoinDeposit(amountCents: number, idempotencyKey: string): Promise<CoinDepositStart> {
+    return this.action(`/api/coin/deposits`, { method: "POST", body: { amountCents, idempotencyKey } });
+  }
+  /** Back from the checkout: ask the server, which asks Bachs. A redirect is never proof of payment. */
+  verifyCoinDeposit(reference: string): Promise<CoinDepositCheck> {
+    return this.action(`/api/coin/deposits/verify`, { method: "POST", body: { reference } });
   }
   /** Your Frenz Coin activity, newest first. */
   async coinHistory(cursor?: string | null, signal?: AbortSignal): Promise<Page<CoinEntry>> {

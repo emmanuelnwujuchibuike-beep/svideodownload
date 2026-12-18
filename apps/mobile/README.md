@@ -144,6 +144,10 @@ still works for the website), and add a test for each changed route.
   must use in-app purchase. Things bought on the website can unlock in the app only if the
   same items are also sold through IAP in the app. Korapay and crypto must not appear in
   the iOS purchase flow.
+  **Owner decision, 2026-12-18:** top-ups in the app go through the Bachs hosted checkout
+  (Wallet → Add Frenz Coins), not IAP. That goes against this guideline and can get a build
+  rejected or the app pulled; the risk was flagged and the owner chose it. If review objects,
+  switch Frenz Coin deposits off in Admin (that hides the button) or hide it on iOS only.
 - **3.1.5** — crypto deposits/withdrawals in the iOS app are restricted (wallets only from
   organization accounts, exchanges only where licensed). Keep them website-only.
 - **3.2.1(vii)** — person-to-person gifts can skip IAP only if 100 % goes to the receiver;

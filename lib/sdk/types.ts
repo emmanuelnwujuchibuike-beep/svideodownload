@@ -554,6 +554,31 @@ export interface CoinWallet {
   heldCents: number;
   totalCents: number;
   nextReleaseAt: string | null;
+  /** Adding Frenz Coins through the Bachs checkout: whether it's on, and the allowed amount in US cents. */
+  deposits: CoinDepositRules;
+}
+
+export interface CoinDepositRules {
+  enabled: boolean;
+  holdHours: number;
+  minCents: number;
+  maxCents: number;
+}
+
+/** A started deposit: open `url` (the Bachs hosted checkout), then verify `reference`. */
+export interface CoinDepositStart {
+  url: string;
+  reference: string;
+  amountCents: number;
+  holdHours: number;
+  reused: boolean;
+}
+
+/** What Bachs said about a deposit. on_hold = paid, credited, waiting out the hold. */
+export interface CoinDepositCheck {
+  status: "on_hold" | "pending" | "failed" | "review";
+  amountCents?: number;
+  releaseAt?: string;
 }
 
 export type CoinEntryKind = "deposit" | "transfer_in" | "transfer_out" | "transfer_fee" | "withdrawal" | "withdrawal_reversal" | "reversal" | "refund" | "adjustment" | "conversion_in" | "conversion_out" | "conversion_fee" | "purchase";

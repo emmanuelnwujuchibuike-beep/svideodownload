@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { isCoinDepositReference, settleCoinDeposit } from "@/lib/coin/deposits";
 import { subVerifyLimiter } from "@/lib/rate-limit";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,10 +16,8 @@ const schema = z.object({ reference: z.string().max(80) }).strict();
  * proof of payment. Settling is once per reference, so this, the webhook and the sweep racing credit once.
  */
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; either is verified with getUser.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   const burst = await subVerifyLimiter.limit(`coin-deposit-verify:${user.id}`);
   if (!burst.success) return NextResponse.json({ error: "Too many checks — wait a moment." }, { status: 429 });

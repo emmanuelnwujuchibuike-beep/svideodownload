@@ -1,7 +1,7 @@
 /**
  * Wallet — opened from your Profile (the app keeps it there, not as its own page). Your Frenz Coins and Gift Coins,
- * converting between them, your coin activity and your Gift Box. There is no Send here: coins go to people as gifts,
- * from their profile or in a chat. Every amount is the server's (/api/coin/*, /api/gift/*); nothing is sample data.
+ * adding Frenz Coins through the Bachs checkout (no Apple in-app purchase), converting between them, your coin activity
+ * and your Gift Box. There is no Send here: coins go to people as gifts, from their profile or in a chat. Every amount is the server's (/api/coin/*, /api/gift/*); nothing is sample data.
  */
 import {
   coinText,
@@ -24,6 +24,7 @@ import { ActivityIndicator, Alert, Image, Pressable, TextInput, View } from "rea
 import { GlassSurface } from "@/components/Glass";
 import { Sheet } from "@/components/Sheet";
 import { AppText, Button, Card, EmptyState, Icon, Notice, Screen, ScreenHeader, Segmented } from "@/components/ui";
+import { AddCoinsSheet } from "@/features/wallet/AddCoinsSheet";
 import { parseCoinAmount } from "@/features/wallet/amount";
 import { getApi } from "@/lib/api";
 import { chatTime } from "@/lib/format";
@@ -226,6 +227,7 @@ export default function WalletScreen() {
   const [list, setList] = useState<{ tab: Tab; items: (CoinEntry | GiftHistoryItem)[]; next: string | null; nonce: number } | null>(null);
   const [more, setMore] = useState(false);
   const [converting, setConverting] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     const ctl = new AbortController();
@@ -327,6 +329,7 @@ export default function WalletScreen() {
         </AppText>
       ) : null}
 
+      {coin.deposits.enabled ? <Button label="Add Frenz Coins" icon="add-circle-outline" onPress={() => setAdding(true)} /> : null}
       <Button label="Convert" variant="outline" icon="swap-horizontal" onPress={() => setConverting(true)} />
       <AppText variant="caption" tone="secondary">
         To send coins, open someone&apos;s profile or a chat and tap Gift.
@@ -369,6 +372,7 @@ export default function WalletScreen() {
           Alert.alert("Converted", "Your balances are updated.");
         }}
       />
+      <AddCoinsSheet visible={adding} coin={coin} onClose={() => setAdding(false)} onDone={() => setNonce((n) => n + 1)} />
     </Screen>
   );
 }

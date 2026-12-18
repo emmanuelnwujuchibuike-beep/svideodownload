@@ -5,7 +5,7 @@ import { beginCoinDeposit } from "@/lib/coin/deposits";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { africaCheckout } from "@/lib/payments/region";
 import { aiJobCreateLimiter } from "@/lib/rate-limit";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,10 +23,8 @@ const schema = z.object({ amountCents: z.number().int().positive().max(100_000_0
  * sit on hold before they can be spent.
  */
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; either is verified with getUser.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   if (!user.email) return NextResponse.json({ error: "Add an email address to your account first." }, { status: 400 });
   const burst = await aiJobCreateLimiter.limit(`coin-deposit:${user.id}`);

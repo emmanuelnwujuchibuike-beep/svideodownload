@@ -4,6 +4,16 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0l · 2026-12-18 — Native app: Archived chip, Add Frenz Coins through Bachs (pushed to main)
+
+- **Messages inbox:** Archived is now a chip beside All / Unread / Groups / Requests (it was a row under the list).
+- **Add Frenz Coins in the app** (`apps/mobile/src/features/wallet/AddCoinsSheet.tsx`): the website's Bachs hosted checkout.
+  `/api/coin/deposits` and `/verify` now take the app's Bearer. The SDK has `startCoinDeposit` and `verifyCoinDeposit`, and
+  `coinWallet().deposits` carries the min, max and hold. The checkout opens in the in-app browser; when it closes the app verifies the
+  reference. The webhook credits it regardless. No Apple IAP: an owner decision, with the 3.1.1 risk noted in `apps/mobile/README.md`.
+- **Not built yet:** Bachs virtual accounts (no API spec in the repo; docs.bachs.io isn't reachable from the dev sandbox).
+  AI credits, ad campaigns and subscriptions in the app are not paid from the wallet yet.
+
 ## 0k · 2026-12-18 — Native app: wallet in Profile, gifts, other profiles, chat options (pushed to main)
 
 - **Routes that now take the app's Bearer** (getRequestSupabase, verified with getUser): `/api/coin/wallet`, `/api/coin/history`,

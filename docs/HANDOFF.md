@@ -4,6 +4,17 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0w · 2026-12-18 — App: every build kept up to date (preview APK, Play Store, App Store)
+
+Owner: "make all updates build on all — App Store and Play Store — so one doesn't lag behind". `.github/workflows/mobile-preview.yml` is now the release pipeline. On every app push to main, once the checks pass:
+
+1. It publishes the EAS Update to **both** channels: `preview` (the test APK) and `production` (the store builds).
+2. `runtimeVersion` is now the native **fingerprint** (app.json), so an update only reaches builds whose native layer matches and can never crash an older binary.
+3. When the fingerprint has no build yet (a native change), it starts the missing builds: Android preview, Android production, and iOS production once the repo variable `IOS_RELEASES=on`. It checks `eas build:list --runtime-version` first, so a build is never started twice.
+4. Production Android builds auto-submit to Play internal testing once the `GOOGLE_SERVICE_ACCOUNT_JSON` secret exists. Google requires the first .aab to be uploaded by hand.
+
+Builds made before this change (runtime "1.0.0", including the first preview APK and the first production .aab) no longer receive updates. Use the builds this pipeline starts.
+
 ## 0v · 2026-12-18 — App: premium loader, TikTok-style instant feed video, instant History
 
 - **Loader** (`src/components/AppLoader.tsx`): a soft light sweeps across the F, clipped to the letter itself; a slim violet line shows only on a slow start; a FRENZ wordmark sits at the foot. On the way out the F lifts while the page fades. It now also waits (max `LOADER_FEED_WAIT_MS` 2.5 s, 6 s failsafe) for the feed's first video to draw its first frame (`src/lib/boot-signal.ts`), so the feed opens already playing.

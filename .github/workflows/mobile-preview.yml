@@ -1,21 +1,33 @@
-# Frenz native app → Expo Go preview, built in the cloud (no computer needed).
+# Frenz native app → every build kept up to date (owner 2026-12-18: "make all updates build on all — App Store and
+# Play Store — so one doesn't lag behind").
 #
-# On every push to main that touches the app (or on "Run workflow"),
-# this publishes the app's JavaScript as an EAS Update to the owner's Expo account.
-# Open it on a phone: expo.dev → project "frenz" → Updates → the newest one →
-# "Open with Expo Go" / scan its QR code.
+# On every push to main that touches the app (or "Run workflow"), after the app's checks pass:
+#
+# 1. The app's JavaScript goes out as an EAS Update to BOTH channels: `preview` (the test APK) and `production`
+#    (the Play Store / App Store builds). Every installed build picks it up on its next launch.
+# 2. Each build carries its native layer's fingerprint as its runtime version (app.json: runtimeVersion policy
+#    "fingerprint"). An update only reaches builds whose native layer matches it, so an update can never crash a
+#    build that lacks the native code it needs.
+# 3. When the native layer has changed (a new native library, a permission text, the icon or splash), no build has
+#    the new fingerprint yet — so this starts one: Android preview (APK) and Android production (Play Store .aab),
+#    and iOS production once the Apple account is ready (repo variable IOS_RELEASES = "on"). A build already
+#    running or finished for that fingerprint is never started twice.
+#
+# Store uploads happen by themselves once the store keys exist:
+#   GOOGLE_SERVICE_ACCOUNT_JSON  secret — a Play Console service account key (JSON). Production Android builds are
+#                                then sent to the Play Store's internal testing track. (Google requires the very
+#                                first .aab to be uploaded by hand in Play Console.)
+#   IOS_RELEASES = "on"          variable — and the App Store Connect key set up once with `eas credentials`.
 #
 # Secrets (repo Settings → Secrets and variables → Actions):
 #   EXPO_TOKEN                     required — an expo.dev access token
 #   EXPO_PUBLIC_SUPABASE_URL       optional — same value as the website's NEXT_PUBLIC_SUPABASE_URL
 #   EXPO_PUBLIC_SUPABASE_ANON_KEY  optional — the PUBLIC anon key only, never the service-role key
 #   EXPO_PUBLIC_CF_STREAM_CUSTOMER_CODE optional — the website's NEXT_PUBLIC_CF_STREAM_CUSTOMER_CODE
-# Without the Supabase pair the app opens but shows that sign-in isn't set up.
-name: Mobile preview (Expo Go)
+name: Mobile release (updates + builds)
 
 on:
   push:
-    # main is where the app lives now; the old feat/mobile-phase-0 branch is merged and no longer updated
     branches: [main]
     paths:
       - "apps/mobile/**"
@@ -28,15 +40,24 @@ permissions:
   contents: read
 
 concurrency:
-  group: mobile-preview-${{ github.ref }}
-  cancel-in-progress: true
+  group: mobile-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  update:
+  release:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: apps/mobile
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_CF_STREAM_CUSTOMER_CODE: ${{ secrets.EXPO_PUBLIC_CF_STREAM_CUSTOMER_CODE }}
+      # Google sign-in: needs frenz://** in Supabase → Authentication → URL Configuration → Redirect URLs.
+      EXPO_PUBLIC_AUTH_GOOGLE: "1"
+      IOS_RELEASES: ${{ vars.IOS_RELEASES }}
+      HAS_PLAY_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON != '' }}
     steps:
       - name: Check for EXPO_TOKEN
         working-directory: .
@@ -65,21 +86,59 @@ jobs:
       - name: Checks
         run: npm run typecheck && npm run lint && npm test
 
-      # app.json already names the Expo project (owner + extra.eas.projectId). This
-      # fills in its update settings on this runner's copy only; nothing is committed back.
-      - name: Configure updates
-        run: eas update:configure --platform all --non-interactive
-
-      - name: Publish update
+      # Builds run on EAS's machines, which don't see this job's env: the public settings go into this runner's
+      # copy of eas.json (nothing is committed back). The Play key, when there is one, too.
+      - name: Public settings and store keys for builds
         env:
-          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
-          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
-          EXPO_PUBLIC_CF_STREAM_CUSTOMER_CODE: ${{ secrets.EXPO_PUBLIC_CF_STREAM_CUSTOMER_CODE }}
-          # Google sign-in: needs frenz://** in Supabase → Authentication → URL Configuration → Redirect URLs.
-          EXPO_PUBLIC_AUTH_GOOGLE: "1"
-        run: eas update --branch preview --message "${{ github.sha }}" --non-interactive
-
-      - name: Where to open it
+          PLAY_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
         run: |
-          echo "### Open in Expo Go" >> "$GITHUB_STEP_SUMMARY"
-          echo "https://expo.dev/accounts/emmanuelstudio/projects/frenz/updates — tap the newest update, then **Open with Expo Go** (or scan its QR code)." >> "$GITHUB_STEP_SUMMARY"
+          node -e '
+            const fs = require("fs");
+            const eas = JSON.parse(fs.readFileSync("eas.json", "utf8"));
+            for (const profile of ["preview", "production"]) {
+              const env = (eas.build[profile].env ??= {});
+              for (const k of ["EXPO_PUBLIC_SUPABASE_URL", "EXPO_PUBLIC_SUPABASE_ANON_KEY", "EXPO_PUBLIC_CF_STREAM_CUSTOMER_CODE"])
+                if (process.env[k]) env[k] = process.env[k];
+            }
+            if (process.env.PLAY_KEY) {
+              fs.writeFileSync("google-service-account.json", process.env.PLAY_KEY, { mode: 0o600 });
+              eas.submit.production.android = { serviceAccountKeyPath: "./google-service-account.json", track: "internal" };
+            }
+            fs.writeFileSync("eas.json", JSON.stringify(eas, null, 2));
+          '
+
+      # 1. the JavaScript, to every installed build whose native layer matches
+      - name: Update the test APK (preview)
+        run: eas update --branch preview --message "${{ github.sha }}" --non-interactive
+      - name: Update the store builds (production)
+        run: eas update --branch production --message "${{ github.sha }}" --non-interactive
+
+      # 2–3. a native change: start the builds no one has yet
+      - name: Build what's missing for this native layer
+        run: |
+          summary="$GITHUB_STEP_SUMMARY"
+          echo "### Mobile release" >> "$summary"
+          echo "Update published to **preview** and **production**." >> "$summary"
+          want() { # platform profile
+            local rv count
+            rv=$(npx expo-updates runtimeversion:resolve --platform "$1" 2>/dev/null | tail -1 | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).runtimeVersion))')
+            count=$(eas build:list --platform "$1" --build-profile "$2" --runtime-version "$rv" --limit 10 --json --non-interactive 2>/dev/null \
+              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const b=JSON.parse(s);console.log(b.filter(x=>!["ERRORED","CANCELED"].includes(x.status)).length)}catch{console.log(0)}})')
+            if [ "$count" -gt 0 ]; then
+              echo "- $1 · $2: up to date (native layer \`${rv:0:8}\`)" >> "$summary"
+              return
+            fi
+            local submit=""
+            if [ "$2" = "production" ] && { [ "$1" = "ios" ] || [ "$HAS_PLAY_KEY" = "true" ]; }; then submit="--auto-submit"; fi
+            echo "- $1 · $2: native layer changed (\`${rv:0:8}\`) → **new build started** $submit" >> "$summary"
+            eas build --platform "$1" --profile "$2" --non-interactive --no-wait $submit
+          }
+          want android preview
+          want android production
+          if [ "$IOS_RELEASES" = "on" ]; then
+            want ios production
+          else
+            echo "- ios: waiting for the Apple Developer account (set the repo variable IOS_RELEASES to on)" >> "$summary"
+          fi
+          echo "" >> "$summary"
+          echo "Builds and their download links: https://expo.dev/accounts/emmanuelstudio/projects/frenz/builds" >> "$summary"

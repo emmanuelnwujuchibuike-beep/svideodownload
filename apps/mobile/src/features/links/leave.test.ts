@@ -30,4 +30,13 @@ describe("leaving the app", () => {
     expect(leaveText("frenzsave.com").body).toContain("frenzsave.com");
     expect(leaveText("frenzsave.com").title).toMatch(/leaving/);
   });
+  it("🔴 checkout opens in the in-app sheet with no leaving notice (owner 2026-12-18)", () => {
+    const sheet = readFileSync(join(SRC, "features/wallet/AddCoinsSheet.tsx"), "utf8");
+    expect(sheet).toMatch(/openCheckout\(dep\.url\)/);
+    expect(sheet).not.toMatch(/confirmLeave\(|openExternal\(/);
+    const leave = readFileSync(join(SRC, "features/links/leave.ts"), "utf8");
+    const checkout = leave.slice(leave.indexOf("export async function openCheckout"));
+    expect(checkout).toMatch(/PAGE_SHEET/);
+    expect(checkout).not.toMatch(/Linking\.openURL/);
+  });
 });

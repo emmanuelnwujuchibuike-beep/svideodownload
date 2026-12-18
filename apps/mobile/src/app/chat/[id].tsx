@@ -27,6 +27,7 @@ import { typingSettingOn, useOnline, useTyping } from "@/features/chat/live";
 import { nextReaction, pollIdOf, quoteText, typingLabel, type MessageAction } from "@/features/chat/message-actions";
 import { useThread } from "@/features/chat/use-chat";
 import { useMe } from "@/features/me/use-me";
+import { Sticker } from "@/features/gift/Sticker";
 import { getApi } from "@/lib/api";
 import { choose } from "@/lib/choose";
 import { clockTime } from "@/lib/format";
@@ -123,7 +124,7 @@ function MessageBody({ m }: { m: ChatMessage }) {
   if (content.kind === "gift") {
     return (
       <View style={{ alignItems: "center", gap: 4, minWidth: 140 }}>
-        {content.imageUrl ? <Image source={{ uri: content.imageUrl }} accessibilityLabel={content.name} style={{ width: 96, height: 96 }} resizeMode="contain" /> : <Icon name="gift" size={56} color={color} />}
+        <Sticker url={content.imageUrl} size={96} label={content.name} />
         <AppText variant="bodyStrong" style={{ color }}>
           {content.quantity > 1 ? `${content.quantity} × ${content.name}` : content.name}
         </AppText>

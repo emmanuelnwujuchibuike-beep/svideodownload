@@ -43,7 +43,7 @@ function CreatorAvatar({ uri }: { uri: string | null | undefined }) {
   );
 }
 
-function VideoStage({ source, paused, onProgress, onEnd, poster }: { source: MediaSource; paused: boolean; onProgress(p: number): void; onEnd(): void; poster: string | null }) {
+function VideoStage({ source, paused, onProgress, onEnd, onError, poster }: { source: MediaSource; paused: boolean; onProgress(p: number): void; onEnd(): void; onError(): void; poster: string | null }) {
   const player = useVideoPlayer({ uri: source.uri, headers: source.headers }, (p) => {
     p.loop = false;
     p.timeUpdateEventInterval = 0.2;
@@ -55,6 +55,10 @@ function VideoStage({ source, paused, onProgress, onEnd, poster }: { source: Med
     if (d > 0) onProgress(Math.min(1, currentTime / d));
   });
   useEventListener(player, "playToEnd", onEnd);
+  // the app's own message, not iOS's crossed-out play icon, when a file won't play
+  useEventListener(player, "statusChange", ({ status }) => {
+    if (status === "error") onError();
+  });
   return (
     <>
       {poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="contain" blurRadius={0} /> : null}
@@ -76,7 +80,7 @@ export default function HistoryViewer() {
   const index = Math.max(0, queue.findIndex((r) => r.id === currentId));
   const r = queue[index] ?? null;
 
-  const [source, setSource] = useState<{ id: string; src: MediaSource | null; error: boolean } | null>(null);
+  const [source, setSource] = useState<{ id: string; src: MediaSource | null; error: boolean; server?: boolean } | null>(null);
   const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
   const [holding, setHolding] = useState(false);
@@ -95,6 +99,18 @@ export default function HistoryViewer() {
     // the source only changes with the item, not with its favourite or Private marks
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [r?.id]);
+
+  // The Photos copy wouldn't play: try the server's copy once, then say so.
+  const playFailed = () => {
+    if (!r) return;
+    const tried = source?.id === r.id && source.server;
+    if (tried) return setSource({ id: r.id, src: null, error: true, server: true });
+    setSource(null);
+    mediaSourceFor(r, true).then(
+      (src) => setSource((s) => (s === null ? { id: r.id, src, error: false, server: true } : s)),
+      () => setSource((s) => (s === null ? { id: r.id, src: null, error: true, server: true } : s)),
+    );
+  };
 
   const close = () => router.back();
   const go = (to: number) => {
@@ -147,13 +163,13 @@ export default function HistoryViewer() {
             <AppText variant="heading" style={{ color: white, textAlign: "center" }}>
               Couldn&apos;t play this
             </AppText>
-            <AppText style={{ color: white, opacity: 0.75, textAlign: "center" }}>It may have been deleted from Photos. You can save it again from its link.</AppText>
+            <AppText style={{ color: white, opacity: 0.75, textAlign: "center" }}>It may have been deleted from Photos, or the link no longer works. You can save it again from its link.</AppText>
             <GlassButton icon="download-outline" label="Save again" dark onPress={() => router.replace({ pathname: "/scan-rewatch", params: { link: r.url } })} />
           </View>
         ) : r.kind === "image" ? (
-          <Image source={{ uri: current.src.uri, headers: current.src.headers }} style={StyleSheet.absoluteFill} resizeMode="contain" accessibilityLabel={r.title || "Saved picture"} />
+          <Image source={{ uri: current.src.uri, headers: current.src.headers }} style={StyleSheet.absoluteFill} resizeMode="contain" onError={playFailed} accessibilityLabel={r.title || "Saved picture"} />
         ) : (
-          <VideoStage key={r.id} source={current.src} paused={paused || holding} poster={r.kind === "audio" ? r.thumbnail : null} onProgress={setProgress} onEnd={() => (total > 1 ? go(index + 1) : setProgress(1))} />
+          <VideoStage key={`${r.id}:${current.src.uri}`} source={current.src} onError={playFailed} paused={paused || holding} poster={r.kind === "audio" ? r.thumbnail : null} onProgress={setProgress} onEnd={() => (total > 1 ? go(index + 1) : setProgress(1))} />
         )}
 
         {/* Tap zones: left = previous, middle = pause, right = next; hold anywhere to pause and hide the controls. */}

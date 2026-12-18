@@ -17,6 +17,7 @@ import { Sheet } from "@/components/Sheet";
 import { AppText, Button, Card, EmptyState, Icon, Notice, Screen, ScreenHeader, Segmented } from "@/components/ui";
 import { categoriesOf, faceValueText, filterProducts, ORDER_POLL_LIMIT, ORDER_POLL_MS, STAGE_TEXT } from "@/features/store/store-spec";
 import { getApi } from "@/lib/api";
+import { confirmWalletPayment } from "@/lib/device-lock";
 import { chatTime } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -155,6 +156,7 @@ function BuySheet({ product, coin, onClose, onBought }: { product: StoreProduct 
   const buy = async () => {
     if (busy) return;
     if (key.current?.id !== product.id || key.current.cents !== product.priceCents) key.current = { id: product.id, cents: product.priceCents, key: giftKey().replace("gift_", "store_") };
+    if (!(await confirmWalletPayment(`Pay ${fcText(product.priceCents, coin.centsPerCoin)} from your wallet`))) return;
     setBusy(true);
     setError(null);
     try {

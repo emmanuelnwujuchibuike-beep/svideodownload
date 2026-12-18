@@ -13,10 +13,11 @@
 import type { OwnProfile } from "@frenzsave/sdk";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   Image,
   Platform,
   Pressable,
@@ -40,6 +41,7 @@ import {
   Notice,
   Screen,
 } from "@/components/ui";
+import { coverStretch } from "@/features/me/cover-stretch";
 import { PhotoViewer } from "@/features/me/PhotoViewer";
 import { openPhotoMenu } from "@/features/me/profile-photo";
 import { WalletCard } from "@/features/wallet/WalletCard";
@@ -76,6 +78,9 @@ function joinedLabel(iso: string): string | null {
 }
 
 /** The cover: the member's banner fading into the page, or the light violet + pink glow (never a heavy colour block). */
+/** The page's scroll, for the cover to stretch with a pull-down (features/me/cover-stretch.ts). */
+const PageScroll = createContext<Animated.Value | null>(null);
+
 function Cover({
   bannerUrl,
   children,
@@ -93,8 +98,10 @@ function Cover({
 }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const scrollY = useContext(PageScroll);
+  const height = 176 + insets.top;
   return (
-    <View style={{ height: 176 + insets.top }}>
+    <View style={{ height }}>
       {/* iOS lets the page be pulled down past its top: with no cover picture, show the cover's tint there too.
           The tint belongs to the cover only (owner 2026-12-18) — with a picture, the page's own ground shows. */}
       {Platform.OS === "ios" && !bannerUrl ? (
@@ -112,7 +119,7 @@ function Cover({
           }}
         />
       ) : null}
-      <View style={{ height: 176 + insets.top, overflow: "hidden" }}>
+      <Animated.View style={{ height, overflow: "hidden", transform: scrollY ? coverStretch(scrollY, height) : [] }}>
         {bannerUrl ? (
           <>
             <Image
@@ -164,7 +171,7 @@ function Cover({
         >
           {children}
         </View>
-      </View>
+      </Animated.View>
       {onEditCover && !bannerUrl ? (
         <Pressable
           accessibilityRole="button"
@@ -650,6 +657,7 @@ function SignedIn({
 }
 
 export default function ProfileScreen() {
+  const [scrollY] = useState(() => new Animated.Value(0));
   const router = useRouter();
   const { theme } = useTheme();
   const auth = useAuth();
@@ -700,10 +708,12 @@ export default function ProfileScreen() {
 
   if (signedIn && state.status === "ready") {
     return (
-      <View style={{ flex: 1 }}>
+      <PageScroll.Provider value={scrollY}>
+        <View style={{ flex: 1 }}>
         <Screen
           edges={[]}
           fullBleed
+          scrollY={scrollY}
           contentStyle={{ paddingHorizontal: 0, gap: 0 }}
         >
           <SignedIn
@@ -716,15 +726,18 @@ export default function ProfileScreen() {
           />
         </Screen>
         {bar}
-      </View>
+        </View>
+      </PageScroll.Provider>
     );
   }
 
   return (
+    <PageScroll.Provider value={scrollY}>
     <View style={{ flex: 1 }}>
       <Screen
         edges={[]}
         fullBleed
+        scrollY={scrollY}
         contentStyle={{ paddingHorizontal: 0, gap: 0 }}
       >
         <Cover bannerUrl={null} />
@@ -808,5 +821,6 @@ export default function ProfileScreen() {
       </Screen>
       {bar}
     </View>
+    </PageScroll.Provider>
   );
 }

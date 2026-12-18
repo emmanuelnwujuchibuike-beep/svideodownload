@@ -20,14 +20,16 @@ import {
 } from "@frenzsave/sdk";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Image, Pressable, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, TextInput, View } from "react-native";
 
 import { GlassSurface } from "@/components/Glass";
 import { Sheet } from "@/components/Sheet";
 import { AppText, Button, Card, EmptyState, Icon, Notice, Screen, ScreenHeader, Segmented } from "@/components/ui";
 import { AddCoinsSheet } from "@/features/wallet/AddCoinsSheet";
 import { parseCoinAmount } from "@/features/wallet/amount";
+import { Sticker } from "@/features/gift/Sticker";
 import { getApi } from "@/lib/api";
+import { closeBalance, confirmWalletPayment, openBalance, useLocks } from "@/lib/device-lock";
 import { chatTime } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -101,6 +103,7 @@ function ConvertSheet({ visible, rules, coin, gift, onClose, onDone }: { visible
     if (!rules || !amount || !preview?.ok || short || busy) return;
     const sig = `${direction}:${amount}:${rules.version}`;
     if (key.current?.sig !== sig) key.current = { sig, key: giftKey().replace("gift_", "conv_") };
+    if (!(await confirmWalletPayment(`Convert ${from} to ${to}`))) return;
     setBusy(true);
     setError(null);
     try {
@@ -192,7 +195,7 @@ function GiftRow({ g, box }: { g: GiftHistoryItem; box: GiftBox }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingVertical: 10 }}>
       <View style={{ width: 44, height: 44, borderRadius: 12, overflow: "hidden", backgroundColor: theme.colors.fill, alignItems: "center", justifyContent: "center" }}>
-        {g.sticker.imageUrl ? <Image source={{ uri: g.sticker.imageUrl }} style={{ width: 44, height: 44 }} accessibilityIgnoresInvertColors /> : <Icon name="gift-outline" size={20} />}
+        <Sticker url={g.sticker.imageUrl} size={44} />
       </View>
       <View style={{ flex: 1 }}>
         <AppText variant="bodyStrong" numberOfLines={1}>
@@ -224,7 +227,10 @@ export default function WalletScreen() {
   const [rules, setRules] = useState<ConversionRules | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
+  // The person's own "hide balance" choice (saved on the server). The balance lock (Security) hides it as well,
+  // until Face ID or the passcode opens it for this visit.
   const [shown, setShown] = useState(true);
+  const { locks, balanceOpen } = useLocks();
   const [tab, setTab] = useState<Tab>("activity");
   const [list, setList] = useState<{ tab: Tab; items: (CoinEntry | GiftHistoryItem)[]; next: string | null; nonce: number } | null>(null);
   const [more, setMore] = useState(false);
@@ -308,22 +314,31 @@ export default function WalletScreen() {
   const hold = gift && gift.pending > 0 ? `${coinText(gift.pending)} on hold${gift.nextReleaseAt ? ` until ${chatTime(gift.nextReleaseAt)}` : ""}` : null;
   const coinHold = coin.pendingCents > 0 ? `${fcText(coin.pendingCents, coin.centsPerCoin)} on hold` : null;
   const current = list && list.tab === tab && list.nonce === nonce ? list : null;
+  const visible = shown && (!locks.walletBalance || balanceOpen);
+  const toggle = async () => {
+    if (visible) {
+      setShown(false);
+      closeBalance();
+      return;
+    }
+    if (await openBalance()) setShown(true);
+  };
 
   return (
     <Screen edges={[]}>
       <ScreenHeader
         title="Wallet"
         right={
-          <Pressable accessibilityRole="button" accessibilityLabel={shown ? "Hide balances" : "Show balances"} hitSlop={10} onPress={() => setShown((s) => !s)}>
-            <Icon name={shown ? "eye-outline" : "eye-off-outline"} size={22} />
+          <Pressable accessibilityRole="button" accessibilityLabel={visible ? "Hide balances" : "Show balances"} hitSlop={10} onPress={() => void toggle()}>
+            <Icon name={visible ? "eye-outline" : "eye-off-outline"} size={22} />
           </Pressable>
         }
       />
       <WhatThisIs />
 
       <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
-        <Balance title="Frenz Coins" icon="wallet-outline" value={shown ? fcText(coin.availableCents, coin.centsPerCoin) : "••••"} sub={shown ? coinHold : null} />
-        <Balance title="Gift Coins" icon="gift-outline" value={shown ? (gift ? coinText(gift.available) : "—") : "••••"} sub={shown ? hold : null} />
+        <Balance title="Frenz Coins" icon="wallet-outline" value={visible ? fcText(coin.availableCents, coin.centsPerCoin) : "••••"} sub={visible ? coinHold : null} />
+        <Balance title="Gift Coins" icon="gift-outline" value={visible ? (gift ? coinText(gift.available) : "—") : "••••"} sub={visible ? hold : null} />
       </View>
       {coin.walletNumber ? (
         <AppText variant="caption" tone="secondary">

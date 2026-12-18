@@ -3,10 +3,11 @@
  * section in app/account/[section].tsx; help pages open in the in-app browser.
  */
 import { useRouter, type Href } from "expo-router";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { AppText, Card, ListRow, Screen, ScreenHeader, Segmented } from "@/components/ui";
+import { useLocks } from "@/lib/device-lock";
 import { env } from "@/lib/env";
 import { useTheme, type ThemeMode } from "@/theme/ThemeProvider";
 import { openExternal } from "@/features/links/leave";
@@ -36,6 +37,7 @@ export default function SettingsScreen() {
   const { mode, setMode } = useTheme();
   const auth = useAuth();
   const signedIn = auth.status === "signed-in";
+  const { locks } = useLocks();
   const open = (section: string) => () => router.push(`/account/${section}` as Href);
 
   return (
@@ -67,7 +69,8 @@ export default function SettingsScreen() {
             <Card padded={false}>
               <ListRow icon="phone-portrait-outline" title="Sessions and devices" detail="Where you're signed in" onPress={open("sessions")} />
               <ListRow icon="key-outline" title="Change password" onPress={open("password")} />
-              <ListRow icon="lock-closed-outline" title="Private History" detail="Protected with your PIN" soon />
+              <ListRow icon="scan-outline" title={Platform.OS === "ios" ? "Face ID & passcode" : "Unlock & PIN"} detail="Private History, wallet balance and payments" onPress={() => router.push("/security")} />
+              <ListRow icon="lock-closed-outline" title="Private History" detail={locks.privateHistory ? `Locked with ${Platform.OS === "ios" ? "Face ID or passcode" : "your fingerprint or PIN"}` : "Not locked"} onPress={() => router.push("/security")} />
               <ListRow icon="download-outline" title="Your data and account" detail="Download your data or delete your account" onPress={open("data")} last />
             </Card>
           </Group>

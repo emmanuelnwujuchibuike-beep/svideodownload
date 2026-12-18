@@ -4,7 +4,6 @@
  * search, and per-item Favourite, Save again, Copy link, Move to Private and Remove. Private opens only after
  * Face ID, Touch ID or the phone's passcode, and locks again when you leave.
  */
-import * as LocalAuthentication from "expo-local-authentication";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
@@ -37,6 +36,7 @@ import {
   type KindFilter,
 } from "@/features/history/history-state";
 import { history, useHistory } from "@/features/history/store";
+import { unlockPrivateHistory, useLocks } from "@/lib/device-lock";
 import { relativeTime } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -216,33 +216,15 @@ export default function HistoryScreen() {
   const list = visible(items, { tab, kind, query });
   const count = (t: HistoryTab) =>
     visible(items, { tab: t, kind: "all", query: "" }).length;
-  const locked = tab === "private" && !unlocked;
+  const { locks } = useLocks();
+  // Settings › Face ID & passcode can turn this lock off; then Private opens straight away.
+  const locked = tab === "private" && !unlocked && locks.privateHistory;
 
   async function unlock() {
     setLockError(null);
-    try {
-      const enrolled =
-        (await LocalAuthentication.hasHardwareAsync()) &&
-        (await LocalAuthentication.isEnrolledAsync());
-      const res = await LocalAuthentication.authenticateAsync({
-        promptMessage: "Unlock Private",
-        fallbackLabel: "Use passcode",
-        disableDeviceFallback: false,
-      });
-      if (res.success) setUnlocked(true);
-      else if (!enrolled && res.error === "not_enrolled")
-        setLockError(
-          "Set up Face ID, Touch ID or a passcode on this phone to use Private.",
-        );
-      else if (
-        res.error !== "user_cancel" &&
-        res.error !== "system_cancel" &&
-        res.error !== "app_cancel"
-      )
-        setLockError("Couldn't unlock Private. Try again.");
-    } catch {
-      setLockError("Couldn't unlock Private. Try again.");
-    }
+    const r = await unlockPrivateHistory();
+    if (r === "ok") setUnlocked(true);
+    else if (r === "failed") setLockError("Couldn't unlock Private. Try again.");
   }
 
   const menu = (r: HistoryRecord) => openHistoryMenu(r, router);
@@ -402,7 +384,7 @@ export default function HistoryScreen() {
           <EmptyState
             icon="lock-closed-outline"
             title="Private is locked"
-            body="What you move to Private stays out of your other tabs. Unlock it with Face ID, Touch ID or your phone's passcode."
+            body="What you move to Private stays out of your other tabs. Unlock it with Face ID, Touch ID or your phone's passcode. You can change this in Settings › Face ID & passcode."
             tag={null}
             action={
               <Button

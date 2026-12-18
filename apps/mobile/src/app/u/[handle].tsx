@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
-import { GlassButton } from "@/components/Glass";
+import { HeaderGlassButton } from "@/components/Glass";
 import { PostGrid } from "@/components/PostGrid";
 import { AppText, Avatar, Button, Card, EmptyState, Icon, Notice } from "@/components/ui";
 import { REPORT_REASONS } from "@/features/chat/options-spec";
@@ -162,7 +162,7 @@ export default function PersonScreen() {
         options={{
           title: "",
           headerTransparent: true,
-          headerRight: () => (signedIn ? <GlassButton icon="ellipsis-horizontal" accessibilityLabel="More" size={38} onPress={more} /> : null),
+          headerRight: () => (signedIn ? <HeaderGlassButton icon="ellipsis-horizontal" accessibilityLabel="More" onPress={more} /> : null),
         }}
       />
       <ScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={{ paddingBottom: theme.spacing.xxxl }}>

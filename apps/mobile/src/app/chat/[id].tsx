@@ -17,7 +17,7 @@ import { ActivityIndicator, Alert, FlatList, Image, KeyboardAvoidingView, Platfo
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/AuthProvider";
-import { GlassButton, GlassSurface } from "@/components/Glass";
+import { GlassButton, GlassSurface, HeaderGlassButton } from "@/components/Glass";
 import { AppText, Avatar, Button, EmptyState, Icon } from "@/components/ui";
 import { ChatOptionsSheet } from "@/features/chat/ChatOptions";
 import { GiftSheet } from "@/features/gift/GiftSheet";
@@ -373,7 +373,7 @@ export default function ChatScreen() {
             </View>
           ),
           headerRight: () => (
-            <GlassButton icon="ellipsis-horizontal" accessibilityLabel="Chat options" size={38} onPress={openMenu} />
+            <HeaderGlassButton icon="ellipsis-horizontal" accessibilityLabel="Chat options" onPress={openMenu} />
           ),
         }}
       />

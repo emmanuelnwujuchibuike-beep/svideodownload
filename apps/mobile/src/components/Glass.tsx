@@ -173,3 +173,22 @@ export function GlassButton({
     </Pressable>
   );
 }
+
+/** iOS 26+ wraps every navigation-bar button in its own Liquid Glass bubble (UIBarButtonItem). */
+export function nativeBarDrawsGlass(os: string = Platform.OS, version: string | number = Platform.Version): boolean {
+  return os === "ios" && parseInt(String(version), 10) >= 26;
+}
+
+/**
+ * A button for a native header (headerRight / headerLeft). On iOS 26+ the navigation bar already draws the glass
+ * bubble around it, so only the icon is drawn here — a GlassButton inside it would show two rings stacked. Elsewhere
+ * the bar draws nothing, so it is the usual GlassButton.
+ */
+export function HeaderGlassButton({ icon, onPress, accessibilityLabel }: { icon: IconName; onPress(): void; accessibilityLabel: string }) {
+  if (!nativeBarDrawsGlass()) return <GlassButton icon={icon} accessibilityLabel={accessibilityLabel} size={38} onPress={onPress} />;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} hitSlop={8} style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center" }}>
+      <Icon name={icon} size={20} />
+    </Pressable>
+  );
+}

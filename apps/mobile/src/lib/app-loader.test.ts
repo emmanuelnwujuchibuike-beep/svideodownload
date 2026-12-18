@@ -19,7 +19,7 @@ describe("the app loader", () => {
   });
   it("never holds the app hostage, and never flickers", () => {
     expect(LOADER_MAX_MS).toBeLessThanOrEqual(6000);
-    expect(LOADER_MIN_MS).toBeLessThan(1000);
+    expect(LOADER_MIN_MS).toBeLessThan(2000); // the lift and the word's assembly, no longer
   });
   it("🔴 the native splash and the loader match, so the hand-over doesn't jump", () => {
     expect(splash).toBeDefined();
@@ -48,7 +48,7 @@ describe("the app loader", () => {
     expect(LOADER_FEED_WAIT_MS).toBeLessThan(LOADER_MAX_MS);
     expect(read("../components/AppLoader.tsx")).toMatch(/useFeedReady\(\)/);
   });
-  it("the sheen stays on the F: a white copy of the mark inside a clipping window", () => {
+  it("the glint stays on the letters: a white copy of the word inside a clipping window", () => {
     const src = read("../components/AppLoader.tsx");
     expect(src).toMatch(/overflow: "hidden"/);
     expect(src).toMatch(/tintColor: theme\.colors\.onGradient/);
@@ -58,7 +58,7 @@ describe("the app loader", () => {
 describe("the loader's F keeps its size", () => {
   /* Owner's screenshot 2026-12-18: the F filled the screen — an Image sized only by absoluteFill was drawn at the
      file's own 768 pt on iOS. Every image of the mark gets an explicit width and height. */
-  const unsized = (src: string) => [...src.matchAll(/<Animated\.Image[^>]*>/g)].filter((m) => !/width: LOADER_MARK, height: LOADER_MARK/.test(m[0])).length;
+  const unsized = (src: string) => [...src.matchAll(/<Animated\.Image[^>]*>/g)].filter((m) => !/width: (LOADER_MARK|WORDMARK_W), height: (LOADER_MARK|WORDMARK_H)/.test(m[0])).length;
   it("every copy of the mark has an explicit size", () => {
     expect(unsized(read("../components/AppLoader.tsx"))).toBe(0);
   });

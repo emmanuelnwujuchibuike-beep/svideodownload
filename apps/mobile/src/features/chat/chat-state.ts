@@ -68,36 +68,71 @@ export function previewFor(c: Pick<ChatConversation, "type" | "lastBody" | "last
 }
 
 /**
- * What a bubble shows. Text messages show their text; the rest get a short,
- * truthful label (the website renders richer cards for these).
+ * What a bubble shows: text; photos and videos (tap for full screen); a voice note with its bars; a file card; a
+ * place; a friend's card; a gift. Anything else gets a short, truthful label.
  */
+export type MediaTile = { kind: "image" | "video"; url: string; thumb: string | null; width: number | null; height: number | null; durationMs: number | null };
 export type BubbleContent =
   | { kind: "text"; text: string }
   | { kind: "deleted" }
-  | { kind: "images"; urls: string[]; caption: string | null }
+  | { kind: "media"; items: MediaTile[]; caption: string | null }
+  | { kind: "voice"; url: string; durationMs: number | null; waveform: number[] | null; caption: string | null }
+  | { kind: "file"; url: string; name: string; sizeBytes: number | null; mime: string | null; caption: string | null }
+  | { kind: "location"; lat: number; lng: number; label: string | null }
+  | { kind: "contact"; friendId: string; displayName: string; handle: string; avatarUrl: string | null }
   | { kind: "gift"; name: string; imageUrl: string | null; quantity: number; note: string | null }
   | { kind: "label"; icon: "videocam" | "mic" | "document" | "location" | "person" | "stats-chart" | "gift" | "lock-closed"; text: string };
 
+/** A file's name for its card: its own, else the last part of its address. */
+export function fileName(name: string | null | undefined, url: string): string {
+  if (name?.trim()) return name.trim();
+  const last = url.split("?")[0]!.split("/").pop() ?? "";
+  return last ? decodeURIComponent(last) : "File";
+}
+
 export function bubbleContent(m: ChatMessage): BubbleContent {
   if (m.deletedAt) return { kind: "deleted" };
-  const meta = m.metadata as { kind?: string; name?: string; label?: string | null; displayName?: string; imageUrl?: string | null; quantity?: number; note?: string } | null;
+  const meta = m.metadata as { kind?: string; name?: string; label?: string | null; displayName?: string; handle?: string; friendId?: string; avatarUrl?: string | null; lat?: number; lng?: number; imageUrl?: string | null; quantity?: number; note?: string } | null;
   if (meta?.kind === "sub_post") return { kind: "label", icon: "lock-closed", text: "This message can only be opened on frenzsave.com." };
   if (meta?.kind === "gift")
     return { kind: "gift", name: meta.name || "A gift", imageUrl: meta.imageUrl ?? null, quantity: typeof meta.quantity === "number" && meta.quantity > 1 ? meta.quantity : 1, note: typeof meta.note === "string" && meta.note.trim() ? meta.note : null };
   if (meta?.kind === "gift_thanks") return { kind: "label", icon: "gift", text: `Said thanks for ${meta.name ?? "a gift"}` };
-  if (meta?.kind === "location") return { kind: "label", icon: "location", text: meta.label ? `Location: ${meta.label}` : "Shared a location" };
-  if (meta?.kind === "contact") return { kind: "label", icon: "person", text: `Contact: ${meta.displayName ?? "a friend"}` };
+  if (meta?.kind === "location") {
+    if (typeof meta.lat === "number" && typeof meta.lng === "number") return { kind: "location", lat: meta.lat, lng: meta.lng, label: meta.label ?? null };
+    return { kind: "label", icon: "location", text: meta.label ? `Location: ${meta.label}` : "Shared a location" };
+  }
+  if (meta?.kind === "contact") {
+    if (meta.friendId && meta.handle) return { kind: "contact", friendId: meta.friendId, displayName: meta.displayName || `@${meta.handle}`, handle: meta.handle, avatarUrl: meta.avatarUrl ?? null };
+    return { kind: "label", icon: "person", text: `Contact: ${meta.displayName ?? "a friend"}` };
+  }
   if (meta?.kind === "poll") return { kind: "label", icon: "stats-chart", text: "Poll — vote on frenzsave.com" };
 
-  const images = m.attachments.filter((a) => a.kind === "image").map((a) => a.url);
-  if (images.length) return { kind: "images", urls: images, caption: m.body.trim() || null };
+  const caption = m.body.trim() || null;
+  const media = m.attachments.filter((a) => a.kind === "image" || a.kind === "video");
+  if (media.length)
+    return { kind: "media", items: media.map((a) => ({ kind: a.kind as "image" | "video", url: a.url, thumb: a.thumbnailUrl, width: a.width, height: a.height, durationMs: a.durationMs })), caption };
   const first = m.attachments[0];
-  if (first) {
-    const label = first.kind === "video" ? "Video" : first.kind === "audio" ? "Voice message" : "File";
-    const icon = first.kind === "video" ? "videocam" : first.kind === "audio" ? "mic" : "document";
-    return { kind: "label", icon, text: m.body.trim() ? `${label} · ${m.body.trim()}` : label };
-  }
+  if (first?.kind === "audio") return { kind: "voice", url: first.url, durationMs: first.durationMs, waveform: first.waveform ?? null, caption };
+  if (first) return { kind: "file", url: first.url, name: fileName(first.filename, first.url), sizeBytes: first.sizeBytes ?? null, mime: first.mimeType ?? null, caption };
   return { kind: "text", text: m.body };
+}
+
+/** Bars for a voice note that came without any (an older note): a gentle even wave, never a made-up shape. */
+export function voiceBars(waveform: number[] | null, count: number): number[] {
+  if (!waveform?.length) return Array.from({ length: count }, () => 30);
+  const out: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const from = Math.floor((i * waveform.length) / count);
+    const to = Math.max(from + 1, Math.floor(((i + 1) * waveform.length) / count));
+    out.push(Math.max(...waveform.slice(from, to)));
+  }
+  return out.map((v) => Math.max(6, Math.min(100, v)));
+}
+
+/** Directions to a shared place in the phone's own maps app. */
+export function mapsLink(lat: number, lng: number, label: string | null, ios: boolean): string {
+  const q = encodeURIComponent(label ?? `${lat},${lng}`);
+  return ios ? `http://maps.apple.com/?ll=${lat},${lng}&q=${q}` : `geo:${lat},${lng}?q=${lat},${lng}(${q})`;
 }
 
 /** "Today", "Yesterday" or a date, for the day pill between message groups. */

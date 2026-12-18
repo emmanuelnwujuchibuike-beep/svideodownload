@@ -100,3 +100,25 @@ describe("helpers", () => {
     expect(daysUntil(new Date(now - 864e5).toISOString(), now)).toBe(0);
   });
 });
+
+describe("Stories and Discovery match the website", () => {
+  it("offers the website's story choices, in its words", async () => {
+    const { STORY_AUDIENCE, STORY_REPLIES } = await import("./spec");
+    const src = read("lib/social/story-settings.ts");
+    for (const o of [...STORY_AUDIENCE, ...STORY_REPLIES]) {
+      expect(src).toContain(`key: "${o.value}", label: "${o.label}", blurb: "${o.hint}"`);
+    }
+  });
+  it("offers exactly the website's optional search fields", async () => {
+    const { DISCOVERY_FIELDS } = await import("./spec");
+    const src = read("lib/discovery/fields.ts");
+    const optional = [...src.matchAll(/key: "(\w+)",\s+label: "([^"]+)",\s+blurb: "([^"]+)",[\s\S]*?required: (true|false)/g)].filter((m) => m[4] === "false");
+    expect(DISCOVERY_FIELDS.map((f) => [f.key, f.label, f.hint])).toEqual(optional.map((m) => [m[1], m[2], m[3]]));
+  });
+  it("turns a field on and off", async () => {
+    const { toggledField } = await import("./spec");
+    expect(toggledField(["headline"], "city", true)).toEqual(["headline", "city"]);
+    expect(toggledField(["headline", "city"], "city", false)).toEqual(["headline"]);
+    expect(toggledField(["city"], "city", true)).toEqual(["city"]);
+  });
+});

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { isSearchField, optionalFieldKeys } from "@/lib/discovery/fields";
+import { getDiscoverySettings } from "@/lib/social/discovery-settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getRequestSupabase } from "@/lib/supabase/request-client";
 
@@ -22,6 +23,15 @@ const schema = z.object({
   fields: z.array(z.string().max(32)).max(16).optional(),
   directoryListed: z.boolean().optional(),
 });
+
+/** GET /api/discovery/settings — the member's own discoverability, for the app's Settings (the website reads it while
+ * rendering). Fails closed to the defaults, which leave city and country off. */
+export async function GET(request: Request) {
+  const { user } = await getRequestSupabase(request);
+  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  const settings = await getDiscoverySettings(user.id);
+  return NextResponse.json({ settings }, { headers: { "Cache-Control": "private, no-store" } });
+}
 
 export async function PATCH(request: Request) {
   // Website cookie or the native app's Bearer token; the route resolves the member from either.

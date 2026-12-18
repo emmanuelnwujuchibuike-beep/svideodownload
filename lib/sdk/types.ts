@@ -415,6 +415,25 @@ export interface MemberLocation {
  * Typed loosely on purpose: a newer server may add a setting the app doesn't know yet, and the app only
  * edits keys it shows.
  */
+/** Settings → Stories (website /api/stories/settings). */
+export interface StorySettings {
+  defaultAudience: "everyone" | "close_friends";
+  replies: "everyone" | "following" | "off";
+  allowReshare: boolean;
+}
+/** Someone your stories are hidden from (/api/stories/hidden). */
+export interface StoryHiddenPerson {
+  id: string;
+  handle: string;
+  displayName: string;
+  avatarUrl: string | null;
+}
+/** Settings → Discovery (website /api/discovery/settings): the optional fields you can be found by. */
+export interface DiscoverySettings {
+  discoverable: boolean;
+  fields: string[];
+  directoryListed: boolean;
+}
 export type PrivacySettings = Record<string, string | boolean | string[] | Record<string, unknown> | null>;
 
 /** GET /api/notification-settings → `settings` (the website's Notifications page). PATCH takes any subset. */

@@ -402,6 +402,8 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
   { method: "POST", path: "/api/compose/reorder", auth: "session", category: "feed", description: "Create Post: the order of the draft's files." },
   { method: "POST", path: "/api/compose/publish", auth: "session", category: "feed", description: "Create Post: post or schedule the draft, exactly once." },
   { method: "POST", path: "/api/compose/captions", auth: "session", category: "feed", description: "Create Post: three caption ideas for the draft's media." },
+  { method: "GET", path: "/api/discovery/settings", auth: "session", category: "account", description: "The caller's discoverability (0113): discoverable, the optional fields they can be found by, directory listing. Fails closed to the defaults (no city or country). Bearer." },
+  { method: "PATCH", path: "/api/discovery/settings", auth: "session", category: "account", description: "Change the caller's discoverability: discoverable, fields (optional ones only), directoryListed. Bearer." },
   { method: "GET", path: "/api/stories/settings", auth: "session", category: "feed", description: "The caller's story settings (0313): default audience, who may reply, resharing — the defaults when never saved." },
   { method: "PATCH", path: "/api/stories/settings", auth: "session", category: "feed", description: "Change the caller's story settings: defaultAudience (everyone | close_friends), replies (everyone | following | off), allowReshare." },
   { method: "GET", path: "/api/stories/hidden", auth: "session", category: "feed", description: "The people the caller hides their stories from (Hide story from), newest first." },

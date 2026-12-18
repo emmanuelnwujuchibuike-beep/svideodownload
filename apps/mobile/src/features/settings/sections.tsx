@@ -7,16 +7,21 @@
  *   sessions       — the website's Sessions page               → /api/v1/app/sessions
  *   password       — the website's Security page               → /api/v1/app/security/password(+/code)
  *   data           — features/account/data-controls.tsx        → /api/account/export, /api/account/delete
+ *   stories        — features/account/story-settings-panel.tsx → /api/stories/settings, /api/stories/hidden
+ *   discovery      — features/account/discovery-settings.tsx   → /api/discovery/settings
  *   messages       — the Messages privacy rows + message/gift notifications → /api/privacy, /api/notification-settings
  */
 import {
   FrenzsaveError,
   type AccountSession,
   type DeletionState,
+  type DiscoverySettings,
   type MessageNotifyPrefs,
   type NotificationSettings,
   type PresenceStatus,
   type PrivacySettings,
+  type StoryHiddenPerson,
+  type StorySettings,
 } from "@frenzsave/sdk";
 import { File, Paths } from "expo-file-system";
 import { useCallback, useEffect, useState } from "react";
@@ -24,7 +29,8 @@ import { ActivityIndicator, Alert, Pressable, Share, TextInput, View } from "rea
 
 import { useAuth } from "@/auth/AuthProvider";
 import { Field, FormGroup, SwitchRow } from "@/components/forms";
-import { AppText, Button, Icon, Notice, Segmented } from "@/components/ui";
+import { AppText, Avatar, Button, Icon, Notice, Segmented } from "@/components/ui";
+import { PeoplePickerSheet } from "@/features/chat/ChatSheets";
 import { getApi } from "@/lib/api";
 import { choose } from "@/lib/choose";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -32,12 +38,16 @@ import { useTheme } from "@/theme/ThemeProvider";
 import {
   daysUntil,
   DELETION_GRACE_DAYS,
+  DISCOVERY_FIELDS,
   hourLabel,
   LOCK_SCREEN,
   MIN_PASSWORD,
   NOTIFICATION_CATEGORIES,
   PRESENCE,
   PRIVACY_GROUPS,
+  STORY_AUDIENCE,
+  STORY_REPLIES,
+  toggledField,
   withKeyword,
   type Choice,
 } from "./spec";
@@ -749,6 +759,172 @@ export function MessagesSection() {
       ) : notify.error ? (
         <Notice tone="error">{notify.error}</Notice>
       ) : null}
+    </View>
+  );
+}
+
+/* ───────────────────────────── Stories ───────────────────────────── */
+
+/** A list of choices with a check on the one in force. */
+function RadioList<T extends string>({ options, value, onPick }: { options: { value: T; label: string; hint: string }[]; value: T; onPick(v: T): void }) {
+  const { theme } = useTheme();
+  return (
+    <>
+      {options.map((o, i) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            accessibilityLabel={`${o.label}. ${o.hint}`}
+            onPress={() => !on && onPick(o.value)}
+            style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: i === options.length - 1 ? 0 : 1, borderBottomColor: theme.colors.border }}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText>{o.label}</AppText>
+              <AppText variant="caption" tone="secondary">
+                {o.hint}
+              </AppText>
+            </View>
+            {on ? <Icon name="checkmark" size={20} color={theme.colors.brand} /> : null}
+          </Pressable>
+        );
+      })}
+    </>
+  );
+}
+
+export function StoriesSection() {
+  const { theme } = useTheme();
+  const { data, error, loading, reload } = useLoad((s) => Promise.all([getApi().storySettings(s), getApi().storyHidden(s)]));
+  const [local, setLocal] = useState<StorySettings | null>(null);
+  const [hidden, setHidden] = useState<StoryHiddenPerson[] | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const settings = local ?? data?.[0] ?? null;
+  const people = hidden ?? data?.[1] ?? [];
+  if (loading || !settings) return <Loading error={error} onRetry={reload} />;
+
+  const save = (patch: Partial<StorySettings>) => {
+    const before = settings;
+    setLocal({ ...settings, ...patch });
+    setMsg(null);
+    getApi()
+      .saveStorySettings(patch)
+      .then(setLocal, (e: unknown) => {
+        setLocal(before);
+        setMsg(errText(e, "That didn't save. Try again."));
+      });
+  };
+
+  const show = (p: StoryHiddenPerson) => {
+    const before = people;
+    setHidden(people.filter((x) => x.id !== p.id));
+    getApi()
+      .showStoriesTo(p.id)
+      .catch((e: unknown) => {
+        setHidden(before);
+        setMsg(errText(e, "That didn't save. Try again."));
+      });
+  };
+
+  return (
+    <View style={{ gap: theme.spacing.xl }}>
+      {msg ? <Notice tone="error">{msg}</Notice> : null}
+      <FormGroup title="Who sees new stories" note="You can still change any one story when you post it.">
+        <RadioList options={STORY_AUDIENCE} value={settings.defaultAudience} onPick={(v) => save({ defaultAudience: v })} />
+      </FormGroup>
+      <FormGroup title="Replies and reactions">
+        <RadioList options={STORY_REPLIES} value={settings.replies} onPick={(v) => save({ replies: v })} />
+      </FormGroup>
+      <FormGroup title="Sharing">
+        <SwitchRow title="Allow resharing" detail="New stories can be added to other people's stories or sent in a chat." value={settings.allowReshare} onChange={(v) => save({ allowReshare: v })} last />
+      </FormGroup>
+      <FormGroup title="Hide story from" note="They won't see your stories or know they're hidden. Your posts and profile aren't affected.">
+        {people.map((p) => (
+          <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
+            <Avatar uri={p.avatarUrl} size={40} ring={false} label={`${p.displayName}'s photo`} />
+            <View style={{ flex: 1 }}>
+              <AppText variant="bodyStrong" numberOfLines={1}>
+                {p.displayName}
+              </AppText>
+              <AppText variant="caption" tone="secondary">
+                @{p.handle}
+              </AppText>
+            </View>
+            <Button label="Show" variant="outline" onPress={() => show(p)} accessibilityHint={`Shows your stories to @${p.handle} again`} />
+          </View>
+        ))}
+        <Pressable accessibilityRole="button" onPress={() => setPicking(true)} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12 }}>
+          <Icon name="person-add-outline" size={20} color={theme.colors.brand} />
+          <AppText tone="accent" variant="bodyStrong">
+            Hide from people
+          </AppText>
+        </Pressable>
+      </FormGroup>
+      <PeoplePickerSheet
+        visible={picking}
+        title="Hide story from"
+        multi
+        exclude={people.map((p) => p.id)}
+        confirmLabel="Hide"
+        onClose={() => setPicking(false)}
+        onDone={async (picked) => {
+          setPicking(false);
+          const results = await Promise.allSettled(picked.map((p) => getApi().hideStoriesFrom(p.id)));
+          if (results.some((r) => r.status === "rejected")) setMsg("Some people couldn't be added. Try again.");
+          getApi()
+            .storyHidden()
+            .then(setHidden, () => undefined);
+        }}
+      />
+    </View>
+  );
+}
+
+/* ───────────────────────────── Discovery ───────────────────────────── */
+
+export function DiscoverySection() {
+  const { theme } = useTheme();
+  const { data, error, loading, reload } = useLoad((s) => getApi().discoverySettings(s));
+  const [local, setLocal] = useState<DiscoverySettings | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const settings = local ?? data ?? null;
+  if (loading || !settings) return <Loading error={error} onRetry={reload} />;
+
+  const save = (patch: Partial<DiscoverySettings>) => {
+    const before = settings;
+    setLocal({ ...settings, ...patch });
+    setMsg(null);
+    getApi()
+      .saveDiscovery(patch)
+      .catch((e: unknown) => {
+        setLocal(before);
+        setMsg(errText(e, "That didn't save. Try again."));
+      });
+  };
+  const off = !settings.discoverable;
+  const fieldRows = (rows: typeof DISCOVERY_FIELDS) =>
+    rows.map((f, i) => (
+      <SwitchRow key={f.key} title={f.label} detail={f.hint} value={settings.fields.includes(f.key)} disabled={off} onChange={(v) => save({ fields: toggledField(settings.fields, f.key, v) })} last={i === rows.length - 1} />
+    ));
+
+  return (
+    <View style={{ gap: theme.spacing.xl }}>
+      {msg ? <Notice tone="error">{msg}</Notice> : null}
+      <FormGroup>
+        <SwitchRow title="Let people find me" detail="When this is off, only someone who already knows your exact @username can find you." value={settings.discoverable} onChange={(v) => save({ discoverable: v })} last />
+      </FormGroup>
+      <FormGroup title="What you can be found by" note="Your username and name always work — that's how people reach a profile they already know.">
+        {fieldRows(DISCOVERY_FIELDS.filter((f) => !f.location))}
+      </FormGroup>
+      <FormGroup title="Location" note="Off by default. Being findable by where you are only happens if you ask for it.">
+        {fieldRows(DISCOVERY_FIELDS.filter((f) => f.location))}
+      </FormGroup>
+      <FormGroup>
+        <SwitchRow title="List me in the public directory" detail="Appear in the browsable directory for your category. Off by default." value={settings.directoryListed} disabled={off} onChange={(v) => save({ directoryListed: v })} last />
+      </FormGroup>
     </View>
   );
 }

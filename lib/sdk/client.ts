@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse } from "./types";
+import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -224,14 +224,104 @@ export class FrenzsaveClient {
       signal: opts.signal,
     });
   }
-  /** Send a text message. `clientId` makes a retried send safe (the server dedupes on it). */
   /** PATCH /api/profile — save the signed-in member's name, bio and website (web cookie or native Bearer). */
   updateProfile(edit: ProfileEdit): Promise<{ ok: true }> {
     return this.action(`/api/profile`, { method: "PATCH", body: edit });
   }
 
-  sendMessage(input: { conversationId: string; body: string; clientId: string }): Promise<{ ok: true; id: string; duplicate: boolean }> {
+  /** Send a text message, optionally as a reply (`replyToId`). `clientId` makes a retried send safe (the server dedupes on it). */
+  sendMessage(input: { conversationId: string; body: string; clientId: string; replyToId?: string }): Promise<{ ok: true; id: string; duplicate: boolean }> {
     return this.action(`/api/messages`, { method: "POST", body: input });
+  }
+
+  /** Open (or create) the direct chat with one person; the website's /messages/new/[id] for the apps. */
+  startDirectChat(recipientId: string): Promise<{ ok: true; id: string }> {
+    return this.action(`/api/conversations/direct`, { method: "POST", body: { recipientId } });
+  }
+  /** Create a group chat. */
+  createGroup(title: string, memberIds: string[]): Promise<{ ok: true; id: string }> {
+    return this.action(`/api/conversations`, { method: "POST", body: { title, memberIds } });
+  }
+  /** Rename a group (owner/admin). */
+  renameGroup(conversationId: string, title: string): Promise<{ ok: true }> {
+    return this.action(`/api/conversations/${enc(conversationId)}`, { method: "PATCH", body: { title } });
+  }
+  /** Mute, pin, archive or hide a chat for yourself. */
+  setChatPrefs(conversationId: string, prefs: ChatPrefs): Promise<{ ok: true }> {
+    return this.action(`/api/conversations/${enc(conversationId)}/me`, { method: "PATCH", body: prefs });
+  }
+  /** A group's members and their roles. */
+  async groupMembers(conversationId: string, signal?: AbortSignal): Promise<ChatMember[]> {
+    const r = await this.action<{ members?: ChatMember[] }>(`/api/conversations/${enc(conversationId)}/members`, { signal });
+    return r.members ?? [];
+  }
+  /** Add people to a group. */
+  addGroupMembers(conversationId: string, userIds: string[]): Promise<{ ok: true }> {
+    return this.action(`/api/conversations/${enc(conversationId)}/members`, { method: "POST", body: { userIds } });
+  }
+  /** Leave a group (pass your own id) or remove someone from it (owner/admin). */
+  removeGroupMember(conversationId: string, userId: string): Promise<{ ok: true }> {
+    return this.action(`/api/conversations/${enc(conversationId)}/members/${enc(userId)}`, { method: "DELETE" });
+  }
+
+  /** React to a message (one reaction per member; a new emoji replaces yours). */
+  reactToMessage(messageId: string, emoji: string): Promise<{ ok: true }> {
+    return this.action(`/api/messages/msg/${enc(messageId)}/reactions`, { method: "POST", body: { emoji } });
+  }
+  /** Remove your reaction. */
+  unreactToMessage(messageId: string): Promise<{ ok: true }> {
+    return this.action(`/api/messages/msg/${enc(messageId)}/reactions`, { method: "DELETE" });
+  }
+  /** Who reacted, and with what. */
+  async messageReactors(messageId: string, signal?: AbortSignal): Promise<ChatReactor[]> {
+    const r = await this.action<{ reactors?: ChatReactor[] }>(`/api/messages/msg/${enc(messageId)}/reactions`, { signal });
+    return r.reactors ?? [];
+  }
+  /** Edit your own message. */
+  editMessage(messageId: string, body: string): Promise<{ ok: true }> {
+    return this.action(`/api/messages/msg/${enc(messageId)}`, { method: "PATCH", body: { body } });
+  }
+  /** Unsend your own message (everyone sees "Message deleted"). */
+  unsendMessage(messageId: string): Promise<{ ok: true }> {
+    return this.action(`/api/messages/msg/${enc(messageId)}`, { method: "DELETE" });
+  }
+  /** Pin or unpin a message in its chat. */
+  pinMessage(messageId: string, pinned: boolean): Promise<{ ok: true }> {
+    return this.action(`/api/messages/msg/${enc(messageId)}/pin`, { method: pinned ? "POST" : "DELETE" });
+  }
+  /** Star or unstar a message for yourself. */
+  starMessage(messageId: string, starred: boolean): Promise<{ ok: true }> {
+    return this.action(`/api/messages/msg/${enc(messageId)}/star`, { method: starred ? "POST" : "DELETE" });
+  }
+  /** Forward a message to up to 20 chats. */
+  forwardMessage(messageId: string, conversationIds: string[]): Promise<{ ok: true; sent: number }> {
+    return this.action(`/api/messages/msg/${enc(messageId)}/forward`, { method: "POST", body: { to: conversationIds } });
+  }
+  /** Every message you starred, newest first. */
+  async starredMessages(signal?: AbortSignal): Promise<ChatSearchHit[]> {
+    const r = await this.action<{ items?: ChatSearchHit[] }>(`/api/messages/starred`, { signal });
+    return r.items ?? [];
+  }
+  /** Search your messages, everywhere or in one chat. */
+  async searchMessages(q: string, conversationId?: string, signal?: AbortSignal): Promise<ChatSearchHit[]> {
+    const r = await this.action<{ results?: ChatSearchHit[] }>(`/api/messages/search`, { query: { q, conversationId }, signal });
+    return r.results ?? [];
+  }
+  /** Create a poll in a chat (2–6 options). */
+  createPoll(conversationId: string, question: string, options: string[]): Promise<{ ok: true; messageId: string; pollId: string }> {
+    return this.action(`/api/messages/polls`, { method: "POST", body: { conversationId, question, options } });
+  }
+  /** A poll's live tally and your own vote. */
+  poll(pollId: string, signal?: AbortSignal): Promise<ChatPoll> {
+    return this.action<ChatPoll>(`/api/messages/polls/${enc(pollId)}`, { signal });
+  }
+  /** Vote in a poll (a second vote replaces the first). */
+  votePoll(pollId: string, optionIndex: number): Promise<{ ok: true }> {
+    return this.action(`/api/messages/polls/${enc(pollId)}/vote`, { method: "POST", body: { optionIndex } });
+  }
+  /** Ask the server for a "… is typing" push to the other person while their app is closed (rate-limited there). */
+  typingPush(conversationId: string): Promise<{ sent: boolean }> {
+    return this.action(`/api/messages/${enc(conversationId)}/typing`, { method: "POST" });
   }
 
   /**
@@ -395,4 +485,8 @@ class DOMExceptionLike extends Error {
     super(message);
     this.name = "AbortError";
   }
+}
+
+function enc(segment: string): string {
+  return encodeURIComponent(segment);
 }

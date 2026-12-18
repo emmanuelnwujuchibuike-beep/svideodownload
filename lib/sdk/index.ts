@@ -10,13 +10,19 @@
  */
 export { FrenzsaveClient, FrenzsaveError } from "./client";
 export type { FrenzsaveClientOptions, TokenProvider } from "./client";
+export { MESSAGE_REACTIONS } from "./types";
 export type {
   ApiEnvelope,
   BillingPlan,
   ChatAttachment,
   ChatConversation,
   ChatLastKind,
+  ChatMember,
   ChatMessage,
+  ChatPoll,
+  ChatPrefs,
+  ChatReactor,
+  ChatSearchHit,
   ChatUser,
   InboxResponse,
   OwnProfile,

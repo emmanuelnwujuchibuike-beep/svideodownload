@@ -139,6 +139,65 @@ export interface ChatConversation {
 export interface InboxResponse {
   conversations: ChatConversation[];
   unread?: number;
+  /** The viewer's own "show when I'm typing" setting (full inbox only). Off ⇒ the app neither sends nor shows typing, as on the website. */
+  typingIndicatorsEnabled?: boolean;
+}
+
+/**
+ * The emojis a message can be reacted with. The server accepts exactly these (lib/social/comment-meta's
+ * COMMENT_REACTIONS); a copy lives here so the SDK stays self-contained, and lib/sdk/chat.test.ts fails if they drift.
+ */
+export const MESSAGE_REACTIONS = ["❤️", "👍", "🔥", "😂", "👏", "😮", "😢", "🎉"] as const;
+
+/** PATCH /api/conversations/[id]/me — a chat's settings for the viewer alone. */
+export interface ChatPrefs {
+  muted?: boolean;
+  archived?: boolean;
+  pinned?: boolean;
+  hidden?: boolean;
+}
+
+/** One hit from GET /api/messages/search, or one starred message (GET /api/messages/starred adds starredAt). */
+export interface ChatSearchHit {
+  messageId: string;
+  conversationId: string;
+  conversationType: "direct" | "group";
+  /** Group title, or the other person's display name for a direct chat. */
+  conversationLabel: string;
+  conversationAvatarUrl: string | null;
+  senderId: string;
+  senderName: string;
+  body: string;
+  createdAt: string;
+  starredAt?: string;
+}
+
+/** GET /api/messages/polls/[id] — a poll's live tally. */
+export interface ChatPoll {
+  id: string;
+  question: string;
+  options: string[];
+  votesByOption: number[];
+  totalVotes: number;
+  viewerOptionIndex: number | null;
+}
+
+/** A group member (GET /api/conversations/[id]/members). */
+export interface ChatMember {
+  id: string;
+  handle: string;
+  displayName: string;
+  avatarUrl: string | null;
+  isVerified: boolean;
+  role: "owner" | "admin" | "member";
+}
+
+/** Who reacted to a message, and with what. */
+export interface ChatReactor {
+  handle: string;
+  displayName: string;
+  avatarUrl: string | null;
+  emoji: string;
 }
 
 export interface ChatAttachment {

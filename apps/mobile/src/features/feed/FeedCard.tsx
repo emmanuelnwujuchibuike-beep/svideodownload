@@ -299,20 +299,30 @@ export const FeedCard = memo(function FeedCard({
         ) : null}
       </View>
 
-      {album || plan.kind === "image" || plan.kind === "video" ? (
+      {album ? (
+        // an album pages sideways: each slide takes its own taps, so the swipe is never caught by a tap layer above it
+        <AlbumMedia
+          slides={album}
+          aspect={plan.kind === "none" ? 1 : plan.aspect}
+          label={item.title || "Album"}
+          onDouble={() => {
+            const act = doubleTapAction(item.viewerLiked, signedIn);
+            if (act === "sign-in") onNeedSignIn();
+            else if (act === "like") onReact(item, "like");
+          }}
+        />
+      ) : plan.kind === "image" || plan.kind === "video" ? (
         <MediaTap
           label={item.title || (plan.kind === "video" ? "Video" : "Post")}
           // one tap on a playing video: sound on or off; two taps anywhere on the media: like
-          onSingle={plan.kind === "video" && !album && playing ? () => setFeedMuted(!feedMuted) : undefined}
+          onSingle={plan.kind === "video" && playing ? () => setFeedMuted(!feedMuted) : undefined}
           onDouble={() => {
             const act = doubleTapAction(item.viewerLiked, signedIn);
             if (act === "sign-in") onNeedSignIn();
             else if (act === "like") onReact(item, "like");
           }}
         >
-      {album ? (
-        <AlbumMedia slides={album} aspect={plan.kind === "none" ? 1 : plan.aspect} label={item.title || "Album"} />
-      ) : plan.kind === "image" ? (
+      {plan.kind === "image" ? (
         <Image
           source={{ uri: plan.uri }}
           accessibilityLabel={item.title || "Post image"}

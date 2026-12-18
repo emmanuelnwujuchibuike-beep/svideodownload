@@ -33,6 +33,7 @@ import { FeedCard } from "@/features/feed/FeedCard";
 import { PostMenu } from "@/features/feed/PostMenu";
 import { GiftSheet } from "@/features/gift/GiftSheet";
 import { COVER_PERCENT, feedBootReady, mediaPlan, pickInView, warmVideoIds, WHOLE_PERCENT } from "@/features/feed/feed-state";
+import { useFeedsHydrated } from "@/features/feed/feed-disk";
 import { useFeed } from "@/features/feed/use-feed";
 import { markFeedReady } from "@/lib/boot-signal";
 import { env } from "@/lib/env";
@@ -55,12 +56,14 @@ export default function HomeScreen() {
   const { theme } = useTheme();
   const auth = useAuth();
   const signedIn = auth.status === "signed-in";
+  const feedsHydrated = useFeedsHydrated();
   const [sort, setSort] = useState<FeedSort>("for_you");
   // Following needs a sign-in; signed out, the tab asks for one instead of loading.
   const wantsSignIn = sort === "following" && !signedIn;
   const feed = useFeed(
     wantsSignIn ? "for_you" : sort,
     `${auth.session?.user.id ?? "anon"}:${wantsSignIn}`,
+    { wait: auth.status === "loading" || !feedsHydrated },
   );
   const [reactError, setReactError] = useState<string | null>(null);
   // the ⋯ menu's post, and the post a gift is being sent on

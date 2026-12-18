@@ -9,6 +9,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AuthProvider, useAuth } from "@/auth/AuthProvider";
 import { AppLoader } from "@/components/AppLoader";
+import { hydrateFeeds } from "@/features/feed/feed-disk";
 import { loaderReady } from "@/lib/app-loader-rules";
 import { canDrawLiquidGlass } from "@/components/Glass";
 import { FONT_ASSETS, fonts } from "@/theme/fonts";
@@ -107,6 +108,9 @@ function App({ fonts }: { fonts: { loaded: boolean; error: boolean } }) {
     </>
   );
 }
+
+// The feed lists saved last time, read while the loader shows (features/feed/feed-disk.ts).
+void hydrateFeeds();
 
 export default function RootLayout() {
   const [loaded, error] = useFonts(FONT_ASSETS);

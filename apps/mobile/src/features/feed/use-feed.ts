@@ -32,7 +32,7 @@ interface Loaded {
  * Each load is keyed by (sort, session, refresh count); state only changes when
  * a response arrives, so a stale response can never overwrite a newer one.
  */
-export function useFeed(sort: FeedSort, sessionKey: string | null, opts: { format?: "feed" | "reel"; type?: "ai_video" } = {}) {
+export function useFeed(sort: FeedSort, sessionKey: string | null, opts: { format?: "feed" | "reel"; type?: "ai_video"; wait?: boolean } = {}) {
   const [nonce, setNonce] = useState(0);
   const [seed, setSeed] = useState(newFeedSeed);
   const format = opts.format ?? "feed";
@@ -49,7 +49,9 @@ export function useFeed(sort: FeedSort, sessionKey: string | null, opts: { forma
 
   useEffect(() => {
     // the tab's kept list: shown as it is, nothing fetched (feed-cache.ts)
-    if (kept) return;
+    // `wait`: the saved sign-in or the saved lists aren't read yet — fetching now would load the anon feed and then
+    // the real one (the double load on opening)
+    if (kept || opts.wait) return;
     let live = true;
     getApi()
       .feed({ sort, limit: 12, format, type, seed })
@@ -62,7 +64,7 @@ export function useFeed(sort: FeedSort, sessionKey: string | null, opts: { forma
     };
     // the seed changes only together with the key (refresh), never on its own; `kept` is read for this key only
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, sort, format, type, surface]);
+  }, [key, sort, format, type, surface, opts.wait]);
 
   // every change to a fetched list (a new page, a like, a hidden post) is kept for the next visit
   useEffect(() => {

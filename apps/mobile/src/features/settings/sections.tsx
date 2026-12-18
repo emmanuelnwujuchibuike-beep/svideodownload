@@ -9,6 +9,7 @@
  *   data           — features/account/data-controls.tsx        → /api/account/export, /api/account/delete
  *   stories        — features/account/story-settings-panel.tsx → /api/stories/settings, /api/stories/hidden
  *   discovery      — features/account/discovery-settings.tsx   → /api/discovery/settings
+ *   ghost          — features/account/ghost-mode.tsx          → /api/privacy + /api/presence-status (lib/privacy/ghost.ts)
  *   messages       — the Messages privacy rows + message/gift notifications → /api/privacy, /api/notification-settings
  */
 import {
@@ -25,7 +26,7 @@ import {
 } from "@frenzsave/sdk";
 import { File, Paths } from "expo-file-system";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, Share, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, Share, Switch, TextInput, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { Field, FormGroup, SwitchRow } from "@/components/forms";
@@ -35,6 +36,7 @@ import { getApi } from "@/lib/api";
 import { choose } from "@/lib/choose";
 import { useTheme } from "@/theme/ThemeProvider";
 
+import { allGhost, GHOST_SIGNALS, ghostSummary, ghostWrites, readGhost, RECIPROCAL_NOTE, type GhostKey, type GhostState } from "./ghost";
 import {
   daysUntil,
   DELETION_GRACE_DAYS,
@@ -924,6 +926,65 @@ export function DiscoverySection() {
       </FormGroup>
       <FormGroup>
         <SwitchRow title="List me in the public directory" detail="Appear in the browsable directory for your category. Off by default." value={settings.directoryListed} disabled={off} onChange={(v) => save({ directoryListed: v })} last />
+      </FormGroup>
+    </View>
+  );
+}
+
+/* ───────────────────────────── Ghost Mode ───────────────────────────── */
+
+export function GhostSection() {
+  const { theme } = useTheme();
+  const auth = useAuth();
+  const userId = auth.session?.user.id ?? "";
+  const { data, error, loading, reload } = useLoad((s) => Promise.all([getApi().privacySettings(s), getApi().myPresence(userId, s)]));
+  const [local, setLocal] = useState<GhostState | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const state = local ?? (data ? readGhost(data[0], data[1]) : null);
+  if (loading || !state) return <Loading error={error} onRetry={reload} />;
+
+  /** Two stores, two requests: each one that fails puts back only its own signals. */
+  const apply = (target: Partial<GhostState>) => {
+    const before = state;
+    const w = ghostWrites(target, state);
+    setLocal({ ...state, ...target });
+    setMsg(null);
+    const undo = (keys: GhostKey[]) => (e: unknown) => {
+      setLocal((now) => ({ ...(now ?? before), ...Object.fromEntries(keys.map((k) => [k, before[k]])) }) as GhostState);
+      setMsg(errText(e, "That didn't save. Try again."));
+    };
+    if (Object.keys(w.privacy).length) {
+      getApi()
+        .savePrivacy(w.privacy)
+        .catch(undo(GHOST_SIGNALS.filter((s) => s.key !== "online_status").map((s) => s.key)));
+    }
+    if (w.presence) {
+      getApi()
+        .setPresence(w.presence)
+        .catch(undo(["online_status"]));
+    }
+  };
+  const all = GHOST_SIGNALS.every((s) => state[s.key]);
+
+  return (
+    <View style={{ gap: theme.spacing.xl }}>
+      {msg ? <Notice tone="error">{msg}</Notice> : null}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: theme.spacing.lg, borderRadius: theme.radius.lg, backgroundColor: all ? theme.colors.accentSoft : theme.colors.surface }}>
+        <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: all ? theme.colors.background : theme.colors.fill }}>
+          <Icon name="eye-off" size={22} color={all ? theme.colors.accentInk : theme.colors.textSecondary} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText variant="bodyStrong">Ghost Mode</AppText>
+          <AppText variant="caption" tone="secondary">
+            {ghostSummary(state)}
+          </AppText>
+        </View>
+        <Switch accessibilityLabel="Ghost Mode" value={all} onValueChange={(v) => apply(allGhost(v))} trackColor={{ true: theme.colors.brand, false: theme.colors.fill }} />
+      </View>
+      <FormGroup note={RECIPROCAL_NOTE}>
+        {GHOST_SIGNALS.map((s, i) => (
+          <SwitchRow key={s.key} title={s.label} detail={s.hint} value={state[s.key]} onChange={(v) => apply({ [s.key]: v })} last={i === GHOST_SIGNALS.length - 1} />
+        ))}
       </FormGroup>
     </View>
   );

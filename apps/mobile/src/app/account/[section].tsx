@@ -10,6 +10,7 @@ import { Button, Notice, Screen, ScreenHeader } from "@/components/ui";
 import {
   DataSection,
   DiscoverySection,
+  GhostSection,
   MessagesSection,
   NotificationsSection,
   PasswordSection,
@@ -29,6 +30,7 @@ const SECTIONS = {
   messages: "Message settings",
   stories: "Stories",
   discovery: "Discovery",
+  ghost: "Ghost Mode",
 } as const;
 type Section = keyof typeof SECTIONS;
 
@@ -56,6 +58,8 @@ export default function AccountSectionScreen() {
     <StoriesSection />
   ) : key === "discovery" ? (
     <DiscoverySection />
+  ) : key === "ghost" ? (
+    <GhostSection />
   ) : key === "password" ? (
     <PasswordSection onDone={() => router.back()} />
   ) : (

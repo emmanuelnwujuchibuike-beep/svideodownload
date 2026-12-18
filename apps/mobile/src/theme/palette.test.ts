@@ -18,7 +18,7 @@ describe("native palette from the website's token registry", () => {
     expect(() => hslFromChannels("231 99 62%")).toThrow(/Malformed/);
   });
 
-  it("follows the registry (no copied values): the light lilac ground in light, the dark ground in dark; cards white", () => {
+  it("follows the registry (no copied values): the light silver ground in light, the dark ground in dark; cards white", () => {
     const ground = FRENZ_TOKENS.find((t) => t.name === "frenz-app-ground");
     const card = FRENZ_TOKENS.find((t) => t.name === "frenz-card");
     expect(colorsFor("light").background).toBe(hslFromChannels(ground!.light));
@@ -28,12 +28,13 @@ describe("native palette from the website's token registry", () => {
     expect(colorsFor("light").gradient).toHaveLength(3);
   });
 
-  it("the ground is a lilac that is almost white (light), never a heavy colour", () => {
+  it("the ground is a very light silver (owner 2026-12-18, was lilac): almost white, no purple cast", () => {
     const [h, s, l] = colorsFor("light").background.match(/[\d.]+/g)!.map(Number);
-    expect(h).toBeGreaterThanOrEqual(250);
-    expect(h).toBeLessThanOrEqual(290);
-    expect(s).toBeGreaterThan(0);
+    // a cool neutral grey: low saturation, not in the violet range
+    expect(h! < 250 || h! > 290).toBe(true);
+    expect(s).toBeLessThanOrEqual(20);
     expect(l).toBeGreaterThanOrEqual(97);
+    expect(l).toBeLessThan(100);
   });
 
   it("the cover tint is soft and has no white streak", () => {

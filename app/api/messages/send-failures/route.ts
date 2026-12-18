@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { trackLimiter } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,10 +23,8 @@ const schema = z.object({
  * bad body, since this is telemetry, not a user-facing action.
  */
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; the route resolves the member from either.
+  const { user } = await getRequestSupabase(request);
   if (!user) return new Response(null, { status: 204 });
 
   const { success } = await trackLimiter.limit(`send-fail:${user.id}`);

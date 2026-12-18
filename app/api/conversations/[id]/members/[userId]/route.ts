@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { removeGroupMember, setMemberRole, transferOwnership } from "@/lib/social/messages";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,14 +11,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const schema = z.object({ role: z.enum(["admin", "member", "owner"]) });
 
 /** DELETE /api/conversations/[id]/members/[userId] — leave (self) or remove (owner/admin). */
-export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string; userId: string }> }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string; userId: string }> }) {
   const { id, userId } = await params;
   if (!UUID.test(id) || !UUID.test(userId)) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; the route resolves the member from either.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const res = await removeGroupMember(id, user.id, userId);
@@ -31,10 +29,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const { id, userId } = await params;
   if (!UUID.test(id) || !UUID.test(userId)) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; the route resolves the member from either.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   let json: unknown;

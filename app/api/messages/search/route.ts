@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { trackLimiter } from "@/lib/rate-limit";
 import { searchMessages } from "@/lib/social/message-search";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,10 +15,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * this chat) instead of everywhere.
  */
 export async function GET(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; the route resolves the member from either.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ results: [] }, { status: 401 });
 
   const { success } = await trackLimiter.limit(`msg-search:${user.id}`);

@@ -6,7 +6,7 @@ import { driveOrder, refreshSupplierBalance } from "@/lib/store/fulfil";
 import { memberOrder } from "@/lib/store/orders";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getRequestSupabase } from "@/lib/supabase/request-client";
-import { ACCOUNT_NUMBER, normalizeMobile } from "@/lib/topups/dtone-plans";
+import { ACCOUNT_NUMBER, inTopupCountry, isNigerianMobile, NIGERIA_ONLY, normalizeMobile } from "@/lib/topups/dtone-plans";
 import { freshPlan, pricePlan, topupRefusal, topupsState } from "@/lib/topups/server";
 
 export const runtime = "nodejs";
@@ -60,10 +60,12 @@ export async function POST(request: Request) {
   }
   if (!plan) return NextResponse.json({ error: "This plan isn't available any more.", reason: "unavailable" }, { status: 409, headers: NO_STORE });
 
+  if (!inTopupCountry(plan)) return NextResponse.json({ error: NIGERIA_ONLY, reason: "country" }, { status: 400, headers: NO_STORE });
   const recipient = plan.recipient === "mobile_number" ? normalizeMobile(parsed.data.recipient) : parsed.data.recipient.trim();
   if (!recipient || (plan.recipient === "account_number" && !ACCOUNT_NUMBER.test(recipient))) {
     return NextResponse.json({ error: plan.recipient === "mobile_number" ? "Enter the number with its country code." : "Enter the account number.", reason: "invalid" }, { status: 400, headers: NO_STORE });
   }
+  if (plan.recipient === "mobile_number" && !isNigerianMobile(recipient)) return NextResponse.json({ error: NIGERIA_ONLY, reason: "country" }, { status: 400, headers: NO_STORE });
   const priced = await pricePlan(plan, state);
   if (!priced) return NextResponse.json({ error: "This plan isn't available any more.", reason: "unavailable" }, { status: 409, headers: NO_STORE });
   if (priced.priceCents !== parsed.data.expectedCents) {

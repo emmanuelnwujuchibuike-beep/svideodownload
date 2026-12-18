@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { normalizeMobile, parseOperators, parsePlan, recipientFor, serviceOf } from "./dtone-plans";
+import { inTopupCountry, isNigerianMobile, normalizeMobile, parseOperators, parsePlan, priceKobo, recipientFor, serviceOf } from "./dtone-plans";
 
 /**
  * Airtime, data and bills (0358): reading DT One's catalogue. Fixtures are in the shapes of DT One's published API
@@ -114,5 +114,39 @@ describe("the routes and the engine agree with these rules", () => {
     const read_ = [...schema.matchAll(/^\s{4}(\w+): z\./gm)].map((m) => m[1]).sort();
     expect(sent).toEqual(["expectedCents", "idempotencyKey", "planId", "recipient"]);
     expect(read_).toEqual(sent);
+  });
+});
+
+/* Owner 2026-12-18: top-ups for Nigerian users only, billed in naira converted from the coin rate. */
+describe("Nigeria only, priced in naira", () => {
+  const read = (p: string) => readFileSync(p, "utf8");
+  it("only +234 numbers and Nigerian plans", () => {
+    expect(isNigerianMobile("+2348031234567")).toBe(true);
+    expect(isNigerianMobile("+233201234567")).toBe(false);
+    expect(isNigerianMobile("+12345678901")).toBe(false);
+    expect(inTopupCountry(parsePlan(fixed())!)).toBe(true);
+    expect(inTopupCountry(parsePlan(fixed({ operator: { id: 9, name: "MTN Ghana", country: { iso_code: "GHA" } } }))!)).toBe(false);
+    expect(inTopupCountry({ countryIso3: null })).toBe(false);
+  });
+  it("naira from the coin price, in whole kobo, rounded half up, never a float", () => {
+    expect(priceKobo(100, 165_000)).toBe(165_000); // $1.00 at ₦1,650/$ = ₦1,650.00
+    expect(priceKobo(71, 165_000)).toBe(117_150);
+    expect(priceKobo(1, 150_050)).toBe(1_501); // 1,500.5 kobo → 1,501
+    expect(priceKobo(1, 150_049)).toBe(1_500);
+    expect(priceKobo(100, null)).toBeNull();
+    expect(priceKobo(100, 0)).toBeNull();
+    expect(priceKobo(1.5, 165_000)).toBeNull();
+  });
+  it("🔴 every route enforces it: lookup, plans and the purchase", () => {
+    expect(read("app/api/topups/lookup/route.ts")).toMatch(/if \(!isNigerianMobile\(mobile\)\) return/);
+    const plans = read("app/api/topups/plans/route.ts");
+    expect(plans).toMatch(/country\.toUpperCase\(\) !== TOPUP_COUNTRY\) return/);
+    expect(plans).toMatch(/priceKobo: priceKobo\(p\.priceCents, koboPerUsd\)/);
+    const orders = read("app/api/topups/orders/route.ts");
+    expect(orders).toMatch(/if \(!inTopupCountry\(plan\)\) return/);
+    expect(orders).toMatch(/!isNigerianMobile\(recipient\)\) return/);
+    const server = read("lib/topups/server.ts");
+    expect(server.match(/inTopupCountry\(p\)/g)?.length).toBe(2);
+    expect(server).toMatch(/if \(iso3 !== TOPUP_COUNTRY\) return \[\];/);
   });
 });

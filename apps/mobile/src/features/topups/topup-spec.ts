@@ -6,6 +6,8 @@
  */
 import type { StoreOrder, TopupPlan, TopupService } from "@frenzsave/sdk";
 
+import { nairaText } from "../wallet/deposit";
+
 import { COUNTRIES } from "./countries";
 
 export type TopupTab = TopupService | "history";
@@ -82,4 +84,20 @@ export function searchCountries(q: string): readonly (readonly [string, string, 
 export function confirmText(p: TopupPlan, recipient: string, price: string): { title: string; body: string } {
   const what = p.service === "bill" ? `${p.operatorName} account ${recipient}` : recipient;
   return { title: `Pay ${price}?`, body: `${p.operatorName} ${p.name} for ${what}. ${price} will be taken from your wallet. Check the ${p.service === "bill" ? "account number" : "number"}: a delivered top-up can't be returned.` };
+}
+
+/*
+ * Nigeria only (owner 2026-12-18), enforced by the server (lib/topups/dtone-plans.ts NIGERIA_ONLY). The app shows the
+ * entry only to members whose phone is set to Nigeria (its region or its time zone), and prices every plan in naira.
+ */
+export const TOPUP_COUNTRY = "NGA";
+
+export function isNigeriaUser(locale: string | undefined, timeZone: string | undefined): boolean {
+  const region = locale?.match(/[-_]([A-Za-z]{2})(?:$|[-_])/)?.[1]?.toUpperCase();
+  return region === "NG" || timeZone === "Africa/Lagos";
+}
+
+/** "₦1,650.00" — the price in naira, from the server; coins only when the server has no naira rate. */
+export function priceText(p: { priceCents: number; priceKobo?: number | null }, coins: (cents: number) => string): string {
+  return typeof p.priceKobo === "number" ? nairaText(p.priceKobo) : coins(p.priceCents);
 }

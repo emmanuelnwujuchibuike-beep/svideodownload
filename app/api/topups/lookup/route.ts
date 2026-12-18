@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { storeReadLimiter } from "@/lib/rate-limit";
 import { getRequestSupabase } from "@/lib/supabase/request-client";
-import { normalizeMobile } from "@/lib/topups/dtone-plans";
+import { isNigerianMobile, NIGERIA_ONLY, normalizeMobile } from "@/lib/topups/dtone-plans";
 import { lookupOperators, topupsState } from "@/lib/topups/server";
 
 export const runtime = "nodejs";
@@ -25,6 +25,7 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   const mobile = parsed.success ? normalizeMobile(parsed.data.mobileNumber) : null;
   if (!mobile) return NextResponse.json({ error: "Enter the number with its country code, like +234 803 123 4567." }, { status: 400 });
+  if (!isNigerianMobile(mobile)) return NextResponse.json({ error: NIGERIA_ONLY, reason: "country" }, { status: 400 });
   const state = await topupsState();
   if (!state.ok) return NextResponse.json({ error: "Top-ups aren't available right now.", reason: state.reason }, { status: 503 });
   try {

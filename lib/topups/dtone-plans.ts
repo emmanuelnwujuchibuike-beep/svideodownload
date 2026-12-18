@@ -172,3 +172,25 @@ export function normalizeMobile(raw: string): string | null {
   const s = raw.trim().replace(/[\s().-]/g, "").replace(/^00/, "+");
   return E164.test(s) ? s : null;
 }
+
+/*
+ * Nigeria only (owner 2026-12-18: "data and airtime top up features should only [be] available to Nigerian users and
+ * data, airtime and bills should be billed in naira rate converted from 1 Frenz coin"). Enforced on the server: the
+ * lookup takes only +234 numbers, the plan lists only Nigerian plans, and the purchase refuses anything else.
+ */
+export const TOPUP_COUNTRY = "NGA";
+export const NIGERIA_DIAL = "+234";
+export const NIGERIA_ONLY = "Airtime, data and bills are for Nigerian numbers and accounts only.";
+
+export const isNigerianMobile = (e164: string) => e164.startsWith(NIGERIA_DIAL);
+export const inTopupCountry = (p: { countryIso3: string | null }) => p.countryIso3 === TOPUP_COUNTRY;
+
+/**
+ * A coin price in naira (kobo): price in US cents × the kobo-per-dollar rate a naira deposit buys coins at, rounded
+ * half up. Integers only (the product stays far below 2^53), so no floating-point money.
+ */
+export function priceKobo(priceCents: number, koboPerUsd: number | null): number | null {
+  if (!koboPerUsd || !Number.isSafeInteger(priceCents) || !Number.isSafeInteger(koboPerUsd) || priceCents < 0 || koboPerUsd <= 0) return null;
+  const n = priceCents * koboPerUsd;
+  return (n - (n % 100)) / 100 + (n % 100 >= 50 ? 1 : 0);
+}

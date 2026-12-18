@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { COUNTRIES } from "./countries";
-import { accountOk, billersOf, confirmText, defaultCountryIso3, normalizeMobile, plansFor, searchCountries, TOPUP_STAGE, TOPUP_TABS } from "./topup-spec";
+import { accountOk, billersOf, confirmText, defaultCountryIso3, isNigeriaUser, normalizeMobile, plansFor, priceText, searchCountries, TOPUP_COUNTRY, TOPUP_STAGE, TOPUP_TABS } from "./topup-spec";
 
 const root = resolve(__dirname, "../../../../..");
 const read = (p: string) => readFileSync(resolve(root, p), "utf8");
@@ -57,5 +57,31 @@ describe("top-ups in the app (0358)", () => {
     expect(read("apps/mobile/src/app/store.tsx")).toMatch(/filter\(\(x\) => x\.kind !== "topup"\)/);
     expect(read("apps/mobile/src/app/wallet.tsx")).toMatch(/router\.push\("\/topups"\)/);
     expect(read("apps/mobile/src/app/_layout.tsx")).toMatch(/name="topups"/);
+  });
+});
+
+/* Owner 2026-12-18: top-ups only for Nigerian users, billed in naira converted from the coin rate. */
+describe("Nigeria only, in naira", () => {
+  it("shows to a phone set to Nigeria, by region or time zone", () => {
+    expect(isNigeriaUser("en-NG", "Europe/London")).toBe(true);
+    expect(isNigeriaUser("en-US", "Africa/Lagos")).toBe(true);
+    expect(isNigeriaUser("en-GH", "Africa/Accra")).toBe(false);
+    expect(isNigeriaUser(undefined, undefined)).toBe(false);
+  });
+  it("the naira price from the server leads; coins only when there's no rate", () => {
+    const coins = (c: number) => `${c}c`;
+    expect(priceText({ priceCents: 76, priceKobo: 125_400 }, coins)).toBe("₦1,254.00");
+    expect(priceText({ priceCents: 76, priceKobo: null }, coins)).toBe("76c");
+    expect(priceText({ priceCents: 76 }, coins)).toBe("76c");
+  });
+  it("🔴 the screen asks only for Nigeria, prices in naira, and the wallet shows it only in Nigeria", () => {
+    expect(TOPUP_COUNTRY).toBe("NGA");
+    const screen = read("apps/mobile/src/app/topups.tsx");
+    expect(screen).toMatch(/topupPlans\(\{ country: TOPUP_COUNTRY \}/);
+    expect(screen).not.toMatch(/defaultCountryIso3|searchCountries/);
+    expect(screen).toMatch(/const price = priceText\(plan,/);
+    expect(read("apps/mobile/src/app/wallet.tsx")).toMatch(/\{NIGERIA \? \(\s*<Pressable accessibilityRole="button" onPress=\{\(\) => router\.push\("\/topups"\)\}>/);
+    // the server's price field is the one the app reads
+    expect(read("app/api/topups/plans/route.ts")).toMatch(/priceKobo:/);
   });
 });

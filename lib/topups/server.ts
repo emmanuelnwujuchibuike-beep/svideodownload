@@ -7,7 +7,7 @@ import { dtOneCall } from "@/lib/store/suppliers/dtone";
 import { SupplierHttpError } from "@/lib/store/suppliers/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { parseOperators, parsePlan, type TopupOperator, type TopupPlan, type TopupService } from "./dtone-plans";
+import { inTopupCountry, parseOperators, parsePlan, TOPUP_COUNTRY, type TopupOperator, type TopupPlan, type TopupService } from "./dtone-plans";
 
 /**
  * Airtime, data and bills (0358). Every plan a member sees is read live from DT One and priced here, on the server;
@@ -67,13 +67,14 @@ async function priceAll(plans: TopupPlan[], rule: { marginBps: number; markupCen
 /** A phone's plans: airtime and data from its operator. */
 export async function plansForOperator(operatorId: string, rule: { marginBps: number; markupCents: number }): Promise<PricedPlan[]> {
   const plans = await productPages(`type=FIXED_VALUE_RECHARGE&operator_id=${encodeURIComponent(operatorId)}`);
-  return priceAll(plans.filter((p) => p.service !== "bill" && p.operatorId === operatorId), rule);
+  return priceAll(plans.filter((p) => p.service !== "bill" && p.operatorId === operatorId && inTopupCountry(p)), rule);
 }
 
 /** A country's bills (DT One Utilities, service 3). */
 export async function billsForCountry(iso3: string, rule: { marginBps: number; markupCents: number }): Promise<PricedPlan[]> {
+  if (iso3 !== TOPUP_COUNTRY) return []; // Nigeria only
   const plans = await productPages(`type=FIXED_VALUE_RECHARGE&service_id=3&country_iso_code=${encodeURIComponent(iso3)}`);
-  return priceAll(plans.filter((p) => p.service === "bill"), rule);
+  return priceAll(plans.filter((p) => p.service === "bill" && inTopupCountry(p)), rule);
 }
 
 /** One plan, read fresh from DT One. Null when DT One doesn't have it or we can't sell it exactly. */

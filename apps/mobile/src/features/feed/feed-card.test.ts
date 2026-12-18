@@ -112,7 +112,7 @@ describe("pull down to refresh reshuffles the feed (owner 2026-12-18)", () => {
     const hook = read("./use-feed.ts");
     expect(hook).toMatch(/refresh: \(\) => \{\s*setSeed\(newFeedSeed\(\)\);\s*setForced\([^)]*\);\s*setNonce/);
     expect(hook.match(/\.feed\(\{[^}]*\bseed\b[^}]*\}\)/g)?.length).toBe(2); // first page and every next page
-    expect(read("../../app/(tabs)/index.tsx")).toMatch(/usePullRefresh\(feed\.status === "refreshing", \(\) => void feed\.refresh\(\)\)/);
+    expect(read("../../app/(tabs)/index.tsx")).toMatch(/usePullRefresh\(feed\.status === "refreshing", \(\) => \{\s*void feed\.refresh\(\);/);
   });
   it("🔴 the app's feed endpoint hands the seed to the same ranking as the website", () => {
     const route = readFileSync(resolve(ROOT, "app/api/v1/app/feed/route.ts"), "utf8");

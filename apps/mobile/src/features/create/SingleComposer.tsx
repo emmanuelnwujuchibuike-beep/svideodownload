@@ -9,6 +9,7 @@ import { useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from "react-native";
 
 import { AppText, Button, Icon, Notice, Screen, ScreenHeader } from "@/components/ui";
+import { refreshStoryRings } from "@/features/stories/story-store";
 import { getApi } from "@/lib/api";
 import { GlassSurface } from "@/components/Glass";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -61,6 +62,8 @@ export function SingleComposer({ mode }: { mode: "reel" | "story" }) {
         ...(audience ? { audience } : {}),
       });
       setBusy(null);
+      // your ring shows on the feed straight away (features/stories/story-store.ts)
+      if (!reel && res.storyId) void refreshStoryRings();
       Alert.alert(reel ? "Your reel is up" : audience === "close_friends" ? "Shared with close friends" : "Added to your story");
       if (reel && res.postId) router.replace(`/post/${res.postId}`);
       else router.back();

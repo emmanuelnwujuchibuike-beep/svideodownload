@@ -82,6 +82,7 @@ function RootStack() {
         {/* Explore's videos: a quick fade straight into the already-playing video (app/watch.tsx) */}
         <Stack.Screen name="watch" options={{ headerShown: false, animation: "fade", animationDuration: 160 }} />
         <Stack.Screen name="history" options={{ title: "" }} />
+        <Stack.Screen name="story" options={{ headerShown: false, presentation: "fullScreenModal", animation: "fade", animationDuration: 140 }} />
         <Stack.Screen name="history-view" options={{ headerShown: false, presentation: "fullScreenModal", animation: "fade" }} />
         <Stack.Screen
           name="arcade"

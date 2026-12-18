@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -68,10 +68,8 @@ const schema = z.object({
 });
 
 export async function PATCH(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; either way the client acts as the member (RLS applies).
+  const { supabase, user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   let body: unknown;

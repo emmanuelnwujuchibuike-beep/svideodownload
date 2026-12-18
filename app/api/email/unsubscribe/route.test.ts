@@ -122,7 +122,7 @@ describe("the settings switch is the SESSION member's own", () => {
   it("GET reports the switch beside the settings", async () => {
     sessionUser = { id: A };
     await patch({ optionalEmail: false });
-    const res = await settings.GET();
+    const res = await settings.GET(new Request("https://x/api/notification-settings"));
     expect(await res.json()).toMatchObject({ optionalEmail: { on: false, ready: true } });
   });
 });

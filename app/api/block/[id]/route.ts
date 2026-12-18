@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,11 +10,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SCOPES = ["messaging", "status", "calls"] as const;
 type RestrictionScope = (typeof SCOPES)[number];
 
-async function requireUser() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+async function requireUser(request: Request) {
+  // Website cookie or the native app's Bearer token; either way the client acts as the member (RLS applies).
+  const { supabase, user } = await getRequestSupabase(request);
   return user;
 }
 
@@ -38,15 +36,15 @@ async function readScope(req: Request): Promise<{ scope: RestrictionScope | "all
  * follow edges in BOTH directions (a block severs the relationship). Done
  * with the service role so the other user's edge can be cleared too.
  */
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Bad id." }, { status: 400 });
 
-  const user = await requireUser();
+  const user = await requireUser(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   if (user.id === id) return NextResponse.json({ error: "You can't block yourself." }, { status: 400 });
 
-  const { scope, hours } = await readScope(req);
+  const { scope, hours } = await readScope(request);
   if (scope === null) return NextResponse.json({ error: "Bad scope." }, { status: 400 });
 
   try {
@@ -99,14 +97,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 }
 
 /** DELETE /api/block/:id — `{ scope }` removes one restriction; omitted/`"all"` unblocks fully. */
-export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Bad id." }, { status: 400 });
 
-  const user = await requireUser();
+  const user = await requireUser(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
-  const { scope } = await readScope(req);
+  const { scope } = await readScope(request);
   if (scope === null) return NextResponse.json({ error: "Bad scope." }, { status: 400 });
 
   try {
@@ -131,11 +129,11 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
  * buttons, since a restriction either person has set should hide them for
  * both, not just reflect the viewer's own toggle.
  */
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Bad id." }, { status: 400 });
 
-  const user = await requireUser();
+  const user = await requireUser(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   try {

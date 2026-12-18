@@ -5,7 +5,7 @@ import { trackLimiter } from "@/lib/rate-limit";
 import { getDisplayedStatuses, isPresenceStatus, setPresenceStatus } from "@/lib/social/presence-status";
 import { savePresence } from "@/lib/social/presence/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,10 +14,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** GET /api/presence-status?ids=a,b,c — batch lookup, privacy-transformed for the caller. */
 export async function GET(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; the route resolves the member from either.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ statuses: {} }, { status: 401 });
 
   const { success } = await trackLimiter.limit(`presence-status:${user.id}`);
@@ -70,10 +68,8 @@ const fullSchema = z
 
 /** PATCH /api/presence-status — set your own status. */
 export async function PATCH(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; the route resolves the member from either.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const { success } = await trackLimiter.limit(`presence-status-set:${user.id}`);

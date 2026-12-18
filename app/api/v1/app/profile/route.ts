@@ -7,7 +7,7 @@ import { creatorTotals, publishedPostsCount } from "@/lib/profile/hub-data";
 import { visibleLocation } from "@/lib/profile/location-server";
 import { profileType } from "@/lib/profile/profile-types";
 import { listSavedPosts, listUserPosts, type PostCard } from "@/lib/social/posts";
-import { getPublicProfile } from "@/lib/social/profile";
+import { getProfileExtras, getPublicProfile } from "@/lib/social/profile";
 import { getProfileIdentity } from "@/lib/social/profile-platform";
 import { getStreak } from "@/lib/streaks/engine";
 import { streakContext } from "@/lib/streaks/request";
@@ -53,7 +53,7 @@ export async function GET(request: Request) {
     const profile = handle ? await getPublicProfile(handle, user.id) : null;
     if (!profile) return fail("not_found", "Pick a handle on frenzsave.com to finish your profile.");
 
-    const [plan, postsTotal, totals, identity, location, posts, saved, streak] = await Promise.all([
+    const [plan, postsTotal, totals, identity, location, posts, saved, streak, extras] = await Promise.all([
       getUserPlan(profile.id),
       publishedPostsCount(profile.id, true),
       creatorTotals(profile.id),
@@ -62,6 +62,7 @@ export async function GET(request: Request) {
       listUserPosts(profile.id, user.id, 24),
       listSavedPosts(user.id, 24),
       currentStreak(request),
+      getProfileExtras(profile.id),
     ]);
     const type = profileType(identity.type);
 
@@ -81,6 +82,12 @@ export async function GET(request: Request) {
         location,
         joinedAt: profile.createdAt,
         streak,
+        // The editor's current values (Edit profile in the app): who sees the profile, status, mood, accent, type.
+        visibility: profile.visibility,
+        status: extras.status,
+        mood: extras.mood,
+        accent: extras.accent,
+        profileType: identity.type,
         stats: { posts: postsTotal, followers: profile.followersCount, following: profile.followingCount, likes: totals.likes },
         posts: posts.map(tile),
         saved: saved.map(tile),

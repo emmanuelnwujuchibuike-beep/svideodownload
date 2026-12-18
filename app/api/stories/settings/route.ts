@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { cacheDelete } from "@/lib/cache";
 import { parseAudience, parseReplyRule, readStorySettings } from "@/lib/social/story-settings";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,21 +15,17 @@ export const dynamic = "force-dynamic";
  * Settings → Stories (owner, 2026-10-31: "build all story features professionally"). Written on the service
  * role for the caller's OWN row only (user_id = the session's user), like every story write since 0285.
  */
-export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export async function GET(request: Request) {
+  // Website cookie or the native app's Bearer token; the route resolves the member from either.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   const settings = await readStorySettings(createAdminClient(), user.id);
   return NextResponse.json({ settings }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function PATCH(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; the route resolves the member from either.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;

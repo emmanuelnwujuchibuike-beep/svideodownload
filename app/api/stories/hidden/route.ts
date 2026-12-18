@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { cacheDelete } from "@/lib/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,19 +22,17 @@ const MAX_HIDDEN = 1000;
  * hidden person's next ring load: the rings, views, replies and reshares all read the same table
  * (lib/social/stories.ts, story_view_access).
  */
-async function me() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+async function me(request: Request) {
+  // Website cookie or the native app's Bearer token; either way the client acts as the member (RLS applies).
+  const { supabase, user } = await getRequestSupabase(request);
   return user;
 }
 
 const bustRingsOf = (userId: string) =>
   Promise.all((["all", "friends", "following"] as const).map((s) => cacheDelete(`stories:${userId}:${s}`))).catch(() => {});
 
-export async function GET() {
-  const user = await me();
+export async function GET(request: Request) {
+  const user = await me(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   const db = createAdminClient();
   const { data, error } = await db.from("story_hidden_from").select("hidden_id, created_at").eq("owner_id", user.id).order("created_at", { ascending: false }).limit(MAX_HIDDEN);
@@ -56,7 +54,7 @@ export async function GET() {
 const bodySchema = z.object({ userId: z.string().uuid() });
 
 export async function POST(request: Request) {
-  const user = await me();
+  const user = await me(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
@@ -76,7 +74,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const user = await me();
+  const user = await me(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });

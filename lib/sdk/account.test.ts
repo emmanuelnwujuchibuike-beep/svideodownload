@@ -1,0 +1,63 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { COUNTRY_CODES } from "@/lib/geo/countries";
+import { PROFILE_ACCENT_KEYS as SERVER_ACCENTS, PROFILE_MOODS as SERVER_MOODS } from "@/lib/social/profile-moods";
+
+import { COUNTRIES, countryNameOf, FrenzsaveClient, PROFILE_ACCENT_KEYS, PROFILE_MOODS } from "./index";
+
+/* The app's Profile and Settings calls: each pinned to the website's route, method and body, and the lists the app
+   offers pinned to the server's own, so a choice the server would reject can never be offered. */
+
+function harness(json: unknown = { ok: true }) {
+  const calls: { url: URL; method: string; body: unknown; auth: string | null }[] = [];
+  const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
+    calls.push({ url: new URL(String(url)), method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : undefined, auth: new Headers(init?.headers).get("authorization") });
+    return new Response(JSON.stringify(json), { status: 200, headers: { "content-type": "application/json" } });
+  });
+  return { api: new FrenzsaveClient({ baseUrl: "https://frenz.test", getToken: () => "jwt", fetch: fetchImpl as unknown as typeof fetch, client: "ios" }), calls };
+}
+
+describe("lists the app offers match the server's", () => {
+  it("moods and accents", () => {
+    expect([...PROFILE_MOODS]).toEqual([...SERVER_MOODS]);
+    expect([...PROFILE_ACCENT_KEYS]).toEqual([...SERVER_ACCENTS]);
+  });
+  it("countries, with a name for each", () => {
+    expect(COUNTRIES.map(([c]) => c)).toEqual([...COUNTRY_CODES]);
+    expect(countryNameOf("NG")).toBe("Nigeria");
+    expect(countryNameOf("ZZ")).toBe("ZZ");
+    expect(COUNTRIES.every(([c, n]) => n && n !== c)).toBe(true);
+  });
+});
+
+describe("account calls hit the website's routes with the Bearer token", () => {
+  it.each([
+    ["updateProfile", (a: FrenzsaveClient) => a.updateProfile({ banner_url: "https://x/b.jpg", visibility: "private" }), "PATCH", "/api/profile", { banner_url: "https://x/b.jpg", visibility: "private" }],
+    ["saveLocation", (a: FrenzsaveClient) => a.saveLocation({ countryCode: "NG", city: "Lagos", visibility: "friends" }), "PUT", "/api/profile/location", { countryCode: "NG", city: "Lagos", visibility: "friends" }],
+    ["savePrivacy", (a: FrenzsaveClient) => a.savePrivacy({ read_receipts_enabled: false }), "PATCH", "/api/privacy", { read_receipts_enabled: false }],
+    ["saveNotificationSettings", (a: FrenzsaveClient) => a.saveNotificationSettings({ pushEnabled: false }), "PATCH", "/api/notification-settings", { pushEnabled: false }],
+    ["setPresence", (a: FrenzsaveClient) => a.setPresence("dnd"), "PATCH", "/api/presence-status", { status: "dnd" }],
+    ["requestDeletion", (a: FrenzsaveClient) => a.requestDeletion(), "POST", "/api/account/delete", undefined],
+    ["cancelDeletion", (a: FrenzsaveClient) => a.cancelDeletion(), "DELETE", "/api/account/delete", undefined],
+    ["block", (a: FrenzsaveClient) => a.block("u-2"), "POST", "/api/block/u-2", undefined],
+  ] as const)("%s", async (_n, call, method, path, body) => {
+    const { api, calls } = harness();
+    await call(api);
+    expect(calls[0]!.url.pathname).toBe(path);
+    expect(calls[0]!.method).toBe(method);
+    expect(calls[0]!.body).toEqual(body);
+    expect(calls[0]!.auth).toBe("Bearer jwt");
+  });
+
+  it("reads every privacy setting with ?all=1", async () => {
+    const { api, calls } = harness({ settings: { read_receipts_enabled: true } });
+    expect(await api.privacySettings()).toEqual({ read_receipts_enabled: true });
+    expect(calls[0]!.url.searchParams.get("all")).toBe("1");
+  });
+
+  it("reads your own online status", async () => {
+    const { api, calls } = harness({ statuses: { me: "busy" } });
+    expect(await api.myPresence("me")).toBe("busy");
+    expect(calls[0]!.url.searchParams.get("ids")).toBe("me");
+  });
+});

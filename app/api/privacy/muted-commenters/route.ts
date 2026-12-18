@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,11 +10,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** GET /api/privacy/muted-commenters — who the signed-in user has muted from
  *  commenting on their posts (see migration 0122 / mute-author route). */
-export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export async function GET(request: Request) {
+  // Website cookie or the native app's Bearer token; the route resolves the member from either.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ muted: [] });
 
   try {
@@ -48,10 +46,8 @@ export async function GET() {
 
 /** DELETE /api/privacy/muted-commenters?userId=… — unmute one person. */
 export async function DELETE(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; either way the client acts as the member (RLS applies).
+  const { supabase, user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const userId = new URL(request.url).searchParams.get("userId") ?? "";

@@ -3,7 +3,8 @@ import { z } from "zod";
 
 import { FOLLOW_POLICIES } from "@/lib/social/follow-policy";
 import { REQUEST_POLICIES } from "@/lib/social/friend-requests/trust";
-import { createClient } from "@/lib/supabase/server";
+import { getPrivacySettings } from "@/lib/social/profile";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -57,10 +58,8 @@ const schema = z.object({
 
 /** PATCH /api/privacy — upsert the signed-in user's privacy settings. */
 export async function PATCH(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; either way the client acts as the member (RLS applies).
+  const { supabase, user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   let body: unknown;
@@ -121,12 +120,16 @@ export async function PATCH(request: Request) {
  * no row at all, which is not an error and must read as the defaults, not as
  * "hidden".
  */
-export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export async function GET(request: Request) {
+  // Website cookie or the native app's Bearer token; either way the client acts as the member (RLS applies).
+  const { supabase, user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+
+  // `?all=1` — every setting, with the same defaults and migration fallbacks the website's privacy page reads
+  // server-side. The native app has no server render, so it asks here. Only ever the caller's own row.
+  if (new URL(request.url).searchParams.get("all") === "1") {
+    return NextResponse.json({ settings: await getPrivacySettings(user.id) }, { headers: { "Cache-Control": "private, no-store" } });
+  }
 
   const { data } = await supabase
     .from("privacy_settings")

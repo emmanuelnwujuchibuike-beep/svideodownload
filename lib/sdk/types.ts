@@ -260,16 +260,84 @@ export interface OwnProfile {
   joinedAt: string;
   /** Current daily streak, as the website's profile pill shows it; null when streaks are off. Optional: older servers omit it. */
   streak?: number | null;
+  /** The editor's current values (optional: older servers omit them). */
+  visibility?: ProfileVisibility;
+  status?: string | null;
+  mood?: string | null;
+  accent?: string | null;
+  profileType?: string;
   stats: { posts: number; followers: number; following: number; likes: number };
   posts: ProfileTile[];
   saved: ProfileTile[];
 }
 
-/** The fields the app's Edit profile sends to PATCH /api/profile (a subset of what the website edits). */
+/** The fields the app's Edit profile sends to PATCH /api/profile (the website editor's own fields, by the same names). */
 export interface ProfileEdit {
   display_name?: string | null;
   bio?: string | null;
   website?: string | null;
+  handle?: string;
+  avatar_url?: string | null;
+  banner_url?: string | null;
+  visibility?: ProfileVisibility;
+  status?: string | null;
+  mood?: ProfileMood | null;
+  accent?: ProfileAccent | null;
+}
+
+export type ProfileVisibility = "public" | "followers" | "private";
+
+/** The moods and accents the server accepts (lib/social/profile-moods); lib/sdk/account.test.ts fails if these drift. */
+export const PROFILE_MOODS = ["Inspired", "Focused", "Relaxed", "Excited", "Creative", "Celebrating", "Motivated", "Peaceful"] as const;
+export type ProfileMood = (typeof PROFILE_MOODS)[number];
+export const PROFILE_ACCENT_KEYS = ["blue", "violet", "emerald", "rose", "amber", "cyan"] as const;
+export type ProfileAccent = (typeof PROFILE_ACCENT_KEYS)[number];
+
+/** GET/PUT /api/profile/location. */
+export interface MemberLocation {
+  countryCode: string | null;
+  city: string | null;
+  visibility: "public" | "friends" | "private";
+}
+
+/**
+ * GET /api/privacy?all=1 — every privacy setting (the website's Privacy page). PATCH takes any subset.
+ * Typed loosely on purpose: a newer server may add a setting the app doesn't know yet, and the app only
+ * edits keys it shows.
+ */
+export type PrivacySettings = Record<string, string | boolean | string[] | Record<string, unknown> | null>;
+
+/** GET /api/notification-settings → `settings` (the website's Notifications page). PATCH takes any subset. */
+export interface NotificationSettings {
+  masterEnabled: boolean;
+  pushEnabled: boolean;
+  inAppEnabled: boolean;
+  categoryPrefs: Record<string, { enabled: boolean; push: boolean; alwaysDeliver?: boolean }>;
+  quietHoursEnabled: boolean;
+  quietHoursStartUtc: number;
+  quietHoursEndUtc: number;
+  quietHoursTz: string | null;
+  hidePushPreview: boolean;
+  digestEnabled: boolean;
+  [key: string]: unknown;
+}
+
+export type PresenceStatus = "available" | "away" | "busy" | "dnd" | "invisible";
+
+/** One signed-in session (GET /api/v1/app/sessions). */
+export interface AccountSession {
+  id: string;
+  createdAt: string;
+  lastActiveAt: string;
+  device: { label: string; icon: string };
+  isCurrent: boolean;
+  isTrusted: boolean;
+}
+
+/** GET/POST /api/account/delete. */
+export interface DeletionState {
+  requestedAt: string | null;
+  purgesAt: string | null;
 }
 
 /** GET /api/v1/app/config — admin-controlled switches for the native app. */

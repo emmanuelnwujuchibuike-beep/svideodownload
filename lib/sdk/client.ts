@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse } from "./types";
+import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -227,6 +227,82 @@ export class FrenzsaveClient {
   /** PATCH /api/profile — save the signed-in member's name, bio and website (web cookie or native Bearer). */
   updateProfile(edit: ProfileEdit): Promise<{ ok: true }> {
     return this.action(`/api/profile`, { method: "PATCH", body: edit });
+  }
+
+  /* ------------------------------- account ------------------------------- */
+
+  /** Your country, city and who sees them. */
+  async location(signal?: AbortSignal): Promise<MemberLocation | null> {
+    return (await this.action<{ location: MemberLocation | null }>(`/api/profile/location`, { signal })).location;
+  }
+  /** Set or clear your country and city (both empty clears the place). */
+  saveLocation(loc: MemberLocation): Promise<{ ok: true; location: MemberLocation }> {
+    return this.action(`/api/profile/location`, { method: "PUT", body: loc });
+  }
+  /** Every privacy setting, with the website's defaults. */
+  async privacySettings(signal?: AbortSignal): Promise<PrivacySettings> {
+    return (await this.action<{ settings: PrivacySettings }>(`/api/privacy`, { query: { all: 1 }, signal })).settings;
+  }
+  /** Save any subset of privacy settings. */
+  savePrivacy(patch: PrivacySettings): Promise<{ ok: true }> {
+    return this.action(`/api/privacy`, { method: "PATCH", body: patch });
+  }
+  /** Your notification settings. */
+  async notificationSettings(signal?: AbortSignal): Promise<NotificationSettings> {
+    return (await this.action<{ settings: NotificationSettings }>(`/api/notification-settings`, { signal })).settings;
+  }
+  /** Save any subset of notification settings. */
+  saveNotificationSettings(patch: Partial<NotificationSettings>): Promise<{ ok: true }> {
+    return this.action(`/api/notification-settings`, { method: "PATCH", body: patch });
+  }
+  /** Your own online status. */
+  async myPresence(userId: string, signal?: AbortSignal): Promise<PresenceStatus> {
+    const r = await this.action<{ statuses?: Record<string, string> }>(`/api/presence-status`, { query: { ids: userId }, signal });
+    return (r.statuses?.[userId] as PresenceStatus | undefined) ?? "available";
+  }
+  /** Set your online status. */
+  setPresence(status: PresenceStatus): Promise<{ ok: true }> {
+    return this.action(`/api/presence-status`, { method: "PATCH", body: { status } });
+  }
+  /** Where you're signed in. */
+  async sessions(signal?: AbortSignal): Promise<AccountSession[]> {
+    return (await this.request<{ sessions: AccountSession[] }>(`/api/v1/app/sessions`, { signal, noDedupe: true })).sessions;
+  }
+  /** Sign out one session. */
+  revokeSession(id: string): Promise<unknown> {
+    return this.request(`/api/v1/app/sessions/${enc(id)}`, { method: "DELETE" });
+  }
+  /** Sign out everywhere except this device. */
+  revokeOtherSessions(): Promise<{ revoked: number }> {
+    return this.request(`/api/v1/app/sessions`, { method: "DELETE" });
+  }
+  /** Email a code for a password change (needed when you signed in without a password). */
+  sendPasswordCode(): Promise<unknown> {
+    return this.request(`/api/v1/app/security/password/code`, { method: "POST" });
+  }
+  /** Change your password; `code` when the server asks for one (FrenzsaveError details.needsCode). */
+  changePassword(password: string, code?: string): Promise<{ ok: true }> {
+    return this.request(`/api/v1/app/security/password`, { method: "POST", body: { password, ...(code ? { code } : {}) } });
+  }
+  /** Whether account deletion is requested, and when it purges. */
+  deletionState(signal?: AbortSignal): Promise<DeletionState> {
+    return this.action(`/api/account/delete`, { signal });
+  }
+  /** Request account deletion (a grace period applies; refused while money is still held). */
+  requestDeletion(): Promise<DeletionState & { ok: true }> {
+    return this.action(`/api/account/delete`, { method: "POST" });
+  }
+  /** Cancel a pending deletion. */
+  cancelDeletion(): Promise<{ ok: true }> {
+    return this.action(`/api/account/delete`, { method: "DELETE" });
+  }
+  /** Block someone. */
+  block(userId: string): Promise<{ ok: true }> {
+    return this.action(`/api/block/${enc(userId)}`, { method: "POST" });
+  }
+  /** Unblock someone. */
+  unblock(userId: string): Promise<{ ok: true }> {
+    return this.action(`/api/block/${enc(userId)}`, { method: "DELETE" });
   }
 
   /** Send a text message, optionally as a reply (`replyToId`). `clientId` makes a retried send safe (the server dedupes on it). */

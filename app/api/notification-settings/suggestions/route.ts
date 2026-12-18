@@ -6,7 +6,7 @@ import { categoryForType, type NotificationType } from "@/lib/platform/notificat
 import { getNotificationSettings } from "@/lib/social/notification-settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { paginatedSelect } from "@/lib/supabase/paginate";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,11 +17,9 @@ export const dynamic = "force-dynamic";
  * (one tap on "Suggest rules"), never on a timer. Paginated: a busy week passes
  * PostgREST's silent 1000-row ceiling.
  */
-export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export async function GET(request: Request) {
+  // Website cookie or the native app's Bearer token; the route resolves the member from either.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   const db = createAdminClient();
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString();

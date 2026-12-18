@@ -24,7 +24,7 @@ const { campaignByKey } = await import("./registry");
 const A = "00000000-0000-4000-8000-000000000001";
 const B = "00000000-0000-4000-8000-000000000002";
 const patch = (body: unknown) => route.PATCH(new Request("http://x/api/notification-settings", { method: "PATCH", body: JSON.stringify(body) }));
-const get = async () => (await route.GET()).json();
+const get = async () => (await route.GET(new Request("http://x/api/notification-settings"))).json();
 const ch = (category: string, channel: "push" | "email", on: boolean) => patch({ engagementChannel: { category, channel, on } });
 const row = (id: string) => db.tables.notification_settings!.find((r) => r.user_id === id);
 

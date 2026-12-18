@@ -10,17 +10,15 @@ import { getFriendActivityPrefs, setFriendActivityPrefs } from "@/lib/social/fri
 import { getMessageEmailSetting, setMessageEmail } from "@/lib/social/message-email";
 import { trackLimiter } from "@/lib/rate-limit";
 import { DEFAULT_NOTIFICATION_SETTINGS, getNotificationSettings, setNotificationSettings } from "@/lib/social/notification-settings";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** GET /api/notification-settings — the signed-in user's Part 6 notification settings. */
-export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export async function GET(request: Request) {
+  // Website cookie or the native app's Bearer token; the route resolves the member from either.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ settings: DEFAULT_NOTIFICATION_SETTINGS });
 
   // Part 11 (0253): the global optional-email switch rides beside the settings, read on its own so a
@@ -85,10 +83,8 @@ const schema = z.object({
 
 /** PATCH /api/notification-settings — update one or more settings (merges into existing category_prefs). */
 export async function PATCH(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; the route resolves the member from either.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const { success } = await trackLimiter.limit(`notif-settings:${user.id}`);

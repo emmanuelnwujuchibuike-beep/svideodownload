@@ -25,7 +25,10 @@ const getPublicProfile = vi.fn(async (_handle: string, _viewer: string | null) =
   isFollowing: false,
   viewerHasBlocked: false,
 }));
-vi.mock("@/lib/social/profile", () => ({ getPublicProfile: (h: string, v: string | null) => getPublicProfile(h, v) }));
+vi.mock("@/lib/social/profile", () => ({
+  getPublicProfile: (h: string, v: string | null) => getPublicProfile(h, v),
+  getProfileExtras: async () => ({ status: "Building Frenz", mood: "Focused", accent: "violet" }),
+}));
 vi.mock("@/lib/streaks/request", () => ({ streakContext: async () => ({ enabled: true, identity: { kind: "user", userId: "u1", anonId: null } }) }));
 vi.mock("@/lib/streaks/engine", () => ({ getStreak: async () => ({ currentStreak: 93 }) }));
 vi.mock("@/lib/monetization/plan", () => ({ getUserPlan: async () => "business" }));
@@ -56,6 +59,10 @@ describe("GET /api/v1/app/profile", () => {
     expect(body.ok).toBe(true);
     expect(getPublicProfile).toHaveBeenCalledWith("chris", "u1");
     expect(body.data).toMatchObject({
+      visibility: "public",
+      status: "Building Frenz",
+      mood: "Focused",
+      accent: "violet",
       streak: 93,
       handle: "chris",
       plan: "business",

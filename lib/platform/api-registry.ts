@@ -136,6 +136,22 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
   { method: "GET", path: "/api/messages/polls/[id]", auth: "session", category: "messaging", description: "A poll's question, options, live tally and your own vote (members only). Cookie on web, Bearer in the native app." },
   { method: "POST", path: "/api/messages/polls/[id]/vote", auth: "session", category: "messaging", description: "Vote in a poll (changing your vote replaces it). Cookie on web, Bearer in the native app." },
 
+  { method: "GET", path: "/api/privacy", auth: "session", category: "account", description: "Your privacy settings; ?all=1 returns every setting with defaults (the native app's Privacy screen). Cookie on web, Bearer in the native app." },
+  { method: "PATCH", path: "/api/privacy", auth: "session", category: "account", description: "Save privacy settings: who sees your activity, who can message, comment, mention, follow or friend you, receipts, typing, last seen. Cookie on web, Bearer in the native app." },
+  { method: "GET", path: "/api/notification-settings", auth: "session", category: "account", description: "Your notification settings: master, push, in-app, per-category, quiet hours, previews. Cookie on web, Bearer in the native app." },
+  { method: "PATCH", path: "/api/notification-settings", auth: "session", category: "account", description: "Save notification settings. Cookie on web, Bearer in the native app." },
+  { method: "GET", path: "/api/presence-status", auth: "session", category: "account", description: "Online status for you and the people you ask about (?ids=). Cookie on web, Bearer in the native app." },
+  { method: "PATCH", path: "/api/presence-status", auth: "session", category: "account", description: "Set your online status (available, away, busy, do not disturb, invisible) and its custom text. Cookie on web, Bearer in the native app." },
+  { method: "GET", path: "/api/profile/location", auth: "session", category: "account", description: "Your country, city and who can see them. Cookie on web, Bearer in the native app." },
+  { method: "PUT", path: "/api/profile/location", auth: "session", category: "account", description: "Set or clear your country and city, and who can see them. Cookie on web, Bearer in the native app." },
+  { method: "GET", path: "/api/account/delete", auth: "session", category: "account", description: "Whether account deletion is requested, and when it purges. Cookie on web, Bearer in the native app." },
+  { method: "POST", path: "/api/account/delete", auth: "session", category: "account", description: "Request account deletion after a grace period; refused while money is still held or in flight. Cookie on web, Bearer in the native app." },
+  { method: "DELETE", path: "/api/account/delete", auth: "session", category: "account", description: "Cancel a pending account deletion. Cookie on web, Bearer in the native app." },
+  { method: "GET", path: "/api/account/export", auth: "session", category: "account", description: "Download a copy of your data. Cookie on web, Bearer in the native app." },
+  { method: "GET", path: "/api/block/[id]", auth: "session", category: "account", description: "Whether you block or restrict someone. Cookie on web, Bearer in the native app." },
+  { method: "POST", path: "/api/block/[id]", auth: "session", category: "account", description: "Block or restrict someone (optionally for some hours, or only some interactions). Cookie on web, Bearer in the native app." },
+  { method: "DELETE", path: "/api/block/[id]", auth: "session", category: "account", description: "Unblock or lift a restriction. Cookie on web, Bearer in the native app." },
+
   /* ── Frenz Exclusive / SUB (session; money and access are decided on the server) ── */
   { method: "GET", path: "/api/sub/feed", auth: "session", category: "subscriptions", description: "The Exclusive feed: posts from creators the viewer subscribes to (keyset-paged) and locked previews to discover." },
   { method: "POST", path: "/api/sub/feed/previews", auth: "session", category: "subscriptions", description: "Fresh five-minute preview links for feed tiles whose links expired; access re-checked, unseen posts left out." },

@@ -33,14 +33,14 @@ describe("the gift switches", () => {
     expect(row(A)).toBeUndefined();
   });
   it("on by default when the member never chose", async () => {
-    const res = await route.GET();
+    const res = await route.GET(new Request("https://x/api/notification-settings"));
     expect(await res.json()).toMatchObject({ giftNotify: { push: true, email: true } });
   });
   it("turning push off writes push only — email stays on", async () => {
     expect((await route.PATCH(patch({ giftPush: false }))).status).toBe(200);
     expect(row(A)).toMatchObject({ gift_push: false });
     expect("gift_email" in row(A)!).toBe(false);
-    expect(await (await route.GET()).json()).toMatchObject({ giftNotify: { push: false, email: true } });
+    expect(await (await route.GET(new Request("https://x/api/notification-settings"))).json()).toMatchObject({ giftNotify: { push: false, email: true } });
   });
   it("turning email off writes email only — push stays as it was", async () => {
     await route.PATCH(patch({ giftPush: false }));

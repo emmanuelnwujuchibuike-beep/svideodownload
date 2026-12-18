@@ -10,7 +10,8 @@
  */
 export { FrenzsaveClient, FrenzsaveError } from "./client";
 export type { FrenzsaveClientOptions, TokenProvider } from "./client";
-export { MESSAGE_REACTIONS } from "./types";
+export { MESSAGE_REACTIONS, PROFILE_ACCENT_KEYS, PROFILE_MOODS } from "./types";
+export { COUNTRIES, countryNameOf } from "./countries";
 export type {
   ApiEnvelope,
   BillingPlan,
@@ -39,6 +40,15 @@ export type {
   SearchResults,
   AppMediaPreview,
   ProfileEdit,
+  ProfileAccent,
+  ProfileMood,
+  ProfileVisibility,
+  MemberLocation,
+  PrivacySettings,
+  NotificationSettings,
+  PresenceStatus,
+  AccountSession,
+  DeletionState,
   ProfileTile,
   ThreadResponse,
   ErrorCode,

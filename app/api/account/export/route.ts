@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { PORTABILITY, restrictedDomains } from "@/lib/portability/registry";
 import { exportPlan, FOLLOW_MIRROR } from "@/lib/portability/tables";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 import { paginatedSelect } from "@/lib/supabase/paginate";
 
 export const runtime = "nodejs";
@@ -78,11 +78,9 @@ async function readTable(
   }
 }
 
-export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export async function GET(request: Request) {
+  // Website cookie or the native app's Bearer token; the route resolves the member from either.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const db = createAdminClient();

@@ -4,17 +4,15 @@ import { ACCOUNT_DELETION_GRACE_DAYS } from "@/lib/account/deletion";
 import { accountFinancialBlockers, BLOCKER_COPY } from "@/lib/account/financial-retention";
 import { writeAuditLog } from "@/lib/security/audit-log";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** GET — whether a deletion is currently requested, and when it'd actually purge. */
-export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export async function GET(request: Request) {
+  // Website cookie or the native app's Bearer token; either way the client acts as the member (RLS applies).
+  const { supabase, user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const { data } = await supabase.from("profiles").select("deletion_requested_at").eq("id", user.id).maybeSingle();
@@ -25,10 +23,8 @@ export async function GET() {
 
 /** POST — request account deletion. A grace period (not immediate) so a change of mind or a compromised-session mistake is recoverable. */
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; either way the client acts as the member (RLS applies).
+  const { supabase, user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   /*
@@ -52,10 +48,8 @@ export async function POST(request: Request) {
 
 /** DELETE — cancel a pending deletion request. */
 export async function DELETE(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; the route resolves the member from either.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const admin = createAdminClient();

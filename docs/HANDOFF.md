@@ -4,6 +4,20 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0x · 2026-12-18 — App: chat media, Secret Chats, wallpapers, group settings, Stories/Discovery/Ghost settings, AI Text to Video
+
+Owner: "Ai and others aren't done… profile settings… chat placeholder… upload media, files, voice note… chat Wallpapers, private chat and all". In that order: chat, then settings, then AI.
+
+- **Chat sending** (`features/chat/send-files.ts`, `AttachSheet`, `VoiceRecorder`): photos, videos, documents, audio, voice notes with live waveform, location (confirm first), contact, poll, gift. Upload progress shows on the bubble; a retry skips files already uploaded. Limits mirror `lib/social/message-media.ts` (a test compares them).
+- **Chat receiving** (`MessageParts.tsx`): media grid with a swipe viewer, voice notes, file cards (open through the leave warning), places (`openInMaps`, Apple Maps or geo: only), contact cards.
+- **Wallpapers**: "Both of you" (`PATCH /api/conversations/[id]`) or "Only you" (`/api/chat-appearance-preferences`, now Bearer). Either must be a Frenz-storage URL (`lib/storage/own-url.ts`).
+- **Secret Chats** (`features/secret/*`, `app/secret/[id].tsx`): the website's scheme exactly (ECDH P-256, AES-GCM, x-coordinate key). Interop is tested both ways against Node WebCrypto. The key stays in this phone's Keychain/Keystore. The server keeps one key per account, so moving Secret Chats to a phone asks first. They open behind a new Security lock. `expo-crypto` is native, so this needed new builds.
+- **Chat extras**: Media, links & files sheet (`MediaSheet.tsx`); group photo, name and "Only admins can send" (`GroupSettings.tsx`); a plain member in an admins-only group sees a note instead of the composer. Swipe right to reply; an emoji sheet. The group photo must be in Frenz storage (a server test guards it).
+- **Settings**: Stories (audience, replies, resharing, Hide story from), Discovery (new `GET /api/discovery/settings`), Ghost Mode (writes the existing privacy and presence settings; each store is reverted separately). The wording is checked against the website's lib files.
+- **Frenz AI**: `resolveAiSubject` reads `getRequestSupabase`, so every AI route accepts the app's Bearer. Top-up, subscription and wallet-transfer routes are still cookie-only. **Text to Video** is native (`app/ai-video.tsx`): server quote, held idempotency key, a poll that slows over time, and the result plays in the app. **On iPhone it doesn't generate** until Apple IAP exists (`canGenerate`). The other AI tools still open the website.
+- **Release pipeline**: a stray `done` made the build-links step exit 2 after printing every link. Fixed, and `release.test.ts` now runs `bash -n` on every workflow script.
+- **Still open**: the assistant (`/api/assistant`) is a website/downloader helper. Its prompt and suggestions are about downloading from other platforms, so it was not put in the app; it needs app-specific knowledge first. Also still open: presence schedules (no GET yet), relationships, Image to Video and the audio tools in the app, IAP (task 18).
+
 ## 0w · 2026-12-18 — App: every build kept up to date (preview APK, Play Store, App Store)
 
 Owner: "make all updates build on all — App Store and Play Store — so one doesn't lag behind". `.github/workflows/mobile-preview.yml` is now the release pipeline. On every app push to main, once the checks pass:

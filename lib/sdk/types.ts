@@ -434,6 +434,37 @@ export interface PostTile {
 export interface SearchResults {
   people: PersonCard[];
   posts: PostTile[];
+  /** Hashtags and categories matching the query (Search's Topics). */
+  tags?: ExploreTopic[];
+}
+
+/** A discovery post as Explore draws it (the website's PostCard; older servers may leave the optional fields out). */
+export interface ExplorePost extends PostTile {
+  title?: string;
+  category?: string | null;
+  viewsCount?: number;
+  commentsCount?: number;
+  createdAt?: string;
+  /** Who posted it. */
+  publisher?: { id: string; handle: string; displayName: string; avatarUrl: string | null };
+}
+
+/** A trending topic: a hashtag people post under, or one of the fixed categories, with its exact public post count. */
+export interface ExploreTopic {
+  tag: string;
+  postCount: number;
+  thumbnailUrl: string | null;
+  source: "hashtag" | "category";
+}
+
+/** What Explore asks /api/explore for. */
+export interface ExploreQuery {
+  sort?: "trending" | "recent";
+  category?: string | null;
+  kind?: "video" | "image" | "audio" | null;
+  /** "week": only the last 7 days' posts. */
+  window?: "week" | null;
+  limit?: number;
 }
 
 export interface FriendUser {

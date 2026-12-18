@@ -67,6 +67,7 @@ function RootStack() {
         <Stack.Screen name="topups" options={{ title: "" }} />
         <Stack.Screen name="u/[handle]" options={{ title: "" }} />
         <Stack.Screen name="search" options={{ title: "" }} />
+        <Stack.Screen name="explore-topic" options={{ title: "" }} />
         <Stack.Screen name="account/[section]" options={{ title: "" }} />
         <Stack.Screen name="chat/[id]" options={{ title: "" }} />
         <Stack.Screen name="edit-profile" options={{ title: "" }} />

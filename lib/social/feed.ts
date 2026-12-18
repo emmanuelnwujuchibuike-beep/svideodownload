@@ -126,13 +126,19 @@ export async function getFeed(opts: {
    * library today comes from just a few publishers. Pass a large number there.
    */
   diversityCap?: number;
+  /** Only posts from the last N days (Explore's "Popular this week" ranks the week's posts by hot score). */
+  sinceDays?: number | null;
+  /** Only this kind of media (Explore is video first). */
+  kind?: PostCard["mediaKind"] | null;
 }): Promise<PostCard[]> {
   if (!hasSupabase) return [];
   const limit = opts.limit ?? 24;
   const category = opts.category ?? null;
   const cap = opts.diversityCap;
-  const key = `feed:${opts.sort}:${category ?? "all"}:${limit}:${cap ?? "d"}:${opts.viewerId ?? "anon"}`;
-  return getCached(key, 45, () => loadFeed(opts.sort, category, opts.viewerId, limit, cap));
+  const since = opts.sinceDays ?? null;
+  const kind = opts.kind ?? null;
+  const key = `feed:${opts.sort}:${category ?? "all"}:${limit}:${cap ?? "d"}:${since ?? "-"}:${kind ?? "any"}:${opts.viewerId ?? "anon"}`;
+  return getCached(key, 45, () => loadFeed(opts.sort, category, opts.viewerId, limit, cap, since, kind));
 }
 
 async function loadFeed(
@@ -141,6 +147,8 @@ async function loadFeed(
   viewerId: string | null,
   limit: number,
   diversityCapOverride?: number,
+  sinceDays: number | null = null,
+  kind: PostCard["mediaKind"] | null = null,
 ): Promise<PostCard[]> {
   try {
     const db = createAdminClient();
@@ -154,6 +162,8 @@ async function loadFeed(
       .eq("visibility", "public")
       .limit(limit * 4); // over-fetch for filtering + diversity
     if (category) q = q.eq("category", category);
+    if (kind) q = q.eq("media_kind", kind);
+    if (sinceDays) q = q.gte("created_at", new Date(Date.now() - sinceDays * 86_400_000).toISOString());
     q = sort === "recent"
       ? q.order("created_at", { ascending: false })
       : q.order("hot_score", { ascending: false }).order("created_at", { ascending: false });

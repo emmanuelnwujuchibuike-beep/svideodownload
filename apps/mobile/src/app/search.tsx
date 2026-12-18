@@ -1,11 +1,13 @@
-/** Search — people and posts across Frenz (website /api/search). Opens with the keyboard up. */
+/** Search — videos, creators, people and topics across Frenz (website /api/search). Opens with the keyboard up. */
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, ScrollView, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { PostGrid } from "@/components/PostGrid";
 import { Card, EmptyState, Notice, Screen, SectionHeader } from "@/components/ui";
+import { topicLabel, topicTarget } from "@/features/explore/discover";
+import { TopicChip } from "@/features/explore/DiscoverParts";
 import { statesFrom, type FriendStates } from "@/features/explore/friend-state";
 import { PersonRow, SearchField, useFriendActions, useSearch } from "@/features/explore/PeopleParts";
 import { getApi } from "@/lib/api";
@@ -42,17 +44,36 @@ export default function SearchScreen() {
 
   return (
     <Screen edges={[]}>
-      <SearchField placeholder="Search people and posts" value={search.query} onChangeText={search.onType} autoFocus />
+      <SearchField placeholder="Search videos, creators, people and topics" value={search.query} onChangeText={search.onType} autoFocus />
       {friends.error ? <Notice tone="error">{friends.error}</Notice> : null}
 
       {!search.searching ? (
-        <EmptyState icon="search-outline" title="Search Frenz" body="Find people by name or @handle, and posts by what they're about." tag={null} />
+        <EmptyState icon="search-outline" title="Search Frenz" body="Find videos by what they're about, creators and people by name or @handle, and topics by #hashtag." tag={null} />
       ) : !current ? (
         <ActivityIndicator style={{ marginTop: theme.spacing.lg }} color={theme.colors.textSecondary} />
       ) : current.error ? (
         <Notice tone="error">{current.error}</Notice>
-      ) : current.data && (current.data.people.length || current.data.posts.length) ? (
+      ) : current.data && (current.data.people.length || current.data.posts.length || current.data.tags?.length) ? (
         <View style={{ gap: theme.spacing.lg }}>
+          {current.data.tags?.length ? (
+            <View style={{ gap: theme.spacing.sm, marginHorizontal: -theme.spacing.lg }}>
+              <View style={{ paddingHorizontal: theme.spacing.lg }}>
+                <SectionHeader title="Topics" />
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: theme.spacing.lg }}>
+                {current.data.tags.map((t) => (
+                  <TopicChip
+                    key={`${t.source}:${t.tag}`}
+                    t={t}
+                    onPress={() => {
+                      const target = topicTarget(t);
+                      router.push({ pathname: "/explore-topic", params: { kind: target.kind, value: target.value, label: topicLabel(t) } });
+                    }}
+                  />
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
           {current.data.people.length ? (
             <View>
               <SectionHeader title="People" />
@@ -74,7 +95,7 @@ export default function SearchScreen() {
           {current.data.posts.length ? (
             <View style={{ gap: theme.spacing.sm, marginHorizontal: -theme.spacing.lg }}>
               <View style={{ paddingHorizontal: theme.spacing.lg }}>
-                <SectionHeader title="Posts" />
+                <SectionHeader title="Videos and posts" />
               </View>
               <PostGrid tiles={current.data.posts} onOpen={(id) => router.push(`/post/${id}`)} />
             </View>

@@ -20,6 +20,6 @@ describe("chat wallpapers (owner: \"chat wallpapers\")", () => {
   });
   it("the SDK reaches the website's routes", () => {
     expect(sdk).toMatch(/chatAppearance\([\s\S]*?`\/api\/chat-appearance-preferences`/);
-    expect(sdk).toMatch(/wallpaperUrl\?: string \| null \}\): Promise<\{ ok: true \}>/);
+    expect(sdk).toMatch(/wallpaperUrl\?: string \| null;[^)]*\}\): Promise<\{ ok: true \}>/);
   });
 });

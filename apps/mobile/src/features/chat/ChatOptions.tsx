@@ -28,6 +28,7 @@ export function ChatOptionsSheet({
   onSettings,
   onSearch,
   onStarred,
+  onMedia,
   onMembers,
   onToggleMute,
   onGift,
@@ -47,6 +48,8 @@ export function ChatOptionsSheet({
   onSettings(s: ChatSettings): void;
   onSearch(): void;
   onStarred(): void;
+  /** Open "Media, links & files" (not for a Secret Chat: its files stay sealed in the chat). */
+  onMedia?(): void;
   onMembers?(): void;
   onToggleMute(): void;
   onGift?(): void;
@@ -265,6 +268,7 @@ export function ChatOptionsSheet({
             </>
           ) : null}
 
+          {onMedia && s.type !== "secret" ? row("images-outline", "Media, links & files", after(onMedia)) : null}
           {row("search", "Search in chat", after(onSearch))}
           {row("star-outline", "Starred messages", after(onStarred))}
           {row(muted ? "notifications-outline" : "notifications-off-outline", muted ? "Unmute notifications" : "Mute notifications", () => (onClose(), onToggleMute()))}

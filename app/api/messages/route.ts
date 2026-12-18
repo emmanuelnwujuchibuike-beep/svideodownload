@@ -1,6 +1,8 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 
+import { isOwnStorageUrl } from "@/lib/storage/own-url";
+
 import { getSessionUser } from "@/lib/api/authenticate";
 import { type PushPriority, sendSmartPush } from "@/lib/notifications/smart-delivery";
 import { messageLimiter } from "@/lib/rate-limit";
@@ -57,28 +59,7 @@ export async function GET(request: Request) {
   return NextResponse.json({ conversations, unread, typingIndicatorsEnabled });
 }
 
-// `.url()` alone only checks shape — it happily accepts any external URL
-// (https://evil.example/malware.exe), which would let a message attach a
-// link to somewhere we never uploaded anything, styled as a trusted-looking
-// attachment card. Every attachment must actually point at OUR OWN storage
-// (R2's public base, or Supabase Storage's public-object path) — the same
-// place `uploadPostMedia`/`uploadWithPlan` always upload to.
-function isOwnStorageUrl(url: string): boolean {
-  try {
-    const u = new URL(url);
-    const r2Base = process.env.R2_PUBLIC_BASE_URL?.replace(/\/$/, "");
-    if (r2Base && url.startsWith(r2Base)) return true;
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    if (supabaseUrl) {
-      const supabaseHost = new URL(supabaseUrl).host;
-      if (u.host === supabaseHost && u.pathname.startsWith("/storage/v1/object/public/")) return true;
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
-
+// Every attachment must point at OUR OWN storage (lib/storage/own-url.ts).
 // Re-validated here even though the composer already checked before
 // uploading — this route never trusts the client, same as every other
 // upload-adjacent endpoint in this app.

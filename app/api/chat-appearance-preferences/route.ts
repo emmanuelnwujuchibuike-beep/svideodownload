@@ -11,7 +11,8 @@ import {
   isHexColor,
   type ChatAppearanceRow,
 } from "@/lib/social/chat-appearance";
-import { createClient } from "@/lib/supabase/server";
+import { isOwnStorageUrl } from "@/lib/storage/own-url";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 import { isMissingColumn } from "@/lib/supabase/missing-column";
 
 export const runtime = "nodejs";
@@ -33,13 +34,9 @@ const schema = z.object({
   bubbleColor: z.union([z.string().refine(isHexColor, "Invalid color."), z.null()]).optional(),
   // The "Only you" wallpaper scope (migration 0080). Explicit `null` clears it,
   // falling back to the conversation's shared wallpaper; omitted leaves it
-  // untouched. Validated the same way as the shared wallpaper on
-  // /api/conversations/[id] — a well-formed URL, no origin allowlist. Lower
-  // risk than the shared one: this row is per-user and RLS-scoped to its owner,
-  // so the only person who can ever see a URL set here is the person who set
-  // it. (Tightening BOTH to a storage-origin allowlist is worth doing, but it
-  // belongs in one pass over both routes, not half-applied here.)
-  wallpaperUrl: z.union([z.string().url().max(2048), z.null()]).optional(),
+  // untouched. Only a picture in our own storage — the same rule as the shared
+  // wallpaper on /api/conversations/[id] (lib/storage/own-url.ts).
+  wallpaperUrl: z.union([z.string().url().max(2048).refine(isOwnStorageUrl, "Upload the wallpaper first."), z.null()]).optional(),
 });
 
 /** GET /api/chat-appearance-preferences?conversationId=… — the viewer's personal appearance for ONE chat. */
@@ -49,10 +46,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "conversationId is required." }, { status: 400 });
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // the website (cookie) or the apps (Authorization: Bearer)
+  const { supabase, user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const { data } = await supabase
@@ -68,10 +63,8 @@ export async function GET(request: Request) {
 
 /** PATCH /api/chat-appearance-preferences — partial update for ONE chat, merged with whatever's already saved. */
 export async function PATCH(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // the website (cookie) or the apps (Authorization: Bearer)
+  const { supabase, user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   let body: unknown;

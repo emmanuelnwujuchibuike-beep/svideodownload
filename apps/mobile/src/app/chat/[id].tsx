@@ -27,6 +27,7 @@ import { ChatPickerSheet, ChatSearchSheet, MembersSheet, MessageActionsSheet, Pe
 import { AttachError, currentPlace, pickChatFiles, pickChatMedia, type LocalAttachment } from "@/features/chat/send-files";
 import { ContactCard, FileCard, LocationCard, MediaGrid, VoiceBubble } from "@/features/chat/MessageParts";
 import { VoiceRecorder } from "@/features/chat/VoiceRecorder";
+import { useMyWallpaper } from "@/features/chat/WallpaperPicker";
 import { typingSettingOn, useOnline, useTyping } from "@/features/chat/live";
 import { nextReaction, pollIdOf, quoteText, typingLabel, type MessageAction } from "@/features/chat/message-actions";
 import { useThread } from "@/features/chat/use-chat";
@@ -236,6 +237,8 @@ export default function ChatScreen() {
   const [sheet, setSheet] = useState<null | "poll" | "search" | "starred" | "members" | "options" | "attach" | "contact">(null);
   const [recording, setRecording] = useState(false);
   const [chatTheme, setChatTheme] = useState<string | null>(null);
+  const [sharedWallpaper, setSharedWallpaper] = useState<string | null>(null);
+  const [myWallpaper, setMyWallpaper] = useMyWallpaper(id);
   const [chatType, setChatType] = useState<"direct" | "group" | "secret" | null>(null);
   const [gifting, setGifting] = useState(false);
   const [muted, setMuted] = useState(params.muted === "1");
@@ -429,7 +432,7 @@ export default function ChatScreen() {
     getApi()
       .chatSettings(id, ctl.signal)
       .then(
-        (v) => (setChatTheme(v.theme), setChatType(v.type)),
+        (v) => (setChatTheme(v.theme), setChatType(v.type), setSharedWallpaper(v.wallpaperUrl)),
         () => undefined,
       );
     return () => ctl.abort();
@@ -441,6 +444,8 @@ export default function ChatScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.chatGround }}>
+      {/* your own wallpaper wins over the chat's shared one (as on the website); a theme's wash sits over either */}
+      {myWallpaper ?? sharedWallpaper ? <Image pointerEvents="none" source={{ uri: (myWallpaper ?? sharedWallpaper)! }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
       {wash ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: wash }]} /> : null}
       <Stack.Screen
         options={{
@@ -641,7 +646,7 @@ export default function ChatScreen() {
           </View>
         ) : null}
 
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.sm, paddingBottom: Math.max(insets.bottom, theme.spacing.sm), backgroundColor: wash ? theme.colors.transparent : theme.colors.chatGround }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.sm, paddingBottom: Math.max(insets.bottom, theme.spacing.sm), backgroundColor: wash || myWallpaper || sharedWallpaper ? theme.colors.transparent : theme.colors.chatGround }}>
           {recording ? (
             <View style={{ flex: 1 }}>
               <VoiceRecorder
@@ -732,7 +737,9 @@ export default function ChatScreen() {
         conversationId={id}
         muted={muted}
         onClose={() => setSheet(null)}
-        onSettings={(v) => setChatTheme(v.theme)}
+        onSettings={(v) => (setChatTheme(v.theme), setSharedWallpaper(v.wallpaperUrl))}
+        myWallpaper={myWallpaper}
+        onMyWallpaper={setMyWallpaper}
         onSearch={() => setSheet("search")}
         onStarred={() => setSheet("starred")}
         onMembers={isGroup ? () => setSheet("members") : undefined}

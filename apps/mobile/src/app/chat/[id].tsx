@@ -20,6 +20,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { GlassButton, GlassSurface } from "@/components/Glass";
 import { AppText, Avatar, Button, EmptyState, Icon } from "@/components/ui";
 import { ChatOptionsSheet } from "@/features/chat/ChatOptions";
+import { GiftSheet } from "@/features/gift/GiftSheet";
 import { bubbleContent, dayLabel, type PendingMessage } from "@/features/chat/chat-state";
 import { ChatPickerSheet, ChatSearchSheet, MembersSheet, MessageActionsSheet, PollBubble, PollComposerSheet, ReactorsSheet, StarredSheet } from "@/features/chat/ChatSheets";
 import { typingSettingOn, useOnline, useTyping } from "@/features/chat/live";
@@ -119,6 +120,24 @@ function MessageBody({ m }: { m: ChatMessage }) {
       </View>
     );
   }
+  if (content.kind === "gift") {
+    return (
+      <View style={{ alignItems: "center", gap: 4, minWidth: 140 }}>
+        {content.imageUrl ? <Image source={{ uri: content.imageUrl }} accessibilityLabel={content.name} style={{ width: 96, height: 96 }} resizeMode="contain" /> : <Icon name="gift" size={56} color={color} />}
+        <AppText variant="bodyStrong" style={{ color }}>
+          {content.quantity > 1 ? `${content.quantity} × ${content.name}` : content.name}
+        </AppText>
+        <AppText variant="caption" style={{ color: muted }}>
+          {m.mine ? "You sent a gift" : "Sent you a gift"}
+        </AppText>
+        {content.note ? (
+          <AppText variant="callout" style={{ color, textAlign: "center" }}>
+            “{content.note}”
+          </AppText>
+        ) : null}
+      </View>
+    );
+  }
   if (content.kind === "label") {
     return (
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -160,6 +179,8 @@ export default function ChatScreen() {
   const [forwarding, setForwarding] = useState<ChatMessage | null>(null);
   const [sheet, setSheet] = useState<null | "poll" | "search" | "starred" | "members" | "options">(null);
   const [chatTheme, setChatTheme] = useState<string | null>(null);
+  const [chatType, setChatType] = useState<"direct" | "group" | "secret" | null>(null);
+  const [gifting, setGifting] = useState(false);
   const [muted, setMuted] = useState(params.muted === "1");
   const [highlight, setHighlight] = useState<string | null>(null);
   const [members, setMembers] = useState<ChatMember[]>([]);
@@ -296,7 +317,15 @@ export default function ChatScreen() {
   };
 
   const openMenu = () => setSheet("options");
-  const openAttach = () => choose("Send", [{ label: "Poll", run: () => setSheet("poll") }]);
+  // Who a gift can go to, as on the website: nobody in a secret chat; the other person in a 1:1; everyone else in a group.
+  const giftRecipients = useMemo(() => {
+    if (chatType === "secret" || !chatType) return [];
+    if (!isGroup) return otherId ? [{ userId: otherId, name: params.title ?? "them", avatarUrl: params.avatar || null }] : [];
+    return members.filter((x) => x.id !== viewerId).map((x) => ({ userId: x.id, name: x.displayName || `@${x.handle}`, avatarUrl: x.avatarUrl }));
+  }, [chatType, isGroup, otherId, params.title, params.avatar, members, viewerId]);
+  const canGift = giftRecipients.length > 0;
+  const openAttach = () =>
+    choose("Send", [...(canGift ? [{ label: "Gift", run: () => setGifting(true) }] : []), { label: "Poll", run: () => setSheet("poll") }]);
 
   // The chat's shared theme (set here or on the website) paints a wash over the chat ground. Fails open to the default.
   useEffect(() => {
@@ -304,7 +333,7 @@ export default function ChatScreen() {
     getApi()
       .chatSettings(id, ctl.signal)
       .then(
-        (v) => setChatTheme(v.theme),
+        (v) => (setChatTheme(v.theme), setChatType(v.type)),
         () => undefined,
       );
     return () => ctl.abort();
@@ -568,8 +597,11 @@ export default function ChatScreen() {
         onStarred={() => setSheet("starred")}
         onMembers={isGroup ? () => setSheet("members") : undefined}
         onToggleMute={() => void toggleMute()}
+        onGift={canGift ? () => setGifting(true) : undefined}
+        onProfile={(h) => router.push({ pathname: "/u/[handle]", params: { handle: h } })}
         onGone={() => router.back()}
       />
+      <GiftSheet visible={gifting} conversationId={id} recipients={giftRecipients} requireChoice={isGroup} onClose={() => setGifting(false)} onSent={() => thread.reload()} />
       {isGroup ? <MembersSheet visible={sheet === "members"} conversationId={id} viewerId={viewerId} onClose={() => setSheet(null)} onLeft={() => (setSheet(null), router.back())} /> : null}
     </View>
   );

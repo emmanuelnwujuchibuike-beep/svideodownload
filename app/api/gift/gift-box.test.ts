@@ -16,6 +16,7 @@ let sessionUser: { id: string } | null = null;
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => db.client() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getUser: async () => ({ data: { user: sessionUser } }) } }) }));
+vi.mock("@/lib/supabase/request-client", () => ({ getRequestSupabase: async () => ({ supabase: {}, user: sessionUser }) }));
 
 const history = await import("@/app/api/gift/history/route");
 const convert = await import("@/app/api/gift/convert/route");
@@ -108,14 +109,14 @@ describe("GET /api/gift/history", () => {
 describe("GET /api/gift/convert (the preview's rules)", () => {
   it("needs a session; says 'not configured' until the admin saves rules", async () => {
     sessionUser = null;
-    expect((await convert.GET()).status).toBe(401);
+    expect((await convert.GET(new Request("http://t/"))).status).toBe(401);
     sessionUser = { id: B };
-    expect(await (await convert.GET()).json()).toEqual({ configured: false, rules: null });
+    expect(await (await convert.GET(new Request("http://t/"))).json()).toEqual({ configured: false, rules: null });
   });
   it("returns the saved rules and their version (sent back as expectedVersion)", async () => {
     const rules = { version: 3, fcToFgc: { rateNum: 1, rateDen: 1, feeBp: 200, feeFlat: 0, minIn: 100, maxIn: 1_000_000, dailyMaxIn: 3_000_000 }, fgcToFc: { rateNum: 1, rateDen: 1, feeBp: 500, feeFlat: 1, minIn: 100, maxIn: 1_000_000, dailyMaxIn: 3_000_000 } };
     db.tables.settings = [{ key: "landing", value: { frenzGift: { conversion: rules } } }];
-    expect(await (await convert.GET()).json()).toEqual({ configured: true, rules });
+    expect(await (await convert.GET(new Request("http://t/"))).json()).toEqual({ configured: true, rules });
   });
 });
 

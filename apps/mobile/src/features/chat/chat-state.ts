@@ -67,13 +67,16 @@ export type BubbleContent =
   | { kind: "text"; text: string }
   | { kind: "deleted" }
   | { kind: "images"; urls: string[]; caption: string | null }
+  | { kind: "gift"; name: string; imageUrl: string | null; quantity: number; note: string | null }
   | { kind: "label"; icon: "videocam" | "mic" | "document" | "location" | "person" | "stats-chart" | "gift" | "lock-closed"; text: string };
 
 export function bubbleContent(m: ChatMessage): BubbleContent {
   if (m.deletedAt) return { kind: "deleted" };
-  const meta = m.metadata as { kind?: string; name?: string; label?: string | null; displayName?: string } | null;
+  const meta = m.metadata as { kind?: string; name?: string; label?: string | null; displayName?: string; imageUrl?: string | null; quantity?: number; note?: string } | null;
   if (meta?.kind === "sub_post") return { kind: "label", icon: "lock-closed", text: "This message can only be opened on frenzsave.com." };
-  if (meta?.kind === "gift" || meta?.kind === "gift_thanks") return { kind: "label", icon: "gift", text: meta.kind === "gift" ? "Sent a gift" : `Said thanks for ${meta.name ?? "a gift"}` };
+  if (meta?.kind === "gift")
+    return { kind: "gift", name: meta.name || "A gift", imageUrl: meta.imageUrl ?? null, quantity: typeof meta.quantity === "number" && meta.quantity > 1 ? meta.quantity : 1, note: typeof meta.note === "string" && meta.note.trim() ? meta.note : null };
+  if (meta?.kind === "gift_thanks") return { kind: "label", icon: "gift", text: `Said thanks for ${meta.name ?? "a gift"}` };
   if (meta?.kind === "location") return { kind: "label", icon: "location", text: meta.label ? `Location: ${meta.label}` : "Shared a location" };
   if (meta?.kind === "contact") return { kind: "label", icon: "person", text: `Contact: ${meta.displayName ?? "a friend"}` };
   if (meta?.kind === "poll") return { kind: "label", icon: "stats-chart", text: "Poll — vote on frenzsave.com" };

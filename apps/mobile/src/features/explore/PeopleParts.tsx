@@ -40,9 +40,13 @@ export function PersonRow({
   onAction(action: "request" | "cancel" | "accept"): void;
 }) {
   const { theme } = useTheme();
+  const router = useRouter();
   const b = buttonFor(state);
   return (
-    <View
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${name}, @${handle}`}
+      onPress={() => router.push({ pathname: "/u/[handle]", params: { handle } })}
       style={{
         flexDirection: "row",
         alignItems: "center",
@@ -113,7 +117,7 @@ export function PersonRow({
           )}
         </Pressable>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 

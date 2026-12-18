@@ -127,3 +127,13 @@ describe("message settings", () => {
     for (const k of ["messageEmail", "messageRequestPush", "messageRequestEmail", "giftPush", "giftEmail"]) expect(route).toContain(`${k}: z.boolean()`);
   });
 });
+
+describe("another member's profile", () => {
+  it("reads the app route by handle, without the @", async () => {
+    const h = harness({ ok: true, data: { id: "u", handle: "ada", posts: [] } });
+    const p = await h.api.personProfile("@ada");
+    expect(p.handle).toBe("ada");
+    expect(h.calls.map((c) => [c.method, c.url.pathname])).toEqual([["GET", "/api/v1/app/people/ada"]]);
+    expect(h.calls[0]!.auth).toBe("Bearer jwt");
+  });
+});

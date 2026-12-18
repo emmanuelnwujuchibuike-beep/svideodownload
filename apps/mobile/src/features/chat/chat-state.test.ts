@@ -70,3 +70,18 @@ describe("chat state", () => {
     expect(dayLabel("2026-11-02T09:00:00", now)).toBe("2 Nov");
   });
 });
+
+describe("gift bubbles", () => {
+  const base = { id: "m", body: "", mine: false, deletedAt: null, attachments: [] } as unknown as Parameters<typeof bubbleContent>[0];
+  it("show the sticker, how many and the note from the gift message's metadata", () => {
+    expect(bubbleContent({ ...base, metadata: { kind: "gift", name: "Rose", imageUrl: "https://x/r.png", quantity: 3, note: "for you" } })).toEqual({ kind: "gift", name: "Rose", imageUrl: "https://x/r.png", quantity: 3, note: "for you" });
+    expect(bubbleContent({ ...base, metadata: { kind: "gift", name: "Rose" } })).toEqual({ kind: "gift", name: "Rose", imageUrl: null, quantity: 1, note: null });
+  });
+  it("read the fields the server writes on a gift message", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const src = readFileSync(resolve(__dirname, "../../../../../lib/gift/gifts-server.ts"), "utf8");
+    const block = /kind: "gift",([\s\S]*?)\n\s*\},/.exec(src)?.[1] ?? "";
+    for (const k of ["name", "imageUrl", "quantity", "note"]) expect(block).toContain(k);
+  });
+});

@@ -8,7 +8,7 @@ import { loadGiftingRules, sendGift, sendGiftBatch, sendPlaceGiftBatch } from "@
 import { getLandingSettings } from "@/lib/landing/settings";
 import { aiJobCreateLimiter, clientId, pinLimiter } from "@/lib/rate-limit";
 import { subPostAccess } from "@/lib/sub/interactions";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -61,10 +61,8 @@ const schema = z
  * same gift. The gift message is posted to the chat after the gift committed, with the gift's own client id.
  */
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; either is verified with getUser.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   const burst = await aiJobCreateLimiter.limit(`gift-send:${user.id}`);
   if (!burst.success) return NextResponse.json({ error: "Too many gifts — wait a moment.", reason: "rate_limited" }, { status: 429 });

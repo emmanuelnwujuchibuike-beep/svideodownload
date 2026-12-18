@@ -22,6 +22,7 @@ vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/ser
 vi.mock("@/lib/gift/gift-notify", () => ({ dispatchGiftNotifications: async () => ({ push: "sent", email: "sent" }), dispatchGiftBatchNotifications: async (ids: string[]) => (dispatchedBatches.push(ids), { push: "sent", email: "sent" }) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => db.client() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getUser: async () => ({ data: { user: sessionUser } }) } }) }));
+vi.mock("@/lib/supabase/request-client", () => ({ getRequestSupabase: async () => ({ supabase: {}, user: sessionUser }) }));
 vi.mock("@/lib/rate-limit", () => ({ aiJobCreateLimiter: { limit: async () => ({ success: true }) }, pinLimiter: { limit: async () => ({ success: true }) }, clientId: () => "ip" }));
 vi.mock("@/lib/social/messages", () => ({ sendMessage: (...a: unknown[]) => sendMessage(...a) }));
 vi.mock("@/lib/landing/settings", async () => ({ getLandingSettings: async () => ({ frenzCoin: { ...(await import("@/lib/coin/config")).COIN_DEFAULTS, enabled: true } }) }));

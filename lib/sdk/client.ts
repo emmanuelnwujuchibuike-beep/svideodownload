@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SuggestionFilter, ChatSettings, ChatTheme, ReportTarget, MessageNotifyPrefs, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
+import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SuggestionFilter, ChatSettings, ChatTheme, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -161,6 +161,11 @@ export class FrenzsaveClient {
   /** The signed-in member's own profile: hero fields, figures, first posts and saved posts. */
   profile(signal?: AbortSignal): Promise<OwnProfile> {
     return this.request<OwnProfile>("/api/v1/app/profile", { signal });
+  }
+
+  /** Another member's profile (blocked, suspended or missing → a FrenzsaveError with details.reason). */
+  personProfile(handle: string, signal?: AbortSignal): Promise<PersonProfile> {
+    return this.request<PersonProfile>(`/api/v1/app/people/${encodeURIComponent(handle.replace(/^@/, ""))}`, { signal });
   }
 
   /** One page of the home feed. Pass the previous page's `nextCursor` to continue. */
@@ -390,6 +395,46 @@ export class FrenzsaveClient {
     return this.action(`/api/conversations/${enc(conversationId)}`, { method: "PATCH", body: { title } });
   }
   /** Mute, pin, archive or hide a chat for yourself. */
+  /* ── Frenz Coin wallet and gifts ── */
+
+  /** Your Frenz Coin wallet (balance only: the app never moves coins except a gift or a conversion you confirm). */
+  async coinWallet(signal?: AbortSignal): Promise<CoinWallet> {
+    const r = await this.action<CoinWallet>(`/api/coin/wallet`, { signal });
+    return { enabled: !!r.enabled, centsPerCoin: r.centsPerCoin || 100, walletNumber: r.walletNumber ?? null, hideBalance: !!r.hideBalance, availableCents: r.availableCents ?? 0, pendingCents: r.pendingCents ?? 0, heldCents: r.heldCents ?? 0, totalCents: r.totalCents ?? 0, nextReleaseAt: r.nextReleaseAt ?? null };
+  }
+  /** Your Frenz Coin activity, newest first. */
+  async coinHistory(cursor?: string | null, signal?: AbortSignal): Promise<Page<CoinEntry>> {
+    const r = await this.action<{ items?: CoinEntry[]; next?: string | null }>(`/api/coin/history`, { query: { cursor: cursor ?? undefined }, signal });
+    return { items: r.items ?? [], nextCursor: r.next ?? null };
+  }
+  /** The sticker gallery, your Gift Coin balance, and whether gifting is set up. */
+  async giftGallery(signal?: AbortSignal): Promise<GiftGallery> {
+    const r = await this.action<Partial<GiftGallery>>(`/api/gift/gallery`, { signal });
+    return { stickers: r.stickers ?? [], wallet: r.wallet ?? { available: 0, pending: 0, nextReleaseAt: null }, giftingReady: !!r.giftingReady };
+  }
+  /** Gifts you received or sent, newest first. */
+  async giftHistory(box: GiftBox, cursor?: string | null, signal?: AbortSignal): Promise<Page<GiftHistoryItem> & { counts: { received: number | null; sent: number | null } }> {
+    const r = await this.action<{ items?: GiftHistoryItem[]; next?: string | null; counts?: { received: number | null; sent: number | null } }>(`/api/gift/history`, { query: { box, cursor: cursor ?? undefined }, signal });
+    return { items: r.items ?? [], nextCursor: r.next ?? null, counts: r.counts ?? { received: null, sent: null } };
+  }
+  /** The 1:1 chat a gift to this person goes into, found or created when Send is pressed (every message rule applies). */
+  giftConversation(to: string): Promise<{ conversationId: string }> {
+    return this.action(`/api/gift/conversation`, { method: "POST", body: { to } });
+  }
+  /** Send 1–10 of one sticker in a chat, with an optional note. No PIN: the app asks "are you sure?" first. */
+  sendGift(input: GiftSendInput): Promise<GiftSendResult> {
+    return this.action(`/api/gift/send`, { method: "POST", body: { ...input } });
+  }
+  /** The rules a conversion preview is drawn with (null when conversion isn't set up). */
+  async conversionRules(signal?: AbortSignal): Promise<ConversionRules | null> {
+    const r = await this.action<{ configured?: boolean; rules?: ConversionRules | null }>(`/api/gift/convert`, { signal });
+    return r.configured && r.rules ? r.rules : null;
+  }
+  /** Convert between your own Frenz Coins and Gift Coins at the server's rate; a changed rate is refused. */
+  convertCoins(input: { direction: ConversionDirection; amount: number; idempotencyKey: string; expectedVersion: number }): Promise<ConversionResult> {
+    return this.action(`/api/gift/convert`, { method: "POST", body: input });
+  }
+
   /** A chat's shared settings (theme, disappearing messages, the other member) for its options sheet. */
   chatSettings(conversationId: string, signal?: AbortSignal): Promise<ChatSettings> {
     return this.action<ChatSettings>(`/api/conversations/${enc(conversationId)}`, { signal });

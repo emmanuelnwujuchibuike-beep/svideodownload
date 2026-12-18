@@ -24,6 +24,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => db.client() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getUser: async () => ({ data: { user: sessionUser } }) } }) }));
+vi.mock("@/lib/supabase/request-client", () => ({ getRequestSupabase: async () => ({ supabase: {}, user: sessionUser }) }));
 vi.mock("@/lib/rate-limit", () => {
   const open = { limit: async () => ({ success: true }) };
   return { aiJobCreateLimiter: open, subVerifyLimiter: open, pinLimiter: open, otpLimiter: open, clientId: () => "203.0.113.9" };
@@ -165,7 +166,7 @@ describe("POST /api/coin/transfers — confirmed with the transaction PIN", () =
 
 describe("GET /api/coin/wallet", () => {
   it("the session member's coin wallet only: available = balance − pending, total = balance + held", async () => {
-    const res = await wallet.GET();
+    const res = await wallet.GET(new Request("http://t/"));
     expect(res.status).toBe(200);
     const w = await res.json();
     expect(w).toMatchObject({ availableCents: 20_000, pendingCents: 10_000, heldCents: 2_000, totalCents: 32_000, walletNumber: "1203682058", nextReleaseAt: "2026-10-28T10:00:00Z" });
@@ -181,15 +182,15 @@ describe("GET /api/coin/wallet", () => {
   });
   it("says honestly why a member cannot send: no PIN, no PIN service, switched off", async () => {
     pins = {};
-    expect((await (await wallet.GET()).json()).transfers).toMatchObject({ canSend: false, blockedBy: "pin_not_set" });
+    expect((await (await wallet.GET(new Request("http://t/"))).json()).transfers).toMatchObject({ canSend: false, blockedBy: "pin_not_set" });
     vi.stubEnv("FRENZ_COIN_PIN_PEPPER", "");
-    expect((await (await wallet.GET()).json()).transfers).toMatchObject({ canSend: false, blockedBy: "authorization_unavailable" });
+    expect((await (await wallet.GET(new Request("http://t/"))).json()).transfers).toMatchObject({ canSend: false, blockedBy: "authorization_unavailable" });
     coinOn = false;
-    expect((await (await wallet.GET()).json()).transfers).toMatchObject({ canSend: false, blockedBy: "disabled" });
+    expect((await (await wallet.GET(new Request("http://t/"))).json()).transfers).toMatchObject({ canSend: false, blockedBy: "disabled" });
   });
   it("signed out: 401, and nothing is read or released", async () => {
     sessionUser = null;
-    expect((await wallet.GET()).status).toBe(401);
+    expect((await wallet.GET(new Request("http://t/"))).status).toBe(401);
     expect(db.rpc.release_due_coin_deposits).not.toHaveBeenCalled();
   });
 });

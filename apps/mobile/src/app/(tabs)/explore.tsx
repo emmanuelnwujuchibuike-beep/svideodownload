@@ -43,8 +43,10 @@ function PersonCardView({
   onAction(a: "request" | "cancel" | "accept"): void;
 }) {
   const { theme } = useTheme();
+  const router = useRouter();
   const b = buttonFor(state ?? "none");
   return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${p.displayName}, @${p.handle}`} onPress={() => router.push({ pathname: "/u/[handle]", params: { handle: p.handle } })}>
     <GlassSurface style={{ width: CARD, borderRadius: theme.radius.lg, padding: theme.spacing.md, alignItems: "center", gap: 6 }}>
       <Avatar uri={p.avatarUrl} size={72} ring={false} label={`${p.displayName}'s photo`} />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 3, maxWidth: "100%" }}>
@@ -83,6 +85,7 @@ function PersonCardView({
         </Pressable>
       ) : null}
     </GlassSurface>
+    </Pressable>
   );
 }
 

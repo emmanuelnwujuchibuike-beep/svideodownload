@@ -24,6 +24,7 @@ const dispatched: string[] = [];
 vi.mock("@/lib/gift/gift-notify", () => ({ dispatchGiftNotifications: async (id: string) => (dispatched.push(id), { push: "sent", email: "sent" }), dispatchGiftBatchNotifications: async (ids: string[]) => (dispatched.push(...ids), { push: "sent", email: "sent" }) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => db.client() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getUser: async () => ({ data: { user: sessionUser } }) } }) }));
+vi.mock("@/lib/supabase/request-client", () => ({ getRequestSupabase: async () => ({ supabase: {}, user: sessionUser }) }));
 vi.mock("@/lib/admin/guard", () => ({ getAdminUser: async () => admin }));
 vi.mock("@/lib/admin/reauth", () => ({ hasRecentReauth: async () => reauthed }));
 vi.mock("@/lib/rate-limit", () => ({ aiJobCreateLimiter: { limit: async () => ({ success: true }) }, pinLimiter: { limit: async () => ({ success: true }) }, clientId: () => "ip" }));
@@ -75,16 +76,16 @@ beforeEach(() => {
 describe("GET /api/gift/gallery", () => {
   it("needs a session", async () => {
     sessionUser = null;
-    expect((await gallery.GET()).status).toBe(401);
+    expect((await gallery.GET(new Request("http://t/"))).status).toBe(401);
   });
   it("returns the published stickers, the FGC wallet and whether gifting is configured", async () => {
-    const res = await gallery.GET();
+    const res = await gallery.GET(new Request("http://t/"));
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ stickers: [{ id: STICKER, revision: 3, priceFgc: 5000, rarity: "rare", category: "love", featured: true }], wallet: { available: 20_000, pending: 4500 }, giftingReady: true });
   });
   it("says gifting isn't ready when no rules are saved", async () => {
     db.tables.settings = [{ key: "landing", value: {} }];
-    expect(await (await gallery.GET()).json()).toMatchObject({ giftingReady: false });
+    expect(await (await gallery.GET(new Request("http://t/"))).json()).toMatchObject({ giftingReady: false });
   });
 });
 

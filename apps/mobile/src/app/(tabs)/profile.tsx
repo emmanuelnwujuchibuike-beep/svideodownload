@@ -42,6 +42,7 @@ import {
   Screen,
 } from "@/components/ui";
 import { openPhotoMenu } from "@/features/me/profile-photo";
+import { WalletCard } from "@/features/wallet/WalletCard";
 import { useOwnProfile } from "@/features/me/use-profile";
 import { env, missingEnv } from "@/lib/env";
 import { compactCount } from "@/lib/format";
@@ -516,6 +517,7 @@ function SignedIn({
             </GlassSurface>
           </Pressable>
         </View>
+        <WalletCard />
       </View>
 
       {limited ? (

@@ -4,6 +4,20 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0k · 2026-12-18 — Native app: wallet in Profile, gifts, other profiles, chat options (pushed to main)
+
+- **Routes that now take the app's Bearer** (getRequestSupabase, verified with getUser): `/api/coin/wallet`, `/api/coin/history`,
+  `/api/gift/{gallery,history,send,conversation,convert}`, `/api/report`. Their route tests mock `request-client` too.
+- **New routes:** `GET /api/conversations/[id]` (a chat's settings; members only; a peek) and
+  `GET /api/v1/app/people/[handle]` (another member's profile through `getPublicProfile` + `listUserPosts`; tests pin the
+  private / blocked cases).
+- SDK: wallet, gift, conversion and person-profile calls; `lib/sdk/gifts.ts` (note rules, formatting and the conversion
+  preview) is compared with the website's own functions in `lib/sdk/gifts.test.ts`.
+- **App:** wallet only from Profile, no Send / deposit / withdraw (App Store: buying coins in an iOS app needs Apple's
+  in-app purchase; that's an owner decision, not built). Its "not a bank account" note is plain wording, not legal text —
+  have it checked (docs/PAYMENTS.md lists the regulatory position as unconfirmed).
+- Not yet in the app's chat: sending photos/videos/voice notes, location, contacts; saving media to the phone.
+
 ## 0j · 2026-12-18 — Native app: Explore split, Messages glass (pushed to main)
 
 - **Explore was the Add-friends page.** It is now three: Explore tab (people-around-you rail from

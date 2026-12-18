@@ -4,7 +4,7 @@ import { z } from "zod";
 import { convertFgc, loadConversionRules } from "@/lib/gift/conversion";
 import { getLandingSettings } from "@/lib/landing/settings";
 import { aiJobCreateLimiter } from "@/lib/rate-limit";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,11 +25,9 @@ const schema = z
  * rules version (sent back as expectedVersion, so a rate changed in between is refused) and the two legs' public
  * figures. A preview only: the server and the database price the conversion again when it runs (convert_fgc).
  */
-export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export async function GET(request: Request) {
+  // Website cookie or the native app's Bearer token; either is verified with getUser.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   const rules = await loadConversionRules();
   return NextResponse.json(rules.ok ? { configured: true, rules: rules.rules } : { configured: false, rules: null }, { headers: { "cache-control": "private, no-store" } });
@@ -44,10 +42,8 @@ export async function GET() {
  * itself is off (the existing frenzCoin switch) — nothing moves.
  */
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; either is verified with getUser.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   const burst = await aiJobCreateLimiter.limit(`gift-convert:${user.id}`);
   if (!burst.success) return NextResponse.json({ error: "Too many conversions — wait a moment." }, { status: 429 });

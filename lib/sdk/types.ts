@@ -540,3 +540,158 @@ export interface StoryPublish {
   mediaHeight?: number | null;
   audience?: "everyone" | "close_friends";
 }
+
+/* ── Frenz Coin wallet and gifts (website /api/coin/*, /api/gift/*). Amounts: FC in US cents, FGC in minor units (1 FGC = 100). ── */
+
+/** GET /api/coin/wallet, the part the app shows (no money movement in the app beyond gifts and conversion). */
+export interface CoinWallet {
+  enabled: boolean;
+  centsPerCoin: number;
+  walletNumber: string | null;
+  hideBalance: boolean;
+  availableCents: number;
+  pendingCents: number;
+  heldCents: number;
+  totalCents: number;
+  nextReleaseAt: string | null;
+}
+
+export type CoinEntryKind = "deposit" | "transfer_in" | "transfer_out" | "transfer_fee" | "withdrawal" | "withdrawal_reversal" | "reversal" | "refund" | "adjustment" | "conversion_in" | "conversion_out" | "conversion_fee" | "purchase";
+export type CoinEntryStatus = "pending" | "completed" | "processing" | "held" | "reversed" | "returned";
+
+export interface CoinEntry {
+  id: string;
+  kind: CoinEntryKind;
+  title: string;
+  /** signed US cents: + in, − out */
+  amountCents: number;
+  status: CoinEntryStatus;
+  at: string;
+  releaseAt: string | null;
+  transferId: string | null;
+  counterparty: { handle: string | null; name: string | null } | null;
+}
+
+export interface GiftSticker {
+  id: string;
+  revision: number;
+  name: string;
+  description: string | null;
+  rarity: "common" | "rare" | "epic" | "legendary";
+  category: string | null;
+  featured: boolean;
+  priceFgc: number;
+  imageUrl: string | null;
+  animationUrl: string | null;
+}
+
+export interface GiftCoinWallet {
+  available: number;
+  pending: number;
+  nextReleaseAt: string | null;
+}
+
+export interface GiftGallery {
+  stickers: GiftSticker[];
+  wallet: GiftCoinWallet;
+  giftingReady: boolean;
+}
+
+export type GiftBox = "received" | "sent";
+
+export interface GiftHistoryItem {
+  id: string;
+  at: string;
+  conversationId: string;
+  sticker: { name: string; imageUrl: string | null; rarity: string };
+  /** received = the share earned, sent = the price paid (FGC minor units) */
+  amountFgc: number;
+  status: "pending" | "released" | "reversed";
+  holdUntil: string | null;
+  other: { name: string; handle: string | null } | null;
+  note: string | null;
+  batch: { index: number; size: number };
+}
+
+export interface GiftSendInput {
+  conversationId: string;
+  /** required in a group; in a direct chat null (the other member) */
+  recipientId: string | null;
+  stickerId: string;
+  /** the revision and unit price the member was SHOWN: a changed sticker is refused, never silently repriced */
+  expectedRevision: number;
+  expectedPriceFgc: number;
+  quantity: number;
+  note: string | null;
+  idempotencyKey: string;
+}
+
+export interface GiftSendResult {
+  ok: true;
+  batchId: string;
+  giftIds: string[];
+  quantity: number;
+  duplicate: boolean;
+  priceFgc: number;
+  totalFgc: number;
+  recipientId: string;
+  messageId: string | null;
+  balanceAfter: number | null;
+  holdUntil: string;
+}
+
+export type ConversionDirection = "fc_to_fgc" | "fgc_to_fc";
+
+export interface ConversionLeg {
+  rateNum: number;
+  rateDen: number;
+  feeBp: number;
+  feeFlat: number;
+  minIn: number;
+  maxIn: number;
+  dailyMaxIn: number;
+}
+
+export interface ConversionRules {
+  version: number;
+  fcToFgc: ConversionLeg;
+  fgcToFc: ConversionLeg;
+}
+
+export type ConversionPreview =
+  | { ok: true; direction: ConversionDirection; input: number; gross: number; fee: number; net: number; remainder: number; version: number }
+  | { ok: false; reason: "amount_out_of_range" | "below_fee"; min: number; max: number };
+
+export interface ConversionResult {
+  ok: true;
+  conversionId: string;
+  direction: ConversionDirection;
+  input: number;
+  gross: number;
+  fee: number;
+  net: number;
+  version: number;
+  duplicate: boolean;
+}
+
+/** GET /api/v1/app/people/[handle] — another member's profile, by the website's privacy rules. */
+export interface PersonProfile {
+  id: string;
+  handle: string;
+  displayName: string;
+  avatarUrl: string | null;
+  bannerUrl: string | null;
+  isVerified: boolean;
+  /** null when the account is private to you (or you blocked it) */
+  bio: string | null;
+  website: string | null;
+  followersCount: number;
+  followingCount: number;
+  postsCount: number | null;
+  restricted: boolean;
+  viewerHasBlocked: boolean;
+  isOwner: boolean;
+  isFollowing: boolean;
+  friendship: FriendshipState;
+  posts: ProfileTile[];
+}

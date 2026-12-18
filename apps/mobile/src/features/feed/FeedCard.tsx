@@ -17,6 +17,8 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 import { AlbumMedia, Caption, CommentPreviewRow, ReactionRow, reactionGlyph, RepostLine } from "./CardParts";
 import { albumOf, mediaPlan, type MediaPlan } from "./feed-state";
+import { doubleTapAction } from "./media-tap";
+import { MediaTap } from "./MediaTap";
 import { postLink } from "./PostMenu";
 
 /**
@@ -92,6 +94,8 @@ function FeedVideo({ uri, poster, active, onFirstFrame }: { uri: string; poster:
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
     p.muted = feedMuted;
+    // other apps' music keeps playing while the feed is muted; sound on takes over, as on Instagram
+    p.audioMixingMode = "auto";
   });
   const [framed, setFramed] = useState(false);
   useEffect(() => {
@@ -117,8 +121,7 @@ function FeedVideo({ uri, poster, active, onFirstFrame }: { uri: string; poster:
       {poster && !framed ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
       {!active ? null : (
         <>
-      {/* Tap the video to turn sound on or off. */}
-      <Pressable accessibilityRole="button" accessibilityLabel={muted ? "Turn sound on" : "Turn sound off"} onPress={() => setFeedMuted(!muted)} style={StyleSheet.absoluteFill} />
+      {/* a single tap on the video also turns sound on or off (MediaTap, in the card) */}
       <View style={{ position: "absolute", right: 12, bottom: 12 }}>
         <GlassButton icon={muted ? "volume-mute" : "volume-high"} dark size={34} accessibilityLabel={muted ? "Turn sound on" : "Turn sound off"} onPress={() => setFeedMuted(!muted)} />
       </View>
@@ -296,6 +299,17 @@ export const FeedCard = memo(function FeedCard({
         ) : null}
       </View>
 
+      {album || plan.kind === "image" || plan.kind === "video" ? (
+        <MediaTap
+          label={item.title || (plan.kind === "video" ? "Video" : "Post")}
+          // one tap on a playing video: sound on or off; two taps anywhere on the media: like
+          onSingle={plan.kind === "video" && !album && playing ? () => setFeedMuted(!feedMuted) : undefined}
+          onDouble={() => {
+            const act = doubleTapAction(item.viewerLiked, signedIn);
+            if (act === "sign-in") onNeedSignIn();
+            else if (act === "like") onReact(item, "like");
+          }}
+        >
       {album ? (
         <AlbumMedia slides={album} aspect={plan.kind === "none" ? 1 : plan.aspect} label={item.title || "Album"} />
       ) : plan.kind === "image" ? (
@@ -311,6 +325,8 @@ export const FeedCard = memo(function FeedCard({
         />
       ) : plan.kind === "video" ? (
         <VideoMedia plan={plan} playing={playing} warm={warm} views={item.viewsCount} onFirstFrame={onFirstFrame ? () => onFirstFrame(item) : undefined} />
+      ) : null}
+        </MediaTap>
       ) : null}
 
       <View

@@ -32,8 +32,13 @@ export interface OrderRow {
   id: string;
   reference: string;
   user_id: string;
-  product_id: string;
+  product_id: string | null;
   supplier_id: string;
+  /** 0358: 'code' (a gift card) or 'topup' (airtime, data, a bill — delivered to `recipient`, no code) */
+  kind: string;
+  service: string | null;
+  recipient_kind: string | null;
+  recipient: string | null;
   supplier_product_id: string;
   product_name: string;
   price_cents: number;
@@ -46,7 +51,7 @@ export interface OrderRow {
   created_at: string;
   submitted_at: string | null;
 }
-export const ORDER_COLS = "id, reference, user_id, product_id, supplier_id, supplier_product_id, product_name, price_cents, status, supplier_order_id, supplier_item_id, attempts, next_check_at, lease_until, created_at, submitted_at";
+export const ORDER_COLS = "id, reference, user_id, product_id, supplier_id, kind, service, recipient_kind, recipient, supplier_product_id, product_name, price_cents, status, supplier_order_id, supplier_item_id, attempts, next_check_at, lease_until, created_at, submitted_at";
 export const OPEN_STATUSES = ["reserved", "submitted", "processing", "uncertain"] as const;
 const LEASE_MS = 45_000;
 
@@ -70,9 +75,9 @@ async function readOrder(id: string): Promise<OrderRow | null> {
 }
 
 /** The cost in US cents, from the supplier's own figure (or the catalogue's), at the market rate when not USD. */
-async function costUsd(cost: { minor: number; currency: string } | null, productId: string): Promise<{ minor: number | null; currency: string | null; usdCents: number | null; note: string | null }> {
+async function costUsd(cost: { minor: number; currency: string } | null, productId: string | null): Promise<{ minor: number | null; currency: string | null; usdCents: number | null; note: string | null }> {
   let c = cost;
-  if (!c) {
+  if (!c && productId) {
     const { data } = await createAdminClient().from("store_products").select("wholesale_minor, wholesale_currency").eq("id", productId).maybeSingle();
     const p = data as { wholesale_minor: number | null; wholesale_currency: string | null } | null;
     if (p?.wholesale_minor != null && p.wholesale_currency) c = { minor: Number(p.wholesale_minor), currency: p.wholesale_currency };
@@ -99,7 +104,22 @@ async function release(o: OrderRow, reason: string): Promise<void> {
   if (!r.already) await notifyOrderReturned(o, reason);
 }
 
+/** 0358: a top-up names its recipient to the supplier and is delivered without a code. */
+export const isTopup = (o: Pick<OrderRow, "kind">) => o.kind === "topup";
+export function creditPartyOf(o: Pick<OrderRow, "kind" | "recipient_kind" | "recipient">): { mobile_number: string } | { account_number: string } | null {
+  if (!isTopup(o) || !o.recipient) return null;
+  return o.recipient_kind === "account_number" ? { account_number: o.recipient } : { mobile_number: o.recipient };
+}
+
 async function settle(o: OrderRow, out: Extract<SupplierOutcome, { kind: "delivered" }>): Promise<boolean> {
+  if (!isTopup(o)) {
+    if (!out.code) return false;
+    if (!(await storeSealedCode(o, out.code))) return false;
+  }
+  return settleLedger(o, out);
+}
+
+async function storeSealedCode(o: OrderRow, code: NonNullable<Extract<SupplierOutcome, { kind: "delivered" }>["code"]>): Promise<boolean> {
   const key = storeCodeKey();
   if (!key) {
     // cannot happen for an order that was submitted (submit checks the key) — kept waiting, never logged with the code
@@ -107,12 +127,17 @@ async function settle(o: OrderRow, out: Extract<SupplierOutcome, { kind: "delive
     return false;
   }
   const db = createAdminClient();
-  const sealed = sealCode(out.code, o.id, key);
+  const sealed = sealCode(code, o.id, key);
   const { error: codeErr } = await db.from("store_order_codes").upsert({ order_id: o.id, ciphertext: sealed, key_version: 1 }, { onConflict: "order_id", ignoreDuplicates: true });
   if (codeErr) {
     console.error("[store] code not stored — the order stays open", { order: o.id, code: codeErr.code });
     return false;
   }
+  return true;
+}
+
+async function settleLedger(o: OrderRow, out: Extract<SupplierOutcome, { kind: "delivered" }>): Promise<boolean> {
+  const db = createAdminClient();
   const cost = await costUsd(out.cost, o.product_id);
   const { data, error } = await db.rpc("store_settle_order", {
     p_order: o.id,
@@ -149,14 +174,14 @@ export async function advanceOrder(orderId: string, opts: { force?: boolean } = 
     if (!isSupplierId(o.supplier_id)) throw new Error("unknown supplier");
     const supplier: SupplierId = o.supplier_id;
     const adapter = supplierAdapter(supplier);
-    const ref = { reference: o.reference, supplierProductId: o.supplier_product_id, supplierOrderId: o.supplier_order_id, supplierItemId: o.supplier_item_id };
+    const ref = { reference: o.reference, supplierProductId: o.supplier_product_id, supplierOrderId: o.supplier_order_id, supplierItemId: o.supplier_item_id, creditParty: creditPartyOf(o) };
     let out: SupplierOutcome;
 
     if (o.status === "reserved") {
       // nothing has been sent yet: anything missing here is a clean refusal, the coins go straight back
       const { data: sup } = await db.from("store_suppliers").select("enabled, paused_reason, last_balance_minor, currency").eq("id", supplier).maybeSingle();
       const s = sup as { enabled: boolean; paused_reason: string | null; last_balance_minor: number | null; currency: string } | null;
-      const blocked = !s?.enabled ? "This supplier is switched off." : s.paused_reason ? "This supplier is paused." : !supplierConfigured(supplier) ? "This supplier is not connected." : !storeCodeKey() ? "The store cannot store codes right now." : null;
+      const blocked = !s?.enabled ? "This supplier is switched off." : s.paused_reason ? "This supplier is paused." : !supplierConfigured(supplier) ? "This supplier is not connected." : !isTopup(o) && !storeCodeKey() ? "The store cannot store codes right now." : null;
       if (blocked) {
         await release(o, blocked);
         return { status: "failed", changed: true };

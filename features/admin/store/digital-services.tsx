@@ -71,6 +71,9 @@ interface Supplier {
   lowBalanceMinor: number;
   marginBps: number;
   markupCents: number;
+  topupsEnabled: boolean;
+  topupMarginBps: number;
+  topupMarkupCents: number;
   catalogSyncedAt: string | null;
   balance: { minor: number; currency: string; at: string; source: string } | null;
   purchases: { count: number; costMinor: number; costCurrency: string | null; costUsdCents: number; salesCents: number };
@@ -95,6 +98,8 @@ function SupplierCard({ s, reload }: { s: Supplier; reload: () => void }) {
   const [low, setLow] = useState(String(s.lowBalanceMinor / 100));
   const [marginPct, setMarginPct] = useState(String(s.marginBps / 100));
   const [profit, setProfit] = useState((s.markupCents / 100).toFixed(2));
+  const [topupPct, setTopupPct] = useState(String(s.topupMarginBps / 100));
+  const [topupFlat, setTopupFlat] = useState((s.topupMarkupCents / 100).toFixed(2));
   const act = async (label: string, fn: () => Promise<unknown>, ok: string) => {
     setBusy(label);
     setMsg(null);
@@ -181,6 +186,32 @@ function SupplierCard({ s, reload }: { s: Supplier; reload: () => void }) {
           </Btn>
         </label>
       </div>
+      {s.id === "dtone" ? (
+        <fieldset className="mt-3 rounded-2xl border border-border p-3">
+          <legend className="px-1 text-xs font-bold">Airtime, data &amp; bills (0358)</legend>
+          <p className="text-[11px] text-muted-foreground">Plans are read live from DT One and priced at every request: cost × (1 + fee %), rounded up, + flat amount. A change applies at once. Only fixed-value plans are sold.</p>
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <label className="flex items-center gap-2 text-xs font-semibold">
+              <input type="checkbox" checked={s.topupsEnabled} disabled={!!busy} onChange={(e) => void act("topups", () => api("/api/admin/store/suppliers", json("PATCH", { id: s.id, topupsEnabled: e.target.checked })), e.target.checked ? "Top-ups switched on." : "Top-ups switched off.")} />
+              Sell airtime, data &amp; bills
+            </label>
+            <label className="flex items-end gap-1.5 text-xs">
+              <span className="pb-2 text-muted-foreground">Fee %</span>
+              <input value={topupPct} onChange={(e) => setTopupPct(e.target.value)} inputMode="decimal" className="h-9 w-20 rounded-xl border border-border bg-background px-2 text-sm" />
+              <Btn busy={busy === "tpct"} disabled={!/^\d{1,2}(\.\d{1,2})?$/.test(topupPct.trim()) || Number(topupPct.trim()) > 50} onClick={() => void act("tpct", () => api("/api/admin/store/suppliers", json("PATCH", { id: s.id, topupMarginBps: Math.round(Number(topupPct.trim()) * 100) })), "Top-up fee saved.")}>
+                <Save className="h-3.5 w-3.5" />
+              </Btn>
+            </label>
+            <label className="flex items-end gap-1.5 text-xs">
+              <span className="pb-2 text-muted-foreground">+ Flat ($)</span>
+              <input value={topupFlat} onChange={(e) => setTopupFlat(e.target.value)} inputMode="decimal" className="h-9 w-20 rounded-xl border border-border bg-background px-2 text-sm" />
+              <Btn busy={busy === "tflat"} disabled={!/^\d{1,3}(\.\d{1,2})?$/.test(topupFlat.trim()) || Number(topupFlat.trim()) > 100} onClick={() => void act("tflat", () => api("/api/admin/store/suppliers", json("PATCH", { id: s.id, topupMarkupCents: Math.round(Number(topupFlat.trim()) * 100) })), "Top-up flat amount saved.")}>
+                <Save className="h-3.5 w-3.5" />
+              </Btn>
+            </label>
+          </div>
+        </fieldset>
+      ) : null}
       <div className="mt-2">
         <Msg m={msg} />
       </div>

@@ -13,6 +13,10 @@
 //   settle-no-code   store_settle_order settles without a stored code                    -> delivered with nothing to show
 //   release-twice    store_release_order forgets an order already released               -> coins returned twice
 //   0352-country-required  0352 still demands a country           -> a product with none can never be bought
+//   0358-settle-uncompleted  a top-up settles on any supplier status   -> coins kept for airtime never sent
+//   0358-idem-recipient      the same key for another phone number is "already done" -> the second number gets nothing
+//   0358-code-idem-topup     a code reserve under a top-up's key is "already done"    -> a card is never bought
+//   0358-no-switch           store_reserve_topup ignores the owner's top-up switch     -> sold while switched off
 import { readFileSync } from "node:fs";
 
 import { PGlite } from "@electric-sql/pglite";
@@ -206,6 +210,57 @@ await run(split(read("0353_store_flat_profit.sql")));
 const sup53 = await one(`select markup_cents, margin_bps from public.store_suppliers where id = 'aphrogift'`);
 ok(Number(sup53?.markup_cents) === 100 && Number(sup53?.margin_bps) === 0, "0353: every sale earns $1 by default, no percentage on top");
 ok(!!(await throws(`update public.store_suppliers set markup_cents = -1 where id = 'aphrogift'`)), "teeth: 0353 refuses a negative profit");
+
+// ── 0358: airtime, data and bills (top-ups) ─────────────────────────────────
+let topups = read("0358_mobile_topups.sql");
+const mutate58 = (from, to) => { if (!topups.includes(from)) { console.log("mutant anchor missing:", from.slice(0, 80)); process.exit(3); } topups = topups.replace(from, to); };
+if (MUTANT === "0358-settle-uncompleted") mutate58("if v_o.kind = 'topup' and upper(coalesce(p_supplier_status, '')) <> 'COMPLETED' then", "if false then");
+if (MUTANT === "0358-idem-recipient") mutate58(" or v_prior.recipient <> p_recipient then", " then");
+if (MUTANT === "0358-code-idem-topup") mutate58("if v_prior.kind <> 'code' or v_prior.product_id is distinct from p_product then", "if v_prior.product_id <> p_product then");
+if (MUTANT === "0358-no-switch") mutate58("if not found or not v_sup.enabled or not v_sup.topups_enabled or v_sup.paused_reason is not null then", "if not found or not v_sup.enabled or v_sup.paused_reason is not null then");
+await run(split(topups));
+await run(split(topups));
+ok(true, "0358 applies twice");
+const sup58 = await one(`select topups_enabled, topup_margin_bps, topup_markup_cents from public.store_suppliers where id = 'dtone'`);
+ok(sup58?.topups_enabled === true && Number(sup58.topup_margin_bps) === 600 && Number(sup58.topup_markup_cents) === 0, "0358: top-ups on, 6 % fee, no flat amount by default");
+ok(!!(await throws(`update public.store_suppliers set topup_margin_bps = 9000 where id = 'dtone'`)), "teeth: 0358 refuses a top-up fee over 50 %");
+
+const D = U(4);
+await seed(D, 3000);
+const topup = (idem, recipient, cents, opts = {}) =>
+  rpc(`select public.store_reserve_topup($1, $2, 'dtone', $3, $4, $5, 'MTN Nigeria', $6, $7, 100000, 'NGN', null, $8)`, [opts.user ?? D, idem, opts.product ?? "11874", "MTN Nigeria 1,000 NGN", opts.service ?? "airtime", opts.kind ?? "mobile_number", recipient, cents]);
+const t1 = await topup("idem_topup_000001", "+2348031234567", 120);
+ok(t1?.ok === true && t1.status === "reserved" && (await bal(D)) === 2880, "0358: a top-up reserve takes the coins with the order (3000 → 2880)");
+const tRow = await one(`select kind, product_id, service, recipient_kind, recipient, operator_name from public.store_orders where id = $1`, [t1?.order_id ?? "00000000-0000-4000-8000-000000000000"]);
+ok(tRow?.kind === "topup" && tRow.product_id === null && tRow.service === "airtime" && tRow.recipient === "+2348031234567" && tRow.operator_name === "MTN Nigeria", "0358: a topup order with its recipient and no catalogue row");
+ok((await one(`select metadata->>'purpose' as p from public.ai_product_ledger where reference = (select reference from public.store_orders where id = $1)`, [t1.order_id]))?.p === "topup", "0358: its ledger row says purpose topup");
+const tAgain = await topup("idem_topup_000001", "+2348031234567", 120);
+ok(tAgain?.already === true && tAgain.order_id === t1.order_id && (await bal(D)) === 2880, "🔴 0358: a double tap pays once");
+ok((await topup("idem_topup_000001", "+2348039999999", 120))?.reason === "idempotency_conflict", "🔴 0358: the same key for another number is refused");
+ok((await topup("idem_topup_000001", "+2348031234567", 120, { product: "99999" }))?.reason === "idempotency_conflict", "0358: the same key for another plan is refused");
+ok((await reserve(P1, "idem_topup_000001", 1000, "US", D))?.reason === "idempotency_conflict", "🔴 0358: a gift-card reserve under a top-up's key is refused, not 'already done'");
+ok((await topup("idem_topup_000002", "08031234567", 120))?.reason === "invalid", "0358: a phone number not in E.164 is refused");
+ok((await topup("idem_topup_000003", "4501234567", 120, { service: "bill", kind: "account_number" }))?.ok === true, "0358: a bill to an account number is accepted");
+ok((await topup("idem_topup_000004", "+2348031234567", 0))?.reason === "invalid", "0358: a zero price is refused");
+ok((await topup("idem_topup_000005", "+2348031234567", 999999))?.reason === "insufficient", "0358: not enough coins is refused");
+await db.exec(`update public.store_suppliers set topups_enabled = false where id = 'dtone'`);
+ok((await topup("idem_topup_000006", "+2348031234567", 120))?.reason === "supplier_paused", "🔴 0358: the owner's top-up switch stops sales");
+await db.exec(`update public.store_suppliers set topups_enabled = true where id = 'dtone'`);
+ok(!!(await throws(`insert into public.store_orders (reference, user_id, idem, kind, supplier_id, supplier_product_id, product_name, price_cents) values ('frzord_x', '${D}', 'idem_bad_topup_01', 'topup', 'dtone', '1', 'x', 100)`)), "teeth: a topup order without a recipient is refused by the table");
+ok(!!(await throws(`insert into public.store_orders (reference, user_id, idem, kind, supplier_id, supplier_product_id, product_name, price_cents) values ('frzord_y', '${D}', 'idem_bad_code_001', 'code', 'dtone', '1', 'x', 100)`)), "teeth: a code order without a product is refused by the table");
+
+const settleT = (order, status) => rpc(`select public.store_settle_order($1, '9001', null, $2, 12000, 'USD', 120, null)`, [order, status]);
+ok((await settleT(t1.order_id, "SUBMITTED"))?.reason === "not_completed", "🔴 0358: a top-up is never settled before the operator says COMPLETED");
+ok((await settleT(t1.order_id, "COMPLETED"))?.ok === true, "0358: COMPLETED settles a top-up with no code");
+ok((await one(`select status from public.store_orders where id = $1`, [t1.order_id]))?.status === "delivered", "0358: delivered");
+ok((await settle(r4.order_id)).reason === "no_code", "0358: a gift-card order still needs its stored code");
+const t5 = await topup("idem_topup_000007", "+2348031234567", 200);
+ok((await release(t5.order_id))?.ok === true && (await bal(D)) === 3000 - 120 - 120, "0358: a failed top-up gives its coins back");
+await conserved(D, 3000, "0358 buyer");
+for (const fn of ["store_reserve_topup(uuid, text, text, text, text, text, text, text, text, bigint, text, text, bigint)", "store_settle_order(uuid, text, text, text, bigint, text, bigint, text)", "store_reserve_order(uuid, uuid, text, bigint, text)"]) {
+  const g = await one(`select has_function_privilege('authenticated', 'public.${fn}', 'execute') as a, has_function_privilege('anon', 'public.${fn}', 'execute') as b, has_function_privilege('service_role', 'public.${fn}', 'execute') as c`);
+  ok(!g.a && !g.b && g.c, `0358: only the service role may call ${fn.split("(")[0]}`);
+}
 
 console.log(failures ? `\n${failures} FAILED${MUTANT ? ` (mutant ${MUTANT})` : ""}` : `\nall passed${MUTANT ? ` — but mutant ${MUTANT} should have failed` : ""}`);
 process.exit(MUTANT ? (failures ? 0 : 1) : failures ? 1 : 0);

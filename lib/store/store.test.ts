@@ -210,6 +210,16 @@ describe("DT One adapter (developers.dtone.com)", () => {
     expect(await dtOne({ cfg, fetch: script([() => json(201, tx("COMPLETED"))]).f }).submit(ref)).toMatchObject({ kind: "pending" });
     expect(await dtOne({ cfg, fetch: script([() => json(200, tx("REJECTED-INVALID-PRODUCT"))]).f }).submit(ref)).toMatchObject({ kind: "failed" });
   });
+  it("0358: a top-up names its recipient as credit_party_identifier and is delivered on COMPLETED without a PIN", async () => {
+    const s = script([() => json(201, tx("COMPLETED"))]);
+    const out = await dtOne({ cfg, fetch: s.f }).submit({ ...ref, creditParty: { mobile_number: "+2348031234567" } });
+    expect(s.calls[0]!.body).toEqual({ external_id: REF.reference, product_id: 28524, auto_confirm: true, credit_party_identifier: { mobile_number: "+2348031234567" } });
+    expect(out).toMatchObject({ kind: "delivered", code: null, supplierOrderId: "9001", status: "COMPLETED" });
+  });
+  it("0358 teeth: a top-up still SUBMITTED is pending, and a gift card COMPLETED without a PIN is still not delivered", async () => {
+    expect(await dtOne({ cfg, fetch: script([() => json(201, tx("SUBMITTED"))]).f }).submit({ ...ref, creditParty: { account_number: "4501234567" } })).toMatchObject({ kind: "pending" });
+    expect(await dtOne({ cfg, fetch: script([() => json(201, tx("COMPLETED"))]).f }).submit(ref)).toMatchObject({ kind: "pending" });
+  });
   it("🔴 a duplicate external_id (1007001) is not a failure: the first transaction is read back by external_id", async () => {
     const s = script([(c) => (c.method === "POST" ? json(400, { errors: [{ code: 1007001, message: "Transaction external ID has already been used" }] }) : null), (c) => (c.url.includes(`/transactions?external_id=${REF.reference}`) ? json(200, [tx("COMPLETED", "PIN-9")]) : null)]);
     expect(await dtOne({ cfg, fetch: s.f }).submit(ref)).toMatchObject({ kind: "delivered", code: { code: "PIN-9" } });

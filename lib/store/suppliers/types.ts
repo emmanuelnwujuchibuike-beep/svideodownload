@@ -15,11 +15,16 @@ export interface SupplierOrderRef {
   /** what the supplier already told us, when it did */
   supplierOrderId: string | null;
   supplierItemId: string | null;
+  /**
+   * 0358: who receives a top-up — DT One's credit_party_identifier (a mobile number in E.164 or an account number).
+   * Absent for a code order. A top-up has no code: it is delivered when the supplier says COMPLETED.
+   */
+  creditParty?: { mobile_number: string } | { account_number: string } | null;
 }
 
 export type SupplierOutcome =
-  /** the code is in hand */
-  | { kind: "delivered"; code: DeliveredCode; supplierOrderId: string | null; supplierItemId: string | null; status: string; cost: { minor: number; currency: string } | null }
+  /** the code is in hand — or, for a top-up (0358), the supplier says COMPLETED and there is no code */
+  | { kind: "delivered"; code: DeliveredCode | null; supplierOrderId: string | null; supplierItemId: string | null; status: string; cost: { minor: number; currency: string } | null }
   /** accepted, not delivered yet: check again later */
   | { kind: "pending"; supplierOrderId: string | null; supplierItemId: string | null; status: string; cost: { minor: number; currency: string } | null }
   /** the supplier says, for certain, that nothing was or will be delivered */

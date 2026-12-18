@@ -62,9 +62,15 @@ export interface MemberOrder {
   createdAt: string;
   deliveredAt: string | null;
   failureReason: string | null;
+  /** 0358: "code" (a gift card — open it with reveal) or "topup" (airtime, data, a bill — nothing to open) */
+  kind: "code" | "topup";
+  /** a top-up's service, recipient and operator; null for a code */
+  service: "airtime" | "data" | "bill" | null;
+  recipient: string | null;
+  operatorName: string | null;
 }
 
-const MEMBER_COLS = "id, reference, product_name, face_value_minor, face_currency, redemption_country, instructions, price_cents, status, created_at, delivered_at, failure_reason";
+const MEMBER_COLS = "id, reference, product_name, face_value_minor, face_currency, redemption_country, instructions, price_cents, status, created_at, delivered_at, failure_reason, kind, service, recipient, operator_name";
 
 function toMember(r: Record<string, unknown>): MemberOrder {
   const status = String(r.status);
@@ -82,6 +88,10 @@ function toMember(r: Record<string, unknown>): MemberOrder {
     createdAt: String(r.created_at),
     deliveredAt: (r.delivered_at as string | null) ?? null,
     failureReason: status === "failed" || status === "refunded" ? ((r.failure_reason as string | null) ?? null) : null,
+    kind: r.kind === "topup" ? "topup" : "code",
+    service: r.service === "airtime" || r.service === "data" || r.service === "bill" ? r.service : null,
+    recipient: typeof r.recipient === "string" ? r.recipient : null,
+    operatorName: typeof r.operator_name === "string" ? r.operator_name : null,
   };
 }
 
@@ -102,9 +112,10 @@ export async function memberOrders(userId: string, limit = 50): Promise<MemberOr
  */
 export async function revealCode(orderId: string, who: { userId: string; admin: boolean }): Promise<{ ok: true; code: DeliveredCode } | { ok: false; reason: "not_found" | "not_delivered" | "unavailable" }> {
   const db = createAdminClient();
-  const { data } = await db.from("store_orders").select("id, user_id, status").eq("id", orderId).maybeSingle();
-  const o = data as { id: string; user_id: string; status: string } | null;
-  if (!o || (!who.admin && o.user_id !== who.userId)) return { ok: false, reason: "not_found" };
+  const { data } = await db.from("store_orders").select("id, user_id, status, kind").eq("id", orderId).maybeSingle();
+  const o = data as { id: string; user_id: string; status: string; kind?: string } | null;
+  // a top-up (0358) has no code to open
+  if (!o || o.kind === "topup" || (!who.admin && o.user_id !== who.userId)) return { ok: false, reason: "not_found" };
   if (o.status !== "delivered" && !(who.admin && o.status === "refunded")) return { ok: false, reason: "not_delivered" };
   const key = storeCodeKey();
   if (!key) return { ok: false, reason: "unavailable" };

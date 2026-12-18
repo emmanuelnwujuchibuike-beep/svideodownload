@@ -16,10 +16,22 @@ export interface NotifyOrder {
   user_id: string;
   product_name: string;
   price_cents: number;
+  /** 0358: a top-up (airtime, data, a bill) has no code — the value went to the phone or account */
+  kind?: string;
 }
 
 export async function notifyOrderDelivered(o: NotifyOrder): Promise<void> {
   const price = usdLabel(Number(o.price_cents));
+  if (o.kind === "topup") {
+    await notifyCoin(
+      o.user_id,
+      `store-order:${o.reference}:delivered`,
+      "store_order_update",
+      { title: "Top-up sent", body: `${o.product_name} was delivered.`, genericBody: "Your top-up was delivered." },
+      { priority: "high", email: { subject: `Receipt: ${o.product_name}`, heading: "Your top-up was delivered", intro: `You paid ${price} from your Frenz Coin wallet for ${o.product_name}. The operator confirmed delivery.`, body: `Purchase reference: ${o.reference}.` } },
+    );
+    return;
+  }
   await notifyCoin(
     o.user_id,
     `store-order:${o.reference}:delivered`,

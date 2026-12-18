@@ -754,6 +754,57 @@ export interface StoreOrder {
   createdAt: string;
   deliveredAt: string | null;
   failureReason: string | null;
+  /** 0358: "topup" (airtime, data, a bill: delivered to `recipient`, nothing to reveal) or "code" */
+  kind?: "code" | "topup";
+  service?: TopupService | null;
+  recipient?: string | null;
+  operatorName?: string | null;
+}
+
+/* Airtime, data and bills (0358, app/api/topups/*): real-world goods paid from the wallet. Plans are read live from
+   DT One and priced on the server; the purchase re-reads and re-prices the plan before any coin is taken. */
+export type TopupService = "airtime" | "data" | "bill";
+
+export interface TopupOperator {
+  id: string;
+  name: string;
+  /** ISO 3166-1 alpha-3 */
+  countryIso3: string | null;
+  countryName: string | null;
+  /** the supplier's best match for the number */
+  identified: boolean;
+}
+
+export interface TopupLookup {
+  /** the number in E.164, as the server normalised it */
+  mobileNumber: string;
+  operators: TopupOperator[];
+}
+
+export interface TopupPlan {
+  id: string;
+  name: string;
+  service: TopupService;
+  category: string;
+  operatorId: string;
+  operatorName: string;
+  countryIso3: string | null;
+  faceMinor: number | null;
+  faceCurrency: string | null;
+  validity: string | null;
+  description: string | null;
+  /** what the member must enter: a phone number (E.164) or an account / meter / smartcard number */
+  recipient: "mobile_number" | "account_number";
+  priceCents: number;
+}
+
+export interface TopupBuyInput {
+  planId: string;
+  recipient: string;
+  /** the price the member was shown: the server refuses if the fresh price differs */
+  expectedCents: number;
+  /** one per tap of Pay */
+  idempotencyKey: string;
 }
 
 export interface StoreBuyInput {

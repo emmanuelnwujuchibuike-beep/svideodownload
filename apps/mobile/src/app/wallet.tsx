@@ -350,6 +350,18 @@ export default function WalletScreen() {
           <Icon name="chevron-forward" size={18} color={theme.colors.textSecondary} />
         </GlassSurface>
       </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.push("/topups")}>
+        <GlassSurface interactive style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, padding: theme.spacing.md, borderRadius: theme.radius.lg }}>
+          <Icon name="phone-portrait-outline" size={22} color={theme.colors.accentInk} />
+          <View style={{ flex: 1 }}>
+            <AppText variant="bodyStrong">Airtime, data &amp; bills</AppText>
+            <AppText variant="caption" tone="secondary">
+              Top up any phone or pay a bill from your Frenz Coins
+            </AppText>
+          </View>
+          <Icon name="chevron-forward" size={18} color={theme.colors.textSecondary} />
+        </GlassSurface>
+      </Pressable>
       <Pressable accessibilityRole="button" onPress={() => router.push("/ads")}>
         <GlassSurface interactive style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, padding: theme.spacing.md, borderRadius: theme.radius.lg }}>
           <Icon name="megaphone-outline" size={22} color={theme.colors.accentInk} />

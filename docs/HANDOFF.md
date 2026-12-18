@@ -4,6 +4,16 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0p · 2026-12-18 — Airtime, data & bills from the wallet (0358, pushed to main)
+
+- **What:** members top up any phone (airtime, data) or pay a bill from Frenz Coins. App: Wallet → "Airtime, data & bills" (`apps/mobile/src/app/topups.tsx`). Routes: `POST /api/topups/lookup`, `GET /api/topups/plans`, `POST /api/topups/orders`; follow an order with `GET /api/store/orders/[id]`.
+- **Supplier:** DT One (already the gift-card supplier, same keys). Lookup `POST /lookup/mobile-number`; plans `GET /products?type=FIXED_VALUE_RECHARGE&operator_id=…` or `&service_id=3&country_iso_code=…`; buy `POST /async/transactions` with `credit_party_identifier`. All from the API reference, read 2026-12-18.
+- **Engine:** a top-up is a `store_orders` row of kind `topup` (migration 0358). Same reserve → submit → check → settle/release, same ledger, sweep and admin desk. Delivered = DT One COMPLETED. No code is stored and `reveal` refuses top-ups.
+- **Price:** read live and priced on the server: wholesale USD × (1 + `topup_margin_bps`), rounded up, + `topup_markup_cents`. Default 6 %, no flat amount. Editable at Admin → Store → DT One card. The purchase re-reads and re-prices the plan; the shown price must match or nothing is taken.
+- **Not sold yet (planned):** ranged plans (the member types the amount, e.g. most prepaid electricity) and any plan needing more than the recipient (sender, beneficiary, statement reference). Bills appear only where the DT One account's price list includes Utilities, so ask DT One to enable it.
+- **Apple:** real-world goods used outside the app, so paid from the wallet (guideline 3.1.3(e)), never IAP.
+- **Migration 0358 must be applied to live Supabase** before the routes work. Checked in PGlite with 4 mutants (`supabase/tests/0351_digital_store.pglite.mjs`).
+
 ## 0o · 2026-12-18 — App look: lilac ground, cover-only tint, solid violet (pushed to main)
 
 - Owner: the violet/pink top tint is only for the profile cover when there is no cover picture (own profile, someone else's, the edit preview). Every other page sits on a very light lilac ground (new token `frenz-app-ground`, #F9F5FF; the website's `frenz-page` stays white). Cards stay white; controls are white or Liquid Glass, text black, accents violet.

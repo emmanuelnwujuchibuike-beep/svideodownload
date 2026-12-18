@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SuggestionFilter, ChatSettings, ChatTheme, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
+import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SuggestionFilter, ChatSettings, ChatTheme, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -443,6 +443,19 @@ export class FrenzsaveClient {
     return (await this.action<{ order: StoreOrder }>(`/api/store/orders/${enc(id)}`, { signal })).order;
   }
   /** The delivered code, to its buyer only. Every opening is logged. */
+  /** 0358: the operators for a phone number, best match first. */
+  lookupTopupNumber(mobileNumber: string): Promise<TopupLookup> {
+    return this.action<TopupLookup>(`/api/topups/lookup`, { method: "POST", body: { mobileNumber } });
+  }
+  /** 0358: an operator's airtime and data plans, or a country's bills (ISO alpha-3), priced in coin cents. */
+  async topupPlans(by: { operatorId: string } | { country: string }, signal?: AbortSignal): Promise<TopupPlan[]> {
+    const q = "operatorId" in by ? `operatorId=${enc(by.operatorId)}` : `country=${enc(by.country)}`;
+    return (await this.action<{ plans?: TopupPlan[] }>(`/api/topups/plans?${q}`, { signal })).plans ?? [];
+  }
+  /** 0358: pay for a plan from the wallet. Follow the order with storeOrder(id). */
+  async buyTopup(input: TopupBuyInput): Promise<StoreOrder> {
+    return (await this.action<{ order: StoreOrder }>(`/api/topups/orders`, { method: "POST", body: { ...input }, timeoutMs: 45_000 })).order;
+  }
   revealStoreCode(id: string): Promise<StoreCode> {
     return this.action<StoreCode>(`/api/store/orders/${enc(id)}/reveal`, { method: "POST", body: {} });
   }

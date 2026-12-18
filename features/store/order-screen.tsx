@@ -77,7 +77,7 @@ export function OrderScreen({ initial, isNew }: { initial: MemberOrder; isNew: b
   }, [live, order.id, order.stage]);
 
   useEffect(() => {
-    if (order.stage !== "delivered" || hidden || code) return;
+    if (order.stage !== "delivered" || order.kind === "topup" || hidden || code) return;
     let gone = false;
     void storeApi.reveal(order.id).then((r) => {
       if (gone) return;
@@ -87,7 +87,7 @@ export function OrderScreen({ initial, isNew }: { initial: MemberOrder; isNew: b
     return () => {
       gone = true;
     };
-  }, [order.stage, order.id, hidden, code]);
+  }, [order.stage, order.kind, order.id, hidden, code]);
 
   const checkAgain = async () => {
     setWaiting(false);
@@ -99,6 +99,7 @@ export function OrderScreen({ initial, isNew }: { initial: MemberOrder; isNew: b
   const face = faceValue(order.faceValueMinor, order.faceCurrency);
   const rows: [string, string][] = [
     ["Product", order.productName],
+    ...(order.kind === "topup" && order.recipient ? ([[order.service === "bill" ? "Account" : "Phone", order.recipient]] as [string, string][]) : []),
     ...(face ? ([["Value", face]] as [string, string][]) : []),
     ...(order.redemptionCountry ? ([["Redeem in", countryName(order.redemptionCountry)]] as [string, string][]) : []),
     ["Paid", usd(order.priceCents)],
@@ -108,9 +109,15 @@ export function OrderScreen({ initial, isNew }: { initial: MemberOrder; isNew: b
 
   return (
     <WalletScreen label="Your order">
-      <SubHeader title={order.stage === "delivered" ? "Code delivered" : "Your order"} back="/wallet" backLabel="Wallet" />
+      <SubHeader title={order.stage === "delivered" ? (order.kind === "topup" ? "Top-up delivered" : "Code delivered") : "Your order"} back="/wallet" backLabel="Wallet" />
 
-      {order.stage === "delivered" ? (
+      {order.stage === "delivered" && order.kind === "topup" ? (
+        <div className="mx-4 mt-6 flex flex-col items-center gap-2 text-center">
+          <CheckCircle2 size={44} className="text-emerald-500" aria-hidden />
+          <p className="text-lg font-bold text-frenz-ink">Top-up delivered</p>
+          <p className="text-sm text-frenz-muted">The operator confirmed it{order.recipient ? ` for ${order.recipient}` : ""}.</p>
+        </div>
+      ) : order.stage === "delivered" ? (
         <div className="mx-4 mt-4 space-y-3">
           <div className="flex flex-col items-center gap-2 py-3 text-center">
             <CheckCircle2 size={44} className="text-emerald-500" aria-hidden />
@@ -158,7 +165,7 @@ export function OrderScreen({ initial, isNew }: { initial: MemberOrder; isNew: b
               Check again
             </button>
           ) : null}
-          <p className="mt-3 text-xs text-frenz-muted">You can leave this page — we&apos;ll notify you the moment your code arrives.</p>
+          <p className="mt-3 text-xs text-frenz-muted">You can leave this page — we&apos;ll notify you the moment {order.kind === "topup" ? "the operator confirms it" : "your code arrives"}.</p>
         </div>
       )}
 

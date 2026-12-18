@@ -25,6 +25,10 @@ export interface SupplierFinance {
   marginBps: number;
   /** the flat profit added to every sale, in US cents (0353, default $1) */
   markupCents: number;
+  /** 0358: airtime, data and bills (DT One only) — the switch and their own price rule */
+  topupsEnabled: boolean;
+  topupMarginBps: number;
+  topupMarkupCents: number;
   catalogSyncedAt: string | null;
   balance: { minor: number; currency: string; at: string; source: "supplier API" } | null;
   purchases: { count: number; costMinor: number; costCurrency: string | null; costUsdCents: number; salesCents: number };
@@ -36,7 +40,7 @@ export async function supplierFinance(): Promise<SupplierFinance[]> {
   const db = createAdminClient();
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const [sups, orders, funds, failed] = await Promise.all([
-    db.from("store_suppliers").select("id, name, enabled, paused_reason, currency, low_balance_minor, margin_bps, markup_cents, catalog_synced_at, last_balance_minor, last_balance_at"),
+    db.from("store_suppliers").select("id, name, enabled, paused_reason, currency, low_balance_minor, margin_bps, markup_cents, topups_enabled, topup_margin_bps, topup_markup_cents, catalog_synced_at, last_balance_minor, last_balance_at"),
     // PostgREST stops at 1000 rows with error:null — every total is read page by page
     paginatedSelect<Record<string, unknown>>((a, b) => db.from("store_orders").select("supplier_id, cost_minor, cost_currency, cost_usd_cents, price_cents").eq("status", "delivered").order("id").range(a, b), 200_000),
     paginatedSelect<Record<string, unknown>>((a, b) => db.from("store_supplier_fundings").select("supplier_id, amount_minor, currency, status").order("id").range(a, b), 50_000),
@@ -57,6 +61,9 @@ export async function supplierFinance(): Promise<SupplierFinance[]> {
       lowBalanceMinor: Number(s.low_balance_minor ?? 0),
       marginBps: Number(s.margin_bps ?? 0),
       markupCents: Number(s.markup_cents ?? 100),
+      topupsEnabled: s.topups_enabled !== false,
+      topupMarginBps: Number(s.topup_margin_bps ?? 600),
+      topupMarkupCents: Number(s.topup_markup_cents ?? 0),
       catalogSyncedAt: typeof s.catalog_synced_at === "string" ? s.catalog_synced_at : null,
       balance: s.last_balance_minor != null && s.last_balance_at ? { minor: Number(s.last_balance_minor), currency: String(s.currency), at: String(s.last_balance_at), source: "supplier API" } : null,
       purchases: {
@@ -77,13 +84,17 @@ export async function supplierFinance(): Promise<SupplierFinance[]> {
   return out.sort((a, b) => SUPPLIER_IDS.indexOf(a.id) - SUPPLIER_IDS.indexOf(b.id));
 }
 
-export async function updateSupplier(id: SupplierId, patch: { enabled?: boolean; lowBalanceMinor?: number; marginBps?: number; markupCents?: number; clearPause?: boolean }, adminId: string): Promise<boolean> {
+export async function updateSupplier(id: SupplierId, patch: { enabled?: boolean; lowBalanceMinor?: number; marginBps?: number; markupCents?: number; topupsEnabled?: boolean; topupMarginBps?: number; topupMarkupCents?: number; clearPause?: boolean }, adminId: string): Promise<boolean> {
   const db = createAdminClient();
   const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.enabled !== undefined) row.enabled = patch.enabled;
   if (patch.lowBalanceMinor !== undefined) row.low_balance_minor = patch.lowBalanceMinor;
   if (patch.marginBps !== undefined) row.margin_bps = patch.marginBps;
   if (patch.markupCents !== undefined) row.markup_cents = patch.markupCents;
+  // top-ups are priced live at every request, so a new rule applies at once (no re-pricing sweep)
+  if (patch.topupsEnabled !== undefined) row.topups_enabled = patch.topupsEnabled;
+  if (patch.topupMarginBps !== undefined) row.topup_margin_bps = patch.topupMarginBps;
+  if (patch.topupMarkupCents !== undefined) row.topup_markup_cents = patch.topupMarkupCents;
   // a new margin or profit re-prices the automatic prices at the next cron sweep (within 10 minutes)
   if (patch.marginBps !== undefined || patch.markupCents !== undefined) row.catalog_synced_at = null;
   if (patch.clearPause) {

@@ -28,6 +28,11 @@ export interface MemberOrder {
   createdAt: string;
   deliveredAt: string | null;
   failureReason: string | null;
+  /** 0358: a top-up (airtime, data, a bill) has no code — it was delivered to `recipient` */
+  kind?: "code" | "topup";
+  service?: "airtime" | "data" | "bill" | null;
+  recipient?: string | null;
+  operatorName?: string | null;
 }
 
 export type Result<T> = { ok: true; data: T } | { ok: false; status: number; error: string; body?: Record<string, unknown> };

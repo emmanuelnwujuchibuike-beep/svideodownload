@@ -234,7 +234,8 @@ export default function StoreScreen() {
       if (p.status === "fulfilled") setProducts(p.value);
       else setError(errText(p.reason, "Couldn't load the store."));
       if (c.status === "fulfilled") setCoin(c.value);
-      setOrders(o.status === "fulfilled" ? o.value : []);
+      // airtime, data and bills (0358) live on their own screen: only codes here
+      setOrders(o.status === "fulfilled" ? o.value.filter((x) => x.kind !== "topup") : []);
     });
     return () => ctl.abort();
   }, [nonce]);

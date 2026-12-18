@@ -21,6 +21,8 @@ import { httpFailureIsDefinite, SupplierHttpError, type CatalogItem, type Suppli
  *              prices { wholesale { amount, unit } } }
  *              status.message CREATED, CONFIRMED, SUBMITTED, COMPLETED, CANCELLED, REVERSED, REJECTED(-…), DECLINED(-…).
  *              Final: COMPLETED, DECLINED, REJECTED, CANCELLED.
+ *   top-ups    (0358) the same POST with credit_party_identifier { mobile_number (E.164) | account_number }; a
+ *              top-up has no PIN — COMPLETED is the delivery. Lookup and plans live in lib/topups/dtone-topups.ts.
  *   webhooks   unsigned and single-attempt (docs) — NOT used. Orders are checked by polling only.
  *
  * Our reference (frzord_ + 32 hex = 39 chars) fits external_id. A duplicate is never a failure: it means the first
@@ -33,7 +35,7 @@ interface Deps {
   fetch?: Fetch;
 }
 
-async function call<T>(path: string, init: { method: "GET" | "POST"; body?: unknown }, deps: Deps): Promise<T> {
+export async function dtOneCall<T>(path: string, init: { method: "GET" | "POST"; body?: unknown }, deps: Deps): Promise<T> {
   const cfg = deps.cfg ?? dtOneConfig();
   if (!cfg.apiKey || !cfg.apiSecret) throw new SupplierHttpError("DT One is not configured", 400, "not_configured");
   const res = await (deps.fetch ?? fetch)(`${cfg.apiBase}${path}`, {
@@ -70,8 +72,11 @@ interface DtTransaction {
 
 const FAILED = /^(DECLINED|REJECTED|CANCELLED|REVERSED)/;
 
-/** One transaction → the engine's outcome. Delivered means COMPLETED with a PIN code, nothing less. */
-export function dtOneOutcome(t: DtTransaction | null | undefined): SupplierOutcome {
+/**
+ * One transaction → the engine's outcome. A code order is delivered when COMPLETED with a PIN code, nothing less; a
+ * top-up (0358, `expectsCode` false) is delivered when COMPLETED — the value went straight to the phone or account.
+ */
+export function dtOneOutcome(t: DtTransaction | null | undefined, expectsCode = true): SupplierOutcome {
   if (!t || (typeof t.id !== "number" && typeof t.id !== "string")) return { kind: "uncertain", reason: "DT One answered without a transaction" };
   const id = String(t.id);
   const status = String(t.status?.message ?? "").toUpperCase();
@@ -80,6 +85,7 @@ export function dtOneOutcome(t: DtTransaction | null | undefined): SupplierOutco
   const cost = amount !== null && typeof unit === "string" ? { minor: amount, currency: unit.toUpperCase() } : null;
   if (FAILED.test(status)) return { kind: "failed", reason: `DT One ${status}`, insufficientBalance: false, supplierOrderId: id, status };
   const code = t.pin && typeof t.pin.code === "string" && t.pin.code ? t.pin.code : null;
+  if (status === "COMPLETED" && !expectsCode) return { kind: "delivered", code: null, supplierOrderId: id, supplierItemId: null, status, cost };
   if (status === "COMPLETED" && code) return { kind: "delivered", code: { code, serial: typeof t.pin?.serial === "string" && t.pin.serial ? t.pin.serial : null }, supplierOrderId: id, supplierItemId: null, status, cost };
   return { kind: "pending", supplierOrderId: id, supplierItemId: null, status: status || "CREATED", cost };
 }
@@ -96,22 +102,25 @@ function classify(e: unknown): SupplierOutcome {
 }
 
 export function dtOne(deps: Deps = {}): SupplierAdapter {
-  const byExternalId = async (reference: string): Promise<SupplierOutcome> => {
-    const list = await call<DtTransaction[]>(`/transactions?external_id=${encodeURIComponent(reference)}`, { method: "GET" }, deps);
+  const byExternalId = async (reference: string, expectsCode: boolean): Promise<SupplierOutcome> => {
+    const list = await dtOneCall<DtTransaction[]>(`/transactions?external_id=${encodeURIComponent(reference)}`, { method: "GET" }, deps);
     const t = Array.isArray(list) ? list.find((x) => x?.external_id === reference) : undefined;
-    return t ? dtOneOutcome(t) : { kind: "uncertain", reason: "DT One has no transaction under this reference yet" };
+    return t ? dtOneOutcome(t, expectsCode) : { kind: "uncertain", reason: "DT One has no transaction under this reference yet" };
   };
   return {
     id: "dtone",
     async submit(order) {
       const productId = Number(order.supplierProductId);
       if (!Number.isSafeInteger(productId) || productId <= 0) return { kind: "failed", reason: "bad DT One product id", insufficientBalance: false, supplierOrderId: null, status: null };
+      const expectsCode = !order.creditParty;
+      // a top-up names its recipient (credit_party_identifier); a gift card names none
+      const body = { external_id: order.reference, product_id: productId, auto_confirm: true, ...(order.creditParty ? { credit_party_identifier: order.creditParty } : {}) };
       try {
-        return dtOneOutcome(await call<DtTransaction>("/async/transactions", { method: "POST", body: { external_id: order.reference, product_id: productId, auto_confirm: true } }, deps));
+        return dtOneOutcome(await dtOneCall<DtTransaction>("/async/transactions", { method: "POST", body }, deps), expectsCode);
       } catch (e) {
         if (isDuplicate(e)) {
           try {
-            return await byExternalId(order.reference);
+            return await byExternalId(order.reference, expectsCode);
           } catch (e2) {
             return { kind: "uncertain", reason: e2 instanceof Error ? e2.message.slice(0, 160) : "unknown" };
           }
@@ -121,15 +130,16 @@ export function dtOne(deps: Deps = {}): SupplierAdapter {
     },
     async check(order: SupplierOrderRef) {
       try {
-        if (order.supplierOrderId && /^\d+$/.test(order.supplierOrderId)) return dtOneOutcome(await call<DtTransaction>(`/transactions/${order.supplierOrderId}`, { method: "GET" }, deps));
-        return await byExternalId(order.reference);
+        const expectsCode = !order.creditParty;
+        if (order.supplierOrderId && /^\d+$/.test(order.supplierOrderId)) return dtOneOutcome(await dtOneCall<DtTransaction>(`/transactions/${order.supplierOrderId}`, { method: "GET" }, deps), expectsCode);
+        return await byExternalId(order.reference, expectsCode);
       } catch (e) {
         const c = classify(e);
         return c.kind === "failed" ? { kind: "uncertain", reason: c.reason } : c;
       }
     },
     async balance() {
-      const list = await call<{ unit_type?: unknown; unit?: unknown; available?: unknown }[]>("/balances", { method: "GET" }, deps);
+      const list = await dtOneCall<{ unit_type?: unknown; unit?: unknown; available?: unknown }[]>("/balances", { method: "GET" }, deps);
       const row = (Array.isArray(list) ? list : []).find((b) => b.unit_type === "CURRENCY" && b.unit === "USD") ?? (Array.isArray(list) ? list.find((b) => b.unit_type === "CURRENCY") : undefined);
       const minor = decimalToMinor(row?.available);
       if (!row || minor === null || typeof row.unit !== "string") throw new SupplierHttpError("DT One balance unreadable", 502);
@@ -138,7 +148,7 @@ export function dtOne(deps: Deps = {}): SupplierAdapter {
     async catalog() {
       const out: CatalogItem[] = [];
       for (let page = 1; page <= 20; page++) {
-        const list = await call<Record<string, unknown>[]>(`/products?type=FIXED_VALUE_PIN_PURCHASE&per_page=100&page=${page}`, { method: "GET" }, deps);
+        const list = await dtOneCall<Record<string, unknown>[]>(`/products?type=FIXED_VALUE_PIN_PURCHASE&per_page=100&page=${page}`, { method: "GET" }, deps);
         if (!Array.isArray(list) || list.length === 0) break;
         for (const p of list) {
           if (typeof p.id !== "number" && typeof p.id !== "string") continue;

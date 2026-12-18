@@ -26,7 +26,7 @@ describe("double tap to like", () => {
 
 describe("feed sound", () => {
   it("one tap on a playing video toggles sound, through the same shared setting as the sound button", () => {
-    expect(card).toMatch(/onSingle=\{plan\.kind === "video" && !album && playing \? \(\) => setFeedMuted\(!feedMuted\)/);
+    expect(card).toMatch(/onSingle=\{plan\.kind === "video" && playing \? \(\) => setFeedMuted\(!feedMuted\)/);
     // the old full-size Pressable over the video would swallow the double tap — it must be gone
     expect(card).not.toMatch(/onPress=\{\(\) => setFeedMuted\(!muted\)\} style=\{StyleSheet\.absoluteFill\}/);
   });

@@ -78,6 +78,18 @@ describe("what the card shows", () => {
     const card = read("./FeedCard.tsx");
     for (const part of ["<RepostLine", "<AlbumMedia", "<Caption", "<CommentPreviewRow", "<ReactionRow", "views={item.viewsCount}"]) expect(card, part).toContain(part);
   });
+  it("🔴 an album swipes: it is never inside the card's tap catcher, each slide catches its own taps", () => {
+    // Owner 2026-12-18: "I can't slide multiple slide on feed" — a whole-album MediaTap swallowed the horizontal swipe.
+    const card = read("./FeedCard.tsx");
+    const albumAt = card.indexOf("<AlbumMedia");
+    const before = card.slice(0, albumAt);
+    // every MediaTap opened before the album is closed before it
+    expect(before.split("<MediaTap").length).toBe(before.split("</MediaTap>").length);
+    const parts = read("./CardParts.tsx");
+    const album = parts.slice(parts.indexOf("export function AlbumMedia"));
+    expect(album).toMatch(/horizontal/);
+    expect(album).toMatch(/<MediaTap[^>]*onDouble/);
+  });
   it("the menu has the website's options, and reports with a reason", () => {
     const menu = read("./PostMenu.tsx");
     for (const label of ['label="Share"', 'label="Copy link"', 'label="Download"', "Mute ${name}", 'label="Hide this post"', 'label="Not interested"', 'label="Report"']) expect(menu, label).toContain(label);

@@ -27,9 +27,34 @@ export function lastFeed(base: string): CachedFeed | null {
   return cache.get(base) ?? null;
 }
 
+const kept = new Set<() => void>();
+/** Told after every keep (feed-disk.ts saves the lists so the next cold start opens on them). */
+export function onFeedKept(l: () => void): () => void {
+  kept.add(l);
+  return () => kept.delete(l);
+}
+
 export function keepFeed(base: string, feed: CachedFeed): void {
   cache.delete(base); // re-inserted last: the newest stays, the oldest goes first
   cache.set(base, { ...feed, items: feed.items.slice(0, FEED_CACHE_ITEMS) });
+  while (cache.size > FEED_CACHE_TABS) cache.delete(cache.keys().next().value as string);
+  kept.forEach((l) => l());
+}
+
+/** What goes to disk: every kept tab, whole, with its cursor, so a restored list scrolls on exactly where it ended. */
+export function feedSnapshot(): Record<string, CachedFeed> {
+  return Object.fromEntries(cache);
+}
+
+/** Put saved lists back (a cold start). A tab already loaded this run wins over its saved copy. Bad data is ignored. */
+export function restoreFeeds(raw: unknown): void {
+  if (!raw || typeof raw !== "object") return;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const f = v as Partial<CachedFeed> | null;
+    if (cache.has(k) || !f || !Array.isArray(f.items) || typeof f.seed !== "string" || typeof f.at !== "number") continue;
+    const cursor = typeof f.cursor === "string" ? f.cursor : null;
+    cache.set(k, { items: (f.items as FeedItem[]).slice(0, FEED_CACHE_ITEMS), cursor, seed: f.seed, at: f.at });
+  }
   while (cache.size > FEED_CACHE_TABS) cache.delete(cache.keys().next().value as string);
 }
 

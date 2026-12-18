@@ -1,6 +1,8 @@
 import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { clearFeedCache } from "@/features/feed/feed-cache";
+import { forgetSavedFeeds } from "@/features/feed/feed-disk";
 import { getSupabase } from "@/lib/supabase";
 
 import { signInWithApple, signInWithGoogle, type AuthResult } from "./oauth";
@@ -75,6 +77,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     setSession(null);
     setStatus(sb ? "signed-out" : "unconfigured");
+    // the signed-in feeds (in memory and on disk) are not the next person's
+    clearFeedCache();
+    forgetSavedFeeds();
     // Local first (scope: "local" never waits on the network), so sign-out always works offline.
     await sb?.auth.signOut({ scope: "local" }).catch(() => undefined);
   }, [sb]);

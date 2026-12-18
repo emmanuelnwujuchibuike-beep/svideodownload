@@ -13,30 +13,37 @@ import { AppText, Avatar, Icon } from "@/components/ui";
 import { useTheme } from "@/theme/ThemeProvider";
 
 import { captionParts, repostLine } from "./feed-state";
+import { MediaTap } from "./MediaTap";
 
 /** An album (2+ pictures or clips): swipe sideways, with "2/5" and dots, like the website's MediaGrid slides. */
-export function AlbumMedia({ slides, aspect, label }: { slides: NonNullable<FeedItem["mediaItems"]>; aspect: number; label: string }) {
+export function AlbumMedia({ slides, aspect, label, onDouble }: { slides: NonNullable<FeedItem["mediaItems"]>; aspect: number; label: string; onDouble?: () => void }) {
   const { theme } = useTheme();
-  const { width } = useWindowDimensions();
+  const { width: screen } = useWindowDimensions();
+  // pages are the album's own width (the card may be inset), measured once it's laid out
+  const [width, setWidth] = useState(screen);
   const [index, setIndex] = useState(0);
   return (
-    <View style={{ width: "100%", aspectRatio: aspect, backgroundColor: theme.colors.fill }}>
+    <View onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width) || screen)} style={{ width: "100%", aspectRatio: aspect, backgroundColor: theme.colors.fill }}>
       <FlatList
         data={slides}
         horizontal
         pagingEnabled
+        nestedScrollEnabled
+        directionalLockEnabled
+        decelerationRate="fast"
         showsHorizontalScrollIndicator={false}
         keyExtractor={(s, i) => `${i}:${s.url}`}
+        getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width)))}
         renderItem={({ item: s, index: i }) => (
-          <View style={{ width, height: "100%" }}>
-            <Image source={{ uri: s.kind === "video" ? (s.thumbnailUrl ?? s.url) : s.url }} accessibilityLabel={`${label}, ${i + 1} of ${slides.length}`} resizeMode="cover" style={{ width: "100%", height: "100%" }} />
+          <MediaTap label={`${label}, ${i + 1} of ${slides.length}`} onDouble={() => onDouble?.()} style={{ width, height: "100%" }}>
+            <Image source={{ uri: s.kind === "video" ? (s.thumbnailUrl ?? s.url) : s.url }} resizeMode="cover" style={{ width: "100%", height: "100%" }} />
             {s.kind === "video" ? (
               <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
                 <Icon name="play-circle" size={54} color={theme.colors.onGradient} />
               </View>
             ) : null}
-          </View>
+          </MediaTap>
         )}
       />
       <View pointerEvents="none" style={{ position: "absolute", top: 10, right: 10, paddingHorizontal: 9, paddingVertical: 3, borderRadius: theme.radius.pill, backgroundColor: theme.colors.mediaScrim }}>

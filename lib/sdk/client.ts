@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
+import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -272,6 +272,30 @@ export class FrenzsaveClient {
     return this.action(`/api/profile/location`, { method: "PUT", body: loc });
   }
   /** Every privacy setting, with the website's defaults. */
+  /** Your story settings: who new stories go to, who may reply, resharing. */
+  async storySettings(signal?: AbortSignal): Promise<StorySettings> {
+    return (await this.action<{ settings: StorySettings }>("/api/stories/settings", { signal })).settings;
+  }
+  async saveStorySettings(patch: Partial<StorySettings>): Promise<StorySettings> {
+    return (await this.action<{ settings: StorySettings }>("/api/stories/settings", { method: "PATCH", body: patch })).settings;
+  }
+  /** The people your stories are hidden from, newest first. */
+  async storyHidden(signal?: AbortSignal): Promise<StoryHiddenPerson[]> {
+    return (await this.action<{ people?: StoryHiddenPerson[] }>("/api/stories/hidden", { signal })).people ?? [];
+  }
+  hideStoriesFrom(userId: string): Promise<unknown> {
+    return this.action("/api/stories/hidden", { method: "POST", body: { userId } });
+  }
+  showStoriesTo(userId: string): Promise<unknown> {
+    return this.action("/api/stories/hidden", { method: "DELETE", body: { userId } });
+  }
+  /** How people can find you in search. */
+  async discoverySettings(signal?: AbortSignal): Promise<DiscoverySettings> {
+    return (await this.action<{ settings: DiscoverySettings }>("/api/discovery/settings", { signal })).settings;
+  }
+  saveDiscovery(patch: Partial<DiscoverySettings>): Promise<unknown> {
+    return this.action("/api/discovery/settings", { method: "PATCH", body: patch });
+  }
   async privacySettings(signal?: AbortSignal): Promise<PrivacySettings> {
     return (await this.action<{ settings: PrivacySettings }>(`/api/privacy`, { method: "GET", query: { all: 1 }, signal })).settings;
   }

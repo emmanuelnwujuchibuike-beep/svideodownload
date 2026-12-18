@@ -150,3 +150,30 @@ export const MIN_PASSWORD = 8;
 
 /** The server's grace period before a deleted account is purged (lib/account/deletion ACCOUNT_DELETION_GRACE_DAYS). */
 export const DELETION_GRACE_DAYS = 30;
+
+/* Stories and Discovery — the website's own choices and words (lib/social/story-settings.ts, lib/discovery/fields.ts;
+   spec.test.ts reads those files and fails if they drift). */
+export const STORY_AUDIENCE: { value: "everyone" | "close_friends"; label: string; hint: string }[] = [
+  { value: "everyone", label: "Everyone who can see your stories", hint: "Follows your profile's privacy: public, followers-only or private." },
+  { value: "close_friends", label: "Close friends", hint: "Only the friends you star as favourites. They see a green ring." },
+];
+export const STORY_REPLIES: { value: "everyone" | "following" | "off"; label: string; hint: string }[] = [
+  { value: "everyone", label: "Everyone", hint: "Anyone who can see the story can reply or react." },
+  { value: "following", label: "People you follow", hint: "Only people you follow back can reply or react." },
+  { value: "off", label: "Off", hint: "Nobody can reply to or react to your stories." },
+];
+/** The fields you can choose to be found by; username and name always work. City and country start off. */
+export const DISCOVERY_FIELDS: { key: string; label: string; hint: string; location?: true }[] = [
+  { key: "headline", label: "Headline", hint: "The one line under your name." },
+  { key: "category", label: "Category", hint: "What you do — “Coffee roaster”, “Civil engineering”." },
+  { key: "skills", label: "Skills", hint: "The skills listed on your profile." },
+  { key: "languages", label: "Languages", hint: "Languages you speak." },
+  { key: "city", label: "City", hint: "Let people find you by the city on your profile.", location: true },
+  { key: "country", label: "Country", hint: "Let people find you by country.", location: true },
+];
+
+/** Turn one field on or off, keeping the list's order and each key once. */
+export function toggledField(fields: string[], key: string, on: boolean): string[] {
+  const rest = fields.filter((f) => f !== key);
+  return on ? [...rest, key] : rest;
+}

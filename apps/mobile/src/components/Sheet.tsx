@@ -17,6 +17,7 @@ export function Sheet({
   title,
   children,
   tall,
+  solid,
 }: {
   visible: boolean;
   onClose(): void;
@@ -24,6 +25,8 @@ export function Sheet({
   children: ReactNode;
   /** Take most of the screen (pickers, search). */
   tall?: boolean;
+  /** A plain opaque card (white / black) with a hairline edge: never reads as glass over a video (Reels comments). */
+  solid?: boolean;
 }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -37,7 +40,9 @@ export function Sheet({
         <View
           accessibilityViewIsModal
           style={{
-            backgroundColor: theme.colors.background,
+            backgroundColor: solid ? theme.colors.surface : theme.colors.background,
+            borderTopWidth: solid ? 1 : 0,
+            borderColor: theme.colors.border,
             borderTopLeftRadius: 24,
             borderTopRightRadius: 24,
             paddingTop: theme.spacing.sm,

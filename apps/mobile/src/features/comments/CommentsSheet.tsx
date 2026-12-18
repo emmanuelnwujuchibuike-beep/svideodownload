@@ -49,6 +49,8 @@ export function CommentsSheet({ item, signedIn, onClose, onPosted, onNeedSignIn 
     <Sheet
       visible={!!item}
       tall
+      // owner 2026-12-18: "Reels comment sheet at the bottom shouldn't be liquid glass" — an opaque card over the reel
+      solid
       title={count ? `${compactCount(count)} ${count === 1 ? "comment" : "comments"}` : "Comments"}
       onClose={() => {
         setReplyTo(null);

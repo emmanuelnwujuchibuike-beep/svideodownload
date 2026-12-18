@@ -22,6 +22,10 @@ describe("Reels comments", () => {
   it("the sheet slides up from the bottom and shares the post page's comments and box", () => {
     const sheet = read("features/comments/CommentsSheet.tsx");
     expect(sheet).toMatch(/<Sheet[\s\S]*tall/);
+    // not liquid glass: an opaque card, never a glass surface
+    expect(sheet).toMatch(/<Sheet[^>]*\bsolid\b/);
+    expect(sheet).not.toMatch(/Glass|BlurView/);
+    expect(read("components/Sheet.tsx")).toMatch(/backgroundColor: solid \? theme\.colors\.surface/);
     expect(sheet).toMatch(/CommentRow/);
     expect(sheet).toMatch(/CommentComposer/);
     expect(read("app/post/[id].tsx")).toMatch(/from "@\/features\/comments\/CommentParts"/);

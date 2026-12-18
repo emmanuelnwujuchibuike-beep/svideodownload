@@ -14,6 +14,8 @@ export interface PendingMessage {
   state: "sending" | "sent" | "failed";
   /** The message id the server returned for this send. */
   serverId?: string;
+  /** The message this one answers, shown as a quote on the pending bubble. */
+  replyTo?: { id: string; body: string; senderId: string; deleted: boolean } | null;
 }
 
 /** Merge a delta (`?since=`) into the thread: edits replace by id, new ones append, oldest first. */

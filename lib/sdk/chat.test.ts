@@ -44,6 +44,7 @@ describe("SDK chat calls hit the website's routes", () => {
     ["setChatPrefs", (a: FrenzsaveClient) => a.setChatPrefs(C, { muted: true }), "PATCH", `/api/conversations/${C}/me`, { muted: true }],
     ["addGroupMembers", (a: FrenzsaveClient) => a.addGroupMembers(C, ["u-3"]), "POST", `/api/conversations/${C}/members`, { userIds: ["u-3"] }],
     ["removeGroupMember", (a: FrenzsaveClient) => a.removeGroupMember(C, "u-3"), "DELETE", `/api/conversations/${C}/members/u-3`, undefined],
+    ["setGroupRole", (a: FrenzsaveClient) => a.setGroupRole(C, "u-3", "owner"), "PATCH", `/api/conversations/${C}/members/u-3`, { role: "owner" }],
     ["votePoll", (a: FrenzsaveClient) => a.votePoll("p-1", 2), "POST", `/api/messages/polls/p-1/vote`, { optionIndex: 2 }],
     ["createPoll", (a: FrenzsaveClient) => a.createPoll(C, "Where?", ["A", "B"]), "POST", `/api/messages/polls`, { conversationId: C, question: "Where?", options: ["A", "B"] }],
     ["typingPush", (a: FrenzsaveClient) => a.typingPush(C), "POST", `/api/messages/${C}/typing`, undefined],

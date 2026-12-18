@@ -1,11 +1,13 @@
-import { FrenzsaveError, type ChatConversation, type ChatMessage } from "@frenzsave/sdk";
-import { useEffect, useRef, useState } from "react";
+import { FrenzsaveError, type ChatConversation, type ChatMessage, type ChatPrefs } from "@frenzsave/sdk";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 
 import { getApi } from "@/lib/api";
 import { getSupabase } from "@/lib/supabase";
 
 import { mergeMessages, newClientId, settlePending, type PendingMessage } from "./chat-state";
+import { rememberTypingSetting } from "./live";
+import { withReaction } from "./message-actions";
 
 function errorText(e: unknown): string {
   const code = e instanceof FrenzsaveError ? e.code : "internal";
@@ -26,7 +28,10 @@ export function useInbox(enabled: boolean, sessionKey: string | null) {
     getApi()
       .inbox()
       .then(
-        (res) => live && setLoaded({ key, conversations: res.conversations.filter((c) => !c.archived), error: null }),
+        (res) => {
+          rememberTypingSetting(res.typingIndicatorsEnabled);
+          if (live) setLoaded({ key, conversations: res.conversations, error: null });
+        },
         (e: unknown) => live && setLoaded((prev) => ({ key, conversations: prev?.conversations ?? [], error: errorText(e) })),
       );
     return () => {
@@ -47,7 +52,23 @@ export function useInbox(enabled: boolean, sessionKey: string | null) {
   const conversations = enabled ? (current?.conversations ?? (sameSession ? loaded!.conversations : [])) : [];
   const status = !enabled ? "idle" : current ? (current.error && current.conversations.length === 0 ? "error" : "ready") : sameSession ? "refreshing" : "loading";
 
-  return { conversations, status, error: current?.error ?? null, refresh: () => setNonce((n) => n + 1) };
+  /** Mute, pin, archive or delete (hide) a chat for yourself: shown at once, then saved; a failure puts it back. */
+  const setPrefs = async (id: string, prefs: ChatPrefs): Promise<boolean> => {
+    const patch = (list: ChatConversation[]) =>
+      list.flatMap((c) => (c.id !== id ? [c] : prefs.hidden ? [] : [{ ...c, ...(prefs.muted !== undefined && { muted: prefs.muted }), ...(prefs.archived !== undefined && { archived: prefs.archived }), ...(prefs.pinned !== undefined && { pinned: prefs.pinned }) }]));
+    const before = loaded;
+    setLoaded((prev) => (prev ? { ...prev, conversations: patch(prev.conversations) } : prev));
+    try {
+      await getApi().setChatPrefs(id, prefs);
+      setNonce((n) => n + 1); // re-read for the server's order (pinned first)
+      return true;
+    } catch {
+      setLoaded(before);
+      return false;
+    }
+  };
+
+  return { conversations, status, error: current?.error ?? null, refresh: () => setNonce((n) => n + 1), setPrefs };
 }
 
 /**
@@ -114,14 +135,14 @@ export function useThread(conversationId: string) {
     };
   }, [conversationId]);
 
-  async function send(text: string, retryOf?: PendingMessage) {
+  async function send(text: string, retryOf?: PendingMessage, replyTo?: PendingMessage["replyTo"]) {
     const body = text.trim();
     if (!body) return;
-    const p: PendingMessage = retryOf ? { ...retryOf, state: "sending" } : { clientId: newClientId(), body, createdAt: new Date().toISOString(), state: "sending" };
+    const p: PendingMessage = retryOf ? { ...retryOf, state: "sending" } : { clientId: newClientId(), body, createdAt: new Date().toISOString(), state: "sending", replyTo: replyTo ?? null };
     setPending((prev) => (retryOf ? prev.map((x) => (x.clientId === p.clientId ? p : x)) : [...prev, p]));
     try {
       // The same clientId on a retry lets the server drop a duplicate if the first try did land.
-      const res = await getApi().sendMessage({ conversationId, body, clientId: p.clientId });
+      const res = await getApi().sendMessage({ conversationId, body, clientId: p.clientId, ...(p.replyTo ? { replyToId: p.replyTo.id } : {}) });
       setPending((prev) => prev.map((x) => (x.clientId === p.clientId ? { ...x, state: "sent", serverId: res.id } : x)));
       syncRef.current();
     } catch {
@@ -129,13 +150,90 @@ export function useThread(conversationId: string) {
     }
   }
 
+  /** Change one message on screen at once; `undo` puts it back if the server says no. */
+  const patchMessage = useCallback(
+    (id: string, change: (m: ChatMessage) => ChatMessage) => {
+      let before: ChatMessage | undefined;
+      setThread((prev) => {
+        if (!prev || prev.id !== conversationId) return prev;
+        return { ...prev, messages: prev.messages.map((m) => (m.id === id ? ((before = m), change(m)) : m)) };
+      });
+      return () => setThread((prev) => (prev && before ? { ...prev, messages: prev.messages.map((m) => (m.id === id ? before! : m)) } : prev));
+    },
+    [conversationId],
+  );
+
+  /** Run an action optimistically, then re-sync; on failure undo and report false. */
+  const act = useCallback(
+    async (id: string, change: ((m: ChatMessage) => ChatMessage) | null, call: () => Promise<unknown>): Promise<boolean> => {
+      const undo = change ? patchMessage(id, change) : () => undefined;
+      try {
+        await call();
+        syncRef.current();
+        return true;
+      } catch {
+        undo();
+        return false;
+      }
+    },
+    [patchMessage],
+  );
+
+  // Which messages in this chat the viewer starred (the star itself is private, so threads don't carry it).
+  const [starred, setStarred] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    let live = true;
+    getApi()
+      .starredMessages()
+      .then(
+        (items) => live && setStarred(new Set(items.filter((i) => i.conversationId === conversationId).map((i) => i.messageId))),
+        () => undefined,
+      );
+    return () => {
+      live = false;
+    };
+  }, [conversationId]);
+
+  const api = getApi();
+  const actions = {
+    react: (m: ChatMessage, emoji: string | null) => act(m.id, (x) => withReaction(x, emoji), () => (emoji ? api.reactToMessage(m.id, emoji) : api.unreactToMessage(m.id))),
+    edit: (m: ChatMessage, body: string) => act(m.id, (x) => ({ ...x, body: body.trim(), editedAt: new Date().toISOString() }), () => api.editMessage(m.id, body.trim())),
+    unsend: (m: ChatMessage) => act(m.id, (x) => ({ ...x, body: "", deletedAt: new Date().toISOString(), reactions: [] }), () => api.unsendMessage(m.id)),
+    pin: (m: ChatMessage, pinned: boolean) => act(m.id, (x) => ({ ...x, pinned }), () => api.pinMessage(m.id, pinned)),
+    star: async (m: ChatMessage, starred: boolean) => {
+      setStarred((prev) => {
+        const next = new Set(prev);
+        if (starred) next.add(m.id);
+        else next.delete(m.id);
+        return next;
+      });
+      const ok = await act(m.id, null, () => api.starMessage(m.id, starred));
+      if (!ok) setStarred((prev) => {
+        const next = new Set(prev);
+        if (starred) next.delete(m.id);
+        else next.add(m.id);
+        return next;
+      });
+      return ok;
+    },
+    forward: async (m: ChatMessage, to: string[]) => {
+      try {
+        return (await api.forwardMessage(m.id, to)).sent;
+      } catch {
+        return 0;
+      }
+    },
+  };
+
   const current = thread?.id === conversationId ? thread : null;
   return {
     messages: current?.messages ?? [],
     pending,
+    starred,
     status: !current ? "loading" : current.failed ? "error" : "ready",
     send,
     retry: (p: PendingMessage) => send(p.body, p),
     reload: () => syncRef.current(),
+    actions,
   } as const;
 }

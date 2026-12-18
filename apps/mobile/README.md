@@ -98,7 +98,8 @@ Note: `npx expo install` needs `api.expo.dev`. Where that host is blocked, prefi
 |---|---|
 | Google sign-in | Add `frenz://auth/callback` to Supabase → Authentication → URL Configuration → Redirect URLs, then set `EXPO_PUBLIC_AUTH_GOOGLE=1`. |
 | Sign in with Apple | Enable the Apple provider in Supabase with `com.frenzsave.app` as a client ID, an Apple Developer account, then `EXPO_PUBLIC_AUTH_APPLE=1`. **Required by guideline 4.8 before submission**, because Google sign-in is offered. |
-| Feed, Explore, Create, Messages, Wallpapers | Placeholder screens, clearly labelled. |
+| Messages | Built (2026-12-18): inbox search, All / Unread / Groups / Requests, Archived, pin / mute / archive / delete, new chat and new group; in a chat: reactions, replies, edit, unsend, pin, star, forward, polls, typing, Online, search, starred, group members and roles. Not yet in the app: sending photos, videos, voice notes, stickers and GIFs, chat themes and wallpapers, gifts and credits, Secret chats (end-to-end encrypted, open on the website), stories in chat. |
+| Create, Wallpapers | Placeholder screens, clearly labelled. |
 | Scan & Rewatch saving | Frenz links: needs a Bearer-capable route that resolves a post's own media. Own uploads: picked and previewed only; nothing is uploaded yet. |
 | Account settings, sessions, devices, security, Private History, account deletion | Settings screen says they're being connected. `/api/account/delete` is cookie-only today. |
 | App icon / splash | Made from `public/icon-1024.png`; a dedicated splash design is still to do. |
@@ -114,7 +115,7 @@ the rest read the cookie only. For the next screens:
 | Me, feed, devices, sessions, security | `/api/v1/app/*` | yes (the native contract) |
 | Feed actions | `/api/posts/*` | 6 of 19 |
 | Reels | `/api/reels` | 0 of 1 |
-| Chat | `/api/messages/*`, `/api/conversations/*` | 0 of 24 |
+| Chat | `/api/messages/*`, `/api/conversations/*` | all 25 (2026-12-18; guarded by `app/api/messages/native-chat-actions.server.test.ts`) |
 | Profile | `/api/profile/*` | 0 of 9 |
 | AI | `/api/ai/*` | 0 of 62 |
 | Gifts | `/api/gift/*` | 0 of 5 |

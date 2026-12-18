@@ -4,6 +4,14 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0g · 2026-12-18 — Native app: Messages (pushed to main)
+
+- Every `/api/messages/*` and `/api/conversations/*` route takes the app's Bearer sign-in (`getRequestSupabase`);
+  `native-chat-actions.server.test.ts` fails if one goes back to cookie-only. New `POST /api/conversations/direct`.
+- SDK chat calls in `lib/sdk/client.ts`, pinned by `lib/sdk/chat.test.ts`. Typing and Online use the website's
+  Realtime channels (`apps/mobile/src/features/chat/live.ts`); the app watches `presence:online` but never tracks itself.
+- What the app's Messages still lacks: `apps/mobile/README.md` → Messages row.
+
 ## 0f · 2026-12-17 — Frenz native app, Phase 0 (branch `feat/mobile-phase-0`, not merged)
 
 - New Expo SDK 58 app in `apps/mobile` (bundle/package `com.frenzsave.app`). It imports `lib/sdk` and

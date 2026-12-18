@@ -1,18 +1,27 @@
-import type { ChatConversation } from "@frenzsave/sdk";
+/**
+ * Messages — the inbox, as on frenzsave.com/messages: a search box, All / Unread / Groups / Requests
+ * with live counts, an Archived view, and the website's row actions (pin, mute, archive, delete) on a
+ * long-press. The compose button starts a chat with a friend or makes a group; the search button
+ * searches every message, and the star lists starred ones.
+ */
+import type { ChatConversation, ChatSearchHit, FriendRequest } from "@frenzsave/sdk";
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, View } from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, TextInput, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { AppText, Avatar, BrandBand, Button, useScrollTopPad, Card, EmptyState, Icon, ScreenHeader } from "@/components/ui";
 import { conversationTitle, previewFor, SECRET_NOTE } from "@/features/chat/chat-state";
+import { ChatSearchSheet, PeoplePickerSheet, StarredSheet } from "@/features/chat/ChatSheets";
 import { useInbox } from "@/features/chat/use-chat";
+import { getApi } from "@/lib/api";
+import { choose } from "@/lib/choose";
 import { chatTime } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 
-type Filter = "all" | "unread" | "groups";
+type Filter = "all" | "unread" | "groups" | "requests";
 
-function Row({ c, onPress }: { c: ChatConversation; onPress(): void }) {
+function Row({ c, onPress, onLongPress }: { c: ChatConversation; onPress(): void; onLongPress(): void }) {
   const { theme } = useTheme();
   const title = conversationTitle(c);
   const avatar = c.type === "group" ? c.avatarUrl : (c.other?.avatarUrl ?? null);
@@ -20,7 +29,10 @@ function Row({ c, onPress }: { c: ChatConversation; onPress(): void }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${title}${c.unread ? `, ${c.unreadCount} unread` : ""}`}
+      accessibilityHint="Long-press to pin, mute, archive or delete"
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={350}
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingVertical: 10, backgroundColor: pressed ? theme.colors.fill : theme.colors.transparent })}
     >
       <Avatar uri={avatar} size={56} ring={c.unread} label={`${title}'s photo`} />
@@ -67,6 +79,52 @@ function Row({ c, onPress }: { c: ChatConversation; onPress(): void }) {
   );
 }
 
+/** An incoming friend request with Accept / Decline — the website's Requests tab. */
+function RequestRow({ r, busy, onAnswer }: { r: FriendRequest; busy: boolean; onAnswer(accept: boolean): void }) {
+  const { theme } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingVertical: 10 }}>
+      <Avatar uri={r.user.avatarUrl} size={52} ring={false} label={`${r.user.displayName}'s photo`} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          <AppText variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {r.user.displayName}
+          </AppText>
+          {r.user.isVerified ? <Icon name="checkmark-circle" size={14} color={theme.colors.brand} /> : null}
+        </View>
+        <AppText variant="caption" tone="secondary" numberOfLines={2}>
+          {r.note?.trim() ? `"${r.note.trim()}"` : `@${r.user.handle} wants to be friends`}
+        </AppText>
+      </View>
+      {busy ? (
+        <ActivityIndicator color={theme.colors.textSecondary} />
+      ) : (
+        <View style={{ flexDirection: "row", gap: 6 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Accept ${r.user.displayName}`} onPress={() => onAnswer(true)} style={{ paddingHorizontal: 14, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.text }}>
+            <AppText variant="bodyStrong" style={{ fontSize: 14, color: theme.colors.background }}>
+              Accept
+            </AppText>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Decline ${r.user.displayName}`} onPress={() => onAnswer(false)} style={{ paddingHorizontal: 12, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: theme.colors.border }}>
+            <AppText variant="bodyStrong" style={{ fontSize: 14 }}>
+              Decline
+            </AppText>
+          </Pressable>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function HeaderButton({ icon, label, onPress }: { icon: React.ComponentProps<typeof Icon>["name"]; label: string; onPress(): void }) {
+  const { theme } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? theme.colors.fill : theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border })}>
+      <Icon name={icon} size={20} />
+    </Pressable>
+  );
+}
+
 export default function MessagesScreen() {
   const router = useRouter();
   const { theme } = useTheme();
@@ -74,68 +132,201 @@ export default function MessagesScreen() {
   const signedIn = auth.status === "signed-in";
   const inbox = useInbox(signedIn, auth.session?.user.id ?? null);
   const [filter, setFilter] = useState<Filter>("all");
+  const [showArchived, setShowArchived] = useState(false);
+  const [q, setQ] = useState("");
+  const [sheet, setSheet] = useState<null | "search" | "starred" | "new-chat" | "new-group">(null);
   const topPad = useScrollTopPad(true);
 
+  // Incoming friend requests (the Requests tab), refreshed with the inbox.
+  const [requests, setRequests] = useState<FriendRequest[]>([]);
+  const [answering, setAnswering] = useState<string | null>(null);
+  const loadRequests = useCallback(() => {
+    if (!signedIn) return;
+    getApi()
+      .friends()
+      .then((r) => setRequests(r.incoming), () => undefined);
+  }, [signedIn]);
+  useEffect(loadRequests, [loadRequests]);
+
+  const active = useMemo(() => inbox.conversations.filter((c) => !c.archived), [inbox.conversations]);
+  const archivedCount = inbox.conversations.length - active.length;
   const counts = useMemo(
     () => ({
-      all: inbox.conversations.length,
-      unread: inbox.conversations.filter((c) => c.unread).length,
-      groups: inbox.conversations.filter((c) => c.type === "group").length,
+      all: active.length,
+      unread: active.filter((c) => c.unread).length,
+      groups: active.filter((c) => c.type === "group").length,
+      requests: requests.length,
     }),
-    [inbox.conversations],
+    [active, requests.length],
   );
-  const shown = inbox.conversations.filter((c) => (filter === "unread" ? c.unread : filter === "groups" ? c.type === "group" : true));
+  const shown = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    let base = showArchived ? inbox.conversations.filter((c) => c.archived) : active;
+    if (!showArchived) {
+      if (filter === "unread") base = base.filter((c) => c.unread);
+      else if (filter === "groups") base = base.filter((c) => c.type === "group");
+      else if (filter === "requests") base = [];
+    }
+    if (!query) return base;
+    return base.filter((c) => conversationTitle(c).toLowerCase().includes(query) || (c.type !== "group" && c.other?.handle.toLowerCase().includes(query)));
+  }, [inbox.conversations, active, filter, showArchived, q]);
+  const shownRequests = filter === "requests" && !showArchived ? requests.filter((r) => !q.trim() || r.user.displayName.toLowerCase().includes(q.trim().toLowerCase())) : [];
 
-  const open = (c: ChatConversation) => {
+  const openChat = (c: Pick<ChatConversation, "id" | "type" | "title" | "avatarUrl" | "other" | "muted">) => {
     if (c.type === "secret") {
       Alert.alert("Secret chat", SECRET_NOTE);
       return;
     }
     router.push({
       pathname: "/chat/[id]",
-      params: { id: c.id, title: conversationTitle(c), avatar: (c.type === "group" ? c.avatarUrl : c.other?.avatarUrl) ?? "", verified: c.other?.isVerified ? "1" : "", handle: c.other?.handle ?? "", group: c.type === "group" ? "1" : "" },
+      params: {
+        id: c.id,
+        title: conversationTitle(c),
+        avatar: (c.type === "group" ? c.avatarUrl : c.other?.avatarUrl) ?? "",
+        verified: c.other?.isVerified ? "1" : "",
+        handle: c.type === "group" ? "" : (c.other?.handle ?? ""),
+        group: c.type === "group" ? "1" : "",
+        other: c.type === "group" ? "" : (c.other?.id ?? ""),
+        muted: c.muted ? "1" : "",
+      },
     });
   };
+  const openHit = (hit: ChatSearchHit) => {
+    setSheet(null);
+    const c = inbox.conversations.find((x) => x.id === hit.conversationId);
+    if (c) openChat(c);
+    else router.push({ pathname: "/chat/[id]", params: { id: hit.conversationId, title: hit.conversationLabel, avatar: hit.conversationAvatarUrl ?? "", group: hit.conversationType === "group" ? "1" : "" } });
+  };
+
+  const failed = () => Alert.alert("That didn't save", "Check your connection and try again.");
+  const rowMenu = (c: ChatConversation) =>
+    choose(conversationTitle(c), [
+      { label: c.pinned ? "Unpin" : "Pin to top", run: () => void inbox.setPrefs(c.id, { pinned: !c.pinned }).then((ok) => !ok && failed()) },
+      { label: c.muted ? "Unmute" : "Mute", run: () => void inbox.setPrefs(c.id, { muted: !c.muted }).then((ok) => !ok && failed()) },
+      { label: c.archived ? "Unarchive" : "Archive", run: () => void inbox.setPrefs(c.id, { archived: !c.archived }).then((ok) => !ok && failed()) },
+      {
+        label: "Delete chat",
+        destructive: true,
+        run: () =>
+          Alert.alert("Delete this chat?", "It's removed from your inbox. If they message you again, it comes back. They keep their copy.", [
+            { text: "Cancel", style: "cancel" },
+            { text: "Delete", style: "destructive", onPress: () => void inbox.setPrefs(c.id, { hidden: true }).then((ok) => !ok && failed()) },
+          ]),
+      },
+    ]);
+
+  const answer = async (r: FriendRequest, accept: boolean) => {
+    setAnswering(r.id);
+    try {
+      await getApi().friendAction(r.user.id, accept ? "accept" : "decline");
+      setRequests((prev) => prev.filter((x) => x.id !== r.id));
+    } catch {
+      failed();
+    } finally {
+      setAnswering(null);
+    }
+  };
+
+  const compose = () =>
+    choose("New message", [
+      { label: "New chat", run: () => setSheet("new-chat") },
+      { label: "New group", run: () => setSheet("new-group") },
+    ]);
 
   const header = (
     <View style={{ paddingBottom: theme.spacing.md }}>
       <BrandBand />
-      <View style={{ paddingHorizontal: theme.spacing.lg, gap: theme.spacing.lg }}>
-      <ScreenHeader title="Messages" />
-      {signedIn ? (
-        <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: theme.spacing.sm }}>
-          {(
-            [
-              ["all", "All"],
-              ["unread", "Unread"],
-              ["groups", "Groups"],
-            ] as const
-          ).map(([value, label]) => {
-            const on = filter === value;
-            return (
-              <Pressable
-                key={value}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                onPress={() => setFilter(value)}
-                style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, height: 38, borderRadius: theme.radius.pill, backgroundColor: on ? theme.colors.text : theme.colors.surface, borderWidth: 1, borderColor: on ? theme.colors.text : theme.colors.border }}
-              >
-                <AppText variant="bodyStrong" style={{ fontSize: 14, color: on ? theme.colors.background : theme.colors.text }}>
-                  {label}
+      <View style={{ paddingHorizontal: theme.spacing.lg, gap: theme.spacing.md }}>
+        <ScreenHeader
+          title={showArchived ? "Archived" : "Messages"}
+          right={
+            signedIn ? (
+              <>
+                <HeaderButton icon="search" label="Search messages" onPress={() => setSheet("search")} />
+                <HeaderButton icon="star-outline" label="Starred messages" onPress={() => setSheet("starred")} />
+                <HeaderButton icon="create-outline" label="New message" onPress={compose} />
+              </>
+            ) : undefined
+          }
+        />
+        {signedIn ? (
+          <>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, height: 42, borderRadius: theme.radius.pill, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border }}>
+              <Icon name="search" size={18} color={theme.colors.textSecondary} />
+              <TextInput
+                accessibilityLabel="Search chats"
+                placeholder="Search chats"
+                placeholderTextColor={theme.colors.textSecondary}
+                value={q}
+                onChangeText={setQ}
+                autoCorrect={false}
+                autoCapitalize="none"
+                style={{ flex: 1, color: theme.colors.text, fontFamily: theme.typography.body.fontFamily, fontSize: 16 }}
+              />
+              {q ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQ("")} hitSlop={8}>
+                  <Icon name="close-circle" size={18} color={theme.colors.textSecondary} />
+                </Pressable>
+              ) : null}
+            </View>
+            {showArchived ? (
+              <Pressable accessibilityRole="button" onPress={() => setShowArchived(false)} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Icon name="chevron-back" size={18} color={theme.colors.accentInk} />
+                <AppText variant="bodyStrong" tone="accent">
+                  Back to all chats
                 </AppText>
-                {counts[value] > 0 ? (
-                  <AppText variant="caption" style={{ color: on ? theme.colors.background : theme.colors.textSecondary }}>
-                    {counts[value]}
-                  </AppText>
-                ) : null}
               </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
+            ) : (
+              <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: theme.spacing.sm, flexWrap: "wrap" }}>
+                {(
+                  [
+                    ["all", "All"],
+                    ["unread", "Unread"],
+                    ["groups", "Groups"],
+                    ["requests", "Requests"],
+                  ] as const
+                ).map(([value, label]) => {
+                  const on = filter === value;
+                  return (
+                    <Pressable
+                      key={value}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: on }}
+                      onPress={() => setFilter(value)}
+                      style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, height: 38, borderRadius: theme.radius.pill, backgroundColor: on ? theme.colors.text : theme.colors.surface, borderWidth: 1, borderColor: on ? theme.colors.text : theme.colors.border }}
+                    >
+                      <AppText variant="bodyStrong" style={{ fontSize: 14, color: on ? theme.colors.background : theme.colors.text }}>
+                        {label}
+                      </AppText>
+                      {counts[value] > 0 ? (
+                        <AppText variant="caption" style={{ color: on ? theme.colors.background : value === "requests" ? theme.colors.accentInk : theme.colors.textSecondary }}>
+                          {counts[value]}
+                        </AppText>
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+          </>
+        ) : null}
       </View>
     </View>
   );
+
+  const footer =
+    signedIn && !showArchived && archivedCount > 0 && filter !== "requests" ? (
+      <Pressable accessibilityRole="button" onPress={() => setShowArchived(true)} style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingVertical: 14 }}>
+        <Icon name="archive-outline" size={20} color={theme.colors.textSecondary} />
+        <AppText variant="bodyStrong" style={{ flex: 1 }}>
+          Archived
+        </AppText>
+        <AppText variant="caption" tone="secondary">
+          {archivedCount}
+        </AppText>
+        <Icon name="chevron-forward" size={18} color={theme.colors.textSecondary} />
+      </Pressable>
+    ) : undefined;
 
   let empty: React.ReactElement;
   if (auth.status === "loading" || (signedIn && inbox.status === "loading")) {
@@ -153,30 +344,90 @@ export default function MessagesScreen() {
       </Card>
     );
   } else {
+    const [title, body] = q.trim()
+      ? [`No chats match "${q.trim()}"`, "Tap the search button to search inside messages."]
+      : showArchived
+        ? ["No archived chats", "Long-press a chat and tap Archive to tuck it away here."]
+        : filter === "requests"
+          ? ["No requests", "Friend requests you receive show up here."]
+          : filter === "unread"
+            ? ["You're all caught up", "Nothing unread right now."]
+            : filter === "groups"
+              ? ["No group chats", "Tap the pencil and choose New group to start one."]
+              : ["No chats yet", "Tap the pencil to message a friend."];
     empty = (
       <Card style={{ marginHorizontal: theme.spacing.lg }}>
-        <EmptyState
-          icon="chatbubble-ellipses-outline"
-          title={filter === "all" ? "No chats yet" : filter === "unread" ? "You're all caught up" : "No group chats"}
-          body={filter === "all" ? "Start a chat from someone's profile on frenzsave.com, and it shows up here." : "Nothing here right now."}
-          tag={null}
-        />
+        <EmptyState icon="chatbubble-ellipses-outline" title={title} body={body} tag={null} />
       </Card>
     );
   }
 
+  type Item = { kind: "chat"; c: ChatConversation } | { kind: "request"; r: FriendRequest };
+  const items: Item[] = filter === "requests" && !showArchived ? shownRequests.map((r) => ({ kind: "request", r })) : shown.map((c) => ({ kind: "chat", c }));
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-        <FlatList
-          data={shown}
-          keyExtractor={(c) => c.id}
-          renderItem={({ item }) => <Row c={item} onPress={() => open(item)} />}
-          ListHeaderComponent={header}
-          ListEmptyComponent={empty}
-          refreshControl={signedIn ? <RefreshControl refreshing={inbox.status === "refreshing"} onRefresh={() => void inbox.refresh()} tintColor={theme.colors.accentInk} /> : undefined}
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{ paddingTop: topPad, paddingBottom: theme.spacing.xxxl }}
-        />
+      <FlatList
+        data={items}
+        keyExtractor={(i) => (i.kind === "chat" ? i.c.id : `req-${i.r.id}`)}
+        renderItem={({ item }) => (item.kind === "chat" ? <Row c={item.c} onPress={() => openChat(item.c)} onLongPress={() => rowMenu(item.c)} /> : <RequestRow r={item.r} busy={answering === item.r.id} onAnswer={(a) => void answer(item.r, a)} />)}
+        ListHeaderComponent={header}
+        ListFooterComponent={footer}
+        ListEmptyComponent={empty}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          signedIn ? (
+            <RefreshControl
+              refreshing={inbox.status === "refreshing"}
+              onRefresh={() => {
+                inbox.refresh();
+                loadRequests();
+              }}
+              tintColor={theme.colors.accentInk}
+            />
+          ) : undefined
+        }
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ paddingTop: topPad, paddingBottom: theme.spacing.xxxl }}
+      />
+
+      <ChatSearchSheet visible={sheet === "search"} onClose={() => setSheet(null)} onOpen={openHit} />
+      <StarredSheet visible={sheet === "starred"} onClose={() => setSheet(null)} onOpen={openHit} />
+      <PeoplePickerSheet
+        visible={sheet === "new-chat"}
+        title="New chat"
+        multi={false}
+        onClose={() => setSheet(null)}
+        onDone={async ([person]) => {
+          if (!person) return;
+          try {
+            const { id } = await getApi().startDirectChat(person.id);
+            setSheet(null);
+            inbox.refresh();
+            router.push({ pathname: "/chat/[id]", params: { id, title: person.displayName, avatar: person.avatarUrl ?? "", verified: person.isVerified ? "1" : "", handle: person.handle, other: person.id } });
+          } catch {
+            Alert.alert(`Can't message ${person.displayName}`, "Their settings may not allow new messages right now.");
+          }
+        }}
+      />
+      <PeoplePickerSheet
+        visible={sheet === "new-group"}
+        title="New group"
+        multi
+        withTitleField
+        confirmLabel="Create group"
+        onClose={() => setSheet(null)}
+        onDone={async (people, groupTitle) => {
+          try {
+            const { id } = await getApi().createGroup(groupTitle, people.map((p) => p.id));
+            setSheet(null);
+            inbox.refresh();
+            router.push({ pathname: "/chat/[id]", params: { id, title: groupTitle, group: "1" } });
+          } catch {
+            Alert.alert("Group not created", "Check the name and your connection, then try again.");
+          }
+        }}
+      />
     </View>
   );
 }

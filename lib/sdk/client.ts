@@ -259,7 +259,11 @@ export class FrenzsaveClient {
   addGroupMembers(conversationId: string, userIds: string[]): Promise<{ ok: true }> {
     return this.action(`/api/conversations/${enc(conversationId)}/members`, { method: "POST", body: { userIds } });
   }
-  /** Leave a group (pass your own id) or remove someone from it (owner/admin). */
+  /** Make a member an admin or a plain member, or hand the group to them ("owner"); the server checks who may. */
+  setGroupRole(conversationId: string, userId: string, role: "owner" | "admin" | "member"): Promise<{ ok: true }> {
+    return this.action(`/api/conversations/${enc(conversationId)}/members/${enc(userId)}`, { method: "PATCH", body: { role } });
+  }
+  /** Leave a group (pass your own id) or remove someone from it (owner/admin). An owner must hand the group over first. */
   removeGroupMember(conversationId: string, userId: string): Promise<{ ok: true }> {
     return this.action(`/api/conversations/${enc(conversationId)}/members/${enc(userId)}`, { method: "DELETE" });
   }

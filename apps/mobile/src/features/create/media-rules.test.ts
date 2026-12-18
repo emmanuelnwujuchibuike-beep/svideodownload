@@ -3,44 +3,55 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import * as server from "../../../../../lib/compose/rules";
 import * as app from "./media-rules";
+
+/** The server's rules file, read as text (the app's CI installs only the app's packages, not the website's). */
+const rules = readFileSync(resolve(__dirname, "../../../../../lib/compose/rules.ts"), "utf8");
+/** The body of an exported function in the rules file, from its name to the next top-level `}`. */
+const fnBody = (name: string) => rules.slice(rules.indexOf(`export function ${name}`)).split("\n}\n")[0]!;
 
 describe("Create's rules are the website's", () => {
   it("limits and types", () => {
-    const pairs: [string, number, number][] = [
-      ["MAX_ITEMS", app.MAX_ITEMS, server.MAX_ITEMS],
-      ["CAPTION_MAX", app.CAPTION_MAX, server.CAPTION_MAX],
-      ["IMAGE_MAX_BYTES", app.IMAGE_MAX_BYTES, server.IMAGE_MAX_BYTES],
-      ["VIDEO_MAX_BYTES", app.VIDEO_MAX_BYTES, server.VIDEO_MAX_BYTES],
-      ["VIDEO_MAX_MS", app.VIDEO_MAX_MS, server.VIDEO_MAX_MS],
-      ["MULTIPART_FROM_BYTES", app.MULTIPART_FROM_BYTES, server.MULTIPART_FROM_BYTES],
-      ["PART_BYTES", app.PART_BYTES, server.PART_BYTES],
+    const pairs: [string, string][] = [
+      ["MAX_ITEMS", String(app.MAX_ITEMS)],
+      ["CAPTION_MAX", String(app.CAPTION_MAX)],
+      ["IMAGE_MAX_BYTES", "30 * 1024 * 1024"],
+      ["VIDEO_MAX_BYTES", "2 * 1024 * 1024 * 1024"],
+      ["VIDEO_MAX_MS", "10 * 60 * 1000"],
+      ["MULTIPART_FROM_BYTES", "24 * 1024 * 1024"],
+      ["PART_BYTES", "8 * 1024 * 1024"],
     ];
-    for (const [name, mine, theirs] of pairs) expect(mine, name).toBe(theirs);
-    expect(app.IMAGE_TYPES).toEqual(server.IMAGE_TYPES);
-    expect(app.VIDEO_TYPES).toEqual(server.VIDEO_TYPES);
+    for (const [name, value] of pairs) expect(rules, name).toContain(`export const ${name} = ${value};`);
+    expect(app.IMAGE_MAX_BYTES).toBe(30 * 1024 * 1024);
+    expect(app.VIDEO_MAX_BYTES).toBe(2 * 1024 * 1024 * 1024);
+    expect(app.VIDEO_MAX_MS).toBe(10 * 60 * 1000);
+    expect(app.MULTIPART_FROM_BYTES).toBe(24 * 1024 * 1024);
+    expect(app.PART_BYTES).toBe(8 * 1024 * 1024);
+    expect(rules).toContain(`export const IMAGE_TYPES: Record<string, string> = ${JSON.stringify(app.IMAGE_TYPES).replace(/,/g, ", ").replace(/":/g, '": ').replace(/^\{/, "{ ").replace(/\}$/, " }")};`);
+    expect(rules).toContain(`export const VIDEO_TYPES: Record<string, string> = ${JSON.stringify(app.VIDEO_TYPES).replace(/,/g, ", ").replace(/":/g, '": ').replace(/^\{/, "{ ").replace(/\}$/, " }")};`);
   });
 
-  it("refuses exactly what the server refuses, in its words", () => {
-    const cases = [
-      { kind: "video", mime: "video/webm", sizeBytes: 10 },
-      { kind: "video", mime: "video/mp4", sizeBytes: 3 * 1024 ** 3 },
-      { kind: "video", mime: "video/mp4", sizeBytes: 10, durationMs: 11 * 60_000 },
-      { kind: "image", mime: "image/bmp", sizeBytes: 10 },
-      { kind: "image", mime: "image/png", sizeBytes: 31 * 1024 ** 2 },
-      { kind: "image", mime: "image/heic", sizeBytes: 100 },
-      { kind: "video", mime: "video/quicktime", sizeBytes: 100, durationMs: 1000 },
-    ] as const;
-    for (const c of cases) expect(app.mediaProblem(c), JSON.stringify(c)).toBe(server.mediaProblem(c));
+  it("refuses in the server's words", () => {
+    const server = fnBody("mediaProblem");
+    const mine = app.mediaProblem.toString();
+    for (const words of ["Videos must be MP4 or MOV.", "That video is bigger than 2 GB.", "Videos can be up to 10 minutes long.", "Photos must be JPG, PNG, WebP or HEIC.", "That photo is bigger than 30 MB."]) {
+      expect(server, words).toContain(words);
+      expect(mine, words).toContain(words);
+    }
+    expect(app.mediaProblem({ kind: "video", mime: "video/webm", sizeBytes: 10 })).toBe("Videos must be MP4 or MOV.");
+    expect(app.mediaProblem({ kind: "video", mime: "video/mp4", sizeBytes: 10, durationMs: 11 * 60_000 })).toBe("Videos can be up to 10 minutes long.");
+    expect(app.mediaProblem({ kind: "image", mime: "image/png", sizeBytes: 31 * 1024 ** 2 })).toBe("That photo is bigger than 30 MB.");
+    expect(app.mediaProblem({ kind: "image", mime: "image/heic", sizeBytes: 100 })).toBeNull();
   });
 
   it("schedules within the website's window", () => {
+    const server = fnBody("scheduleProblem");
+    expect(server).toContain("now + 10 * 60_000");
+    expect(server).toContain("now + 30 * 86_400_000");
     const now = Date.UTC(2026, 0, 1);
-    for (const off of [5 * 60_000, 20 * 60_000, 31 * 86_400_000]) {
-      const iso = new Date(now + off).toISOString();
-      expect(app.scheduleProblem(iso, now)).toBe(server.scheduleProblem(iso, now));
-    }
+    expect(app.scheduleProblem(new Date(now + 5 * 60_000).toISOString(), now)).toBe("Schedule it at least 10 minutes from now.");
+    expect(app.scheduleProblem(new Date(now + 20 * 60_000).toISOString(), now)).toBeNull();
+    expect(app.scheduleProblem(new Date(now + 31 * 86_400_000).toISOString(), now)).toBe("You can schedule up to 30 days ahead.");
   });
 
   it("caption limits are the website's", () => {

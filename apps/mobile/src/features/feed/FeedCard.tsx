@@ -6,8 +6,8 @@
  */
 import type { FeedItem } from "@frenzsave/sdk";
 import { useVideoPlayer, VideoView, type VideoPlayer } from "expo-video";
-import { memo, useEffect, useSyncExternalStore } from "react";
-import { Image, Pressable, Share, StyleSheet, View } from "react-native";
+import { memo, useEffect, useState, useSyncExternalStore } from "react";
+import { Image, Pressable, Share, StyleSheet, Text, View } from "react-native";
 
 import { GlassButton } from "@/components/Glass";
 import { AppText, Avatar, Icon } from "@/components/ui";
@@ -15,7 +15,9 @@ import { env } from "@/lib/env";
 import { compactCount, relativeTime } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 
-import { mediaPlan, type MediaPlan } from "./feed-state";
+import { AlbumMedia, Caption, CommentPreviewRow, ReactionRow, reactionGlyph, RepostLine } from "./CardParts";
+import { albumOf, mediaPlan, type MediaPlan } from "./feed-state";
+import { postLink } from "./PostMenu";
 
 /**
  * The feed's sound setting, shared by every card: videos start muted (like Instagram and X); a tap turns sound on
@@ -43,10 +45,19 @@ function useFeedMuted(): boolean {
  * video in view has a player at all: the rest are their poster, so a scrolling feed never decodes videos nobody
  * is looking at.
  */
-function VideoMedia({ plan, playing }: { plan: Extract<MediaPlan, { kind: "video" }>; playing: boolean }) {
+function VideoMedia({ plan, playing, views }: { plan: Extract<MediaPlan, { kind: "video" }>; playing: boolean; views: number }) {
   const { theme } = useTheme();
   return (
     <View style={{ width: "100%", aspectRatio: plan.aspect, backgroundColor: theme.colors.fill }}>
+      {/* the post's own view count, like the website's ▶ 1.2K */}
+      {views > 0 ? (
+        <View pointerEvents="none" style={{ position: "absolute", left: 10, bottom: 10, zIndex: 2, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: theme.radius.pill, backgroundColor: theme.colors.mediaScrim }}>
+          <Icon name="play" size={12} color={theme.colors.onGradient} />
+          <AppText variant="caption" style={{ color: theme.colors.onGradient, fontWeight: "700" }}>
+            {compactCount(views)}
+          </AppText>
+        </View>
+      ) : null}
       {plan.poster ? <Image source={{ uri: plan.poster }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
       {playing ? (
         <PlayingVideo uri={plan.uri} />
@@ -94,6 +105,8 @@ function Action({
   active,
   activeColor,
   onPress,
+  onLongPress,
+  glyph,
 }: {
   icon: React.ComponentProps<typeof Icon>["name"];
   label: string;
@@ -101,6 +114,10 @@ function Action({
   active?: boolean;
   activeColor?: string;
   onPress?: () => void;
+  /** Long-press (the heart: the Wow flavours). */
+  onLongPress?: () => void;
+  /** An emoji drawn in place of the icon (your Wow flavour). */
+  glyph?: string | null;
 }) {
   const { theme } = useTheme();
   const color = active
@@ -113,6 +130,8 @@ function Action({
       accessibilityState={{ selected: !!active, disabled: !onPress }}
       disabled={!onPress}
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={300}
       hitSlop={8}
       style={({ pressed }) => ({
         flexDirection: "row",
@@ -122,7 +141,7 @@ function Action({
         transform: [{ scale: pressed ? 0.92 : 1 }],
       })}
     >
-      <Icon name={icon} size={25} color={color} />
+      {glyph ? <Text style={{ fontSize: 22 }}>{glyph}</Text> : <Icon name={icon} size={25} color={color} />}
       {count !== undefined && count > 0 ? (
         <AppText variant="bodyStrong" style={{ fontSize: 14, color }}>
           {compactCount(count)}
@@ -139,8 +158,21 @@ export const FeedCard = memo(function FeedCard({
   signedIn,
   onComments,
   playing = false,
+  onWow,
+  onRepost,
+  onFollow,
+  onMenu,
+  onGift,
 }: {
   item: FeedItem;
+  /** Long-press the heart: like with a Wow flavour (null = a plain like). */
+  onWow?(item: FeedItem, emotion: string | null): void;
+  onRepost?(item: FeedItem): void;
+  onFollow?(item: FeedItem): void;
+  /** The ⋯ menu (PostMenu). */
+  onMenu?(item: FeedItem): void;
+  /** Send a sticker gift on this post (lands in its comments). */
+  onGift?(item: FeedItem): void;
   /** This post is the one in view on a page that is on screen: its video plays. */
   playing?: boolean;
   onReact(item: FeedItem, type: "like" | "save"): void;
@@ -156,9 +188,13 @@ export const FeedCard = memo(function FeedCard({
     .join("\n");
   const react = (type: "like" | "save") =>
     signedIn ? onReact(item, type) : onNeedSignIn();
+  const [picking, setPicking] = useState(false);
+  const album = albumOf(item);
+  const signed = (run?: (i: FeedItem) => void) => (run ? () => (signedIn ? run(item) : onNeedSignIn()) : undefined);
 
   return (
     <View style={{ gap: theme.spacing.md, paddingBottom: theme.spacing.lg }}>
+      <RepostLine item={item} />
       <View
         style={{
           flexDirection: "row",
@@ -209,9 +245,24 @@ export const FeedCard = memo(function FeedCard({
             AI
           </AppText>
         ) : null}
+        {/* Follow is one tap; unfollowing stays in the ⋯ menu, never one stray tap away (the website's rule) */}
+        {onFollow && !item.isFollowing && !item.isOwner ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Follow ${item.publisher.displayName}`} onPress={signed(onFollow)} hitSlop={10}>
+            <AppText variant="caption" tone="accent" style={{ fontWeight: "800", fontSize: 14 }}>
+              Follow
+            </AppText>
+          </Pressable>
+        ) : null}
+        {onMenu ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="More options" onPress={() => onMenu(item)} hitSlop={10}>
+            <Icon name="ellipsis-horizontal" size={22} color={theme.colors.textSecondary} />
+          </Pressable>
+        ) : null}
       </View>
 
-      {plan.kind === "image" ? (
+      {album ? (
+        <AlbumMedia slides={album} aspect={plan.kind === "none" ? 1 : plan.aspect} label={item.title || "Album"} />
+      ) : plan.kind === "image" ? (
         <Image
           source={{ uri: plan.uri }}
           accessibilityLabel={item.title || "Post image"}
@@ -223,7 +274,7 @@ export const FeedCard = memo(function FeedCard({
           }}
         />
       ) : plan.kind === "video" ? (
-        <VideoMedia plan={plan} playing={playing} />
+        <VideoMedia plan={plan} playing={playing} views={item.viewsCount} />
       ) : null}
 
       <View
@@ -236,11 +287,13 @@ export const FeedCard = memo(function FeedCard({
       >
         <Action
           icon={item.viewerLiked ? "heart" : "heart-outline"}
-          label="Like"
+          label={item.viewerReactionEmotion ? `Wow, ${item.viewerReactionEmotion}` : "Like"}
           count={item.likesCount}
           active={item.viewerLiked}
           activeColor={theme.colors.gradient[2]}
-          onPress={() => react("like")}
+          glyph={item.viewerLiked ? reactionGlyph(item.viewerReactionEmotion) : null}
+          onPress={() => (picking ? setPicking(false) : react("like"))}
+          onLongPress={onWow ? () => (signedIn ? setPicking((v) => !v) : onNeedSignIn()) : undefined}
         />
         <Action
           icon="chatbubble-outline"
@@ -248,12 +301,16 @@ export const FeedCard = memo(function FeedCard({
           count={item.commentsCount}
           onPress={onComments ? () => onComments(item) : undefined}
         />
+        {onRepost ? (
+          <Action icon="repeat" label={item.viewerReposted ? "Undo repost" : "Repost"} count={item.repostsCount} active={!!item.viewerReposted} activeColor={theme.colors.accentInk} onPress={signed(onRepost)} />
+        ) : null}
+        {onGift && !item.isOwner ? <Action icon="gift-outline" label="Gift" onPress={signed(onGift)} /> : null}
         <Action
           icon="paper-plane-outline"
-          label="Share"
+          label="Send"
           onPress={() =>
             void Share.share({
-              message: `${env.apiBaseUrl}/p/${item.id}`,
+              message: postLink(item.id),
             }).catch(() => undefined)
           }
         />
@@ -266,18 +323,18 @@ export const FeedCard = memo(function FeedCard({
         />
       </View>
 
-      {caption ? (
-        <AppText
-          variant="callout"
-          numberOfLines={3}
-          style={{ paddingHorizontal: theme.spacing.lg }}
-        >
-          <AppText variant="bodyStrong" style={{ fontSize: 15 }}>
-            {item.publisher.handle}{" "}
-          </AppText>
-          {caption}
-        </AppText>
+      {picking && onWow ? (
+        <ReactionRow
+          current={item.viewerReactionEmotion}
+          onPick={(emotion) => {
+            setPicking(false);
+            onWow(item, emotion);
+          }}
+        />
       ) : null}
+
+      {caption ? <Caption handle={item.publisher.handle} text={caption} /> : null}
+      <CommentPreviewRow item={item} onOpen={onComments ? () => onComments(item) : undefined} />
     </View>
   );
 });

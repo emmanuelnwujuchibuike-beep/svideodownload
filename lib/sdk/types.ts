@@ -91,7 +91,31 @@ export interface FeedItem {
   mediaItems?: { url: string; kind: "image" | "video"; thumbnailUrl: string | null; width: number | null; height: number | null }[];
   /** Present only on Frenz AI posts. */
   contentType?: "ai_video" | "ai_audio";
+  /** The viewer's Wow flavour on this post (one of POST_REACTIONS), when they reacted with one. */
+  viewerReactionEmotion?: string | null;
+  /** Reposts: whether the viewer reposted it, and how many have. */
+  viewerReposted?: boolean;
+  repostsCount?: number;
+  /** "@x reposted" — people the viewer follows who reposted this, and the first one's caption. */
+  repostBadge?: { avatars: (string | null)[]; handles: string[]; count: number; caption?: string | null };
+  /** Why a repost is in the feed, in the server's words. */
+  repostReason?: { kind: string; text: string; emoji: string; detail: string[] };
+  /** One comment shown under the post, with the server's reason for choosing it. */
+  commentPreview?: { body: string; authorHandle: string; authorName: string; authorAvatarUrl: string | null; reason: "friend" | "creator" | "verified" | "top" | "newest"; likes: number };
 }
+
+/** The Wow flavours a like can carry (app/api/posts/[id]/react; the website's REACTIONS). */
+export const POST_REACTIONS = [
+  { id: "love", glyph: "❤️", label: "Love" },
+  { id: "fire", glyph: "🔥", label: "Fire" },
+  { id: "funny", glyph: "😂", label: "Funny" },
+  { id: "applause", glyph: "👏", label: "Applause" },
+  { id: "surprised", glyph: "😮", label: "Surprised" },
+  { id: "celebrate", glyph: "🎉", label: "Celebrate" },
+  { id: "insightful", glyph: "💡", label: "Insightful" },
+  { id: "support", glyph: "🤝", label: "Support" },
+] as const;
+export type PostReaction = (typeof POST_REACTIONS)[number]["id"];
 
 export interface FeedResponse {
   items: FeedItem[];
@@ -690,7 +714,9 @@ export interface GiftHistoryItem {
 }
 
 export interface GiftSendInput {
-  conversationId: string;
+  /** The chat the gift goes into — or, with `place`, none: a gift on a post lands in its comments (0304). */
+  conversationId?: string;
+  place?: { kind: "post" | "sub_post"; id: string };
   /** required in a group; in a direct chat null (the other member) */
   recipientId: string | null;
   stickerId: string;

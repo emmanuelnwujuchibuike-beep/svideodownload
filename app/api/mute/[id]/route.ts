@@ -1,20 +1,15 @@
 import { NextResponse } from "next/server";
 
+import { getRequestUser } from "@/lib/auth/request-user";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function requireUser() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  return user;
-}
+/** Website cookie or the native app's Bearer token (the writes below use the admin client, scoped to this user). */
+const requireUser = (request: Request) => getRequestUser(request);
 
 /**
  * POST /api/mute/:id — mute a creator: their posts stop appearing in the
@@ -23,11 +18,11 @@ async function requireUser() {
  * migration 0035 — a missing table degrades to "couldn't mute" rather than
  * a 500 with a confusing stack trace.
  */
-export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Bad id." }, { status: 400 });
 
-  const user = await requireUser();
+  const user = await requireUser(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   if (user.id === id) return NextResponse.json({ error: "You can't mute yourself." }, { status: 400 });
 
@@ -38,11 +33,11 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
 }
 
 /** DELETE /api/mute/:id — unmute a creator. */
-export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Bad id." }, { status: 400 });
 
-  const user = await requireUser();
+  const user = await requireUser(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const db = createAdminClient();

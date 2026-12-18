@@ -51,8 +51,10 @@ export function GiftSheet({
   conversationId,
   recipients,
   requireChoice = false,
+  postId = null,
   onClose,
   onSent,
+  onPosted,
 }: {
   visible: boolean;
   /** The chat the gift goes into; null on a profile: the 1:1 chat with the one recipient is found on Send. */
@@ -60,8 +62,12 @@ export function GiftSheet({
   recipients: GiftRecipient[];
   /** A group: the sender picks who the gift is for. */
   requireChoice?: boolean;
+  /** Sent from a post (the feed's Gift button): the gift lands ON the post, in its comments, never in a chat (0304). */
+  postId?: string | null;
   onClose(): void;
   onSent?(conversationId: string): void;
+  /** A gift sent on a post: it now shows in the post's comments. */
+  onPosted?(): void;
 }) {
   const router = useRouter();
   const { theme } = useTheme();
@@ -108,16 +114,16 @@ export function GiftSheet({
 
   const send = async () => {
     if (!chosen || !recipient || sending || short || !noteCheck.ok) return;
-    const sig = `${conversationId ?? recipient.userId}:${recipient.userId}:${chosen.id}:${chosen.revision}:${chosen.priceFgc}:${quantity}:${noteCheck.note ?? ""}`;
+    const sig = `${postId ?? conversationId ?? recipient.userId}:${recipient.userId}:${chosen.id}:${chosen.revision}:${chosen.priceFgc}:${quantity}:${noteCheck.note ?? ""}`;
     if (key.current?.sig !== sig) key.current = { sig, key: giftKey() };
     if (!(await confirmWalletPayment(`Send ${chosen.name ?? "this gift"}`))) return;
     setSending(true);
     setSendError(null);
     try {
       const api = getApi();
-      const chatId = conversationId ?? (await api.giftConversation(recipient.userId)).conversationId;
+      const chatId = postId ? null : (conversationId ?? (await api.giftConversation(recipient.userId)).conversationId);
       const res = await api.sendGift({
-        conversationId: chatId,
+        ...(postId ? { place: { kind: "post" as const, id: postId } } : { conversationId: chatId! }),
         recipientId: requireChoice ? recipient.userId : null,
         stickerId: chosen.id,
         expectedRevision: chosen.revision,
@@ -129,7 +135,8 @@ export function GiftSheet({
       key.current = null;
       const left = typeof res.balanceAfter === "number" ? ` · ${coinText(res.balanceAfter)} left` : "";
       close();
-      onSent?.(chatId);
+      if (chatId) onSent?.(chatId);
+      else onPosted?.();
       Alert.alert(res.quantity > 1 ? `${res.quantity} gifts sent` : "Gift sent", `${coinText(res.totalFgc)} Gift Coins${left}`);
     } catch (e) {
       const details = e instanceof FrenzsaveError ? (e.details as { reason?: string; current?: { revision: number; priceFgc: number } } | undefined) : undefined;

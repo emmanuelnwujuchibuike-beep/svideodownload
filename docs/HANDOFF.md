@@ -4,6 +4,17 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0t · 2026-12-18 — App: the feed card catches up with the website
+
+`apps/mobile/src/features/feed/` — FeedCard + CardParts + PostMenu: "@x reposted" line, Follow (one tap; unfollow
+only in ⋯), ⋯ menu as a sheet (Share, Copy link, Download, Follow/Unfollow, Mute, Hide, Not interested, Report with a
+reason), albums you swipe (n/N + dots), the view count on videos, Wow flavours on a long-press of the heart (the
+website's eight, `POST_REACTIONS` in the SDK), Repost with its count (undo = DELETE), Gift on the post (lands in its
+comments via /api/gift/send `place`), Send, a caption with tappable #tags/@mentions and "more", and the server's
+comment preview. `/api/mute/[id]` now takes the app's Bearer token. Not in the app yet: the website's client-side
+"why this is in your feed" chip (computed in smart-feed.tsx, not sent by the server), polls in the feed, and
+collections ("Save to collection").
+
 ## 0s · 2026-12-18 — App: Face ID locks, moving gifts, History playback, reel fit, stretchy cover
 
 - **Locks** (`apps/mobile/src/lib/lock-rules.ts`, `device-lock.ts`, `app/security.tsx`; Settings → "Face ID & passcode"):

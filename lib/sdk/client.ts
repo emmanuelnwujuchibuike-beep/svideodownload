@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
+import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -210,9 +210,9 @@ export class FrenzsaveClient {
   // web, iOS, Android, desktop — shares. They return the route's JSON on success
   // and throw a FrenzsaveError (with the server's message) on failure.
 
-  /** Like / unlike a post. */
-  like(postId: string, on = true): Promise<{ ok: true }> {
-    return this.action(`/api/posts/${postId}/react`, { method: on ? "POST" : "DELETE", body: { type: "like" } });
+  /** Like / unlike a post; a like can carry a Wow flavour (POST_REACTIONS). */
+  like(postId: string, on = true, emotion?: PostReaction | null): Promise<{ ok: true }> {
+    return this.action(`/api/posts/${postId}/react`, { method: on ? "POST" : "DELETE", body: on && emotion ? { type: "like", emotion } : { type: "like" } });
   }
   /** Save / unsave a post. */
   save(postId: string, on = true): Promise<{ ok: true }> {
@@ -225,6 +225,14 @@ export class FrenzsaveClient {
   /** Repost a public post to your own profile, optionally with a recommendation caption. */
   repost(postId: string, caption?: string | null): Promise<{ ok: true; id: string | null }> {
     return this.action(`/api/posts/${postId}/repost`, { method: "POST", ...(caption ? { body: { caption } } : {}) });
+  }
+  /** Take back your repost. */
+  unrepost(postId: string): Promise<{ ok: true }> {
+    return this.action(`/api/posts/${postId}/repost`, { method: "DELETE" });
+  }
+  /** Mute / unmute a creator: their posts leave your feed, silently (they're never told). */
+  muteCreator(userId: string, on = true): Promise<{ ok: true; muted: boolean }> {
+    return this.action(`/api/mute/${userId}`, { method: on ? "POST" : "DELETE" });
   }
   /** Authorize a direct download (enforces the free daily cap server-side). */
   authorizeDownload(postId: string): Promise<{ url: string; filename: string; remaining: number | null }> {

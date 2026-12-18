@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 import { getApi } from "@/lib/api";
 
-import { mergePage, replaceItem, toggled, type Reaction } from "./feed-state";
+import { mergePage, replaceItem, toggled, withEmotion, withFollow, without, withRepost, type Reaction } from "./feed-state";
 
 export type FeedStatus = "loading" | "ready" | "refreshing" | "error";
 
@@ -88,6 +88,63 @@ export function useFeed(sort: FeedSort, sessionKey: string | null, opts: { forma
     }
   }
 
+  function setItems(f: (items: FeedItem[]) => FeedItem[]) {
+    setLoaded((prev) => (prev ? { ...prev, items: f(prev.items) } : prev));
+  }
+
+  /** Wow with a flavour (long-press the heart): optimistic, undone if refused. */
+  async function wow(item: FeedItem, emotion: string | null): Promise<boolean> {
+    patch(withEmotion(item, emotion));
+    try {
+      await getApi().like(item.id, true, emotion as Parameters<ReturnType<typeof getApi>["like"]>[2]);
+      return true;
+    } catch {
+      patch(item);
+      return false;
+    }
+  }
+
+  async function repost(item: FeedItem): Promise<boolean> {
+    const on = !item.viewerReposted;
+    patch(withRepost(item, on));
+    try {
+      if (on) await getApi().repost(item.id);
+      else await getApi().unrepost(item.id);
+      return true;
+    } catch {
+      patch(item);
+      return false;
+    }
+  }
+
+  async function follow(item: FeedItem): Promise<boolean> {
+    const on = !item.isFollowing;
+    setItems((list) => withFollow(list, item.publisher.id, on));
+    try {
+      await getApi().follow(item.publisher.id, on);
+      return true;
+    } catch {
+      setItems((list) => withFollow(list, item.publisher.id, !on));
+      return false;
+    }
+  }
+
+  /** Hide this post / Not interested: off this list now (local, like the website). */
+  function hide(item: FeedItem) {
+    setItems((list) => without(list, { postId: item.id }));
+  }
+
+  /** Mute the creator: every post of theirs leaves the list, and the server keeps them out of the feed. */
+  async function mute(item: FeedItem): Promise<boolean> {
+    try {
+      await getApi().muteCreator(item.publisher.id, true);
+      setItems((list) => without(list, { publisherId: item.publisher.id }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   return {
     items,
     status,
@@ -97,5 +154,11 @@ export function useFeed(sort: FeedSort, sessionKey: string | null, opts: { forma
     refresh: () => setNonce((n) => n + 1),
     loadMore,
     react,
+    wow,
+    repost,
+    follow,
+    hide,
+    mute,
+    patch,
   };
 }

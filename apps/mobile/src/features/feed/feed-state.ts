@@ -56,3 +56,64 @@ export function mediaPlan(item: FeedItem, streamCustomerCode: string | null): Me
   // Audio posts show their cover when there is one.
   return item.thumbnailUrl ? { kind: "image", uri: item.thumbnailUrl, aspect: 1 } : { kind: "none" };
 }
+
+/* ─────────── The rest of the website's card (owner 2026-12-18: "the feed page still lacks a lot") ─────────── */
+
+/**
+ * A Wow with a flavour (long-press the heart): liking with an emotion, or changing the emotion of a like you already
+ * gave, never counts twice. `null` is a plain like.
+ */
+export function withEmotion(item: FeedItem, emotion: string | null): FeedItem {
+  return { ...item, viewerLiked: true, viewerReactionEmotion: emotion, likesCount: item.viewerLiked ? item.likesCount : item.likesCount + 1 };
+}
+
+/** Repost on or off — the count moves by exactly one, never below zero. */
+export function withRepost(item: FeedItem, on: boolean): FeedItem {
+  if (!!item.viewerReposted === on) return item;
+  return { ...item, viewerReposted: on, repostsCount: Math.max(0, (item.repostsCount ?? 0) + (on ? 1 : -1)) };
+}
+
+/** Following a creator shows on every post of theirs in the list, not just the one tapped. */
+export function withFollow(items: FeedItem[], publisherId: string, on: boolean): FeedItem[] {
+  return items.map((i) => (i.publisher.id === publisherId ? { ...i, isFollowing: on } : i));
+}
+
+/** Hide this post / Not interested / Mute creator: gone from the list now (mute also drops the creator's others). */
+export function without(items: FeedItem[], drop: { postId?: string; publisherId?: string }): FeedItem[] {
+  return items.filter((i) => i.id !== drop.postId && (!drop.publisherId || i.publisher.id !== drop.publisherId));
+}
+
+/** An album's slides (2+ items), or null for a single picture or video. */
+export function albumOf(item: FeedItem): NonNullable<FeedItem["mediaItems"]> | null {
+  const list = (item.mediaItems ?? []).filter((m) => !!m.url);
+  return list.length > 1 ? list : null;
+}
+
+export type CaptionPart = { kind: "text" | "tag" | "mention"; text: string };
+
+/** A caption with its #hashtags and @mentions picked out, so they can be tapped (the website's RichText). */
+export function captionParts(text: string): CaptionPart[] {
+  const parts: CaptionPart[] = [];
+  const re = /(^|[^\w@#])([#@])([A-Za-z0-9_][A-Za-z0-9_.]{0,49})/g;
+  let at = 0;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const start = m.index + m[1]!.length;
+    const word = m[3]!.replace(/\.+$/, "");
+    if (start > at) parts.push({ kind: "text", text: text.slice(at, start) });
+    parts.push({ kind: m[2] === "#" ? "tag" : "mention", text: `${m[2]}${word}` });
+    at = start + 1 + word.length;
+    re.lastIndex = at;
+  }
+  if (at < text.length) parts.push({ kind: "text", text: text.slice(at) });
+  return parts;
+}
+
+/** "@ann reposted", "@ann and @ben reposted", "@ann and 3 others reposted" — from the server's own names and count. */
+export function repostLine(badge: FeedItem["repostBadge"]): string | null {
+  if (!badge || !badge.handles.length) return null;
+  const [a, b] = badge.handles.map((h) => `@${h.replace(/^@/, "")}`);
+  const others = Math.max(0, badge.count - 1);
+  if (others === 0) return `${a} reposted`;
+  if (others === 1 && b) return `${a} and ${b} reposted`;
+  return `${a} and ${others} others reposted`;
+}

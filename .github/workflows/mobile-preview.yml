@@ -1,6 +1,6 @@
 # Frenz native app → Expo Go preview, built in the cloud (no computer needed).
 #
-# On every push to the mobile branch that touches the app (or on "Run workflow"),
+# On every push to main that touches the app (or on "Run workflow"),
 # this publishes the app's JavaScript as an EAS Update to the owner's Expo account.
 # Open it on a phone: expo.dev → project "frenz" → Updates → the newest one →
 # "Open with Expo Go" / scan its QR code.
@@ -15,7 +15,8 @@ name: Mobile preview (Expo Go)
 
 on:
   push:
-    branches: [feat/mobile-phase-0]
+    # main is where the app lives now; the old feat/mobile-phase-0 branch is merged and no longer updated
+    branches: [main]
     paths:
       - "apps/mobile/**"
       - "lib/sdk/**"

@@ -22,8 +22,6 @@ export default function TabsLayout() {
           <NativeTabs.Trigger.Icon sf={t.sf} md={t.md} />
         </NativeTabs.Trigger>
       ))}
-      {/* Reels: reached from Home's Reels tab, not its own bar item; the bar stays visible over it. */}
-      <NativeTabs.Trigger name="reels" hidden />
     </NativeTabs>
   );
 }

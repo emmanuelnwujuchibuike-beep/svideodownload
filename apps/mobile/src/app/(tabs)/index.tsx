@@ -110,55 +110,39 @@ export default function HomeScreen() {
           <AppText variant="caption">Your story</AppText>
         </Pressable>
 
-        {/* Feed tabs, like the website's For You · Following row. */}
+        {/* Feed tabs, like the website's For You · Following · Reels row: three equal thirds (left, middle,
+            right), big enough to hit with a thumb. Reels opens the full-screen Reels viewer. */}
         <View
           accessibilityRole="tablist"
           style={{
             flexDirection: "row",
-            gap: theme.spacing.xl,
             borderBottomWidth: 1,
             borderBottomColor: theme.colors.border,
           }}
         >
-          {SORTS.map((s) => {
-            const on = s.value === sort;
-            return (
-              <Pressable
-                key={s.value}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                onPress={() => setSort(s.value)}
-                style={{
-                  paddingBottom: 10,
-                  marginBottom: -1,
-                  borderBottomWidth: 2.5,
-                  borderBottomColor: on
-                    ? theme.colors.accentInk
-                    : theme.colors.transparent,
-                }}
-              >
-                <AppText variant="heading" tone={on ? "primary" : "secondary"}>
-                  {s.label}
-                </AppText>
-              </Pressable>
-            );
-          })}
-          {/* Reels sits in the same row, as on the website; it opens the full-screen Reels viewer. */}
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{ selected: false }}
-            onPress={() => router.push("/reels")}
-            style={{
-              paddingBottom: 10,
-              marginBottom: -1,
-              borderBottomWidth: 2.5,
-              borderBottomColor: theme.colors.transparent,
-            }}
-          >
-            <AppText variant="heading" tone="secondary">
-              Reels
-            </AppText>
-          </Pressable>
+          {[...SORTS.map((s) => ({ key: s.value, label: s.label, on: s.value === sort, press: () => setSort(s.value) })), { key: "reels", label: "Reels", on: false, press: () => router.push("/reels") }].map((t) => (
+            <Pressable
+              key={t.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: t.on }}
+              accessibilityLabel={t.label}
+              onPress={t.press}
+              style={({ pressed }) => ({
+                flex: 1,
+                alignItems: "center",
+                paddingTop: 6,
+                paddingBottom: 12,
+                marginBottom: -1,
+                borderBottomWidth: 3,
+                borderBottomColor: t.on ? theme.colors.accentInk : theme.colors.transparent,
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <AppText variant="title" tone={t.on ? "primary" : "secondary"} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                {t.label}
+              </AppText>
+            </Pressable>
+          ))}
         </View>
         {reactError ? <Notice tone="error">{reactError}</Notice> : null}
       </View>

@@ -41,7 +41,6 @@ export default function TabsLayoutWeb() {
           }}
         />
       ))}
-      <Tabs.Screen name="reels" options={{ href: null, headerShown: false }} />
     </Tabs>
   );
 }

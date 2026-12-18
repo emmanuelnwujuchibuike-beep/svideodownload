@@ -1,5 +1,6 @@
 /**
- * Reels, after design/frenz-reels.html: full-screen vertical videos, one per swipe.
+ * Reels, after design/frenz-reels.html: full-screen vertical videos, one per swipe. A stack page opened from
+ * Home's Reels tab (and closed with the glass Close), not a tab of its own.
  * Top: a glass Close, a glass pill of tabs (For You · Following · AI Reels) with the
  * white sliding pill, and Search. Right rail: the creator, heart, comments, save,
  * share, each with its real count. Bottom left: @handle, the caption, a progress line.
@@ -347,9 +348,9 @@ export default function ReelsScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
-  // The bottom nav stays on screen; under it is a band of black chrome, and each reel's frame ends above it, so
-  // the video isn't stretched to the full screen (less cropping) and the nav never sits on top of a caption.
-  const chrome = insets.bottom + 58;
+  // A full-screen page above the tabs (iOS can't open a tab hidden from its bar). Each reel's frame ends above
+  // the home indicator, so the caption and progress line never sit under it.
+  const chrome = insets.bottom;
   const height = screenHeight - chrome;
   const focused = useIsFocused();
   const params = useLocalSearchParams<{ tab?: string }>();

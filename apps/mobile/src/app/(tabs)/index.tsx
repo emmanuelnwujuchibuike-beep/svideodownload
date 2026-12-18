@@ -20,13 +20,11 @@ import {
 import { GlassButton, GlassSurface } from "@/components/Glass";
 import {
   AppText,
-  Avatar,
   
   Button,
   useScrollTopPad,
   Card,
   EmptyState,
-  Icon,
   Notice,
 } from "@/components/ui";
 import { FeedCard } from "@/features/feed/FeedCard";
@@ -35,6 +33,8 @@ import { GiftSheet } from "@/features/gift/GiftSheet";
 import { COVER_PERCENT, feedBootReady, mediaPlan, pickInView, warmVideoIds, WHOLE_PERCENT } from "@/features/feed/feed-state";
 import { useFeedsHydrated } from "@/features/feed/feed-disk";
 import { useFeed } from "@/features/feed/use-feed";
+import { StoriesRail } from "@/features/stories/StoriesRail";
+import { refreshStoryRings, useStoryRings } from "@/features/stories/story-store";
 import { markFeedReady } from "@/lib/boot-signal";
 import { env } from "@/lib/env";
 import { usePullRefresh } from "@/lib/pull-refresh";
@@ -57,6 +57,7 @@ export default function HomeScreen() {
   const auth = useAuth();
   const signedIn = auth.status === "signed-in";
   const feedsHydrated = useFeedsHydrated();
+  const storyRings = useStoryRings(auth.session?.user.id ?? "anon", auth.status === "loading");
   const [sort, setSort] = useState<FeedSort>("for_you");
   // Following needs a sign-in; signed out, the tab asks for one instead of loading.
   const wantsSignIn = sort === "following" && !signedIn;
@@ -70,7 +71,10 @@ export default function HomeScreen() {
   const [menuFor, setMenuFor] = useState<FeedItem | null>(null);
   const [giftFor, setGiftFor] = useState<FeedItem | null>(null);
   const topPad = useScrollTopPad(true);
-  const pull = usePullRefresh(feed.status === "refreshing", () => void feed.refresh());
+  const pull = usePullRefresh(feed.status === "refreshing", () => {
+    void feed.refresh();
+    void refreshStoryRings(auth.session?.user.id ?? "anon");
+  });
   // The video that plays: the first video post mostly in view, and only while this page is on screen and the app
   // is in front (owner 2026-12-18: the feed plays by itself, and stops when you scroll past or leave the page).
   const focused = useIsFocused();
@@ -151,36 +155,8 @@ export default function HomeScreen() {
           <View style={{ height: FLOATING_BAR_HEIGHT }} />
         </View>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            signedIn ? "Your story" : "Sign in to add a story"
-          }
-          onPress={() => router.push(signedIn ? "/create" : "/sign-in")}
-          style={{ alignItems: "center", gap: 6, width: 72 }}
-        >
-          <View>
-            <Avatar size={66} label="Your story" />
-            <View
-              style={{
-                position: "absolute",
-                right: 0,
-                bottom: 0,
-                width: 22,
-                height: 22,
-                borderRadius: 11,
-                backgroundColor: theme.colors.accentInk,
-                borderWidth: 2,
-                borderColor: theme.colors.background,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon name="add" size={14} color={theme.colors.onGradient} />
-            </View>
-          </View>
-          <AppText variant="caption">Your story</AppText>
-        </Pressable>
+        {/* the story rings, like the website's: your own first (it plays your story once you have one up) */}
+        <StoriesRail rings={storyRings} myId={auth.session?.user.id ?? null} signedIn={signedIn} />
 
         {reactError ? <Notice tone="error">{reactError}</Notice> : null}
       </View>

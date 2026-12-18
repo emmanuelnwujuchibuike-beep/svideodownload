@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { clearFeedCache } from "@/features/feed/feed-cache";
 import { forgetSavedFeeds } from "@/features/feed/feed-disk";
+import { clearStoryRings } from "@/features/stories/story-store";
 import { getSupabase } from "@/lib/supabase";
 
 import { signInWithApple, signInWithGoogle, type AuthResult } from "./oauth";
@@ -80,6 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // the signed-in feeds (in memory and on disk) are not the next person's
     clearFeedCache();
     forgetSavedFeeds();
+    clearStoryRings();
     // Local first (scope: "local" never waits on the network), so sign-out always works offline.
     await sb?.auth.signOut({ scope: "local" }).catch(() => undefined);
   }, [sb]);

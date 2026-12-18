@@ -109,6 +109,8 @@ export type {
   MediaUploadPlan,
   PostAudience,
   StoryPublish,
+  StoryRing,
+  StoryRingItem,
   ProfileAccent,
   ProfileMood,
   ProfileVisibility,

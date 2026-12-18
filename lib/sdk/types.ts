@@ -720,6 +720,30 @@ export interface StoryPublish {
   audience?: "everyone" | "close_friends";
 }
 
+/* ── Stories rings (GET /api/stories; lib/social/stories.ts) ── */
+
+export interface StoryRingItem {
+  id: string;
+  mediaUrl: string;
+  mediaKind: "image" | "video";
+  caption: string | null;
+  createdAt: string;
+  thumbnailUrl: string | null;
+  /** this viewer has watched it */
+  seen?: boolean;
+  expiresAt?: string | null;
+  allowReplies?: boolean;
+}
+
+export interface StoryRing {
+  userId: string;
+  handle: string;
+  displayName: string;
+  avatarUrl: string | null;
+  isVerified: boolean;
+  stories: StoryRingItem[];
+}
+
 /* ── Frenz Coin wallet and gifts (website /api/coin/*, /api/gift/*). Amounts: FC in US cents, FGC in minor units (1 FGC = 100). ── */
 
 /** GET /api/coin/wallet, the part the app shows (no money movement in the app beyond gifts and conversion). */

@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { AI_SUBJECT_COOKIE, readGuestToken, userSubject, type AiSubject } from "@/lib/ai/subject";
 import type { AiFeature } from "@/lib/ai/jobs";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -92,10 +92,8 @@ export async function resolveAiSubject(
 
   let userId: string | null = null;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    // The website's cookie or the native app's Bearer token (the AI Studio in the app signs in the same way).
+    const { user } = await getRequestSupabase(request);
     userId = user?.id ?? null;
   } catch {
     /* anonymous */

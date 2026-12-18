@@ -32,6 +32,7 @@ import { FeedCard } from "@/features/feed/FeedCard";
 import { mediaPlan } from "@/features/feed/feed-state";
 import { useFeed } from "@/features/feed/use-feed";
 import { env } from "@/lib/env";
+import { usePullRefresh } from "@/lib/pull-refresh";
 import { useTheme } from "@/theme/ThemeProvider";
 
 const isVideo = (item: FeedItem) => mediaPlan(item, env.streamCustomerCode).kind === "video";
@@ -58,6 +59,7 @@ export default function HomeScreen() {
   );
   const [reactError, setReactError] = useState<string | null>(null);
   const topPad = useScrollTopPad(true);
+  const pull = usePullRefresh(feed.status === "refreshing", () => void feed.refresh());
   // The video that plays: the first video post mostly in view, and only while this page is on screen and the app
   // is in front (owner 2026-12-18: the feed plays by itself, and stops when you scroll past or leave the page).
   const focused = useIsFocused();
@@ -273,11 +275,7 @@ export default function HomeScreen() {
         onEndReached={() => void feed.loadMore()}
         onEndReachedThreshold={0.6}
         refreshControl={
-          <RefreshControl
-            refreshing={feed.status === "refreshing"}
-            onRefresh={() => void feed.refresh()}
-            tintColor={theme.colors.accentInk}
-          />
+          <RefreshControl {...pull} tintColor={theme.colors.accentInk} />
         }
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{

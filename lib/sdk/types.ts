@@ -434,6 +434,36 @@ export interface DiscoverySettings {
   fields: string[];
   directoryListed: boolean;
 }
+/** Frenz AI · Text to Video (website /api/ai/video/*): what the member chose. Prices are always the server's. */
+export interface AiTextToVideoInput {
+  prompt: string;
+  options?: { durationSeconds?: number; resolution?: "720p" | "1080p" | "4k"; aspectRatio?: "16:9" | "9:16" | "1:1"; audio?: "native" | "off" };
+}
+/** A price the server worked out (never computed on the phone). */
+export interface AiVideoQuote {
+  feature: string;
+  resolution: string;
+  seconds: number;
+  billableSeconds: number;
+  totalCents: number;
+  credits: number | null;
+  pricingVersion: number;
+}
+export type AiQuoteAnswer =
+  | { ok: true; quote: AiVideoQuote; complimentary?: { available?: boolean; eligible?: boolean; rules?: string; blockedBy?: string | null } }
+  | { ok: false; reason?: string; capability?: { state: string; reason: string } };
+export type AiJobStatus = "queued" | "waiting" | "acquiring" | "processing" | "finalizing" | "completed" | "failed" | "cancelled" | "expired" | "deleted";
+/** One AI job as the server shows it (no paths, no provider). */
+export interface AiJob {
+  id: string;
+  feature: string;
+  status: AiJobStatus;
+  createdAt: string;
+  completedAt: string | null;
+  expiresAt: string | null;
+  result: { durationSeconds: number | null; hasPoster: boolean } | null;
+  error: { code: string; message: string } | null;
+}
 export type PrivacySettings = Record<string, string | boolean | string[] | Record<string, unknown> | null>;
 
 /** GET /api/notification-settings → `settings` (the website's Notifications page). PATCH takes any subset. */

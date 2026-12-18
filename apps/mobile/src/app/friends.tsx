@@ -55,7 +55,7 @@ export default function AddFriendsScreen() {
   const { current } = search;
 
   return (
-    <Screen edges={[]} band>
+    <Screen edges={[]}>
       <ScreenHeader title="Add friends" subtitle="Find people you know on Frenz." />
       <SearchField placeholder="Search by name or @handle" value={search.query} onChangeText={search.onType} />
       {friends.error ? <Notice tone="error">{friends.error}</Notice> : null}

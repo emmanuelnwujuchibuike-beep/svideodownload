@@ -73,7 +73,7 @@ export function SingleComposer({ mode }: { mode: "reel" | "story" }) {
   const max = reel ? REEL_CAPTION_MAX_CHARS : STORY_CAPTION_MAX;
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Screen edges={[]} band>
+      <Screen edges={[]}>
         <ScreenHeader title={reel ? "New reel" : "Add to story"} subtitle={reel ? "Videos up to 100 MB" : "One photo or video. Disappears in 24 hours."} />
         {media ? (
           <View>

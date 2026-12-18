@@ -56,7 +56,7 @@ export default function AccountSectionScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Screen edges={[]} band>
+      <Screen edges={[]}>
         <ScreenHeader title={key ? SECTIONS[key] : "Settings"} />
         {body}
       </Screen>

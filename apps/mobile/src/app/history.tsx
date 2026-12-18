@@ -284,7 +284,7 @@ export default function HistoryScreen() {
   }
 
   return (
-    <Screen edges={[]} band>
+    <Screen edges={[]}>
       <ScreenHeader
         title="History"
         subtitle="Kept on this phone until you clear it."

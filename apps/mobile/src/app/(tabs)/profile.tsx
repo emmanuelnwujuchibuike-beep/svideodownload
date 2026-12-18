@@ -90,8 +90,9 @@ function Cover({
   const insets = useSafeAreaInsets();
   return (
     <View style={{ height: 176 + insets.top }}>
-      {/* iOS lets the page be pulled down past its top: show the brand tint there, never the white behind. */}
-      {Platform.OS === "ios" ? (
+      {/* iOS lets the page be pulled down past its top: with no cover picture, show the cover's tint there too.
+          The tint belongs to the cover only (owner 2026-12-18) — with a picture, the page's own ground shows. */}
+      {Platform.OS === "ios" && !bannerUrl ? (
         <LinearGradient
           colors={theme.colors.bandTint}
           start={{ x: 0, y: 0 }}

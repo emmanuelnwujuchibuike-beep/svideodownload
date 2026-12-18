@@ -113,6 +113,8 @@ export const FRENZ_TOKENS: ColorToken[] = [
   // 2026-10-22, design/Chat.dc.html: the sent bubble's gradient end (135deg, #3D5AFE → #6A44EA) and the chat's lilac ground
   { name: "frenz-bubble-end", light: "254 80% 59%", dark: "254 80% 59%", comment: "#6A44EA" },
   { name: "frenz-chat", light: "249 37% 96%", dark: "229 55% 5%", comment: "#F3F2F9" },
+  // 2026-12-18, owner: the native app's page ground — "a very light lilac, almost white" (cards on it stay white)
+  { name: "frenz-app-ground", light: "265 100% 98%", dark: "229 55% 5%", comment: "#F9F5FF" },
 ];
 
 /** Radius + the shared motion language. `:root`-only (inherited by `.dark`). */

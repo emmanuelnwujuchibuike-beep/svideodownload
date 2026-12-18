@@ -3,6 +3,7 @@
  * Gift, Message and Add friend live here; gifting is how coins go to people (the wallet has no Send).
  * A private account you can't see shows only its card; a blocked, suspended or missing one says so.
  */
+import { LinearGradient } from "expo-linear-gradient";
 import { FrenzsaveError, type FriendshipState, type PersonProfile } from "@frenzsave/sdk";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -166,8 +167,16 @@ export default function PersonScreen() {
         }}
       />
       <ScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={{ paddingBottom: theme.spacing.xxxl }}>
-        <View style={{ height: 200, backgroundColor: theme.colors.fill }}>
-          {p.bannerUrl ? <Image source={{ uri: p.bannerUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
+        {/* The cover: the member's picture, or — with none — the cover tint, the only place the tint is used (owner 2026-12-18). */}
+        <View style={{ height: 200 }}>
+          {p.bannerUrl ? (
+            <Image source={{ uri: p.bannerUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
+          ) : (
+            <>
+              <LinearGradient colors={theme.colors.bandTint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+              <LinearGradient colors={[theme.colors.transparent, theme.colors.background]} locations={[0.5, 1]} style={StyleSheet.absoluteFill} />
+            </>
+          )}
         </View>
         <View style={{ paddingHorizontal: theme.spacing.lg, marginTop: -44, gap: theme.spacing.md }}>
           <Avatar uri={p.avatarUrl} size={88} ring={false} label={`${p.displayName}'s photo`} />

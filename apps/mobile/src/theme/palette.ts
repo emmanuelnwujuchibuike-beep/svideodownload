@@ -102,7 +102,8 @@ export interface Colors {
 
 export function colorsFor(scheme: Scheme): Colors {
   return {
-    background: pick("frenz-page", scheme),
+    // owner 2026-12-18: every page sits on a very light lilac, almost white; cards and controls stay white or glass
+    background: pick("frenz-app-ground", scheme),
     surface: pick("frenz-card", scheme),
     fill: pick("frenz-fill", scheme),
     text: pick("frenz-ink", scheme),
@@ -116,7 +117,8 @@ export function colorsFor(scheme: Scheme): Colors {
       pick("frenz-violet", scheme),
       pick("frenz-magenta", scheme),
     ],
-    gradientButton: [pick("frenz-blue", scheme), pick("frenz-violet", scheme)],
+    // owner 2026-12-18: white, glass, black and a touch of purple — the main buttons are solid violet, not a blue gradient
+    gradientButton: [pick("frenz-violet", scheme), pick("frenz-violet", scheme)],
     gradientTileA: [
       pick("frenz-violet", scheme),
       pick("frenz-magenta", scheme),
@@ -127,7 +129,7 @@ export function colorsFor(scheme: Scheme): Colors {
         token("frenz-violet")[scheme],
         scheme === "light" ? 0.2 : 0.22,
       ),
-      hslaFromChannels(token("frenz-page")[scheme], 1),
+      hslaFromChannels(token("frenz-app-ground")[scheme], 1),
       hslaFromChannels(
         token("frenz-magenta")[scheme],
         scheme === "light" ? 0.16 : 0.14,
@@ -148,7 +150,7 @@ export function colorsFor(scheme: Scheme): Colors {
     ),
     onGradientSoft: hslaFromChannels(token("primary-foreground")[scheme], 0.2),
     onGradientFaint: hslaFromChannels(token("primary-foreground")[scheme], 0.1),
-    transparent: hslaFromChannels(token("frenz-page")[scheme], 0),
+    transparent: hslaFromChannels(token("frenz-app-ground")[scheme], 0),
     mediaInk: hslFromChannels(token("frenz-ink").light),
     onMedia: hslFromChannels(token("frenz-ink").dark),
     onMediaMuted: hslaFromChannels(token("frenz-ink").dark, 0.85),
@@ -156,8 +158,8 @@ export function colorsFor(scheme: Scheme): Colors {
     mediaScrimSoft: hslaFromChannels(token("frenz-ink").light, 0.45),
     mediaGlass: hslaFromChannels(token("frenz-ink").light, 0.55),
     mediaGlassBorder: hslaFromChannels(token("frenz-ink").dark, 0.14),
-    chatGround: pick("frenz-chat", scheme),
-    bubbleMine: [pick("frenz-blue", scheme), pick("frenz-bubble-end", scheme)],
+    chatGround: pick("frenz-app-ground", scheme),
+    bubbleMine: [pick("frenz-violet", scheme), pick("frenz-violet", scheme)],
     bubbleTheirs: pick(scheme === "light" ? "frenz-card" : "secondary", scheme),
     chatWash: {
       blue: hslaFromChannels(token("frenz-blue")[scheme], scheme === "light" ? 0.12 : 0.14),

@@ -86,7 +86,7 @@ function Pictures({
         {bannerUrl ? (
           <Image source={{ uri: bannerUrl }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
         ) : (
-          <LinearGradient colors={theme.colors.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
+          <LinearGradient colors={theme.colors.bandTint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
         )}
         <View
           style={{
@@ -336,7 +336,7 @@ export default function EditProfileScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Screen band>
+      <Screen>
         <ScreenHeader title="Edit profile" />
         {state.status === "ready" ? (
           <Form key={state.profile.id} p={state.profile} onSaved={() => router.back()} />

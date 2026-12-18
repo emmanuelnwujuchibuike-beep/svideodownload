@@ -241,7 +241,7 @@ export function PostComposer() {
 
   if (opening) {
     return (
-      <Screen edges={[]} band>
+      <Screen edges={[]}>
         <ScreenHeader title="New post" />
         {opening === "Opening your draft…" ? <ActivityIndicator color={theme.colors.textSecondary} /> : <Notice tone="error">{opening}</Notice>}
       </Screen>
@@ -250,7 +250,7 @@ export function PostComposer() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Screen edges={[]} band>
+      <Screen edges={[]}>
         <ScreenHeader
           title="New post"
           right={

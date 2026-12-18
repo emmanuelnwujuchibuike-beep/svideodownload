@@ -4,6 +4,12 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0o · 2026-12-18 — App look: lilac ground, cover-only tint, solid violet (pushed to main)
+
+- Owner: the violet/pink top tint is only for the profile cover when there is no cover picture (own profile, someone else's, the edit preview). Every other page sits on a very light lilac ground (new token `frenz-app-ground`, #F9F5FF; the website's `frenz-page` stays white). Cards stay white; controls are white or Liquid Glass, text black, accents violet.
+- `Screen`'s `band` and `BrandBand` are gone. Main buttons, the send button and sent chat bubbles are solid violet (no blue gradient); empty states and avatar rings are solid violet. `apps/mobile/src/theme/cover-tint.test.ts` fails if the tint shows up outside the covers.
+- Native header buttons use `HeaderGlassButton` (iOS 26 draws their glass itself; a GlassButton there showed two rings).
+
 ## 0n · 2026-12-18 — Ad campaigns in the app, paid from the wallet (pushed to main)
 
 - `advertiserRoute` (lib/ads-platform/advertiser-route.ts) now signs in with `getRequestSupabase(request)`: cookie on the web, Bearer in the app. Every advertiser/payment ad route gets this; teeth test in `features/ads-platform/advertise-client.test.ts`.

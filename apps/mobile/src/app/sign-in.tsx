@@ -86,7 +86,7 @@ export default function SignInScreen() {
   const showApple = env.appleEnabled && appleReady && Platform.OS === "ios";
 
   return (
-    <Screen edges={[]} band>
+    <Screen edges={[]}>
       <View style={{ alignItems: "center", gap: theme.spacing.md, paddingTop: theme.spacing.lg }}>
         <FrenzMark size={64} />
         <AppText variant="display" style={{ textAlign: "center" }}>

@@ -94,14 +94,11 @@ export function Screen({
   children,
   edges = ["top"],
   contentStyle,
-  band,
   fullBleed,
 }: {
   children: ReactNode;
   edges?: Edge[];
   contentStyle?: StyleProp<ViewStyle>;
-  /** The brand band behind the top of the content — it scrolls away with it. */
-  band?: boolean;
   /** Content draws edge to edge from the very top (a cover); the screen handles the status bar itself. */
   fullBleed?: boolean;
 }) {
@@ -118,7 +115,6 @@ export function Screen({
           paddingBottom: fullBleed ? 120 : theme.spacing.xxxl,
         }}
       >
-        {band ? <BrandBand /> : null}
         <View
           style={[
             { paddingHorizontal: theme.spacing.lg, gap: theme.spacing.xl },
@@ -128,47 +124,6 @@ export function Screen({
           {children}
         </View>
       </ScrollView>
-    </View>
-  );
-}
-
-/**
- * The website's profile band (violet left, magenta right, fading into the page), placed INSIDE scrolling content so it
- * scrolls away with it. It starts above the content's top edge, so on iOS it also fills the area under the status bar.
- */
-export function BrandBand({ height = 460 }: { height?: number }) {
-  const { theme } = useTheme();
-  /*
-    iOS lets a page be pulled down past its top (the bounce, and pull-to-refresh). The band reaches far above
-    the screen so that pull shows the brand tint, never the white page behind it (owner, 2026-12-17). Where it
-    ends at the bottom, and where it starts fading, are exactly as before.
-  */
-  const above = Platform.OS === "ios" ? 1200 : 0;
-  const lift = Platform.OS === "ios" ? 160 : 0;
-  const total = height + above - lift;
-  const fadeFrom = (above - lift + 0.4 * height) / total;
-  return (
-    <View
-      style={{
-        position: "absolute",
-        top: -above,
-        left: 0,
-        right: 0,
-        height: total,
-      }}
-      pointerEvents="none"
-    >
-      <LinearGradient
-        colors={theme.colors.bandTint}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={StyleSheet.absoluteFill}
-      />
-      <LinearGradient
-        colors={[theme.colors.transparent, theme.colors.background]}
-        locations={[fadeFrom, 1]}
-        style={StyleSheet.absoluteFill}
-      />
     </View>
   );
 }
@@ -620,7 +575,7 @@ export function FeatureTile({
   );
 }
 
-/** The friendly "not here yet" state: a gradient-ringed icon, a title and one line. Never sample data. */
+/** The friendly "not here yet" state: a soft violet icon, a title and one line. Never sample data. */
 export function EmptyState({
   icon,
   title,
@@ -644,24 +599,18 @@ export function EmptyState({
         paddingHorizontal: theme.spacing.md,
       }}
     >
-      <LinearGradient
-        colors={theme.colors.gradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ width: 78, height: 78, borderRadius: 39, padding: 2.5 }}
+      <View
+        style={{
+          width: 78,
+          height: 78,
+          borderRadius: 39,
+          backgroundColor: theme.colors.accentSoft,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
       >
-        <View
-          style={{
-            flex: 1,
-            borderRadius: 37,
-            backgroundColor: theme.colors.background,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Icon name={icon} size={32} color={theme.colors.accentInk} />
-        </View>
-      </LinearGradient>
+        <Icon name={icon} size={32} color={theme.colors.accentInk} />
+      </View>
       <AppText variant="title" style={{ textAlign: "center" }}>
         {title}
       </AppText>
@@ -849,14 +798,12 @@ export function Avatar({
   );
   if (!ring) return face;
   return (
-    <LinearGradient
-      colors={theme.colors.gradient}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
+    <View
       style={{
         width: size,
         height: size,
         borderRadius: size / 2,
+        backgroundColor: theme.colors.accent,
         alignItems: "center",
         justifyContent: "center",
       }}
@@ -873,7 +820,7 @@ export function Avatar({
       >
         {face}
       </View>
-    </LinearGradient>
+    </View>
   );
 }
 

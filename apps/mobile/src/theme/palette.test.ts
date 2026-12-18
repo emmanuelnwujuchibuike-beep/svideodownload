@@ -18,11 +18,29 @@ describe("native palette from the website's token registry", () => {
     expect(() => hslFromChannels("231 99 62%")).toThrow(/Malformed/);
   });
 
-  it("follows the registry (no copied values): page white in light, the dark ground in dark", () => {
-    const page = FRENZ_TOKENS.find((t) => t.name === "frenz-page");
-    expect(colorsFor("light").background).toBe(hslFromChannels(page!.light));
-    expect(colorsFor("dark").background).toBe(hslFromChannels(page!.dark));
+  it("follows the registry (no copied values): the light lilac ground in light, the dark ground in dark; cards white", () => {
+    const ground = FRENZ_TOKENS.find((t) => t.name === "frenz-app-ground");
+    const card = FRENZ_TOKENS.find((t) => t.name === "frenz-card");
+    expect(colorsFor("light").background).toBe(hslFromChannels(ground!.light));
+    expect(colorsFor("dark").background).toBe(hslFromChannels(ground!.dark));
+    expect(colorsFor("light").chatGround).toBe(colorsFor("light").background);
+    expect(colorsFor("light").surface).toBe(hslFromChannels(card!.light));
     expect(colorsFor("light").gradient).toHaveLength(3);
+  });
+
+  it("the ground is a lilac that is almost white (light), never a heavy colour", () => {
+    const [h, s, l] = colorsFor("light").background.match(/[\d.]+/g)!.map(Number);
+    expect(h).toBeGreaterThanOrEqual(250);
+    expect(h).toBeLessThanOrEqual(290);
+    expect(s).toBeGreaterThan(0);
+    expect(l).toBeGreaterThanOrEqual(97);
+  });
+
+  it("buttons and sent bubbles are solid violet (no blue gradient)", () => {
+    const c = colorsFor("light");
+    expect(c.gradientButton[0]).toBe(c.accent);
+    expect(c.gradientButton[1]).toBe(c.accent);
+    expect(c.bubbleMine[0]).toBe(c.bubbleMine[1]);
   });
 
   it("uses the website radius (0.875rem → 14 px)", () => {

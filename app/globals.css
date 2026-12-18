@@ -39,6 +39,7 @@
     --frenz-fill: 250 25% 95%; /* #F1F0F6 */
     --frenz-bubble-end: 254 80% 59%; /* #6A44EA */
     --frenz-chat: 249 37% 96%; /* #F3F2F9 */
+    --frenz-app-ground: 265 100% 98%; /* #F9F5FF */
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1); /* shared easing */
     --ease-spring: cubic-bezier(0.28, 1.4, 0.46, 1); /* the glass nav reference's spring — every press (owner, 2026-10-31) */
     --dur-press: 250ms; /* how long a press springs back */
@@ -82,6 +83,7 @@
     --frenz-fill: 224 30% 14%;
     --frenz-bubble-end: 254 80% 59%;
     --frenz-chat: 229 55% 5%;
+    --frenz-app-ground: 229 55% 5%;
   }
   /* design-tokens:end */
 

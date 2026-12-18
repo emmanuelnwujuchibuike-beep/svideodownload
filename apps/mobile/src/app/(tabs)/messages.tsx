@@ -11,7 +11,7 @@ import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleShe
 
 import { useAuth } from "@/auth/AuthProvider";
 import { GlassButton, GlassSurface } from "@/components/Glass";
-import { AppText, Avatar, BrandBand, Button, useScrollTopPad, Card, EmptyState, Icon, ScreenHeader } from "@/components/ui";
+import { AppText, Avatar, Button, useScrollTopPad, Card, EmptyState, Icon, ScreenHeader } from "@/components/ui";
 import { conversationTitle, previewFor, SECRET_NOTE } from "@/features/chat/chat-state";
 import { ChatSearchSheet, PeoplePickerSheet, StarredSheet } from "@/features/chat/ChatSheets";
 import { useInbox } from "@/features/chat/use-chat";
@@ -233,7 +233,6 @@ export default function MessagesScreen() {
 
   const header = (
     <View style={{ paddingBottom: theme.spacing.md }}>
-      <BrandBand />
       <View style={{ paddingHorizontal: theme.spacing.lg, gap: theme.spacing.md }}>
         <ScreenHeader
           title={showArchived ? "Archived" : "Messages"}

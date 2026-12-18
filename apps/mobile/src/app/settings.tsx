@@ -39,7 +39,7 @@ export default function SettingsScreen() {
   const open = (section: string) => () => router.push(`/account/${section}` as Href);
 
   return (
-    <Screen edges={[]} band>
+    <Screen edges={[]}>
       <ScreenHeader title="Settings" />
 
       <Group title="Appearance">

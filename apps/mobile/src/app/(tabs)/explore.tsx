@@ -132,7 +132,7 @@ export default function ExploreScreen() {
   const ready = home && home.key === homeKey;
 
   return (
-    <Screen band>
+    <Screen>
       <ScreenHeader
         title="Explore"
         right={<GlassButton icon="person-add-outline" accessibilityLabel="Add friends" size={40} onPress={() => router.push("/friends")} />}

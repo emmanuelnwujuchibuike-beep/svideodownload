@@ -276,7 +276,7 @@ export default function ScanRewatchScreen() {
   const message = result.kind === "empty" ? null : result.message;
 
   return (
-    <Screen edges={[]} band>
+    <Screen edges={[]}>
       <View style={{ gap: theme.spacing.sm, paddingTop: theme.spacing.sm }}>
         <AppText variant="display" accessibilityRole="header">
           Scan & Rewatch

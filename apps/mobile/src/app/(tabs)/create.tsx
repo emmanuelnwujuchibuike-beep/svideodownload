@@ -24,7 +24,7 @@ export default function CreateScreen() {
   const signedIn = auth.status === "signed-in";
 
   return (
-    <Screen band>
+    <Screen>
       <ScreenHeader title="Create" subtitle="What do you want to share today?" />
       <View style={{ gap: theme.spacing.md }}>
         {ITEMS.map((it) => (

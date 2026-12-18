@@ -18,7 +18,7 @@ import { GlassButton } from "@/components/Glass";
 import {
   AppText,
   Avatar,
-  BrandBand,
+  
   Button,
   useScrollTopPad,
   Card,
@@ -63,7 +63,6 @@ export default function HomeScreen() {
 
   const header = (
     <View style={{ gap: theme.spacing.xl, paddingBottom: theme.spacing.md }}>
-      <BrandBand />
       <View
         style={{ gap: theme.spacing.xl, paddingHorizontal: theme.spacing.lg }}
       >

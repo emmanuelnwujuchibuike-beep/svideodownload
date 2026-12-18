@@ -10,7 +10,7 @@ const ROOT = path.resolve(__dirname, "../..");
 /** Pure detector: is this endpoint backed by a route file that exports the method? */
 function endpointProblem(e: ApiEndpoint, fileExists: boolean, content: string): string | null {
   if (!fileExists) return `${e.method} ${e.path} → ${routeFileFor(e.path)} does not exist`;
-  const exported = new RegExp(`export\\s+(?:async\\s+function|const)\\s+${e.method}\\b`).test(content);
+  const exported = new RegExp(`export\\s+(?:async\\s+function|function|const)\\s+${e.method}\\b`).test(content);
   if (!exported) return `${e.method} ${e.path} → route file exports no ${e.method} handler`;
   return null;
 }

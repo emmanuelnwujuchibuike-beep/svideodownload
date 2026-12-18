@@ -4,6 +4,16 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0i · 2026-12-18 — Native app: Create, Reels fix, phone updates from main (pushed to main)
+
+- **Phone updates:** `.github/workflows/mobile-preview.yml` published only from `feat/mobile-phase-0`, so nothing merged to
+  main reached the phone until now. It publishes on every push to main that touches the app or the SDK.
+- Reels is a stack page (`apps/mobile/src/app/reels.tsx`): a native tab hidden from the bar can't be opened on iOS.
+- Create: `composeRoute` and `/api/stories` take the app's Bearer; the app's Post, Reel and Story composers are in
+  `apps/mobile/src/features/create/` (rules mirrored in `media-rules.ts`, pinned to the server by `media-rules.test.ts`).
+  `expo-video-thumbnails` makes video covers; Expo Go has it, but the store build needs a new binary.
+- What's missing: `apps/mobile/README.md` → Create row.
+
 ## 0h · 2026-12-18 — Native app: Profile and Settings (pushed to main)
 
 - 15 account routes take the app's Bearer sign-in (profile details and location, privacy, notification settings,

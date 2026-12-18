@@ -10,7 +10,7 @@
  */
 export { FrenzsaveClient, FrenzsaveError } from "./client";
 export type { FrenzsaveClientOptions, TokenProvider } from "./client";
-export { MESSAGE_REACTIONS, PROFILE_ACCENT_KEYS, PROFILE_ACCENT_LABELS, PROFILE_MOODS } from "./types";
+export { MESSAGE_REACTIONS, POST_AUDIENCES, PROFILE_ACCENT_KEYS, PROFILE_ACCENT_LABELS, PROFILE_MOODS } from "./types";
 export { COUNTRIES, countryNameOf } from "./countries";
 export type {
   ApiEnvelope,
@@ -40,6 +40,14 @@ export type {
   SearchResults,
   AppMediaPreview,
   ProfileEdit,
+  ComposeDraft,
+  ComposeFields,
+  ComposeMedia,
+  ComposeMediaKind,
+  ComposeUploadPlan,
+  MediaUploadPlan,
+  PostAudience,
+  StoryPublish,
   ProfileAccent,
   ProfileMood,
   ProfileVisibility,

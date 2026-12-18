@@ -449,3 +449,61 @@ export interface CommentsResponse {
   canComment: boolean;
   loggedIn: boolean;
 }
+
+/* ───────────── Create: posts (app/api/compose/*), reels and stories (POST /api/stories) ───────────── */
+
+/** Who a post reaches (lib/compose/rules AUDIENCES; a test keeps them equal). */
+export const POST_AUDIENCES = ["public", "frenz", "close_friends", "subscribers", "only_me"] as const;
+export type PostAudience = (typeof POST_AUDIENCES)[number];
+export type ComposeMediaKind = "image" | "video" | "gif";
+
+/** The draft's fields the app edits (a subset of lib/compose/rules DraftFields, same names). */
+export interface ComposeFields {
+  caption?: string;
+  audience?: PostAudience;
+  aspectRatio?: "1:1" | "4:5" | "9:16" | "16:9";
+  scheduledAt?: string | null;
+  allowComments?: boolean;
+  allowSaving?: boolean;
+  allowRemix?: boolean;
+  [key: string]: unknown;
+}
+
+export interface ComposeMedia {
+  id: string;
+  position: number;
+  kind: ComposeMediaKind;
+  url: string | null;
+  thumbnail_url: string | null;
+  upload_status: "pending" | "uploading" | "uploaded" | "failed";
+  upload_id: string | null;
+}
+
+export interface ComposeDraft {
+  id: string;
+  client_draft_id: string;
+  fields: ComposeFields;
+  status: "open" | "publishing" | "published" | "discarded";
+  post_id: string | null;
+  media: ComposeMedia[];
+}
+
+/** How to send a post's file: one PUT, or 8 MB pieces for a big video. */
+export type ComposeUploadPlan =
+  | { mode: "single"; uploadUrl: string; publicUrl: string }
+  | { mode: "multipart"; uploadId: string; partBytes: number; parts: number; publicUrl: string };
+
+/** POST /api/uploads/presign — where a reel's or story's file goes (R2 link, or a Supabase key). */
+export type MediaUploadPlan = { backend: "r2"; key: string; uploadUrl: string; publicUrl: string } | { backend: "supabase"; key: string };
+
+/** POST /api/stories body: a reel, a story, or a single-file post (the website's Reel and Story composers). */
+export interface StoryPublish {
+  mediaUrl: string;
+  mediaKind: "image" | "video";
+  caption?: string;
+  thumbnailUrl?: string;
+  destination: "post" | "reel" | "story" | "both";
+  mediaWidth?: number | null;
+  mediaHeight?: number | null;
+  audience?: "everyone" | "close_friends";
+}

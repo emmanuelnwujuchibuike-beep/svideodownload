@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse } from "./types";
+import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -288,6 +288,55 @@ export class FrenzsaveClient {
   exportData(): Promise<Record<string, unknown>> {
     return this.action(`/api/account/export`, { method: "GET", timeoutMs: 60_000 });
   }
+  /* ── Create (the website's composers; app/api/compose/* and POST /api/stories) ── */
+  /** The draft for this composer session, made once per clientDraftId (a retry finds it). */
+  async openDraft(clientDraftId: string): Promise<ComposeDraft> {
+    return (await this.action<{ draft: ComposeDraft }>(`/api/compose/draft`, { method: "POST", body: { clientDraftId } })).draft;
+  }
+  saveDraftFields(draftId: string, fields: ComposeFields): Promise<{ ok: true }> {
+    return this.action(`/api/compose/draft`, { method: "PATCH", body: { draftId, fields } });
+  }
+  discardDraft(draftId: string): Promise<{ ok: true }> {
+    return this.action(`/api/compose/draft`, { method: "DELETE", query: { id: draftId } });
+  }
+  /** Tell the draft a file is coming; answers where to send it. */
+  registerMedia(draftId: string, m: { kind: ComposeMediaKind; mime: string; sizeBytes: number; width?: number | null; height?: number | null; durationMs?: number | null }): Promise<{ media: ComposeMedia; upload: ComposeUploadPlan }> {
+    return this.action(`/api/compose/media`, { method: "POST", body: { draftId, ...m } });
+  }
+  /** Links for the pieces of a big video still to send (`done` = pieces storage already holds). */
+  mediaPartLinks(mediaId: string): Promise<{ done: number[]; links: { n: number; url: string }[] }> {
+    return this.action(`/api/compose/media/parts`, { method: "POST", body: { mediaId } });
+  }
+  /** A fresh one-PUT link, after the first expired. */
+  async mediaPutLink(mediaId: string): Promise<string> {
+    return (await this.action<{ uploadUrl: string }>(`/api/compose/media/parts`, { method: "POST", body: { mediaId, single: true } })).uploadUrl;
+  }
+  /** Storage has the bytes: the server checks, then marks the file uploaded. */
+  async completeMedia(mediaId: string, thumbnailUrl?: string | null): Promise<ComposeMedia> {
+    return (await this.action<{ media: ComposeMedia }>(`/api/compose/media/complete`, { method: "POST", body: { mediaId, thumbnailUrl } })).media;
+  }
+  removeMedia(mediaId: string): Promise<{ ok: true }> {
+    return this.action(`/api/compose/media`, { method: "DELETE", query: { id: mediaId } });
+  }
+  reorderMedia(draftId: string, order: string[]): Promise<{ ok: true }> {
+    return this.action(`/api/compose/reorder`, { method: "POST", body: { draftId, order } });
+  }
+  /** Post it (or schedule it). Exactly once: a retry answers with the same post. */
+  publishDraft(draftId: string): Promise<{ postId: string; status: "published" | "scheduled" | "processing"; already?: boolean }> {
+    return this.action(`/api/compose/publish`, { method: "POST", body: { draftId } });
+  }
+  /** Three caption ideas for the draft's media. */
+  async captionIdeas(draftId: string, seed: number): Promise<{ text: string; style: string }[]> {
+    return (await this.action<{ captions: { text: string; style: string }[] }>(`/api/compose/captions`, { method: "POST", body: { draftId, seed } })).captions;
+  }
+  /** Where a reel's or story's file goes. */
+  presignUpload(kind: "video" | "image", ext: string): Promise<MediaUploadPlan> {
+    return this.request<MediaUploadPlan>(`/api/uploads/presign`, { method: "POST", body: { kind, ext } });
+  }
+  /** Publish a reel, a story, or a single-file post from an uploaded file. */
+  publishStory(body: StoryPublish): Promise<{ ok: true; storyId: string | null; postId: string | null; storySkipped?: string }> {
+    return this.action(`/api/stories`, { method: "POST", body, timeoutMs: 60_000 });
+  }
   /** Whether account deletion is requested, and when it purges. */
   deletionState(signal?: AbortSignal): Promise<DeletionState> {
     return this.action(`/api/account/delete`, { method: "GET", signal });
@@ -453,7 +502,8 @@ export class FrenzsaveClient {
       /* non-JSON */
     }
     if (res.ok) return (json ?? { ok: true }) as T;
-    const message = typeof json?.error === "string" ? (json.error as string) : `Request failed (${res.status}).`;
+    // compose routes answer { error: code, message: words }; the others { error: words }
+    const message = typeof json?.message === "string" ? (json.message as string) : typeof json?.error === "string" ? (json.error as string) : `Request failed (${res.status}).`;
     // the JSON body rides along as `details` (e.g. account deletion's 409 lists its `reasons`)
     throw new FrenzsaveError(res.status >= 500 ? "upstream_error" : "bad_request", message, res.status, json ?? undefined);
   }

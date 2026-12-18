@@ -99,7 +99,8 @@ Note: `npx expo install` needs `api.expo.dev`. Where that host is blocked, prefi
 | Google sign-in | Add `frenz://auth/callback` to Supabase → Authentication → URL Configuration → Redirect URLs, then set `EXPO_PUBLIC_AUTH_GOOGLE=1`. |
 | Sign in with Apple | Enable the Apple provider in Supabase with `com.frenzsave.app` as a client ID, an Apple Developer account, then `EXPO_PUBLIC_AUTH_APPLE=1`. **Required by guideline 4.8 before submission**, because Google sign-in is offered. |
 | Messages | Built (2026-12-18): inbox search, All / Unread / Groups / Requests, Archived, pin / mute / archive / delete, new chat and new group; in a chat: reactions, replies, edit, unsend, pin, star, forward, polls, typing, Online, search, starred, group members and roles. Not yet in the app: sending photos, videos, voice notes, stickers and GIFs, chat themes and wallpapers, gifts and credits, Secret chats (end-to-end encrypted, open on the website), stories in chat. |
-| Create, Wallpapers | Placeholder screens, clearly labelled. |
+| Create | Built (2026-12-18), on the website's own routes: the Create tab is the website's "+" sheet (Save Video → Scan & Rewatch, Create Post, Create Reel, Story; Go Live is "coming soon" on both). **Post**: up to 20 photos and videos from the library or camera, uploading the moment they're picked (big videos in 8 MB pieces, a failed file can be retried), remove and reorder, caption with caption ideas, audience, schedule (up to 30 days), allow comments / saving / remix; publishes once through `/api/compose/*`. **Reel**: one video up to 100 MB, caption (3000 characters / 250 words). **Story**: one photo or video, caption, "Your story" or "Close friends". A video's first frame becomes its cover (`expo-video-thumbnails`). Not yet in the app: the photo editor and filters, story studio templates, sounds on reels, people tags, location, GIFs, polls and link blocks on posts, resuming a draft started elsewhere, Go Live (doesn't exist on the website either). |
+| Wallpapers | Placeholder screen, clearly labelled. |
 | Scan & Rewatch saving | Frenz links: needs a Bearer-capable route that resolves a post's own media. Own uploads: picked and previewed only; nothing is uploaded yet. |
 | Profile and Settings | Built (2026-12-18): Edit profile (photo and cover from the library or camera, or removed; name, username, bio, status, website, mood, accent, who sees the profile, country / city / who sees the place); "Edit cover" on the profile; Settings → Online status, Privacy (every row of the website's privacy editor plus the comment word filter), Notifications (channels, categories, quiet hours, smart delivery, digest, lock screen), Sessions and devices, Change password (with the emailed code when needed), Your data (download) and account deletion (30-day grace, money blockers listed). Not yet in the app: Private History, passkeys and two-step sign-in, profile video and avatar identity, the profile appearance and modules editors, offerings, admin (website only, by design). |
 | App icon / splash | Made from `public/icon-1024.png`; a dedicated splash design is still to do. |
@@ -114,7 +115,8 @@ the rest read the cookie only. For the next screens:
 |---|---|---|
 | Me, feed, devices, sessions, security | `/api/v1/app/*` | yes (the native contract) |
 | Feed actions | `/api/posts/*` | 6 of 19 |
-| Reels | `/api/reels` | 0 of 1 |
+| Create | `/api/compose/*`, `POST /api/stories`, `/api/uploads/presign` | yes (2026-12-18; `composeRoute` resolves cookie or Bearer) |
+| Reels | `/api/v1/app/feed?format=reel` | yes (the app reads Reels through the native feed) |
 | Chat | `/api/messages/*`, `/api/conversations/*` | all 25 (2026-12-18; guarded by `app/api/messages/native-chat-actions.server.test.ts`) |
 | Profile | `/api/profile`, `/details`, `/location` | 3 of 8 (2026-12-18); appearance, credentials, modules, offerings, versions are cookie-only |
 | AI | `/api/ai/*` | 0 of 62 |

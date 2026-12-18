@@ -3,7 +3,8 @@
 # Unlike the Expo Go preview (mobile-preview.yml), this is the app itself: its own icon, its own permission texts
 # (Photos, Face ID), Face ID that works (Expo Go can't use Face ID on iPhone), and no Expo Go needed.
 #
-#   android · preview     → an .apk to install straight on any Android phone (link on expo.dev → Builds)
+#   android · preview     → an .apk to install straight on any Android phone (the direct link is printed in the
+#                           run's summary when EAS finishes)
 #   android · production  → an .aab for Google Play
 #   ios     · preview     → needs a paid Apple Developer account and the iPhone's UDID registered on it
 #   ios     · production  → needs the Apple Developer account; for TestFlight / the App Store
@@ -39,6 +40,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # the free EAS queue can be slow; the build itself keeps going on EAS even if this stops waiting
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: apps/mobile
@@ -91,10 +94,22 @@ jobs:
             fs.writeFileSync("eas.json", JSON.stringify(eas, null, 2));
           '
 
+      # waits for EAS to finish (usually 10–30 min on the free queue), then prints the direct download link
       - name: Build
-        run: eas build --platform ${{ inputs.platform }} --profile ${{ inputs.profile }} --non-interactive --no-wait
-
-      - name: Where to get it
+        id: build
         run: |
-          echo "### Native build started" >> "$GITHUB_STEP_SUMMARY"
-          echo "Follow it and download it at https://expo.dev/accounts/emmanuelstudio/projects/frenz/builds — an Android preview build is an .apk you can install directly." >> "$GITHUB_STEP_SUMMARY"
+          eas build --platform ${{ inputs.platform }} --profile ${{ inputs.profile }} --non-interactive --wait --json > builds.json
+          node -e '
+            const fs = require("fs");
+            const builds = JSON.parse(fs.readFileSync("builds.json", "utf8"));
+            const lines = ["### Native build ready", ""];
+            for (const b of builds) {
+              const page = `https://expo.dev/accounts/emmanuelstudio/projects/frenz/builds/${b.id}`;
+              const file = b.artifacts?.buildUrl ?? b.artifacts?.applicationArchiveUrl ?? null;
+              const what = b.platform === "ANDROID" ? (file?.endsWith(".apk") ? "APK" : "Android") : "iOS";
+              lines.push(`- **${what}** (${b.status}): ${file ? `[download](${file})` : "no file"} · [build page](${page})`);
+              if (file) lines.push(`  \`${file}\``);
+              console.log(`${what}: ${file ?? "no file"}  (${page})`);
+            }
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          '

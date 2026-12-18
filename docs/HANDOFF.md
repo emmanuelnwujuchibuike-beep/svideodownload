@@ -10,7 +10,7 @@ governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
   account, not one per customer. A deposit is a signed `collection.succeeded` with `checkout_id: null` and the sender
   details (any may be null). Fee 1 %, at most ₦300. A deposit cannot be refunded through the API. A per-member number
   would need a Connect account per member, each with that member's own BVN (not built: an owner and legal decision).
-- **Migration 0357** (applies on push, probe it afterwards): `bachs_virtual_accounts`, `bank_transfer_deposits`,
+- **Migration 0357** (APPLIED to the live project 2026-12-18 at the owner's request, checked: tables, functions, RLS on, service role only): `bachs_virtual_accounts`, `bank_transfer_deposits`,
   `bank_transfer_payers`, and `record_` / `credit_` / `flag_bank_transfer_deposit`. Exercised on a local Postgres 16
   with stand-in tables: a redelivery changes nothing, a second credit is a duplicate, a rejected deposit only reopens by an admin.
 - **Matching** (`lib/bachs/virtual-account.ts`): first a sending account the member has paid from before, then exactly one 10-digit

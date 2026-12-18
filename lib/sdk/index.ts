@@ -31,6 +31,7 @@ export type {
   CommentAuthor,
   CommentsResponse,
   PostComment,
+  CommentGiftCard,
   FriendshipState,
   SuggestionFilter,
   ChatSettings,

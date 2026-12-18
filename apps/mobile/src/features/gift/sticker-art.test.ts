@@ -47,4 +47,14 @@ describe("sticker artwork in the app", () => {
     }
     expect(readFileSync(resolve(SRC, "features/gift/GiftSheet.tsx"), "utf8")).toMatch(/<Sticker key=\{chosen\.id\}[^>]*loop/);
   });
+  it("🔴 gifts in comments move too, with the gift badge (owner 2026-12-18)", () => {
+    const post = readFileSync(resolve(SRC, "app/post/[id].tsx"), "utf8");
+    expect(post).toMatch(/\{c\.gift \? <CommentGift gift=\{c\.gift\} \/> : null\}/);
+    const card = readFileSync(resolve(SRC, "features/gift/CommentGift.tsx"), "utf8");
+    expect(card).toMatch(/<Sticker url=\{gift\.imageUrl \?\? gift\.animationUrl\}/);
+    expect(card).toMatch(/Gift\{count > 1/);
+    // the server sends it on every comment (lib/social/engagement.ts), and the SDK type carries it
+    expect(readFileSync(resolve(SRC, "../../../lib/social/engagement.ts"), "utf8")).toMatch(/gift: r\.sticker \? \(gifts\.get\(r\.sticker\) \?\? null\) : null/);
+    expect(readFileSync(resolve(SRC, "../../../lib/sdk/types.ts"), "utf8")).toMatch(/gift\?: CommentGiftCard \| null;/);
+  });
 });

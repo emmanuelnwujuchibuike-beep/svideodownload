@@ -20,6 +20,12 @@ governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 - **To switch it on:** Bachs turns on the virtual accounts capability (automatic for a Nigerian live account). The live key needs
   `virtual_accounts:read` and `virtual_accounts:write`. Then Admin → Frenz Coin → Bank transfers → "Get the number from Bachs".
   Until then members see nothing new.
+- **App:** Wallet → Add Frenz Coins has a "Bank transfer" choice (the number, the wallet number to copy, your recent transfers).
+  Wallet → **Gift cards & codes** (`apps/mobile/src/app/store.tsx`) is the website's store paid from the wallet: browse, buy
+  (the server re-prices and takes the coins with the order), track the order, show the code. The store routes now take the
+  app's Bearer. Codes are used outside the app, the category Apple lets apps sell without in-app purchase.
+- **Not yet in the app:** ad campaigns, AI credits, Pro and Exclusive paid from the wallet (AI/Pro/Exclusive wait on the
+  owner's Apple decision: hide, StoreKit, or wallet with the review risk).
 
 ## 0l · 2026-12-18 — Native app: Archived chip, Add Frenz Coins through Bachs (pushed to main)
 

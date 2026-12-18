@@ -15,6 +15,12 @@ export function depositAmount(text: string, centsPerCoin: number, rules: CoinDep
   return { ok: true, amountCents };
 }
 
+/** "₦1,500.00" from kobo. */
+export function nairaText(kobo: number): string {
+  const whole = Math.floor(kobo / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `₦${whole}.${String(kobo % 100).padStart(2, "0")}`;
+}
+
 /** "$12.50": the price in US dollars (Bachs charges naira in Nigeria at its rate). */
 export const usdText = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 

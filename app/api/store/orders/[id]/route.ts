@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { advanceOrder } from "@/lib/store/fulfil";
 import { memberOrder } from "@/lib/store/orders";
 import { storeReadLimiter } from "@/lib/rate-limit";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,13 +16,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * due, the supplier is asked once (by the order's own reference — never a new purchase), so the page updates without
  * a refresh. The browser asks only while the page is open, with backoff. No code here: see /reveal.
  */
-export async function GET(_request: Request, ctx: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Not found." }, { status: 404 });
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; either is verified with getUser.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   const burst = await storeReadLimiter.limit(`store-read:${user.id}`);
   if (!burst.success) return NextResponse.json({ error: "Too many requests — wait a moment." }, { status: 429 });

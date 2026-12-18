@@ -148,6 +148,8 @@ still works for the website), and add a test for each changed route.
   (Wallet → Add Frenz Coins), not IAP. That goes against this guideline and can get a build
   rejected or the app pulled; the risk was flagged and the owner chose it. If review objects,
   switch Frenz Coin deposits off in Admin (that hides the button) or hide it on iOS only.
+  Bank-transfer top-ups (the Bachs virtual account) and the gift-card store follow the same decision. The store sells
+  codes used outside the app, which 3.1.3(e) allows without IAP.
 - **3.1.5** — crypto deposits/withdrawals in the iOS app are restricted (wallets only from
   organization accounts, exchanges only where licensed). Keep them website-only.
 - **3.2.1(vii)** — person-to-person gifts can skip IAP only if 100 % goes to the receiver;

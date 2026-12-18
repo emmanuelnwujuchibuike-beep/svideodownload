@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SuggestionFilter, ChatSettings, ChatTheme, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
+import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SuggestionFilter, ChatSettings, ChatTheme, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, BankTransferInfo, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -421,6 +421,30 @@ export class FrenzsaveClient {
   /** Back from the checkout: ask the server, which asks Bachs. A redirect is never proof of payment. */
   verifyCoinDeposit(reference: string): Promise<CoinDepositCheck> {
     return this.action(`/api/coin/deposits/verify`, { method: "POST", body: { reference } });
+  }
+  /** How to add Frenz Coins by bank transfer: the Frenz account number and your wallet number for the narration. */
+  bankTransferInfo(signal?: AbortSignal): Promise<BankTransferInfo> {
+    return this.action<BankTransferInfo>(`/api/coin/bank-transfer`, { signal });
+  }
+  /** Gift cards and codes you can buy from your wallet. */
+  async storeProducts(signal?: AbortSignal): Promise<StoreProduct[]> {
+    return (await this.action<{ products?: StoreProduct[] }>(`/api/store/products`, { signal })).products ?? [];
+  }
+  /** Your code orders, newest first (no codes: open one with revealStoreCode). */
+  async storeOrders(signal?: AbortSignal): Promise<StoreOrder[]> {
+    return (await this.action<{ orders?: StoreOrder[] }>(`/api/store/orders`, { signal })).orders ?? [];
+  }
+  /** Buy a code from your wallet. The server prices it again; a changed price or a short wallet is refused, nothing taken. */
+  async buyStoreProduct(input: StoreBuyInput): Promise<StoreOrder> {
+    return (await this.action<{ order: StoreOrder }>(`/api/store/orders`, { method: "POST", body: { ...input } })).order;
+  }
+  /** One of your orders, as it stands now (the server checks with the supplier while it's being secured). */
+  async storeOrder(id: string, signal?: AbortSignal): Promise<StoreOrder> {
+    return (await this.action<{ order: StoreOrder }>(`/api/store/orders/${enc(id)}`, { signal })).order;
+  }
+  /** The delivered code, to its buyer only. Every opening is logged. */
+  revealStoreCode(id: string): Promise<StoreCode> {
+    return this.action<StoreCode>(`/api/store/orders/${enc(id)}/reveal`, { method: "POST", body: {} });
   }
   /** Your Frenz Coin activity, newest first. */
   async coinHistory(cursor?: string | null, signal?: AbortSignal): Promise<Page<CoinEntry>> {

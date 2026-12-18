@@ -6,7 +6,7 @@ import { driveOrder, refreshSupplierBalance } from "@/lib/store/fulfil";
 import { memberOrder, memberOrders, reserveMessage } from "@/lib/store/orders";
 import { storeOrderLimiter, storeReadLimiter } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,11 +16,9 @@ export const maxDuration = 60;
 const NO_STORE = { "cache-control": "private, no-store" };
 
 /** GET /api/store/orders — the member's own digital code orders (purchase history). No codes. */
-export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export async function GET(request: Request) {
+  // Website cookie or the native app's Bearer token; either is verified with getUser.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   const burst = await storeReadLimiter.limit(`store-read:${user.id}`);
   if (!burst.success) return NextResponse.json({ error: "Too many requests — wait a moment." }, { status: 429 });
@@ -51,10 +49,8 @@ const buySchema = z
  *   4. the answer is the order as it stands — delivered, or still being secured (the page keeps checking)
  */
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; either is verified with getUser.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   const burst = await storeOrderLimiter.limit(`store-order:${user.id}`);
   if (!burst.success) return NextResponse.json({ error: "Too many purchases at once — wait a moment." }, { status: 429 });

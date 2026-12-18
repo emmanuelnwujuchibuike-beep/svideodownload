@@ -720,3 +720,65 @@ export interface PersonProfile {
   friendship: FriendshipState;
   posts: ProfileTile[];
 }
+
+/* ── Digital code store (0351): gift cards and codes paid from the Frenz Coin wallet ── */
+
+export interface StoreProduct {
+  id: string;
+  name: string;
+  brand: string | null;
+  category: string;
+  faceValueMinor: number | null;
+  faceCurrency: string | null;
+  /** the country the code redeems in; null when the supplier names none */
+  redemptionCountry: string | null;
+  instructions: string | null;
+  /** the wallet price, US cents */
+  priceCents: number;
+  imageUrl: string | null;
+}
+
+export type StoreOrderStage = "confirming_payment" | "processing" | "securing_code" | "delivered" | "returned" | "needs_attention";
+
+export interface StoreOrder {
+  id: string;
+  reference: string;
+  productName: string;
+  faceValueMinor: number | null;
+  faceCurrency: string | null;
+  redemptionCountry: string | null;
+  instructions: string | null;
+  priceCents: number;
+  status: string;
+  stage: StoreOrderStage;
+  createdAt: string;
+  deliveredAt: string | null;
+  failureReason: string | null;
+}
+
+export interface StoreBuyInput {
+  productId: string;
+  /** the price the member was shown: the server refuses if its own price differs */
+  expectedCents: number;
+  /** the redemption country the member confirmed (null when the product names none) */
+  country: string | null;
+  /** one per tap of Buy */
+  idempotencyKey: string;
+}
+
+export interface StoreCode {
+  code: string;
+  pin: string | null;
+  serial: string | null;
+}
+
+/** Adding Frenz Coins by bank transfer to the Frenz Bachs virtual account (0357). */
+export interface BankTransferInfo {
+  available: boolean;
+  account: { accountNumber: string; accountName: string; bankName: string } | null;
+  walletNumber: string | null;
+  /** kobo per US dollar */
+  koboPerUsd: number | null;
+  holdHours: number;
+  recent: { id: string; paidMinor: number; currency: string; amountCents: number | null; status: "unmatched" | "credited" | "rejected"; receivedAt: string }[];
+}

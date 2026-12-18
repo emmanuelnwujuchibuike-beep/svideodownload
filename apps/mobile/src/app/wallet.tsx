@@ -18,6 +18,7 @@ import {
   type GiftCoinWallet,
   type GiftHistoryItem,
 } from "@frenzsave/sdk";
+import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Image, Pressable, TextInput, View } from "react-native";
 
@@ -217,6 +218,7 @@ function GiftRow({ g, box }: { g: GiftHistoryItem; box: GiftBox }) {
 
 export default function WalletScreen() {
   const { theme } = useTheme();
+  const router = useRouter();
   const [coin, setCoin] = useState<CoinWallet | null>(null);
   const [gift, setGift] = useState<GiftCoinWallet | null>(null);
   const [rules, setRules] = useState<ConversionRules | null>(null);
@@ -334,6 +336,20 @@ export default function WalletScreen() {
       <AppText variant="caption" tone="secondary">
         To send coins, open someone&apos;s profile or a chat and tap Gift.
       </AppText>
+
+      <AppText variant="heading">Spend your wallet</AppText>
+      <Pressable accessibilityRole="button" onPress={() => router.push("/store")}>
+        <GlassSurface interactive style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, padding: theme.spacing.md, borderRadius: theme.radius.lg }}>
+          <Icon name="card-outline" size={22} color={theme.colors.accentInk} />
+          <View style={{ flex: 1 }}>
+            <AppText variant="bodyStrong">Gift cards &amp; codes</AppText>
+            <AppText variant="caption" tone="secondary">
+              Codes for other services, paid from your Frenz Coins
+            </AppText>
+          </View>
+          <Icon name="chevron-forward" size={18} color={theme.colors.textSecondary} />
+        </GlassSurface>
+      </Pressable>
 
       <Segmented<Tab>
         label="Wallet history"

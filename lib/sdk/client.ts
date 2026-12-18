@@ -68,6 +68,10 @@ interface RequestOptions {
 }
 
 const RETRYABLE = new Set(["network", "timeout", "upstream_error", "unavailable", "rate_limited"]);
+/** Plain action reads: retried on a dropped connection or a 5xx, three times, waiting a little longer each time. */
+const ACTION_RETRYABLE = new Set(["network", "timeout", "upstream_error"]);
+const ACTION_READ_RETRIES = 3;
+const ACTION_BACKOFF_MS = [400, 1200, 2500];
 
 export class FrenzsaveClient {
   private readonly baseUrl: string;
@@ -732,6 +736,24 @@ export class FrenzsaveClient {
   async action<T = { ok: true }>(
     path: string,
     opts: { method?: RequestOptions["method"]; body?: unknown; query?: RequestOptions["query"]; signal?: AbortSignal; timeoutMs?: number } = {},
+  ): Promise<T> {
+    // A read is retried when the connection drops or the server stumbles — the phone's radio is often not ready
+    // for the first request after the app opens. A write never is: it might have landed, and must not run twice.
+    const read = (opts.method ?? (opts.body !== undefined ? "POST" : "GET")) === "GET";
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.actionOnce<T>(path, opts);
+      } catch (err) {
+        const retriable = read && err instanceof FrenzsaveError && ACTION_RETRYABLE.has(err.code);
+        if (!retriable || attempt >= ACTION_READ_RETRIES || opts.signal?.aborted) throw err;
+        await sleep(ACTION_BACKOFF_MS[attempt] ?? 2500, opts.signal);
+      }
+    }
+  }
+
+  private async actionOnce<T>(
+    path: string,
+    opts: { method?: RequestOptions["method"]; body?: unknown; query?: RequestOptions["query"]; signal?: AbortSignal; timeoutMs?: number },
   ): Promise<T> {
     const url = this.buildUrl(path, opts.query);
     const headers: Record<string, string> = { Accept: "application/json" };

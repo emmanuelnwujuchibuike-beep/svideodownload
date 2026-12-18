@@ -106,8 +106,9 @@ export function AppLoader({ ready }: { ready: boolean }) {
       accessibilityLabel="Frenz is opening"
       style={[StyleSheet.absoluteFill, { zIndex: 1000, alignItems: "center", justifyContent: "center", backgroundColor: scheme === "dark" ? LOADER_BG.dark : LOADER_BG.light, opacity: fade }]}
     >
-      <Animated.View style={{ width: LOADER_MARK, height: LOADER_MARK, opacity: markOpacity, transform: [{ scale: markScale }] }}>
-        <Animated.Image source={MARK} resizeMode="contain" style={StyleSheet.absoluteFill} />
+      <Animated.View style={{ width: LOADER_MARK, height: LOADER_MARK, overflow: "hidden", opacity: markOpacity, transform: [{ scale: markScale }] }}>
+        {/* an explicit size: with only absoluteFill, iOS drew the 768-px file at 768 pt (owner's screenshot 2026-12-18) */}
+        <Animated.Image source={MARK} resizeMode="contain" style={{ position: "absolute", top: 0, left: 0, width: LOADER_MARK, height: LOADER_MARK }} />
         {/* The sheen: a moving window that only shows a white copy of the F, so the light stays on the letter. */}
         {BANDS.map((b) => (
           <Animated.View

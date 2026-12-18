@@ -4,6 +4,10 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0u · 2026-12-18 — App: a real app loader
+
+Owner: "can you set up app loader". The native splash (expo-splash-screen, app.json) now shows the Frenz mark at 160 on white / #050816 dark — the same ground as the website's boot splash — and `src/components/AppLoader.tsx` takes over in JS: the same mark, breathing while fonts load and the saved sign-in is read (`loaderReady` in `src/lib/app-loader-rules.ts`), then a 400 ms fade-and-pop. It never flickers (350 ms minimum) and never traps you (6 s failsafe). The native splash is hidden at once so there's no double hand-off. Guarded by `src/lib/app-loader.test.ts` (splash ↔ loader size/colours must match). The JS loader arrives over the air on the preview channel; the native splash colours need a fresh build.
+
 ## 0t · 2026-12-18 — App: the feed card catches up with the website
 
 `apps/mobile/src/features/feed/` — FeedCard + CardParts + PostMenu: "@x reposted" line, Follow (one tap; unfollow

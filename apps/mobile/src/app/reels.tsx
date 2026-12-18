@@ -36,6 +36,7 @@ import { knownRatio, reelFit } from "@/features/feed/reel-fit";
 import { useFeed } from "@/features/feed/use-feed";
 import { env } from "@/lib/env";
 import { compactCount } from "@/lib/format";
+import { CommentsSheet } from "@/features/comments/CommentsSheet";
 import { useTheme } from "@/theme/ThemeProvider";
 
 export type ReelsTab = "for_you" | "following" | "ai";
@@ -112,7 +113,10 @@ const Reel = memo(function Reel({
   showMute,
   onToggleMute,
   onReact,
+  onComments,
 }: {
+  /** Opens the comments in a sheet over the reel (features/comments/CommentsSheet.tsx). */
+  onComments(item: FeedItem): void;
   item: FeedItem;
   active: boolean;
   height: number;
@@ -231,6 +235,7 @@ const Reel = memo(function Reel({
           icon="chatbubble-ellipses"
           label="Comments"
           count={item.commentsCount}
+          onPress={() => onComments(item)}
         />
         <RailButton
           icon={item.viewerSaved ? "bookmark" : "bookmark-outline"}
@@ -386,6 +391,8 @@ export default function ReelsScreen() {
     setFlashTimer(setTimeout(() => setShowMute(false), 800));
   }
   const [activeIndex, setActiveIndex] = useState(0);
+  // the reel whose comments are open in the sheet (the reel keeps its size and keeps playing above it)
+  const [commentsFor, setCommentsFor] = useState<FeedItem | null>(null);
 
   const needsSignIn = tab === "following" && !signedIn;
   const sort: FeedSort =
@@ -436,6 +443,7 @@ export default function ReelsScreen() {
                 showMute={showMute}
                 onToggleMute={toggleMute}
                 onReact={(i, t) => void onReact(i, t)}
+                onComments={setCommentsFor}
               />
             )}
             pagingEnabled
@@ -617,6 +625,17 @@ export default function ReelsScreen() {
           onPress={() => router.push("/search")}
         />
       </View>
+      <CommentsSheet
+        item={commentsFor}
+        signedIn={signedIn}
+        onClose={() => setCommentsFor(null)}
+        onNeedSignIn={() => router.push("/sign-in")}
+        onPosted={(i) => {
+          const fresh = { ...i, commentsCount: i.commentsCount + 1 };
+          feed.patch(fresh);
+          setCommentsFor(fresh);
+        }}
+      />
     </View>
   );
 }

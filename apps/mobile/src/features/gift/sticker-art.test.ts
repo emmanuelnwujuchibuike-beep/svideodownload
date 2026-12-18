@@ -48,7 +48,7 @@ describe("sticker artwork in the app", () => {
     expect(readFileSync(resolve(SRC, "features/gift/GiftSheet.tsx"), "utf8")).toMatch(/<Sticker key=\{chosen\.id\}[^>]*loop/);
   });
   it("🔴 gifts in comments move too, with the gift badge (owner 2026-12-18)", () => {
-    const post = readFileSync(resolve(SRC, "app/post/[id].tsx"), "utf8");
+    const post = readFileSync(resolve(SRC, "features/comments/CommentParts.tsx"), "utf8"); // the comment row the post page and the Reels sheet share
     expect(post).toMatch(/\{c\.gift \? <CommentGift gift=\{c\.gift\} \/> : null\}/);
     const card = readFileSync(resolve(SRC, "features/gift/CommentGift.tsx"), "utf8");
     expect(card).toMatch(/<Sticker url=\{gift\.imageUrl \?\? gift\.animationUrl\}/);

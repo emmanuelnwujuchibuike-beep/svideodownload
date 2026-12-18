@@ -78,7 +78,7 @@ export interface Colors {
   /** White washes on gradients (discs, icon wells, badges). */
   onGradientSoft: string;
   onGradientFaint: string;
-  /** The chat's lilac ground and the sent bubble's gradient (design/Chat.dc.html). */
+  /** The chat's silver ground and the sent bubble's gradient (design/Chat.dc.html). */
   chatGround: string;
   bubbleMine: [string, string];
   bubbleTheirs: string;
@@ -102,7 +102,7 @@ export interface Colors {
 
 export function colorsFor(scheme: Scheme): Colors {
   return {
-    // owner 2026-12-18: every page sits on a very light lilac, almost white; cards and controls stay white or glass
+    // owner 2026-12-18: every page sits on a very light silver (was lilac), almost white; cards and controls stay white or glass
     background: pick("frenz-app-ground", scheme),
     surface: pick("frenz-card", scheme),
     fill: pick("frenz-fill", scheme),

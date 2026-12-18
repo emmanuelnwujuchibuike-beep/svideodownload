@@ -4,7 +4,7 @@ import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /* Owner 2026-12-18: the violet/pink tint belongs to the profile cover when there is no cover picture — nowhere else.
-   Other pages sit on the light lilac ground with white, glass, black and a touch of purple. */
+   Other pages sit on the very light silver ground with white, glass, black and a touch of purple. */
 
 const SRC = resolve(__dirname, "..");
 const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : /\.tsx?$/.test(f) && !f.includes(".test.") ? [join(dir, f)] : []));

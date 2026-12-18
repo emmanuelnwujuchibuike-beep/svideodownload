@@ -155,6 +155,9 @@ export const NOT_EXPORTED: Record<string, string> = {
   ai_provider_health: "Provider health for the AI circuit breaker. Not personal data.",
   /* One row per verified payment-provider webhook delivery (0186): provider, event id, type, our reference. The payment it concerns is exported with the member's top-ups and statement. */
   payment_provider_events: "Payment-provider delivery log keyed by event id; the payment itself is exported with the statement.",
+  bachs_virtual_accounts: "The Frenz Bachs bank account number (0357); not about any member.",
+  bank_transfer_deposits: "Bank transfers into the Frenz account (0357); the member's own credited transfers are exported with the wallet statement.",
+  bank_transfer_payers: "A sending bank account matched to a member (0357); exported with the wallet statement.",
   bachs_checkouts: "Our payment reference mapped to the Bachs checkout id (0349); provider ids only, the payment itself is exported with the statement.",
   payment_provider_settings: "Operator payment-provider configuration (keys, webhook secret, switches) — about no member; never exported.",
   /* 0274: the renewal ledger and the admin review queue for Flutterwave plans. The plan itself (period, status) is exported with the member's subscription. */

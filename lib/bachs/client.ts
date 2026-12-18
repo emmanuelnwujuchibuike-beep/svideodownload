@@ -3,6 +3,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { marketRate } from "@/lib/ai/character-replace/fx-rate-server";
+import { bachsMinor } from "@/lib/bachs/amounts";
 import { getBachsConfig, type BachsConfig } from "@/lib/bachs/config";
 import type { ChargeStatus, VerifiedCharge } from "@/lib/payments/charge";
 import { bachsReferencePurpose } from "@/lib/payments/references";
@@ -61,12 +62,7 @@ export function bachsDecimal(minor: number): string {
   return `${Math.floor(minor / 100)}.${String(minor % 100).padStart(2, "0")}`;
 }
 
-/** "75000.00" / 75000 → 7500000, exactly; null when it is not a plain decimal with at most two places. */
-export function bachsMinor(v: unknown): number | null {
-  const text = typeof v === "number" ? (Number.isFinite(v) ? String(v) : "") : typeof v === "string" ? v.trim() : "";
-  const m = /^(\d{1,13})(?:\.(\d{1,2})0*)?$/.exec(text);
-  return m ? Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0")) : null;
-}
+export { bachsMinor };
 
 type Fetch = typeof fetch;
 interface Deps {
@@ -307,4 +303,42 @@ export async function getBachsBalances(deps: Deps = {}): Promise<{ balances: Bac
     return { currency: b.currency.toUpperCase(), availableMinor: available, pendingMinor: pending, reserveMinor: reserve };
   });
   return { balances, pendingSettlementsByDay: raw.pending_settlements_by_day ?? null };
+}
+
+/* ─────────────────────────────── virtual account ─────────────────────────────── */
+
+export interface BachsVirtualAccount {
+  id: string;
+  currency: string;
+  accountNumber: string;
+  accountName: string;
+  bankName: string;
+  bankCode: string | null;
+  status: string;
+}
+
+function toVirtualAccount(raw: Record<string, unknown>): BachsVirtualAccount {
+  const s = (k: string) => (typeof raw[k] === "string" ? (raw[k] as string) : "");
+  const out = { id: s("id"), currency: s("currency").toUpperCase(), accountNumber: s("account_number"), accountName: s("account_name"), bankName: s("bank_name"), bankCode: s("bank_code") || null, status: s("status") };
+  if (!out.id || !/^\d{10}$/.test(out.accountNumber) || !out.bankName || !out.accountName) throw new BachsHttpError("virtual account answered without its details", 502);
+  return out;
+}
+
+/**
+ * The Frenz NGN virtual account (docs.bachs.io/guides/virtual-accounts/overview, read 2026-12-18). ONE number per Bachs
+ * account and currency, permanent. POST /v1/virtual-accounts { currency: "NGN" } creates it, or returns the same number
+ * when it exists (safe to retry). Needs a key with virtual_accounts:write, and the capability active (403 before).
+ * GET /v1/virtual-accounts?currency=NGN reads it (404 when there is none yet).
+ */
+export async function ensureBachsVirtualAccount(deps: Deps = {}): Promise<BachsVirtualAccount> {
+  return toVirtualAccount(await request<Record<string, unknown>>("/v1/virtual-accounts", { method: "POST", body: { currency: "NGN" } }, deps));
+}
+
+export async function readBachsVirtualAccount(deps: Deps = {}): Promise<BachsVirtualAccount | null> {
+  try {
+    return toVirtualAccount(await request<Record<string, unknown>>("/v1/virtual-accounts?currency=NGN", { method: "GET" }, deps));
+  } catch (e) {
+    if (e instanceof BachsHttpError && e.httpStatus === 404) return null;
+    throw e;
+  }
 }

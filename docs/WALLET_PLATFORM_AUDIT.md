@@ -32,8 +32,8 @@ plus Bachs virtual accounts.
 
 1. **iOS app spending.** The app can now add coins (Wallet → Add Frenz Coins), but it cannot yet pay for anything from
    the wallet except gifts. This is the main work, and it depends on the Apple decision below.
-2. **Bachs virtual accounts** (a personal account number for bank-transfer top-ups). No code, no API spec in the repo,
-   and docs.bachs.io is not reachable from the dev sandbox. Needs the Bachs docs and merchant approval for the feature.
+2. **Bachs virtual accounts** — **built 2026-12-18** (0357, HANDOFF 0m). Bachs gives one number per business account, so
+   members put their wallet number in the narration. Per-member numbers would need a Connect account and BVN per member.
 3. **Ledger shape.** The ledger is one signed row per wallet movement, with fee rows, not strict double-entry against
    house accounts. It balances (balance = Σ delta) and is reconciled, but a double-entry view for finance reports is a
    **planned** improvement. Not a rewrite: a house-account mirror written by the same SQL functions.
@@ -64,6 +64,6 @@ What *may* be paid outside IAP:
 2. **App: ad campaigns from the wallet** — the advertiser flow paying with `ad_campaign`.
 3. **App: AI, Pro and Exclusive** — the owner chooses: (a) hide these purchases in the iOS app (members who bought on
    the website keep them), (b) add StoreKit IAP for them, or (c) wallet pay and accept the review risk.
-4. **Bachs virtual accounts** — once the API spec and merchant approval are in.
+4. **Bachs virtual accounts** — done (one Frenz number, matched by wallet number). Needs the capability and key scopes switched on.
 5. **Double-entry house-account mirror + reconciliation report** in Admin.
 6. **Closed-loop switch** — if the owner wants transfers and withdrawals off.

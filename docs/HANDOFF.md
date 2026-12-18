@@ -4,6 +4,23 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0m · 2026-12-18 — Bank-transfer top-ups through the Bachs virtual account (pushed to main)
+
+- **Bachs facts (docs.bachs.io/guides/virtual-accounts/overview, read 2026-12-18):** ONE permanent NGN number per Bachs
+  account, not one per customer. A deposit is a signed `collection.succeeded` with `checkout_id: null` and the sender
+  details (any may be null). Fee 1 %, at most ₦300. A deposit cannot be refunded through the API. A per-member number
+  would need a Connect account per member, each with that member's own BVN (not built: an owner and legal decision).
+- **Migration 0357** (applies on push, probe it afterwards): `bachs_virtual_accounts`, `bank_transfer_deposits`,
+  `bank_transfer_payers`, and `record_` / `credit_` / `flag_bank_transfer_deposit`. Exercised on a local Postgres 16
+  with stand-in tables: a redelivery changes nothing, a second credit is a duplicate, a rejected deposit only reopens by an admin.
+- **Matching** (`lib/bachs/virtual-account.ts`): first a sending account the member has paid from before, then exactly one 10-digit
+  wallet number in the narration. Anything else goes to Admin → Frenz Coin → **Bank transfers**. The credit is the settlement
+  converted at the checkout naira rate, rounded down, through the normal `coin_deposits` row and hold.
+- **Member:** `GET /api/coin/bank-transfer`, and the website's `/wallet/deposit` shows the number and the wallet number to copy.
+- **To switch it on:** Bachs turns on the virtual accounts capability (automatic for a Nigerian live account). The live key needs
+  `virtual_accounts:read` and `virtual_accounts:write`. Then Admin → Frenz Coin → Bank transfers → "Get the number from Bachs".
+  Until then members see nothing new.
+
 ## 0l · 2026-12-18 — Native app: Archived chip, Add Frenz Coins through Bachs (pushed to main)
 
 - **Messages inbox:** Archived is now a chip beside All / Unread / Groups / Requests (it was a row under the list).

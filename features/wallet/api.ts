@@ -133,6 +133,16 @@ const patch = <T>(url: string, body: unknown) => call<T>(url, { method: "PATCH",
 
 // ── calls ───────────────────────────────────────────────────────────────────
 
+/** Adding Frenz Coins by bank transfer to the Frenz Bachs virtual account (0357) — app/api/coin/bank-transfer. */
+export interface BankTransferInfo {
+  available: boolean;
+  account: { accountNumber: string; accountName: string; bankName: string } | null;
+  walletNumber: string | null;
+  koboPerUsd: number | null;
+  holdHours: number;
+  recent: { id: string; paidMinor: number; currency: string; amountCents: number | null; status: "unmatched" | "credited" | "rejected"; receivedAt: string }[];
+}
+
 /** A Frenz Coin deposit in a stablecoin (0319) — app/api/coin/crypto-deposits. */
 export interface CryptoDeposit {
   reference: string;
@@ -168,6 +178,7 @@ export const walletApi = {
   cryptoDeposit: (b: { amountCents: number; idempotencyKey: string; rail: string }) => post<{ ok: true; deposit: CryptoDeposit; reused: boolean }>("/api/coin/crypto-deposits", b),
   myCryptoDeposit: (signal?: AbortSignal) => get<{ ok: true; deposit: CryptoDeposit | null }>("/api/coin/crypto-deposits", signal),
   submitCryptoTx: (reference: string, txHash: string) => post<{ ok: true; deposit: CryptoDeposit }>("/api/coin/crypto-deposits/tx", { reference, txHash }),
+  bankTransfer: (signal?: AbortSignal) => get<BankTransferInfo>("/api/coin/bank-transfer", signal),
   verifyDeposit: (reference: string, signal?: AbortSignal) => post<{ status: "on_hold" | "pending" | "failed" | "review"; amountCents?: number; releaseAt?: string }>("/api/coin/deposits/verify", { reference }, signal),
   withdrawals: (signal?: AbortSignal) => get<{ items: CoinWithdrawal[] }>("/api/coin/withdrawals", signal),
   withdraw: (b: { grossCents: number; bankCode: string; bankName: string; accountNumber: string; savedAccount?: string; idempotencyKey: string; pin: string }) =>

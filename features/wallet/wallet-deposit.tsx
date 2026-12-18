@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useStickyState } from "@/features/ui/use-sticky-state";
 
 import { type CryptoDeposit, type CryptoRailOption, type WalletSummary, walletApi } from "./api";
+import { BankTransferPanel } from "./bank-transfer";
 import { CryptoDepositPanel } from "./crypto-deposit";
 import { coins, fc, holdLabel, newKey, parseCoinInput } from "./money";
 import { amountProblem, depositGate, failMessage } from "./state";
@@ -153,6 +154,8 @@ export function WalletDeposit({ summary, korapay = false, cryptoRails = [], cryp
           New deposits show in your wallet straight away but stay on hold for {hold} before you can send or withdraw them. It protects you and other members from reversed payments.
         </Notice>
       ) : null}
+
+      <BankTransferPanel />
 
       {error ? <div className="mt-3">{error.expired ? <SessionExpired next="/wallet/deposit" /> : <Notice tone="error">{error.msg}</Notice>}</div> : null}
 

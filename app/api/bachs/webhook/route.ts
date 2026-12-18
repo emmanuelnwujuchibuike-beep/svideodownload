@@ -5,6 +5,8 @@ import { settleAttemptFromWebhook } from "@/lib/ai/credits/plan-webhook";
 import { settleFlutterwaveTopup } from "@/lib/ai/wallet/flutterwave-settle";
 import { acceptConvertedBachsCharge, toBachsCharge, verifyBachsByReference, verifyBachsSignature } from "@/lib/bachs/client";
 import { bachsEnabled, getBachsConfig } from "@/lib/bachs/config";
+import { parseVirtualAccountDeposit } from "@/lib/bachs/virtual-account";
+import { handleVirtualAccountDeposit } from "@/lib/bachs/virtual-account-server";
 import { settleCoinDeposit } from "@/lib/coin/deposits";
 import { getLandingSettings } from "@/lib/landing/settings";
 import type { VerifiedCharge } from "@/lib/payments/charge";
@@ -32,6 +34,7 @@ export const dynamic = "force-dynamic";
  *      to the SAME settle function the return page and the sweeps use, which checks it EXACTLY against the row written
  *      before the checkout and is idempotent.
  *   5. Refund and dispute events go on the financial audit log for an admin (no code reverses money on its own).
+ *   6. A bank transfer into the Frenz virtual account (checkout_id null) is credited by lib/bachs/virtual-account-server.ts.
  *
  * Answers: 200 for a final outcome; 500 when a retry could help (Bachs unreachable, a database error, still pending).
  * Bachs retries on a timeout, 5xx, 408 or 429, up to 5 times.
@@ -59,6 +62,29 @@ export async function POST(request: Request) {
   }
   const type = String(event.type ?? "");
   const data = event.data ?? {};
+
+  // 6 — a bank transfer into the Frenz virtual account (0357): no checkout, no reference. The SIGNED event is the record
+  // (Bachs: "the source of truth"); it is claimed by its event id, recorded by its charge id, then matched to a member
+  // by a known sending account or the wallet number in the narration — anything else waits for an admin.
+  if (type === "collection.succeeded") {
+    const deposit = parseVirtualAccountDeposit(data);
+    if (deposit) {
+      const vaKey = typeof event.id === "string" && event.id ? event.id : `va:${deposit.chargeId}`;
+      const vaClaim = await claimProviderEventStrict("bachs", vaKey, type, deposit.chargeId);
+      if (vaClaim === "unavailable") return RETRY();
+      if (vaClaim === "done") return ACK({ duplicate: true });
+      try {
+        const outcome = await handleVirtualAccountDeposit(typeof event.id === "string" ? event.id : null, deposit);
+        if (outcome === "error") return RETRY();
+        await markProviderEvent("bachs", vaKey, `bank_transfer:${outcome}`);
+        return ACK({ outcome });
+      } catch (e) {
+        console.error("[bachs] bank transfer processing failed — asking for a retry", { charge: deposit.chargeId, error: e instanceof Error ? e.message.slice(0, 120) : "unknown" });
+        return RETRY();
+      }
+    }
+  }
+
   const ref = typeof data.reference === "string" ? data.reference : "";
   const purpose = bachsReferencePurpose(ref);
 

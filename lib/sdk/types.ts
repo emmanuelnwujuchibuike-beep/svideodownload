@@ -248,13 +248,38 @@ export interface ChatReactor {
 
 export interface ChatAttachment {
   id: string;
-  kind: "image" | "video" | "audio" | "file";
+  /** The server stores files as "document" (older clients called it "file"). */
+  kind: "image" | "video" | "audio" | "document" | "file";
   url: string;
   thumbnailUrl: string | null;
   width: number | null;
   height: number | null;
   durationMs: number | null;
+  /** A voice note's bars (0–100), as the website draws them. */
+  waveform?: number[] | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  sizeBytes?: number | null;
 }
+
+/** One file sent with a message (POST /api/messages `attachments[]`); the URL must be one this account uploaded. */
+export interface ChatAttachmentInput {
+  mediaKind: "image" | "video" | "audio" | "document";
+  mediaUrl: string;
+  thumbnailUrl?: string;
+  mediaWidth?: number;
+  mediaHeight?: number;
+  durationMs?: number;
+  waveform?: number[];
+  filename?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+}
+
+/** A shared place or friend (POST /api/messages `metadata`). */
+export type ChatShareMeta =
+  | { kind: "location"; lat: number; lng: number; label: string | null }
+  | { kind: "contact"; friendId: string; displayName: string; handle: string; avatarUrl: string | null };
 
 export interface ChatMessage {
   id: string;

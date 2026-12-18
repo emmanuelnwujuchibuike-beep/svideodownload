@@ -12,11 +12,14 @@ import { PostGrid } from "@/components/PostGrid";
 import { AppText, Button, Card, EmptyState, Notice } from "@/components/ui";
 import { videosOf, type DiscoverVideo } from "@/features/explore/discover";
 import { SIDE, VideoPair } from "@/features/explore/DiscoverParts";
+import { WatchList } from "@/features/explore/watch-queue";
 import { messageFor } from "@/features/explore/PeopleParts";
 import { getApi } from "@/lib/api";
 import { useTheme } from "@/theme/ThemeProvider";
 
 type Loaded = { key: string; videos: DiscoverVideo[]; others: PostTile[]; error: string | null };
+
+const NONE: DiscoverVideo[] = [];
 
 export default function ExploreTopic() {
   const router = useRouter();
@@ -46,6 +49,7 @@ export default function ExploreTopic() {
   const title = label || (kind === "hashtag" ? `#${value}` : String(value));
 
   return (
+    <WatchList.Provider value={current?.videos ?? NONE}>
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <Stack.Screen options={{ title: "" }} />
       <FlatList
@@ -89,5 +93,6 @@ export default function ExploreTopic() {
         }
       />
     </View>
+    </WatchList.Provider>
   );
 }

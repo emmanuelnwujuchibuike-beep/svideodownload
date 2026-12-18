@@ -75,6 +75,8 @@ function RootStack() {
         <Stack.Screen name="chat/[id]" options={{ title: "" }} />
         <Stack.Screen name="edit-profile" options={{ title: "" }} />
         <Stack.Screen name="post/[id]" options={{ title: "" }} />
+        {/* Explore's videos: a quick fade straight into the already-playing video (app/watch.tsx) */}
+        <Stack.Screen name="watch" options={{ headerShown: false, animation: "fade", animationDuration: 160 }} />
         <Stack.Screen name="history" options={{ title: "" }} />
         <Stack.Screen name="history-view" options={{ headerShown: false, presentation: "fullScreenModal", animation: "fade" }} />
         <Stack.Screen

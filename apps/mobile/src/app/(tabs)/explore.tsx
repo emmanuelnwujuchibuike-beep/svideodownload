@@ -5,10 +5,10 @@
  * Each category loads its own content. For You, in order: the featured video (the first in the server's hot-score
  * order), Trending on Frenz, Recommended creators, Popular this week, Trending topics, Creators to watch, Around you,
  * then more videos for as long as you scroll. One virtualized list, two cards to a row, nothing playing on its own,
- * and every count from the server. A tap on a video opens the post; on a person, their profile.
+ * and every count from the server. A tap on a video plays it at once (app/watch.tsx); on a person, their profile.
  */
 import type { PersonCard, SuggestionFilter } from "@frenzsave/sdk";
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Animated, FlatList, LayoutAnimation, RefreshControl, ScrollView, View } from "react-native";
 
@@ -20,6 +20,8 @@ import { CategoryBar, CreatorCard, DiscoverSkeleton, FeaturedVideo, SectionTitle
 import type { FriendStates } from "@/features/explore/friend-state";
 import { PersonRow, SearchField, useFriendActions } from "@/features/explore/PeopleParts";
 import { useForYou, usePeople, useVideoList } from "@/features/explore/use-explore";
+import { WatchList } from "@/features/explore/watch-queue";
+import { warmPlayer } from "@/features/video/player-pool";
 import { compactCount } from "@/lib/format";
 import { usePullRefresh } from "@/lib/pull-refresh";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -264,6 +266,18 @@ export default function ExploreScreen() {
     </View>
   );
 
+  // every video on the page, in the order it shows them: what a tapped video's watch page swipes through
+  const watchList = useMemo(
+    () => (category === "for_you" && fy ? [...(fy.featured ? [fy.featured] : []), ...fy.trending, ...fy.week, ...(videos.list?.items ?? [])] : (videos.list?.items ?? [])),
+    [category, fy, videos.list],
+  );
+  // the top of Explore is warm before anything is touched: the first videos you'd tap start fetching now
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (!focused) return;
+    for (const v of watchList.slice(0, 2)) if (v.mediaUrl) warmPlayer(v.mediaUrl);
+  }, [focused, watchList]);
+
   const data: Row[] =
     category === "people"
       ? signedIn
@@ -276,6 +290,7 @@ export default function ExploreScreen() {
           : pairs(videos.list?.items ?? []);
 
   return (
+    <WatchList.Provider value={watchList}>
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <FlatList
         data={data}
@@ -319,5 +334,6 @@ export default function ExploreScreen() {
         removeClippedSubviews
       />
     </View>
+    </WatchList.Provider>
   );
 }

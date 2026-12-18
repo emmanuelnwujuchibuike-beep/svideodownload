@@ -16,6 +16,28 @@ import { compactCount } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 
 import { durationLabel, topicLabel, type DiscoverVideo, type ExploreCategory } from "./discover";
+import { setWatchQueue, useWatchList } from "./watch-queue";
+import { warmPlayer } from "@/features/video/player-pool";
+
+/**
+ * A video card's touch (owner 2026-12-18: Explore videos play instantly on tap): the finger landing warms the
+ * video's player, so it is already fetching before the tap even completes; the tap opens the watch page on it.
+ * A video the app can't play from its file (a stream-only post) opens its post instead.
+ */
+function useVideoTap(v: DiscoverVideo) {
+  const router = useRouter();
+  const list = useWatchList();
+  return {
+    onPressIn: () => {
+      if (v.mediaUrl) warmPlayer(v.mediaUrl);
+    },
+    onPress: () => {
+      if (!v.mediaUrl) return router.push(`/post/${v.id}`);
+      setWatchQueue(v.id, list.some((x) => x.id === v.id) ? list : [v]);
+      router.push("/watch");
+    },
+  };
+}
 
 export const SIDE = 16;
 export const GAP = 10;
@@ -50,12 +72,12 @@ function Thumb({ v, style }: { v: DiscoverVideo; style: object }) {
 /** The featured video: the first in the trending order (by the server's hot score), big, with who posted it. */
 export const FeaturedVideo = memo(function FeaturedVideo({ v, trending }: { v: DiscoverVideo; trending: boolean }) {
   const { theme } = useTheme();
-  const router = useRouter();
+  const tap = useVideoTap(v);
   const { width } = useWindowDimensions();
   const w = width - SIDE * 2;
   const dur = durationLabel(v.durationSec);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Featured video${v.title ? `: ${v.title}` : ""}`} onPress={() => router.push(`/post/${v.id}`)} style={pressScale}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Featured video${v.title ? `: ${v.title}` : ""}`} onPressIn={tap.onPressIn} onPress={tap.onPress} style={pressScale}>
       <View style={{ width: w, height: Math.round(w * 1.12), borderRadius: theme.radius.lg, overflow: "hidden", backgroundColor: theme.colors.fill }}>
         <Thumb v={v} style={StyleSheet.absoluteFill} />
         <LinearGradient colors={[theme.colors.transparent, theme.colors.mediaScrim]} locations={[0.45, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
@@ -96,10 +118,10 @@ export const FeaturedVideo = memo(function FeaturedVideo({ v, trending }: { v: D
 /** One grid card: a 4:5 thumbnail (every card the same shape), views and length on it, who posted it under it. */
 export const VideoCard = memo(function VideoCard({ v, width, trending }: { v: DiscoverVideo; width: number; trending?: boolean }) {
   const { theme } = useTheme();
-  const router = useRouter();
+  const tap = useVideoTap(v);
   const dur = durationLabel(v.durationSec);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${v.title || "Video"}${v.publisher ? ` by @${v.publisher.handle}` : ""}`} onPress={() => router.push(`/post/${v.id}`)} style={[{ width, gap: 6 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${v.title || "Video"}${v.publisher ? ` by @${v.publisher.handle}` : ""}`} onPressIn={tap.onPressIn} onPress={tap.onPress} style={[{ width, gap: 6 }]}>
       {({ pressed }) => (
         <>
           <View style={{ width, height: Math.round(width * 1.25), borderRadius: theme.radius.md, overflow: "hidden", backgroundColor: theme.colors.fill, transform: [{ scale: pressed ? 0.97 : 1 }] }}>

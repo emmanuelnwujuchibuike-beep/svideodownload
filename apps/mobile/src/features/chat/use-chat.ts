@@ -1,4 +1,4 @@
-import { FrenzsaveError, type ChatConversation, type ChatMessage, type ChatPrefs } from "@frenzsave/sdk";
+import { FrenzsaveError, type ChatAttachmentInput, type ChatConversation, type ChatMessage, type ChatPrefs, type ChatShareMeta } from "@frenzsave/sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 
@@ -8,6 +8,7 @@ import { getSupabase } from "@/lib/supabase";
 import { mergeMessages, newClientId, settlePending, type PendingMessage } from "./chat-state";
 import { rememberTypingSetting } from "./live";
 import { withReaction } from "./message-actions";
+import { uploadAttachment, type LocalAttachment } from "./send-files";
 
 function errorText(e: unknown): string {
   const code = e instanceof FrenzsaveError ? e.code : "internal";
@@ -135,14 +136,40 @@ export function useThread(conversationId: string) {
     };
   }, [conversationId]);
 
-  async function send(text: string, retryOf?: PendingMessage, replyTo?: PendingMessage["replyTo"]) {
+  /**
+   * Send text, files (uploaded first, with progress on the bubble) or a shared place/friend. A failed send stays as a
+   * "Tap to retry" bubble; a retry skips files that already uploaded and reuses the clientId.
+   */
+  async function send(text: string, retryOf?: PendingMessage, replyTo?: PendingMessage["replyTo"], extra?: { files?: LocalAttachment[]; meta?: ChatShareMeta }) {
     const body = text.trim();
-    if (!body) return;
-    const p: PendingMessage = retryOf ? { ...retryOf, state: "sending" } : { clientId: newClientId(), body, createdAt: new Date().toISOString(), state: "sending", replyTo: replyTo ?? null };
+    const files = retryOf ? retryOf.files : extra?.files;
+    const meta = retryOf ? retryOf.meta : extra?.meta;
+    if (!body && !files?.length && !meta) return;
+    const p: PendingMessage = retryOf
+      ? { ...retryOf, state: "sending" }
+      : { clientId: newClientId(), body, createdAt: new Date().toISOString(), state: "sending", replyTo: replyTo ?? null, ...(files?.length ? { files, progress: 0 } : {}), ...(meta ? { meta } : {}) };
     setPending((prev) => (retryOf ? prev.map((x) => (x.clientId === p.clientId ? p : x)) : [...prev, p]));
+    const update = (change: Partial<PendingMessage>) => setPending((prev) => prev.map((x) => (x.clientId === p.clientId ? { ...x, ...change } : x)));
     try {
+      let attachments: ChatAttachmentInput[] | undefined;
+      if (p.files?.length) {
+        const list = p.files;
+        const done: number[] = list.map((f) => (f.sent ? 1 : 0));
+        attachments = [];
+        for (let i = 0; i < list.length; i++) {
+          const f = list[i]!;
+          const sent = await uploadAttachment(f, (fr) => {
+            done[i] = fr;
+            update({ progress: done.reduce((a, b) => a + b, 0) / list.length });
+          });
+          list[i] = { ...f, sent }; // kept on the pending message, so a retry doesn't upload it again
+          done[i] = 1;
+          attachments.push(sent);
+        }
+        update({ files: [...list], progress: 1 });
+      }
       // The same clientId on a retry lets the server drop a duplicate if the first try did land.
-      const res = await getApi().sendMessage({ conversationId, body, clientId: p.clientId, ...(p.replyTo ? { replyToId: p.replyTo.id } : {}) });
+      const res = await getApi().sendMessage({ conversationId, body, clientId: p.clientId, ...(p.replyTo ? { replyToId: p.replyTo.id } : {}), ...(attachments ? { attachments } : {}), ...(p.meta ? { metadata: p.meta } : {}) });
       setPending((prev) => prev.map((x) => (x.clientId === p.clientId ? { ...x, state: "sent", serverId: res.id } : x)));
       syncRef.current();
     } catch {
@@ -232,6 +259,8 @@ export function useThread(conversationId: string) {
     starred,
     status: !current ? "loading" : current.failed ? "error" : "ready",
     send,
+    /** Send files, a place or a friend, with an optional caption. */
+    sendExtra: (caption: string, extra: { files?: LocalAttachment[]; meta?: ChatShareMeta }, replyTo?: PendingMessage["replyTo"]) => send(caption, undefined, replyTo, extra),
     retry: (p: PendingMessage) => send(p.body, p),
     reload: () => syncRef.current(),
     actions,

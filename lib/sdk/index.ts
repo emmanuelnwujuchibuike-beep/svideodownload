@@ -16,6 +16,8 @@ export type {
   ApiEnvelope,
   BillingPlan,
   ChatAttachment,
+  ChatAttachmentInput,
+  ChatShareMeta,
   ChatConversation,
   ChatLastKind,
   ChatMember,

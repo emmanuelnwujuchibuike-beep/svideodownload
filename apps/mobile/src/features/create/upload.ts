@@ -132,11 +132,11 @@ async function sendPieces(mediaId: string, m: PickedMedia, partBytes: number, on
   if (finished.size < total) throw new Error("Some of the video is still uploading. Try again.");
 }
 
-/** Upload a reel's or story's file (or a cover) and answer its public address. */
-export async function uploadFile(uri: string, mime: string, kind: "image" | "video", onProgress?: (fraction: number) => void, sizeBytes = 0): Promise<string> {
+/** Upload a reel's or story's file (or a cover, or a chat attachment) and answer its public address. */
+export async function uploadFile(uri: string, mime: string, kind: "image" | "video" | "audio" | "document", onProgress?: (fraction: number) => void, sizeBytes = 0, ext?: string): Promise<string> {
   const api = getApi();
   return retry(async () => {
-    const plan = await api.presignUpload(kind, extOf(mime));
+    const plan = await api.presignUpload(kind, ext ?? extOf(mime));
     if (plan.backend === "r2") {
       await put(plan.uploadUrl, uri, { "Content-Type": mime, "Cache-Control": CACHE }, (sent) => sizeBytes && onProgress?.(Math.min(0.99, sent / sizeBytes)));
       return plan.publicUrl;

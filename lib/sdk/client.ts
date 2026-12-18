@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
+import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -375,7 +375,7 @@ export class FrenzsaveClient {
     return (await this.action<{ captions: { text: string; style: string }[] }>(`/api/compose/captions`, { method: "POST", body: { draftId, seed } })).captions;
   }
   /** Where a reel's or story's file goes. */
-  presignUpload(kind: "video" | "image", ext: string): Promise<MediaUploadPlan> {
+  presignUpload(kind: "video" | "image" | "audio" | "document", ext: string): Promise<MediaUploadPlan> {
     return this.request<MediaUploadPlan>(`/api/uploads/presign`, { method: "POST", body: { kind, ext } });
   }
   /** Publish a reel, a story, or a single-file post from an uploaded file. */
@@ -403,8 +403,12 @@ export class FrenzsaveClient {
     return this.action(`/api/block/${enc(userId)}`, { method: "DELETE" });
   }
 
-  /** Send a text message, optionally as a reply (`replyToId`). `clientId` makes a retried send safe (the server dedupes on it). */
-  sendMessage(input: { conversationId: string; body: string; clientId: string; replyToId?: string }): Promise<{ ok: true; id: string; duplicate: boolean }> {
+  /**
+   * Send a message, optionally as a reply (`replyToId`). `clientId` makes a retried send safe (the server dedupes on
+   * it). `attachments` (≤10, uploaded first with presignUpload) and `metadata` (a place or a friend) may go with an
+   * empty body.
+   */
+  sendMessage(input: { conversationId: string; body: string; clientId: string; replyToId?: string; attachments?: ChatAttachmentInput[]; metadata?: ChatShareMeta }): Promise<{ ok: true; id: string; duplicate: boolean }> {
     return this.action(`/api/messages`, { method: "POST", body: input });
   }
 

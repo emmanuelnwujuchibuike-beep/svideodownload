@@ -4,7 +4,9 @@
  * render natively. Kept honest: a message the app can't show says so — it is
  * never hidden or replaced with something it isn't.
  */
-import type { ChatConversation, ChatMessage } from "@frenzsave/sdk";
+import type { ChatConversation, ChatMessage, ChatShareMeta } from "@frenzsave/sdk";
+
+import type { LocalAttachment } from "./send-files";
 
 /** A message shown before the server confirms it. */
 export interface PendingMessage {
@@ -16,6 +18,12 @@ export interface PendingMessage {
   serverId?: string;
   /** The message this one answers, shown as a quote on the pending bubble. */
   replyTo?: { id: string; body: string; senderId: string; deleted: boolean } | null;
+  /** Files going with it; each is uploaded before the message is sent. */
+  files?: LocalAttachment[];
+  /** How far the uploads are, 0–1. */
+  progress?: number;
+  /** A shared place or friend. */
+  meta?: ChatShareMeta;
 }
 
 /** Merge a delta (`?since=`) into the thread: edits replace by id, new ones append, oldest first. */

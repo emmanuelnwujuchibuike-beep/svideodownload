@@ -22,14 +22,16 @@ import { AppText, Avatar, Button, EmptyState, Icon } from "@/components/ui";
 import { ChatOptionsSheet } from "@/features/chat/ChatOptions";
 import { GiftSheet } from "@/features/gift/GiftSheet";
 import { bubbleContent, dayLabel, type PendingMessage } from "@/features/chat/chat-state";
-import { ChatPickerSheet, ChatSearchSheet, MembersSheet, MessageActionsSheet, PollBubble, PollComposerSheet, ReactorsSheet, StarredSheet } from "@/features/chat/ChatSheets";
+import { AttachSheet, type AttachChoice } from "@/features/chat/AttachSheet";
+import { ChatPickerSheet, ChatSearchSheet, MembersSheet, MessageActionsSheet, PeoplePickerSheet, PollBubble, PollComposerSheet, ReactorsSheet, StarredSheet } from "@/features/chat/ChatSheets";
+import { AttachError, currentPlace, pickChatFiles, pickChatMedia, type LocalAttachment } from "@/features/chat/send-files";
+import { VoiceRecorder } from "@/features/chat/VoiceRecorder";
 import { typingSettingOn, useOnline, useTyping } from "@/features/chat/live";
 import { nextReaction, pollIdOf, quoteText, typingLabel, type MessageAction } from "@/features/chat/message-actions";
 import { useThread } from "@/features/chat/use-chat";
 import { useMe } from "@/features/me/use-me";
 import { Sticker } from "@/features/gift/Sticker";
 import { getApi } from "@/lib/api";
-import { choose } from "@/lib/choose";
 import { clockTime } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -75,6 +77,39 @@ function Bubble({ mine, tail, highlight, children }: { mine: boolean; tail: bool
     );
   }
   return <View style={[shape, { alignSelf: "flex-start", backgroundColor: theme.colors.bubbleTheirs, borderWidth: highlight ? 2 : theme.scheme === "light" ? 1 : 0, borderColor: highlight ? theme.colors.accentInk : theme.colors.border }]}>{children}</View>;
+}
+
+/** What a message being sent carries, from the phone: photos and videos as thumbnails, files and voice notes as chips. */
+function PendingFiles({ files }: { files: LocalAttachment[] }) {
+  const { theme } = useTheme();
+  const pics = files.filter((f) => f.kind === "image" || f.kind === "video");
+  const others = files.filter((f) => f.kind !== "image" && f.kind !== "video");
+  return (
+    <View style={{ gap: 6, marginBottom: 4 }}>
+      {pics.length ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, maxWidth: 224 }}>
+          {pics.slice(0, 4).map((f) => (
+            <View key={f.key} style={{ width: pics.length === 1 ? 220 : 108, height: pics.length === 1 ? 220 : 108, borderRadius: 12, overflow: "hidden", backgroundColor: theme.colors.fill }}>
+              <Image source={{ uri: f.uri }} style={{ width: "100%", height: "100%" }} resizeMode="cover" accessibilityLabel={f.kind === "video" ? "Video" : "Photo"} />
+              {f.kind === "video" ? (
+                <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
+                  <Icon name="play-circle" size={36} color={theme.colors.onGradient} />
+                </View>
+              ) : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {others.map((f) => (
+        <View key={f.key} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Icon name={f.kind === "audio" ? "mic" : "document-text"} size={16} color={theme.colors.onGradient} />
+          <AppText variant="callout" numberOfLines={1} style={{ color: theme.colors.onGradient, flexShrink: 1 }}>
+            {f.waveform ? "Voice message" : f.name}
+          </AppText>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 /** The quoted message a reply answers, inside the bubble. */
@@ -178,7 +213,8 @@ export default function ChatScreen() {
   const [menuFor, setMenuFor] = useState<ChatMessage | null>(null);
   const [reactorsFor, setReactorsFor] = useState<string | null>(null);
   const [forwarding, setForwarding] = useState<ChatMessage | null>(null);
-  const [sheet, setSheet] = useState<null | "poll" | "search" | "starred" | "members" | "options">(null);
+  const [sheet, setSheet] = useState<null | "poll" | "search" | "starred" | "members" | "options" | "attach" | "contact">(null);
+  const [recording, setRecording] = useState(false);
   const [chatTheme, setChatTheme] = useState<string | null>(null);
   const [chatType, setChatType] = useState<"direct" | "group" | "secret" | null>(null);
   const [gifting, setGifting] = useState(false);
@@ -325,8 +361,47 @@ export default function ChatScreen() {
     return members.filter((x) => x.id !== viewerId).map((x) => ({ userId: x.id, name: x.displayName || `@${x.handle}`, avatarUrl: x.avatarUrl }));
   }, [chatType, isGroup, otherId, params.title, params.avatar, members, viewerId]);
   const canGift = giftRecipients.length > 0;
-  const openAttach = () =>
-    choose("Send", [...(canGift ? [{ label: "Gift", run: () => setGifting(true) }] : []), { label: "Poll", run: () => setSheet("poll") }]);
+  const openAttach = () => setSheet("attach");
+  /** Send files (a caption from the text box goes with them, and the reply being written). */
+  const sendFiles = (files: LocalAttachment[]) => {
+    const caption = text.trim();
+    setText("");
+    const quote = replyTo ? { id: replyTo.id, body: replyTo.body, senderId: replyTo.senderId, deleted: !!replyTo.deletedAt } : null;
+    setReplyTo(null);
+    void thread.sendExtra(caption, { files }, quote);
+  };
+  const attachFailed = (e: unknown) => Alert.alert("Couldn't add that", e instanceof AttachError || e instanceof Error ? e.message : "Try again.");
+  const onAttach = (c: AttachChoice) => {
+    setSheet(null);
+    // the picker opens once the sheet has gone (iOS can't show two at once)
+    setTimeout(() => {
+      switch (c) {
+        case "library":
+        case "camera":
+          void pickChatMedia(c).then((f) => f && sendFiles(f), attachFailed);
+          break;
+        case "document":
+        case "audio":
+          void pickChatFiles(c).then((f) => f && sendFiles(f), attachFailed);
+          break;
+        case "location":
+          Alert.alert("Share your location?", "Everyone in this chat will see where you are now.", [
+            { text: "Cancel", style: "cancel" },
+            { text: "Share", onPress: () => void currentPlace().then((meta) => void thread.sendExtra("", { meta }), attachFailed) },
+          ]);
+          break;
+        case "contact":
+          setSheet("contact");
+          break;
+        case "poll":
+          setSheet("poll");
+          break;
+        case "gift":
+          setGifting(true);
+          break;
+      }
+    }, 350);
+  };
 
   // The chat's shared theme (set here or on the website) paints a wash over the chat ground. Fails open to the default.
   useEffect(() => {
@@ -421,7 +496,7 @@ export default function ChatScreen() {
             }
             ListEmptyComponent={
               <View style={{ transform: [{ scaleY: -1 }] }}>
-                <EmptyState icon="hand-left-outline" title="Say hello" body="Messages you send here also appear on frenzsave.com." tag={null} />
+                <EmptyState icon="paper-plane-outline" title="Say hello" body={isGroup ? "Send the first message to get this group talking." : "Send the first message to start the conversation."} tag={null} />
               </View>
             }
             renderItem={({ item }) => {
@@ -441,13 +516,24 @@ export default function ChatScreen() {
                     <View style={{ opacity: failedSend ? 0.6 : 0.85 }}>
                       <Bubble mine tail>
                         {item.p.replyTo ? <ReplyQuote replyTo={item.p.replyTo} mine who={nameOf(item.p.replyTo.senderId)} /> : null}
-                        <AppText variant="body" style={{ color: theme.colors.onGradient }}>
-                          {item.p.body}
-                        </AppText>
+                        {item.p.files?.length ? <PendingFiles files={item.p.files} /> : null}
+                        {item.p.meta ? (
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                            <Icon name={item.p.meta.kind === "location" ? "location" : "person"} size={16} color={theme.colors.onGradient} />
+                            <AppText variant="callout" style={{ color: theme.colors.onGradient }}>
+                              {item.p.meta.kind === "location" ? (item.p.meta.label ?? "Your location") : `Contact: ${item.p.meta.displayName}`}
+                            </AppText>
+                          </View>
+                        ) : null}
+                        {item.p.body ? (
+                          <AppText variant="body" style={{ color: theme.colors.onGradient }}>
+                            {item.p.body}
+                          </AppText>
+                        ) : null}
                       </Bubble>
                     </View>
                     <AppText variant="caption" tone={failedSend ? "danger" : "secondary"} style={{ alignSelf: "flex-end" }}>
-                      {failedSend ? "Not sent · Tap to retry" : "Sending…"}
+                      {failedSend ? "Not sent · Tap to retry" : item.p.files?.length && (item.p.progress ?? 0) < 1 ? `Uploading ${Math.round((item.p.progress ?? 0) * 100)}%` : "Sending…"}
                     </AppText>
                   </Pressable>
                 );
@@ -536,14 +622,24 @@ export default function ChatScreen() {
         ) : null}
 
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.sm, paddingBottom: Math.max(insets.bottom, theme.spacing.sm), backgroundColor: wash ? theme.colors.transparent : theme.colors.chatGround }}>
+          {recording ? (
+            <View style={{ flex: 1 }}>
+              <VoiceRecorder
+                onCancel={() => setRecording(false)}
+                onError={(m) => (setRecording(false), Alert.alert("Voice note", m))}
+                onSend={(a) => (setRecording(false), sendFiles([a]))}
+              />
+            </View>
+          ) : (
+          <>
           {!editing ? (
-            <GlassButton icon="add" accessibilityLabel="Attach: poll, gift" size={46} onPress={openAttach} />
+            <GlassButton icon="add" accessibilityLabel="Send a photo, video, file, voice note, location, contact, poll or gift" size={46} onPress={openAttach} />
           ) : null}
           <GlassSurface style={{ flex: 1, borderRadius: 23 }}>
           <TextInput
             ref={inputRef}
             accessibilityLabel="Message"
-            placeholder={editing ? "Edit message" : "Message"}
+            placeholder={editing ? "Edit your message…" : replyTo ? "Write a reply…" : "Send a chat"}
             placeholderTextColor={theme.colors.textSecondary}
             value={text}
             onChangeText={onType}
@@ -562,11 +658,22 @@ export default function ChatScreen() {
             }}
           />
           </GlassSurface>
+          {/* an empty box shows the microphone: tap to record a voice note */}
+          {!text.trim() && !editing ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Record a voice note" onPress={() => (typing.clearTyping(), setRecording(true))} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+              <LinearGradient colors={theme.colors.gradientButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" }}>
+                <Icon name="mic" size={22} color={theme.colors.onGradient} />
+              </LinearGradient>
+            </Pressable>
+          ) : (
           <Pressable accessibilityRole="button" accessibilityLabel={editing ? "Save edit" : "Send"} disabled={!text.trim()} onPress={send} style={({ pressed }) => ({ opacity: text.trim() ? 1 : 0.45, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
             <LinearGradient colors={theme.colors.gradientButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" }}>
               <Icon name={editing ? "checkmark" : "arrow-up"} size={22} color={theme.colors.onGradient} />
             </LinearGradient>
           </Pressable>
+          )}
+          </>
+          )}
         </View>
       </KeyboardAvoidingView>
 
@@ -583,6 +690,18 @@ export default function ChatScreen() {
           setForwarding(null);
           if (sent === 0) failed("forward");
           else if (sent < ids.length) Alert.alert("Forwarded to some chats", `Sent to ${sent} of ${ids.length}. Some chats may not accept messages right now.`);
+        }}
+      />
+      <AttachSheet visible={sheet === "attach"} hide={canGift ? [] : ["gift"]} onClose={() => setSheet(null)} onPick={onAttach} />
+      <PeoplePickerSheet
+        visible={sheet === "contact"}
+        title="Share a contact"
+        multi={false}
+        confirmLabel="Share"
+        onClose={() => setSheet(null)}
+        onDone={async ([p]) => {
+          setSheet(null);
+          if (p) void thread.sendExtra("", { meta: { kind: "contact", friendId: p.id, displayName: p.displayName || `@${p.handle}`, handle: p.handle, avatarUrl: p.avatarUrl } });
         }}
       />
       <PollComposerSheet conversationId={id} visible={sheet === "poll"} onClose={() => setSheet(null)} onSent={() => thread.reload()} />

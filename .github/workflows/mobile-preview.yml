@@ -172,8 +172,3 @@ jobs:
             echo "Build $id ($prof): $st $url"
             echo "- $prof: **${st:-still building}** ${url:-https://expo.dev/accounts/emmanuelstudio/projects/frenz/builds/$id}" >> "$GITHUB_STEP_SUMMARY"
           done
-            url=$(echo "$out" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const b=JSON.parse(s);console.log(b.artifacts?.applicationArchiveUrl||b.artifacts?.buildUrl||"")}catch{console.log("")}})')
-            prof=$(echo "$out" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const b=JSON.parse(s);console.log(b.platform+" "+b.buildProfile)}catch{console.log("")}})')
-            echo "Build $id ($prof): $st $url"
-            echo "- $prof: **$st** ${url:-https://expo.dev/accounts/emmanuelstudio/projects/frenz/builds/$id}" >> "$GITHUB_STEP_SUMMARY"
-          done

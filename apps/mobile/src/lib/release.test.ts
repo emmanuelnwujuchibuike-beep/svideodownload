@@ -45,3 +45,47 @@ describe("every build stays up to date", () => {
     ]);
   });
 });
+
+/** Every multi-line `run: |` script in a workflow, de-indented. */
+export const runScripts = (wf: string): string[] => {
+  const lines = wf.split("\n");
+  const out: string[] = [];
+  lines.forEach((line, i) => {
+    const m = line.match(/^(\s*)(?:- )?run: \|\s*$/);
+    if (!m) return;
+    const body: string[] = [];
+    let indent = -1;
+    for (let j = i + 1; j < lines.length; j++) {
+      const l = lines[j]!;
+      if (l.trim() === "") {
+        body.push("");
+        continue;
+      }
+      const ind = l.length - l.trimStart().length;
+      if (indent < 0) indent = ind;
+      if (ind < indent || ind <= m[1]!.length) break;
+      body.push(l.slice(indent));
+    }
+    out.push(body.join("\n"));
+  });
+  return out;
+};
+
+describe("the release scripts are valid shell", () => {
+  it("every step parses (a stray `done` failed a release after the builds finished)", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const parses = (script: string) => {
+      try {
+        execFileSync("bash", ["-n"], { input: script, stdio: ["pipe", "ignore", "ignore"] });
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const scripts = runScripts(workflow);
+    expect(scripts.length).toBeGreaterThan(3);
+    for (const s of scripts) expect(parses(s), s.slice(0, 200)).toBe(true);
+    // teeth: the same check catches the broken shape
+    expect(parses("for i in 1; do\n  echo $i\ndone\n  echo x\ndone")).toBe(false);
+  });
+});

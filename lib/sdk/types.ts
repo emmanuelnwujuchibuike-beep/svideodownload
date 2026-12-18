@@ -292,6 +292,15 @@ export const PROFILE_MOODS = ["Inspired", "Focused", "Relaxed", "Excited", "Crea
 export type ProfileMood = (typeof PROFILE_MOODS)[number];
 export const PROFILE_ACCENT_KEYS = ["blue", "violet", "emerald", "rose", "amber", "cyan"] as const;
 export type ProfileAccent = (typeof PROFILE_ACCENT_KEYS)[number];
+/** The website's names for each accent (lib/social/profile-moods PROFILE_ACCENTS; a test keeps them equal). */
+export const PROFILE_ACCENT_LABELS: Record<ProfileAccent, string> = {
+  blue: "Electric Blue",
+  violet: "Royal Purple",
+  emerald: "Emerald",
+  rose: "Rose",
+  amber: "Amber",
+  cyan: "Cyan",
+};
 
 /** GET/PUT /api/profile/location. */
 export interface MemberLocation {

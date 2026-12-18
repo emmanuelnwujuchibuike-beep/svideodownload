@@ -233,7 +233,7 @@ export class FrenzsaveClient {
 
   /** Your country, city and who sees them. */
   async location(signal?: AbortSignal): Promise<MemberLocation | null> {
-    return (await this.action<{ location: MemberLocation | null }>(`/api/profile/location`, { signal })).location;
+    return (await this.action<{ location: MemberLocation | null }>(`/api/profile/location`, { method: "GET", signal })).location;
   }
   /** Set or clear your country and city (both empty clears the place). */
   saveLocation(loc: MemberLocation): Promise<{ ok: true; location: MemberLocation }> {
@@ -241,7 +241,7 @@ export class FrenzsaveClient {
   }
   /** Every privacy setting, with the website's defaults. */
   async privacySettings(signal?: AbortSignal): Promise<PrivacySettings> {
-    return (await this.action<{ settings: PrivacySettings }>(`/api/privacy`, { query: { all: 1 }, signal })).settings;
+    return (await this.action<{ settings: PrivacySettings }>(`/api/privacy`, { method: "GET", query: { all: 1 }, signal })).settings;
   }
   /** Save any subset of privacy settings. */
   savePrivacy(patch: PrivacySettings): Promise<{ ok: true }> {
@@ -249,7 +249,7 @@ export class FrenzsaveClient {
   }
   /** Your notification settings. */
   async notificationSettings(signal?: AbortSignal): Promise<NotificationSettings> {
-    return (await this.action<{ settings: NotificationSettings }>(`/api/notification-settings`, { signal })).settings;
+    return (await this.action<{ settings: NotificationSettings }>(`/api/notification-settings`, { method: "GET", signal })).settings;
   }
   /** Save any subset of notification settings. */
   saveNotificationSettings(patch: Partial<NotificationSettings>): Promise<{ ok: true }> {
@@ -257,7 +257,7 @@ export class FrenzsaveClient {
   }
   /** Your own online status. */
   async myPresence(userId: string, signal?: AbortSignal): Promise<PresenceStatus> {
-    const r = await this.action<{ statuses?: Record<string, string> }>(`/api/presence-status`, { query: { ids: userId }, signal });
+    const r = await this.action<{ statuses?: Record<string, string> }>(`/api/presence-status`, { method: "GET", query: { ids: userId }, signal });
     return (r.statuses?.[userId] as PresenceStatus | undefined) ?? "available";
   }
   /** Set your online status. */
@@ -284,9 +284,13 @@ export class FrenzsaveClient {
   changePassword(password: string, code?: string): Promise<{ ok: true }> {
     return this.request(`/api/v1/app/security/password`, { method: "POST", body: { password, ...(code ? { code } : {}) } });
   }
+  /** "Download my data": the whole export as JSON (GET /api/account/export). */
+  exportData(): Promise<Record<string, unknown>> {
+    return this.action(`/api/account/export`, { method: "GET", timeoutMs: 60_000 });
+  }
   /** Whether account deletion is requested, and when it purges. */
   deletionState(signal?: AbortSignal): Promise<DeletionState> {
-    return this.action(`/api/account/delete`, { signal });
+    return this.action(`/api/account/delete`, { method: "GET", signal });
   }
   /** Request account deletion (a grace period applies; refused while money is still held). */
   requestDeletion(): Promise<DeletionState & { ok: true }> {
@@ -411,7 +415,7 @@ export class FrenzsaveClient {
    */
   async action<T = { ok: true }>(
     path: string,
-    opts: { method?: RequestOptions["method"]; body?: unknown; query?: RequestOptions["query"]; signal?: AbortSignal } = {},
+    opts: { method?: RequestOptions["method"]; body?: unknown; query?: RequestOptions["query"]; signal?: AbortSignal; timeoutMs?: number } = {},
   ): Promise<T> {
     const url = this.buildUrl(path, opts.query);
     const headers: Record<string, string> = { Accept: "application/json" };
@@ -423,12 +427,13 @@ export class FrenzsaveClient {
     const ctrl = new AbortController();
     const onAbort = () => ctrl.abort();
     opts.signal?.addEventListener("abort", onAbort, { once: true });
-    const timer = setTimeout(() => ctrl.abort(new DOMExceptionLike("timeout")), this.timeoutMs);
+    const timer = setTimeout(() => ctrl.abort(new DOMExceptionLike("timeout")), opts.timeoutMs ?? this.timeoutMs);
 
     let res: Response;
     try {
       res = await this.fetchImpl(url, {
-        method: opts.method ?? "POST",
+        // no method given: a read is GET, a call with a body is POST (reads used to go out as POST and were refused)
+        method: opts.method ?? (opts.body !== undefined ? "POST" : "GET"),
         headers,
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
         signal: ctrl.signal,
@@ -449,7 +454,8 @@ export class FrenzsaveClient {
     }
     if (res.ok) return (json ?? { ok: true }) as T;
     const message = typeof json?.error === "string" ? (json.error as string) : `Request failed (${res.status}).`;
-    throw new FrenzsaveError(res.status >= 500 ? "upstream_error" : "bad_request", message, res.status);
+    // the JSON body rides along as `details` (e.g. account deletion's 409 lists its `reasons`)
+    throw new FrenzsaveError(res.status >= 500 ? "upstream_error" : "bad_request", message, res.status, json ?? undefined);
   }
 
   /* ------------------------------ internals ------------------------------ */

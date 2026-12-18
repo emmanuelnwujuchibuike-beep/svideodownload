@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { COUNTRY_CODES } from "@/lib/geo/countries";
-import { PROFILE_ACCENT_KEYS as SERVER_ACCENTS, PROFILE_MOODS as SERVER_MOODS } from "@/lib/social/profile-moods";
+import { PROFILE_ACCENTS as SERVER_ACCENT_LIST, PROFILE_ACCENT_KEYS as SERVER_ACCENTS, PROFILE_MOODS as SERVER_MOODS } from "@/lib/social/profile-moods";
 
-import { COUNTRIES, countryNameOf, FrenzsaveClient, PROFILE_ACCENT_KEYS, PROFILE_MOODS } from "./index";
+import { COUNTRIES, countryNameOf, FrenzsaveClient, PROFILE_ACCENT_KEYS, PROFILE_ACCENT_LABELS, PROFILE_MOODS } from "./index";
 
 /* The app's Profile and Settings calls: each pinned to the website's route, method and body, and the lists the app
    offers pinned to the server's own, so a choice the server would reject can never be offered. */
@@ -11,7 +11,7 @@ import { COUNTRIES, countryNameOf, FrenzsaveClient, PROFILE_ACCENT_KEYS, PROFILE
 function harness(json: unknown = { ok: true }) {
   const calls: { url: URL; method: string; body: unknown; auth: string | null }[] = [];
   const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
-    calls.push({ url: new URL(String(url)), method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : undefined, auth: new Headers(init?.headers).get("authorization") });
+    calls.push({ url: new URL(String(url)), method: init?.method ?? "(none)", body: init?.body ? JSON.parse(String(init.body)) : undefined, auth: new Headers(init?.headers).get("authorization") });
     return new Response(JSON.stringify(json), { status: 200, headers: { "content-type": "application/json" } });
   });
   return { api: new FrenzsaveClient({ baseUrl: "https://frenz.test", getToken: () => "jwt", fetch: fetchImpl as unknown as typeof fetch, client: "ios" }), calls };
@@ -21,6 +21,7 @@ describe("lists the app offers match the server's", () => {
   it("moods and accents", () => {
     expect([...PROFILE_MOODS]).toEqual([...SERVER_MOODS]);
     expect([...PROFILE_ACCENT_KEYS]).toEqual([...SERVER_ACCENTS]);
+    expect(Object.fromEntries(SERVER_ACCENT_LIST.map((a) => [a.key, a.label]))).toEqual(PROFILE_ACCENT_LABELS);
   });
   it("countries, with a name for each", () => {
     expect(COUNTRIES.map(([c]) => c)).toEqual([...COUNTRY_CODES]);
@@ -40,6 +41,13 @@ describe("account calls hit the website's routes with the Bearer token", () => {
     ["requestDeletion", (a: FrenzsaveClient) => a.requestDeletion(), "POST", "/api/account/delete", undefined],
     ["cancelDeletion", (a: FrenzsaveClient) => a.cancelDeletion(), "DELETE", "/api/account/delete", undefined],
     ["block", (a: FrenzsaveClient) => a.block("u-2"), "POST", "/api/block/u-2", undefined],
+    // reads must say GET: the plain-route helper sends POST when no method is given
+    ["location", (a: FrenzsaveClient) => a.location(), "GET", "/api/profile/location", undefined],
+    ["privacySettings", (a: FrenzsaveClient) => a.privacySettings(), "GET", "/api/privacy", undefined],
+    ["notificationSettings", (a: FrenzsaveClient) => a.notificationSettings(), "GET", "/api/notification-settings", undefined],
+    ["myPresence", (a: FrenzsaveClient) => a.myPresence("me"), "GET", "/api/presence-status", undefined],
+    ["deletionState", (a: FrenzsaveClient) => a.deletionState(), "GET", "/api/account/delete", undefined],
+    ["exportData", (a: FrenzsaveClient) => a.exportData(), "GET", "/api/account/export", undefined],
   ] as const)("%s", async (_n, call, method, path, body) => {
     const { api, calls } = harness();
     await call(api);
@@ -59,5 +67,30 @@ describe("account calls hit the website's routes with the Bearer token", () => {
     const { api, calls } = harness({ statuses: { me: "busy" } });
     expect(await api.myPresence("me")).toBe("busy");
     expect(calls[0]!.url.searchParams.get("ids")).toBe("me");
+  });
+});
+
+describe("a refused plain route keeps its body", () => {
+  it("deletion's 409 reasons reach the app as details", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ error: "Settle your money before deleting your account.", reasons: ["You have a balance."] }), { status: 409, headers: { "content-type": "application/json" } }));
+    const api = new FrenzsaveClient({ baseUrl: "https://frenz.test", getToken: () => "jwt", fetch: fetchImpl as unknown as typeof fetch, client: "ios" });
+    const err = await api.requestDeletion().catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 409, message: "Settle your money before deleting your account.", details: { reasons: ["You have a balance."] } });
+  });
+});
+
+describe("plain-route reads are GET", () => {
+  it.each([
+    ["search", (a: FrenzsaveClient) => a.search("ada")],
+    ["friends", (a: FrenzsaveClient) => a.friends()],
+    ["groupMembers", (a: FrenzsaveClient) => a.groupMembers("c-1")],
+    ["messageReactors", (a: FrenzsaveClient) => a.messageReactors("m-1")],
+    ["starredMessages", (a: FrenzsaveClient) => a.starredMessages()],
+    ["poll", (a: FrenzsaveClient) => a.poll("p-1")],
+  ] as const)("%s", async (_n, call) => {
+    const { api, calls } = harness({ items: [], members: [], reactors: [] });
+    await (call(api) as Promise<unknown>).catch(() => undefined);
+    expect(calls[0]!.method).toBe("GET");
+    expect(calls[0]!.body).toBeUndefined();
   });
 });

@@ -72,6 +72,7 @@ function RootStack() {
         <Stack.Screen name="edit-profile" options={{ title: "" }} />
         <Stack.Screen name="post/[id]" options={{ title: "" }} />
         <Stack.Screen name="history" options={{ title: "" }} />
+        <Stack.Screen name="history-view" options={{ headerShown: false, presentation: "fullScreenModal", animation: "fade" }} />
         <Stack.Screen
           name="arcade"
           options={{

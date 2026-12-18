@@ -36,6 +36,9 @@ export interface AppMediaPreview {
   thumbnail: string | null;
   durationSeconds: number | null;
   creator: string | null;
+  /** The poster's @username and profile picture, where the platform gave them (History's viewer shows them). */
+  creatorHandle: string | null;
+  creatorAvatar: string | null;
   formats: { formatId: string; kind: MediaFormat["kind"]; label: string; ext: string; filesize: number | null }[];
 }
 
@@ -46,6 +49,8 @@ export function toAppPreview(meta: VideoMetadata): AppMediaPreview {
     thumbnail: meta.thumbnail,
     durationSeconds: meta.durationSeconds,
     creator: meta.creator,
+    creatorHandle: meta.creatorHandle ?? null,
+    creatorAvatar: meta.creatorAvatar ?? null,
     formats: meta.formats.map((f) => ({ formatId: f.formatId, kind: f.kind, label: f.label, ext: f.ext, filesize: f.filesize })),
   };
 }

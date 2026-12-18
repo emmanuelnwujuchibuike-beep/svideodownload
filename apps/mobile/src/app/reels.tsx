@@ -362,6 +362,9 @@ const Reel = memo(function Reel({
   );
 });
 
+/** The reel you were on in each tab, so reopening Reels picks up where you left off (its list is kept too: feed-cache.ts). */
+const reelSpot = new Map<string, number>();
+
 export default function ReelsScreen() {
   const router = useRouter();
   const { theme } = useTheme();
@@ -390,7 +393,7 @@ export default function ReelsScreen() {
     if (flashTimer) clearTimeout(flashTimer);
     setFlashTimer(setTimeout(() => setShowMute(false), 800));
   }
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(() => reelSpot.get(params.tab === "ai" || params.tab === "following" ? params.tab : "for_you") ?? 0);
   // the reel whose comments are open in the sheet (the reel keeps its size and keeps playing above it)
   const [commentsFor, setCommentsFor] = useState<FeedItem | null>(null);
 
@@ -403,6 +406,9 @@ export default function ReelsScreen() {
     { format: "reel", type: tab === "ai" ? "ai_video" : undefined },
   );
   const items = needsSignIn ? [] : feed.items;
+  useEffect(() => {
+    reelSpot.set(tab, activeIndex);
+  }, [tab, activeIndex]);
 
   // FlatList requires this callback never to change identity; a lazy state initialiser keeps it stable.
   const [onViewable] = useState(
@@ -446,6 +452,8 @@ export default function ReelsScreen() {
                 onComments={setCommentsFor}
               />
             )}
+            // read once, when the list mounts (on opening, and on each tab, which remounts it): the reel you were on
+            initialScrollIndex={activeIndex > 0 && activeIndex < items.length ? activeIndex : undefined}
             pagingEnabled
             snapToInterval={height}
             decelerationRate="fast"
@@ -568,7 +576,7 @@ export default function ReelsScreen() {
                   accessibilityRole="tab"
                   accessibilityState={{ selected: on }}
                   onPress={() => {
-                    setActiveIndex(0);
+                    setActiveIndex(reelSpot.get(t.key) ?? 0);
                     setTab(t.key);
                   }}
                   style={{

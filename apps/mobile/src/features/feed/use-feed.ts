@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { getApi } from "@/lib/api";
 
+import { cachedFeed, keepFeed, lastFeed } from "./feed-cache";
 import { mergePage, replaceItem, toggled, withEmotion, withFollow, without, withRepost, newFeedSeed, type Reaction } from "./feed-state";
 
 export type FeedStatus = "loading" | "ready" | "refreshing" | "error";
@@ -20,6 +21,10 @@ interface Loaded {
   items: FeedItem[];
   cursor: string | null;
   error: string | null;
+  /** The arrangement this list was fetched with (its next pages use the same). */
+  seed: string;
+  /** When it was fetched (patches don't change it). */
+  at: number;
 }
 
 /**
@@ -34,37 +39,56 @@ export function useFeed(sort: FeedSort, sessionKey: string | null, opts: { forma
   const type = opts.type;
   // The surface (feed / reels / AI reels) is part of the sort slot of the key, so switching tabs never shows another tab's list.
   const surface = `${sort}:${format}:${type ?? "all"}`;
-  const key = `${surface}|${sessionKey ?? "anon"}|${nonce}`;
+  const base = `${surface}|${sessionKey ?? "anon"}`;
+  const key = `${base}|${nonce}`;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  // the key a pull-to-refresh asked for: that one is always fetched, never taken from the kept list
+  const [forced, setForced] = useState<string | null>(null);
+  const kept = forced === key ? null : cachedFeed(base);
 
   useEffect(() => {
+    // the tab's kept list: shown as it is, nothing fetched (feed-cache.ts)
+    if (kept) return;
     let live = true;
     getApi()
       .feed({ sort, limit: 12, format, type, seed })
       .then(
-        (page) => live && setLoaded({ key, items: page.items, cursor: page.nextCursor, error: null }),
-        (e: unknown) => live && setLoaded((prev) => ({ key, items: prev?.key.startsWith(`${surface}|`) ? prev.items : [], cursor: null, error: messageFor(e) })),
+        (page) => live && setLoaded({ key, items: page.items, cursor: page.nextCursor, error: null, seed, at: Date.now() }),
+        (e: unknown) => live && setLoaded((prev) => ({ key, items: prev?.key.startsWith(`${surface}|`) ? prev.items : [], cursor: null, error: messageFor(e), seed, at: 0 })),
       );
     return () => {
       live = false;
     };
-    // the seed changes only together with the key (refresh), never on its own
+    // the seed changes only together with the key (refresh), never on its own; `kept` is read for this key only
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, sort, format, type, surface]);
 
-  const current = loaded?.key === key ? loaded : null;
-  // A refresh keeps showing the last list (same sort and session) while the new one loads.
-  const sameFeed = loaded && loaded.key.split("|").slice(0, 2).join("|") === key.split("|").slice(0, 2).join("|");
-  const items = current?.items ?? (sameFeed ? loaded.items : []);
-  const status: FeedStatus = current ? (current.error && current.items.length === 0 ? "error" : "ready") : sameFeed && nonce > 0 ? "refreshing" : "loading";
+  // every change to a fetched list (a new page, a like, a hidden post) is kept for the next visit
+  useEffect(() => {
+    if (loaded && !loaded.error && loaded.at > 0) keepFeed(loaded.key.split("|").slice(0, 2).join("|"), { items: loaded.items, cursor: loaded.cursor, seed: loaded.seed, at: loaded.at });
+  }, [loaded]);
+
+  // a kept list shows on the very first render of the tab, so there's never a spinner frame before it
+  const current: Loaded | null = loaded?.key === key ? loaded : kept ? { key, items: kept.items, cursor: kept.cursor, error: null, seed: kept.seed, at: kept.at } : null;
+  /** Change the list on screen — the fetched one, or the kept one this tab opened with. */
+  const edit = (f: (l: Loaded) => Loaded) => setLoaded((prev) => {
+    const on = prev && prev.key === key ? prev : current;
+    return on ? f(on) : prev;
+  });
+  // A refresh keeps showing the last list (same tab and session) while the new one loads; so does a tab whose kept
+  // list has gone stale. Only a tab never seen before starts empty with the spinner.
+  const sameFeed = loaded && loaded.key.split("|").slice(0, 2).join("|") === base;
+  const shown = current?.items ?? (sameFeed ? loaded.items : (lastFeed(base)?.items ?? []));
+  const items = shown;
+  const status: FeedStatus = current ? (current.error && current.items.length === 0 ? "error" : "ready") : shown.length ? "refreshing" : "loading";
 
   async function loadMore() {
     if (loadingMore || !current?.cursor || current.error) return;
     setLoadingMore(true);
     try {
-      const page = await getApi().feed({ sort, cursor: current.cursor, limit: 12, format, type, seed });
-      setLoaded((prev) => (prev && prev.key === key ? { ...prev, items: mergePage(prev.items, page.items), cursor: page.nextCursor } : prev));
+      const page = await getApi().feed({ sort, cursor: current.cursor, limit: 12, format, type, seed: current.seed });
+      edit((l) => ({ ...l, items: mergePage(l.items, page.items), cursor: page.nextCursor }));
     } catch {
       /* a failed next page leaves what's shown; scrolling again retries */
     } finally {
@@ -73,7 +97,7 @@ export function useFeed(sort: FeedSort, sessionKey: string | null, opts: { forma
   }
 
   function patch(item: FeedItem) {
-    setLoaded((prev) => (prev ? { ...prev, items: replaceItem(prev.items, item) } : prev));
+    edit((l) => ({ ...l, items: replaceItem(l.items, item) }));
   }
 
   /** Optimistic like/save: flip now, undo if the server refuses. */
@@ -92,7 +116,7 @@ export function useFeed(sort: FeedSort, sessionKey: string | null, opts: { forma
   }
 
   function setItems(f: (items: FeedItem[]) => FeedItem[]) {
-    setLoaded((prev) => (prev ? { ...prev, items: f(prev.items) } : prev));
+    edit((l) => ({ ...l, items: f(l.items) }));
   }
 
   /** Wow with a flavour (long-press the heart): optimistic, undone if refused. */
@@ -157,6 +181,7 @@ export function useFeed(sort: FeedSort, sessionKey: string | null, opts: { forma
     /** Pull-to-refresh: a new arrangement, not the same list again. */
     refresh: () => {
       setSeed(newFeedSeed());
+      setForced(`${base}|${nonce + 1}`);
       setNonce((n) => n + 1);
     },
     loadMore,

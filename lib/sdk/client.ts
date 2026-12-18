@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
+import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -580,7 +580,7 @@ export class FrenzsaveClient {
     return this.action<ChatSettings>(`/api/conversations/${enc(conversationId)}`, { signal });
   }
   /** Change a chat's shared theme or disappearing-messages timer (null = off / the default look). */
-  saveChatSettings(conversationId: string, patch: { theme?: ChatTheme | null; disappearAfterSeconds?: number | null; wallpaperUrl?: string | null }): Promise<{ ok: true }> {
+  saveChatSettings(conversationId: string, patch: { theme?: ChatTheme | null; disappearAfterSeconds?: number | null; wallpaperUrl?: string | null; title?: string; avatarUrl?: string | null; onlyAdminsCanSend?: boolean }): Promise<{ ok: true }> {
     return this.action(`/api/conversations/${enc(conversationId)}`, { method: "PATCH", body: patch });
   }
   /** Your own look for one chat — the "Only you" wallpaper (it shows instead of the shared one). */
@@ -591,6 +591,10 @@ export class FrenzsaveClient {
   /** Set or clear (null) your own wallpaper for one chat; the picture must be uploaded first (presignUpload). */
   saveChatAppearance(conversationId: string, patch: { wallpaperUrl: string | null }): Promise<unknown> {
     return this.action(`/api/chat-appearance-preferences`, { method: "PATCH", body: { conversationId, ...patch } });
+  }
+  /** A chat's Media, links & files (newest first, 60 a page): pass the last page's nextBefore for the next. */
+  chatMedia(conversationId: string, tab: ChatMediaTab, before?: string | null, signal?: AbortSignal): Promise<ChatMediaPage> {
+    return this.action<ChatMediaPage>(`/api/conversations/${encodeURIComponent(conversationId)}/media`, { query: before ? { tab, before } : { tab }, signal });
   }
   /** Report a post, comment or member for review. */
   report(targetType: ReportTarget, targetId: string, reason: string, note?: string): Promise<{ ok: true }> {

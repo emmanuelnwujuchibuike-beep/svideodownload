@@ -184,6 +184,8 @@ export interface ChatSettings {
   id: string;
   type: "direct" | "group" | "secret";
   title: string | null;
+  /** A group's own photo (null: the members' faces stand in). */
+  avatarUrl?: string | null;
   other: { id: string; handle: string; displayName: string; avatarUrl: string | null; isVerified: boolean } | null;
   viewerRole: "owner" | "admin" | "member" | null;
   onlyAdminsCanSend: boolean;
@@ -277,6 +279,34 @@ export interface ChatAttachmentInput {
 }
 
 /** A shared place or friend (POST /api/messages `metadata`). */
+/** One file in a chat's Media / Files tab (lib/social/conversation-media.ts). */
+export interface ChatMediaItem {
+  id: string;
+  messageId: string;
+  createdAt: string;
+  kind: "image" | "video" | "audio" | "document";
+  url: string;
+  thumbnailUrl: string | null;
+  width: number | null;
+  height: number | null;
+  durationMs: number | null;
+  filename: string | null;
+  mimeType: string | null;
+  sizeBytes: number | null;
+}
+/** One web link written in a chat (never a Secret Chat's). */
+export interface ChatLinkItem {
+  id: string;
+  messageId: string;
+  createdAt: string;
+  url: string;
+  host: string;
+}
+export type ChatMediaTab = "media" | "links" | "files";
+export type ChatMediaPage =
+  | { tab: "links"; items: ChatLinkItem[]; nextBefore: string | null }
+  | { tab: "media" | "files"; items: ChatMediaItem[]; nextBefore: string | null };
+
 export type ChatShareMeta =
   | { kind: "location"; lat: number; lng: number; label: string | null }
   | { kind: "contact"; friendId: string; displayName: string; handle: string; avatarUrl: string | null };

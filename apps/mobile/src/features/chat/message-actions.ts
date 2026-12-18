@@ -100,3 +100,15 @@ export function pollDraftError(question: string, options: string[]): string | nu
   if (question.trim().length > 300 || filled.some((o) => o.length > 100)) return "That's too long.";
   return null;
 }
+
+/** Swipe a message right to reply: how far it slides, where a reply fires, and when the swipe (not the list) owns it. */
+export const SWIPE_MAX = 72;
+export const SWIPE_FIRE = 56;
+export function swipeClaims(dx: number, dy: number): boolean {
+  return dx > 12 && dx > Math.abs(dy) * 2;
+}
+/** The bubble's slide for a finger at dx: follows it, then eases off past the end (never left of where it sits). */
+export function swipeOffset(dx: number): number {
+  if (dx <= 0) return 0;
+  return dx <= SWIPE_MAX ? dx : SWIPE_MAX + (dx - SWIPE_MAX) * 0.2;
+}

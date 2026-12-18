@@ -11,7 +11,7 @@
  *   StarredSheet         your starred messages
  *   MembersSheet         a group's members; add people; leave
  */
-import { MESSAGE_REACTIONS, type ChatConversation, type ChatMember, type ChatMessage, type ChatPoll, type ChatReactor, type ChatSearchHit, type FriendUser } from "@frenzsave/sdk";
+import { MESSAGE_REACTIONS, type ChatConversation, type ChatMember, type ChatMessage, type ChatPoll, type ChatReactor, type ChatSearchHit, type ChatSettings, type FriendUser } from "@frenzsave/sdk";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, TextInput, View } from "react-native";
 
@@ -22,6 +22,7 @@ import { chatTime } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 
 import { conversationTitle } from "./chat-state";
+import { GroupSettings } from "./GroupSettings";
 import { messageActions, myReaction, pollDraftError, pollShares, quoteText, withVote, type MessageAction } from "./message-actions";
 
 /* ─────────────────────────────── message menu ─────────────────────────────── */
@@ -565,7 +566,7 @@ function StarredBody({ conversationId, onOpen }: { conversationId?: string; onOp
 
 const ROLE_LABEL: Record<ChatMember["role"], string> = { owner: "Owner", admin: "Admin", member: "" };
 
-export function MembersSheet({ visible, conversationId, viewerId, onClose, onLeft }: { visible: boolean; conversationId: string; viewerId: string | null; onClose(): void; onLeft(): void }) {
+export function MembersSheet({ visible, conversationId, viewerId, onClose, onLeft, onSettings }: { visible: boolean; conversationId: string; viewerId: string | null; onClose(): void; onLeft(): void; onSettings?(s: ChatSettings): void }) {
   const { theme } = useTheme();
   const [members, setMembers] = useState<ChatMember[] | null>(null);
   const [adding, setAdding] = useState(false);
@@ -635,7 +636,12 @@ export function MembersSheet({ visible, conversationId, viewerId, onClose, onLef
           <FlatList
             data={members}
             keyExtractor={(m) => m.id}
-            ListHeaderComponent={canManage ? <SheetRow icon={<Icon name="person-add-outline" size={20} color={theme.colors.brand} />} label="Add people" onPress={() => setAdding(true)} /> : undefined}
+            ListHeaderComponent={
+              <>
+                <GroupSettings conversationId={conversationId} canManage={canManage} onSettings={onSettings} />
+                {canManage ? <SheetRow icon={<Icon name="person-add-outline" size={20} color={theme.colors.brand} />} label="Add people" onPress={() => setAdding(true)} /> : null}
+              </>
+            }
             ListFooterComponent={<SheetRow icon={<Icon name="exit-outline" size={20} color={theme.colors.danger} />} label="Leave group" danger onPress={leave} />}
             renderItem={({ item }) => (
               <Pressable

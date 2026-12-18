@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const schema = z.object({
   title: z.string().trim().min(1).max(GROUP_TITLE_MAX).optional(),
-  avatarUrl: z.string().url().nullable().optional(),
+  avatarUrl: z.string().url().refine(isOwnStorageUrl, "Upload the photo first.").nullable().optional(),
   onlyAdminsCanSend: z.boolean().optional(),
   /** Disappearing messages (Part 11b) — null/omit-with-explicit-null turns it off. */
   disappearAfterSeconds: z.number().int().positive().nullable().optional(),
@@ -51,6 +51,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       id: view.id,
       type: view.type,
       title: view.title,
+      avatarUrl: view.avatarUrl,
       other,
       viewerRole: view.viewerRole,
       onlyAdminsCanSend: view.onlyAdminsCanSend,

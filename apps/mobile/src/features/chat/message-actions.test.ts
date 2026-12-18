@@ -100,3 +100,20 @@ describe("polls", () => {
     expect(pollDraftError("Q", ["a", "b"])).toBeNull();
   });
 });
+
+describe("swipe to reply", () => {
+  it("takes a mostly sideways rightward drag, and leaves scrolling to the list", async () => {
+    const { swipeClaims } = await import("./message-actions");
+    expect(swipeClaims(30, 5)).toBe(true);
+    expect(swipeClaims(30, 20)).toBe(false);
+    expect(swipeClaims(-30, 0)).toBe(false);
+    expect(swipeClaims(8, 0)).toBe(false);
+  });
+  it("slides with the finger, eases past the end, never goes left", async () => {
+    const { swipeOffset, SWIPE_MAX, SWIPE_FIRE } = await import("./message-actions");
+    expect(swipeOffset(-20)).toBe(0);
+    expect(swipeOffset(40)).toBe(40);
+    expect(swipeOffset(SWIPE_MAX + 50)).toBe(SWIPE_MAX + 10);
+    expect(SWIPE_FIRE).toBeLessThan(SWIPE_MAX);
+  });
+});

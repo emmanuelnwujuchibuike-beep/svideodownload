@@ -21,3 +21,12 @@ export function disappearLabel(seconds: number | null): string {
 
 /** Why a member is reported (the website's report sheet). */
 export const REPORT_REASONS = ["Copyright / DMCA", "Inappropriate", "Spam", "Harassment", "Other"] as const;
+
+/** Whether you may write in this chat: a group set to "Only admins can send" holds plain members back (the server
+ * refuses them too — this only keeps the composer honest). */
+export function canPost(s: { type: string; onlyAdminsCanSend: boolean; viewerRole: "owner" | "admin" | "member" | null } | null): boolean {
+  if (!s || s.type !== "group" || !s.onlyAdminsCanSend) return true;
+  return s.viewerRole === "owner" || s.viewerRole === "admin";
+}
+
+export const ADMINS_ONLY_NOTE = "Only admins can send messages in this group.";

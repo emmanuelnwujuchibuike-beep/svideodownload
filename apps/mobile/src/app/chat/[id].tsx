@@ -23,9 +23,14 @@ import { ChatOptionsSheet } from "@/features/chat/ChatOptions";
 import { GiftSheet } from "@/features/gift/GiftSheet";
 import { bubbleContent, dayLabel, type PendingMessage } from "@/features/chat/chat-state";
 import { AttachSheet, type AttachChoice } from "@/features/chat/AttachSheet";
+import { EmojiSheet } from "@/features/chat/EmojiSheet";
+import { insertAt } from "@/features/chat/emoji";
+import { MediaSheet } from "@/features/chat/MediaSheet";
+import { ADMINS_ONLY_NOTE, canPost } from "@/features/chat/options-spec";
 import { ChatPickerSheet, ChatSearchSheet, MembersSheet, MessageActionsSheet, PeoplePickerSheet, PollBubble, PollComposerSheet, ReactorsSheet, StarredSheet } from "@/features/chat/ChatSheets";
 import { AttachError, currentPlace, pickChatFiles, pickChatMedia, type LocalAttachment } from "@/features/chat/send-files";
 import { ContactCard, FileCard, LocationCard, MediaGrid, VoiceBubble } from "@/features/chat/MessageParts";
+import { SwipeReply } from "@/features/chat/SwipeReply";
 import { VoiceRecorder } from "@/features/chat/VoiceRecorder";
 import { useMyWallpaper } from "@/features/chat/WallpaperPicker";
 import { typingSettingOn, useOnline, useTyping } from "@/features/chat/live";
@@ -234,11 +239,15 @@ export default function ChatScreen() {
   const [menuFor, setMenuFor] = useState<ChatMessage | null>(null);
   const [reactorsFor, setReactorsFor] = useState<string | null>(null);
   const [forwarding, setForwarding] = useState<ChatMessage | null>(null);
-  const [sheet, setSheet] = useState<null | "poll" | "search" | "starred" | "members" | "options" | "attach" | "contact">(null);
+  const [sheet, setSheet] = useState<null | "poll" | "search" | "starred" | "members" | "options" | "attach" | "contact" | "media" | "emoji">(null);
   const [recording, setRecording] = useState(false);
   const [chatTheme, setChatTheme] = useState<string | null>(null);
   const [sharedWallpaper, setSharedWallpaper] = useState<string | null>(null);
   const [myWallpaper, setMyWallpaper] = useMyWallpaper(id);
+  // false while a group is set to "Only admins can send" and you're a plain member
+  const [postable, setPostable] = useState(true);
+  // where the cursor is, so an emoji goes there
+  const [sel, setSel] = useState<{ start: number; end: number } | null>(null);
   const [chatType, setChatType] = useState<"direct" | "group" | "secret" | null>(null);
   const [gifting, setGifting] = useState(false);
   const [muted, setMuted] = useState(params.muted === "1");
@@ -432,7 +441,7 @@ export default function ChatScreen() {
     getApi()
       .chatSettings(id, ctl.signal)
       .then(
-        (v) => (setChatTheme(v.theme), setChatType(v.type), setSharedWallpaper(v.wallpaperUrl)),
+        (v) => (setChatTheme(v.theme), setChatType(v.type), setSharedWallpaper(v.wallpaperUrl), setPostable(canPost(v))),
         () => undefined,
       );
     return () => ctl.abort();
@@ -572,8 +581,9 @@ export default function ChatScreen() {
                       {nameOf(m.senderId)}
                     </AppText>
                   ) : null}
+                  <SwipeReply enabled={!m.deletedAt && postable} onReply={() => onAction(m, "reply")}>
                   <Pressable
-                    accessibilityHint={m.deletedAt ? undefined : "Long-press for reactions and options"}
+                    accessibilityHint={m.deletedAt ? undefined : "Long-press for reactions and options. Swipe right to reply."}
                     onLongPress={m.deletedAt ? undefined : () => setMenuFor(m)}
                     delayLongPress={300}
                     style={{ alignSelf: m.mine ? "flex-end" : "flex-start", maxWidth: "100%" }}
@@ -583,6 +593,7 @@ export default function ChatScreen() {
                       <MessageBody m={m} />
                     </Bubble>
                   </Pressable>
+                  </SwipeReply>
                   {m.reactions.length ? (
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, alignSelf: m.mine ? "flex-end" : "flex-start", marginTop: -2 }}>
                       {m.reactions.map((r) => (
@@ -647,7 +658,11 @@ export default function ChatScreen() {
         ) : null}
 
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.sm, paddingBottom: Math.max(insets.bottom, theme.spacing.sm), backgroundColor: wash || myWallpaper || sharedWallpaper ? theme.colors.transparent : theme.colors.chatGround }}>
-          {recording ? (
+          {!postable ? (
+            <AppText variant="caption" tone="secondary" style={{ flex: 1, textAlign: "center", paddingVertical: theme.spacing.md }}>
+              {ADMINS_ONLY_NOTE}
+            </AppText>
+          ) : recording ? (
             <View style={{ flex: 1 }}>
               <VoiceRecorder
                 onCancel={() => setRecording(false)}
@@ -671,10 +686,12 @@ export default function ChatScreen() {
             onBlur={() => typing.clearTyping()}
             multiline
             maxLength={editing ? 2000 : 2800}
+            onSelectionChange={(e) => setSel(e.nativeEvent.selection)}
             style={{
               minHeight: 46,
               maxHeight: 140,
-              paddingHorizontal: theme.spacing.lg,
+              paddingLeft: theme.spacing.lg,
+              paddingRight: 44,
               paddingTop: 12,
               paddingBottom: 12,
               color: theme.colors.text,
@@ -682,6 +699,9 @@ export default function ChatScreen() {
               fontSize: 16,
             }}
           />
+          <Pressable accessibilityRole="button" accessibilityLabel="Add an emoji" hitSlop={8} onPress={() => setSheet("emoji")} style={{ position: "absolute", right: 12, bottom: 12 }}>
+            <Icon name="happy-outline" size={22} color={theme.colors.textSecondary} />
+          </Pressable>
           </GlassSurface>
           {/* an empty box shows the microphone: tap to record a voice note */}
           {!text.trim() && !editing ? (
@@ -731,17 +751,29 @@ export default function ChatScreen() {
       />
       <PollComposerSheet conversationId={id} visible={sheet === "poll"} onClose={() => setSheet(null)} onSent={() => thread.reload()} />
       <ChatSearchSheet visible={sheet === "search"} conversationId={id} onClose={() => setSheet(null)} onOpen={openHit} />
+      <EmojiSheet
+        visible={sheet === "emoji"}
+        onClose={() => setSheet(null)}
+        onPick={(e) => {
+          const next = insertAt(text, e, sel, editing ? 2000 : 2800);
+          if (!next) return;
+          onType(next.text);
+          setSel({ start: next.cursor, end: next.cursor });
+        }}
+      />
+      <MediaSheet visible={sheet === "media"} conversationId={id} onClose={() => setSheet(null)} />
       <StarredSheet visible={sheet === "starred"} conversationId={id} onClose={() => setSheet(null)} onOpen={openHit} />
       <ChatOptionsSheet
         visible={sheet === "options"}
         conversationId={id}
         muted={muted}
         onClose={() => setSheet(null)}
-        onSettings={(v) => (setChatTheme(v.theme), setSharedWallpaper(v.wallpaperUrl))}
+        onSettings={(v) => (setChatTheme(v.theme), setSharedWallpaper(v.wallpaperUrl), setPostable(canPost(v)))}
         myWallpaper={myWallpaper}
         onMyWallpaper={setMyWallpaper}
         onSearch={() => setSheet("search")}
         onStarred={() => setSheet("starred")}
+        onMedia={() => setSheet("media")}
         onMembers={isGroup ? () => setSheet("members") : undefined}
         onToggleMute={() => void toggleMute()}
         onGift={canGift ? () => setGifting(true) : undefined}
@@ -749,7 +781,7 @@ export default function ChatScreen() {
         onGone={() => router.back()}
       />
       <GiftSheet visible={gifting} conversationId={id} recipients={giftRecipients} requireChoice={isGroup} onClose={() => setGifting(false)} onSent={() => thread.reload()} />
-      {isGroup ? <MembersSheet visible={sheet === "members"} conversationId={id} viewerId={viewerId} onClose={() => setSheet(null)} onLeft={() => (setSheet(null), router.back())} /> : null}
+      {isGroup ? <MembersSheet visible={sheet === "members"} conversationId={id} viewerId={viewerId} onSettings={(v) => setPostable(canPost(v))} onClose={() => setSheet(null)} onLeft={() => (setSheet(null), router.back())} /> : null}
     </View>
   );
 }

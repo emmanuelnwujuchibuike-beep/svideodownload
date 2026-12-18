@@ -31,6 +31,6 @@ describe("where History plays a save from", () => {
   it("the viewer says so itself when a file won't play, after one try from the server", () => {
     const viewer = read("../../app/history-view.tsx");
     expect(viewer).toMatch(/status === "error"\) onError\(\)/);
-    expect(viewer).toMatch(/mediaSourceFor\(r, true\)/);
+    expect(viewer).toMatch(/mediaSourceFor\(x, true\)/);
   });
 });

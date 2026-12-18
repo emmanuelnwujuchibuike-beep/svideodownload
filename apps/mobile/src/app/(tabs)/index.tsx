@@ -1,10 +1,11 @@
 import type { FeedItem, FeedSort } from "@frenzsave/sdk";
 import { useIsFocused, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
   FlatList,
+  Image,
   Pressable,
   type FlatListProps,
   RefreshControl,
@@ -31,8 +32,9 @@ import {
 import { FeedCard } from "@/features/feed/FeedCard";
 import { PostMenu } from "@/features/feed/PostMenu";
 import { GiftSheet } from "@/features/gift/GiftSheet";
-import { mediaPlan } from "@/features/feed/feed-state";
+import { feedBootReady, mediaPlan, warmVideoIds } from "@/features/feed/feed-state";
 import { useFeed } from "@/features/feed/use-feed";
+import { markFeedReady } from "@/lib/boot-signal";
 import { env } from "@/lib/env";
 import { usePullRefresh } from "@/lib/pull-refresh";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -40,6 +42,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 const isVideo = (item: FeedItem) => mediaPlan(item, env.streamCustomerCode).kind === "video";
 
 /** A video counts as in view once 60% of it has been on screen for a moment. */
+const NO_ITEMS: FeedItem[] = [];
 const VIEWABILITY = { itemVisiblePercentThreshold: 60, minimumViewTime: 150 };
 
 const SORTS: { value: FeedSort; label: string }[] = [
@@ -74,11 +77,27 @@ export default function HomeScreen() {
     const sub = AppState.addEventListener("change", (s) => setAppActive(s === "active"));
     return () => sub.remove();
   }, []);
+  const [top, setTop] = useState(0);
   const onViewable = useCallback<NonNullable<FlatListProps<FeedItem>["onViewableItemsChanged"]>>(({ viewableItems }) => {
     const first = viewableItems.find((v) => v.isViewable && v.item && isVideo(v.item));
     setInView(first?.item?.id ?? null);
+    setTop(viewableItems[0]?.index ?? 0);
   }, []);
   const playingId = focused && appActive ? inView : null;
+  // TikTok-style instant start: the videos around the one in view load ahead, behind their posters
+  const items = wantsSignIn ? NO_ITEMS : feed.items;
+  const posts = useMemo(() => items.map((i) => ({ id: i.id, video: isVideo(i) })), [items]);
+  const warm = useMemo(() => new Set(warmVideoIds(posts, top, inView)), [posts, top, inView]);
+  // the posters of the next few posts, fetched before you scroll to them
+  useEffect(() => {
+    for (const i of items.slice(top, top + 6)) if (i.thumbnailUrl) void Image.prefetch(i.thumbnailUrl).catch(() => undefined);
+  }, [items, top]);
+  // the app loader waits for this, so the feed opens already playing (lib/boot-signal.ts)
+  const firstVideoAt = posts.findIndex((p) => p.video);
+  const [firstFramed, setFirstFramed] = useState(false);
+  useEffect(() => {
+    if (feedBootReady({ status: feed.status, wantsSignIn, firstVideoAt, firstFramed })) markFeedReady();
+  }, [feed.status, wantsSignIn, firstVideoAt, firstFramed]);
 
   async function onReact(item: FeedItem, type: "like" | "save") {
     const ok = await feed.react(item, type);
@@ -243,7 +262,7 @@ export default function HomeScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <FlatList
-        data={wantsSignIn ? [] : feed.items}
+        data={items}
         keyExtractor={(i) => i.id}
         renderItem={({ item }) => (
           <FeedCard
@@ -253,6 +272,8 @@ export default function HomeScreen() {
             onNeedSignIn={() => router.push("/sign-in")}
             onComments={(i) => router.push(`/post/${i.id}`)}
             playing={item.id === playingId}
+            warm={warm.has(item.id)}
+            onFirstFrame={item.id === posts[firstVideoAt]?.id ? () => setFirstFramed(true) : undefined}
             onWow={(i, emotion) => void feed.wow(i, emotion).then((ok) => setReactError(ok ? null : "Your reaction didn't go through. Try again."))}
             onRepost={(i) => void feed.repost(i).then((ok) => setReactError(ok ? null : "Your repost didn't go through. Try again."))}
             onFollow={(i) => void feed.follow(i).then((ok) => setReactError(ok ? null : "Couldn't follow. Try again."))}
@@ -281,7 +302,7 @@ export default function HomeScreen() {
         )}
         viewabilityConfig={VIEWABILITY}
         onViewableItemsChanged={onViewable}
-        extraData={playingId}
+        extraData={`${playingId}|${[...warm].join()}|${firstVideoAt}`}
         onEndReached={() => void feed.loadMore()}
         onEndReachedThreshold={0.6}
         refreshControl={

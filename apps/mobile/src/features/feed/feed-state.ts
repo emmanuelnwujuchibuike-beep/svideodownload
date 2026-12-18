@@ -124,3 +124,30 @@ export function repostLine(badge: FeedItem["repostBadge"]): string | null {
  * refresh's next pages, so scrolling on never reorders what you've already seen.
  */
 export const newFeedSeed = () => Math.random().toString(36).slice(2, 10);
+
+/** How many videos below the one in view are loaded ahead, and how many above are kept for a scroll back. */
+export const WARM_AHEAD = 2;
+export const WARM_BEHIND = 1;
+
+/**
+ * The feed's warm videos (owner 2026-12-18: "the feed video [should] load before it opens like TikTok"): the one in
+ * view — or, before anything is, the first video at or below the top of the list — plus WARM_AHEAD after it and
+ * WARM_BEHIND before it. `posts` is the feed in order, each marked video or not; `top` is the first visible index.
+ */
+export function warmVideoIds(posts: { id: string; video: boolean }[], top: number, inView: string | null): string[] {
+  const videos = posts.map((p, i) => ({ ...p, i })).filter((p) => p.video);
+  let at = inView ? videos.findIndex((v) => v.id === inView) : -1;
+  if (at < 0) at = videos.findIndex((v) => v.i >= top);
+  if (at < 0) return [];
+  return videos.slice(Math.max(0, at - WARM_BEHIND), at + WARM_AHEAD + 1).map((v) => v.id);
+}
+
+/**
+ * The feed is ready to be seen (lib/boot-signal.ts): there's nothing to wait for (the sign-in prompt, an error, no
+ * video near the top), or the first video near the top has drawn its first frame.
+ */
+export function feedBootReady(s: { status: string; wantsSignIn: boolean; firstVideoAt: number; firstFramed: boolean }): boolean {
+  if (s.wantsSignIn || s.status === "error") return true;
+  if (s.status !== "ready") return false;
+  return s.firstVideoAt < 0 || s.firstVideoAt > 1 || s.firstFramed;
+}

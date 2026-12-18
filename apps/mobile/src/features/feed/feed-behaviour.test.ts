@@ -40,7 +40,7 @@ describe("feed video", () => {
 describe("avatars open profiles", () => {
   it.each([
     ["features/feed/FeedCard.tsx", "item.publisher.handle"],
-    ["app/post/[id].tsx", "c.author?.handle"],
+    ["features/comments/CommentParts.tsx", "c.author?.handle"],
     ["app/reels.tsx", "item.publisher.handle"],
     ["app/chat/[id].tsx", "params.handle"],
     ["app/(tabs)/messages.tsx", "c.other?.handle"],

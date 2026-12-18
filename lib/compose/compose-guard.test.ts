@@ -39,10 +39,15 @@ describe("every Create Post route", () => {
   it("never takes the member from the request: the id is the session's", () => {
     for (const r of routes) expect(src(r), r).not.toMatch(/body\.(userId|ownerId|owner_id|publisherId)/);
   });
-  it("the wrapper reads the session with getUser(), never getSession()", () => {
+  it("the wrapper verifies the member with getUser() (cookie or app Bearer), never getSession()", () => {
     const w = src("lib/compose/route.ts");
-    expect(w).toContain("supabase.auth.getUser()");
+    expect(w).toContain("await getRequestSupabase(request)");
     expect(w).not.toContain("getSession(");
+    // the helper it relies on verifies both ways with the auth server
+    const h = src("lib/supabase/request-client.ts");
+    expect(h).toContain("client.auth.getUser(token)");
+    expect(h).toContain("supabase.auth.getUser()");
+    expect(h).not.toContain("getSession(");
   });
 });
 

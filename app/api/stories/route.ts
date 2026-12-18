@@ -16,7 +16,7 @@ import { checkStoryVideo } from "@/lib/social/story-media";
 import { isOwnUpload, storageBasesFromEnv } from "@/lib/storage/owned-media";
 import { releaseUnreferencedUploads } from "@/lib/storage/release-unreferenced";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,11 +25,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   let viewerId: string | null = null;
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    viewerId = user?.id ?? null;
+    viewerId = (await getRequestSupabase(request)).user?.id ?? null;
   } catch {
     /* anon */
   }
@@ -111,10 +107,8 @@ const schema = z.object({
  * story, or both. Kept here (not /api/posts) because it shares the upload path.
  */
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // the website's cookie or the app's Bearer sign-in
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   let body: unknown;

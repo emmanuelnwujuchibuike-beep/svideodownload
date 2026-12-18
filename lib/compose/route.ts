@@ -5,12 +5,12 @@ import { NextResponse } from "next/server";
 
 import { composeLimiter, type Limiter } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 import { ComposeError } from "./server";
 
 /**
- * The one wrapper every /api/compose route runs through: a signed-in member, a rate limit, the service-role client, and
+ * The one wrapper every /api/compose route runs through: a signed-in member (website cookie or app Bearer), a rate limit, the service-role client, and
  * refusals turned into `{ error: code, message }` in plain words. An unexpected failure is logged and answered with one
  * generic line, never the internal error.
  */
@@ -19,10 +19,8 @@ export async function composeRoute(
   handler: (ctx: { db: SupabaseClient; userId: string; body: Record<string, unknown>; url: URL }) => Promise<unknown>,
   opts: { limiter?: Limiter; bucket?: string } = {},
 ): Promise<NextResponse> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // the website's cookie or the app's Bearer sign-in (lib/supabase/request-client)
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "sign_in", message: "Sign in to post." }, { status: 401 });
   const gate = await (opts.limiter ?? composeLimiter).limit(`compose:${opts.bucket ?? "any"}:${user.id}`);
   if (!gate.success) return NextResponse.json({ error: "rate_limited", message: "You're doing that a lot. Try again in a little while." }, { status: 429 });

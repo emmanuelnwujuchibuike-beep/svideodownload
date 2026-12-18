@@ -16,6 +16,7 @@ import { conversationTitle, previewFor, SECRET_NOTE } from "@/features/chat/chat
 import { ChatSearchSheet, PeoplePickerSheet, StarredSheet } from "@/features/chat/ChatSheets";
 import { useInbox } from "@/features/chat/use-chat";
 import { getApi } from "@/lib/api";
+import { usePullRefresh } from "@/lib/pull-refresh";
 import { choose } from "@/lib/choose";
 import { chatTime } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -145,6 +146,10 @@ export default function MessagesScreen() {
       .then((r) => setRequests(r.incoming), () => undefined);
   }, [signedIn]);
   useEffect(loadRequests, [loadRequests]);
+  const pull = usePullRefresh(inbox.status === "refreshing", () => {
+    inbox.refresh();
+    loadRequests();
+  });
 
   const active = useMemo(() => inbox.conversations.filter((c) => !c.archived), [inbox.conversations]);
   const archivedCount = inbox.conversations.length - active.length;
@@ -377,14 +382,7 @@ export default function MessagesScreen() {
         keyboardShouldPersistTaps="handled"
         refreshControl={
           signedIn ? (
-            <RefreshControl
-              refreshing={inbox.status === "refreshing"}
-              onRefresh={() => {
-                inbox.refresh();
-                loadRequests();
-              }}
-              tintColor={theme.colors.accentInk}
-            />
+            <RefreshControl {...pull} tintColor={theme.colors.accentInk} />
           ) : undefined
         }
         contentInsetAdjustmentBehavior="automatic"

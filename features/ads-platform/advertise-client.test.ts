@@ -162,6 +162,13 @@ describe("authentication: the existing Frenzsave session, nothing else", () => {
     expect(JSON.stringify(body)).not.toMatch(/relation|secret/);
   });
 
+  it("the native app's Bearer sign-in reaches advertiser routes (getRequestSupabase, not the cookie-only client)", () => {
+    const usesRequestAuth = (src: string) => /getRequestSupabase\(request\)/.test(src) && !/@\/lib\/supabase\/server/.test(src);
+    expect(usesRequestAuth(readFileSync(join(process.cwd(), "lib/ads-platform/advertiser-route.ts"), "utf8"))).toBe(true);
+    // teeth: the old cookie-only wrapper fails the check
+    expect(usesRequestAuth('import { createClient } from "@/lib/supabase/server";\nconst supabase = await createClient();')).toBe(false);
+  });
+
   it("there is no advertiser login: every advertiser route goes through advertiserRoute", () => {
     for (const r of ["draft", "upload", "upload/finalize", "submit"]) {
       const src = readFileSync(join(process.cwd(), `app/api/ads/advertiser/${r}/route.ts`), "utf8");

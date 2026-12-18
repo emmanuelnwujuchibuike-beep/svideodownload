@@ -350,6 +350,18 @@ export default function WalletScreen() {
           <Icon name="chevron-forward" size={18} color={theme.colors.textSecondary} />
         </GlassSurface>
       </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.push("/ads")}>
+        <GlassSurface interactive style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, padding: theme.spacing.md, borderRadius: theme.radius.lg }}>
+          <Icon name="megaphone-outline" size={22} color={theme.colors.accentInk} />
+          <View style={{ flex: 1 }}>
+            <AppText variant="bodyStrong">Ad campaigns</AppText>
+            <AppText variant="caption" tone="secondary">
+              Advertise on Frenz, paid from your Frenz Coins
+            </AppText>
+          </View>
+          <Icon name="chevron-forward" size={18} color={theme.colors.textSecondary} />
+        </GlassSurface>
+      </Pressable>
 
       <Segmented<Tab>
         label="Wallet history"

@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SuggestionFilter, ChatSettings, ChatTheme, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, BankTransferInfo, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
+import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SuggestionFilter, ChatSettings, ChatTheme, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -445,6 +445,43 @@ export class FrenzsaveClient {
   /** The delivered code, to its buyer only. Every opening is logged. */
   revealStoreCode(id: string): Promise<StoreCode> {
     return this.action<StoreCode>(`/api/store/orders/${enc(id)}/reveal`, { method: "POST", body: {} });
+  }
+  /* ---- ad campaigns (the website's advertiser routes; the app pays from the wallet) ---- */
+  /** Create or update the draft. Format, placement and length are re-checked against the live catalog. */
+  saveAdDraft(input: AdDraftInput): Promise<{ campaignId: string }> {
+    return this.action<{ campaignId: string }>(`/api/ads/advertiser/draft`, { method: "POST", body: { ...input } });
+  }
+  /** Discard an unpaid draft (kept as cancelled). */
+  async discardAdDraft(campaignId: string): Promise<void> {
+    await this.action(`/api/ads/advertiser/draft`, { method: "DELETE", body: { campaignId } });
+  }
+  /** A signed upload target for the draft's picture. */
+  adUploadTicket(input: { campaignId: string; mediaType: "image"; mimeType: string; sizeBytes: number }): Promise<AdUploadTicket> {
+    return this.action<AdUploadTicket>(`/api/ads/advertiser/upload`, { method: "POST", body: { ...input } });
+  }
+  /** The server reads the uploaded bytes and decides. */
+  finalizeAdUpload(creativeId: string): Promise<AdUploadResult> {
+    return this.action<AdUploadResult>(`/api/ads/advertiser/upload/finalize`, { method: "POST", body: { creativeId } });
+  }
+  /** Submit for payment: the server checks the link and the picture and locks the price. */
+  submitAdCampaign(input: AdSubmitInput): Promise<AdQuote> {
+    // the server checks the link (up to 10 redirects in 8 s) before it locks the price
+    return this.action<AdQuote>(`/api/ads/advertiser/submit`, { method: "POST", body: { ...input }, timeoutMs: 45_000 });
+  }
+  /**
+   * Pay the locked quote. `wallet: true` pays from the Frenz Coin wallet (region "world" on the server); a quote the free
+   * credit covers in full is sent with no region. Never an amount — only which campaign and which quote.
+   */
+  payAdCampaign(input: { campaignId: string; quoteId: string; wallet: boolean }): Promise<AdPaymentStart> {
+    return this.action<AdPaymentStart>(`/api/ads/payment/create`, { method: "POST", body: { campaignId: input.campaignId, quoteId: input.quoteId, ...(input.wallet ? { region: "world" } : {}) } });
+  }
+  /** One of your ad payments, as it stands. */
+  adPayment(reference: string, signal?: AbortSignal): Promise<AdPaymentView> {
+    return this.action<AdPaymentView>(`/api/ads/payment/${enc(reference)}`, { signal });
+  }
+  /** Pause or resume a paid campaign. `version` is the row's version you saw (a stale one is refused). */
+  async setAdCampaignPaused(input: { campaignId: string; pause: boolean; version: number }): Promise<void> {
+    await this.action(`/api/ads/advertiser/manage`, { method: "POST", body: { action: input.pause ? "pause" : "resume", campaignId: input.campaignId, version: input.version } });
   }
   /** Your Frenz Coin activity, newest first. */
   async coinHistory(cursor?: string | null, signal?: AbortSignal): Promise<Page<CoinEntry>> {

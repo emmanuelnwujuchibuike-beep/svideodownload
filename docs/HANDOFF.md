@@ -4,6 +4,14 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0n · 2026-12-18 — Ad campaigns in the app, paid from the wallet (pushed to main)
+
+- `advertiserRoute` (lib/ads-platform/advertiser-route.ts) now signs in with `getRequestSupabase(request)`: cookie on the web, Bearer in the app. Every advertiser/payment ad route gets this; teeth test in `features/ads-platform/advertise-client.test.ts`.
+- SDK: `saveAdDraft`, `discardAdDraft`, `adUploadTicket`, `finalizeAdUpload`, `submitAdCampaign`, `payAdCampaign` (region "world" = wallet rail, never an amount), `adPayment`, `setAdCampaignPaused`. `lib/sdk/ads.test.ts` checks every key sent is one the route reads.
+- App: `apps/mobile/src/app/ads.tsx` (Wallet → Spend your wallet → Ad campaigns). New ad: format → placement → length (list prices from `rpc/ad_catalog`), business name, campaign name, one picture (server checks the bytes), headline, description, link, rules → locked quote → confirm → pay from wallet → payment status. My campaigns: read under RLS, pause/resume.
+- App scope is fixed-length campaigns with one picture. Views-based, video, slideshows, several placements, location targeting and stats stay on the website. Rules copied into `features/ads/ad-spec.ts` are checked against the website's files by its test.
+- Apple: business ads that send people to the advertiser's own website are a grey area, lower risk than in-app digital goods. Never add "boost my post/profile" paid from the wallet on iOS (Apple made Meta use IAP for boosts). Still open with the owner: iOS handling of gifts, AI credits, Pro and Exclusive.
+
 ## 0m · 2026-12-18 — Bank-transfer top-ups through the Bachs virtual account (pushed to main)
 
 - **Bachs facts (docs.bachs.io/guides/virtual-accounts/overview, read 2026-12-18):** ONE permanent NGN number per Bachs

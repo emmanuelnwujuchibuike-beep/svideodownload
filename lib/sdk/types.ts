@@ -772,6 +772,75 @@ export interface StoreCode {
   serial: string | null;
 }
 
+/* Ad campaigns (the website's advertiser routes, app/api/ads/*). The server re-checks every choice against the live
+   catalog, locks the price with the database's own quote, and takes the wallet's coins only for that quote. */
+
+/** POST /api/ads/advertiser/draft — format, placement and length, re-checked on the server. */
+export interface AdDraftInput {
+  campaignId: string | null;
+  formatCode: string;
+  placementCodes: string[];
+  durationId: string;
+  name: string;
+  businessName: string;
+}
+
+/** A signed PUT target for the creative in the private staging bucket. */
+export interface AdUploadTicket {
+  creativeId: string;
+  uploadUrl: string;
+  posterUploadUrl: string | null;
+  slideUploadUrls: string[];
+  audioUploadUrl: string | null;
+}
+
+/** The server's verdict on the uploaded bytes (never the phone's own numbers). */
+export interface AdUploadResult {
+  ok: boolean;
+  errors: string[];
+  messages: string[];
+  mediaUrl: string | null;
+  thumbnailUrl: string | null;
+  checking?: boolean;
+  processing?: boolean;
+}
+
+/** POST /api/ads/advertiser/submit — the rules, the words and the link. */
+export interface AdSubmitInput {
+  campaignId: string;
+  name: string;
+  businessName: string;
+  headline: string;
+  description: string;
+  destinationUrl: string;
+  rulesAccepted: boolean;
+  rulesVersion: string;
+  referralCode: string | null;
+  deviceId: string | null;
+  fingerprint: string | null;
+}
+
+/** The locked price: the only amount the payment accepts. `total` is what is charged after any free credit. */
+export interface AdQuote {
+  quoteId: string;
+  expiresAt: string;
+  currency: string;
+  total: number;
+  trialCreditMinor?: number;
+}
+
+/** What starting the payment answered. */
+export type AdPaymentStart = { free: true; campaignId: string } | { reference: string; url?: string; verifying?: boolean };
+
+/** GET /api/ads/payment/[reference] — the member's own payment. */
+export interface AdPaymentView {
+  reference: string;
+  provider: string;
+  state: "verifying" | "paid" | "activating" | "live" | "failed" | "cancelled" | "expired" | "review" | "refunded" | "chargeback";
+  amountUsdCents: number;
+  campaigns: { id: string; name: string; status: string; startAt: string | null; endAt: string | null; durationDays: number | null; extraDays: number; placement: string | null; format: string | null }[];
+}
+
 /** Adding Frenz Coins by bank transfer to the Frenz Bachs virtual account (0357). */
 export interface BankTransferInfo {
   available: boolean;

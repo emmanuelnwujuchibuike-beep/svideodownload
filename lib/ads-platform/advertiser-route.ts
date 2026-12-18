@@ -5,14 +5,15 @@ import { NextResponse } from "next/server";
 
 import { adApplicationLimiter } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 import { AdApplicationError } from "./advertiser-server";
 import { adMessage, type MessageFacts } from "./messages";
 
 /**
  * The one wrapper every advertiser route runs through: a signed-in member
- * (the existing Frenzsave session — there is no advertiser login), a rate
+ * (the existing Frenzsave session — there is no advertiser login; the cookie on
+ * the web, `Authorization: Bearer` in the native app), a rate
  * limit, the service-role client, and refusals turned into
  * `{ error: code, message, facts }` with plain words. An unexpected failure is
  * logged and answered with a generic line — never the internal error.
@@ -21,10 +22,7 @@ export async function advertiserRoute(
   request: Request,
   handler: (ctx: { db: SupabaseClient; userId: string; email: string | null; body: Record<string, unknown> }) => Promise<unknown>,
 ): Promise<NextResponse> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "sign_in", message: adMessage("sign_in") }, { status: 401 });
   const burst = await adApplicationLimiter.limit(`ad-app:${user.id}`);
   if (!burst.success) return NextResponse.json({ error: "rate_limited", message: adMessage("rate_limited") }, { status: 429 });

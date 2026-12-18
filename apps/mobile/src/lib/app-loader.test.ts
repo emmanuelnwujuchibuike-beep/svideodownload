@@ -54,3 +54,15 @@ describe("the app loader", () => {
     expect(src).toMatch(/tintColor: theme\.colors\.onGradient/);
   });
 });
+
+describe("the loader's F keeps its size", () => {
+  /* Owner's screenshot 2026-12-18: the F filled the screen — an Image sized only by absoluteFill was drawn at the
+     file's own 768 pt on iOS. Every image of the mark gets an explicit width and height. */
+  const unsized = (src: string) => [...src.matchAll(/<Animated\.Image[^>]*>/g)].filter((m) => !/width: LOADER_MARK, height: LOADER_MARK/.test(m[0])).length;
+  it("every copy of the mark has an explicit size", () => {
+    expect(unsized(read("../components/AppLoader.tsx"))).toBe(0);
+  });
+  it("the check has teeth", () => {
+    expect(unsized('<Animated.Image source={MARK} style={StyleSheet.absoluteFill} />')).toBe(1);
+  });
+});

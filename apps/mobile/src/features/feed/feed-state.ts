@@ -151,3 +151,15 @@ export function feedBootReady(s: { status: string; wantsSignIn: boolean; firstVi
   if (s.status !== "ready") return false;
   return s.firstVideoAt < 0 || s.firstVideoAt > 1 || s.firstFramed;
 }
+
+/**
+ * Which feed video plays (owner 2026-12-18: "when I scroll past a video it still plays the one I scrolled past until
+ * it finishes"). The video that fills at least half the screen plays; if none does (short, wide videos), the first
+ * one that is wholly on screen. A video you scrolled half past never keeps the screen, and a tall video takes over
+ * as soon as it covers half the screen, even though most of it is still below.
+ */
+export const COVER_PERCENT = 50;
+export const WHOLE_PERCENT = 90;
+export function pickInView(covering: string[], whole: string[]): string | null {
+  return covering[0] ?? whole[0] ?? null;
+}

@@ -1,6 +1,6 @@
 import type { FeedItem, FeedSort } from "@frenzsave/sdk";
 import { useIsFocused, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -32,7 +32,7 @@ import {
 import { FeedCard } from "@/features/feed/FeedCard";
 import { PostMenu } from "@/features/feed/PostMenu";
 import { GiftSheet } from "@/features/gift/GiftSheet";
-import { feedBootReady, mediaPlan, warmVideoIds } from "@/features/feed/feed-state";
+import { COVER_PERCENT, feedBootReady, mediaPlan, pickInView, warmVideoIds, WHOLE_PERCENT } from "@/features/feed/feed-state";
 import { useFeed } from "@/features/feed/use-feed";
 import { markFeedReady } from "@/lib/boot-signal";
 import { env } from "@/lib/env";
@@ -78,11 +78,32 @@ export default function HomeScreen() {
     return () => sub.remove();
   }, []);
   const [top, setTop] = useState(0);
-  const onViewable = useCallback<NonNullable<FlatListProps<FeedItem>["onViewableItemsChanged"]>>(({ viewableItems }) => {
-    const first = viewableItems.find((v) => v.isViewable && v.item && isVideo(v.item));
-    setInView(first?.item?.id ?? null);
-    setTop(viewableItems[0]?.index ?? 0);
-  }, []);
+  // Two watchers (feed-state.ts pickInView): the video covering half the screen, else the first one wholly on screen.
+  const [viewPairs] = useState<NonNullable<FlatListProps<FeedItem>["viewabilityConfigCallbackPairs"]>>(() => {
+    const seen = { covering: [] as string[], whole: [] as string[] };
+    const videos = (list: { isViewable: boolean; item: FeedItem | null | undefined }[]) => list.filter((v) => v.isViewable && v.item && isVideo(v.item)).map((v) => v.item!.id);
+    const pick = () => setInView(pickInView(seen.covering, seen.whole));
+    return [
+      {
+        viewabilityConfig: { viewAreaCoveragePercentThreshold: COVER_PERCENT, minimumViewTime: 100 },
+        onViewableItemsChanged: ({ viewableItems }) => {
+          seen.covering = videos(viewableItems);
+          pick();
+        },
+      },
+      {
+        viewabilityConfig: { itemVisiblePercentThreshold: WHOLE_PERCENT, minimumViewTime: 100 },
+        onViewableItemsChanged: ({ viewableItems }) => {
+          seen.whole = videos(viewableItems);
+          pick();
+        },
+      },
+      {
+        viewabilityConfig: VIEWABILITY,
+        onViewableItemsChanged: ({ viewableItems }) => setTop(viewableItems[0]?.index ?? 0),
+      },
+    ];
+  });
   const playingId = focused && appActive ? inView : null;
   // TikTok-style instant start: the videos around the one in view load ahead, behind their posters
   const items = wantsSignIn ? NO_ITEMS : feed.items;
@@ -266,8 +287,7 @@ export default function HomeScreen() {
             }}
           />
         )}
-        viewabilityConfig={VIEWABILITY}
-        onViewableItemsChanged={onViewable}
+        viewabilityConfigCallbackPairs={viewPairs}
         extraData={`${playingId}|${[...warm].join()}|${firstVideoAt}`}
         onEndReached={() => void feed.loadMore()}
         onEndReachedThreshold={0.6}

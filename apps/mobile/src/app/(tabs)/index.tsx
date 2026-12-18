@@ -29,6 +29,8 @@ import {
   Notice,
 } from "@/components/ui";
 import { FeedCard } from "@/features/feed/FeedCard";
+import { PostMenu } from "@/features/feed/PostMenu";
+import { GiftSheet } from "@/features/gift/GiftSheet";
 import { mediaPlan } from "@/features/feed/feed-state";
 import { useFeed } from "@/features/feed/use-feed";
 import { env } from "@/lib/env";
@@ -58,6 +60,9 @@ export default function HomeScreen() {
     `${auth.session?.user.id ?? "anon"}:${wantsSignIn}`,
   );
   const [reactError, setReactError] = useState<string | null>(null);
+  // the ⋯ menu's post, and the post a gift is being sent on
+  const [menuFor, setMenuFor] = useState<FeedItem | null>(null);
+  const [giftFor, setGiftFor] = useState<FeedItem | null>(null);
   const topPad = useScrollTopPad(true);
   const pull = usePullRefresh(feed.status === "refreshing", () => void feed.refresh());
   // The video that plays: the first video post mostly in view, and only while this page is on screen and the app
@@ -248,6 +253,11 @@ export default function HomeScreen() {
             onNeedSignIn={() => router.push("/sign-in")}
             onComments={(i) => router.push(`/post/${i.id}`)}
             playing={item.id === playingId}
+            onWow={(i, emotion) => void feed.wow(i, emotion).then((ok) => setReactError(ok ? null : "Your reaction didn't go through. Try again."))}
+            onRepost={(i) => void feed.repost(i).then((ok) => setReactError(ok ? null : "Your repost didn't go through. Try again."))}
+            onFollow={(i) => void feed.follow(i).then((ok) => setReactError(ok ? null : "Couldn't follow. Try again."))}
+            onMenu={setMenuFor}
+            onGift={setGiftFor}
           />
         )}
         ListHeaderComponent={header}
@@ -304,6 +314,15 @@ export default function HomeScreen() {
             onPress={() => router.push("/friends")}
           />
         }
+      />
+      <PostMenu item={menuFor} signedIn={signedIn} actions={feed} onClose={() => setMenuFor(null)} onNeedSignIn={() => router.push("/sign-in")} />
+      <GiftSheet
+        visible={!!giftFor}
+        conversationId={null}
+        postId={giftFor?.id ?? null}
+        recipients={giftFor ? [{ userId: giftFor.publisher.id, name: giftFor.publisher.displayName || `@${giftFor.publisher.handle}`, avatarUrl: giftFor.publisher.avatarUrl }] : []}
+        onClose={() => setGiftFor(null)}
+        onPosted={() => giftFor && feed.patch({ ...giftFor, commentsCount: giftFor.commentsCount + 1 })}
       />
     </View>
   );

@@ -4,6 +4,23 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0r · 2026-12-18 — App: Explore 2.0 (video-first discovery)
+
+From the owner's Explore 2.0 brief. `apps/mobile/src/app/(tabs)/explore.tsx` is one virtualized list: header, search
+(opens /search), categories For You · Videos · People · Popular · Following (each loads its own content). For You:
+featured video (first in hot-score order), Trending on Frenz, Recommended creators, Popular this week, Trending
+topics, Creators to watch, Around you, then "More to discover" paged from the app feed (format=reel), never repeating
+a video. Pure rules in `features/explore/discover.ts`; data in `use-explore.ts`; pieces in `DiscoverParts.tsx`.
+Topic → `app/explore-topic.tsx` (category: /api/explore?category=; hashtag: /api/search type=video).
+
+Server: `/api/explore` gained `kind`, `window=week` (last 7 days) and `limit` (≤48) — `getFeed` sinceDays/kind;
+new `GET /api/explore/topics` (getTrendingTags, real counts). SDK: `explore(signal, query)`, `exploreTopics`, typed
+`search(q, signal, type)` with `tags`.
+
+Known limits: no per-video "trending" flag exists, so the badge marks only the top hot-score videos; no duration in
+/api/explore (shown only for feed videos); Around you is people by profile city/country (no location-tagged video
+query exists); hashtag topics match caption text; no haptics or image-cache package (new native deps → new build).
+
 ## 0q · 2026-12-18 — App: Arcade, and saving is Pro (5 free per account + phone) (0359)
 
 - Profile's **Tools** sheet is now **Arcade** (`apps/mobile/src/app/arcade.tsx`, route `/arcade`). History left it: Scan & Rewatch's "See all" opens History.

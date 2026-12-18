@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, PostTile, SuggestionFilter, ChatSettings, ChatTheme, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
+import type { ApiEnvelope, FeedItem, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -122,9 +122,9 @@ export class FrenzsaveClient {
   }
 
   /** Search people and posts (website /api/search; Bearer gives "already following" flags). */
-  async search(q: string, signal?: AbortSignal): Promise<SearchResults> {
-    const r = await this.action<Partial<SearchResults>>("/api/search", { query: { q, type: "all" }, signal });
-    return { people: r.people ?? [], posts: r.posts ?? [] };
+  async search(q: string, signal?: AbortSignal, type: "all" | "people" | "video" | "hashtag" = "all"): Promise<SearchResults> {
+    const r = await this.action<Partial<SearchResults>>("/api/search", { query: { q, type }, signal });
+    return { people: r.people ?? [], posts: r.posts ?? [], tags: r.tags ?? [] };
   }
 
   /** The member's friends and pending requests (website /api/friends). */
@@ -149,9 +149,15 @@ export class FrenzsaveClient {
     return (await this.action<{ people?: PersonCard[] }>("/api/people/suggestions", { query, signal })).people ?? [];
   }
 
-  /** Explore's trending posts (website /api/explore). */
-  async explore(signal?: AbortSignal): Promise<PostTile[]> {
-    return (await this.action<{ posts?: PostTile[] }>("/api/explore", { query: { sort: "trending" }, signal })).posts ?? [];
+  /** Explore's discovery posts (website /api/explore): trending by default; by category, kind and the last week. */
+  async explore(signal?: AbortSignal, q: ExploreQuery = {}): Promise<ExplorePost[]> {
+    const query = { sort: q.sort ?? "trending", category: q.category ?? undefined, kind: q.kind ?? undefined, window: q.window ?? undefined, limit: q.limit };
+    return (await this.action<{ posts?: ExplorePost[] }>("/api/explore", { query, signal })).posts ?? [];
+  }
+
+  /** Explore's trending topics, each with its exact public post count (website /api/explore/topics). */
+  async exploreTopics(limit = 10, signal?: AbortSignal): Promise<ExploreTopic[]> {
+    return (await this.action<{ topics?: ExploreTopic[] }>("/api/explore/topics", { query: { limit }, signal })).topics ?? [];
   }
 
   /** One post in the feed's shape (website /api/posts/[id]/feed-item; the apps never get a sensitive post). */

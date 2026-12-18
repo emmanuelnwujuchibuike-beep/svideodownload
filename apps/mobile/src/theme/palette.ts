@@ -124,16 +124,11 @@ export function colorsFor(scheme: Scheme): Colors {
       pick("frenz-magenta", scheme),
     ],
     gradientTileB: [pick("frenz-blue", scheme), pick("frenz-violet", scheme)],
+    // owner 2026-12-18: calmer — no bright white streak through the middle (it read as glass), lower strength
     bandTint: [
-      hslaFromChannels(
-        token("frenz-violet")[scheme],
-        scheme === "light" ? 0.2 : 0.22,
-      ),
-      hslaFromChannels(token("frenz-app-ground")[scheme], 1),
-      hslaFromChannels(
-        token("frenz-magenta")[scheme],
-        scheme === "light" ? 0.16 : 0.14,
-      ),
+      hslaFromChannels(token("frenz-violet")[scheme], scheme === "light" ? 0.13 : 0.16),
+      hslaFromChannels(token("frenz-violet")[scheme], scheme === "light" ? 0.09 : 0.12),
+      hslaFromChannels(token("frenz-magenta")[scheme], scheme === "light" ? 0.1 : 0.1),
     ],
     accentSoft: hslaFromChannels(
       token("frenz-violet")[scheme],

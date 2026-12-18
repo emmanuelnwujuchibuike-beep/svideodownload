@@ -36,6 +36,15 @@ describe("native palette from the website's token registry", () => {
     expect(l).toBeGreaterThanOrEqual(97);
   });
 
+  it("the cover tint is soft and has no white streak", () => {
+    const tint = colorsFor("light").bandTint;
+    for (const c of tint) {
+      const alpha = Number(/,\s*([\d.]+)\)$/.exec(c)?.[1]);
+      expect(alpha, c).toBeGreaterThan(0);
+      expect(alpha, c).toBeLessThanOrEqual(0.15);
+    }
+  });
+
   it("buttons and sent bubbles are solid violet (no blue gradient)", () => {
     const c = colorsFor("light");
     expect(c.gradientButton[0]).toBe(c.accent);

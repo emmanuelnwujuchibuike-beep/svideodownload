@@ -1,64 +1,76 @@
 /**
- * Create — the website's "+" sheet (features/create/create-action-sheet.tsx) as a page: Save Video (the app's Scan &
- * Rewatch), Create Post, Create Reel, Story, and Go Live, which the website also marks as coming soon.
+ * Create — three groups, in the order people reach for them:
+ *  1. Share: Post, Reel and Story, side by side (the website's "+" sheet, features/create/create-action-sheet.tsx).
+ *  2. Frenz AI: make videos and audio. These are the website's own AI tools (app/(marketing)/ai/*), opened in the
+ *     in-app browser until the app has its own AI screens.
+ *  3. Tools: Resave your content (the app's Scan & Rewatch).
+ * Go Live is not shown until it exists.
  */
 import { useRouter, type Href } from "expo-router";
-import { Alert, Pressable, View } from "react-native";
+import * as WebBrowser from "expo-web-browser";
+import { Pressable, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
-import { AppText, Badge, IconChip, Screen, ScreenHeader, type IconName } from "@/components/ui";
+import { AppText, Card, IconChip, ListRow, Screen, ScreenHeader } from "@/components/ui";
+import { AI_TOOLS, SHARE } from "@/features/create/create-menu";
+import { env } from "@/lib/env";
 import { useTheme } from "@/theme/ThemeProvider";
-
-const ITEMS: { id: string; icon: IconName; label: string; hint: string; href?: Href; needsSignIn?: boolean; soon?: boolean }[] = [
-  { id: "download", icon: "download-outline", label: "Save Video", hint: "Save from a social platform link", href: "/scan-rewatch" },
-  { id: "post", icon: "create-outline", label: "Create Post", hint: "Share a post with your friends", href: "/create/post", needsSignIn: true },
-  { id: "reel", icon: "film-outline", label: "Create Reel", hint: "Record or upload a short video", href: "/create/reel", needsSignIn: true },
-  { id: "story", icon: "aperture-outline", label: "Story", hint: "Share a moment that disappears", href: "/create/story", needsSignIn: true },
-  { id: "live", icon: "radio-outline", label: "Go Live", hint: "Go live and connect in real-time", soon: true },
-];
 
 export default function CreateScreen() {
   const { theme } = useTheme();
   const router = useRouter();
   const auth = useAuth();
   const signedIn = auth.status === "signed-in";
+  const go = (href: Href) => (signedIn ? router.push(href) : router.push("/sign-in"));
 
   return (
     <Screen>
       <ScreenHeader title="Create" subtitle="What do you want to share today?" />
-      <View style={{ gap: theme.spacing.md }}>
-        {ITEMS.map((it) => (
+
+      <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
+        {SHARE.map((it) => (
           <Pressable
             key={it.id}
             accessibilityRole="button"
-            accessibilityLabel={it.soon ? `${it.label}, coming soon` : it.label}
-            onPress={() => {
-              if (it.soon) return Alert.alert(it.label, "Go Live is coming soon.");
-              if (it.needsSignIn && !signedIn) return router.push("/sign-in");
-              if (it.href) router.push(it.href);
-            }}
+            accessibilityLabel={`Create ${it.label}`}
+            onPress={() => go(it.href)}
             style={({ pressed }) => ({
-              flexDirection: "row",
+              flex: 1,
               alignItems: "center",
-              gap: theme.spacing.md,
-              padding: theme.spacing.lg,
+              gap: theme.spacing.sm,
+              paddingVertical: theme.spacing.lg,
               borderRadius: theme.radius.lg,
               backgroundColor: theme.colors.surface,
               borderWidth: 1,
               borderColor: theme.colors.border,
-              opacity: pressed ? 0.7 : 1,
+              transform: [{ scale: pressed ? 0.97 : 1 }],
             })}
           >
-            <IconChip name={it.icon} size={46} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <AppText variant="heading">{it.label}</AppText>
-              <AppText variant="caption" tone="secondary">
-                {it.hint}
-              </AppText>
-            </View>
-            {it.soon ? <Badge label="Soon" tone="neutral" /> : null}
+            <IconChip name={it.icon} size={48} />
+            <AppText variant="bodyStrong">{it.label}</AppText>
           </Pressable>
         ))}
+      </View>
+
+      <View style={{ gap: theme.spacing.sm }}>
+        <View style={{ gap: 2 }}>
+          <AppText variant="title">Frenz AI</AppText>
+          <AppText variant="caption" tone="secondary">
+            Make AI videos and audio
+          </AppText>
+        </View>
+        <Card>
+          {AI_TOOLS.map((t, i) => (
+            <ListRow key={t.id} icon={t.icon} title={t.label} detail={t.hint} last={i === AI_TOOLS.length - 1} onPress={() => void WebBrowser.openBrowserAsync(`${env.apiBaseUrl}${t.path}`)} />
+          ))}
+        </Card>
+      </View>
+
+      <View style={{ gap: theme.spacing.sm }}>
+        <AppText variant="title">Tools</AppText>
+        <Card>
+          <ListRow icon="download-outline" title="Resave your content" detail="Save your videos again from a link" last onPress={() => router.push("/scan-rewatch")} />
+        </Card>
       </View>
     </Screen>
   );

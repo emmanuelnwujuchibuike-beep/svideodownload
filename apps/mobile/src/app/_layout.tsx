@@ -1,3 +1,4 @@
+import { setAudioModeAsync } from "expo-audio";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -111,6 +112,9 @@ export default function RootLayout() {
   // The native splash hands over to the loader (same F, same place) as soon as there's something to draw.
   useEffect(() => {
     void SplashScreen.hideAsync().catch(() => undefined);
+    // Sound you turn on (a feed video, a voice note) plays even with the iPhone's silent switch on, as in every
+    // social app; nothing plays until you ask for it.
+    void setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
   }, []);
 
   return (

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 import { getApi } from "@/lib/api";
 
-import { mergePage, replaceItem, toggled, withEmotion, withFollow, without, withRepost, type Reaction } from "./feed-state";
+import { mergePage, replaceItem, toggled, withEmotion, withFollow, without, withRepost, newFeedSeed, type Reaction } from "./feed-state";
 
 export type FeedStatus = "loading" | "ready" | "refreshing" | "error";
 
@@ -29,6 +29,7 @@ interface Loaded {
  */
 export function useFeed(sort: FeedSort, sessionKey: string | null, opts: { format?: "feed" | "reel"; type?: "ai_video" } = {}) {
   const [nonce, setNonce] = useState(0);
+  const [seed, setSeed] = useState(newFeedSeed);
   const format = opts.format ?? "feed";
   const type = opts.type;
   // The surface (feed / reels / AI reels) is part of the sort slot of the key, so switching tabs never shows another tab's list.
@@ -40,7 +41,7 @@ export function useFeed(sort: FeedSort, sessionKey: string | null, opts: { forma
   useEffect(() => {
     let live = true;
     getApi()
-      .feed({ sort, limit: 12, format, type })
+      .feed({ sort, limit: 12, format, type, seed })
       .then(
         (page) => live && setLoaded({ key, items: page.items, cursor: page.nextCursor, error: null }),
         (e: unknown) => live && setLoaded((prev) => ({ key, items: prev?.key.startsWith(`${surface}|`) ? prev.items : [], cursor: null, error: messageFor(e) })),
@@ -48,6 +49,8 @@ export function useFeed(sort: FeedSort, sessionKey: string | null, opts: { forma
     return () => {
       live = false;
     };
+    // the seed changes only together with the key (refresh), never on its own
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, sort, format, type, surface]);
 
   const current = loaded?.key === key ? loaded : null;
@@ -60,7 +63,7 @@ export function useFeed(sort: FeedSort, sessionKey: string | null, opts: { forma
     if (loadingMore || !current?.cursor || current.error) return;
     setLoadingMore(true);
     try {
-      const page = await getApi().feed({ sort, cursor: current.cursor, limit: 12, format, type });
+      const page = await getApi().feed({ sort, cursor: current.cursor, limit: 12, format, type, seed });
       setLoaded((prev) => (prev && prev.key === key ? { ...prev, items: mergePage(prev.items, page.items), cursor: page.nextCursor } : prev));
     } catch {
       /* a failed next page leaves what's shown; scrolling again retries */
@@ -151,7 +154,11 @@ export function useFeed(sort: FeedSort, sessionKey: string | null, opts: { forma
     error: current?.error ?? null,
     loadingMore,
     hasMore: !!current?.cursor,
-    refresh: () => setNonce((n) => n + 1),
+    /** Pull-to-refresh: a new arrangement, not the same list again. */
+    refresh: () => {
+      setSeed(newFeedSeed());
+      setNonce((n) => n + 1);
+    },
     loadMore,
     react,
     wow,

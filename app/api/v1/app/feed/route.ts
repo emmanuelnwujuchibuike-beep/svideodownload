@@ -14,7 +14,7 @@ export function OPTIONS() {
 }
 
 /**
- * GET /api/v1/app/feed?cursor=&limit=&sort=&format=&type= — the cursor-paginated home feed (or, with
+ * GET /api/v1/app/feed?cursor=&limit=&sort=&format=&type=&seed= — the cursor-paginated home feed (or, with
  * `format=reel`, the Reels deck; `type=ai_video` for AI Reels),
  * shared by every client for infinite scroll. The cursor is opaque (see
  * respond.ts) so the storage strategy can change without breaking clients.
@@ -33,6 +33,9 @@ export async function GET(request: Request) {
   // default stays the home feed, exactly as before.
   const format = url.searchParams.get("format") === "reel" ? "reel" : "feed";
   const contentType = url.searchParams.get("type") === "ai_video" ? "ai_video" : undefined;
+  // The reshuffle token (owner: "every refresh should reshuffle the feed like TikTok"), as /api/home-feed takes it:
+  // the app mints a new one on each pull-to-refresh and keeps it for that refresh's next pages.
+  const seed = (url.searchParams.get("seed") ?? "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || undefined;
 
   const user = await getSessionUser(request);
   // The native apps never get posts marked sensitive, whatever the member's setting (App Store 1.1.4, Google Play).
@@ -43,7 +46,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const page = await getHomeFeed({ viewerId: user?.id ?? null, sort, offset, limit, safeOnly, format, contentType });
+    const page = await getHomeFeed({ viewerId: user?.id ?? null, sort, offset, limit, safeOnly, format, contentType, seed });
     const res = ok(
       { items: page.items, sort },
       { nextCursor: page.nextOffset === null ? null : encodeCursor(page.nextOffset) },

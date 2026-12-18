@@ -94,3 +94,24 @@ describe("what the card shows", () => {
     expect(mute).not.toMatch(/createClient\(\)/);
   });
 });
+
+describe("pull down to refresh reshuffles the feed (owner 2026-12-18)", () => {
+  it("a new seed on every refresh, the same one for that refresh's next pages", () => {
+    const hook = read("./use-feed.ts");
+    expect(hook).toMatch(/refresh: \(\) => \{\s*setSeed\(newFeedSeed\(\)\);\s*setNonce/);
+    expect(hook.match(/\.feed\(\{[^}]*\bseed\b[^}]*\}\)/g)?.length).toBe(2); // first page and every next page
+    expect(read("../../app/(tabs)/index.tsx")).toMatch(/usePullRefresh\(feed\.status === "refreshing", \(\) => void feed\.refresh\(\)\)/);
+  });
+  it("🔴 the app's feed endpoint hands the seed to the same ranking as the website", () => {
+    const route = readFileSync(resolve(ROOT, "app/api/v1/app/feed/route.ts"), "utf8");
+    expect(route).toMatch(/getHomeFeed\(\{[^}]*\bseed\b[^}]*\}\)/);
+    expect(route).toMatch(/replace\(\/\[\^a-zA-Z0-9_-\]\/g, ""\)\.slice\(0, 32\)/);
+    expect(readFileSync(resolve(ROOT, "lib/sdk/client.ts"), "utf8")).toMatch(/type: params\.type, seed: params\.seed/);
+  });
+  it("the seeds differ refresh to refresh", async () => {
+    const { newFeedSeed } = await import("./feed-state");
+    const seeds = new Set(Array.from({ length: 20 }, () => newFeedSeed()));
+    expect(seeds.size).toBeGreaterThan(18);
+    for (const sd of seeds) expect(sd).toMatch(/^[a-z0-9]{1,8}$/);
+  });
+});

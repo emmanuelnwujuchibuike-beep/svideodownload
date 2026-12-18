@@ -46,7 +46,7 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: apps/mobile
@@ -131,8 +131,11 @@ jobs:
             local submit=""
             if [ "$2" = "production" ] && { [ "$1" = "ios" ] || [ "$HAS_PLAY_KEY" = "true" ]; }; then submit="--auto-submit"; fi
             echo "- $1 · $2: native layer changed (\`${rv:0:8}\`) → **new build started** $submit" >> "$summary"
-            eas build --platform "$1" --profile "$2" --non-interactive --no-wait $submit
+            eas build --platform "$1" --profile "$2" --non-interactive --no-wait --json $submit > started.json
+            node -e 'for (const b of JSON.parse(require("fs").readFileSync("started.json","utf8"))) console.log(b.id)' >> builds.txt
+            echo "  https://expo.dev/accounts/emmanuelstudio/projects/frenz/builds/$(tail -1 builds.txt)" >> "$summary"
           }
+          : > builds.txt
           want android preview
           want android production
           if [ "$IOS_RELEASES" = "on" ]; then
@@ -142,3 +145,23 @@ jobs:
           fi
           echo "" >> "$summary"
           echo "Builds and their download links: https://expo.dev/accounts/emmanuelstudio/projects/frenz/builds" >> "$summary"
+          echo "Updates: https://expo.dev/accounts/emmanuelstudio/projects/frenz/updates" >> "$summary"
+
+      # 4. the new builds' download links, printed here when they finish (APK: install on the phone; .aab: Play Console)
+      - name: Wait for the new builds and print their links
+        timeout-minutes: 75
+        run: |
+          [ -s builds.txt ] || { echo "No new builds."; exit 0; }
+          echo "### New builds" >> "$GITHUB_STEP_SUMMARY"
+          for id in $(cat builds.txt); do
+            for i in $(seq 1 140); do
+              out=$(eas build:view "$id" --json --non-interactive 2>/dev/null || echo '{}')
+              st=$(echo "$out" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).status||"")}catch{console.log("")}})')
+              case "$st" in FINISHED|ERRORED|CANCELED) break;; esac
+              sleep 30
+            done
+            url=$(echo "$out" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const b=JSON.parse(s);console.log(b.artifacts?.applicationArchiveUrl||b.artifacts?.buildUrl||"")}catch{console.log("")}})')
+            prof=$(echo "$out" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const b=JSON.parse(s);console.log(b.platform+" "+b.buildProfile)}catch{console.log("")}})')
+            echo "Build $id ($prof): $st $url"
+            echo "- $prof: **$st** ${url:-https://expo.dev/accounts/emmanuelstudio/projects/frenz/builds/$id}" >> "$GITHUB_STEP_SUMMARY"
+          done

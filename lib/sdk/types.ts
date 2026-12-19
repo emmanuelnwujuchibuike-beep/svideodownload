@@ -951,6 +951,29 @@ export interface ConversionResult {
   duplicate: boolean;
 }
 
+/** One wallpaper in the app (GET /api/v1/app/wallpapers). `downloads` is a real count. */
+export interface AppWallpaper {
+  id: string;
+  name: string;
+  category: string;
+  thumbUrl: string;
+  imageUrl: string;
+  width: number | null;
+  height: number | null;
+  /** "@handle" for a member's share, else the category. */
+  credit: string;
+  downloads: number;
+  /** Pro-only download (never sent to the iPhone app). */
+  proOnly: boolean;
+}
+
+export interface AppWallpapers {
+  wallpapers: AppWallpaper[];
+  categories: string[];
+  /** Free saves a day on your plan; 0 = no cap. */
+  dailyLimit: number;
+}
+
 /** Reputation (lib/social/reputation.ts): a score from real signals and its rank; the rank's two colours are data. */
 export interface ProfileReputation {
   score: number;

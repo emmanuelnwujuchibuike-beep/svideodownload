@@ -169,6 +169,11 @@ export class FrenzsaveClient {
     return (await this.action<{ item: FeedItem }>(`/api/posts/${encodeURIComponent(id)}/feed-item`, { signal })).item;
   }
 
+  /** Mark my own post mature or not (refused with 409 when our team decided it). */
+  setPostMature(postId: string, mature: boolean): Promise<{ ok: true; mature: boolean }> {
+    return this.action(`/api/posts/${encodeURIComponent(postId)}`, { method: "PATCH", body: { mature } });
+  }
+
   /** A post's comments, threaded, and whether the viewer may comment. */
   async comments(postId: string, signal?: AbortSignal): Promise<CommentsResponse> {
     const r = await this.action<Partial<CommentsResponse>>(`/api/posts/${encodeURIComponent(postId)}/comments`, { signal });

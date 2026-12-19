@@ -3,6 +3,7 @@ import { corsPreflight } from "@/lib/api/cors";
 import { noStore, publicCache } from "@/lib/api/edge-cache";
 import { clampLimit, decodeCursor, encodeCursor, fail, ok } from "@/lib/api/respond";
 import { getHomeFeed, type HomeFeedSort } from "@/lib/social/home-feed";
+import { matureModeFor } from "@/lib/social/mature";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,22 +39,24 @@ export async function GET(request: Request) {
   const seed = (url.searchParams.get("seed") ?? "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || undefined;
 
   const user = await getSessionUser(request);
-  // The native apps never get posts marked sensitive, whatever the member's setting (App Store 1.1.4, Google Play).
-  const client = request.headers.get("x-client");
-  const safeOnly = client === "ios" || client === "android";
+  // Mature posts come covered to the apps unless the member turned them on (lib/social/mature.ts).
+  const matureMode = matureModeFor(request);
   if (sort === "following" && !user) {
     return fail("unauthorized", "Sign in to see your following feed.");
   }
 
   try {
-    const page = await getHomeFeed({ viewerId: user?.id ?? null, sort, offset, limit, safeOnly, format, contentType, seed });
+    const page = await getHomeFeed({ viewerId: user?.id ?? null, sort, offset, limit, matureMode, format, contentType, seed });
     const res = ok(
       { items: page.items, sort },
       { nextCursor: page.nextOffset === null ? null : encodeCursor(page.nextOffset) },
     );
     // Anonymous "for_you"/"recent" is identical for everyone → cache at the edge.
     // Anything personalized (signed-in, or the following feed) is never cached.
-    return user ? noStore(res) : publicCache(res, { sMaxAge: 30, swr: 120 });
+    // The apps and the website get mature posts differently (covered / left out): the cache keys on X-Client, and a
+    // page holding a covered card is never shared at all.
+    res.headers.set("Vary", "X-Client");
+    return user || page.items.some((i) => i.covered) ? noStore(res) : publicCache(res, { sMaxAge: 30, swr: 120 });
   } catch {
     return fail("upstream_error", "Couldn't load the feed right now.");
   }

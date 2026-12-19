@@ -27,16 +27,19 @@ import {
 import { File, Paths } from "expo-file-system";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Platform, Pressable, Share, Switch, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, Platform, Pressable, Share, Switch, TextInput, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { Field, FormGroup, SwitchRow } from "@/components/forms";
 import { AppText, Avatar, Button, Icon, Notice, Segmented } from "@/components/ui";
 import { PeoplePickerSheet } from "@/features/chat/ChatSheets";
 import { useAge } from "@/features/exclusive/age-store";
-import { MATURE_ABOUT, MATURE_WEB_NOTE, matureSwitchInApp } from "@/features/exclusive/exclusive-rules";
+import { clearFeedCache } from "@/features/feed/feed-cache";
+import { MATURE_ABOUT, MATURE_CONFIRM, MATURE_WEB_NOTE, isAgeRequired, matureSwitchInApp } from "@/features/exclusive/exclusive-rules";
+import { openExternal } from "@/features/links/leave";
 import { getApi } from "@/lib/api";
 import { choose } from "@/lib/choose";
+import { env } from "@/lib/env";
 import { useTheme } from "@/theme/ThemeProvider";
 
 import { allGhost, GHOST_SIGNALS, ghostSummary, ghostWrites, readGhost, RECIPROCAL_NOTE, type GhostKey, type GhostState } from "./ghost";
@@ -938,8 +941,10 @@ export function DiscoverySection() {
 
 /*
   "Show mature content" (website features/account/discovery-controls.tsx → /api/home-preferences sensitiveContent).
-  Off by default and 18+ only. Mature = suggestive, violent or strong language; never sexually explicit. On iPhone the
-  switch lives on the website (owner, 2026-12-19); the app only says where.
+  Off by default and 18+ only. Mature = non-sexual nudity, suggestive, violent or strong language; never sexually
+  explicit. While it's off, mature posts come back fully covered (lib/social/mature.ts) and the cover leads here.
+  Turning it on asks first (MATURE_CONFIRM). On iPhone the switch lives on the website (owner, 2026-12-19): the app
+  opens frenzsave.com and reads the setting again on return.
 */
 export function MatureSection() {
   const { theme } = useTheme();
@@ -949,36 +954,66 @@ export function MatureSection() {
   const { data, error, loading, reload } = useLoad((s) => getApi().matureContent(s));
   const [local, setLocal] = useState<boolean | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const inApp = matureSwitchInApp(Platform.OS);
+
+  // iPhone: the switch is on the website — read it again when the person comes back to the app
+  useEffect(() => {
+    if (inApp) return;
+    const sub = AppState.addEventListener("change", (st) => {
+      if (st === "active") {
+        setLocal(null);
+        clearFeedCache();
+        reload();
+      }
+    });
+    return () => sub.remove();
+  }, [inApp, reload]);
+
   const on = local ?? data ?? null;
   if (loading || on === null) return <Loading error={error} onRetry={reload} />;
   const adult = age?.status === "adult";
 
-  const save = (next: boolean) => {
-    if (next && !adult) return router.push("/age");
+  const commit = (next: boolean) => {
     setLocal(next);
     setMsg(null);
     getApi()
       .setMatureContent(next)
+      .then(() => clearFeedCache())
       .catch((e: unknown) => {
         setLocal(!next);
-        setMsg(errText(e, "That didn't save. Try again."));
+        if (isAgeRequired(e)) router.push("/age");
+        else setMsg(errText(e, "That didn't save. Try again."));
       });
+  };
+
+  const save = (next: boolean) => {
+    if (!next) return commit(false);
+    if (!adult) return router.push("/age");
+    Alert.alert(MATURE_CONFIRM.title, MATURE_CONFIRM.body, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Turn on", onPress: () => commit(true) },
+    ]);
   };
 
   return (
     <View style={{ gap: theme.spacing.xl }}>
       {msg ? <Notice tone="error">{msg}</Notice> : null}
-      {matureSwitchInApp(Platform.OS) ? (
+      {inApp ? (
         <FormGroup note={MATURE_ABOUT}>
           <SwitchRow title="Show mature content" detail="18+ only. Off by default." value={on} onChange={save} last />
         </FormGroup>
       ) : (
         <FormGroup note={MATURE_ABOUT}>
-          <View style={{ padding: theme.spacing.lg, gap: theme.spacing.xs }}>
+          <View style={{ padding: theme.spacing.lg, gap: theme.spacing.md }}>
             <AppText variant="bodyStrong">{on ? "Mature content is on" : "Mature content is off"}</AppText>
             <AppText variant="caption" tone="secondary">
               {MATURE_WEB_NOTE}
             </AppText>
+            <Button
+              label={on ? "Change on frenzsave.com" : "Turn on at frenzsave.com"}
+              variant="outline"
+              onPress={() => void openExternal(`${env.apiBaseUrl}/account/personalization`, { why: "Mature content is set on the website." })}
+            />
           </View>
         </FormGroup>
       )}

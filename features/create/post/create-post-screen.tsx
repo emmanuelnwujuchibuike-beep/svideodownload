@@ -211,6 +211,14 @@ export function CreatePostScreen({ displayName, avatarUrl }: { displayName: stri
               <input type="checkbox" className="h-5 w-5" checked={c.fields[t.key] !== false} onChange={(e) => c.update({ [t.key]: e.target.checked })} />
             </label>
           ))}
+          {/* owner 2026-12-19: covered for anyone who hasn't turned mature posts on. Sexual content is never allowed. */}
+          <label className="flex items-center justify-between gap-3 px-4 py-3.5 text-[15px]">
+            <span className="min-w-0">
+              Mature content
+              <span className="block text-[12px] text-neutral-500">Non-sexual nudity, suggestive or violent. Covered for people who haven&apos;t turned mature posts on.</span>
+            </span>
+            <input type="checkbox" className="h-5 w-5 shrink-0" checked={c.fields.mature === true} onChange={(e) => c.update({ mature: e.target.checked })} />
+          </label>
         </div>
       </div>
 

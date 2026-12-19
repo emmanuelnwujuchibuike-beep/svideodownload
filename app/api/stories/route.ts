@@ -99,6 +99,9 @@ const schema = z.object({
   keepOriginalAudio: z.boolean().optional(),
   /** 0313: who this story reaches — omitted = the member's saved default (Settings → Stories). */
   audience: z.enum(["everyone", "close_friends"]).optional(),
+  /** Mature (posts.is_nsfw): the post is covered for anyone who hasn't turned mature posts on. A story has no cover,
+   *  so a mature upload never goes to stories. Sexual content is never allowed. */
+  mature: z.boolean().optional(),
 });
 
 /**
@@ -123,7 +126,12 @@ export async function POST(request: Request) {
   // Every post carries a cover: the image itself, or the captured video frame.
   const cover = mediaKind === "image" ? mediaUrl : (thumbnailUrl ?? null);
   const destination = parsed.data.destination ?? (parsed.data.shareReel ? "both" : "post");
-  const wantStory = destination === "story" || destination === "both";
+  const mature = parsed.data.mature === true;
+  // a story has no cover for mature content: a mature story-only upload is refused, "post + story" posts only
+  if (mature && destination === "story") {
+    return NextResponse.json({ error: "Mature content can't go to your story. Post it to your feed instead." }, { status: 400 });
+  }
+  const wantStory = !mature && (destination === "story" || destination === "both");
   const wantPost = destination === "post" || destination === "both" || destination === "reel";
   // Explicit product choice: a Reel lives ONLY in Reels; a post lives ONLY in the feed.
   // Album rule: ANY album — mixed photos+videos, or multiple videos — can
@@ -136,7 +144,7 @@ export async function POST(request: Request) {
 
   let storyId: string | null = null;
   /** Why the story half of a "post + story" publish was skipped — the post still goes out (owner, 2026-11-01). */
-  let storySkipped: string | null = null;
+  let storySkipped: string | null = mature && destination === "both" ? "Mature posts don't go to stories, so only the post went up." : null;
   if (wantStory) {
     /*
       🔴 Stories Part 1 (2026-10-26, audit S3). A story's media must be THIS
@@ -248,6 +256,7 @@ export async function POST(request: Request) {
         media_height: mediaHeight ?? media?.[0]?.height ?? null,
         visibility: "public",
         status: "published",
+        is_nsfw: mature,
       };
       // `format` column arrives with migration 0031 — plain insert until then.
       const first = await admin.from("posts").insert({ ...base, format }).select("id").maybeSingle();

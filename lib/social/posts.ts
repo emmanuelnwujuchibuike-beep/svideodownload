@@ -1,3 +1,4 @@
+import { applyMature, viewerSeesMature, type MatureMode } from "@/lib/social/mature";
 import { after } from "next/server";
 import { createHash, randomUUID } from "node:crypto";
 
@@ -324,6 +325,8 @@ export async function publishPost(
 interface PostRow {
   id: string;
   publisher_id: string;
+  /** mature (lib/social/mature.ts) */
+  is_nsfw?: boolean;
   source_url: string;
   platform: string;
   source_author: string | null;
@@ -347,7 +350,7 @@ interface PostRow {
 }
 
 const POST_SELECT =
-  "id, publisher_id, source_url, platform, source_author, media_kind, title, description, category, thumbnail_url, media_url, stream_uid, duration_sec, visibility, status, views_count, likes_count, saves_count, shares_count, comments_count, downloads_count, created_at";
+  "id, publisher_id, source_url, platform, source_author, media_kind, title, description, category, thumbnail_url, media_url, stream_uid, duration_sec, visibility, status, views_count, likes_count, saves_count, shares_count, comments_count, downloads_count, created_at, is_nsfw";
 
 export interface PostPublisher {
   id: string;
@@ -545,6 +548,9 @@ export interface PostCard {
    * there. The History-style viewer shows this avatar on the left (owner, 2026-11-05).
    */
   publisher?: { id: string; handle: string; displayName: string; avatarUrl: string | null };
+  /** A mature post (lib/social/mature.ts); `covered`: nothing of it is sent, the app draws its eye cover. */
+  mature?: true;
+  covered?: true;
 }
 
 function toCard(p: PostRow): PostCard {
@@ -571,20 +577,22 @@ export async function listUserPosts(
   publisherId: string,
   viewerId: string | null,
   limit = 24,
+  /** Mature posts for a viewer who hasn't turned them on: covered (the apps) or left out (default, the website). */
+  matureMode: MatureMode = "drop",
 ): Promise<PostCard[]> {
   if (!hasSupabase) return [];
   try {
     // your OWN posts on your profile are never cached: a post you just published, edited or deleted shows at once
-    if (viewerId && viewerId === publisherId) return await loadUserPosts(publisherId, viewerId, limit);
-    return await getCached(`userposts:${publisherId}:${viewerId ?? "anon"}:${limit}`, 30, () =>
-      loadUserPosts(publisherId, viewerId, limit),
+    if (viewerId && viewerId === publisherId) return await loadUserPosts(publisherId, viewerId, limit, matureMode);
+    return await getCached(`userposts:${publisherId}:${viewerId ?? "anon"}:${limit}:${matureMode}`, 30, () =>
+      loadUserPosts(publisherId, viewerId, limit, matureMode),
     );
   } catch {
     return [];
   }
 }
 
-async function loadUserPosts(publisherId: string, viewerId: string | null, limit: number): Promise<PostCard[]> {
+async function loadUserPosts(publisherId: string, viewerId: string | null, limit: number, matureMode: MatureMode): Promise<PostCard[]> {
   const db = createAdminClient();
   const isOwner = viewerId === publisherId;
   /*
@@ -657,11 +665,25 @@ async function loadUserPosts(publisherId: string, viewerId: string | null, limit
   } catch {
     /* table missing — no badges */
   }
-  return cards;
+  return matureCards(rows, cards, viewerId, matureMode);
 }
 
+/**
+ * The mature rule (lib/social/mature.ts) over a list of cards: the creator's own and a viewer who turned mature posts
+ * on see them, labelled; anyone else gets them covered (the apps) or not at all (the website).
+ */
+async function matureCards(rows: PostRow[], cards: PostCard[], viewerId: string | null, mode: MatureMode): Promise<PostCard[]> {
+  const matureIds = new Set(rows.filter((r) => r.is_nsfw).map((r) => r.id));
+  if (matureIds.size === 0) return cards;
+  const ownerById = new Map(rows.map((r) => [r.id, r.publisher_id]));
+  return applyMature(cards, matureIds, { seesMature: await viewerSeesMature(viewerId), mode, viewerId, ownerId: (c) => ownerById.get(c.id) ?? null });
+}
+
+/** Who is looking at a saved / liked list, for the mature rule. Absent: nobody signed in (mature posts left out). */
+type ListViewer = { viewerId?: string | null; matureMode?: MatureMode };
+
 /** The user's saved posts (still-published, visible to them), newest save first. */
-export async function listSavedPosts(userId: string, limit = 24): Promise<PostCard[]> {
+export async function listSavedPosts(userId: string, limit = 24, viewer: ListViewer = {}): Promise<PostCard[]> {
   if (!hasSupabase) return [];
   try {
     const db = createAdminClient();
@@ -682,14 +704,15 @@ export async function listSavedPosts(userId: string, limit = 24): Promise<PostCa
     // Preserve save recency.
     const order = new Map(ids.map((id, i) => [id, i]));
     rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-    return rows.slice(0, limit).map(toCard);
+    const page = rows.slice(0, limit);
+    return await matureCards(page, page.map(toCard), viewer.viewerId ?? null, viewer.matureMode ?? "drop");
   } catch {
     return [];
   }
 }
 
 /** The user's liked posts (still-published, visible), newest like first. */
-export async function listLikedPosts(userId: string, limit = 24): Promise<PostCard[]> {
+export async function listLikedPosts(userId: string, limit = 24, viewer: ListViewer = {}): Promise<PostCard[]> {
   if (!hasSupabase) return [];
   try {
     const db = createAdminClient();
@@ -709,7 +732,8 @@ export async function listLikedPosts(userId: string, limit = 24): Promise<PostCa
     );
     const order = new Map(ids.map((id, i) => [id, i]));
     rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-    return rows.slice(0, limit).map(toCard);
+    const page = rows.slice(0, limit);
+    return await matureCards(page, page.map(toCard), viewer.viewerId ?? null, viewer.matureMode ?? "drop");
   } catch {
     return [];
   }
@@ -835,7 +859,9 @@ export async function listCollectionPosts(
     );
     const order = new Map(ids.map((id, i) => [id, i]));
     rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-    return rows.slice(0, limit).map(toCard);
+    // mature posts: the website's rule (left out unless the viewer turned them on)
+    const page = rows.slice(0, limit);
+    return await matureCards(page, page.map(toCard), viewerId, "drop");
   } catch {
     return [];
   }

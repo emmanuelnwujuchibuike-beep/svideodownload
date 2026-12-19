@@ -25,6 +25,8 @@ export interface DiscoverVideo {
   durationSec: number | null;
   createdAt: string | null;
   publisher: { handle: string; displayName: string; avatarUrl: string | null; isVerified?: boolean } | null;
+  /** A mature post the viewer hasn't turned on: no picture was sent — the eye cover (features/mature/MatureCover). */
+  covered?: true;
 }
 
 export function fromExplorePost(p: ExplorePost): DiscoverVideo {
@@ -37,6 +39,7 @@ export function fromExplorePost(p: ExplorePost): DiscoverVideo {
     durationSec: null,
     createdAt: p.createdAt ?? null,
     publisher: p.publisher ? { handle: p.publisher.handle, displayName: p.publisher.displayName, avatarUrl: p.publisher.avatarUrl } : null,
+    ...(p.covered ? { covered: true as const } : {}),
   };
 }
 
@@ -50,6 +53,7 @@ export function fromFeedItem(f: FeedItem): DiscoverVideo {
     durationSec: f.durationSec,
     createdAt: f.createdAt,
     publisher: { handle: f.publisher.handle, displayName: f.publisher.displayName || f.publisher.handle, avatarUrl: f.publisher.avatarUrl, isVerified: f.publisher.isVerified },
+    ...(f.covered ? { covered: true as const } : {}),
   };
 }
 

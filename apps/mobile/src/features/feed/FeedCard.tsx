@@ -11,6 +11,7 @@ import { Image, Pressable, Share, StyleSheet, Text, View } from "react-native";
 
 import { GlassButton } from "@/components/Glass";
 import { AppText, Avatar, Icon } from "@/components/ui";
+import { MatureCover } from "@/features/mature/MatureCover";
 import { env } from "@/lib/env";
 import { compactCount, relativeTime } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -299,7 +300,12 @@ export const FeedCard = memo(function FeedCard({
         ) : null}
       </View>
 
-      {album ? (
+      {item.covered ? (
+        // a mature post the viewer hasn't turned on: nothing of it was sent; the eye cover leads to Settings
+        <View style={{ width: "100%", aspectRatio: 4 / 5 }}>
+          <MatureCover />
+        </View>
+      ) : album ? (
         // an album pages sideways: each slide takes its own taps, so the swipe is never caught by a tap layer above it
         <AlbumMedia
           slides={album}

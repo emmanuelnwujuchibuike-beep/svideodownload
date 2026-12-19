@@ -387,6 +387,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
 
   /* ── story highlights (Stories Part 5, 0289 — lib/social/story-highlights.ts) ── */
   { method: "POST", path: "/api/stickers/video", auth: "session", category: "feed", description: "0303: save a video sticker the member made in the browser (a ≤3 s square silent clip + poster, both their own uploads); it goes into their sticker library." },
+  { method: "PATCH", path: "/api/posts/[id]", auth: "session", category: "feed", description: "Edit your own post: caption, description, category, visibility, and Mature (posts.is_nsfw) unless an admin decided it (409). Cookie on web, Bearer in the native app." },
   { method: "POST", path: "/api/stories/reply", auth: "session", category: "feed", description: "Reply to (or react to) a story: a DM to its author, checked against who may see the story and its Allow replies switch; clientId makes a retry return the same message. Cookie on web, Bearer in the native app." },
   { method: "DELETE", path: "/api/stories/[id]", auth: "session", category: "feed", description: "The author ends their own story (expire_own_story, ownership from auth.uid()). Cookie on web, Bearer in the native app." },
   { method: "PATCH", path: "/api/stories/[id]", auth: "session", category: "feed", description: "The author's Allow replies switch for one story { allowReplies }. Cookie on web, Bearer in the native app." },

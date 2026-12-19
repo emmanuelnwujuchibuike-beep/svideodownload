@@ -255,6 +255,7 @@ export async function publishComposition({
   soundId,
   keepOriginalAudio,
   audience,
+  mature,
   onProgress,
 }: {
   items: AlbumItem[];
@@ -266,6 +267,8 @@ export async function publishComposition({
   keepOriginalAudio?: boolean;
   /** 0313: a story's audience — omitted = the member's saved default (Settings → Stories). */
   audience?: "everyone" | "close_friends";
+  /** Mature: covered for anyone who hasn't turned mature posts on; never sent to stories (app/api/stories). */
+  mature?: boolean;
   onProgress?: (text: string) => void;
 }): Promise<PublishResult> {
   if (items.length === 0) throw new Error("Pick something to share first.");
@@ -383,6 +386,7 @@ export async function publishComposition({
       ...(soundId ? { soundId } : {}),
       ...(soundId && keepOriginalAudio ? { keepOriginalAudio: true } : {}),
       ...(audience ? { audience } : {}),
+      ...(mature ? { mature: true } : {}),
       ...(uploaded.length > 1
         ? {
             media: uploaded.map((u) => ({

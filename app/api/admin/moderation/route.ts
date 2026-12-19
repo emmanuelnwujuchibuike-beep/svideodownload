@@ -13,7 +13,7 @@ const schema = z.object({
   targetId: z.string().uuid(),
   // hide/unhide are friends-only visibility (migration 0082) and are NOT
   // synonyms for suspend/unsuspend, which remain a full lockout.
-  action: z.enum(["remove", "restore", "suspend", "unsuspend", "hide", "unhide", "dismiss"]),
+  action: z.enum(["remove", "restore", "suspend", "unsuspend", "hide", "unhide", "mark_mature", "unmark_mature", "dismiss"]),
   // Frenz Exclusive Part 7: the admin's reason (kept on the audit entry; plain text)
   note: z.string().trim().max(300).optional(),
 });
@@ -40,6 +40,10 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Invalid action." }, { status: 400 });
   if ((parsed.data.targetType === "sub_post" || parsed.data.targetType === "sub_comment") && !["remove", "restore", "dismiss"].includes(parsed.data.action)) {
+    return NextResponse.json({ error: "Invalid action." }, { status: 400 });
+  }
+  // marking mature is a post's alone
+  if ((parsed.data.action === "mark_mature" || parsed.data.action === "unmark_mature") && parsed.data.targetType !== "post") {
     return NextResponse.json({ error: "Invalid action." }, { status: 400 });
   }
 

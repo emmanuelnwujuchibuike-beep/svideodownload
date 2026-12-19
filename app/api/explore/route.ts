@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { isCategory } from "@/lib/social/categories";
 import { getFeed, type FeedSort } from "@/lib/social/feed";
+import { matureModeFor } from "@/lib/social/mature";
 import { getRequestUser } from "@/lib/auth/request-user";
 
 export const runtime = "nodejs";
@@ -30,6 +31,7 @@ export async function GET(request: Request) {
     /* anon */
   }
 
-  const posts = await getFeed({ sort, category, viewerId, kind, sinceDays, limit });
+  // mature posts come covered to the apps unless the viewer turned them on; the website leaves them out
+  const posts = await getFeed({ sort, category, viewerId, kind, sinceDays, limit, matureMode: matureModeFor(request) });
   return NextResponse.json({ posts }, { headers: { "Cache-Control": "private, no-store" } });
 }

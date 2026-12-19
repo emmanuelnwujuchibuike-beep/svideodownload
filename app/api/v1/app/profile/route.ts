@@ -6,6 +6,7 @@ import { getUserPlan } from "@/lib/monetization/plan";
 import { creatorTotals, publishedPostsCount } from "@/lib/profile/hub-data";
 import { visibleLocation } from "@/lib/profile/location-server";
 import { profileType } from "@/lib/profile/profile-types";
+import { matureModeFor } from "@/lib/social/mature";
 import { listSavedPosts, listUserPosts, type PostCard } from "@/lib/social/posts";
 import { getProfileExtras, getPublicProfile } from "@/lib/social/profile";
 import { getProfileIdentity } from "@/lib/social/profile-platform";
@@ -22,7 +23,17 @@ export function OPTIONS() {
 
 /** The grid tile: only what a thumbnail grid draws. */
 function tile(p: PostCard) {
-  return { id: p.id, mediaKind: p.mediaKind, thumbnailUrl: p.thumbnailUrl, mediaUrl: p.mediaUrl, albumCount: p.albumCount ?? 1, likesCount: p.likesCount };
+  return {
+    id: p.id,
+    mediaKind: p.mediaKind,
+    thumbnailUrl: p.thumbnailUrl,
+    mediaUrl: p.mediaUrl,
+    albumCount: p.albumCount ?? 1,
+    likesCount: p.likesCount,
+    // a mature post (lib/social/mature.ts): `covered` — nothing of it was sent, the app draws its eye cover
+    ...(p.mature ? { mature: true as const } : {}),
+    ...(p.covered ? { covered: true as const } : {}),
+  };
 }
 
 /** The daily streak the website's profile pill shows — null when streaks are off or can't be read (never invented). */
@@ -59,8 +70,8 @@ export async function GET(request: Request) {
       creatorTotals(profile.id),
       getProfileIdentity(profile.id),
       visibleLocation(profile.id, { isSelf: true, viewerId: user.id }),
-      listUserPosts(profile.id, user.id, 24),
-      listSavedPosts(user.id, 24),
+      listUserPosts(profile.id, user.id, 24, matureModeFor(request)),
+      listSavedPosts(user.id, 24, { viewerId: user.id, matureMode: matureModeFor(request) }),
       currentStreak(request),
       getProfileExtras(profile.id),
     ]);

@@ -18,6 +18,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 import { PickButtons, ProgressLine } from "./CreateParts";
 import { CAPTION_MAX, MAX_ITEMS, mediaProblem, newClientDraftId, scheduleProblem } from "./media-rules";
+import { MATURE_DETAIL } from "./mature";
 import { pickMedia, uploadPostFile, type PickedMedia } from "./upload";
 
 const AUDIENCE_LABEL: Record<PostAudience, string> = {
@@ -48,9 +49,10 @@ interface Fields {
   allowComments: boolean;
   allowSaving: boolean;
   allowRemix: boolean;
+  mature: boolean;
 }
 
-const START: Fields = { caption: "", audience: "public", scheduledAt: null, allowComments: true, allowSaving: true, allowRemix: true };
+const START: Fields = { caption: "", audience: "public", scheduledAt: null, allowComments: true, allowSaving: true, allowRemix: true, mature: false };
 
 function errText(e: unknown, fallback: string): string {
   return e instanceof Error && e.message && !/^upload \d+$/.test(e.message) ? e.message : fallback;
@@ -371,9 +373,10 @@ export function PostComposer() {
             <AppText>Schedule</AppText>
             <AppText tone="secondary">{f.scheduledAt ? new Date(f.scheduledAt).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "Post now"}</AppText>
           </Pressable>
-          {TOGGLES.map((t, i) => (
-            <SwitchRow key={t.key} title={t.label} value={f[t.key]} onChange={(v) => set(t.key, v)} last={i === TOGGLES.length - 1} />
+          {TOGGLES.map((t) => (
+            <SwitchRow key={t.key} title={t.label} value={f[t.key]} onChange={(v) => set(t.key, v)} />
           ))}
+          <SwitchRow title="Mature content" detail={MATURE_DETAIL} value={f.mature} onChange={(v) => set("mature", v)} last />
         </FormGroup>
 
         {failed.length ? <Notice tone="error">{`${failed.length === 1 ? "One file" : `${failed.length} files`} didn't upload. Tap Retry on it, or remove it.`}</Notice> : null}

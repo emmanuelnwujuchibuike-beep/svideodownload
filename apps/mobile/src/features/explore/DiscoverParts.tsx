@@ -12,6 +12,7 @@ import { ActivityIndicator, Animated, Image, Pressable, ScrollView, StyleSheet, 
 import { GlassSurface } from "@/components/Glass";
 import { AppText, Avatar, Icon } from "@/components/ui";
 import { buttonFor } from "@/features/explore/friend-state";
+import { MatureCover } from "@/features/mature/MatureCover";
 import { compactCount } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -60,6 +61,7 @@ function MediaPill({ icon, label, tint }: { icon?: React.ComponentProps<typeof I
 
 function Thumb({ v, style }: { v: DiscoverVideo; style: object }) {
   const { theme } = useTheme();
+  if (v.covered) return <MatureCover size="tile" />;
   return v.thumbnailUrl ? (
     <Image source={{ uri: v.thumbnailUrl }} style={style} resizeMode="cover" accessibilityIgnoresInvertColors fadeDuration={180} />
   ) : (

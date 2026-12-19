@@ -923,8 +923,8 @@ async function ProfileSectionsLoader({
       so it adds no new worst case to the database.
     */
     listUserPosts(profileId, viewerId, 120),
-    isOwner || allowedGoverned.includes("liked") ? listLikedPosts(profileId, 120) : Promise.resolve([]),
-    isOwner || allowedGoverned.includes("saved") ? listSavedPosts(profileId, 120) : Promise.resolve([]),
+    isOwner || allowedGoverned.includes("liked") ? listLikedPosts(profileId, 120, { viewerId }) : Promise.resolve([]),
+    isOwner || allowedGoverned.includes("saved") ? listSavedPosts(profileId, 120, { viewerId }) : Promise.resolve([]),
     // The viewer id matters here for the same reason it does on `listUserPosts`
     // above: from 0116 an individual repost can be friends-only or private, so
     // the tab being visible is not the same question as each row being visible.

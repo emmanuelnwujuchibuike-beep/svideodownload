@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getFeedItemById } from "@/lib/social/home-feed";
+import { matureModeFor } from "@/lib/social/mature";
 import { getRequestUser } from "@/lib/auth/request-user";
 
 export const runtime = "nodejs";
@@ -20,10 +21,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
-  // Website cookie or the native app's Bearer token. The apps never open a post marked sensitive (as in their feed).
+  // Website cookie or the native app's Bearer token. A mature post opens covered in the apps unless the viewer turned
+  // mature posts on (lib/social/mature.ts); the website still 404s it.
   const user = await getRequestUser(request);
-  const client = request.headers.get("x-client");
-  const item = await getFeedItemById(id, user?.id ?? null, { safeOnly: client === "ios" || client === "android" });
+  const item = await getFeedItemById(id, user?.id ?? null, { matureMode: matureModeFor(request) });
   if (!item) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
   return NextResponse.json({ item }, { headers: { "Cache-Control": "private, no-store" } });

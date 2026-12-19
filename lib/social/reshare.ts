@@ -59,6 +59,8 @@ interface SourceMedia {
   thumbnailUrl: string | null;
   /** The person who published the source — never the viewer resharing it. */
   authorId: string;
+  /** A post marked mature (posts.is_nsfw): only ever reshared as a post or reel, which keep the mark and its cover. */
+  mature?: boolean;
 }
 
 /**
@@ -172,7 +174,7 @@ async function resolvePostMedia(viewerId: string, postId: string, mediaIndex?: n
   const db = createAdminClient();
   const { data: post } = await db
     .from("posts")
-    .select("id, publisher_id, status, visibility, media_kind, media_url, thumbnail_url")
+    .select("id, publisher_id, status, visibility, media_kind, media_url, thumbnail_url, is_nsfw")
     .eq("id", postId)
     .maybeSingle();
   if (!post || post.status !== "published") return { error: { ok: false, reason: "not-found" } };
@@ -198,7 +200,7 @@ async function resolvePostMedia(viewerId: string, postId: string, mediaIndex?: n
     if (item) media = { url: item.media_url as string, kind: item.media_kind as string, thumb: (item.thumbnail_url as string | null) ?? null };
   }
   if (!media.url) return { error: { ok: false, reason: "not-found" } };
-  return { mediaUrl: media.url, mediaKind: media.kind === "video" ? "video" : "image", thumbnailUrl: media.thumb, authorId };
+  return { mediaUrl: media.url, mediaKind: media.kind === "video" ? "video" : "image", thumbnailUrl: media.thumb, authorId, mature: post.is_nsfw === true };
 }
 
 export interface ReshareInput {
@@ -306,6 +308,9 @@ export async function reshare(input: ReshareInput): Promise<ReshareResult> {
     return { ok: false, reason: "bad-destination" };
   }
 
+  // a story and a chat have no cover for mature content: a mature post is reshared as a post or reel only
+  if (resolved.mature && (destination === "story" || destination === "chat")) return { ok: false, reason: "not-allowed" };
+
   const db = createAdminClient();
 
   if (destination === "chat") {
@@ -387,6 +392,8 @@ export async function reshare(input: ReshareInput): Promise<ReshareResult> {
     thumbnail_url: cover,
     visibility: "public",
     status: "published",
+    // a mature source stays mature in every copy
+    is_nsfw: resolved.mature === true,
   };
   const format = destination === "reel" ? "reel" : "feed";
 

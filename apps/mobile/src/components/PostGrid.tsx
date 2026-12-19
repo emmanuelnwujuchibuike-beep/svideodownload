@@ -7,6 +7,7 @@ import {
 } from "react-native";
 
 import { Icon } from "@/components/ui";
+import { MatureCover } from "@/features/mature/MatureCover";
 import { useTheme } from "@/theme/ThemeProvider";
 
 /** What a grid tile needs — a profile tile or an Explore/search post. */
@@ -16,6 +17,8 @@ export interface GridTile {
   thumbnailUrl: string | null;
   mediaUrl: string | null;
   albumCount?: number;
+  /** The viewer hasn't turned mature posts on: nothing of it was sent — the eye cover, which leads to Settings. */
+  covered?: true;
 }
 
 /** The post grid: 3 columns on Profile and Search, 2 on Explore (4:5 tiles, a play mark on videos, a stack mark on albums). */
@@ -60,7 +63,9 @@ export function PostGrid({
                 accessibilityIgnoresInvertColors
               />
             ) : null}
-            {t.mediaKind === "video" ? (
+            {t.covered ? (
+              <MatureCover size="tile" />
+            ) : t.mediaKind === "video" ? (
               <View style={{ position: "absolute", top: 6, right: 6 }}>
                 <Icon name="play" size={16} color={theme.colors.onGradient} />
               </View>

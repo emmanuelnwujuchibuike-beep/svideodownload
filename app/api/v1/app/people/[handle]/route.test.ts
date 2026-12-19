@@ -34,7 +34,8 @@ describe("GET /api/v1/app/people/[handle]", () => {
     expect(r.status).toBe(200);
     expect(r.body.data).toMatchObject({ bio: "hello", website: "https://ada.dev", postsCount: 3, friendship: "none" });
     expect((r.body.data!.posts as unknown[]).length).toBe(1);
-    expect(listed[0]).toEqual(["u1", "viewer", 24]);
+    // no X-Client here: the website rule (mature posts left out); the apps get them covered
+    expect(listed[0]).toEqual(["u1", "viewer", 24, "drop"]);
   });
   it("a private profile the viewer can't see: the card only — no bio, website, count or posts, and posts are never read", async () => {
     profile = { ...base, restricted: true };

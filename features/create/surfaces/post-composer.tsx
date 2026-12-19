@@ -105,6 +105,8 @@ export function PostComposer({
 
   const destination: Destination = alsoStory && !isAlbum ? "both" : "post";
   const [storySkipped, setStorySkipped] = useState(false);
+  // owner 2026-12-19: covered for anyone who hasn't turned mature posts on (sexual content is never allowed)
+  const [mature, setMature] = useState(false);
 
   const publish = async () => {
     if (items.length === 0 || busy) return;
@@ -116,6 +118,7 @@ export function PostComposer({
         items,
         caption,
         destination,
+        mature,
         onProgress: setBusyText,
       });
       clearDraft();
@@ -411,6 +414,14 @@ export function PostComposer({
                     </button>
                   </div>
                 ) : null}
+
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card/50 px-3.5 py-3">
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">Mature content</span>
+                    <span className="block text-xs text-muted-foreground">Non-sexual nudity, suggestive or violent. Covered for people who haven&apos;t turned mature posts on, and never shared to stories.</span>
+                  </span>
+                  <input type="checkbox" checked={mature} onChange={(e) => setMature(e.target.checked)} className="h-5 w-5 shrink-0" />
+                </label>
 
                 {/* Cross-post to story — the one destination choice this
                     surface keeps (Reels/Stories have their own routes now). */}

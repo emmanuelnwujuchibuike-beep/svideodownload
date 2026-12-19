@@ -1,3 +1,4 @@
+import { applyMature, viewerSeesMature, type MatureMode } from "@/lib/social/mature";
 import { getCached } from "@/lib/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -105,6 +106,7 @@ interface FeedRow {
   likes_count: number;
   comments_count: number;
   created_at: string;
+  is_nsfw?: boolean;
 }
 
 export type FeedSort = "trending" | "recent";
@@ -130,6 +132,8 @@ export async function getFeed(opts: {
   sinceDays?: number | null;
   /** Only this kind of media (Explore is video first). */
   kind?: PostCard["mediaKind"] | null;
+  /** Mature posts for a viewer who hasn't turned them on: covered (the apps) or left out (default, the website). */
+  matureMode?: MatureMode;
 }): Promise<PostCard[]> {
   if (!hasSupabase) return [];
   const limit = opts.limit ?? 24;
@@ -137,8 +141,9 @@ export async function getFeed(opts: {
   const cap = opts.diversityCap;
   const since = opts.sinceDays ?? null;
   const kind = opts.kind ?? null;
-  const key = `feed:${opts.sort}:${category ?? "all"}:${limit}:${cap ?? "d"}:${since ?? "-"}:${kind ?? "any"}:${opts.viewerId ?? "anon"}`;
-  return getCached(key, 45, () => loadFeed(opts.sort, category, opts.viewerId, limit, cap, since, kind));
+  const mode = opts.matureMode ?? "drop";
+  const key = `feed:${opts.sort}:${category ?? "all"}:${limit}:${cap ?? "d"}:${since ?? "-"}:${kind ?? "any"}:${opts.viewerId ?? "anon"}:${mode}`;
+  return getCached(key, 45, () => loadFeed(opts.sort, category, opts.viewerId, limit, cap, since, kind, mode));
 }
 
 async function loadFeed(
@@ -149,15 +154,17 @@ async function loadFeed(
   diversityCapOverride?: number,
   sinceDays: number | null = null,
   kind: PostCard["mediaKind"] | null = null,
+  matureMode: MatureMode = "drop",
 ): Promise<PostCard[]> {
   try {
     const db = createAdminClient();
     const settings = await getTrendingSettings();
     const diversityCap = diversityCapOverride ?? settings.diversityCap;
+    const seesMature = await viewerSeesMature(viewerId);
 
     let q = db
       .from("posts")
-      .select("id, publisher_id, title, platform, media_kind, thumbnail_url, media_url, category, views_count, likes_count, comments_count, created_at")
+      .select("id, publisher_id, title, platform, media_kind, thumbnail_url, media_url, category, views_count, likes_count, comments_count, created_at, is_nsfw")
       .eq("status", "published")
       .eq("visibility", "public")
       .limit(limit * 4); // over-fetch for filtering + diversity
@@ -169,7 +176,10 @@ async function loadFeed(
       : q.order("hot_score", { ascending: false }).order("created_at", { ascending: false });
 
     const { data } = await q;
-    const rows = (data as FeedRow[]) ?? [];
+    let rows = (data as FeedRow[]) ?? [];
+    // mature posts (lib/social/mature.ts): left out on the website, covered in the apps, unless the viewer turned them on
+    const matureIds = new Set(rows.filter((r) => r.is_nsfw).map((r) => r.id));
+    if (!seesMature && matureMode === "drop") rows = rows.filter((r) => !r.is_nsfw || r.publisher_id === viewerId);
     if (rows.length === 0) return [];
 
     const publisherIds = [...new Set(rows.map((r) => r.publisher_id))];
@@ -240,7 +250,7 @@ async function loadFeed(
       });
       if (out.length >= limit) break;
     }
-    return out;
+    return applyMature(out, matureIds, { seesMature, mode: matureMode, viewerId, ownerId: (c) => c.publisher?.id ?? null });
   } catch {
     return [];
   }

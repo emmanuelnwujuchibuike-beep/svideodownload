@@ -15,7 +15,7 @@ import { ActivityIndicator, Animated, FlatList, LayoutAnimation, RefreshControl,
 import { useAuth } from "@/auth/AuthProvider";
 import { GlassButton } from "@/components/Glass";
 import { AppText, Button, Card, EmptyState, Notice } from "@/components/ui";
-import { CATEGORIES, topicTarget, topicLabel, type DiscoverVideo, type ExploreCategory } from "@/features/explore/discover";
+import { CATEGORIES, topicTarget, topicLabel, trendingRanks, type DiscoverVideo, type ExploreCategory } from "@/features/explore/discover";
 import { CategoryBar, CreatorCard, DiscoverSkeleton, FeaturedVideo, SectionTitle, SIDE, TopicChip, VideoPair, VideoRail } from "@/features/explore/DiscoverParts";
 import type { FriendStates } from "@/features/explore/friend-state";
 import { PersonRow, SearchField, useFriendActions } from "@/features/explore/PeopleParts";
@@ -82,7 +82,8 @@ export default function ExploreScreen() {
   const act = (p: PersonCard, a: "request" | "cancel" | "accept") => void friends.act(p.id, a, "suggestion");
 
   const categories = CATEGORIES.filter((c) => !c.signedInOnly || signedIn);
-  const trendingIds = useMemo(() => new Set(fy?.trending.slice(0, 2).map((v) => v.id) ?? []), [fy]);
+  // the server's trending order: the featured video is #1, so the Trending grid counts on from #2 (never an invented rank)
+  const rankOf = useMemo(() => trendingRanks(fy?.featured ?? null, fy?.trending ?? []), [fy]);
 
   /* ── the part above the list: header, search, categories, then the category's own top ── */
   const peopleRail = (list: PersonCard[]) => (
@@ -117,9 +118,9 @@ export default function ExploreScreen() {
 
           {fy.trending.length ? (
             <View style={{ gap: 12 }}>
-              <SectionTitle title="Trending on Frenz" sub="Ranked by what people are watching and liking right now" action={{ label: "See all", onPress: () => pick("popular") }} />
+              <SectionTitle title="Trending on Frenz" action={{ label: "See all", onPress: () => pick("popular") }} />
               <View>
-                {pairs(fy.trending).map((r) => (r.type === "pair" ? <VideoPair key={r.key} row={r.row} trendingIds={trendingIds} /> : null))}
+                {pairs(fy.trending).map((r) => (r.type === "pair" ? <VideoPair key={r.key} row={r.row} rankOf={rankOf} /> : null))}
               </View>
             </View>
           ) : null}
@@ -242,13 +243,13 @@ export default function ExploreScreen() {
   const header = (
     <View style={{ gap: 16, paddingBottom: 16 }}>
       <Animated.View style={{ opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }], paddingHorizontal: SIDE, paddingTop: 8, flexDirection: "row", alignItems: "center" }}>
-        <AppText variant="largeTitle" accessibilityRole="header" style={{ flex: 1 }}>
+        <AppText variant="largeTitle" accessibilityRole="header" style={{ flex: 1, fontSize: 32, lineHeight: 40, letterSpacing: -1 }}>
           Explore
         </AppText>
-        <GlassButton icon="person-add-outline" accessibilityLabel="Add friends" size={40} onPress={() => router.push("/friends")} />
+        <GlassButton icon="person-add-outline" accessibilityLabel="Add friends" size={46} onPress={() => router.push("/friends")} />
       </Animated.View>
       <View style={{ paddingHorizontal: SIDE }}>
-        <SearchField placeholder="Search videos, creators, people and topics" onPress={() => router.push("/search")} />
+        <SearchField placeholder="Search videos, creators and topics" onPress={() => router.push("/search")} />
       </View>
       <CategoryBar value={category} options={categories} onChange={pick} />
       {friends.error ? (

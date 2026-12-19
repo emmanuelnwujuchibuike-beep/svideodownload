@@ -83,7 +83,7 @@ export function voiceNote(uri: string, durationMs: number, waveform: number[]): 
 export async function uploadAttachment(a: LocalAttachment, onProgress: (fraction: number) => void): Promise<ChatAttachmentInput> {
   if (a.sent) return a.sent;
   const url = await uploadFile(a.uri, a.mime, a.kind, onProgress, a.sizeBytes, a.kind === "document" || a.kind === "audio" ? extOfName(a.name) : undefined);
-  const thumb = a.kind === "video" ? await uploadVideoCover(a.uri) : null;
+  const thumb = a.kind === "video" ? await uploadVideoCover(a.uri, a.durationMs) : null;
   return {
     mediaKind: a.kind,
     mediaUrl: url,

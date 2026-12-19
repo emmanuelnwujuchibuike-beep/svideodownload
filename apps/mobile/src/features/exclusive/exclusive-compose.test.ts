@@ -61,7 +61,7 @@ describe("files go only to the creator's private folder", () => {
     expect(up).toMatch(/getApi\(\)\.exclusiveUploadLink\(kind, ext\)/);
     expect(up).toMatch(/exclusiveMultipart\(\{ action: "start"/);
     expect(up).not.toMatch(/presignUpload|uploadFile\(/);
-    expect(up).toMatch(/thumbKey = await single\(still\.uri, "image", "jpg"\)/);
+    expect(up).toMatch(/thumbKey = still \? await single\(still, "image", "jpg"\)/);
   });
   it("the posting routes take the app's Bearer sign-in", () => {
     for (const r of ["app/api/sub/posts/route.ts", "app/api/sub/posts/upload/route.ts", "app/api/sub/posts/upload/multipart/route.ts"]) {

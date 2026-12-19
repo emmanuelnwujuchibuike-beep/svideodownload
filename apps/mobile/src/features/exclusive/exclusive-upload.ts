@@ -6,9 +6,8 @@
  */
 import type { ExclusiveMediaInput } from "@frenzsave/sdk";
 import { File, Paths } from "expo-file-system";
-import * as VideoThumbnails from "expo-video-thumbnails";
 
-import { put, retry, type PickedMedia } from "@/features/create/upload";
+import { grabCoverFrame, put, retry, type PickedMedia } from "@/features/create/upload";
 import { getApi } from "@/lib/api";
 
 import { exclusiveFile, MULTIPART_OVER_BYTES, pieceOf } from "./exclusive-compose";
@@ -67,8 +66,8 @@ export async function uploadExclusiveMedia(files: PickedMedia[], onProgress: (fr
     if (type.kind === "video") {
       // the still the blurred public preview is made from (best effort: without it the tile is a plain lock)
       try {
-        const still = await VideoThumbnails.getThumbnailAsync(f.uri, { time: 500, quality: 0.8 });
-        thumbKey = await single(still.uri, "image", "jpg");
+        const still = await grabCoverFrame(f.uri, f.durationMs);
+        thumbKey = still ? await single(still, "image", "jpg") : undefined;
       } catch {
         thumbKey = undefined;
       }

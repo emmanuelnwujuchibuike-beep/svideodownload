@@ -1,5 +1,7 @@
 "use client";
 
+import { isDarkFrame, posterTimes } from "./poster-frame";
+
 export interface VideoPosterResult {
   blob: Blob | null;
   /** The clip's own natural pixel size, read from the SAME `<video>` element
@@ -10,7 +12,7 @@ export interface VideoPosterResult {
 }
 
 /**
- * Capture a JPEG cover image from the first frame of a video File, entirely in
+ * Capture a JPEG cover image from the first early frame of a video File that isn't dark, entirely in
  * the browser. Used so every uploaded video/reel has a real poster — the cover
  * shows on the profile grid, the feed and the reel viewer instead of a blank
  * placeholder. Best-effort: resolves `blob: null` if the frame can't be
@@ -42,6 +44,12 @@ export function captureVideoPoster(file: File): Promise<VideoPosterResult> {
       video.preload = "metadata";
       video.src = url;
 
+      // 🔴 Skip a dark opening (owner 2026-12-19: "the cover should use the starting image not the starting video").
+      // A video that opens on black gave a black cover, shown as a black tile in Explore and on Profile. Each early
+      // time is tried in turn and the first frame that isn't dark wins; if every one is dark, the first is kept.
+      let times: number[] = [];
+      let tried = 0;
+      let firstBlob: Blob | null = null;
       const grab = () => {
         try {
           const w = video.videoWidth;
@@ -54,7 +62,23 @@ export function captureVideoPoster(file: File): Promise<VideoPosterResult> {
           const ctx = canvas.getContext("2d");
           if (!ctx) return finish({ blob: null, width: w, height: h }, url);
           ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-          canvas.toBlob((b) => finish({ blob: b, width: w, height: h }, url), "image/jpeg", 0.82);
+          let dark = false;
+          try {
+            dark = isDarkFrame(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
+          } catch {
+            dark = false; // a tainted canvas can't be read: keep this frame
+          }
+          tried += 1;
+          const next = times[tried];
+          canvas.toBlob((b) => {
+            if (!dark || next === undefined) return finish({ blob: dark ? (firstBlob ?? b) : b, width: w, height: h }, url);
+            if (!firstBlob) firstBlob = b;
+            try {
+              video.currentTime = next;
+            } catch {
+              finish({ blob: firstBlob, width: w, height: h }, url);
+            }
+          }, "image/jpeg", 0.82);
         } catch {
           finish({ blob: null, width: null, height: null }, url);
         }
@@ -75,8 +99,8 @@ export function captureVideoPoster(file: File): Promise<VideoPosterResult> {
         seeking = true;
         // Seek ~0.5s+ in (never the very first frame) so we don't capture the
         // black leading frame that made covers look corrupted.
-        const d = video.duration || 0;
-        const t = d > 0.6 ? Math.min(Math.max(0.5, d * 0.1), d - 0.1) : 0.2;
+        times = posterTimes(video.duration || 0);
+        const t = times[0] ?? 0.2;
         // Double rAF ensures the seeked frame has actually painted before we draw.
         video.onseeked = () => requestAnimationFrame(() => requestAnimationFrame(grab));
         try {
@@ -88,7 +112,7 @@ export function captureVideoPoster(file: File): Promise<VideoPosterResult> {
       video.onloadedmetadata = seek;
       video.onloadeddata = seek;
       // Safety net if events never fire — 12 s, a big file on a slow phone decodes slowly.
-      setTimeout(() => finish({ blob: null, width: null, height: null }, url), 12_000);
+      setTimeout(() => finish({ blob: firstBlob, width: firstBlob ? video.videoWidth || null : null, height: firstBlob ? video.videoHeight || null : null }, url), 12_000);
     } catch {
       finish({ blob: null, width: null, height: null });
     }

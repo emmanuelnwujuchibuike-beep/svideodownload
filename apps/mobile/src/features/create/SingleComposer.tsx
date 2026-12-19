@@ -53,7 +53,7 @@ export function SingleComposer({ mode }: { mode: "reel" | "story" }) {
       const kind = media.kind === "video" ? "video" : "image";
       const url = await uploadFile(media.uri, media.mime, kind, (f) => setBusy({ label: `Uploading ${Math.round(f * 100)}%`, fraction: f }), media.sizeBytes);
       setBusy({ label: "Finishing…", fraction: 1 });
-      const cover = kind === "video" ? await uploadVideoCover(media.uri) : null;
+      const cover = kind === "video" ? await uploadVideoCover(media.uri, media.durationMs) : null;
       setBusy({ label: "Publishing…", fraction: 1 });
       const res = await getApi().publishStory({
         mediaUrl: url,

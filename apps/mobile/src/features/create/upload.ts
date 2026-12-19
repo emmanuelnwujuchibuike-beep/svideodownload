@@ -4,7 +4,7 @@
  *    confirmed (media/complete). A big video goes in 8 MB pieces; the phone reads one piece at a time from disk, so a
  *    long video never sits in memory, and a dropped piece is sent again.
  *  - a reel's or story's file: POST /api/uploads/presign, then a PUT to R2 (or the Supabase fallback the server picks).
- *  - a video's cover: its first frame (expo-video-thumbnails), uploaded as a photo, so the feed always has a picture.
+ *  - a video's cover: its earliest frame that isn't dark (expo-video-thumbnails, cover-frame.ts), uploaded as a photo, so the feed always has a picture.
  * Uploads stream from the file on disk (expo-file-system's upload task), with real progress.
  */
 import type { ComposeMedia, ComposeUploadPlan } from "@frenzsave/sdk";
@@ -16,6 +16,7 @@ import * as VideoThumbnails from "expo-video-thumbnails";
 import { getApi } from "@/lib/api";
 import { getSupabase } from "@/lib/supabase";
 
+import { COVER_TIMES_MS, coverTimes, pickCover } from "./cover-frame";
 import { extOf, kindOf, mimeOf, pieceRange, type MediaKind } from "./media-rules";
 
 export interface PickedMedia {
@@ -151,18 +152,56 @@ export async function uploadFile(uri: string, mime: string, kind: "image" | "vid
 }
 
 /**
- * Where a video's cover is taken from, in ms: half a second in, never the very first frame. The first frame of a phone
- * video is often black (a fade-in, or the encoder's lead-in), and covers taken there showed as black cards in
- * Explore (owner 2026-12-19: "following shouldn't be black, they should have a cover thumbnail"). The website's
- * lib/media/video-poster.ts seeks ~0.5 s in for the same reason. A clip shorter than that falls back to its start.
+ * Where a video's cover used to be taken from, in ms: half a second in, never the very first frame. Still the first
+ * time tried; see cover-frame.ts for how a dark start is skipped (owner 2026-12-19: covers of videos that open on
+ * black showed as black tiles in Explore and on Profile).
  */
-export const COVER_AT_MS = 500;
+export const COVER_AT_MS = COVER_TIMES_MS[0];
+
+/**
+ * A video's cover: the earliest early frame that isn't dark (cover-frame.ts), as a local JPEG. Frames are taken one
+ * after another and the ones not chosen are deleted. Null when no frame could be taken.
+ */
+export async function grabCoverFrame(uri: string, durationMs?: number | null): Promise<string | null> {
+  const frames: { uri: string; bytes: number }[] = [];
+  for (const time of coverTimes(durationMs)) {
+    try {
+      const { uri: frame } = await VideoThumbnails.getThumbnailAsync(uri, { time, quality: 0.8 });
+      frames.push({ uri: frame, bytes: sizeOfFrame(frame) });
+    } catch {
+      // past the end of a short clip, or an unreadable frame: try the next time
+    }
+  }
+  if (frames.length === 0) {
+    const first = await VideoThumbnails.getThumbnailAsync(uri, { time: 0, quality: 0.8 }).catch(() => null);
+    return first?.uri ?? null;
+  }
+  const pick = pickCover(frames);
+  for (const f of frames) if (f !== pick) dropFrame(f.uri);
+  return pick?.uri ?? null;
+}
+
+function sizeOfFrame(uri: string): number {
+  try {
+    return new File(uri).size ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+function dropFrame(uri: string): void {
+  try {
+    new File(uri).delete();
+  } catch {
+    // a leftover frame in the cache is harmless
+  }
+}
 
 /** A video's cover frame, uploaded as its cover. Null when it can't be made (the post still goes out). */
-export async function uploadVideoCover(uri: string): Promise<string | null> {
+export async function uploadVideoCover(uri: string, durationMs?: number | null): Promise<string | null> {
   try {
-    const { uri: frame } = await VideoThumbnails.getThumbnailAsync(uri, { time: COVER_AT_MS, quality: 0.8 }).catch(() => VideoThumbnails.getThumbnailAsync(uri, { time: 0, quality: 0.8 }));
-    return await uploadFile(frame, "image/jpeg", "image");
+    const frame = await grabCoverFrame(uri, durationMs);
+    return frame ? await uploadFile(frame, "image/jpeg", "image") : null;
   } catch {
     return null;
   }
@@ -183,7 +222,7 @@ export async function uploadPostFile(draftId: string, m: PickedMedia, onProgress
       await put(url, m.uri, { "Content-Type": m.mime, "Cache-Control": CACHE }, (sent) => onProgress(Math.min(0.99, sent / Math.max(1, m.sizeBytes))));
     });
   }
-  const cover = m.kind === "video" ? await uploadVideoCover(m.uri) : null;
+  const cover = m.kind === "video" ? await uploadVideoCover(m.uri, m.durationMs) : null;
   const done = await api.completeMedia(media.id, cover);
   onProgress(1);
   return done;

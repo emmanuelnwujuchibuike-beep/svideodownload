@@ -41,6 +41,12 @@ export async function POST(request: Request) {
     return out.ok ? NextResponse.json({ cancelled: true, periodEnd: sub.currentPeriodEnd }) : NextResponse.json({ error: out.error }, { status: out.status });
   }
 
+  // 0362: Apple bills it, so only Apple can cancel it (iPhone Settings → Apple Account → Subscriptions). Never a
+  // Paystack call with an Apple subscription id.
+  if (sub?.provider === "apple") {
+    return NextResponse.json({ error: "This plan is billed by Apple. Manage it on your iPhone in Settings → your name → Subscriptions.", billedBy: "apple", periodEnd: sub.currentPeriodEnd }, { status: 409 });
+  }
+
   if (sub?.provider === "flutterwave") {
     if (!sub.active) return NextResponse.json({ error: "No active AI plan to manage." }, { status: 404 });
     if (sub.cancelAtPeriodEnd) return NextResponse.json({ cancelled: true, periodEnd: sub.currentPeriodEnd });

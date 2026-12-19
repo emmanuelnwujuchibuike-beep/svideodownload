@@ -1,3 +1,4 @@
+import { refuseForPlatform } from "@/lib/payments/eligibility";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -23,6 +24,9 @@ const schema = z.object({ amountCents: z.number().int().positive().max(100_000_0
  * sit on hold before they can be spent.
  */
 export async function POST(request: Request) {
+  // 0362: on iPhone coins are bought through Apple only (lib/sdk/payments.ts coin_pack)
+  const notHere = await refuseForPlatform(request, "coin_pack", "bachs");
+  if (notHere) return notHere;
   // Website cookie or the native app's Bearer token; either is verified with getUser.
   const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });

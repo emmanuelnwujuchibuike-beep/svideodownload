@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { APPLE_RENEWING_MESSAGE, appleRenewingAiPlan } from "@/lib/apple/transactions";
 import { buyPlanWithCoins, setPlanAutoRenew } from "@/lib/plans/wallet-plans";
 import { aiJobCreateLimiter } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
@@ -28,6 +29,8 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Choose a valid plan." }, { status: 400 });
   const { target, plan } = parsed.data;
   if ((target === "ai_plan") !== plan.startsWith("ai_")) return NextResponse.json({ error: "Choose a valid plan." }, { status: 400 });
+  // 0362: never a second AI plan beside one Apple still renews
+  if (target === "ai_plan" && (await appleRenewingAiPlan(user.id))) return NextResponse.json({ error: APPLE_RENEWING_MESSAGE, code: "RENEWING_ELSEWHERE" }, { status: 409 });
   const out = await buyPlanWithCoins({ userId: user.id, target, plan, source: "member" });
   if (!out.ok) return NextResponse.json({ error: out.error, reason: out.reason, neededCents: "neededCents" in out ? out.neededCents : undefined, availableCents: "availableCents" in out ? out.availableCents : undefined }, { status: out.status });
   const autoRenew = parsed.data.autoRenew === true ? (await setPlanAutoRenew(user.id, target, true)).ok : false;

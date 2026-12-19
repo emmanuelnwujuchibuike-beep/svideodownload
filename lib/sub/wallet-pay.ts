@@ -27,6 +27,16 @@ import { subPurchasePlan } from "./server";
  * sweep keeps trying quietly until the grace runs out (a top-up in between renews them).
  */
 
+/**
+ * Financial Ecosystem 2.0 (owner, 2026-12-19): "Exclusive Sub must not use Frenz Coin." Exclusive Sub is its own
+ * financial system — bought on the website through BACHs, with its own records, earnings and withdrawals. Paying,
+ * switching on renewal and the renewal sweep below all stop here; 0362 refuses a coin payment for Exclusive in the
+ * database too. Subscriptions already paid run to their end, and members who had "renew from my wallet" on are told
+ * once, before their access ends, to renew on the website.
+ */
+export const EXCLUSIVE_NEVER_FROM_COIN = true;
+export const EXCLUSIVE_COIN_MESSAGE = "Exclusive Sub is paid on the Frenz website with BACHs. Frenz Coin can't be used for it.";
+
 const MISSING = (m: string) => /pay_sub_with_coins|coin_autorenewals|schema cache|does not exist/i.test(m);
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 type Fail = { ok: false; status: number; reason: string; error: string };
@@ -50,6 +60,7 @@ const REFUSALS: Record<string, [number, string]> = {
 
 /** Pay a SUB with coins. `source` 'auto' = the renewal sweep (the ledger row says "renewed"). */
 export async function paySubWithCoins(input: { subscriberId: string; creatorId: string; months?: number; promotionId?: string | null; source?: "member" | "auto" }): Promise<CoinSubPay> {
+  if (EXCLUSIVE_NEVER_FROM_COIN) return fail(409, "exclusive_not_from_coin", EXCLUSIVE_COIN_MESSAGE);
   const coin = (await getLandingSettings()).frenzCoin;
   if (!coin.enabled) return fail(503, "wallet_off", "Paying from the wallet isn't available right now.");
   const plan = await subPurchasePlan(input);
@@ -77,6 +88,8 @@ export async function paySubWithCoins(input: { subscriberId: string; creatorId: 
 /* ── the member's switch ──────────────────────────────────────────────────────────────────────────────────── */
 
 export async function setSubAutoRenew(userId: string, creatorId: string, enabled: boolean): Promise<{ ok: true } | Fail> {
+  // switching it OFF is always allowed; switching it on is not, Exclusive never renews from coins
+  if (enabled && EXCLUSIVE_NEVER_FROM_COIN) return fail(409, "exclusive_not_from_coin", EXCLUSIVE_COIN_MESSAGE);
   const { error } = await createAdminClient().from("coin_autorenewals").upsert({ user_id: userId, kind: "sub", target: creatorId, enabled, updated_at: new Date().toISOString() }, { onConflict: "user_id,kind,target" });
   if (error) return MISSING(error.message) ? fail(503, "not_available", "Renewing from the wallet arrives with the next update.") : fail(500, "error", "Couldn't save that. Try again.");
   return { ok: true };
@@ -121,6 +134,15 @@ export async function sweepCoinSubRenewals(opts: { limit?: number; budgetMs?: nu
     const key = `${m.member_id}:${m.creator_id}`;
     if (!wants.has(key)) continue;
     out.checked += 1;
+    if (EXCLUSIVE_NEVER_FROM_COIN) {
+      // the switch is turned off first (a failed write tells nobody and the next run tries again), then ONE notice
+      const off = await db.from("coin_autorenewals").update({ enabled: false, failure_notified_for: m.period_end, updated_at: new Date().toISOString() }).eq("user_id", m.member_id).eq("kind", "sub").eq("target", m.creator_id).eq("enabled", true).select("user_id");
+      if (off.error || !(off.data ?? []).length) continue;
+      out.failedNotified += 1;
+      const name = await creatorName(m.creator_id);
+      await tellRetired(m.member_id, m.creator_id, `Renew ${name} on the website`, `Exclusive Sub no longer renews from Frenz Coin. Your access to ${name} stays until it ends; to keep it, renew on the Frenz website with BACHs.`);
+      continue;
+    }
     const paid = await paySubWithCoins({ subscriberId: m.member_id, creatorId: m.creator_id, months: 1, source: "auto" });
     const name = await creatorName(m.creator_id);
     if (paid.ok) {
@@ -155,5 +177,13 @@ async function tell(memberId: string, creatorId: string, title: string, body: st
   await Promise.allSettled([
     sendSmartPush(memberId, { title, body, genericBody: "A subscription update", url: failed ? "/wallet/deposit" : "/account/subscriptions", tag: `sub-wallet-renew:${creatorId}`, actorId: creatorId }, failed ? "high" : "low", categoryForType("renewal_reminder"), { type: "renewal_reminder", actorId: null }),
     emailMember(memberId, { subject: title, heading: title, intro: body, ctaLabel: failed ? "Top up your wallet" : "Manage subscriptions", ctaPath: failed ? "/wallet/deposit" : "/account/subscriptions" }, "subscription_renewal"),
+  ]);
+}
+
+/** The one notice for a member whose Exclusive renewed from coins: renew on the website (no wallet top-up prompt). */
+async function tellRetired(memberId: string, creatorId: string, title: string, body: string): Promise<void> {
+  await Promise.allSettled([
+    sendSmartPush(memberId, { title, body, genericBody: "A subscription update", url: "/account/subscriptions", tag: `sub-wallet-renew:${creatorId}`, actorId: creatorId }, "high", categoryForType("renewal_reminder"), { type: "renewal_reminder", actorId: null }),
+    emailMember(memberId, { subject: title, heading: title, intro: body, ctaLabel: "Manage subscriptions", ctaPath: "/account/subscriptions" }, "subscription_renewal"),
   ]);
 }

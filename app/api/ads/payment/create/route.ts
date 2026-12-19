@@ -1,6 +1,7 @@
 import { advertiserRoute, str } from "@/lib/ads-platform/advertiser-route";
 import { AdApplicationError } from "@/lib/ads-platform/advertiser-server";
 import { createAdCampaignPayment } from "@/lib/ads-platform/payment-server";
+import { refuseForPlatform } from "@/lib/payments/eligibility";
 import { africaCheckout, parsePaymentRegion } from "@/lib/payments/region";
 
 export const runtime = "nodejs";
@@ -18,7 +19,11 @@ export const dynamic = "force-dynamic";
  * provider's answer was uncertain (never a second checkout - see
  * lib/ads-platform/payment-server.ts).
  */
-export function POST(request: Request) {
+export async function POST(request: Request) {
+  // 0362: an Ad Campaign is an in-app placement — on iPhone it is paid in Frenz Coin only (lib/sdk/payments.ts)
+  const pick = ((await request.clone().json().catch(() => null)) as { region?: unknown } | null)?.region;
+  const notHere = await refuseForPlatform(request, "ad_campaign", pick === "world" ? "frenz_coin" : "other_provider");
+  if (notHere) return notHere;
   return advertiserRoute(request, async ({ db, userId, email, body }) => {
     if (!email) throw new AdApplicationError("payment_not_started", 400);
     // Rest of the world pays from the Frenz Coin wallet (funded with crypto). Africa pays with Korapay — only once the

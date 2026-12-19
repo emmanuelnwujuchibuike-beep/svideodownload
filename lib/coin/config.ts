@@ -1,5 +1,6 @@
 import { CRYPTO_DEFAULTS, normalizeCryptoConfig, type CoinCryptoConfig } from "@/lib/crypto/rails";
 import { PAYOUT_ROUTES, type PayoutRoute } from "@/lib/rewards/payout-rail";
+import { isFrenzAppleProductId, type AppleProductConfig } from "@/lib/sdk/payments";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -129,6 +130,13 @@ export interface FrenzCoinConfig {
    * (Stablecoin networks have their own switches: Crypto tab.)
    */
   depositMethods: CoinDepositMethods;
+  /**
+   * Apple in-app purchase (0362, Financial Ecosystem 2.0): the App Store products Frenz sells in the iPhone app and what
+   * each gives — a coin pack's Frenz Coin (in US cents), or an AI plan. Created in App Store Connect first; an id not
+   * listed here grants nothing. Apple sets the price the member sees (App Store price tiers), never this file. Moves
+   * money, so it bumps the version (and the save needs a fresh password, like every money setting).
+   */
+  apple: { products: AppleProductConfig[] };
   version: number;
   updatedAt: string | null;
 }
@@ -152,7 +160,7 @@ export const COIN_DEFAULTS: FrenzCoinConfig = {
   currency: "USD",
   centsPerCoin: 100,
   transfers: { enabled: true, percentBp: 1_000, lowThresholdCents: 10_000, highThresholdCents: 50_000, flatBelowCents: 100, flatMidCents: 0, flatAboveCents: 500, minCents: 100, maxCents: 500_000, dailyMaxCents: 1_000_000 },
-  withdrawals: { enabled: true, percentBp: 600, flatCents: 0, minCents: 500, maxCents: 500_000, maxPerDay: 1, maxMonthCents: 2_000_000, requireQualification: false, requireEmailConfirmed: true, payoutCurrency: "NGN", payoutMinorPerUsd: null, payoutRateSource: "none" },
+  withdrawals: { enabled: false, percentBp: 600, flatCents: 0, minCents: 500, maxCents: 500_000, maxPerDay: 1, maxMonthCents: 2_000_000, requireQualification: false, requireEmailConfirmed: true, payoutCurrency: "NGN", payoutMinorPerUsd: null, payoutRateSource: "none" },
   deposits: { enabled: false, holdHours: 1, minCents: 100, maxCents: 500_000 },
   buyRate: { source: "market", minorPerUsd: null },
   pin: { maxAttempts: 5, lockMinutes: 15, resetTtlMinutes: 10, resetMaxPerHour: 3, resetCodeMaxAttempts: 5 },
@@ -160,6 +168,7 @@ export const COIN_DEFAULTS: FrenzCoinConfig = {
   payoutProvider: "korapay",
   crypto: CRYPTO_DEFAULTS,
   depositMethods: { korapay: true, flutterwave: true, paystack: true },
+  apple: { products: [] },
   version: 1,
   updatedAt: null,
 };
@@ -169,6 +178,29 @@ const int = (v: unknown, d: number, min: number, max: number) => (typeof v === "
 const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
 /** The same bounds the database enforces (0279 coin_rules_ok): a rule set outside them is refused there. */
 export const COIN_BOUNDS = { maxBp: 5_000, maxCents: 100_000_000, maxFlatCents: 100_000, maxPerDay: 100, minHoldHours: 0, maxHoldHours: 2_160 } as const;
+
+/** Financial Ecosystem 2.0: Frenz Coin is deposit-and-spend only. Withdrawals stay only for requests made before. */
+export const COIN_WITHDRAWALS_RETIRED = true;
+
+/** The admin's App Store products, cleaned: our bundle's ids only, unique, each with what it gives. At most 20. */
+export function appleProductsOf(raw: unknown): AppleProductConfig[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: AppleProductConfig[] = [];
+  for (const x of raw.slice(0, 20)) {
+    if (!isRecord(x) || !isFrenzAppleProductId(x.productId) || seen.has(x.productId)) continue;
+    const enabled = bool(x.enabled, false);
+    if (x.kind === "coin_pack") {
+      const coinCents = typeof x.coinCents === "number" && Number.isSafeInteger(x.coinCents) && x.coinCents > 0 && x.coinCents <= COIN_BOUNDS.maxCents ? x.coinCents : null;
+      if (!coinCents) continue;
+      out.push({ productId: x.productId, kind: "coin_pack", coinCents, enabled });
+    } else if (x.kind === "ai_plan" && (x.plan === "ai_pro" || x.plan === "ai_max")) {
+      out.push({ productId: x.productId, kind: "ai_plan", plan: x.plan, enabled });
+    } else continue;
+    seen.add(x.productId);
+  }
+  return out;
+}
 
 function buyRateOf(raw: unknown): FrenzCoinConfig["buyRate"] {
   const b = isRecord(raw) ? raw : {};
@@ -211,7 +243,9 @@ export function normalizeCoinConfig(raw: unknown): FrenzCoinConfig {
       dailyMaxCents: int(t.dailyMaxCents, d.transfers.dailyMaxCents, 1, B.maxCents),
     },
     withdrawals: {
-      enabled: bool(w.enabled, d.withdrawals.enabled),
+      // Financial Ecosystem 2.0 (owner, 2026-12-19): "FRENZ COIN = DEPOSIT AND SPEND ONLY. NEVER WITHDRAW." Not a
+      // switch: a stored `true` reads as false, and 0362 refuses any new coin withdrawal in the database too.
+      enabled: COIN_WITHDRAWALS_RETIRED ? false : bool(w.enabled, d.withdrawals.enabled),
       percentBp: int(w.percentBp, d.withdrawals.percentBp, 0, B.maxBp),
       flatCents: int(w.flatCents, d.withdrawals.flatCents, 0, B.maxFlatCents),
       minCents: wMin,
@@ -249,6 +283,7 @@ export function normalizeCoinConfig(raw: unknown): FrenzCoinConfig {
       flutterwave: bool(isRecord(r.depositMethods) ? r.depositMethods.flutterwave : undefined, d.depositMethods.flutterwave),
       paystack: bool(isRecord(r.depositMethods) ? r.depositMethods.paystack : undefined, d.depositMethods.paystack),
     },
+    apple: { products: appleProductsOf(isRecord(r.apple) ? r.apple.products : undefined) },
     version: int(r.version, d.version, 1, Number.MAX_SAFE_INTEGER),
     updatedAt: typeof r.updatedAt === "string" ? r.updatedAt : null,
   };
@@ -256,7 +291,7 @@ export function normalizeCoinConfig(raw: unknown): FrenzCoinConfig {
 
 /** The version bumps when anything that moves or prices money changed (stamped on every operation's snapshot). */
 export function versionCoinConfig(previous: FrenzCoinConfig, next: FrenzCoinConfig, now: Date = new Date()): FrenzCoinConfig {
-  const fp = (c: FrenzCoinConfig) => JSON.stringify({ e: c.enabled, c: c.currency, k: c.centsPerCoin, t: c.transfers, w: c.withdrawals, d: c.deposits, b: c.buyRate, p: c.pin, x: c.crypto });
+  const fp = (c: FrenzCoinConfig) => JSON.stringify({ e: c.enabled, c: c.currency, k: c.centsPerCoin, t: c.transfers, w: c.withdrawals, d: c.deposits, b: c.buyRate, p: c.pin, x: c.crypto, a: c.apple });
   if (fp(previous) === fp(next)) return { ...next, version: previous.version, updatedAt: previous.updatedAt };
   return { ...next, version: previous.version + 1, updatedAt: now.toISOString() };
 }

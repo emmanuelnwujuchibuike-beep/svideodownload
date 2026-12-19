@@ -1,3 +1,4 @@
+import { refuseForPlatform } from "@/lib/payments/eligibility";
 import { NextResponse } from "next/server";
 
 import { bankTransferRate, frenzVirtualAccount } from "@/lib/bachs/virtual-account-server";
@@ -14,6 +15,9 @@ export const dynamic = "force-dynamic";
  * recent transfers. Moves no money. Website cookie or the native app's Bearer token.
  */
 export async function GET(request: Request) {
+  // 0362: the bank-transfer details are a coin purchase outside Apple — not in the iPhone app
+  const notHere = await refuseForPlatform(request, "coin_pack", "other_provider");
+  if (notHere) return notHere;
   const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   const db = createAdminClient();

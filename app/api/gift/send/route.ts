@@ -1,3 +1,4 @@
+import { refuseForPlatform } from "@/lib/payments/eligibility";
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -61,6 +62,9 @@ const schema = z
  * same gift. The gift message is posted to the chat after the gift committed, with the gift's own client id.
  */
 export async function POST(request: Request) {
+  // 0362: gifts are paid in Frenz Coin; on iPhone only while coins are sold there through Apple (3.1.1, 3.1.3(b))
+  const notHere = await refuseForPlatform(request, "creator_gift", "frenz_coin");
+  if (notHere) return notHere;
   // Website cookie or the native app's Bearer token; either is verified with getUser.
   const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });

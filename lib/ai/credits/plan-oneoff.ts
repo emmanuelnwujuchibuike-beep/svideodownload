@@ -101,7 +101,8 @@ export async function openAfricaPlanMonth(i: { purpose: "ai_subscription" | "sit
   const table = i.purpose === "site_subscription" ? "subscriptions" : "ai_subscriptions";
   const { data } = await createAdminClient().from(table).select("provider, cancel_at_period_end, status").eq("user_id", i.userId).maybeSingle();
   const row = data as { provider?: string | null; cancel_at_period_end?: boolean | null; status?: string | null } | null;
-  if ((row?.provider === "paystack" || row?.provider === "flutterwave") && !row.cancel_at_period_end && (row.status === "active" || row.status === "trialing")) {
+  // 0362: an Apple plan renews through Apple — the same rule (cancel it in iPhone Settings first)
+  if ((row?.provider === "paystack" || row?.provider === "flutterwave" || row?.provider === "apple") && !row.cancel_at_period_end && (row.status === "active" || row.status === "trialing")) {
     return { ok: false, status: 409, error: "Your current plan still renews automatically. Cancel its renewal first — you keep it to the end of the period you paid for.", code: "RENEWING_ELSEWHERE" };
   }
   // what Bachs charges (naira at the live rate in Nigeria, the dollars elsewhere): pinned, and the charge must match it

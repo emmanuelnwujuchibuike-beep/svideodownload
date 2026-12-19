@@ -438,7 +438,7 @@ const nextConfig: NextConfig = {
           /api/flagsx is not. Verified against Next's own compiled matcher.
         */
         source:
-          "/api/:path((?!ads(?:/|$)|announcement(?:/|$)|ai/jobs/[^/]+/poster(?:/|$)|discovery(?:/|$)|explore/topics(?:/|$)|feed(?:/|$)|flags(?:/|$)|landing/grid-image(?:/|$)|monetag(?:/|$)|posts/|pricing(?:/|$)|sounds/discovery(?:/|$)|tools(?:/|$)|trial/offer(?:/|$)|downloads/batch-items(?:/|$)|wallpaper(?:/|$)|watermark/mark(?:/|$)|profile/[^/]+/hub/|rewards/public(?:/|$)).*)",
+          "/api/:path((?!ads(?:/|$)|announcement(?:/|$)|ai/jobs/[^/]+/poster(?:/|$)|discovery(?:/|$)|explore/topics(?:/|$)|feed(?:/|$)|flags(?:/|$)|landing/grid-image(?:/|$)|monetag(?:/|$)|posts/|pricing(?:/|$)|sounds/discovery(?:/|$)|tools(?:/|$)|trial/offer(?:/|$)|downloads/batch-items(?:/|$)|wallpaper(?:/|$)|watermark/mark(?:/|$)|profile/[^/]+/hub/|rewards/public(?:/|$)|v1/app/avatar-icon(?:/|$)).*)",
         headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0" }],
       },
       {

@@ -3,7 +3,8 @@
 import { useCallback, useRef, useState } from "react";
 
 import type { ApiError, VideoMetadata } from "@/types";
-import { limitSheetRequired } from "@/features/downloads/limit-state";
+import { limitSheetRequired, markLimitReached } from "@/features/downloads/limit-state";
+import { requestUpgradeSheet } from "@/lib/monetization/upgrade-event";
 import { postMetadata } from "@/features/downloads/worker-direct";
 
 type Status = "idle" | "fetching" | "ready" | "error";
@@ -48,7 +49,19 @@ export function useDownloader() {
       const res = await postMetadata(url, controller.signal);
       const json = await res.json();
       if (!res.ok || json.ok === false) {
-        const err = json as ApiError;
+        const err = json as ApiError & { period?: "day" | "week" };
+        /*
+          🔴 The server refused the preview: this free account (or this phone) is at its limit (owner 2026-12-19). The
+          Upgrade to Pro sheet with its price, at once — no preview, no error card, no ad, no download.
+        */
+        if (err.code === "DOWNLOAD_LIMIT") {
+          const period = err.period === "week" ? "week" : "day";
+          markLimitReached(period);
+          requestUpgradeSheet(period);
+          setState(initialState);
+          inflightUrl.current = null;
+          return;
+        }
         setState({ status: "error", metadata: null, error: err.error ?? "Failed to fetch." });
         inflightUrl.current = null;
         return;

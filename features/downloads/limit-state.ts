@@ -3,6 +3,7 @@
 import { readEntitlements } from "@/features/auth/use-entitlements";
 import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { requestUpgradeSheet, type LimitPeriod } from "@/lib/monetization/upgrade-event";
+import { deviceSignals } from "@/lib/security/device-signals";
 import { utcWeekOf } from "@/lib/monetization/week";
 
 /*
@@ -100,6 +101,44 @@ export function limitSheetRequired(): boolean {
 export function warmLimitSheet(): void {
   void import("@/features/monetization/upgrade-pro-sheet").catch(() => undefined);
   void import("@/features/monetization/use-pro-offer").then((m) => m.warmProOffer()).catch(() => undefined);
+}
+
+/*
+  🔴 HISTORY AT THE LIMIT (owner 2026-12-19): "free users shouldn't watch previous downloads in History when they reach
+  the limit — watching doesn't count, but at the limit nothing in History plays; a hard warning to upgrade to Pro". The
+  answer comes from the SERVER's counters (the account and the phone), asked once per page load whatever this tab
+  remembers — so clearing the browser, a new tab or a second account on the phone never reopens History.
+*/
+let asked: Promise<LimitPeriod | null> | null = null;
+
+/** The server's answer for this page load (the account's and the phone's counters). Null = free to play / download. */
+export function serverLimit(): Promise<LimitPeriod | null> {
+  if (typeof window === "undefined" || !hasAuthCookie()) return Promise.resolve(null);
+  const plan = readEntitlements()?.plan;
+  if (plan && plan !== "free") return Promise.resolve(null);
+  asked ??= (async () => {
+    const sig = await deviceSignals().catch(() => null);
+    const q = new URLSearchParams();
+    if (sig?.deviceId) q.set("d", sig.deviceId);
+    if (sig?.fingerprint) q.set("f", sig.fingerprint);
+    const res = await fetch(`/api/downloads/limit?${q}`, { cache: "no-store" }).catch(() => null);
+    const j = (await res?.json().catch(() => null)) as { limited?: boolean; period?: LimitPeriod } | null;
+    if (j?.limited && (j.period === "day" || j.period === "week")) {
+      markLimitReached(j.period);
+      return j.period;
+    }
+    if (res?.ok) forget(); // the server says free: an old mark in this tab (a new day, an upgrade) is dropped
+    return null;
+  })().catch(() => null);
+  return asked;
+}
+
+/** History's gate: at the limit → the hard Upgrade to Pro sheet (History wording) and true; the caller plays nothing. */
+export async function historyLocked(): Promise<boolean> {
+  const p = limitReached() ?? (await serverLimit());
+  if (!p) return false;
+  requestUpgradeSheet({ period: p, history: true });
+  return true;
 }
 
 /** Ask the server once (a few seconds after landing): is this signed-in member at their limit? */

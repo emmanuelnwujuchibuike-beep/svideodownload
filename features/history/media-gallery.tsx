@@ -36,6 +36,7 @@ import { Fragment, type ComponentType, type ReactNode, useEffect, useMemo, useRe
 
 import { SmartThumb } from "@/components/ui/smart-thumb";
 import { startDownload } from "@/features/downloads/manager";
+import { historyLocked, serverLimit } from "@/features/downloads/limit-state";
 import { isPlayable, openPlayerQueue, openPlayerQueueWithAds } from "@/features/downloads/player-store";
 import { estimateBytes } from "@/features/history/usage";
 import { useGatedRetry } from "@/features/history/use-gated-retry";
@@ -373,8 +374,22 @@ export function MediaGallery({
     }
     return buckets.filter((b) => b.items.length > 0);
   }, [groupByDay, effSort, sorted]);
+  /*
+    🔴 AT THE FREE LIMIT, HISTORY DOESN'T PLAY (owner 2026-12-19). Watching never counts toward the limit, but once a free
+    account (or this phone) has used today's or this week's downloads, every play here opens the hard "Upgrade to Pro to
+    watch your History" sheet instead. The server's counters decide (limit-state.ts serverLimit), asked as History opens
+    so the first tap doesn't wait.
+  */
+  useEffect(() => {
+    void serverLimit();
+  }, []);
   const openAt = (idx: number) => {
     haptic("light");
+    void historyLocked().then((locked) => {
+      if (!locked) playAt(idx);
+    });
+  };
+  const playAt = (idx: number) => {
     /*
       A failed / cancelled record is never played (owner, 2026-11-27: "failed download still plays on history and users
       still save through history"). Tapping it RETRIES it — through the same reward gate and daily cap as its Retry button
@@ -402,7 +417,7 @@ export function MediaGallery({
     const idx = sorted.findIndex((r) => r.id === openId);
     if (idx < 0) return;
     openedId.current = openId;
-    openPlayerQueue(sorted, idx);
+    void historyLocked().then((locked) => !locked && openPlayerQueue(sorted, idx));
   }, [openId, sorted]);
 
   /*
@@ -423,7 +438,7 @@ export function MediaGallery({
     if (!id || reviewed.current === id) return;
     reviewed.current = id;
     const idx = sorted.findIndex((item) => item.id === id);
-    if (idx >= 0) openPlayerQueue(sorted, idx);
+    if (idx >= 0) void historyLocked().then((locked) => !locked && openPlayerQueue(sorted, idx));
     const url = new URL(window.location.href);
     url.searchParams.delete("review");
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);

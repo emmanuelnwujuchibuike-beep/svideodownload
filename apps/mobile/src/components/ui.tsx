@@ -225,6 +225,7 @@ export function Button({
   disabled,
   accessibilityHint,
   flex,
+  size = "md",
 }: {
   label: string;
   onPress(): void;
@@ -234,6 +235,8 @@ export function Button({
   disabled?: boolean;
   accessibilityHint?: string;
   flex?: boolean;
+  /** "sm": a compact row button (a visitor's profile actions) — 40 tall instead of 54. */
+  size?: "md" | "sm";
 }) {
   const { theme } = useTheme();
   const c = theme.colors;
@@ -244,22 +247,23 @@ export function Button({
         ? c.background
         : c.text;
   const off = !!(disabled || loading);
+  const small = size === "sm";
   const body = (
     <>
       {loading ? (
         <ActivityIndicator color={fg} />
       ) : icon ? (
-        <Icon name={icon} size={19} color={fg} />
+        <Icon name={icon} size={small ? 16 : 19} color={fg} />
       ) : null}
-      <AppText variant="button" style={{ color: fg }}>
+      <AppText variant={small ? "bodyStrong" : "button"} numberOfLines={1} style={{ color: fg }}>
         {label}
       </AppText>
     </>
   );
   const shape: ViewStyle = {
-    minHeight: 54,
-    borderRadius: theme.radius.lg,
-    paddingHorizontal: theme.spacing.xl,
+    minHeight: small ? 40 : 54,
+    borderRadius: small ? theme.radius.md : theme.radius.lg,
+    paddingHorizontal: small ? theme.spacing.md : theme.spacing.xl,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

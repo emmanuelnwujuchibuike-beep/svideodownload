@@ -9,7 +9,11 @@ const listed: unknown[] = [];
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/api/authenticate", () => ({ getSessionUser: async () => ({ id: "viewer" }) }));
-vi.mock("@/lib/social/profile", () => ({ getPublicProfile: async () => profile, explainProfileMiss: async () => miss }));
+vi.mock("@/lib/social/profile", () => ({ getPublicProfile: async () => profile, explainProfileMiss: async () => miss, getProfileExtras: async () => ({ status: "Building", mood: "Happy", accent: null }) }));
+vi.mock("@/lib/social/profile-platform", () => ({ getProfileIdentity: async () => ({ type: "creator" }), getProfileDetails: async () => ({ headline: "Film maker" }) }));
+vi.mock("@/lib/profile/location-server", () => ({ visibleLocation: async () => "Lagos, Nigeria" }));
+let rep: unknown = { score: 400, rank: { key: "contributor", name: "Contributor", from: "#06b6d4", to: "#22d3ee" } };
+vi.mock("@/lib/social/app-reputation", () => ({ appReputation: async () => rep }));
 vi.mock("@/lib/social/friends", () => ({ friendshipState: async () => "none", mutualFriendsCount: async () => 2 }));
 vi.mock("@/lib/profile/hub-data", () => ({ publishedPostsCount: async () => 3, creatorTotals: async () => ({ likes: 40 }) }));
 let sub: unknown = null;
@@ -43,6 +47,19 @@ describe("GET /api/v1/app/people/[handle]", () => {
     expect(listed[0]).toEqual(["u1", "viewer", 24, "drop"]);
     // the website's visitor hero: Likes, Follows you, mutual friends
     expect(r.body.data).toMatchObject({ likesCount: 40, followsYou: true, mutualFriends: 2, exclusive: null });
+  });
+  it("the visitor hero lines and reputation; a member who hides their rank sends none", async () => {
+    profile = { ...base };
+    const r = await call();
+    expect(r.body.data).toMatchObject({ typeLabel: "Creator", headline: "Film maker", mood: "Happy", status: "Building", location: "Lagos, Nigeria", reputation: { rank: { name: "Contributor" } } });
+    rep = null;
+    expect((await call()).body.data!.reputation).toBeNull();
+    rep = { score: 1, rank: { key: "origin", name: "Origin", from: "#64748b", to: "#94a3b8" } };
+  });
+  it("a private profile sends no hero lines or reputation", async () => {
+    profile = { ...base, restricted: true };
+    const r = await call();
+    expect(r.body.data).toMatchObject({ typeLabel: null, headline: null, mood: null, status: null, location: null, reputation: null });
   });
   it("the Exclusive card: Android gets the price, the iPhone app never does", async () => {
     profile = { ...base };

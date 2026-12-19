@@ -6,6 +6,7 @@ import { getUserPlan } from "@/lib/monetization/plan";
 import { creatorTotals, publishedPostsCount } from "@/lib/profile/hub-data";
 import { visibleLocation } from "@/lib/profile/location-server";
 import { profileType } from "@/lib/profile/profile-types";
+import { appReputation } from "@/lib/social/app-reputation";
 import { matureModeFor } from "@/lib/social/mature";
 import { listSavedPosts, listUserPosts, type PostCard } from "@/lib/social/posts";
 import { getProfileExtras, getPublicProfile } from "@/lib/social/profile";
@@ -80,6 +81,8 @@ export async function GET(request: Request) {
       subTabFor(profile.id, profile.displayName, user.id, true),
     ]);
     const type = profileType(identity.type);
+    // the owner always sees their own rank (the website's reputation rail), with the next rank
+    const reputation = await appReputation({ profileId: profile.id, createdAt: profile.createdAt, followersCount: profile.followersCount, isVerified: profile.isVerified, postsTotal, totals, viewerId: user.id, isFollowing: false, isOwner: true });
 
     return noStore(
       ok({
@@ -97,6 +100,7 @@ export async function GET(request: Request) {
         location,
         joinedAt: profile.createdAt,
         streak,
+        reputation,
         exclusive: appExclusive(sub, appClientOf(request), true),
         // The editor's current values (Edit profile in the app): who sees the profile, status, mood, accent, type.
         visibility: profile.visibility,

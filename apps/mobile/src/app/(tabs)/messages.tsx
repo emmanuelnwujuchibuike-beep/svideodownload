@@ -152,27 +152,30 @@ export default function MessagesScreen() {
   });
 
   const active = useMemo(() => inbox.conversations.filter((c) => !c.archived), [inbox.conversations]);
+  // message requests (someone you don't follow and never answered) wait under Requests, not in All (owner 2026-12-19)
+  const chatRequests = useMemo(() => active.filter((c) => c.isRequest), [active]);
+  const settled = useMemo(() => active.filter((c) => !c.isRequest), [active]);
   const archivedCount = inbox.conversations.length - active.length;
   const counts = useMemo(
     () => ({
-      all: active.length,
-      unread: active.filter((c) => c.unread).length,
-      groups: active.filter((c) => c.type === "group").length,
-      requests: requests.length,
+      all: settled.length,
+      unread: settled.filter((c) => c.unread).length,
+      groups: settled.filter((c) => c.type === "group").length,
+      requests: requests.length + chatRequests.length,
     }),
-    [active, requests.length],
+    [settled, chatRequests.length, requests.length],
   );
   const shown = useMemo(() => {
     const query = q.trim().toLowerCase();
-    let base = showArchived ? inbox.conversations.filter((c) => c.archived) : active;
+    let base = showArchived ? inbox.conversations.filter((c) => c.archived) : settled;
     if (!showArchived) {
       if (filter === "unread") base = base.filter((c) => c.unread);
       else if (filter === "groups") base = base.filter((c) => c.type === "group");
-      else if (filter === "requests") base = [];
+      else if (filter === "requests") base = chatRequests;
     }
     if (!query) return base;
     return base.filter((c) => conversationTitle(c).toLowerCase().includes(query) || (c.type !== "group" && c.other?.handle.toLowerCase().includes(query)));
-  }, [inbox.conversations, active, filter, showArchived, q]);
+  }, [inbox.conversations, settled, chatRequests, filter, showArchived, q]);
   const shownRequests = filter === "requests" && !showArchived ? requests.filter((r) => !q.trim() || r.user.displayName.toLowerCase().includes(q.trim().toLowerCase())) : [];
 
   const openChat = (c: Pick<ChatConversation, "id" | "type" | "title" | "avatarUrl" | "other" | "muted">) => {
@@ -356,7 +359,7 @@ export default function MessagesScreen() {
       : showArchived
         ? ["No archived chats", "Long-press a chat and tap Archive to tuck it away here."]
         : filter === "requests"
-          ? ["No requests", "Friend requests you receive show up here."]
+          ? ["No requests", "Friend requests and messages from people you don't follow show up here."]
           : filter === "unread"
             ? ["You're all caught up", "Nothing unread right now."]
             : filter === "groups"
@@ -370,7 +373,10 @@ export default function MessagesScreen() {
   }
 
   type Item = { kind: "chat"; c: ChatConversation } | { kind: "request"; r: FriendRequest };
-  const items: Item[] = filter === "requests" && !showArchived ? shownRequests.map((r) => ({ kind: "request", r })) : shown.map((c) => ({ kind: "chat", c }));
+  const items: Item[] =
+    filter === "requests" && !showArchived
+      ? [...shownRequests.map((r): Item => ({ kind: "request", r })), ...shown.map((c): Item => ({ kind: "chat", c }))]
+      : shown.map((c) => ({ kind: "chat", c }));
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>

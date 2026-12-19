@@ -32,7 +32,8 @@ export default async function NewConversationPage({ params }: { params: Promise<
   } = await supabase.auth.getUser();
   if (!user) redirect(`/login?next=/messages/new/${recipientId}`);
 
-  const res = await getOrCreateConversation(user.id, recipientId);
+  // A message request when they only take messages from people they follow (owner 2026-12-19), as the app does.
+  const res = await getOrCreateConversation(user.id, recipientId, { allowRequest: true });
   /*
     🔴 `?from=new` IS LOAD-BEARING. This redirect REPLACES the history entry,
     so the thread it lands on has no inbox behind it and a back gesture would

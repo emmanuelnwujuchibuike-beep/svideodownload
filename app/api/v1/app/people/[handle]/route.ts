@@ -3,10 +3,14 @@ import { corsPreflight } from "@/lib/api/cors";
 import { noStore } from "@/lib/api/edge-cache";
 import { fail, ok } from "@/lib/api/respond";
 import { creatorTotals, publishedPostsCount } from "@/lib/profile/hub-data";
+import { visibleLocation } from "@/lib/profile/location-server";
+import { profileType } from "@/lib/profile/profile-types";
 import { friendshipState, mutualFriendsCount } from "@/lib/social/friends";
+import { appReputation } from "@/lib/social/app-reputation";
 import { matureModeFor } from "@/lib/social/mature";
 import { listUserPosts, type PostCard } from "@/lib/social/posts";
-import { explainProfileMiss, getPublicProfile } from "@/lib/social/profile";
+import { explainProfileMiss, getProfileExtras, getPublicProfile } from "@/lib/social/profile";
+import { getProfileDetails, getProfileIdentity } from "@/lib/social/profile-platform";
 import { appClientOf, appExclusive } from "@/lib/sub/app-offer";
 import { subTabFor } from "@/lib/sub/profile";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -51,7 +55,7 @@ async function followsViewer(profileId: string, viewerId: string): Promise<boole
  *   · posts come from listUserPosts, filtered to what this viewer may see.
  * Signed out is allowed, as on the website. Web cookie or native Bearer.
  * Also, like the website's visitor hero: Likes, "Follows you", mutual friends, when they joined, and the Exclusive
- * card (lib/sub/app-offer.ts — no price ever goes to the iPhone app).
+ * card (lib/sub/app-offer.ts — no price ever goes to the iPhone app), and the reputation rank when the member shows it.
  */
 export async function GET(request: Request, ctx: { params: Promise<{ handle: string }> }) {
   const { handle } = await ctx.params;
@@ -65,7 +69,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ handle: str
     }
     const hidden = profile.restricted || profile.viewerHasBlocked;
     const viewer = !!me && !profile.isOwner;
-    const [friendship, postsTotal, posts, totals, followsYou, mutualFriends, sub] = await Promise.all([
+    const [friendship, postsTotal, posts, totals, followsYou, mutualFriends, sub, identity, details, extras, location] = await Promise.all([
       viewer ? friendshipState(me!, profile.id) : Promise.resolve(profile.isOwner ? ("self" as const) : ("none" as const)),
       hidden ? Promise.resolve(null) : publishedPostsCount(profile.id, profile.isOwner),
       hidden ? Promise.resolve([] as PostCard[]) : listUserPosts(profile.id, me, 24, matureModeFor(request)),
@@ -73,7 +77,16 @@ export async function GET(request: Request, ctx: { params: Promise<{ handle: str
       viewer ? followsViewer(profile.id, me!) : Promise.resolve(false),
       viewer ? mutualFriendsCount(me!, profile.id).catch(() => 0) : Promise.resolve(0),
       hidden ? Promise.resolve(null) : subTabFor(profile.id, profile.displayName, me, profile.isOwner),
+      // the website's visitor hero lines: account type, headline, mood and status, and the place they allow you to see
+      hidden ? Promise.resolve(null) : getProfileIdentity(profile.id).catch(() => null),
+      hidden ? Promise.resolve(null) : getProfileDetails(profile.id).catch(() => null),
+      hidden ? Promise.resolve(null) : getProfileExtras(profile.id).catch(() => null),
+      hidden ? Promise.resolve(null) : visibleLocation(profile.id, { isSelf: profile.isOwner, viewerId: me }),
     ]);
+    // the website's reputation pill — only when the member shows it (privacy), never for a hidden profile
+    const reputation = hidden
+      ? null
+      : await appReputation({ profileId: profile.id, createdAt: profile.createdAt, followersCount: profile.followersCount, isVerified: profile.isVerified, postsTotal: postsTotal ?? 0, totals, viewerId: me, isFollowing: profile.isFollowing, isOwner: profile.isOwner });
     return noStore(
       ok({
         id: profile.id,
@@ -97,6 +110,12 @@ export async function GET(request: Request, ctx: { params: Promise<{ handle: str
         followsYou,
         mutualFriends,
         joinedAt: profile.createdAt ?? null,
+        reputation,
+        typeLabel: identity && identity.type !== "personal" ? profileType(identity.type).label : null,
+        headline: details?.headline ?? null,
+        mood: extras?.mood ?? null,
+        status: extras?.status ?? null,
+        location,
         exclusive: appExclusive(sub, appClientOf(request), profile.isOwner),
       }),
     );

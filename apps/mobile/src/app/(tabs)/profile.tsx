@@ -41,6 +41,7 @@ import {
   Notice,
   Screen,
 } from "@/components/ui";
+import { ReputationPill } from "@/features/profile/ReputationPill";
 import { coverStretch } from "@/features/me/cover-stretch";
 import { PhotoViewer } from "@/features/me/PhotoViewer";
 import { openPhotoMenu } from "@/features/me/profile-photo";
@@ -462,6 +463,7 @@ function SignedIn({
               @{p.handle}
             </AppText>
             {p.typeLabel ? <Badge label={p.typeLabel} /> : null}
+            {p.reputation ? <ReputationPill reputation={p.reputation} own /> : null}
           </View>
         </View>
 

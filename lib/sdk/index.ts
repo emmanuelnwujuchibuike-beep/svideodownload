@@ -53,6 +53,7 @@ export type {
   ReportTarget,
   MessageNotifyPrefs,
   PersonProfile,
+  ProfileReputation,
   CoinWallet,
   CoinDepositRules,
   CoinDepositStart,

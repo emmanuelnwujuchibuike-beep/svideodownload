@@ -110,6 +110,8 @@ export const draftFieldsSchema = z
     allowRemix: z.boolean(),
     hideLikeCount: z.boolean(),
     paidPartnership: z.boolean(),
+    /** Mature (posts.is_nsfw): covered for anyone who hasn't turned mature posts on. Sexual content is never allowed. */
+    mature: z.boolean(),
     shareToStory: z.boolean(),
     shareToCloseFriends: z.boolean(),
     shareToReels: z.boolean(),

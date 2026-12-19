@@ -27,6 +27,8 @@ export interface ReportedTarget {
   sublabel: string | null;
   handle: string | null; // creator/author/user handle for a profile link
   currentStatus: string | null;
+  /** A post marked mature (posts.is_nsfw) — the queue offers "Not mature" instead of "Mark mature". */
+  mature?: boolean;
   /** Part 11c — Claude's best-effort read on the reported content, null until scored (or for "user" targets, never scored). */
   aiAssessment: { category: string; severity: number; rationale: string } | null;
 }
@@ -83,7 +85,7 @@ export async function listReportedTargets(limit = 100): Promise<ReportedTarget[]
 
     const [posts, comments, users] = await Promise.all([
       postIds.length
-        ? db.from("posts").select("id, title, status, publisher_id").in("id", postIds)
+        ? db.from("posts").select("id, title, status, publisher_id, is_nsfw").in("id", postIds)
         : Promise.resolve({ data: [] }),
       commentIds.length
         ? db.from("post_comments").select("id, body, status, author_id").in("id", commentIds)
@@ -113,6 +115,7 @@ export async function listReportedTargets(limit = 100): Promise<ReportedTarget[]
         if (p) {
           g.title = (p.title as string) || "Untitled post";
           g.currentStatus = p.status as string;
+          g.mature = p.is_nsfw === true;
           g.handle = handleById.get(p.publisher_id as string) ?? null;
           g.sublabel = g.handle ? `@${g.handle}` : null;
         } else g.title = "Deleted post";
@@ -192,6 +195,8 @@ export type ModAction =
   | "unsuspend"
   | "hide" // hide user — friends-only (security measure, NOT a punishment)
   | "unhide"
+  | "mark_mature" // post: covered for anyone who hasn't turned on mature posts; the creator can't undo it
+  | "unmark_mature" // post: not mature (also locked)
   | "dismiss"; // close reports, no action
 
 /** Apply a moderation action to a target and resolve its open reports. */
@@ -241,6 +246,12 @@ export async function moderate(
     else if (action === "restore") await db.from("posts").update({ status: "published" }).eq("id", targetId);
     else if (action === "dismiss")
       await db.from("posts").update({ status: "published" }).eq("id", targetId).eq("status", "under_review");
+    // mature: the post stays up, covered for anyone who hasn't turned mature posts on; an auto-hidden post comes back
+    else if (action === "mark_mature" || action === "unmark_mature") {
+      const { error } = await db.from("posts").update({ is_nsfw: action === "mark_mature", nsfw_locked: true }).eq("id", targetId);
+      if (error) return { ok: false };
+      await db.from("posts").update({ status: "published" }).eq("id", targetId).eq("status", "under_review");
+    }
   } else if (targetType === "comment") {
     if (action === "remove") await db.from("post_comments").update({ status: "removed" }).eq("id", targetId);
     else if (action === "restore") await db.from("post_comments").update({ status: "visible" }).eq("id", targetId);
@@ -261,7 +272,7 @@ export async function moderate(
 
   // 2) Resolve the open reports for this target.
   const resolved =
-    action === "dismiss" || action === "restore" || action === "unsuspend" || action === "unhide" ? "dismissed" : "actioned";
+    action === "dismiss" || action === "restore" || action === "unsuspend" || action === "unhide" || action === "unmark_mature" ? "dismissed" : "actioned";
   await db
     .from("reports")
     .update({ status: resolved })

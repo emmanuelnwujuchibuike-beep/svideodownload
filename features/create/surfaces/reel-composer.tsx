@@ -69,6 +69,8 @@ export function ReelComposer() {
     the video's own sound as set, so the creator hears the result before posting.
   */
   const [keepOriginal, setKeepOriginal] = useState(false);
+  // owner 2026-12-19: covered for anyone who hasn't turned mature posts on (sexual content is never allowed)
+  const [mature, setMature] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const previewVideo = useRef<HTMLVideoElement | null>(null);
   const previewAudio = useRef<HTMLAudioElement | null>(null);
@@ -122,7 +124,7 @@ export function ReelComposer() {
     haptic("selection");
     try {
       stopPreview();
-      const res = await publishComposition({ items, caption, destination: "reel", soundId: sound?.id, keepOriginalAudio: keepOriginal, onProgress: setBusyText });
+      const res = await publishComposition({ items, caption, destination: "reel", soundId: sound?.id, keepOriginalAudio: keepOriginal, mature, onProgress: setBusyText });
       clearDraft();
       setDoneUrl(res.link);
       router.refresh();
@@ -327,6 +329,13 @@ export function ReelComposer() {
           <p className="mt-2 flex items-center gap-1.5 text-[11px] text-white/40">
             <Music2 className="h-3 w-3" /> Cover is taken from the first frame
           </p>
+          <label className="mt-3 flex min-h-11 cursor-pointer items-center justify-between gap-3">
+            <span className="min-w-0">
+              <span className="block text-[13px] font-semibold text-white/90">Mature content</span>
+              <span className="mt-0.5 block text-[11px] text-white/50">Non-sexual nudity, suggestive or violent. Covered for people who haven&apos;t turned mature posts on.</span>
+            </span>
+            <input type="checkbox" checked={mature} onChange={(e) => setMature(e.target.checked)} className="h-5 w-5 shrink-0" />
+          </label>
 
           {err ? <p className="mt-2 text-sm text-rose-400">{err}</p> : null}
           {busyText ? <p className="mt-2 text-sm text-white/70">{busyText}</p> : null}

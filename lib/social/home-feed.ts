@@ -1,3 +1,5 @@
+import { isAdult } from "@/lib/age/server";
+import { applyMature, coverItem, viewerSeesMature, type MatureMode } from "@/lib/social/mature";
 import { cacheDelete, getCached } from "@/lib/cache";
 import { FEED_AD_INTERVAL } from "@/lib/feed/ad-slots";
 import type { BillingPlan } from "@/lib/monetization/types";
@@ -125,6 +127,10 @@ export interface FeedItem {
   /** Natural pixel size of an image post — lets the feed render it with next/image. */
   mediaWidth?: number | null;
   mediaHeight?: number | null;
+  /** A mature post (posts.is_nsfw) — lib/social/mature.ts. `covered`: the viewer hasn't turned mature posts on, so
+   *  the card carries no picture, video, link or caption; the app draws its eye cover. */
+  mature?: true;
+  covered?: true;
   /** Album/carousel items (ordered; present only on multi-media posts). */
   mediaItems?: { url: string; kind: "image" | "video"; thumbnailUrl: string | null; width: number | null; height: number | null }[];
   /**
@@ -513,15 +519,18 @@ function seededUnit(seed: string, id: string): number {
  * viewer is genuinely allowed to see (their own, or a followed friend's
  * followers-only post) must still open instantly from their own grid.
  */
-export async function getFeedItemById(id: string, viewerId: string | null, opts: { safeOnly?: boolean } = {}): Promise<FeedItem | null> {
+export async function getFeedItemById(id: string, viewerId: string | null, opts: { matureMode?: MatureMode } = {}): Promise<FeedItem | null> {
   if (!hasSupabase) return null;
   try {
     const db = createAdminClient();
     const { data } = await db.from("posts").select(SELECT).eq("id", id).maybeSingle();
     const row = data as Row | null;
     if (!row || !(await canSeePost(db, { ...row, visibility: row.visibility as Visibility }, viewerId))) return null;
-    // The native apps never show a post marked sensitive, whatever the viewer's setting (as getHomeFeed's safeOnly).
-    if (opts.safeOnly && row.is_nsfw) return null;
+    // a mature post: its creator, or a viewer who turned mature posts on, sees it; the apps get it covered, the website
+    // nothing (lib/social/mature.ts)
+    const matureView: "plain" | "label" | "cover" =
+      !row.is_nsfw ? "plain" : viewerId === row.publisher_id || (await viewerSeesMature(viewerId)) ? "label" : "cover";
+    if (matureView === "cover" && (opts.matureMode ?? "drop") === "drop") return null;
 
     const { data: prof } = await db
       .from("profiles")
@@ -592,7 +601,7 @@ export async function getFeedItemById(id: string, viewerId: string | null, opts:
       /* post_media not migrated */
     }
 
-    return {
+    const item: FeedItem = {
       id: row.id,
       title: row.title,
       description: row.description,
@@ -632,6 +641,7 @@ export async function getFeedItemById(id: string, viewerId: string | null, opts:
       repostsCount: (await repostCounts([id])).get(id) ?? 0,
       mediaItems,
     };
+    return matureView === "cover" ? coverItem(item) : matureView === "label" ? { ...item, mature: true } : item;
   } catch {
     return null;
   }
@@ -772,10 +782,10 @@ export async function getHomeFeed(opts: {
   /** 0187: only this kind of content — "ai_video" is the AI Reels feed (rewards brief §5). Absent = everything. */
   contentType?: "ai_video" | "ai_audio";
   /**
-   * Never include posts marked `is_nsfw`, whatever the viewer's Sensitive Content setting (2026-12-17): the native
-   * iOS/Android apps, which App Store 1.1.4 / Google Play policy hold to this. The website is unchanged.
+   * Mature posts (`is_nsfw`) for a viewer who hasn't turned them on (lib/social/mature.ts): "cover" — the native apps,
+   * which draw an eye cover over a card with nothing in it — or "drop", the website's long-standing behaviour.
    */
-  safeOnly?: boolean;
+  matureMode?: MatureMode;
 }): Promise<FeedPage> {
   const limit = opts.limit ?? 8;
   const offset = opts.offset ?? 0;
@@ -814,8 +824,8 @@ export async function getHomeFeed(opts: {
   const excludeKey = exclude ? fnv1a([...exclude].sort().join(",")) : "-";
   // `pinNew` joins the key for the same reason `seed` does — it changes the
   // returned ORDER, so a pill refresh and a plain one must not share an entry.
-  const key = `homefeed:${opts.viewerId ?? "anon"}:${sort}:${format}:${offset}:${limit}:${seed ?? "-"}:${excludeKey}${pinNew ? ":pin" : ""}${opts.contentType ? `:${opts.contentType}` : ""}${opts.safeOnly ? ":safe" : ""}`;
-  return getCached(key, 20, () => loadHomeFeed(opts.viewerId, sort, offset, limit, format, seed, exclude, pinNew, opts.contentType, opts.safeOnly ?? false));
+  const key = `homefeed:${opts.viewerId ?? "anon"}:${sort}:${format}:${offset}:${limit}:${seed ?? "-"}:${excludeKey}${pinNew ? ":pin" : ""}${opts.contentType ? `:${opts.contentType}` : ""}${opts.matureMode === "cover" ? ":cover" : ""}`;
+  return getCached(key, 20, () => loadHomeFeed(opts.viewerId, sort, offset, limit, format, seed, exclude, pinNew, opts.contentType, opts.matureMode ?? "drop"));
 }
 
 /**
@@ -850,7 +860,7 @@ async function loadHomeFeed(
   excludeIds?: string[],
   pinNew = false,
   contentType?: "ai_video" | "ai_audio",
-  safeOnly = false,
+  matureMode: MatureMode = "drop",
 ): Promise<FeedPage> {
   try {
     const db = createAdminClient();
@@ -940,8 +950,12 @@ async function loadHomeFeed(
     // `suspended` already do below — an anon viewer (no prefs row) always
     // gets the safe default.
     const prefsForViewer = viewerId ? await getHomePreferences(viewerId) : null;
-    if (safeOnly || !prefsForViewer?.sensitiveContent) {
-      rows = rows.filter((r) => !r.is_nsfw);
+    // Mature posts (lib/social/mature.ts): on only for a confirmed adult who turned them on; the creator always sees
+    // their own. Otherwise the website leaves them out and the apps get them covered (below, once the page is built).
+    const seesMature = !!prefsForViewer?.sensitiveContent && (await isAdult(viewerId));
+    const matureIds = new Set(rows.filter((r) => r.is_nsfw).map((r) => r.id));
+    if (!seesMature && matureMode === "drop") {
+      rows = rows.filter((r) => !r.is_nsfw || r.publisher_id === viewerId);
     }
 
     // Personalization (Feature 17 Part 13, extended Part 8) only ever applies
@@ -1266,7 +1280,11 @@ async function loadHomeFeed(
         /* surfacing is best-effort */
       }
     }
-    return { items, nextOffset, adInterval: FEED_AD_INTERVAL };
+    return {
+      items: applyMature(items, matureIds, { seesMature, mode: matureMode, viewerId, ownerId: (i) => i.publisher.id }),
+      nextOffset,
+      adInterval: FEED_AD_INTERVAL,
+    };
   } catch {
     return emptyFeedPage();
   }

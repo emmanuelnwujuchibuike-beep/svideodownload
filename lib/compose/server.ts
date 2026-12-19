@@ -466,6 +466,7 @@ async function writePost(db: Db, userId: string, d: Draft): Promise<PublishResul
     allow_remix: f.allowRemix ?? true,
     hide_like_count: f.hideLikeCount ?? false,
     paid_partnership: f.paidPartnership ?? false,
+    is_nsfw: f.mature ?? false,
     client_draft_id: d.client_draft_id,
   };
   const { data: post, error } = await db.from("posts").insert(row).select("id").single();
@@ -578,7 +579,8 @@ export async function onPostPublished(db: Db, postId: string): Promise<{ storySk
 
   let storySkipped: string | undefined;
   const fields = (draft.data?.fields ?? {}) as DraftFields;
-  const wantsStory = (fields.shareToStory || fields.shareToCloseFriends) && post.media_url && (post.audience === "public" || fields.shareToCloseFriends);
+  // a story has no cover for mature content: a mature post never goes to stories
+  const wantsStory = !fields.mature && (fields.shareToStory || fields.shareToCloseFriends) && post.media_url && (post.audience === "public" || fields.shareToCloseFriends);
   // a story video is checked from the file, as /api/stories does (60 s, a codec every phone plays): the post never waits on it
   const storyVideo = wantsStory && post.media_kind === "video" ? await checkStoryVideo(post.media_url as string) : { ok: true as const };
   if (wantsStory && !storyVideo.ok) storySkipped = storyVideo.message;

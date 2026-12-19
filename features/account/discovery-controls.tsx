@@ -3,6 +3,7 @@
 import { Dna, Eye, Globe2, Loader2, PauseCircle, RotateCcw, ShieldAlert, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useState } from "react";
 
+import { AgeGateSheet } from "@/features/age/age-gate-sheet";
 import { useRefreshAfterSave } from "@/features/app-shell/use-refresh-after-save";
 
 import { LANGUAGES } from "@/lib/i18n/languages";
@@ -10,6 +11,10 @@ import { categoryLabel, type Category } from "@/lib/social/categories";
 import type { InterestWeight } from "@/lib/social/frenz-dna";
 import type { HomePreferences } from "@/lib/social/home-preferences";
 import { cn } from "@/lib/utils";
+
+/** The pop-up before mature posts are turned on — the same words as the app's (apps/mobile exclusive-rules MATURE_CONFIRM). */
+const MATURE_CONFIRM =
+  "Turn on mature posts?\n\nYou'll see posts labelled Mature: non-sexual nudity, suggestive or violent content and strong language. You must be 18 or older. You can turn this off any time.";
 
 /**
  * Discovery Controls + FrenzDNA™ (Feature 15 Part 8) — the viewer's own real
@@ -79,11 +84,23 @@ export function DiscoveryControls({
     }
   };
 
-  const toggleSensitive = async () => {
+  // Mature posts (owner 2026-12-19): turning them on is confirmed first, and needs the 18+ check (the server refuses
+  // with age_required until it's done — the check opens, then the switch is tried again). Turning off is one tap.
+  const [ageCheck, setAgeCheck] = useState(false);
+  const toggleSensitive = async (confirmed = false) => {
     const next = !sensitive;
+    if (next && !confirmed && !window.confirm(MATURE_CONFIRM)) return;
     setSensitive(next);
     try {
-      await patch({ sensitiveContent: next });
+      const res = await fetch("/api/home-preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sensitiveContent: next }),
+      });
+      if (res.ok) return;
+      setSensitive(!next);
+      const body = (await res.json().catch(() => null)) as { code?: string } | null;
+      if (body?.code === "age_required") setAgeCheck(true);
     } catch {
       setSensitive(!next);
     }
@@ -206,10 +223,19 @@ export function DiscoveryControls({
           <ToggleRow
             icon={ShieldAlert}
             title="Show mature content"
-            desc="Posts labelled Mature in your feeds, Explore and Exclusive. 18+ only, off by default. Mature is never sexually explicit."
+            desc="Posts labelled Mature (non-sexual nudity, suggestive or violent) in your feeds, Explore and Exclusive. 18+ only, off by default. Sexual content is never allowed."
             on={sensitive}
             onToggle={() => void toggleSensitive()}
           />
+          {ageCheck ? (
+            <AgeGateSheet
+              onClose={() => setAgeCheck(false)}
+              onVerified={() => {
+                setAgeCheck(false);
+                void toggleSensitive(true);
+              }}
+            />
+          ) : null}
           <ToggleRow
             icon={PauseCircle}
             title="Pause personalization"

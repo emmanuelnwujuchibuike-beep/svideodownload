@@ -4,6 +4,7 @@ import { noStore } from "@/lib/api/edge-cache";
 import { fail, ok } from "@/lib/api/respond";
 import { publishedPostsCount } from "@/lib/profile/hub-data";
 import { friendshipState } from "@/lib/social/friends";
+import { matureModeFor } from "@/lib/social/mature";
 import { listUserPosts, type PostCard } from "@/lib/social/posts";
 import { explainProfileMiss, getPublicProfile } from "@/lib/social/profile";
 
@@ -15,7 +16,17 @@ export function OPTIONS() {
 }
 
 function tile(p: PostCard) {
-  return { id: p.id, mediaKind: p.mediaKind, thumbnailUrl: p.thumbnailUrl, mediaUrl: p.mediaUrl, albumCount: p.albumCount ?? 1, likesCount: p.likesCount };
+  return {
+    id: p.id,
+    mediaKind: p.mediaKind,
+    thumbnailUrl: p.thumbnailUrl,
+    mediaUrl: p.mediaUrl,
+    albumCount: p.albumCount ?? 1,
+    likesCount: p.likesCount,
+    // a mature post (lib/social/mature.ts): `covered` — nothing of it was sent, the app draws its eye cover
+    ...(p.mature ? { mature: true as const } : {}),
+    ...(p.covered ? { covered: true as const } : {}),
+  };
 }
 
 /**
@@ -41,7 +52,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ handle: str
     const [friendship, postsTotal, posts] = await Promise.all([
       me && !profile.isOwner ? friendshipState(me, profile.id) : Promise.resolve(profile.isOwner ? ("self" as const) : ("none" as const)),
       hidden ? Promise.resolve(null) : publishedPostsCount(profile.id, profile.isOwner),
-      hidden ? Promise.resolve([] as PostCard[]) : listUserPosts(profile.id, me, 24),
+      hidden ? Promise.resolve([] as PostCard[]) : listUserPosts(profile.id, me, 24, matureModeFor(request)),
     ]);
     return noStore(
       ok({

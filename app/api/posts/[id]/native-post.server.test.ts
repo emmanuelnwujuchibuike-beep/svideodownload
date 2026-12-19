@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
   Tapping a post in the native app opens it (feed-item) and its comments. Both must accept the app's Bearer
-  sign-in, and the apps never open a post marked sensitive — the same rule as their feed.
+  sign-in. A mature post opens covered in the apps unless the member turned mature posts on; the website 404s it.
 */
 const ID = "33333333-3333-4333-8333-333333333333";
 const viewer = { id: "11111111-1111-4111-8111-111111111111" as string | null };
@@ -50,11 +50,11 @@ describe("a post and its comments in the native app", () => {
     inserted.mockClear();
   });
 
-  it("opens the post as the signed-in member, never a sensitive one from an app", async () => {
+  it("opens the post as the signed-in member; a mature one comes covered to an app", async () => {
     expect((await feedItem.GET(req(`https://x/api/posts/${ID}/feed-item`), params)).status).toBe(200);
-    expect(opened).toHaveBeenLastCalledWith(ID, viewer.id, { safeOnly: true });
+    expect(opened).toHaveBeenLastCalledWith(ID, viewer.id, { matureMode: "cover" });
     await feedItem.GET(req(`https://x/api/posts/${ID}/feed-item`, {}, "web"), params);
-    expect(opened).toHaveBeenLastCalledWith(ID, viewer.id, { safeOnly: false });
+    expect(opened).toHaveBeenLastCalledWith(ID, viewer.id, { matureMode: "drop" });
   });
 
   it("lists comments for the member and lets them comment", async () => {

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { CATEGORIES } from "@/lib/social/categories";
 import { getPost } from "@/lib/social/posts";
 import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +17,8 @@ const schema = z.object({
   description: z.string().trim().max(5000).nullable().optional(),
   category: z.enum(CATEGORIES).nullable().optional(),
   visibility: z.enum(["public", "followers", "private"]).optional(),
+  /** Mature (posts.is_nsfw): covered for anyone who hasn't turned mature posts on. Not when an admin decided it. */
+  mature: z.boolean().optional(),
 });
 
 /**
@@ -57,15 +60,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   );
 }
 
-/** PATCH /api/posts/:id — edit own post (RLS enforces ownership). */
+/** PATCH /api/posts/:id — edit own post (RLS enforces ownership). Cookie on web, Bearer in the native app. */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Bad id." }, { status: 400 });
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   let body: unknown;
@@ -79,13 +79,22 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ error: "Nothing valid to update." }, { status: 400 });
   }
 
+  const { mature, ...rest } = parsed.data;
+  const update: Record<string, unknown> = { ...rest };
+  if (mature !== undefined) {
+    // an admin's decision stands (0361 posts_protect_mature_lock would put it back anyway): say so instead
+    const { data: row } = await supabase.from("posts").select("nsfw_locked").eq("id", id).eq("publisher_id", user.id).maybeSingle();
+    if (!row) return NextResponse.json({ error: "Not found." }, { status: 404 });
+    if ((row as { nsfw_locked?: boolean }).nsfw_locked) return NextResponse.json({ error: "Our team set whether this post is mature, so it can't be changed." }, { status: 409 });
+    update.is_nsfw = mature;
+  }
   const { error } = await supabase
     .from("posts")
-    .update(parsed.data)
+    .update(update)
     .eq("id", id)
     .eq("publisher_id", user.id);
   if (error) return NextResponse.json({ error: "Couldn't update." }, { status: 500 });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, ...(mature !== undefined ? { mature } : {}) });
 }
 
 /** DELETE /api/posts/:id — remove own post. */

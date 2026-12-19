@@ -1,3 +1,4 @@
+import { isAdult } from "@/lib/age/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -82,6 +83,11 @@ export async function PATCH(request: Request) {
     .eq("user_id", user.id)
     .maybeSingle();
   const current = fromHomePreferencesRow(existing as HomePreferencesRow | null);
+  // Mature posts (lib/social/mature.ts) are for confirmed adults only: turning them on needs the 18+ check first.
+  // Turning them off never does.
+  if (parsed.data.sensitiveContent === true && !current.sensitiveContent && !(await isAdult(user.id))) {
+    return NextResponse.json({ error: "Confirm you're 18 or older to turn on mature posts.", code: "age_required" }, { status: 403 });
+  }
   // hideModule/showModule apply against `current.hiddenModules` — read fresh,
   // in THIS request — rather than trusting a client-sent full array (which
   // could be a stale snapshot racing a concurrent change elsewhere).

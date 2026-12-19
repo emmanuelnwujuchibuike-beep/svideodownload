@@ -44,6 +44,6 @@ export default async function SavedPage() {
 }
 
 async function SavedGrid({ userId }: { userId: string }) {
-  const posts = await listSavedPosts(userId);
+  const posts = await listSavedPosts(userId, 24, { viewerId: userId });
   return <PostGrid posts={posts} emptyText="Nothing saved yet — tap the bookmark on any post to save it." />;
 }

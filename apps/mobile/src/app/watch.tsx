@@ -27,6 +27,7 @@ import { MediaTap } from "@/features/feed/MediaTap";
 import type { DiscoverVideo } from "@/features/explore/discover";
 import { takeWatchQueue } from "@/features/explore/watch-queue";
 import { toggled } from "@/features/feed/feed-state";
+import { MatureCover } from "@/features/mature/MatureCover";
 import { knownRatio, reelFit } from "@/features/feed/reel-fit";
 import { holdPlayer, letGoPlayer, warmPlayer } from "@/features/video/player-pool";
 import { getApi } from "@/lib/api";
@@ -120,6 +121,8 @@ function Page({ v, height, active, onOpenComments, post, onPost }: { v: Discover
           <Icon name="play" size={64} color={theme.colors.onGradientMuted} />
         </View>
       ) : null}
+      {/* a mature video the viewer hasn't turned on: nothing of it was sent — the eye cover over all of it */}
+      {v.covered || post?.covered ? <MatureCover /> : null}
 
       {/* the rail: fills in from the post, never holding the video up */}
       <View style={{ position: "absolute", right: 12, bottom: 96, alignItems: "center", gap: 20 }}>

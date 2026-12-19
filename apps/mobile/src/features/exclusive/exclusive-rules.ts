@@ -2,8 +2,8 @@
  * Exclusive in the app — the rules, kept apart from the screens so they are tested.
  *
  * Exclusive is specially made content people pay for: AI movies, series, lessons, behind the scenes. It is not
- * "adult content". Frenz is 18+ (members confirm their age once, after signing in). A post its creator labels Mature
- * (suggestive, violent or strong language) stays hidden until the member turns "Show mature content" on. Sexually
+ * "adult content". Frenz is 18+ (members confirm their age once, after signing in). A post its creator (or our team) labels Mature
+ * (non-sexual nudity, suggestive, violent or strong language) stays covered until the member turns "Show mature content" on. Sexually
  * explicit content is never allowed, Mature or not (owner, 2026-10-18; confirmed 2026-12-19).
  *
  * On iPhone the Mature switch lives on the website only, and Exclusive is never sold in the iPhone app.
@@ -11,8 +11,17 @@
 import { FrenzsaveError, type AgeState, type ExclusiveDiscoverCreator } from "@frenzsave/sdk";
 
 export const EXCLUSIVE_ABOUT = "Specially made content from creators — AI movies, series, lessons and more.";
-export const MATURE_ABOUT = "Posts labelled Mature are suggestive, violent or use strong language. They stay hidden until you turn them on. Frenz never allows sexually explicit content.";
+export const MATURE_ABOUT = "Posts labelled Mature show non-sexual nudity (art, swimwear, breastfeeding, medical), suggestive or violent content or strong language. While this is off they're fully covered. Frenz never allows sexually explicit content.";
 export const MATURE_WEB_NOTE = "On iPhone, turn this on at frenzsave.com in Account → Personalization. It applies here straight away.";
+/** The pop-up before mature posts are turned on — the same words as the website's (features/account/discovery-controls.tsx). */
+export const MATURE_CONFIRM = {
+  title: "Turn on mature posts?",
+  body: "You'll see posts labelled Mature: non-sexual nudity, suggestive or violent content and strong language. You must be 18 or older. You can turn this off any time.",
+} as const;
+/** What a covered post says (features/mature/MatureCover.tsx); tapping it opens Settings → Mature content. */
+export const MATURE_COVER = { title: "Mature content", body: "Turn on mature posts in Settings to see this." } as const;
+/** Where the cover leads. */
+export const MATURE_SETTINGS_PATH = "/account/mature";
 
 /** The oldest year of birth the check accepts (the server checks again). */
 export const DOB_MIN_YEAR = 1900;
@@ -146,4 +155,11 @@ export function compactFigure(n: number): string {
   if (n < 1000) return String(n);
   if (n < 1_000_000) return `${(Math.floor(n / 100) / 10).toString()}K`;
   return `${(Math.floor(n / 100_000) / 10).toString()}M`;
+}
+
+/** The server said the age check is needed first (PATCH /api/home-preferences → 403 { code: "age_required" }). */
+export function isAgeRequired(e: unknown): boolean {
+  if (!(e instanceof FrenzsaveError) || e.status !== 403) return false;
+  const d = e.details as { code?: unknown } | undefined;
+  return d?.code === "age_required";
 }

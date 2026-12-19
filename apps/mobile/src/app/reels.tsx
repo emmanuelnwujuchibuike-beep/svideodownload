@@ -43,6 +43,7 @@ import { compactCount } from "@/lib/format";
 import { CommentsSheet } from "@/features/comments/CommentsSheet";
 import { GiftSheet } from "@/features/gift/GiftSheet";
 import { useMe } from "@/features/me/use-me";
+import { MatureCover } from "@/features/mature/MatureCover";
 import { useTheme } from "@/theme/ThemeProvider";
 
 export type ReelsTab = "for_you" | "following" | "ai";
@@ -211,6 +212,8 @@ const Reel = memo(function Reel({
           if (!item.viewerLiked) onReact(item, "like");
         }}
       />
+      {/* a mature reel the viewer hasn't turned on: nothing of it was sent — the eye cover over the whole reel */}
+      {item.covered ? <MatureCover /> : null}
       <LinearGradient
         colors={[theme.colors.transparent, theme.colors.mediaScrim]}
         style={{

@@ -102,6 +102,10 @@ export interface FeedItem {
   repostReason?: { kind: string; text: string; emoji: string; detail: string[] };
   /** One comment shown under the post, with the server's reason for choosing it. */
   commentPreview?: { body: string; authorHandle: string; authorName: string; authorAvatarUrl: string | null; reason: "friend" | "creator" | "verified" | "top" | "newest"; likes: number };
+  /** A mature post (non-sexual nudity, suggestive, violent). `covered`: the viewer hasn't turned mature posts on — no
+   *  picture, video, link or caption was sent; the app draws the eye cover that leads to Settings → Mature posts. */
+  mature?: true;
+  covered?: true;
 }
 
 /** The Wow flavours a like can carry (app/api/posts/[id]/react; the website's REACTIONS). */
@@ -343,6 +347,9 @@ export interface ProfileTile {
   mediaUrl: string | null;
   albumCount: number;
   likesCount: number;
+  /** A mature post. `covered`: the viewer hasn't turned mature posts on — nothing of it was sent; draw the eye cover. */
+  mature?: true;
+  covered?: true;
 }
 
 /** GET /api/v1/app/profile — the signed-in member's own profile (the website's profile hero fields). */
@@ -557,6 +564,9 @@ export interface PostTile {
   mediaUrl: string | null;
   albumCount?: number;
   likesCount: number;
+  /** A mature post. `covered`: the viewer hasn't turned mature posts on — nothing of it was sent; draw the eye cover. */
+  mature?: true;
+  covered?: true;
 }
 
 export interface SearchResults {
@@ -678,6 +688,8 @@ export interface ComposeFields {
   allowComments?: boolean;
   allowSaving?: boolean;
   allowRemix?: boolean;
+  /** Mature (non-sexual nudity, suggestive, violent): covered for anyone who hasn't turned mature posts on. */
+  mature?: boolean;
   [key: string]: unknown;
 }
 
@@ -718,6 +730,8 @@ export interface StoryPublish {
   mediaWidth?: number | null;
   mediaHeight?: number | null;
   audience?: "everyone" | "close_friends";
+  /** Mature: covered for anyone who hasn't turned mature posts on; never sent to stories. */
+  mature?: boolean;
 }
 
 /* ── Stories rings (GET /api/stories; lib/social/stories.ts) ── */

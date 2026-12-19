@@ -1,3 +1,4 @@
+import { applyMature, viewerSeesMature, type MatureMode } from "@/lib/social/mature";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { flagsOf, isAccountVisibleTo, relationTo } from "./account-visibility";
@@ -79,9 +80,12 @@ export async function searchPeople(q: string, limit = 12, viewerId: string | nul
 }
 
 const SEARCH_SELECT =
-  "id, title, platform, media_kind, thumbnail_url, media_url, category, views_count, likes_count, comments_count, created_at";
+  "id, publisher_id, title, platform, media_kind, thumbnail_url, media_url, category, views_count, likes_count, comments_count, created_at, is_nsfw";
 
-export async function searchPosts(q: string, opts: { kind?: MediaKind; limit?: number } = {}): Promise<PostCard[]> {
+export async function searchPosts(
+  q: string,
+  opts: { kind?: MediaKind; limit?: number; viewerId?: string | null; matureMode?: MatureMode } = {},
+): Promise<PostCard[]> {
   if (!hasSupabase) return [];
   const term = clean(q);
   if (!term) return [];
@@ -95,8 +99,12 @@ export async function searchPosts(q: string, opts: { kind?: MediaKind; limit?: n
       .order("hot_score", { ascending: false })
       .limit(opts.limit ?? 24);
     if (opts.kind) query = query.eq("media_kind", opts.kind);
-    const { data } = await query;
-    return ((data ?? []) as Record<string, unknown>[]).map((p) => ({
+    const [{ data }, seesMature] = await Promise.all([query, viewerSeesMature(opts.viewerId ?? null)]);
+    const rows = (data ?? []) as Record<string, unknown>[];
+    // mature posts (lib/social/mature.ts): left out on the website, covered in the apps, unless the viewer turned them on
+    const matureIds = new Set(rows.filter((p) => p.is_nsfw === true).map((p) => p.id as string));
+    const ownerById = new Map(rows.map((p) => [p.id as string, (p.publisher_id as string) ?? null]));
+    const cards: PostCard[] = rows.map((p) => ({
       id: p.id as string,
       title: p.title as string,
       platform: p.platform as string,
@@ -109,6 +117,7 @@ export async function searchPosts(q: string, opts: { kind?: MediaKind; limit?: n
       commentsCount: (p.comments_count as number) ?? 0,
       createdAt: p.created_at as string,
     }));
+    return applyMature(cards, matureIds, { seesMature, mode: opts.matureMode ?? "drop", viewerId: opts.viewerId ?? null, ownerId: (c) => ownerById.get(c.id) ?? null });
   } catch {
     return [];
   }
@@ -133,7 +142,7 @@ export interface SearchResult {
 
 export { emptySearchResult };
 
-export async function searchAll(q: string, type: SearchType, viewerId: string | null = null): Promise<SearchResult> {
+export async function searchAll(q: string, type: SearchType, viewerId: string | null = null, matureMode: MatureMode = "drop"): Promise<SearchResult> {
   const term = clean(q);
   if (!term) return emptySearchResult();
   if (type === "people") return { ...emptySearchResult(), people: await searchPeople(q, 30, viewerId) };
@@ -141,7 +150,7 @@ export async function searchAll(q: string, type: SearchType, viewerId: string | 
   if (type === "hashtag") return { ...emptySearchResult(), tags: await searchTags(q, 30) };
   if (type === "place") return { ...emptySearchResult(), places: await searchPlaces(q, viewerId, 30) };
   if (type === "video" || type === "image" || type === "audio") {
-    return { ...emptySearchResult(), posts: await searchPosts(q, { kind: type, limit: 30 }) };
+    return { ...emptySearchResult(), posts: await searchPosts(q, { kind: type, limit: 30, viewerId, matureMode }) };
   }
   /*
     "Top" is the only type that fans out. Each branch stays small — this is the
@@ -150,7 +159,7 @@ export async function searchAll(q: string, type: SearchType, viewerId: string | 
   */
   const [people, posts, sounds, tags, places] = await Promise.all([
     searchPeople(q, 8, viewerId),
-    searchPosts(q, { limit: 24 }),
+    searchPosts(q, { limit: 24, viewerId, matureMode }),
     searchSounds(q, 6),
     searchTags(q, 6),
     searchPlaces(q, viewerId, 4),

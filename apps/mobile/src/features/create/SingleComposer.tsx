@@ -2,12 +2,14 @@
  * The Reel and Story composers (the website's features/create/surfaces/reel-composer.tsx and story-composer.tsx):
  * one file, a caption, then the file uploads (with its first frame as the cover for a video) and POST /api/stories
  * publishes it. A reel must be a video; a story is a photo or video that disappears in 24 hours and can go to
- * everyone or to close friends only.
+ * everyone or to close friends only. A reel can be marked Mature (covered for people who haven't turned mature posts
+ * on); a story can't — stories have no cover, so the server refuses mature stories (app/api/stories/route.ts).
  */
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from "react-native";
 
+import { FormGroup, SwitchRow } from "@/components/forms";
 import { AppText, Button, Icon, Notice, Screen, ScreenHeader } from "@/components/ui";
 import { refreshStoryRings } from "@/features/stories/story-store";
 import { getApi } from "@/lib/api";
@@ -16,6 +18,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 import { MediaPreview, PickButtons, ProgressLine } from "./CreateParts";
 import { clampWords, countWords, REEL_CAPTION_MAX_CHARS, REEL_CAPTION_MAX_WORDS, STORY_CAPTION_MAX, storyProblem } from "./media-rules";
+import { MATURE_DETAIL } from "./mature";
 import { pickMedia, uploadFile, uploadVideoCover, type PickedMedia } from "./upload";
 
 export function SingleComposer({ mode }: { mode: "reel" | "story" }) {
@@ -26,6 +29,7 @@ export function SingleComposer({ mode }: { mode: "reel" | "story" }) {
   const [caption, setCaption] = useState("");
   const [busy, setBusy] = useState<{ label: string; fraction: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mature, setMature] = useState(false);
 
   const pick = async (source: "library" | "camera") => {
     setError(null);
@@ -60,6 +64,7 @@ export function SingleComposer({ mode }: { mode: "reel" | "story" }) {
         mediaWidth: media.width,
         mediaHeight: media.height,
         ...(audience ? { audience } : {}),
+        ...(reel && mature ? { mature: true } : {}),
       });
       setBusy(null);
       // your ring shows on the feed straight away (features/stories/story-store.ts)
@@ -126,6 +131,12 @@ export function SingleComposer({ mode }: { mode: "reel" | "story" }) {
             </AppText>
           ) : null}
         </View>
+
+        {reel ? (
+          <FormGroup>
+            <SwitchRow title="Mature content" detail={MATURE_DETAIL} value={mature} onChange={setMature} disabled={!!busy} last />
+          </FormGroup>
+        ) : null}
 
         {error ? <Notice tone="error">{error}</Notice> : null}
         {busy ? <ProgressLine fraction={busy.fraction} label={busy.label} /> : null}

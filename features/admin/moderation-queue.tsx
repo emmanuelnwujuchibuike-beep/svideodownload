@@ -54,6 +54,8 @@ export function ModerationQueue({ targets }: { targets: ReportedTarget[] }) {
     return [
       { label: "Remove", action: "remove", danger: true },
       ...(!live ? ([{ label: "Restore", action: "restore" }] as const) : []),
+      // a post: covered for anyone who hasn't turned mature posts on (non-sexual nudity, suggestive, violent); sexual content is removed
+      ...(t.targetType === "post" ? [t.mature ? { label: "Not mature", action: "unmark_mature" as const } : { label: "Mark mature", action: "mark_mature" as const }] : []),
       { label: "Dismiss", action: "dismiss" },
     ];
   };

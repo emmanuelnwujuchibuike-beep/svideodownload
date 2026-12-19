@@ -1,7 +1,7 @@
 /**
  * A post's ⋯ menu, after the website's feed card (features/feed/feed-post-card.tsx): Share, Copy link, Download, then
  * for someone else's post Follow / Unfollow, Mute creator, Hide this post, Not interested and Report (with its
- * reasons, in the same sheet). A sheet, not an alert: Android alerts hold only three buttons.
+ * reasons, in the same sheet); on your own post, Mark as mature. A sheet, not an alert: Android alerts hold only three buttons.
  */
 import type { FeedItem } from "@frenzsave/sdk";
 import * as Clipboard from "expo-clipboard";
@@ -23,6 +23,8 @@ export interface PostMenuActions {
   follow(item: FeedItem): Promise<boolean>;
   mute(item: FeedItem): Promise<boolean>;
   hide(item: FeedItem): void;
+  /** Change the card on screen (useFeed's patch) — after the Mature label changes. */
+  patch?(item: FeedItem): void;
 }
 
 export function PostMenu({ item, signedIn, actions, onClose, onNeedSignIn }: { item: FeedItem | null; signedIn: boolean; actions: PostMenuActions; onClose(): void; onNeedSignIn(): void }) {
@@ -92,7 +94,27 @@ export function PostMenu({ item, signedIn, actions, onClose, onNeedSignIn }: { i
           })}
         />
       ) : null}
-      {item.isOwner ? null : (
+      {item.isOwner ? (
+        // the creator's own Mature tick (PATCH /api/posts/[id]); a post our team marked is locked (409, said as is)
+        <SheetRow
+          icon={icon(item.mature ? "eye-outline" : "eye-off-outline")}
+          label={item.mature ? "Remove Mature label" : "Mark as mature"}
+          onPress={() => {
+            close();
+            const on = !item.mature;
+            void getApi()
+              .setPostMature(item.id, on)
+              .then(
+                () => {
+                  const { mature: _was, ...rest } = item;
+                  actions.patch?.(on ? { ...item, mature: true } : rest);
+                  Alert.alert(on ? "Marked as mature" : "Mature label removed", on ? "It's covered for people who haven't turned mature posts on, and can't go to stories." : "Everyone can see it again.");
+                },
+                (e: unknown) => Alert.alert("Not changed", e instanceof Error && e.message ? e.message : "Try again."),
+              );
+          }}
+        />
+      ) : (
         <>
           <SheetRow
             icon={icon(item.isFollowing ? "person-remove-outline" : "person-add-outline")}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getRequestUser } from "@/lib/auth/request-user";
+import { matureModeFor } from "@/lib/social/mature";
 import { emptySearchResult, searchAll, type SearchType } from "@/lib/social/search";
 
 export const runtime = "nodejs";
@@ -18,6 +19,7 @@ export async function GET(request: Request) {
 
   // Viewer (bearer or cookie) so people results carry correct follow state.
   const user = await getRequestUser(request);
-  const result = await searchAll(q, type, user?.id ?? null);
+  // mature posts come covered to the apps unless the viewer turned them on; the website leaves them out
+  const result = await searchAll(q, type, user?.id ?? null, matureModeFor(request));
   return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
 }

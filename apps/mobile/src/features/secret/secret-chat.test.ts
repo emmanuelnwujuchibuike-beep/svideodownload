@@ -47,6 +47,7 @@ describe("the Secret Chat screen", () => {
   it("the inbox opens secret chats in the app now (not a 'use the website' note)", () => {
     const inbox = read("app/(tabs)/messages.tsx");
     expect(inbox).toMatch(/pathname: "\/secret\/\[id\]"/);
-    expect(inbox).toContain("New secret chat");
+    expect(inbox).toMatch(/startSecretChat\(/);
+    expect(read("features/chat/NewMessage.tsx")).toContain("New secret chat");
   });
 });

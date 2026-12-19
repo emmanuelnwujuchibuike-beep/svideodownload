@@ -19,7 +19,8 @@ import { AppText, Avatar, Button, useScrollTopPad, Card, EmptyState, Icon, Scree
 import { BulkSheet } from "@/features/chat/BulkSheet";
 import { BULK_MAX, togglePick, type BulkMode } from "@/features/chat/bulk";
 import { conversationTitle, previewFor } from "@/features/chat/chat-state";
-import { ChatSearchSheet, PeoplePickerSheet, StarredSheet } from "@/features/chat/ChatSheets";
+import { ChatSearchSheet, StarredSheet } from "@/features/chat/ChatSheets";
+import { NewMessageMenu, NewMessageScreen, type NewMessageKind, type Pickable } from "@/features/chat/NewMessage";
 import { useInbox } from "@/features/chat/use-chat";
 import { StoriesRail } from "@/features/stories/StoriesRail";
 import { refreshStoryRings, useStoryRings } from "@/features/stories/story-store";
@@ -147,7 +148,9 @@ export default function MessagesScreen() {
   const [filter, setFilter] = useState<Filter>("all");
   const [showArchived, setShowArchived] = useState(false);
   const [q, setQ] = useState("");
-  const [sheet, setSheet] = useState<null | "search" | "starred" | "new-chat" | "new-group" | "new-secret">(null);
+  const [sheet, setSheet] = useState<null | "search" | "starred" | "compose">(null);
+  // the full-screen New chat / group / secret chat picker (owner 2026-12-19: full screen, with a People tab for non-friends)
+  const [composing, setComposing] = useState<NewMessageKind | null>(null);
   // the chats picked with a long-press (several at once), and what to do with them
   const [pickedIds, setPickedIds] = useState<string[]>([]);
   const [bulk, setBulk] = useState<BulkMode | null>(null);
@@ -269,12 +272,45 @@ export default function MessagesScreen() {
     }
   };
 
-  const compose = () =>
-    choose("New message", [
-      { label: "New chat", run: () => setSheet("new-chat") },
-      { label: "New group", run: () => setSheet("new-group") },
-      { label: "New secret chat", run: () => setSheet("new-secret") },
-    ]);
+  // owner 2026-12-19: a white card, not the iOS action sheet (Liquid Glass on iOS 26)
+  const compose = () => setSheet("compose");
+  const myGroups = useMemo(() => inbox.conversations.filter((c) => c.type === "group" && !c.archived), [inbox.conversations]);
+  const refusal = (e: unknown, fallback: string) => (e instanceof FrenzsaveError && e.message ? e.message : fallback);
+  const startWith = async (people: Pickable[], groupTitle: string) => {
+    if (composing === "group") {
+      try {
+        const { id } = await getApi().createGroup(groupTitle, people.map((p) => p.id));
+        setComposing(null);
+        inbox.refresh();
+        router.push({ pathname: "/chat/[id]", params: { id, title: groupTitle, group: "1" } });
+      } catch (e) {
+        Alert.alert("Group not created", refusal(e, "Check the name and your connection, then try again."));
+      }
+      return;
+    }
+    const [person] = people;
+    if (!person) return;
+    if (composing === "secret") {
+      try {
+        const { id } = await getApi().startSecretChat(person.id);
+        setComposing(null);
+        inbox.refresh();
+        router.push({ pathname: "/secret/[id]", params: { id, title: person.displayName, avatar: person.avatarUrl ?? "", handle: person.handle, other: person.id } });
+      } catch (e) {
+        const notSetUp = e instanceof FrenzsaveError && e.status === 409;
+        Alert.alert(notSetUp ? `${person.displayName} hasn't set up Secret Chats` : "Secret chat not started", notSetUp ? "They can turn them on by opening Secret Chats on frenzsave.com or in the app." : "Check your connection and try again.");
+      }
+      return;
+    }
+    try {
+      const { id } = await getApi().startDirectChat(person.id);
+      setComposing(null);
+      inbox.refresh();
+      router.push({ pathname: "/chat/[id]", params: { id, title: person.displayName, avatar: person.avatarUrl ?? "", verified: person.isVerified ? "1" : "", handle: person.handle, other: person.id } });
+    } catch (e) {
+      Alert.alert(`Can't message ${person.displayName}`, refusal(e, "Their settings may not allow new messages right now."));
+    }
+  };
 
   const header = (
     <View style={{ paddingBottom: theme.spacing.md }}>
@@ -487,59 +523,24 @@ export default function MessagesScreen() {
 
       <ChatSearchSheet visible={sheet === "search"} onClose={() => setSheet(null)} onOpen={openHit} />
       <StarredSheet visible={sheet === "starred"} onClose={() => setSheet(null)} onOpen={openHit} />
-      <PeoplePickerSheet
-        visible={sheet === "new-chat"}
-        title="New chat"
-        multi={false}
+      <NewMessageMenu
+        visible={sheet === "compose"}
         onClose={() => setSheet(null)}
-        onDone={async ([person]) => {
-          if (!person) return;
-          try {
-            const { id } = await getApi().startDirectChat(person.id);
-            setSheet(null);
-            inbox.refresh();
-            router.push({ pathname: "/chat/[id]", params: { id, title: person.displayName, avatar: person.avatarUrl ?? "", verified: person.isVerified ? "1" : "", handle: person.handle, other: person.id } });
-          } catch {
-            Alert.alert(`Can't message ${person.displayName}`, "Their settings may not allow new messages right now.");
-          }
+        onPick={(kind) => {
+          setSheet(null);
+          setComposing(kind);
         }}
       />
-      <PeoplePickerSheet
-        visible={sheet === "new-secret"}
-        title="New secret chat"
-        multi={false}
-        confirmLabel="Start"
-        onClose={() => setSheet(null)}
-        onDone={async ([person]) => {
-          if (!person) return;
-          try {
-            const { id } = await getApi().startSecretChat(person.id);
-            setSheet(null);
-            inbox.refresh();
-            router.push({ pathname: "/secret/[id]", params: { id, title: person.displayName, avatar: person.avatarUrl ?? "", handle: person.handle, other: person.id } });
-          } catch (e) {
-            const notSetUp = e instanceof FrenzsaveError && e.status === 409;
-            Alert.alert(notSetUp ? `${person.displayName} hasn't set up Secret Chats` : "Secret chat not started", notSetUp ? "They can turn them on by opening Secret Chats on frenzsave.com or in the app." : "Check your connection and try again.");
-          }
+      <NewMessageScreen
+        kind={composing}
+        myId={auth.session?.user.id ?? null}
+        groups={myGroups}
+        onClose={() => setComposing(null)}
+        onOpenGroup={(c) => {
+          setComposing(null);
+          openChat(c);
         }}
-      />
-      <PeoplePickerSheet
-        visible={sheet === "new-group"}
-        title="New group"
-        multi
-        withTitleField
-        confirmLabel="Create group"
-        onClose={() => setSheet(null)}
-        onDone={async (people, groupTitle) => {
-          try {
-            const { id } = await getApi().createGroup(groupTitle, people.map((p) => p.id));
-            setSheet(null);
-            inbox.refresh();
-            router.push({ pathname: "/chat/[id]", params: { id, title: groupTitle, group: "1" } });
-          } catch {
-            Alert.alert("Group not created", "Check the name and your connection, then try again.");
-          }
-        }}
+        onDone={startWith}
       />
     </View>
   );

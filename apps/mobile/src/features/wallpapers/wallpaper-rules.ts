@@ -53,3 +53,12 @@ export function saveRefusal(status: number, body: unknown): string {
   if (status === 404) return "This wallpaper isn't available any more.";
   return "That didn't save. Check your connection and try again.";
 }
+
+/** Why the library didn't load, in words a person can act on (the SDK's error code, never a raw stack). */
+export function loadFailure(e: unknown): string {
+  const code = e && typeof e === "object" && typeof (e as { code?: unknown }).code === "string" ? (e as { code: string }).code : null;
+  if (code === "timeout") return "Wallpapers took too long to load. Check your connection and try again.";
+  if (code === "network") return "Wallpapers couldn't load. Check your connection and try again.";
+  if (code === "upstream_error" || code === "unavailable") return "Wallpapers are having a moment on our side. Try again shortly.";
+  return "Wallpapers couldn't load. Try again.";
+}

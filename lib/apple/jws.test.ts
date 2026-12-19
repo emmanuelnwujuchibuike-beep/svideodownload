@@ -1,5 +1,7 @@
 import { X509Certificate, createHash, createPrivateKey, generateKeyPairSync, sign } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -7,14 +9,29 @@ import { describe, expect, it } from "vitest";
 import { APPLE_ROOT_CA_G3_SHA256, verifyAppleJws } from "./jws";
 
 /*
- * A real ES256 chain made for these tests (lib/apple/__fixtures__ (see its README): a root, an intermediate carrying Apple's WWDR marker
- * OID and a leaf carrying the receipt-signing marker OID, plus a leaf WITHOUT it). Only the root's fingerprint differs
- * from Apple's, and that is passed in explicitly — production never passes it.
+ * A real ES256 chain, made fresh by OpenSSL for every run in a temporary folder and deleted afterwards (no key is ever
+ * stored in the repository): a root, an intermediate carrying Apple's WWDR marker OID, a leaf carrying the App Store
+ * receipt-signing marker OID, and the same leaf key WITHOUT the marker. Only the root's fingerprint differs from
+ * Apple's, and that is passed in explicitly — production never passes it.
  */
-const fx = (f: string) => readFileSync(join(__dirname, "__fixtures__", f), "utf8");
+const dir = mkdtempSync(join(tmpdir(), "frenz-apple-jws-"));
+const ssl = (...args: string[]) => execFileSync("openssl", args, { cwd: dir, stdio: "pipe" });
+const ext = (name: string, body: string) => writeFileSync(join(dir, name), body);
+for (const n of ["root", "int", "leaf"]) ssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", `${n}.key`);
+ssl("req", "-x509", "-new", "-key", "root.key", "-sha256", "-days", "3650", "-subj", "/CN=Frenz Test Root", "-addext", "basicConstraints=critical,CA:TRUE", "-out", "root.crt");
+ext("int.ext", "basicConstraints=critical,CA:TRUE\n1.2.840.113635.100.6.2.1=ASN1:NULL\n");
+ext("leaf.ext", "basicConstraints=critical,CA:FALSE\n1.2.840.113635.100.6.11.1=ASN1:NULL\n");
+ext("plain.ext", "basicConstraints=critical,CA:FALSE\n");
+ssl("req", "-new", "-key", "int.key", "-subj", "/CN=Frenz Test Intermediate", "-out", "int.csr");
+ssl("x509", "-req", "-in", "int.csr", "-CA", "root.crt", "-CAkey", "root.key", "-CAcreateserial", "-days", "3650", "-sha256", "-extfile", "int.ext", "-out", "int.crt");
+ssl("req", "-new", "-key", "leaf.key", "-subj", "/CN=Frenz Test Leaf", "-out", "leaf.csr");
+ssl("x509", "-req", "-in", "leaf.csr", "-CA", "int.crt", "-CAkey", "int.key", "-CAcreateserial", "-days", "3650", "-sha256", "-extfile", "leaf.ext", "-out", "leaf.crt");
+ssl("x509", "-req", "-in", "leaf.csr", "-CA", "int.crt", "-CAkey", "int.key", "-CAcreateserial", "-days", "3650", "-sha256", "-extfile", "plain.ext", "-out", "nomark.crt");
+const fx = (f: string) => readFileSync(join(dir, f), "utf8");
 const der = (pem: string) => new X509Certificate(pem).raw.toString("base64");
-const ROOT = fx("root.crt"), INT = fx("int.crt"), LEAF = fx("leaf.crt"), NOMARK = fx("leaf-nomark.crt");
-const KEY = createPrivateKey(fx("leaf.p8"));
+const ROOT = fx("root.crt"), INT = fx("int.crt"), LEAF = fx("leaf.crt"), NOMARK = fx("nomark.crt");
+const KEY = createPrivateKey(fx("leaf.key"));
+rmSync(dir, { recursive: true, force: true });
 const ROOT_SHA = createHash("sha256").update(new X509Certificate(ROOT).raw).digest("hex");
 const b64u = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 

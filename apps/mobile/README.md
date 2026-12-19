@@ -155,9 +155,12 @@ still works for the website), and add a test for each changed route.
 - **3.2.1(vii)** — person-to-person gifts can skip IAP only if 100 % goes to the receiver;
   a gift with a platform fee or tied to digital content must use IAP. Frenz gifts carry a
   commission today, so on iOS they would need IAP.
-- **1.2** — needs filtering, reporting, blocking and published contact info. Report and
-  block exist on the website but are cookie-only; they must be wired natively before
-  submission.
+- **1.2** — needs filtering, reporting, blocking and published contact info. The app reports
+  posts, comments, chats and profiles, blocks from a profile or chat, and asks for the
+  Community Guidelines (zero tolerance) at sign-in; the guidelines live in Settings.
+- **Generative AI (1.1, 1.2, 5.1.2(i))** — Frenz AI on iPhone is free only (the server refuses
+  paid AI from the iPhone app), asks before sending anything to Anthropic or Kling, screens
+  prompts, and labels results. What to tell App Review: `docs/APP_REVIEW_NOTES.md`.
 - **4.2** — the app must be more than a repackaged website; native screens (not WebViews)
   meet that once Phase 1 features are real.
 - **4.8** — Sign in with Apple (or an equivalent) is required since Google sign-in is offered.

@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { canGenerate, DURATIONS, phaseOf, pollDelay, priceLine, PROMPT_MAX, RESOLUTIONS, statusText } from "./video-rules";
+import { canGenerate, DURATIONS, FREE_VIDEO, IOS_FREE_LINE, phaseOf, pollDelay, priceLine, PROMPT_MAX, RESOLUTIONS, statusText } from "./video-rules";
 
 const root = resolve(__dirname, "../../../../..");
 const read = (p: string) => readFileSync(resolve(root, p), "utf8");
@@ -16,8 +16,14 @@ describe("Text to Video in the app", () => {
   });
 
   it("never generates on iPhone until Apple's in-app purchase exists", () => {
-    expect(canGenerate("ios")).toBe(false);
-    expect(canGenerate("android")).toBe(true);
+    const q = { ok: true as const, quote: { credits: 60, billableSeconds: 5, resolution: "720p" } as never };
+    // the iPhone app generates only the complimentary video
+    expect(canGenerate("ios", q)).toBe(false);
+    expect(canGenerate("ios", { ...q, complimentary: { eligible: true } })).toBe(true);
+    expect(canGenerate("android", q)).toBe(true);
+    expect(canGenerate("android", { ok: false, reason: "x" })).toBe(false);
+    expect(FREE_VIDEO).toEqual({ seconds: "3", resolution: "720p", sound: false });
+    expect(IOS_FREE_LINE).not.toMatch(/soon|credit|price|buy|web/i);
   });
 
   it("reads every server status", () => {
@@ -41,5 +47,8 @@ describe("Text to Video in the app", () => {
     const quote = { feature: "ai_text_to_video", resolution: "720p", seconds: 5, billableSeconds: 5, totalCents: 120, credits: 60, pricingVersion: 1 };
     expect(priceLine({ ok: true, quote })).toBe("60 credits · 5s · 720p");
     expect(priceLine({ ok: true, quote, complimentary: { eligible: true } })).toBe("Free — your complimentary video");
+    // on iPhone, never a price: only free or why not
+    expect(priceLine({ ok: true, quote }, "ios")).not.toMatch(/credit|\d+s/);
+    expect(priceLine({ ok: true, quote, complimentary: { available: false } }, "ios")).toBe("Your complimentary video has been used.");
   });
 });

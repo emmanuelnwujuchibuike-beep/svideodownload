@@ -13,6 +13,7 @@ import { AppText, Avatar, Button, Icon, Notice } from "@/components/ui";
 import { VoiceBubble } from "@/features/chat/MessageParts";
 import { VoiceRecorder } from "@/features/chat/VoiceRecorder";
 import { pickMedia, uploadFile, type PickedMedia } from "@/features/create/upload";
+import { REPORT_REASONS } from "@/features/chat/options-spec";
 import { CommentGift } from "@/features/gift/CommentGift";
 import { getApi } from "@/lib/api";
 import { compactCount, relativeTime } from "@/lib/format";
@@ -138,6 +139,14 @@ export function CommentRow({
               Reply
             </AppText>
           </Pressable>
+          {signedIn && !c.canDelete ? (
+            // Report on every comment that isn't yours (Community Guidelines; App Store 1.2)
+            <Pressable accessibilityRole="button" accessibilityLabel={`Report ${name}'s comment`} hitSlop={6} onPress={() => reportComment(c.id)}>
+              <AppText variant="caption" style={{ color: theme.colors.textSecondary, fontFamily: theme.typography.bodyStrong.fontFamily }}>
+                Report
+              </AppText>
+            </Pressable>
+          ) : null}
         </View>
       </View>
       <Pressable
@@ -158,6 +167,23 @@ export function CommentRow({
   );
 }
 
+
+/** Report a comment: pick a reason, and it goes to the moderation team (/api/report). */
+function reportComment(id: string) {
+  Alert.alert("Report comment", "Why are you reporting it?", [
+    ...REPORT_REASONS.map((reason) => ({
+      text: reason,
+      onPress: () =>
+        void getApi()
+          .report("comment", id, reason)
+          .then(
+            () => Alert.alert("Reported", "Thanks — our team will review it."),
+            (e: unknown) => Alert.alert("Not sent", messageFor(e, "Try again.")),
+          ),
+    })),
+    { text: "Cancel", style: "cancel" as const },
+  ]);
+}
 
 const hasAttachment = (c: PostComment) => !!(c.sticker || c.voiceUrl || c.videoUrl);
 

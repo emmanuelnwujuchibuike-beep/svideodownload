@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { getSessionUser } from "@/lib/api/authenticate";
 import { frenzAiDailyCredits, frenzAiQuotaKey } from "@/lib/ai/quota";
 import { frenzAiTool, toolAvailability } from "@/lib/ai/tools";
 import { getUserPlan } from "@/lib/monetization/plan";
 import { assistantLimiter, clientId, consumeDailyUnits } from "@/lib/rate-limit";
-import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -80,16 +80,8 @@ const PROMPTS: Record<string, string> = {
 
 export async function POST(request: Request) {
   /* 1. IDENTITY. Frenz AI is signed-in only, so this is the cheapest refusal. */
-  let userId: string | null = null;
-  try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    userId = user?.id ?? null;
-  } catch {
-    /* treated as anonymous below */
-  }
+  // the website's cookie or the native app's Bearer token (the app's free AI tools use this route)
+  const userId = (await getSessionUser(request))?.id ?? null;
   if (!userId) {
     return NextResponse.json({ error: "Sign in to use Frenz AI.", code: "SIGN_IN" }, { status: 401 });
   }

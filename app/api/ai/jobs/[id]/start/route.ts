@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { iphoneFreeOnly } from "@/lib/ai/ios-rule";
 import { AI_CLEAN_CONFIG, AI_CLEAN_LIMITS } from "@/lib/ai/config";
 import { getAiEntitlement, usageForClient } from "@/lib/ai/entitlement";
 import { aiErrorBody, aiErrorStatus, isAiJobError, storedErrorMessage } from "@/lib/ai/errors";
@@ -89,6 +90,8 @@ const bodySchema = z.object({}).strict();
 
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const feat = primaryAiFeature();
+  // the iPhone app spends nothing on AI (App Store 3.1.1) — lib/ai/ios-rule.ts
+  if (iphoneFreeOnly(_request)) return fail("IOS_FREE_ONLY");
 
   /*
     🔴 THE ONE ENDPOINT THAT SPENDS MONEY, AND IT NO LONGER REQUIRES A SESSION.

@@ -466,6 +466,24 @@ export interface AiVideoQuote {
 export type AiQuoteAnswer =
   | { ok: true; quote: AiVideoQuote; complimentary?: { available?: boolean; eligible?: boolean; rules?: string; blockedBy?: string | null } }
   | { ok: false; reason?: string; capability?: { state: string; reason: string } };
+/** One turn of a conversation with the Frenz assistant. */
+export interface AssistantTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+/** A free writing tool's request: a photo's frames (data:image/jpeg;base64,…) or text, never a file upload. */
+export interface AiWriteInput {
+  tool: "describe" | "caption" | "translate" | "summarise";
+  mediaKind: "image" | "video" | "audio";
+  text?: string;
+  frames?: string[];
+}
+/** What a writing tool made, and the day's free allowance after it (uses, not money). */
+export interface AiWriteResult {
+  result: string;
+  tool: string;
+  credits: { used: number; limit: number };
+}
 export type AiJobStatus = "queued" | "waiting" | "acquiring" | "processing" | "finalizing" | "completed" | "failed" | "cancelled" | "expired" | "deleted";
 /** One AI job as the server shows it (no paths, no provider). */
 export interface AiJob {

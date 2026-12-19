@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { promptRefusalMessage, promptTextOf, screenPrompt } from "@/lib/ai/prompt-screen";
 import { ASSISTANT_SYSTEM_PROMPT } from "@/lib/assistant/knowledge";
 import { assistantLimiter, clientId } from "@/lib/rate-limit";
 
@@ -58,6 +59,11 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid message." }, { status: 400 });
   }
+
+  // Frenz AI's own screen on what was just asked (lib/ai/prompt-screen.ts): a polite no, and the model never sees it
+  const lastAsk = [...parsed.data.messages].reverse().find((m) => m.role === "user")?.content ?? "";
+  const refusedAsk = screenPrompt(lastAsk);
+  if (refusedAsk) return NextResponse.json({ reply: promptRefusalMessage(refusedAsk) });
 
   const system = parsed.data.context
     ? `${ASSISTANT_SYSTEM_PROMPT}\n\n# Live data for this reply — real, current facts about THIS viewer\nUse ONLY the facts below when answering something personal (their interests, recommendations, what's trending for them). Never invent a creator, topic, sound or count beyond what's listed here — if something isn't in this list, say you don't have that data rather than guessing.\n${parsed.data.context}`

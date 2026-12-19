@@ -13,12 +13,19 @@ export const ASPECTS = [
 ] as const;
 export const RESOLUTIONS = ["720p", "1080p", "4k"] as const;
 
-/** Spending credits on a digital product inside the iPhone app needs Apple's in-app purchase, which isn't set up
- * yet — so on iPhone the tool shows your videos but doesn't generate (owner: never route around Apple's rules). */
-export function canGenerate(os: string): boolean {
-  return os !== "ios";
+/** The iPhone app spends nothing on AI (App Store 3.1.1; the server enforces it, lib/ai/ios-rule.ts): there it makes the
+ * complimentary video only — 3 seconds, 720p, no sound — and shows no price. */
+export function freeOnly(os: string): boolean {
+  return os === "ios";
 }
-export const IOS_NOTE = "Making new AI videos in the iPhone app is coming soon. Your finished videos are below.";
+/** Whether Generate may run: anywhere with a good quote; on iPhone only when this is the complimentary video. */
+export function canGenerate(os: string, a: AiQuoteAnswer | null): boolean {
+  if (!a?.ok) return false;
+  return freeOnly(os) ? !!a.complimentary?.eligible : true;
+}
+/** The complimentary video's fixed settings (lib/ai/video/free-video.ts): the iPhone app is held to them. */
+export const FREE_VIDEO = { seconds: "3", resolution: "720p", sound: false } as const;
+export const IOS_FREE_LINE = "On iPhone, Frenz AI makes your complimentary video: 3 seconds at 720p.";
 
 export type Phase = "running" | "done" | "failed";
 const RUNNING: AiJobStatus[] = ["queued", "waiting", "acquiring", "processing", "finalizing"];
@@ -55,11 +62,13 @@ export function pollDelay(elapsedMs: number): number {
   return elapsedMs < 60_000 ? 4000 : elapsedMs < 300_000 ? 8000 : 15_000;
 }
 
-/** The price line: the server's credits, "Free" for a complimentary video, or its reason. */
-export function priceLine(a: AiQuoteAnswer | null): string | null {
+/** The price line: the server's credits, "Free" for a complimentary video, or its reason. On iPhone no price is ever
+ * shown — only whether this one is free. */
+export function priceLine(a: AiQuoteAnswer | null, os = "android"): string | null {
   if (!a) return null;
   if (!a.ok) return a.capability?.reason ?? a.reason ?? "This can't be priced right now.";
   if (a.complimentary?.eligible) return "Free — your complimentary video";
+  if (freeOnly(os)) return a.complimentary?.available === false ? "Your complimentary video has been used." : (a.complimentary?.blockedBy ?? "This one can't be made in the iPhone app.");
   if (a.quote.credits !== null) return `${a.quote.credits} credits · ${a.quote.billableSeconds}s · ${a.quote.resolution}`;
   return `${a.quote.billableSeconds}s · ${a.quote.resolution}`;
 }

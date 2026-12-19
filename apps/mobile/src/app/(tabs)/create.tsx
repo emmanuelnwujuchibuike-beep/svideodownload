@@ -10,11 +10,11 @@
 import * as Clipboard from "expo-clipboard";
 import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
-import { Image, Pressable, TextInput, View, type ImageSourcePropType } from "react-native";
+import { Image, Platform, Pressable, TextInput, View, type ImageSourcePropType } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { AppText, Icon, Screen } from "@/components/ui";
-import { AI_TOOLS, SHARE } from "@/features/create/create-menu";
+import { aiPanelTools, FREE_AI_TOOLS, SHARE, type PanelTool } from "@/features/create/create-menu";
 import { openExternal } from "@/features/links/leave";
 import { env } from "@/lib/env";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -32,16 +32,23 @@ export default function CreateScreen() {
   const auth = useAuth();
   const signedIn = auth.status === "signed-in";
   const go = (href: Href) => (signedIn ? router.push(href) : router.push("/sign-in"));
-  const [mode, setMode] = useState(AI_TOOLS[0]!.id);
+  const ios = Platform.OS === "ios";
+  const tools = aiPanelTools(Platform.OS);
+  const [mode, setMode] = useState(tools[0]!.id);
   const [prompt, setPrompt] = useState("");
-  const tool = AI_TOOLS.find((t) => t.id === mode) ?? AI_TOOLS[0]!;
+  const tool = tools.find((t) => t.id === mode) ?? tools[0]!;
   const c = theme.colors;
   const scheme = theme.scheme === "dark" ? "dark" : "light";
 
-  const make = () => {
-    if (tool.id === "text-to-video") return go({ pathname: "/ai-video", params: prompt.trim() ? { prompt: prompt.trim() } : {} });
-    void openExternal(`${env.apiBaseUrl}${tool.path}`, { why: `${tool.label} runs on the Frenz website.` });
+  // an in-app tool opens its screen (the typed prompt rides along); only Android and the web open a website tool
+  const open = (t: PanelTool) => {
+    if (t.route) {
+      const said = prompt.trim();
+      return go((t.slots.length || !said ? t.route : `${t.route}?prompt=${encodeURIComponent(said)}`) as Href);
+    }
+    if (t.path && !ios) void openExternal(`${env.apiBaseUrl}${t.path}`, { why: `${t.label} runs on the Frenz website.` });
   };
+  const make = () => open(tool);
   const paste = () => {
     void Clipboard.getStringAsync()
       .catch(() => "")
@@ -78,13 +85,13 @@ export default function CreateScreen() {
       <View style={{ marginTop: 26, paddingHorizontal: 4 }}>
         <AppText variant="title">Frenz AI</AppText>
         <AppText variant="callout" tone="secondary" style={{ marginTop: 1 }}>
-          Make AI videos and audio
+          {ios ? "Make a video, ask anything, write captions" : "Make AI videos and audio"}
         </AppText>
       </View>
 
       <View accessibilityLabel="Frenz AI" style={{ marginTop: 12, padding: 10, gap: 8, borderRadius: 30, backgroundColor: c.aiPanel }}>
         <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 4 }}>
-          {AI_TOOLS.map((t) => {
+          {tools.map((t) => {
             const on = t.id === mode;
             return (
               <Pressable key={t.id} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => setMode(t.id)} style={{ flex: 1, height: 76, borderRadius: 20, alignItems: "center", justifyContent: "center", gap: 5, backgroundColor: on ? c.onGradient : c.transparent }}>
@@ -133,6 +140,20 @@ export default function CreateScreen() {
           </View>
         </View>
       </View>
+
+      {!ios ? (
+        // the free Frenz AI tools, built into the app (on iPhone they're in the panel itself)
+        <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
+          {FREE_AI_TOOLS.map((t) => (
+            <Pressable key={t.id} accessibilityRole="button" accessibilityLabel={t.label} onPress={() => open(t)} style={({ pressed }) => ({ flex: 1, height: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: c.accentSoft, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+              <Icon name={t.icon} size={16} color={c.accentInk} />
+              <AppText variant="caption" numberOfLines={1} style={{ color: c.accentInk, fontFamily: theme.typography.bodyStrong.fontFamily }}>
+                {t.label}
+              </AppText>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
 
       <View style={{ marginTop: 14, height: 72, paddingLeft: 18, paddingRight: 14, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 24, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }}>
         <View style={{ flex: 1, minWidth: 0 }}>

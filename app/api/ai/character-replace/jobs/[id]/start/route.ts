@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { iphoneFreeOnly } from "@/lib/ai/ios-rule";
 import { requestQueuePump } from "@/lib/ai/character-replace/queue-signal";
 import { startCharacterReplaceJob } from "@/lib/ai/character-replace/start-job";
 import { startCharacterReplaceJobSchema } from "@/lib/ai/character-replace/start-schema";
@@ -35,6 +36,8 @@ function fail(code: Parameters<typeof aiErrorBody>[0], extra?: Record<string, un
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const feature = aiFeature("ai_character_replace");
   if (!feature) return fail("FEATURE_UNAVAILABLE");
+  // the iPhone app spends nothing on AI (App Store 3.1.1) — lib/ai/ios-rule.ts
+  if (iphoneFreeOnly(request)) return fail("IOS_FREE_ONLY");
   const { subject } = await resolveAiSubject(request, feature.id);
   if (!subject || subject.kind !== "user") return fail("AUTH_REQUIRED");
 

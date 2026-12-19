@@ -41,7 +41,7 @@ export function InquireCard({ creatorId, creatorName, signedIn, returnPath }: { 
           <p className="m-0 text-[13px] text-frenz-muted">Specially made content from {creatorName}. Ask for the price, quality, benefits and periods.</p>
         </div>
       </div>
-      {error ? <p role="alert" className="mt-3 text-[13px] text-destructive">{error}</p> : null}
+      {error ? <p role="alert" className="mt-3 text-[13px] text-rose-500">{error}</p> : null}
       <div className="mt-4">
         {signedIn ? (
           <button type="button" onClick={() => void inquire()} disabled={busy} className={cn(exPrimary, "w-full")}>

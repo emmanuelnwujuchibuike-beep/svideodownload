@@ -53,7 +53,7 @@ export function CreatorInquirySettings({ initialMode, initialMessage, onSaved }:
         {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
         {saving ? "Saving…" : "Save"}
       </button>
-      {note ? <p role={note.ok ? "status" : "alert"} className={cn("m-0 mt-1.5 text-[12.5px]", note.ok ? "text-frenz-muted" : "text-destructive")}>{note.text}</p> : null}
+      {note ? <p role={note.ok ? "status" : "alert"} className={cn("m-0 mt-1.5 text-[12.5px]", note.ok ? "text-frenz-muted" : "text-rose-500")}>{note.text}</p> : null}
     </div>
   );
 }

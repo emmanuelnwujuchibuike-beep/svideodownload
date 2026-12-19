@@ -12,19 +12,25 @@ vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 const root = resolve(__dirname, "../../../../..");
 const read = (p: string) => readFileSync(resolve(root, p), "utf8");
 
-describe("0359: saving in the app is for Pro; 5 free saves per account and phone", () => {
-  it("the app's number and sentence are the server's", () => {
-    const server = read("lib/downloads/app-free-saves.ts");
-    expect(server).toContain(`export const APP_FREE_SAVES = ${APP_FREE_SAVES};`);
-    expect(FREE_SAVES_USED_UP).toBe("You've used your 5 free saves. Saving in the app is for Pro members.");
-    expect(server).toContain("You've used your ${APP_FREE_SAVES} free saves. Saving in the app is for Pro members.");
+describe("0359/0365: free saves per month in the app, each after a reward ad", () => {
+  it("the app's default number is the server's", () => {
+    const server = read("lib/downloads/app-limits-config.ts");
+    expect(server).toContain(`freeMonthlySaves: ${APP_FREE_SAVES},`);
   });
-  it("Pro saves with no count; free shows what's left; none left disables Save", () => {
-    expect(allowanceView({ pro: true, freeLimit: 5, freeUsed: 9 })).toEqual({ canSave: true, line: null });
-    expect(allowanceView({ pro: false, freeLimit: 5, freeUsed: 2 })).toEqual({ canSave: true, line: "3 of 5 free saves left. Pro members save without a limit." });
-    expect(allowanceView({ pro: false, freeLimit: 5, freeUsed: 5 })).toEqual({ canSave: false, line: FREE_SAVES_USED_UP });
+  it("Pro saves with no count; free shows what's left this month and when it comes back", () => {
+    const a = { pro: false, freeLimit: 5, freeUsed: 2, resetsAt: "2027-01-01T00:00:00.000Z", rewardAd: true };
+    expect(allowanceView({ ...a, pro: true, freeUsed: 9 }, true)).toEqual({ canSave: true, line: null });
+    expect(allowanceView(a, true)).toEqual({ canSave: true, line: "3 of 5 free saves left this month · back on 1 Jan. Each save plays a short ad." });
+    expect(allowanceView({ ...a, rewardAd: false }, true).line).toBe("3 of 5 free saves left this month · back on 1 Jan.");
     // unknown (signed out, or the count couldn't be read): the server decides
-    expect(allowanceView(null).canSave).toBe(true);
+    expect(allowanceView(null, true).canSave).toBe(true);
+  });
+  it("🔴 used up: Save is off until the 1st; iPhone never names a plan to buy", () => {
+    const a = { pro: false, freeLimit: 5, freeUsed: 5, resetsAt: "2027-01-01T00:00:00.000Z" };
+    expect(allowanceView(a, true)).toEqual({ canSave: false, line: "You've used this month's free saves. They come back on 1 Jan." });
+    expect(allowanceView(a, false).line).toMatch(/Pro members save without a monthly limit\.$/);
+    expect(allowanceView({ ...a, freeLimit: 0, freeUsed: 0 }, true)).toEqual({ canSave: false, line: "Saving isn't available on this account right now." });
+    expect(allowanceView(a, true).line).not.toMatch(/Pro|upgrade|buy/i);
   });
   it("🔴 a 402 from the save is the used-up sentence, not the admin switch's (403)", () => {
     expect(saveErrorMessage(new Error("Unable to download file: 402"))).toBe(FREE_SAVES_USED_UP);

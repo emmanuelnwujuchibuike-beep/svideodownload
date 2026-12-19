@@ -3,7 +3,7 @@ import * as Clipboard from "expo-clipboard";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Image, Pressable, TextInput, View } from "react-native";
+import { Image, Platform, Pressable, TextInput, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { GlassButton } from "@/components/Glass";
@@ -30,6 +30,7 @@ import {
   type SaveAllowance,
 } from "@/features/scan-rewatch/save-plan";
 import { ItemGrid } from "@/features/scan-rewatch/ItemGrid";
+import { requestReward } from "@/features/rewards/reward-gate";
 import { saveLinkItems } from "@/features/scan-rewatch/save-items";
 import { HistoryGrid } from "@/features/history/HistoryTile";
 import { useHistoryLayout } from "@/features/history/layout-pref";
@@ -88,7 +89,7 @@ export default function ScanRewatchScreen() {
   const [frenz, setFrenz] = useState<FrenzPost>({ status: "idle" });
   // 0359: Pro, or how many free saves this account and phone have left (the server enforces it)
   const [allowance, setAllowance] = useState<SaveAllowance>(null);
-  const allow = allowanceView(allowance);
+  const allow = allowanceView(allowance, Platform.OS === "ios");
   // The latest saves from History (Private stays out), newest first.
   const recent = useHistory()
     .items.filter((r) => !r.private)
@@ -197,7 +198,17 @@ export default function ScanRewatchScreen() {
 
   /** Saves each chosen item of the link to Photos, one after another; a refusal stops the rest (save-items.ts). */
   async function saveToPhotos(url: string, preview: AppMediaPreview, items: SaveFormat[]) {
-    const out = await saveLinkItems(url, preview, items, (progress) => setSave({ status: "saving", url, preview, progress }));
+    if (!signedIn) {
+      router.push("/sign-in");
+      return;
+    }
+    // 0365: a free member watches the short reward ad first (Pro / Business: no ad) — features/rewards/reward-gate.ts
+    const gate = await requestReward(items.length, router);
+    if (!gate.ok) {
+      if ("message" in gate) setSave({ status: "error", message: gate.message });
+      return;
+    }
+    const out = await saveLinkItems(url, preview, items, (progress) => setSave({ status: "saving", url, preview, progress }), false, gate.reward);
     if (out.failure?.thirdParty) {
       setMediaSaving(false);
       setSave({ status: "idle" });

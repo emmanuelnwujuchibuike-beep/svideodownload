@@ -5,6 +5,8 @@ import { createHash, createHmac } from "node:crypto";
 import { getUserPlan } from "@/lib/monetization/plan";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+import { DEFAULT_APP_LIMITS, getAppLimits, monthKey, nextMonthStart } from "./app-limits";
+
 /**
  * ═══════════════════════════════════════════════════════════════════════════
  *  APP SAVES: PRO, OR 5 FREE (0359, owner 2026-12-18)
@@ -18,8 +20,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
  *     account on the same phone shares the phone's count; the same account on a new phone shares the account's.
  *   - A retry of the same link and format is not a second save.
  *   - Enforced HERE, in GET /api/v1/app/media/file. The app only shows the count.
+ *
+ * 0365 (owner 2026-12-19): the count is PER MONTH (UTC), the number is the admin's (settings.app_limits, separate from
+ * the website's limits), and a free save spends a reward ad (lib/downloads/app-limits-config.ts).
  */
-export const APP_FREE_SAVES = 5;
+/** The default monthly number, until the admin sets one (admin → App saves & ads). */
+export const APP_FREE_SAVES = DEFAULT_APP_LIMITS.freeMonthlySaves;
 export const DEVICE_HEADER = "x-frenz-device";
 const DEVICE_ID = /^[A-Za-z0-9_-]{16,64}$/;
 
@@ -39,40 +45,75 @@ export function saveSubject(url: string, formatId: string, kind: string): string
   return createHash("sha256").update(`${url}|${formatId}|${kind}`).digest("base64url").slice(0, 43);
 }
 
+/** The native app (it sends X-Client: ios / android on every request, lib/sdk/transport.ts). */
+export const isAppClient = (request: Request) => /^(ios|android)$/.test(request.headers.get("x-client") ?? "");
+
 export const isPaidPlan = (plan: string) => plan === "pro" || plan === "business";
 
 export interface AppSaveAllowance {
   pro: boolean;
+  /** this month's free saves (the admin's number) */
   freeLimit: number;
-  /** free saves used by this account or this phone (0 for Pro) */
+  /** free saves used this month by this account or this phone (0 for Pro) */
   freeUsed: number;
+  /** when this month's saves come back (the 1st, 00:00 UTC) */
+  resetsAt: string;
+  /** a reward ad before each free save */
+  rewardAd: boolean;
 }
 
 /** For the app's screen only (GET /api/v1/app/config). Fails open to "unknown" = 0 used; the save route decides. */
-export async function appSaveAllowance(userId: string, deviceHash: string | null): Promise<AppSaveAllowance> {
-  const plan = await getUserPlan(userId);
-  if (isPaidPlan(plan)) return { pro: true, freeLimit: APP_FREE_SAVES, freeUsed: 0 };
+export async function appSaveAllowance(userId: string, deviceHash: string | null, now: Date = new Date()): Promise<AppSaveAllowance> {
+  const [plan, limits] = await Promise.all([getUserPlan(userId), getAppLimits()]);
+  const resetsAt = nextMonthStart(now).toISOString();
+  if (isPaidPlan(plan)) return { pro: true, freeLimit: limits.freeMonthlySaves, freeUsed: 0, resetsAt, rewardAd: false };
   const db = createAdminClient();
-  let q = db.from("app_free_saves").select("id", { count: "exact", head: true });
+  let q = db.from("app_free_saves").select("id", { count: "exact", head: true }).eq("period", monthKey(now));
   q = deviceHash ? q.or(`user_id.eq.${userId},device_hash.eq.${deviceHash}`) : q.eq("user_id", userId);
   const { count } = await q;
-  return { pro: false, freeLimit: APP_FREE_SAVES, freeUsed: Math.min(APP_FREE_SAVES, count ?? 0) };
+  return { pro: false, freeLimit: limits.freeMonthlySaves, freeUsed: Math.min(limits.freeMonthlySaves, count ?? 0), resetsAt, rewardAd: limits.rewardAdRequired };
 }
 
-export type FreeSaveVerdict = { ok: true; pro: boolean } | { ok: false; reason: "used_up" | "unavailable" };
+export type FreeSaveVerdict =
+  | { ok: true; pro: boolean }
+  | { ok: false; reason: "used_up" | "reward_required" | "unavailable"; limit?: number; resetsAt?: string };
 
 /**
- * The save route's gate. Pro: yes. Free: one of the free saves is taken (idempotent per link + format), or no.
+ * The save route's gate. Pro: yes. Free: one of this month's saves is taken (idempotent per link + format + month) and,
+ * when the admin requires it, one file of a granted reward ad is spent — in one transaction (claim_app_save_monthly).
  * Fails CLOSED for a free member: if the count can't be checked, the save is refused rather than given away.
  */
-export async function claimAppSave(userId: string, deviceHash: string | null, subject: string): Promise<FreeSaveVerdict> {
-  const plan = await getUserPlan(userId);
+export async function claimAppSave(userId: string, deviceHash: string | null, subject: string, reward: string | null = null, now: Date = new Date()): Promise<FreeSaveVerdict> {
+  const [plan, limits] = await Promise.all([getUserPlan(userId), getAppLimits()]);
   if (isPaidPlan(plan)) return { ok: true, pro: true };
-  const { data, error } = await createAdminClient().rpc("claim_app_free_save", { p_user: userId, p_device: deviceHash, p_subject: subject, p_limit: APP_FREE_SAVES });
+  const rewardId = reward && /^[0-9a-f-]{36}$/i.test(reward) ? reward : null;
+  const { data, error } = await createAdminClient().rpc("claim_app_save_monthly", {
+    p_user: userId,
+    p_device: deviceHash,
+    p_subject: subject,
+    p_limit: limits.freeMonthlySaves,
+    p_period: monthKey(now),
+    p_reward: rewardId,
+    p_reward_required: limits.rewardAdRequired,
+  });
   if (error) return { ok: false, reason: "unavailable" };
   const r = (data ?? {}) as { ok?: boolean; reason?: string };
   if (r.ok) return { ok: true, pro: false };
-  return { ok: false, reason: r.reason === "used_up" ? "used_up" : "unavailable" };
+  const resetsAt = nextMonthStart(now).toISOString();
+  if (r.reason === "used_up") return { ok: false, reason: "used_up", limit: limits.freeMonthlySaves, resetsAt };
+  if (r.reason === "reward_required") return { ok: false, reason: "reward_required" };
+  return { ok: false, reason: "unavailable" };
 }
 
-export const FREE_SAVES_USED_UP = `You've used your ${APP_FREE_SAVES} free saves. Saving in the app is for Pro members.`;
+/** The refusal when this month's saves are used. iPhone: when they come back, never where to buy (App Store 3.1.1). */
+export function savesUsedUpMessage(limit: number, resetsAt: string, client: string | null): string {
+  const back = new Date(resetsAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  const head = limit === 0 ? "Saving in the app is for Pro members." : `You've used this month's ${limit} free save${limit === 1 ? "" : "s"}. They come back on ${back}.`;
+  if (client === "ios") return limit === 0 ? "Saving isn't available on this account right now." : head;
+  return limit === 0 ? head : `${head} Pro members save without a monthly limit.`;
+}
+
+/** @deprecated 0359's fixed sentence; the save route now says the month's (savesUsedUpMessage). */
+export const FREE_SAVES_USED_UP = `You've used your free saves. Saving in the app is for Pro members.`;
+
+export const REWARD_REQUIRED_MESSAGE = "Watch the short ad to save this. Pro members save without ads.";

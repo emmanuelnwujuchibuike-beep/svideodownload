@@ -66,6 +66,8 @@ export type {
   InboxResponse,
   OwnProfile,
   AppConfig,
+  RewardStartView,
+  RewardAdSource,
   AiShowcaseSlide,
   CommentAuthor,
   CommentsResponse,

@@ -1,18 +1,22 @@
 /**
  * Wallpapers — the website's library (wallpapers.frenzsave.com) in the app: categories, search, a full-screen swipe
- * viewer, and Save to Photos through the website's download door, which keeps its free daily allowance.
+ * viewer, and Save to Photos through the website's download door. 0365: signed in only, and for a free member each save
+ * is one of the app's monthly saves after a short reward ad (features/rewards/reward-gate.ts).
  * The iPhone app gets no Pro-only wallpapers from the server and never says where to buy anything.
  */
 import type { AppWallpaper, AppWallpapers } from "@frenzsave/sdk";
 import { File, Paths } from "expo-file-system";
 import { Asset, requestPermissionsAsync } from "expo-media-library";
+import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Image, Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useAuth } from "@/auth/AuthProvider";
 import { GlassButton } from "@/components/Glass";
 import { AppText, Badge, Button, Card, EmptyState, Icon } from "@/components/ui";
 import { ALL, allowanceLine, categoryChips, filterWallpapers, loadFailure, saveRefusal, sizeLabel, tileRatio, wallpaperFileName } from "@/features/wallpapers/wallpaper-rules";
+import { requestReward } from "@/features/rewards/reward-gate";
 import { getApi } from "@/lib/api";
 import { compactCount } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -25,15 +29,20 @@ function newSaveId(): string {
 }
 
 /** Download one wallpaper and add it to Photos. Resolves to null when saved, else the sentence to show. */
-async function saveToPhotos(w: AppWallpaper): Promise<string | null> {
+async function saveToPhotos(w: AppWallpaper, reward: string | null): Promise<string | null> {
   const permission = await requestPermissionsAsync(true);
   if (!permission.granted) return "Allow Frenz to add to your Photos in Settings, then try again.";
   const api = getApi();
   const saveId = newSaveId();
-  const url = api.wallpaperFileUrl(w.id, saveId);
-  const token = await api.bearerToken();
+  const url = api.wallpaperFileUrl(w.id, saveId, reward);
+  const [token, device] = await Promise.all([api.bearerToken(), api.deviceId()]);
   const client = api.clientTag();
-  const headers: Record<string, string> = { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(client ? { "X-Client": client } : {}) };
+  // 0365: a wallpaper is one of the app's monthly saves, counted for the account and this phone (X-Frenz-Device)
+  const headers: Record<string, string> = {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(client ? { "X-Client": client } : {}),
+    ...(device ? { "X-Frenz-Device": device } : {}),
+  };
   let file: File | null = null;
   try {
     file = await File.downloadFileAsync(url, new File(Paths.cache, wallpaperFileName(saveId, null)), { headers, idempotent: true });
@@ -63,13 +72,29 @@ function Viewer({ list, start, onClose }: { list: AppWallpaper[]; start: number;
   const insets = useSafeAreaInsets();
   const [at, setAt] = useState(start);
   const [saving, setSaving] = useState(false);
+  // the reward ad is a screen of its own: this viewer steps aside while it plays
+  const [adOpen, setAdOpen] = useState(false);
+  const router = useRouter();
+  const auth = useAuth();
   const w = list[at];
 
   const save = async () => {
     if (!w || saving) return;
+    // owner 2026-12-19: "App should never allow users download without sign in"
+    if (auth.status !== "signed-in") {
+      onClose();
+      router.push("/sign-in");
+      return;
+    }
     setSaving(true);
     try {
-      const problem = await saveToPhotos(w);
+      setAdOpen(true);
+      const gate = await requestReward(1, router).finally(() => setAdOpen(false));
+      if (!gate.ok) {
+        if ("message" in gate) Alert.alert("Not saved", gate.message);
+        return;
+      }
+      const problem = await saveToPhotos(w, gate.reward);
       if (problem) Alert.alert("Not saved", problem);
       else Alert.alert("Saved", "It's in your Photos. Set it from Photos → Share → Use as Wallpaper.");
     } finally {
@@ -78,13 +103,13 @@ function Viewer({ list, start, onClose }: { list: AppWallpaper[]; start: number;
   };
 
   return (
-    <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={!adOpen} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: theme.colors.mediaInk }}>
         <FlatList
           data={list}
           horizontal
           pagingEnabled
-          initialScrollIndex={start}
+          initialScrollIndex={at}
           getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
           showsHorizontalScrollIndicator={false}
           keyExtractor={(x) => x.id}

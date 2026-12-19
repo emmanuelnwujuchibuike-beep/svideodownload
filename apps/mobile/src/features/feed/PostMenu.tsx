@@ -88,10 +88,12 @@ export function PostMenu({ item, signedIn, actions, onClose, onNeedSignIn }: { i
           label="Download"
           onPress={signedInOnly(() => {
             close();
-            void downloadPost(item.id).then((r) =>
+            void downloadPost(item.id, router).then((r) =>
               r.ok
-                ? Alert.alert("Saved to your Photos", r.remaining !== null ? `${r.remaining} free download${r.remaining === 1 ? "" : "s"} left today.` : undefined)
-                : Alert.alert(r.upgrade ? "Frenz Pro" : "Not downloaded", r.message),
+                ? Alert.alert("Saved to your Photos")
+                : r.cancelled
+                  ? undefined
+                  : Alert.alert(r.upgrade ? "Frenz Pro" : "Not downloaded", r.message),
             );
           })}
         />

@@ -61,7 +61,15 @@ export interface SaveOutcome {
 }
 
 /** Saves `items` of one link; `onProgress` gets the share of THIS link done (0–1, or null while unknown) and a label. */
-export async function saveLinkItems(url: string, preview: AppMediaPreview, items: SaveFormat[], onProgress: (p: SaveProgress) => void, permissionAsked = false): Promise<SaveOutcome> {
+export async function saveLinkItems(
+  url: string,
+  preview: AppMediaPreview,
+  items: SaveFormat[],
+  onProgress: (p: SaveProgress) => void,
+  permissionAsked = false,
+  /** 0365: the granted reward session (features/rewards/reward-gate.ts) — one file of it is spent per item saved */
+  reward: string | null = null,
+): Promise<SaveOutcome> {
   if (items.length === 0) return { saved: 0, failure: { message: "No media found at that link.", thirdParty: false, outOfSaves: false } };
   onProgress({ fraction: null, label: batchLabel(0, items.length, "Starting…") });
   if (!permissionAsked) {
@@ -78,7 +86,7 @@ export async function saveLinkItems(url: string, preview: AppMediaPreview, items
     let lastLabel = "";
     try {
       file = await File.downloadFileAsync(
-        api.mediaFileUrl({ url, formatId: format.formatId, kind: format.kind, saveId }),
+        api.mediaFileUrl({ url, formatId: format.formatId, kind: format.kind, saveId, reward }),
         new File(Paths.cache, fileNameFor(saveId, format)),
         {
           headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(device ? { "X-Frenz-Device": device } : {}) },

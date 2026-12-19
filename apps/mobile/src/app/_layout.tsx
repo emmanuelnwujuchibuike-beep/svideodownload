@@ -113,6 +113,7 @@ function RootStack() {
         <Stack.Screen name="exclusive" options={{ title: "" }} />
         <Stack.Screen name="exclusive-dashboard" options={{ title: "Dashboard" }} />
         <Stack.Screen name="exclusive-new" options={{ title: "New exclusive post" }} />
+        <Stack.Screen name="reward-ad" options={{ headerShown: false, presentation: "fullScreenModal", animation: "fade", gestureEnabled: false }} />
         <Stack.Screen name="exclusive-post" options={{ headerShown: false, presentation: "fullScreenModal", animation: "fade" }} />
         <Stack.Screen name="story" options={{ headerShown: false, presentation: "fullScreenModal", animation: "fade", animationDuration: 140 }} />
         <Stack.Screen name="history-view" options={{ headerShown: false, presentation: "fullScreenModal", animation: "fade" }} />

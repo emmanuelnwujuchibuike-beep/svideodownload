@@ -159,6 +159,7 @@ import { AffiliateManager } from "@/features/admin/affiliate-manager";
 import { AnalyticsPanel } from "@/features/admin/analytics-panel";
 import { BroadcastComposer } from "@/features/admin/broadcast-composer";
 import { LimitsEditor } from "@/features/admin/limits-editor";
+import { AppLimitsLazy } from "@/features/admin/app-limits-lazy";
 import { AudienceLimitsLazy } from "@/features/admin/audience-limits-lazy";
 import { BatchItemsLazy } from "@/features/admin/batch-items-lazy";
 import { MultiLinkEditor } from "@/features/admin/multi-link-editor";
@@ -704,6 +705,11 @@ export default async function AdminPage() {
                 business: { dailyDownloads: planLimits.business.dailyDownloads, apiDailyLimit: planLimits.business.apiDailyLimit },
               }}
             />
+          </AdminPanel>
+
+          {/* owner 2026-12-19: the app's limits, separate from the website's (Download limits above) */}
+          <AdminPanel id="app-saves">
+            <AppLimitsLazy />
           </AdminPanel>
 
           <AdminPanel id="batch-limits">

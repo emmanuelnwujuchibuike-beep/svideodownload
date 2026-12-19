@@ -20,6 +20,7 @@ export type ErrorCode =
   | "rate_limited"
   | "quota_exceeded"
   | "upgrade_required"
+  | "reward_required"
   | "upstream_error"
   | "unavailable"
   | "internal"
@@ -645,11 +646,38 @@ export interface DeletionState {
 export interface AppConfig {
   /** Scan & Rewatch may save media from pasted links (admin switch `app-media-saving`, OFF by default). */
   mediaSaving: boolean;
-  /** 0359: Pro saves freely; a free member has `freeLimit` saves per account and phone. Null when signed out. */
-  saves?: { pro: boolean; freeLimit: number; freeUsed: number } | null;
+  /**
+   * 0359/0365: Pro saves freely; a free member has `freeLimit` saves a MONTH per account and phone (the admin's app
+   * number), back at `resetsAt`, each after a reward ad when `rewardAd`. Null when signed out.
+   */
+  saves?: { pro: boolean; freeLimit: number; freeUsed: number; resetsAt?: string; rewardAd?: boolean } | null;
   /** Multiple links in Scan & Rewatch: the admin's switch and how many links this plan may add. Null signed out. */
   multiLinks?: { enabled: boolean; sourceLimit: number; fetchConcurrency: number; upsellMessage: string } | null;
 }
+
+export type RewardAdSource = "admob" | "campaign" | "none";
+/** POST /api/v1/app/reward/start (0365). */
+export type RewardStartView =
+  | { required: false }
+  | {
+      required: true;
+      sessionId: string;
+      /** the platform's AdMob rewarded unit, or null (AdMob off) */
+      admobUnit: string | null;
+      /** a Frenz ad-platform video campaign to play when AdMob has no ad, or null */
+      campaign: {
+        id: string;
+        creativeId: string;
+        videoUrl: string;
+        posterUrl: string | null;
+        headline: string | null;
+        advertiser: string;
+        destinationUrl: string;
+        duration: number | null;
+        /** how long it must play before the reward */
+        seconds: number;
+      } | null;
+    };
 
 /** GET /api/v1/app/ai-showcase — one Frenz AI showcase slide the admin edits (lib/ai/showcase/slides.ts). */
 export interface AiShowcaseSlide {

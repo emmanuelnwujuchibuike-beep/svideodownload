@@ -45,7 +45,7 @@ describe("wallpapers in the app", () => {
     const rules = app("features/wallpapers/wallpaper-rules.ts");
     expect(sellingWords(screen + rules)).toEqual([]);
     expect(screen).toMatch(/getApi\(\)\s*\.wallpapers\(/);
-    expect(screen).toMatch(/api\.wallpaperFileUrl\(w\.id, saveId\)/);
+    expect(screen).toMatch(/api\.wallpaperFileUrl\(w\.id, saveId, reward\)/);
     expect(screen).toMatch(/Authorization: `Bearer \$\{token\}`/);
     expect(screen).toMatch(/"X-Client": client/);
   });

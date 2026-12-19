@@ -69,21 +69,36 @@ export function saveErrorMessage(error: unknown): string {
 }
 
 /**
- * 0359 (owner 2026-12-18): on the app, saving is for Pro members; a free member has APP_FREE_SAVES saves per
- * account and phone. The server (GET /api/v1/app/media/file) decides; this is only what the screen says.
+ * 0359/0365 (owner 2026-12-18, 2026-12-19): a free member has the admin's number of saves a MONTH in the app, per
+ * account and phone, each after a short reward ad; used up → blocked until the 1st. Pro and Business save freely.
+ * The server (GET /api/v1/app/media/file) decides; this is only what the screen says. The iPhone app never says where
+ * to buy (App Store 3.1.1), so its lines name no plan.
  */
 export const APP_FREE_SAVES = 5;
-export const FREE_SAVES_USED_UP = `You've used your ${APP_FREE_SAVES} free saves. Saving in the app is for Pro members.`;
+export const FREE_SAVES_USED_UP = "You've used this month's free saves.";
 
-export type SaveAllowance = { pro: boolean; freeLimit: number; freeUsed: number } | null | undefined;
+export type SaveAllowance = { pro: boolean; freeLimit: number; freeUsed: number; resetsAt?: string; rewardAd?: boolean } | null | undefined;
 
-/** Whether the Save button can be used, and the line under it ("3 of 5 free saves left"). */
-export function allowanceView(a: SaveAllowance): { canSave: boolean; line: string | null } {
-  if (!a) return { canSave: true, line: null };
-  if (a.pro) return { canSave: true, line: null };
+/** "1 Jan" — the day this month's saves come back (UTC, as the server counts). */
+export function backOn(resetsAt: string | undefined): string | null {
+  const t = resetsAt ? Date.parse(resetsAt) : NaN;
+  if (!Number.isFinite(t)) return null;
+  const d = new Date(t);
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${d.getUTCDate()} ${months[d.getUTCMonth()]}`;
+}
+
+/** Whether the Save button can be used, and the line under it ("3 of 5 free saves left this month · back on 1 Jan"). */
+export function allowanceView(a: SaveAllowance, ios: boolean): { canSave: boolean; line: string | null } {
+  if (!a || a.pro) return { canSave: true, line: null };
+  const back = backOn(a.resetsAt);
   const left = Math.max(0, a.freeLimit - a.freeUsed);
-  if (left === 0) return { canSave: false, line: FREE_SAVES_USED_UP };
-  return { canSave: true, line: `${left} of ${a.freeLimit} free saves left. Pro members save without a limit.` };
+  if (left === 0) {
+    const head = a.freeLimit === 0 ? "Saving isn't available on this account right now." : `${FREE_SAVES_USED_UP}${back ? ` They come back on ${back}.` : ""}`;
+    return { canSave: false, line: ios || a.freeLimit === 0 ? head : `${head} Pro members save without a monthly limit.` };
+  }
+  const ad = a.rewardAd ? " Each save plays a short ad." : "";
+  return { canSave: true, line: `${left} of ${a.freeLimit} free saves left this month${back ? ` · back on ${back}` : ""}.${ad}` };
 }
 
 /** Progress of a save: a 0–1 fraction (null when the size isn't known) and the line under the bar. */

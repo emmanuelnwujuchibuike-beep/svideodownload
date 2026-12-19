@@ -332,8 +332,8 @@ export const DATA_DOMAINS: DataDomain[] = [
     name: "Media & Downloads",
     owner: "lib/media, lib/storage",
     description:
-      "Extracted/stored media, streaming assets and the download ledger. `app_free_saves` (0359) is one row per free save a member made from a link in the native app (Pro saves are not counted): the member, a keyed hash of the app's random install id (never the id) and a hash of the link and format, so a free member's 5 saves are counted per account and per phone together and a retry is not a second save. Written only by claim_app_free_save; service role only. Kept (member set to null) when an account is deleted, so deleting an account does not refill the phone's count.",
-    tables: ["media_assets", "asset_usage", "downloads", "download_events", "app_free_saves"],
+      "Extracted/stored media, streaming assets and the download ledger. `app_free_saves` (0359) is one row per free save a member made from a link in the native app (Pro saves are not counted): the member, a keyed hash of the app's random install id (never the id) and a hash of the link and format, so a free member's 5 saves are counted per account and per phone together and a retry is not a second save. Written only by claim_app_free_save; service role only. Kept (member set to null) when an account is deleted, so deleting an account does not refill the phone's count. 0365: counted per UTC month (`period`), the monthly number set by the admin (settings.app_limits); `app_reward_sessions` is one reward ad watched for one app Save (AdMob, a Frenz campaign or none available), good for its files for 30 minutes, spent by claim_app_save_monthly. Service role only.",
+    tables: ["media_assets", "asset_usage", "downloads", "download_events", "app_free_saves", "app_reward_sessions"],
     storage: ["relational", "object"],
   },
   {

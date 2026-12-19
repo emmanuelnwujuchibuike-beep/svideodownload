@@ -407,6 +407,14 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     blurb: "Downloads per day for anonymous visitors and signed-in free members, per country, and each plan's own limits.",
   },
   {
+    // owner 2026-12-19: "set limit for app and website separately" — the app's monthly saves and its reward ad
+    id: "app-saves",
+    label: "App saves & ads",
+    category: "downloader",
+    icon: "SlidersHorizontal",
+    blurb: "Free members' saves per month in the iOS and Android app (separate from the website's download limits), and the reward ad before each free save: AdMob units, Frenz campaign fallback.",
+  },
+  {
     // owner 2026-12-01: Multi-Link (several LINKS at once) — its limits per audience and country, and its settings
     id: "multi-link-limits",
     label: "Multi-Link limits",

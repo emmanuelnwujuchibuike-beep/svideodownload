@@ -258,6 +258,13 @@ export const ADMIN_SETTING_ENTRIES: AdminSearchEntry[] = [
     keywords: ["limit", "download limit", "quota", "daily", "anonymous", "guest", "signed in", "country", "region", "free plan", "cap"],
   },
   {
+    id: "app-saves",
+    label: "App saves & ads — free saves per month in the app, reward ad, AdMob",
+    section: "app-saves",
+    hint: "App saves & ads",
+    keywords: ["app", "ios", "android", "iphone", "mobile", "save", "monthly", "month", "limit", "reward", "rewarded", "ad", "admob", "campaign"],
+  },
+  {
     id: "multi-link-limits",
     label: "Multi-Link limits — Multi-Links per day and links per Multi-Link, by country",
     section: "multi-link-limits",

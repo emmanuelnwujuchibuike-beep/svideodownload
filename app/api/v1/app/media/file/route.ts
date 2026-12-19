@@ -2,7 +2,8 @@ import { getSessionUser } from "@/lib/api/authenticate";
 import { checkDownloadQuota } from "@/lib/api/download-quota";
 import { fail } from "@/lib/api/respond";
 import { APP_MEDIA_OFF_MESSAGE, appMediaSavingOn } from "@/lib/downloads/app-media";
-import { appDeviceHash, claimAppSave, FREE_SAVES_USED_UP, saveSubject } from "@/lib/downloads/app-free-saves";
+import { appDeviceHash, claimAppSave, isPaidPlan, REWARD_REQUIRED_MESSAGE, saveSubject, savesUsedUpMessage } from "@/lib/downloads/app-free-saves";
+import { getUserPlan } from "@/lib/monetization/plan";
 import { capForDownload } from "@/lib/downloads/size-cap";
 import { clientId } from "@/lib/rate-limit";
 import { downloadRequestSchema } from "@/lib/validation";
@@ -22,6 +23,9 @@ export const maxDuration = 300;
  * 0359 (owner 2026-12-18): only Pro / Business save freely; a free member has 5 free saves per account and phone
  * (lib/downloads/app-free-saves.ts). The free save is taken AFTER the daily limit says yes, so a refusal there
  * never spends one, and the same link + format retried is not a second save.
+ *
+ * 0365 (owner 2026-12-19): free members are counted PER MONTH against the admin's app number (not the website's
+ * limit), and each free save spends one file of a granted reward ad (`r` = the reward session id).
  */
 export async function GET(request: Request) {
   const user = await getSessionUser(request);
@@ -35,13 +39,23 @@ export async function GET(request: Request) {
 
   const ip = clientId(request.headers);
   const saveId = (q.get("t") ?? "").slice(0, 64) || null;
-  const quota = await checkDownloadQuota(request, ip, saveId, null, `${data.url}|${data.formatId}|${data.kind}`, user.id, null, null);
-  if (!quota.allowed) return fail("quota_exceeded", quota.period === "week" ? "You've reached this week's saving limit." : "You've reached today's saving limit.");
+  const plan = await getUserPlan(user.id);
 
-  const allowed = await claimAppSave(user.id, appDeviceHash(request), saveSubject(data.url, data.formatId, data.kind));
-  if (!allowed.ok) return allowed.reason === "used_up" ? fail("upgrade_required", FREE_SAVES_USED_UP) : fail("unavailable", "Saving isn't available right now. Try again.");
+  // 0365: the app's limits are the app's own (admin → App saves & ads). A free member is held to this month's app
+  // saves (plus a reward ad) and NOT to the website's download limit; Pro / Business keep their plan's limit.
+  if (isPaidPlan(plan)) {
+    const quota = await checkDownloadQuota(request, ip, saveId, null, `${data.url}|${data.formatId}|${data.kind}`, user.id, null, null);
+    if (!quota.allowed) return fail("quota_exceeded", quota.period === "week" ? "You've reached this week's saving limit." : "You've reached today's saving limit.");
+  } else {
+    const allowed = await claimAppSave(user.id, appDeviceHash(request), saveSubject(data.url, data.formatId, data.kind), q.get("r"));
+    if (!allowed.ok) {
+      if (allowed.reason === "used_up") return fail("upgrade_required", savesUsedUpMessage(allowed.limit ?? 0, allowed.resetsAt ?? new Date().toISOString(), request.headers.get("x-client")), { limit: allowed.limit, resetsAt: allowed.resetsAt });
+      if (allowed.reason === "reward_required") return fail("reward_required", REWARD_REQUIRED_MESSAGE);
+      return fail("unavailable", "Saving isn't available right now. Try again.");
+    }
+  }
 
-  const maxBytes = capForDownload(quota.plan, data.url);
+  const maxBytes = capForDownload(plan, data.url);
   try {
     return hasWorker ? await proxyToWorker("/api/download", data, ip, { maxBytes }) : await streamResolvedDownload(data, false, {}, maxBytes, null);
   } catch {

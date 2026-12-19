@@ -1,4 +1,5 @@
 import { getSessionUser } from "@/lib/api/authenticate";
+import { appDeviceHash, claimAppSave, isAppClient, REWARD_REQUIRED_MESSAGE, saveSubject, savesUsedUpMessage } from "@/lib/downloads/app-free-saves";
 import { getUserPlan } from "@/lib/monetization/plan";
 import { alreadyCounted, clientId, consumeDaily } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
@@ -77,6 +78,12 @@ async function enforceWallpaperAllowance(
     }
   }
 
+  // owner 2026-12-19: "App should never allow users download without sign in"
+  const app = isAppClient(request);
+  if (app && !userId) {
+    return { denied: new Response(JSON.stringify({ error: "Sign in to save wallpapers.", code: "SIGN_IN_REQUIRED" }), { status: 401, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }), userId };
+  }
+
   const plan = await getUserPlan(userId);
   // The iPhone app sells nothing (App Store 3.1.1): its refusals say what happened, never where to upgrade.
   const ios = request.headers.get("x-client") === "ios";
@@ -93,6 +100,19 @@ async function enforceWallpaperAllowance(
 
   const limit = wallpaperDailyLimit(plan);
   if (limit === 0) return { denied: null, userId }; // Pro / Business — no cap, no ad.
+
+  // 0365: in the app a free member's wallpaper is one of the APP's monthly saves and spends a reward ad (`r`), like any save.
+  if (app && userId) {
+    const v = await claimAppSave(userId, appDeviceHash(request), saveSubject(`wallpaper:${wallpaperId}`, "full", "image"), new URL(request.url).searchParams.get("r"));
+    if (v.ok) return { denied: null, userId };
+    const [status, error, code] =
+      v.reason === "used_up"
+        ? [402, savesUsedUpMessage(v.limit ?? 0, v.resetsAt ?? new Date().toISOString(), request.headers.get("x-client")), "SAVES_USED_UP"]
+        : v.reason === "reward_required"
+          ? [402, REWARD_REQUIRED_MESSAGE, "REWARD_REQUIRED"]
+          : [503, "Saving isn't available right now. Try again.", "UNAVAILABLE"];
+    return { denied: new Response(JSON.stringify({ error, code }), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }), userId };
+  }
 
   const key = userId ? `wp:u:${userId}` : `wp:ip:${clientId(request.headers)}`;
   // Bound to the wallpaper and limited to a retry's worth of rides — one paid id

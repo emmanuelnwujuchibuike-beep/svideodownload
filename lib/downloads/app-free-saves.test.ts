@@ -5,8 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/monetization/plan", () => ({ getUserPlan: async () => "free" }));
+vi.mock("./app-limits", async () => await import("./app-limits-config"));
 
-const { APP_FREE_SAVES, appDeviceHash, isPaidPlan, saveSubject } = await import("./app-free-saves");
+const { APP_FREE_SAVES, appDeviceHash, isAppClient, isPaidPlan, saveSubject, savesUsedUpMessage } = await import("./app-free-saves");
 
 /** 0359: free app saves. The counting itself is proven in supabase/tests/0359_app_free_saves.pglite.mjs (mutants). */
 describe("app saves: Pro, or 5 free per account and phone", () => {
@@ -33,18 +34,51 @@ describe("app saves: Pro, or 5 free per account and phone", () => {
     expect(saveSubject("https://a.test/v", "f1", "video")).toBe(saveSubject("https://a.test/v", "f1", "video"));
     expect(saveSubject("https://a.test/v", "f2", "video")).not.toBe(saveSubject("https://a.test/v", "f1", "video"));
   });
-  it("🔴 the save route takes a free save only after the daily limit said yes, and before any byte is sent", () => {
+  it("🔴 0365: a free member is held to the app's month (not the website's limit), Pro to its plan, before any byte", () => {
     const route = readFileSync("app/api/v1/app/media/file/route.ts", "utf8");
+    const paid = route.indexOf("if (isPaidPlan(plan))");
     const quota = route.indexOf("if (!quota.allowed)");
+    const free = route.indexOf("} else {", paid);
     const claim = route.indexOf("await claimAppSave(");
     const stream = route.indexOf("proxyToWorker(");
-    expect(quota).toBeGreaterThan(0);
-    expect(claim).toBeGreaterThan(quota);
+    expect(paid).toBeGreaterThan(0);
+    expect(quota).toBeGreaterThan(paid);
+    expect(free).toBeGreaterThan(quota);
+    expect(claim).toBeGreaterThan(free);
     expect(stream).toBeGreaterThan(claim);
-    expect(route).toMatch(/fail\("upgrade_required", FREE_SAVES_USED_UP\)/);
+    expect(route).toMatch(/saveSubject\(data\.url, data\.formatId, data\.kind\), q\.get\("r"\)\)/);
+    expect(route).toMatch(/fail\("upgrade_required", savesUsedUpMessage\(/);
+    expect(route).toMatch(/fail\("reward_required", REWARD_REQUIRED_MESSAGE\)/);
   });
-  it("402 upgrade_required exists on both sides of the API", () => {
+  it("the used-up message says when saves come back, and never where to buy on iPhone", () => {
+    const at = "2027-01-01T00:00:00.000Z";
+    expect(savesUsedUpMessage(5, at, "ios")).toBe("You've used this month's 5 free saves. They come back on 1 Jan.");
+    expect(savesUsedUpMessage(5, at, "android")).toMatch(/Pro members/);
+    expect(savesUsedUpMessage(1, at, "ios")).toMatch(/1 free save\./);
+    // teeth: no upgrade wording on iPhone, even at 0
+    expect(savesUsedUpMessage(0, at, "ios")).not.toMatch(/Pro|upgrade|buy/i);
+  });
+  it("402 upgrade_required and reward_required exist on both sides of the API", () => {
     expect(readFileSync("lib/api/respond.ts", "utf8")).toMatch(/upgrade_required: \{ status: 402/);
     expect(readFileSync("lib/sdk/types.ts", "utf8")).toMatch(/\| "upgrade_required"/);
+    expect(readFileSync("lib/api/respond.ts", "utf8")).toMatch(/reward_required: \{ status: 402/);
+    expect(readFileSync("lib/sdk/types.ts", "utf8")).toMatch(/\| "reward_required"/);
+  });
+  it("🔴 owner 2026-12-19: the app never saves signed out, and every app save (links, posts, wallpapers) is the app's month", () => {
+    const wallpaper = readFileSync("app/api/wallpaper/route.ts", "utf8");
+    expect(wallpaper).toMatch(/if \(app && !userId\)[\s\S]{0,300}status: 401/);
+    expect(wallpaper).toMatch(/claimAppSave\(userId, appDeviceHash\(request\), saveSubject\(`wallpaper:/);
+    const post = readFileSync("app/api/posts/[id]/download/route.ts", "utf8");
+    expect(post).toMatch(/Sign in to download\." \}, \{ status: 401/);
+    expect(post.indexOf('plan === "free" && isAppClient(request)')).toBeGreaterThan(0);
+    expect(post.indexOf('plan === "free" && isAppClient(request)')).toBeLessThan(post.indexOf("consumeDaily(`postdl:"));
+    for (const r of ["app/api/v1/app/media/file/route.ts", "app/api/v1/app/media/route.ts", "app/api/v1/app/reward/start/route.ts", "app/api/v1/app/reward/complete/route.ts"]) {
+      expect(readFileSync(r, "utf8"), r).toMatch(/if \(!user\) return fail\("unauthorized"/);
+    }
+  });
+  it("teeth: only the app's X-Client counts as the app", () => {
+    const r = (c?: string) => new Request("https://x.test", { headers: c ? { "x-client": c } : {} });
+    expect(isAppClient(r("ios")) && isAppClient(r("android"))).toBe(true);
+    expect(isAppClient(r()) || isAppClient(r("web")) || isAppClient(r("ios2"))).toBe(false);
   });
 });

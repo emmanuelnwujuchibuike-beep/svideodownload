@@ -19,7 +19,7 @@
  */
 import { FrenzsaveError } from "./error";
 import { FrenzsaveTransport, type RequestOptions } from "./transport";
-import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiImageToVideoInput, AiVideoFeature, AiQuoteAnswer, LipSyncConfigView, LipSyncQuoteAnswer, LipSyncQuoteView, LipSyncCreateInput, LipSyncCreated, VoiceCloneConfigView, VoiceCloneView, VoiceCloneCreated, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, AppleProductsView, AppleTxResult, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, PromoteMenu, PromoteInput, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AiShowcaseSlide, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish, StoryRing, StoryViewers, AgeState, ExclusiveFeedPage, ExclusivePostOpen, ExclusiveOwnerSettings, SubGalleryPage, SubWalletPayResult, SubEarningsView, SubEarningsOverview, ExclusivePostInput, ExclusiveMultipartStep, CommentExtras, MyStickers, VideoStickerClip, VideoStickerInput, AppWallpapers, AssistantTurn, AiWriteInput, AiWriteResult, HubSection, ProfileHubKey, PostPoll, CommentAssistMode } from "./types";
+import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiImageToVideoInput, AiVideoFeature, AiQuoteAnswer, LipSyncConfigView, LipSyncQuoteAnswer, LipSyncQuoteView, LipSyncCreateInput, LipSyncCreated, VoiceCloneConfigView, VoiceCloneView, VoiceCloneCreated, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, AppleProductsView, AppleTxResult, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, PromoteMenu, PromoteInput, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, RewardStartView, RewardAdSource, AiShowcaseSlide, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish, StoryRing, StoryViewers, AgeState, ExclusiveFeedPage, ExclusivePostOpen, ExclusiveOwnerSettings, SubGalleryPage, SubWalletPayResult, SubEarningsView, SubEarningsOverview, ExclusivePostInput, ExclusiveMultipartStep, CommentExtras, MyStickers, VideoStickerClip, VideoStickerInput, AppWallpapers, AssistantTurn, AiWriteInput, AiWriteResult, HubSection, ProfileHubKey, PostPoll, CommentAssistMode } from "./types";
 
 export { FrenzsaveError };
 export type { FrenzsaveClientOptions, RequestOptions, TokenProvider } from "./transport";
@@ -47,8 +47,17 @@ export class FrenzsaveClient extends FrenzsaveTransport {
   }
 
   /** The address of a saved file (GET, Bearer) — for the app's file download, which sends its own headers. */
-  mediaFileUrl(params: { url: string; formatId: string; kind: string; saveId: string }): string {
-    return this.buildUrl("/api/v1/app/media/file", { url: params.url, formatId: params.formatId, kind: params.kind, t: params.saveId });
+  mediaFileUrl(params: { url: string; formatId: string; kind: string; saveId: string; reward?: string | null }): string {
+    return this.buildUrl("/api/v1/app/media/file", { url: params.url, formatId: params.formatId, kind: params.kind, t: params.saveId, r: params.reward ?? undefined });
+  }
+
+  /** 0365: before a free member's Save of `items` files — what reward ad to play (or none needed). */
+  rewardStart(items: number): Promise<RewardStartView> {
+    return this.request<RewardStartView>("/api/v1/app/reward/start", { method: "POST", body: { items }, noDedupe: true });
+  }
+  /** 0365: what played; the granted session id goes on each file's save (`reward`). 409 while pending (details.retryAfter). */
+  rewardComplete(input: { sessionId: string; source: RewardAdSource; campaignId?: string | null }): Promise<{ granted: true; sessionId: string }> {
+    return this.request<{ granted: true; sessionId: string }>("/api/v1/app/reward/complete", { method: "POST", body: input, noDedupe: true });
   }
 
   /** The wallpaper library (GET /api/v1/app/wallpapers): the website's list and your free daily allowance. */
@@ -58,8 +67,8 @@ export class FrenzsaveClient extends FrenzsaveTransport {
   }
 
   /** Where a wallpaper is saved from (GET /api/wallpaper?dl=1, counted against the allowance); `t` makes a retry free. */
-  wallpaperFileUrl(id: string, saveId: string): string {
-    return this.buildUrl("/api/wallpaper", { id, dl: "1", t: saveId });
+  wallpaperFileUrl(id: string, saveId: string, reward?: string | null): string {
+    return this.buildUrl("/api/wallpaper", { id, dl: "1", t: saveId, r: reward ?? undefined });
   }
 
   /** Search people and posts (website /api/search; Bearer gives "already following" flags). */
@@ -221,8 +230,8 @@ export class FrenzsaveClient extends FrenzsaveTransport {
     return this.action(`/api/mute/${userId}`, { method: on ? "POST" : "DELETE" });
   }
   /** Authorize a direct download (enforces the free daily cap server-side). */
-  authorizeDownload(postId: string): Promise<{ url: string; filename: string; remaining: number | null }> {
-    return this.action(`/api/posts/${postId}/download`, { method: "POST" });
+  authorizeDownload(postId: string, opts: { reward?: string | null } = {}): Promise<{ url: string; filename: string; remaining: number | null }> {
+    return this.action(`/api/posts/${postId}/download`, { method: "POST", ...(opts.reward ? { body: { reward: opts.reward } } : {}) });
   }
 
   /* ------------------------------- messaging ------------------------------ */

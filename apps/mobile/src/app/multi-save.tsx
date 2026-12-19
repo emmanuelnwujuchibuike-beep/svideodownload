@@ -3,7 +3,7 @@ import * as Clipboard from "expo-clipboard";
 import { requestPermissionsAsync } from "expo-media-library";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Image, Pressable, TextInput, View } from "react-native";
+import { Image, Platform, Pressable, TextInput, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { ProgressBar } from "@/components/ProgressBar";
@@ -21,6 +21,7 @@ import {
   mapPool,
   START_FIELDS,
 } from "@/features/scan-rewatch/multi-links";
+import { requestReward } from "@/features/rewards/reward-gate";
 import { saveLinkItems } from "@/features/scan-rewatch/save-items";
 import { allowanceView, pickItems, type SaveAllowance, type SaveFormat, type SaveProgress } from "@/features/scan-rewatch/save-plan";
 import { getApi } from "@/lib/api";
@@ -62,7 +63,7 @@ export default function MultiSaveScreen() {
   const [unpicked, setUnpicked] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState<string | null>(null);
   const [run, setRun] = useState<Run>({ status: "idle" });
-  const allow = allowanceView(allowance);
+  const allow = allowanceView(allowance, Platform.OS === "ios");
 
   const sessionKey = auth.session?.user.id ?? "anon";
   useEffect(() => {
@@ -148,9 +149,19 @@ export default function MultiSaveScreen() {
 
   async function saveAll() {
     if (plan.length === 0) return;
+    if (!signedIn) {
+      router.push("/sign-in");
+      return;
+    }
     const permission = await requestPermissionsAsync(true).catch(() => null);
     if (!permission?.granted) {
       setRun({ status: "done", saved: 0, message: "Allow Frenz to add to your Photos in Settings, then try again." });
+      return;
+    }
+    // 0365: one short reward ad for the whole run (a free member; Pro / Business: none) — features/rewards/reward-gate.ts
+    const gate = await requestReward(chosenCount, router);
+    if (!gate.ok) {
+      if ("message" in gate) setRun({ status: "done", saved: 0, message: gate.message });
       return;
     }
     let saved = 0;
@@ -161,6 +172,7 @@ export default function MultiSaveScreen() {
         step.items,
         (p) => setRun({ status: "saving", progress: { fraction: p.fraction === null ? null : (position + p.fraction) / plan.length, label: linkLabel(position, plan.length, p.label) } }),
         true,
+        gate.reward,
       );
       saved += out.saved;
       if (out.failure) {

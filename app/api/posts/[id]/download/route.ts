@@ -3,6 +3,7 @@ import { after, NextResponse } from "next/server";
 import { getRequestUser } from "@/lib/auth/request-user";
 import { directWorkerBase } from "@/lib/downloads/direct-ticket";
 import { cleanHandle, mintWatermarkTicket } from "@/lib/media/watermark-ticket";
+import { appDeviceHash, claimAppSave, isAppClient, REWARD_REQUIRED_MESSAGE, saveSubject, savesUsedUpMessage } from "@/lib/downloads/app-free-saves";
 import { getUserPlan } from "@/lib/monetization/plan";
 import { consumeDaily } from "@/lib/rate-limit";
 import { checkDownloadMilestone } from "@/lib/social/milestones";
@@ -73,12 +74,15 @@ interface DownloadItem {
  */
 const WATERMARK_UPGRADE_MESSAGE = "Upgrade to Pro to download without the watermark.";
 
-async function wantedWatermark(request: Request): Promise<boolean | null> {
+async function readBody(request: Request): Promise<{ watermark: boolean | null; reward: string | null }> {
   try {
-    const body = (await request.json()) as { watermark?: unknown };
-    return typeof body.watermark === "boolean" ? body.watermark : null;
+    const body = (await request.json()) as { watermark?: unknown; reward?: unknown };
+    return {
+      watermark: typeof body.watermark === "boolean" ? body.watermark : null,
+      reward: typeof body.reward === "string" ? body.reward.slice(0, 64) : null,
+    };
   } catch {
-    return null;
+    return { watermark: null, reward: null };
   }
 }
 
@@ -192,7 +196,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const plan = await getUserPlan(user.id);
   const mayGoClean = isOwner || plan !== "free";
-  const asked = await wantedWatermark(request);
+  const { watermark: asked, reward } = await readBody(request);
   const watermark = asked ?? !mayGoClean;
   // refused BEFORE the daily cap is spent
   if (!watermark && !mayGoClean) {
@@ -213,6 +217,23 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // Free plan: enforce the daily cap. Owners downloading their own post and paid
   // plans skip the cap.
   if (!isOwner) {
+    /*
+      0365 (owner 2026-12-19): in the app a free member's post saves count against the APP's month (admin → App saves &
+      ads) and spend a reward ad — the same gate as a saved link — not the website's daily post cap.
+    */
+    if (plan === "free" && isAppClient(request)) {
+      const v = await claimAppSave(user.id, appDeviceHash(request), saveSubject(`post:${id}`, watermark ? "wm" : "clean", "post"), reward);
+      if (!v.ok) {
+        if (v.reason === "used_up") {
+          return NextResponse.json({ error: savesUsedUpMessage(v.limit ?? 0, v.resetsAt ?? new Date().toISOString(), request.headers.get("x-client")), remaining: 0, limit: v.limit, code: "SAVES_USED_UP" }, { status: 402 });
+        }
+        if (v.reason === "reward_required") return NextResponse.json({ error: REWARD_REQUIRED_MESSAGE, code: "REWARD_REQUIRED" }, { status: 402 });
+        return NextResponse.json({ error: "Saving isn't available right now. Try again." }, { status: 503 });
+      }
+      after(() => bumpDownloadsCount(admin, id, post.publisher_id as string, post.downloads_count ?? 0));
+      const items = await collectItems(admin, { id, media_url: post.media_url, media_kind: post.media_kind, title: post.title });
+      return finish(items, null);
+    }
     if (plan === "free") {
       const cap = await consumeDaily(`postdl:${user.id}`, FREE_DAILY_DOWNLOADS);
       if (!cap.allowed) {

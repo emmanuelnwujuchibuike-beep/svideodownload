@@ -21,7 +21,7 @@ import { GlassButton, GlassSurface, HeaderGlassButton } from "@/components/Glass
 import { AppText, Avatar, Button, EmptyState, Icon } from "@/components/ui";
 import { ChatOptionsSheet } from "@/features/chat/ChatOptions";
 import { GiftSheet } from "@/features/gift/GiftSheet";
-import { bubbleContent, dayLabel, type PendingMessage } from "@/features/chat/chat-state";
+import { bubbleContent, dayLabel, isBlankMessage, systemText, type PendingMessage } from "@/features/chat/chat-state";
 import { AttachSheet, type AttachChoice } from "@/features/chat/AttachSheet";
 import { EmojiSheet } from "@/features/chat/EmojiSheet";
 import { insertAt } from "@/features/chat/emoji";
@@ -44,18 +44,27 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 type Row =
   | { key: string; kind: "day"; label: string }
+  | { key: string; kind: "system"; text: string }
   | { key: string; kind: "message"; m: ChatMessage; showTime: boolean; tail: boolean; showName: boolean }
   | { key: string; kind: "pending"; p: PendingMessage };
 
 /** Rows newest-first (the list is inverted), with a day pill where the day changes and one time per group. */
-function buildRows(messages: ChatMessage[], pending: PendingMessage[]): Row[] {
+function buildRows(all: ChatMessage[], pending: PendingMessage[]): Row[] {
   const rows: Row[] = [];
+  // nothing to show → no empty bubble (chat-state isBlankMessage)
+  const messages = all.filter((m) => !isBlankMessage(m));
   for (let i = 0; i < messages.length; i++) {
     const m = messages[i]!;
     const prev = messages[i - 1];
     const next = messages[i + 1];
     const newDay = !prev || dayLabel(prev.createdAt) !== dayLabel(m.createdAt);
     if (newDay) rows.push({ key: `day-${m.id}`, kind: "day", label: dayLabel(m.createdAt) });
+    // a notice (disappearing messages, request accepted): a centred line, like the website — never a bubble
+    const notice = systemText(m);
+    if (notice) {
+      rows.push({ key: m.id, kind: "system", text: notice });
+      continue;
+    }
     // A group = consecutive messages from the same person within 5 minutes; its last one carries the time and the tail.
     const lastOfGroup = !next || next.senderId !== m.senderId || new Date(next.createdAt).getTime() - new Date(m.createdAt).getTime() > 5 * 60_000;
     const firstOfGroup = newDay || !prev || prev.senderId !== m.senderId || new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() > 5 * 60_000;
@@ -539,6 +548,15 @@ export default function ChatScreen() {
                   <View style={{ alignSelf: "center", backgroundColor: theme.colors.surface, borderRadius: theme.radius.pill, paddingHorizontal: 12, paddingVertical: 4, marginVertical: theme.spacing.sm }}>
                     <AppText variant="caption" tone="secondary">
                       {item.label}
+                    </AppText>
+                  </View>
+                );
+              }
+              if (item.kind === "system") {
+                return (
+                  <View style={{ alignSelf: "center", maxWidth: "86%", paddingHorizontal: 12, paddingVertical: 4, marginVertical: theme.spacing.xs }}>
+                    <AppText variant="caption" tone="secondary" style={{ textAlign: "center" }}>
+                      {item.text}
                     </AppText>
                   </View>
                 );

@@ -89,6 +89,25 @@ export function fileName(name: string | null | undefined, url: string): string {
   return last ? decodeURIComponent(last) : "File";
 }
 
+/**
+ * A chat notice ("Dan turned on disappearing messages…", "Request accepted…"): metadata { kind: "system", text },
+ * an empty body. The website draws it as a centred line, never a bubble; so does the app. Null for any other message.
+ */
+export function systemText(m: Pick<ChatMessage, "metadata" | "deletedAt">): string | null {
+  const meta = m.metadata as { kind?: unknown; text?: unknown } | null;
+  if (m.deletedAt || meta?.kind !== "system") return null;
+  return typeof meta.text === "string" && meta.text.trim() ? meta.text.trim() : null;
+}
+
+/** A message with nothing to show (no text, file, card or notice) — left out instead of drawn as an empty bubble. */
+export function isBlankMessage(m: ChatMessage): boolean {
+  if (m.deletedAt) return false;
+  const meta = m.metadata as { kind?: unknown } | null;
+  if (meta?.kind === "system") return systemText(m) === null;
+  if (meta?.kind) return false;
+  return !m.body.trim() && m.attachments.length === 0;
+}
+
 export function bubbleContent(m: ChatMessage): BubbleContent {
   if (m.deletedAt) return { kind: "deleted" };
   const meta = m.metadata as { kind?: string; name?: string; label?: string | null; displayName?: string; handle?: string; friendId?: string; avatarUrl?: string | null; lat?: number; lng?: number; imageUrl?: string | null; quantity?: number; note?: string } | null;

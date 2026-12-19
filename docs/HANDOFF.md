@@ -4,6 +4,17 @@ For AI assistants and engineers picking this repo up without prior context.
 Read `AGENTS.md` first, then this file. This is the **current state**; the
 governing rules live in `AGENTS.md`, `docs/CONSTITUTION.md` and the registries.
 
+## 0y · 2026-12-19 — Promote a post (Everywhere): the post is the ad (migration 0363, branch claude/relaxed-hamilton-es1hgb)
+
+Owner: "I want ad can be created directly from a post and it publish everywhere, just like Tiktok and Snapchat, without uploading separate video. They can create ad from uploaded and select duration, format, type (by view and duration), region and payment." Decisions the same day: **iPhone too, paid from the wallet** (this reverses the 0n rule below for this feature — the owner chose it knowing Apple made Meta use IAP for boosts; it is an App Review risk), **a long video plays its first part** (up to each format's limit) and "Watch full video" opens the post, and **one admin "Everywhere" price**.
+
+- **Run migration 0363 before deploying.** It is off until the admin sets a price and switches it on (Admin → Ads → Self-serve rules → Promote a post).
+- Server: `lib/ads-platform/promote-rules.ts` (who may promote what, which placements fit, how much plays, the views split), `promote-server.ts` (`createPromotion` makes one campaign per fitting placement, each with ITS OWN creative from the post in that placement's format; `submitPromotion` is the existing submit). `submitApplication` no longer copies the primary creative to siblings for a bundle. Routes `GET/POST /api/ads/promote`, `POST /api/ads/promote/submit`; payment is the existing `/api/ads/payment/create`.
+- Price: `ad_everywhere_quote` (0363) splits the one price across the application's live campaigns (the smallest id takes the remainder). By views, the target is split the same way.
+- Players: the serving pool carries `post` and `play`; the website's ad player, the detail sheet and the app's Feed card stop at `play` and say "Watch full video" (`promote-play.ts`, import-free; the app keeps a checked copy). In the app the tap opens the post in the app.
+- Screens: app `app/promote.tsx` (from your post's "Promote this post" button or its ⋯ menu); website `/advertise/promote?post=` (from your post's ⋯ menu).
+- Only a member's own native upload (platform "frenz"), published, public, not 18+, with a photo or video. Saved videos from other sites can't be promoted.
+
 ## 0x · 2026-12-18 — App: chat media, Secret Chats, wallpapers, group settings, Stories/Discovery/Ghost settings, AI Text to Video
 
 Owner: "Ai and others aren't done… profile settings… chat placeholder… upload media, files, voice note… chat Wallpapers, private chat and all". In that order: chat, then settings, then AI.
@@ -122,7 +133,7 @@ query exists); hashtag topics match caption text; no haptics or image-cache pack
 - SDK: `saveAdDraft`, `discardAdDraft`, `adUploadTicket`, `finalizeAdUpload`, `submitAdCampaign`, `payAdCampaign` (region "world" = wallet rail, never an amount), `adPayment`, `setAdCampaignPaused`. `lib/sdk/ads.test.ts` checks every key sent is one the route reads.
 - App: `apps/mobile/src/app/ads.tsx` (Wallet → Spend your wallet → Ad campaigns). New ad: format → placement → length (list prices from `rpc/ad_catalog`), business name, campaign name, one picture (server checks the bytes), headline, description, link, rules → locked quote → confirm → pay from wallet → payment status. My campaigns: read under RLS, pause/resume.
 - App scope is fixed-length campaigns with one picture. Views-based, video, slideshows, several placements, location targeting and stats stay on the website. Rules copied into `features/ads/ad-spec.ts` are checked against the website's files by its test.
-- Apple: business ads that send people to the advertiser's own website are a grey area, lower risk than in-app digital goods. Never add "boost my post/profile" paid from the wallet on iOS (Apple made Meta use IAP for boosts). Still open with the owner: iOS handling of gifts, AI credits, Pro and Exclusive.
+- Apple: business ads that send people to the advertiser's own website are a grey area, lower risk than in-app digital goods. Never add "boost my post/profile" paid from the wallet on iOS (Apple made Meta use IAP for boosts) — **except Promote a post, which the owner chose on 2026-12-19 knowing the risk (see 0y)**. Still open with the owner: iOS handling of gifts, AI credits, Pro and Exclusive.
 
 ## 0m · 2026-12-18 — Bank-transfer top-ups through the Bachs virtual account (pushed to main)
 

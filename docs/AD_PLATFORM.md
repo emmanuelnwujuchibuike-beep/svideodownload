@@ -1178,3 +1178,30 @@ and the avatar letter. Campaigns from before 0244 are filled with the account's 
 which is what they already showed. The account's name is now only the next application's
 prefill. The "Frenzsave" in the owner's screenshot is the brand typed in that application (the
 Frenzsave house advert).
+
+## Promote a post — Everywhere (0363, owner 2026-12-19)
+
+A member's own post becomes the ad in every placement whose format shows that kind of media (never Apps Studio, never
+the admin-only top strip or the bundled reward slots). Nothing is uploaded: each campaign of the application gets its own
+creative, made from the post in that placement's format, so the activation check (creative format = placement format)
+holds unchanged. `duration_seconds` on such a creative is what plays there (`play_seconds`), so the serving length check
+reads the truth.
+
+One admin price: `ad_everywhere_prices` per campaign period (USD), or one rate per 1,000 views
+(`everywhere_views_rate_per_1000_minor`, with the views terms' min / max / step / discounts). `ad_campaign_quote`
+answers a bundle campaign with `ad_everywhere_quote`, which gives each live campaign of the application an equal share
+(the smallest id takes the remainder), so the existing submit, payment and refunds work per campaign as before.
+
+### Gap Ledger (Promote a post)
+
+- **The views target is split evenly across the placements**, not by where views are cheapest or most available. A
+  placement that delivers slowly extends on its own terms (the views guarantee), never borrowing from the others.
+- **Full placements are left out when the promotion is made**, so the member doesn't pay for them; one filling up between
+  "Get my price" and payment is refused at submit as for any application.
+- **No per-post results page yet.** The campaigns appear in the advertiser's campaigns list (one row per placement), with
+  the usual stats; there is no single "this post's promotion" view.
+- **iPhone pays from the wallet** by the owner's choice (HANDOFF 0y). Apple may require in-app purchase for boosting
+  one's own content; if App Review objects, the iPhone screen is the one place to change.
+- **The post's media is served as it was uploaded** (an R2 file). A video uploaded in a format a browser can't play
+  plays in the app but not in every browser; uploaded ads go through the transcode path, promoted posts don't yet.
+

@@ -1,0 +1,31 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import { capsuleUnlockAt, HUB_GROUPS, HUB_ITEMS, opensIn } from "./hub-meta";
+
+const ROOT = resolve(__dirname, "../../../../..");
+
+describe("the app's profile hub", () => {
+  it("lists exactly the sections the server serves, each in one group", () => {
+    const route = readFileSync(resolve(ROOT, "app/api/v1/app/profile/hub/[key]/route.ts"), "utf8");
+    const served = JSON.parse(/const APP_HUB_KEYS = (\[[^\]]+\])/.exec(route)![1]!) as string[];
+    expect(HUB_ITEMS.map((i) => i.key).sort()).toEqual([...served].sort());
+    const grouped = HUB_GROUPS.flatMap((g) => g.keys);
+    expect(grouped.sort()).toEqual([...served].sort());
+    expect(new Set(grouped).size).toBe(grouped.length);
+  });
+  it("a capsule opens at least an hour away, at local midnight", () => {
+    const now = new Date(2026, 11, 19, 23, 30);
+    const at = new Date(capsuleUnlockAt("1w", now));
+    expect(at.getTime() - now.getTime()).toBeGreaterThan(60 * 60 * 1000);
+    expect([at.getHours(), at.getMinutes(), at.getDate()]).toEqual([0, 0, 26]);
+  });
+  it("says when a locked capsule opens", () => {
+    const now = Date.parse("2026-12-19T00:00:00Z");
+    expect(opensIn("2026-12-20T00:00:00Z", now)).toBe("tomorrow");
+    expect(opensIn("2027-01-18T00:00:00Z", now)).toBe("in 30 days");
+    expect(opensIn("2031-12-19T00:00:00Z", now)).toBe("in 5 years");
+  });
+});

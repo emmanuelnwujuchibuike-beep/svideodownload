@@ -137,3 +137,25 @@ describe("another member's profile", () => {
     expect(h.calls[0]!.auth).toBe("Bearer jwt");
   });
 });
+
+describe("your profile hub in the app", () => {
+  it("reads one section by key from the Bearer route, and writes capsules and journal entries to theirs", async () => {
+    const h = harness({ ok: true, data: { key: "reputation" } });
+    await h.api.profileHub("reputation");
+    await h.api.sealTimeCapsule({ title: "t", message: "m", unlockAt: "2030-01-01T00:00:00.000Z" });
+    await h.api.writeJournal({ content: "hi", mood: null });
+    expect(h.calls.map((c) => [c.method, c.url.pathname])).toEqual([
+      ["GET", "/api/v1/app/profile/hub/reputation"],
+      ["POST", "/api/v1/app/time-capsules"],
+      ["POST", "/api/v1/app/journal"],
+    ]);
+    expect(h.calls.every((c) => c.auth === "Bearer jwt")).toBe(true);
+    expect(h.calls[1]!.body).toEqual({ title: "t", message: "m", unlockAt: "2030-01-01T00:00:00.000Z" });
+  });
+  it("the routes read the Bearer session (getSessionUser), never only the cookie", async () => {
+    const { readFileSync } = await import("node:fs");
+    for (const f of ["app/api/v1/app/profile/hub/[key]/route.ts", "app/api/v1/app/time-capsules/route.ts", "app/api/v1/app/journal/route.ts"]) {
+      expect(readFileSync(f, "utf8"), f).toContain("getSessionUser(request)");
+    }
+  });
+});

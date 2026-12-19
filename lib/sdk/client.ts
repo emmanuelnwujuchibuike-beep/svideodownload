@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiQuoteAnswer, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish, StoryRing, StoryViewers, AgeState, ExclusiveFeedPage, ExclusivePostOpen, ExclusiveOwnerSettings, SubGalleryPage, SubWalletPayResult, SubEarningsView, SubEarningsOverview, ExclusivePostInput, ExclusiveMultipartStep, CommentExtras, MyStickers, VideoStickerClip, VideoStickerInput, AppWallpapers, AssistantTurn, AiWriteInput, AiWriteResult } from "./types";
+import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiQuoteAnswer, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish, StoryRing, StoryViewers, AgeState, ExclusiveFeedPage, ExclusivePostOpen, ExclusiveOwnerSettings, SubGalleryPage, SubWalletPayResult, SubEarningsView, SubEarningsOverview, ExclusivePostInput, ExclusiveMultipartStep, CommentExtras, MyStickers, VideoStickerClip, VideoStickerInput, AppWallpapers, AssistantTurn, AiWriteInput, AiWriteResult, HubSection, ProfileHubKey } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -747,6 +747,18 @@ export class FrenzsaveClient {
   async coinHistory(cursor?: string | null, signal?: AbortSignal): Promise<Page<CoinEntry>> {
     const r = await this.action<{ items?: CoinEntry[]; next?: string | null }>(`/api/coin/history`, { query: { cursor: cursor ?? undefined }, signal });
     return { items: r.items ?? [], nextCursor: r.next ?? null };
+  }
+  /** One section of your own profile hub (reputation, achievements, health, analytics, journey, capsules, journal, friends, activity). */
+  profileHub<K extends ProfileHubKey>(key: K, signal?: AbortSignal): Promise<Extract<HubSection, { key: K }>> {
+    return this.request<Extract<HubSection, { key: K }>>(`/api/v1/app/profile/hub/${key}`, { signal });
+  }
+  /** Seal a time capsule: readable only from `unlockAt` (at least an hour away). */
+  sealTimeCapsule(input: { title: string; message: string; unlockAt: string }): Promise<{ sealed: true }> {
+    return this.request<{ sealed: true }>("/api/v1/app/time-capsules", { method: "POST", body: input });
+  }
+  /** Write a private journal entry (only you can ever read it). */
+  writeJournal(input: { content: string; mood?: string | null }): Promise<{ saved: true }> {
+    return this.request<{ saved: true }>("/api/v1/app/journal", { method: "POST", body: input });
   }
   /** The sticker gallery, your Gift Coin balance, and whether gifting is set up. */
   async giftGallery(signal?: AbortSignal): Promise<GiftGallery> {

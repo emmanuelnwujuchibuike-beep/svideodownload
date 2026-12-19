@@ -1483,3 +1483,71 @@ export interface VideoStickerInput {
   height: number;
   mime: "video/mp4" | "video/webm";
 }
+
+/* ── Your profile hub in the app (GET /api/v1/app/profile/hub/[key]) — the website's Insights and Only-you lists. ── */
+
+export type ProfileHubKey = "reputation" | "achievements" | "health" | "analytics" | "journey" | "capsules" | "journal" | "friends" | "activity";
+
+export interface ReputationRankStep {
+  key: string;
+  name: string;
+  /** The score this rank starts at. */
+  min: number;
+  from: string;
+  to: string;
+}
+
+export interface HubReputation {
+  key: "reputation";
+  reputation: { score: number; trustIndex: number; progress: number; toNext: number; rank: ReputationRankStep; nextRank: ReputationRankStep | null };
+  /** All ten ranks, lowest first. */
+  ranks: ReputationRankStep[];
+  /** How to rank up, in the formula's own numbers; `max` is the most a way can give (null = no cap). */
+  ways: { key: string; title: string; detail: string; max: number | null }[];
+}
+
+export interface HubAchievement {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  rarity: string;
+  iconKey: string;
+  target: number;
+  earned: boolean;
+  /** 0–1 */
+  progress: number;
+  value: number;
+}
+
+export interface HubHealth {
+  key: "health";
+  health: {
+    score: number;
+    band: "critical" | "needs-work" | "good" | "strong" | "excellent";
+    pillars: { key: string; label: string; score: number; weight: number; blurb: string }[];
+    recommendations: { id: string; pillar: string; title: string; detail: string; href: string }[];
+    strengths: string[];
+  } | null;
+}
+
+export interface TimeCapsuleItem {
+  id: string;
+  title: string;
+  /** null while locked — the server never sends a sealed message early. */
+  message: string | null;
+  unlockAt: string;
+  createdAt: string;
+  locked: boolean;
+}
+
+export type HubSection =
+  | HubReputation
+  | { key: "achievements"; achievements: HubAchievement[] }
+  | HubHealth
+  | { key: "analytics"; data: { views: number; likes: number; comments: number; shares: number; saves: number }; topContent: { id: string; title: string | null; thumbnailUrl: string | null; views: number; likes: number } | null }
+  | { key: "journey"; entries: { key: string; iconKey: string; tint: string; title: string; sub?: string; date?: string; thumbnailUrl?: string | null }[] }
+  | { key: "capsules"; capsules: TimeCapsuleItem[] }
+  | { key: "journal"; entries: { id: string; content: string; mood: string | null; createdAt: string }[] }
+  | { key: "friends"; friends: { name: string; handle: string; avatarUrl: string | null }[] }
+  | { key: "activity"; rows: { id: string; kind: string; text: string; time: string }[] };

@@ -52,12 +52,12 @@ function Ring({ ring, label, uri, seen, badge, onPress }: { ring: boolean; label
   );
 }
 
-export function StoriesRail({ rings, myId, signedIn }: { rings: StoryRing[]; myId: string | null; signedIn: boolean }) {
+export function StoriesRail({ rings, myId, signedIn, inset = 0 }: { rings: StoryRing[]; myId: string | null; signedIn: boolean; /** Side padding when the rail runs edge to edge (Messages). */ inset?: number }) {
   const router = useRouter();
   const { theme } = useTheme();
   const { mine, others } = orderRings(rings, myId);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.sm }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.sm, paddingHorizontal: inset }}>
       {mine ? (
         <Ring ring label="Your story" uri={mine.avatarUrl} seen={ringSeen(mine)} onPress={() => openStories(router, rings, myId, mine.userId)} />
       ) : (

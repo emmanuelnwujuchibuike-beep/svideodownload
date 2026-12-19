@@ -2,6 +2,9 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 
+import { JOURNAL_CONTENT_MAX } from "./journal-constants";
+import { PROFILE_MOODS } from "./profile-moods";
+
 const hasSupabase =
   !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.SUPABASE_SERVICE_ROLE_KEY;
 /** How many recent entries the profile rail shows — a private journal is not
@@ -43,5 +46,26 @@ export async function getJournalEntries(userId: string | null, limit: number = J
     }));
   } catch {
     return [];
+  }
+}
+
+export type JournalWrite = { ok: true } | { ok: false; status: 400 | 500; error: string };
+
+/**
+ * Write a private entry for `userId` — shared by the website (/api/journal) and the app
+ * (/api/v1/app/journal). The caller resolved the member from its own session; the mood must be one of the
+ * profile's own moods (or none).
+ */
+export async function writeJournalEntry(userId: string, input: { content?: unknown; mood?: unknown }): Promise<JournalWrite> {
+  const content = typeof input.content === "string" ? input.content.trim() : "";
+  if (!content) return { ok: false, status: 400, error: "Write something first." };
+  if (content.length > JOURNAL_CONTENT_MAX) return { ok: false, status: 400, error: `Keep it under ${JOURNAL_CONTENT_MAX} characters.` };
+  const rawMood = input.mood == null || input.mood === "" ? null : input.mood;
+  if (rawMood !== null && !(PROFILE_MOODS as readonly unknown[]).includes(rawMood)) return { ok: false, status: 400, error: "Pick a mood from the list." };
+  try {
+    const { error } = await createAdminClient().from("journal_entries").insert({ user_id: userId, content, mood: rawMood as string | null });
+    return error ? { ok: false, status: 500, error: "Couldn't save your entry." } : { ok: true };
+  } catch {
+    return { ok: false, status: 500, error: "Couldn't save your entry." };
   }
 }

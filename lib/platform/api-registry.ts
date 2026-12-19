@@ -58,6 +58,9 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
 
   /* ── app API (session) ── */
   { method: "GET", path: "/api/v1/app/avatar-icon", auth: "session-optional", category: "account", description: "A member's profile photo as a round PNG for the app's Me tab (address read from the profile row)." },
+  { method: "GET", path: "/api/v1/app/profile/hub/[key]", auth: "session", category: "account", description: "One section of your own profile hub for the app (reputation with ranks and how to rank up, achievements, health, analytics, journey, capsules, journal, friends, activity)." },
+  { method: "POST", path: "/api/v1/app/time-capsules", auth: "session", category: "account", description: "Seal a time capsule from the app (the website's rules)." },
+  { method: "POST", path: "/api/v1/app/journal", auth: "session", category: "account", description: "Write a private journal entry from the app (the website's rules)." },
   { method: "GET", path: "/api/v1/app/me", auth: "session", category: "account", description: "Signed-in identity + entitlements (logged-out shell for anon)." },
   { method: "GET", path: "/api/v1/app/feed", auth: "session", category: "feed", description: "A page of the user's home feed." },
 

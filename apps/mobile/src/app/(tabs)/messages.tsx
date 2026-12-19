@@ -15,6 +15,8 @@ import { AppText, Avatar, Button, useScrollTopPad, Card, EmptyState, Icon, Scree
 import { conversationTitle, previewFor } from "@/features/chat/chat-state";
 import { ChatSearchSheet, PeoplePickerSheet, StarredSheet } from "@/features/chat/ChatSheets";
 import { useInbox } from "@/features/chat/use-chat";
+import { StoriesRail } from "@/features/stories/StoriesRail";
+import { refreshStoryRings, useStoryRings } from "@/features/stories/story-store";
 import { getApi } from "@/lib/api";
 import { usePullRefresh } from "@/lib/pull-refresh";
 import { choose } from "@/lib/choose";
@@ -135,6 +137,8 @@ export default function MessagesScreen() {
   const [q, setQ] = useState("");
   const [sheet, setSheet] = useState<null | "search" | "starred" | "new-chat" | "new-group" | "new-secret">(null);
   const topPad = useScrollTopPad(true);
+  // The story rings above the search box, as on the website's messages page (one store with the feed's rail).
+  const storyRings = useStoryRings(auth.session?.user.id ?? "anon", auth.status === "loading");
 
   // Incoming friend requests (the Requests tab), refreshed with the inbox.
   const [requests, setRequests] = useState<FriendRequest[]>([]);
@@ -149,6 +153,7 @@ export default function MessagesScreen() {
   const pull = usePullRefresh(inbox.status === "refreshing", () => {
     inbox.refresh();
     loadRequests();
+    void refreshStoryRings(auth.session?.user.id ?? "anon");
   });
 
   const active = useMemo(() => inbox.conversations.filter((c) => !c.archived), [inbox.conversations]);
@@ -257,6 +262,11 @@ export default function MessagesScreen() {
             ) : undefined
           }
         />
+        {signedIn && !showArchived ? (
+          <View style={{ marginHorizontal: -theme.spacing.lg }}>
+            <StoriesRail rings={storyRings} myId={auth.session?.user.id ?? null} signedIn={signedIn} inset={theme.spacing.lg} />
+          </View>
+        ) : null}
         {signedIn ? (
           <>
             <GlassSurface style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, height: 42, borderRadius: theme.radius.pill }}>

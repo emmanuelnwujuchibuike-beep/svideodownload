@@ -100,3 +100,19 @@ export function computeReputation(s: ReputationSignals): Reputation {
 
   return { score, trustIndex, rank: current, nextRank: next, progress, toNext };
 }
+
+/**
+ * How to rank up — every way points are earned, in the formula's own numbers (computeReputationScore above).
+ * Shown by the app's Reputation screen (owner, 2026-12-19: "the profile page and settings doesn't have reputation
+ * rank and list of ranks, and how to rank up"). reputation.test.ts recomputes each line from the formula, so the
+ * copy can't drift from what is really counted.
+ */
+export const REPUTATION_WAYS = [
+  { key: "posts", title: "Post", detail: "1.4 points for every post you publish, counted up to 600 posts.", max: 840 },
+  { key: "engagement", title: "Get likes, comments, shares and saves", detail: "About 130 points each time the engagement your posts receive grows tenfold.", max: null },
+  { key: "views", title: "Get views", detail: "About 60 points each time your views grow tenfold.", max: null },
+  { key: "friends", title: "Make friends", detail: "0.8 points per friend, counted up to 500 friends.", max: 400 },
+  { key: "collections", title: "Build collections", detail: "4 points per collection, counted up to 50.", max: 200 },
+  { key: "verified", title: "Get verified", detail: "160 points once your account is verified.", max: 160 },
+  { key: "age", title: "Stay with Frenz", detail: "Up to 220 points as your account matures over five years.", max: 220 },
+] as const;

@@ -290,3 +290,37 @@ export function categoryOfPurpose(purpose: string | null | undefined): CoinCateg
       return "other_services";
   }
 }
+
+/** Which restricted part a coin row belongs to (0362), if any. */
+export type CoinRestriction = "apple" | "promo";
+
+export interface CoinEntryFacts {
+  /** the owner's category: purchases and their refunds only */
+  category: CoinCategory | null;
+  /** where the money came from (a deposit) or how a purchase was funded */
+  funding: CoinSource | null;
+  /** coins bought on iPhone or promotional coins: never withdrawable */
+  restricted: CoinRestriction | null;
+}
+
+const PROVIDERS: readonly CoinSource[] = ["bachs", "korapay", "paystack", "flutterwave", "crypto", "bank_transfer"];
+
+/**
+ * Category, funding source and restriction of one coin ledger row, from what the ledger writes (metadata.purpose,
+ * metadata.source / provider / channel / funding). Pure: the server and the apps read the same answer.
+ */
+export function coinEntryFacts(kind: string, metadata: Record<string, unknown> | null | undefined): CoinEntryFacts {
+  const m = metadata ?? {};
+  const str = (k: string) => (typeof m[k] === "string" ? (m[k] as string) : null);
+  const category = kind === "purchase" || kind === "refund" ? (str("purpose") ? categoryOfPurpose(str("purpose")) : kind === "purchase" ? "other_services" : null) : null;
+  if (str("source") === "apple_iap" || str("funding") === "apple_iap") return { category, funding: "apple_iap", restricted: "apple" };
+  if (str("source") === "promo") return { category, funding: "admin", restricted: "promo" };
+  if (kind === "deposit") {
+    const p = str("channel") === "bank_transfer" ? "bank_transfer" : str("provider");
+    return { category, funding: p && (PROVIDERS as readonly string[]).includes(p) ? (p as CoinSource) : null, restricted: null };
+  }
+  if (kind === "adjustment") return { category, funding: "admin", restricted: null };
+  if (kind === "transfer_in") return { category, funding: "member", restricted: null };
+  if (kind === "purchase") return { category, funding: "frenz_coin", restricted: null };
+  return { category, funding: null, restricted: null };
+}

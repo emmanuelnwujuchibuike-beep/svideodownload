@@ -7,6 +7,8 @@
  * published npm package (`@frenzsave/sdk`) with no changes. See docs/API.md.
  */
 
+import type { CoinCategory, CoinRestriction, CoinSource } from "./payments";
+
 /** Stable error codes — mirrors `ErrorCode` in lib/api/respond.ts. */
 export type ErrorCode =
   | "bad_request"
@@ -863,6 +865,12 @@ export interface CoinEntry {
   releaseAt: string | null;
   transferId: string | null;
   counterparty: { handle: string | null; name: string | null } | null;
+  /** Financial Ecosystem 2.0 (optional: older servers leave them out) */
+  category?: CoinCategory | null;
+  funding?: CoinSource | null;
+  /** coins bought on iPhone or promotional coins: never withdrawable */
+  restricted?: CoinRestriction | null;
+  reference?: string | null;
 }
 
 export interface GiftSticker {

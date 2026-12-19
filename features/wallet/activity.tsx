@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import { GlassSheetShell } from "@/features/ui/glass-sheet-shell";
 import { useStickyState } from "@/features/ui/use-sticky-state";
+import { coinCategoryLabel, type CoinSource } from "@/lib/sdk/payments";
 import { cn } from "@/lib/utils";
 
 import { type HistoryEntry, walletApi } from "./api";
@@ -24,11 +25,26 @@ function EntryIcon({ entry }: { entry: HistoryEntry }) {
   return <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", dir === "in" ? "bg-frenz-blue/10 text-frenz-blue" : "bg-frenz-fill text-frenz-ink")}>{glyph}</span>;
 }
 
+const FUNDING: Record<CoinSource, string> = {
+  apple_iap: "Bought on iPhone (Apple)",
+  bachs: "BACHs",
+  korapay: "Korapay",
+  paystack: "Paystack",
+  flutterwave: "Flutterwave",
+  crypto: "Crypto",
+  bank_transfer: "Bank transfer",
+  frenz_coin: "Frenz Coin",
+  admin: "Frenz",
+  member: "Another member",
+};
+
 function subtitle(e: HistoryEntry): string {
   const who = e.counterparty?.name || (e.counterparty?.handle ? `@${e.counterparty.handle}` : null);
   const t = timeLabel(e.at);
   if (e.status === "pending" && e.releaseAt) return `${t} · releases ${releaseLabel(e.releaseAt)}`;
-  return who ? `${who} · ${t}` : t;
+  // a purchase says which of the five categories it was spent under (Ad Campaign is never Marketplace)
+  const cat = e.category ? coinCategoryLabel(e.category) : null;
+  return [cat, who, t].filter(Boolean).join(" · ");
 }
 
 /** One activity row: a button that opens its receipt. */
@@ -57,7 +73,7 @@ function Row({ entry, onOpen }: { entry: HistoryEntry; onOpen: (e: HistoryEntry)
 /** The receipt of one ledger entry: only what the server recorded (no invented reference). */
 export function EntryReceipt({ entry, onClose }: { entry: HistoryEntry | null; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
-  const ref = entry?.transferId ?? entry?.id ?? "";
+  const ref = entry?.reference ?? entry?.transferId ?? entry?.id ?? "";
   const copy = () => {
     void navigator.clipboard?.writeText(ref).then(
       () => setCopied(true),
@@ -86,6 +102,9 @@ export function EntryReceipt({ entry, onClose }: { entry: HistoryEntry | null; o
               ["Date", dateTimeLabel(entry.at)],
               ...(who ? ([[entry.kind === "transfer_in" ? "From" : "To", who]] as [string, string][]) : []),
               ...(entry.status === "pending" && entry.releaseAt ? ([["Spendable", `${dateTimeLabel(entry.releaseAt)}`]] as [string, string][]) : []),
+              ...(entry.category ? ([["Category", coinCategoryLabel(entry.category)]] as [string, string][]) : []),
+              ...(entry.funding ? ([["Paid with", FUNDING[entry.funding]]] as [string, string][]) : []),
+              ...(entry.restricted ? ([["Withdrawable", entry.restricted === "apple" ? "No — bought on iPhone" : "No — promotional coins"]] as [string, string][]) : []),
             ]}
           />
           <div className="flex w-full items-center justify-between gap-3 rounded-[18px] border border-dashed border-frenz-line px-4 py-3">

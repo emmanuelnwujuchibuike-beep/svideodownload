@@ -6,6 +6,7 @@ import {
   PRODUCT_KINDS,
   categoryOfPurpose,
   coinCategoryLabel,
+  coinEntryFacts,
   eligibleMethods,
   isFrenzAppleProductId,
   marketplaceKind,
@@ -174,5 +175,23 @@ describe("the table itself", () => {
     expect(isFrenzAppleProductId(`${APPLE_BUNDLE_ID}.coins.100`)).toBe(true);
     expect(isFrenzAppleProductId("com.evil.coins")).toBe(false);
     expect(isFrenzAppleProductId(`${APPLE_BUNDLE_ID}.x y`)).toBe(false);
+  });
+});
+
+describe("coin history facts", () => {
+  it("purchases carry their category; refunds of a purchase too", () => {
+    expect(coinEntryFacts("purchase", { purpose: "ad_campaign" })).toEqual({ category: "ad_campaign", funding: "frenz_coin", restricted: null });
+    expect(coinEntryFacts("purchase", { purpose: "store" }).category).toBe("marketplace");
+    expect(coinEntryFacts("refund", { purpose: "store" }).category).toBe("marketplace");
+    expect(coinEntryFacts("deposit", { provider: "bachs" }).category).toBeNull();
+  });
+
+  it("names the funding source, and marks Apple and promotional coins as restricted", () => {
+    expect(coinEntryFacts("deposit", { provider: "bachs" })).toMatchObject({ funding: "bachs", restricted: null });
+    expect(coinEntryFacts("deposit", { provider: "korapay", channel: "bank_transfer" }).funding).toBe("bank_transfer");
+    expect(coinEntryFacts("deposit", { source: "apple_iap" })).toMatchObject({ funding: "apple_iap", restricted: "apple" });
+    expect(coinEntryFacts("purchase", { purpose: "ai_credits", funding: "apple_iap" })).toMatchObject({ category: "ai_services", funding: "apple_iap", restricted: "apple" });
+    expect(coinEntryFacts("bonus", { source: "promo" })).toMatchObject({ restricted: "promo" });
+    expect(coinEntryFacts("deposit", { provider: "evil" }).funding).toBeNull();
   });
 });

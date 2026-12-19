@@ -49,8 +49,10 @@ describe("coinHistory", () => {
     expect(by[id(3)]).toMatchObject({ kind: "transfer_fee", title: "Transfer fee", amountCents: -600, transferId: T, counterparty: null });
     expect(by[id(6)]).toMatchObject({ kind: "transfer_in", title: "From Ada Okafor" });
     expect(by[id(5)]).toMatchObject({ kind: "adjustment", title: "Balance correction" });
+    // Financial Ecosystem 2.0: each row names its funding source (the provider), never the provider's reference
+    expect(by[id(1)]).toMatchObject({ funding: "flutterwave", reference: null });
     const text = JSON.stringify(out);
-    for (const secret of ["fraud", "internal note", "device farm", OTHER, "flutterwave", "frenz_coin_dep_fw_x", "metadata", "percent"]) expect(text).not.toContain(secret);
+    for (const secret of ["fraud", "internal note", "device farm", OTHER, "frenz_coin_dep_fw_x", "metadata", "percent"]) expect(text).not.toContain(secret);
   });
   it("keyset pages: every row exactly once, even rows sharing a timestamp", async () => {
     const seen: string[] = [];

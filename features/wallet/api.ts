@@ -7,6 +7,8 @@
  * screen can offer "sign in again" instead of a generic error. `error` is the server's own wording when it sent one.
  */
 
+import type { CoinCategory, CoinRestriction, CoinSource } from "@/lib/sdk/payments";
+
 import type { TransferFeeRules } from "./money";
 
 export type ApiFail = { ok: false; status: number; reason: string | null; error: string; session?: "expired" };
@@ -48,6 +50,10 @@ export interface WalletSummary {
   pendingCents: number;
   heldCents: number;
   totalCents: number;
+  /** 0362: coins bought on iPhone and promotional coins are never withdrawn (optional: older servers leave them out) */
+  appleCents?: number;
+  promoCents?: number;
+  withdrawableCents?: number;
   pendingDeposits: { amountCents: number; settledAt: string; releaseAt: string; status: "held" | "disputed" }[];
   nextReleaseAt: string | null;
   deposits: { enabled: boolean; holdHours: number; minCents: number; maxCents: number };
@@ -67,6 +73,11 @@ export interface HistoryEntry {
   releaseAt: string | null;
   transferId: string | null;
   counterparty: { handle: string | null; name: string | null } | null;
+  /** Financial Ecosystem 2.0 (0362): the purchase's category, the funding source, Apple-bought / promotional coins */
+  category?: CoinCategory | null;
+  funding?: CoinSource | null;
+  restricted?: CoinRestriction | null;
+  reference?: string | null;
 }
 export interface HistoryPage {
   items: HistoryEntry[];

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { coinEntryFacts, type CoinCategory, type CoinRestriction, type CoinSource } from "@/lib/sdk/payments";
 import { coinTransferFee, coinWithdrawalFee, type FrenzCoinConfig } from "@/lib/coin/config";
 import { releaseDueCoinDeposits } from "@/lib/coin/deposits";
 import { coinPinStatus, pinPepper } from "@/lib/coin/pin";
@@ -38,6 +39,13 @@ export interface CoinWalletSummary {
   pendingCents: number;
   heldCents: number;
   totalCents: number;
+  /**
+   * Financial Ecosystem 2.0 (0362): the parts of the available coins that are never withdrawn or sent — bought on
+   * iPhone, or promotional. `withdrawableCents` = available − both. 0 before the migration (fails open to "none").
+   */
+  appleCents: number;
+  promoCents: number;
+  withdrawableCents: number;
   pendingDeposits: { amountCents: number; settledAt: string; releaseAt: string; status: "held" | "disputed" }[];
   nextReleaseAt: string | null;
   deposits: { enabled: boolean; holdHours: number; minCents: number; maxCents: number };
@@ -71,14 +79,17 @@ const n = (v: unknown) => Number(v ?? 0);
 export async function coinWalletSummary(userId: string, config: FrenzCoinConfig): Promise<CoinWalletSummary | null> {
   await releaseDueCoinDeposits(userId, 50);
   const db = createAdminClient();
-  const [bal, deps, acct, pin, prefs] = await Promise.all([
+  const [bal, deps, acct, pin, prefs, restricted] = await Promise.all([
     db.from("ai_product_balances").select("balance_cents, pending_cents, held_cents").eq("user_id", userId).eq("product", "frenz_coin").maybeSingle(),
     db.from("coin_deposits").select("amount_cents, settled_at, release_at, status").eq("user_id", userId).in("status", ["held", "disputed"]).order("release_at", { ascending: true }).limit(20),
     db.from("wallet_accounts").select("account_number").eq("user_id", userId).maybeSingle(),
     pinPepper() ? coinPinStatus(userId) : Promise.resolve(null),
     getWalletPrefs(userId),
+    // its own read: before 0362 is applied the columns don't exist, and the wallet must still open
+    db.from("ai_product_balances").select("apple_restricted_cents, promo_cents").eq("user_id", userId).eq("product", "frenz_coin").maybeSingle(),
   ]);
   if (bal.error) return null;
+  const rs = restricted.error ? null : (restricted.data as { apple_restricted_cents?: number; promo_cents?: number } | null);
   const r = bal.data as { balance_cents?: number; pending_cents?: number; held_cents?: number } | null;
   const b = n(r?.balance_cents), p = n(r?.pending_cents), h = n(r?.held_cents);
   const pendingDeposits = deps.error
@@ -104,6 +115,9 @@ export async function coinWalletSummary(userId: string, config: FrenzCoinConfig)
     pendingCents: p,
     heldCents: h,
     totalCents: b + h,
+    appleCents: n(rs?.apple_restricted_cents),
+    promoCents: n(rs?.promo_cents),
+    withdrawableCents: Math.max(0, b - p - n(rs?.apple_restricted_cents) - n(rs?.promo_cents)),
     pendingDeposits,
     nextReleaseAt: pendingDeposits.find((d) => d.status === "held")?.releaseAt ?? null,
     deposits: { enabled: config.enabled && config.deposits.enabled, holdHours: config.deposits.holdHours, minCents: config.deposits.minCents, maxCents: config.deposits.maxCents },
@@ -145,6 +159,14 @@ export interface CoinHistoryEntry {
   /** groups a transfer's amount and fee rows */
   transferId: string | null;
   counterparty: { handle: string | null; name: string | null } | null;
+  /** Financial Ecosystem 2.0: AI Services | Subscriptions | Ad Campaign | Marketplace | Other Services (purchases) */
+  category: CoinCategory | null;
+  /** the funding source (a deposit's provider, Apple, a promotion) */
+  funding: CoinSource | null;
+  /** coins bought on iPhone or promotional coins (0362): never withdrawable */
+  restricted: CoinRestriction | null;
+  /** the ledger reference, for support */
+  reference: string | null;
 }
 
 // 0290: a conversion to or from Frenz Gift Coins writes conversion_* rows on the coin ledger too
@@ -200,11 +222,11 @@ export async function coinHistory(userId: string, opts: { cursor?: string | null
   if (c === "invalid" || (c && (!c.id || !isUuid(c.id)))) return { ok: false, status: 400, error: "Bad cursor." };
   const size = Math.max(1, Math.min(MAX_PAGE, Math.floor(Number(opts.limit ?? PAGE)) || PAGE));
   const db = createAdminClient();
-  let q = db.from("ai_product_ledger").select("id, kind, status, delta_cents, created_at, metadata, note").eq("user_id", userId).eq("product", "frenz_coin");
+  let q = db.from("ai_product_ledger").select("id, kind, status, delta_cents, created_at, metadata, note, reference").eq("user_id", userId).eq("product", "frenz_coin");
   if (c?.id) q = q.or(`created_at.lt."${c.at}",and(created_at.eq."${c.at}",id.lt.${c.id})`);
   const { data, error } = await q.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(size + 1);
   if (error) return { ok: false, status: 503, error: "Couldn't load your history." };
-  const rows = ((data ?? []) as { id: string; kind: string; status: string; delta_cents: number; created_at: string; metadata: Record<string, unknown> | null; note: string | null }[]).slice(0, size + 1);
+  const rows = ((data ?? []) as { id: string; kind: string; status: string; delta_cents: number; created_at: string; metadata: Record<string, unknown> | null; note: string | null; reference: string | null }[]).slice(0, size + 1);
   const page = rows.slice(0, size);
   // the other member of a transfer: public handle and name only
   const other = (r: (typeof page)[number]) => {
@@ -227,17 +249,21 @@ export async function coinHistory(userId: string, opts: { cursor?: string | null
       const who = p ? p.display_name || (p.handle ? `@${p.handle}` : null) : null;
       const m = r.metadata ?? {};
       const status = statusOf(kind, r.status);
+      const facts = coinEntryFacts(r.kind, m);
       return {
         id: r.id,
         kind,
         // a purchase is named by what was bought (its own label); a store refund says what came back
-        title: kind === "purchase" && r.note ? r.note.slice(0, 80) : kind === "refund" && m.purpose === "store" && r.note ? r.note.slice(0, 80) : titleOf(kind, who),
+        title: facts.restricted === "promo" && r.kind === "bonus" ? "Promotional coins" : kind === "purchase" && r.note ? r.note.slice(0, 80) : kind === "refund" && m.purpose === "store" && r.note ? r.note.slice(0, 80) : titleOf(kind, who),
         amountCents: n(r.delta_cents),
         status,
         at: r.created_at,
         releaseAt: kind === "deposit" && status === "pending" && typeof m.release_at === "string" ? m.release_at : null,
         transferId: typeof m.transfer_id === "string" && isUuid(m.transfer_id) ? m.transfer_id : null,
         counterparty: p ? { handle: p.handle ?? null, name: p.display_name ?? null } : null,
+        ...facts,
+        // Frenz's own references (a purchase, its refund, an Apple grant); a provider's deposit reference stays internal
+        reference: r.reference && (kind === "purchase" || kind === "refund" || String(r.reference).startsWith("apple_")) ? String(r.reference).slice(0, 80) : null,
       };
     }),
     next: rows.length > size && last ? encodeSubCursor(last.created_at, last.id) : null,

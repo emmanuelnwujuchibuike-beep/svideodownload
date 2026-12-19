@@ -122,8 +122,11 @@ export function WalletWithdraw({ summary, withdrawals, cryptoRails = [] }: { sum
 
   const w = summary.withdrawals;
   const cents = parseCoinInput(raw);
-  const problem = amountProblem(cents, w, summary.availableCents);
-  const maxCents = Math.min(summary.availableCents, w.maxCents);
+  // 0362: only web-funded coins are withdrawn, never coins bought on iPhone or promotional ones (the database refuses too)
+  const withdrawable = summary.withdrawableCents ?? summary.availableCents;
+  const restrictedCents = (summary.appleCents ?? 0) + (summary.promoCents ?? 0);
+  const problem = amountProblem(cents, w, withdrawable);
+  const maxCents = Math.min(withdrawable, w.maxCents);
   const savedBank = saved.find((s) => s.id === savedId) ?? null;
   const bank = banks?.find((b) => b.code === bankCode) ?? null;
   const accountOk = /^\d{10}$/.test(account);
@@ -193,8 +196,14 @@ export function WalletWithdraw({ summary, withdrawals, cryptoRails = [] }: { sum
         </Notice>
       ) : null}
 
+      {restrictedCents > 0 ? (
+        <Notice tone="info" title={`${fc(withdrawable)} can be withdrawn`} className="mt-4">
+          {fc(restrictedCents)} of your balance is coins bought on iPhone or promotional coins. You can spend them in Frenz, but they can&apos;t be withdrawn or sent.
+        </Notice>
+      ) : null}
+
       <div className="mt-6">
-        <AmountEntry id="withdraw-amount" label="Amount to withdraw" value={raw} onChange={setRaw} hint={cents ? `≈ $${coins(cents)} USD before the fee` : `${fc(summary.availableCents)} available`} />
+        <AmountEntry id="withdraw-amount" label="Amount to withdraw" value={raw} onChange={setRaw} hint={cents ? `≈ $${coins(cents)} USD before the fee` : `${fc(withdrawable)} can be withdrawn`} />
       </div>
       {maxCents >= w.minCents ? (
         <div className="mt-3 flex justify-center">

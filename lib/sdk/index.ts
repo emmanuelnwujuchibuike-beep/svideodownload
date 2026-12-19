@@ -166,3 +166,6 @@ export type {
 } from "./types";
 export { coinText, fcText, signedFcText, GIFT_BATCH_MAX, GIFT_NOTE_MAX, giftFailureText, giftKey, giftNote, previewConversion } from "./gifts";
 export { POLICIES, SUPPORT_EMAIL, policyById, type Policy, type PolicyId, type PolicySection } from "./policies";
+// Financial Ecosystem 2.0 (0362): one payment-eligibility table and the five coin categories for every client
+export { COIN_CATEGORIES, PRODUCT_KINDS, categoryOfPurpose, coinCategoryLabel, coinEntryFacts, eligibleMethods, marketplaceKind, methodAllowed, productKind } from "./payments";
+export type { CoinCategory, CoinEntryFacts, CoinRestriction, CoinSource, PayContext, PayMethod, PayPlatform, ProductKind } from "./payments";

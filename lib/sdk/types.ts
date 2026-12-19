@@ -163,6 +163,8 @@ export interface ChatConversation {
   archived: boolean;
   pinned: boolean;
   streakDays: number;
+  /** A message request to you: someone you don't follow and aren't friends with, and you never replied. Optional. */
+  isRequest?: boolean;
 }
 
 export interface InboxResponse {
@@ -369,6 +371,8 @@ export interface OwnProfile {
   joinedAt: string;
   /** Current daily streak, as the website's profile pill shows it; null when streaks are off. Optional: older servers omit it. */
   streak?: number | null;
+  /** Your reputation rank, as the website's reputation rail shows it (always yours to see). Optional: older servers. */
+  reputation?: ProfileReputation | null;
   /** Your Exclusive tab: setup until it's live, then your settings (lib/sub/app-offer.ts). Optional: older servers. */
   exclusive?: AppExclusive | null;
   /** The editor's current values (optional: older servers omit them). */
@@ -947,6 +951,15 @@ export interface ConversionResult {
   duplicate: boolean;
 }
 
+/** Reputation (lib/social/reputation.ts): a score from real signals and its rank; the rank's two colours are data. */
+export interface ProfileReputation {
+  score: number;
+  rank: { key: string; name: string; from: string; to: string };
+  /** Only on your own profile. */
+  nextRank?: { key: string; name: string } | null;
+  toNext?: number;
+}
+
 /** GET /api/v1/app/people/[handle] — another member's profile, by the website's privacy rules. */
 export interface PersonProfile {
   id: string;
@@ -973,6 +986,15 @@ export interface PersonProfile {
   followsYou?: boolean;
   mutualFriends?: number;
   joinedAt?: string | null;
+  /** The website's visitor hero lines; null when unset or the profile is private to you. Optional: older servers. */
+  typeLabel?: string | null;
+  headline?: string | null;
+  mood?: string | null;
+  status?: string | null;
+  /** Their city and country, only when their location setting lets you see it. */
+  location?: string | null;
+  /** Their reputation rank (the website's pill); null when they hide it or the profile is private to you. */
+  reputation?: ProfileReputation | null;
   /** Their Exclusive card; null when they offer none. Never a price in the iPhone app. */
   exclusive?: AppExclusive | null;
 }

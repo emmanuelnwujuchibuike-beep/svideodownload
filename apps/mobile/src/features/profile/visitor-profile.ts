@@ -36,3 +36,11 @@ export function joinedLine(iso: string | null): string | null {
   if (Number.isNaN(d.getTime())) return null;
   return `Joined ${d.toLocaleDateString("en-US", { month: "long", year: "numeric" })}`;
 }
+
+/** What tapping the reputation pill says: the real score, and on your own profile how far the next rank is. */
+export function reputationLine(r: { score: number; nextRank?: { name: string } | null; toNext?: number }, own: boolean): string {
+  const score = `Reputation score ${r.score.toLocaleString("en-US")}, earned from account age, posts, engagement, friends and verification.`;
+  if (!own) return score;
+  if (r.nextRank && typeof r.toNext === "number") return `${score} ${r.toNext.toLocaleString("en-US")} points to ${r.nextRank.name}.`;
+  return `${score} You're at the top rank.`;
+}

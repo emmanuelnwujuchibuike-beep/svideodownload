@@ -1332,6 +1332,12 @@ export interface ConversationSummary {
    * streak, and when the read fails — the inbox never waits on it.
    */
   streakDays: number;
+  /**
+   * A message request to YOU (lib/social/message-request.ts): a direct chat whose other person you don't follow and
+   * aren't friends with, and in which you have never sent a message. The app files these under Requests. Optional;
+   * absent (false) whenever it can't be read — a read error never hides a chat from the inbox.
+   */
+  isRequest?: boolean;
 }
 
 
@@ -1363,6 +1369,36 @@ export function countUnread(
 }
 
 /** A user's inbox, pinned first then newest. */
+/**
+ * Which of these direct chats are message requests to `userId` (see ConversationSummary.isRequest): the other person
+ * sent last, `userId` doesn't follow them, they aren't friends, and `userId` has never sent a message in the chat.
+ * Fails open to none — a read error leaves every chat in the inbox.
+ */
+async function incomingRequestIds(
+  db: ReturnType<typeof createAdminClient>,
+  userId: string,
+  convs: { id: string; type: ConversationType; user_low: string | null; user_high: string | null; last_sender_id: string | null }[],
+  friends: ReadonlySet<string>,
+): Promise<Set<string>> {
+  try {
+    const cand = convs
+      .filter((c) => c.type === "direct" && c.last_sender_id && c.last_sender_id !== userId)
+      .map((c) => ({ id: c.id, other: (c.user_low === userId ? c.user_high : c.user_low) as string | null }))
+      .filter((c): c is { id: string; other: string } => !!c.other && !friends.has(c.other));
+    if (!cand.length) return new Set();
+    const [followsRes, repliedRes] = await Promise.all([
+      db.from("follows").select("following_id").eq("follower_id", userId).in("following_id", cand.map((c) => c.other)),
+      db.from("messages").select("conversation_id").eq("sender_id", userId).in("conversation_id", cand.map((c) => c.id)).limit(2000),
+    ]);
+    if (followsRes.error || repliedRes.error) return new Set();
+    const followed = new Set(((followsRes.data ?? []) as { following_id: string }[]).map((r) => r.following_id));
+    const replied = new Set(((repliedRes.data ?? []) as { conversation_id: string }[]).map((r) => r.conversation_id));
+    return new Set(cand.filter((c) => !followed.has(c.other) && !replied.has(c.id)).map((c) => c.id));
+  } catch {
+    return new Set();
+  }
+}
+
 export async function listConversations(
   userId: string,
   /**
@@ -1634,6 +1670,7 @@ export async function listConversations(
     // (migration 0082, "hidden = friends-only"), unrelated to the
     // per-conversation `hidden_at` pref just below — which is the user's own
     // "Delete" swipe. Same word, two completely different features.
+    const requestIds = await incomingRequestIds(db, userId, convs, friends);
     const out: ConversationSummary[] = [];
     for (const c of convs) {
       const pref = prefByConv.get(c.id);
@@ -1674,6 +1711,7 @@ export async function listConversations(
           archived: pref?.archived ?? false,
           pinned: pref?.pinned ?? false,
           streakDays: liveStreakDays(streakByConv.get(c.id)),
+          ...(requestIds.has(c.id) ? { isRequest: true } : {}),
         });
       } else {
         out.push({

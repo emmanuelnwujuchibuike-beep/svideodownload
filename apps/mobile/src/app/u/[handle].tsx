@@ -12,7 +12,7 @@ import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Share, StyleShe
 import { useAuth } from "@/auth/AuthProvider";
 import { HeaderGlassButton } from "@/components/Glass";
 import { PostGrid } from "@/components/PostGrid";
-import { AppText, Avatar, Button, Card, EmptyState, Icon, Notice } from "@/components/ui";
+import { AppText, Avatar, Badge, Button, Card, EmptyState, Icon, Notice } from "@/components/ui";
 import { REPORT_REASONS } from "@/features/chat/options-spec";
 import { ExclusiveTab } from "@/features/exclusive/ExclusiveTab";
 import { buttonFor } from "@/features/explore/friend-state";
@@ -22,6 +22,7 @@ import { choose } from "@/lib/choose";
 import { env } from "@/lib/env";
 import { compactCount } from "@/lib/format";
 import { PhotoViewer } from "@/features/me/PhotoViewer";
+import { ReputationPill } from "@/features/profile/ReputationPill";
 import { joinedLine, relationChips, visitorTabs, type VisitorTab } from "@/features/profile/visitor-profile";
 import { useTheme } from "@/theme/ThemeProvider";
 import { openExternal } from "@/features/links/leave";
@@ -199,6 +200,8 @@ export default function PersonScreen() {
           {p.bannerUrl ? (
             <Pressable accessibilityRole="button" accessibilityLabel={`View ${p.displayName}'s cover`} onPress={() => setViewing("banner")} style={StyleSheet.absoluteFill}>
               <Image source={{ uri: p.bannerUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
+              {/* fades into the page from below, like your own profile's cover */}
+              <LinearGradient pointerEvents="none" colors={[theme.colors.transparent, theme.colors.background]} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
             </Pressable>
           ) : (
             <>
@@ -224,15 +227,59 @@ export default function PersonScreen() {
               </AppText>
               {p.isVerified ? <Icon name="checkmark-circle" size={18} color={theme.colors.brand} /> : null}
             </View>
-            <AppText tone="secondary">@{p.handle}</AppText>
+            <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+              <AppText tone="secondary">@{p.handle}</AppText>
+              {p.typeLabel ? <Badge label={p.typeLabel} /> : null}
+              {p.reputation ? <ReputationPill reputation={p.reputation} /> : null}
+            </View>
+            {/* the website's visitor hero line: headline, mood and status */}
+            {p.headline || p.mood || p.status ? (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 2, marginTop: 2 }}>
+                {p.headline ? (
+                  <AppText variant="callout" tone="secondary">
+                    {p.headline}
+                  </AppText>
+                ) : null}
+                {p.mood ? (
+                  <AppText variant="callout" style={{ color: theme.colors.accent, fontFamily: theme.typography.bodyStrong.fontFamily }}>
+                    {p.mood}
+                  </AppText>
+                ) : null}
+                {p.status ? (
+                  <AppText variant="callout" tone="secondary">
+                    {p.status}
+                  </AppText>
+                ) : null}
+              </View>
+            ) : null}
           </View>
           {p.bio ? <AppText>{p.bio}</AppText> : null}
-          {p.website ? (
-            <Pressable accessibilityRole="link" onPress={() => void openExternal(p.website!)}>
-              <AppText tone="accent" numberOfLines={1}>
-                {p.website.replace(/^https?:\/\//, "")}
-              </AppText>
-            </Pressable>
+          {p.location || p.website || joined ? (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 14, rowGap: 6 }}>
+              {p.location ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }} accessibilityLabel={`Location: ${p.location}`}>
+                  <Icon name="location-outline" size={15} color={theme.colors.textSecondary} />
+                  <AppText variant="caption" tone="secondary">
+                    {p.location}
+                  </AppText>
+                </View>
+              ) : null}
+              {p.website ? (
+                <Pressable accessibilityRole="link" onPress={() => void openExternal(p.website!)}>
+                  <AppText variant="caption" numberOfLines={1} style={{ color: theme.colors.brand, fontFamily: theme.typography.bodyStrong.fontFamily }}>
+                    {p.website.replace(/^https?:\/\//, "")}
+                  </AppText>
+                </Pressable>
+              ) : null}
+              {joined ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                  <Icon name="calendar-outline" size={15} color={theme.colors.textSecondary} />
+                  <AppText variant="caption" tone="secondary">
+                    {joined}
+                  </AppText>
+                </View>
+              ) : null}
+            </View>
           ) : null}
 
           <View style={{ flexDirection: "row" }}>
@@ -241,11 +288,6 @@ export default function PersonScreen() {
             <Stat value={p.followingCount} label="Following" />
             {p.likesCount !== undefined ? <Stat value={p.likesCount} label="Likes" /> : null}
           </View>
-          {joined ? (
-            <AppText variant="caption" tone="secondary">
-              {joined}
-            </AppText>
-          ) : null}
           {chips.length ? (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
               {chips.map((c) => (
@@ -264,13 +306,13 @@ export default function PersonScreen() {
             <View style={{ gap: 8 }}>
               {/* like the website: Follow and Message side by side, then Add friend, Gift and Share */}
               <View style={{ flexDirection: "row", gap: 8 }}>
-                <Button label={isFollowing ? "Following" : p.followsYou ? "Follow back" : "Follow"} variant={isFollowing ? "outline" : "primary"} flex onPress={() => void follow()} />
-                <Button label="Message" variant="outline" icon="chatbubble-outline" flex onPress={() => void message()} />
+                <Button size="sm" label={isFollowing ? "Following" : p.followsYou ? "Follow back" : "Follow"} variant={isFollowing ? "outline" : "primary"} flex onPress={() => void follow()} />
+                <Button size="sm" label="Message" variant="outline" icon="chatbubble-outline" flex onPress={() => void message()} />
               </View>
               <View style={{ flexDirection: "row", gap: 8 }}>
-                {b.action || state === "friends" ? <Button label={busy ? "…" : b.label} variant={b.quiet ? "outline" : "ink"} flex disabled={!b.action || busy} onPress={() => void act()} /> : null}
-                <Button label="Gift" variant="outline" icon="gift-outline" flex onPress={() => (signedIn ? setGifting(true) : needSignIn())} />
-                <Button label="Share" variant="outline" icon="share-outline" flex onPress={share} />
+                {b.action || state === "friends" ? <Button size="sm" label={busy ? "…" : b.label} variant={b.quiet ? "outline" : "ink"} flex disabled={!b.action || busy} onPress={() => void act()} /> : null}
+                <Button size="sm" label="Gift" variant="outline" icon="gift-outline" flex onPress={() => (signedIn ? setGifting(true) : needSignIn())} />
+                <Button size="sm" label="Share" variant="outline" icon="share-outline" flex onPress={share} />
               </View>
             </View>
           )}

@@ -153,6 +153,8 @@ export const messageLimiter: Limiter = buildLimiter(MESSAGE_TOKENS);
 // Sign-in codes: strict — every request sends a real email, and brute-force
 // resistance matters more than convenience here.
 export const otpLimiter: Limiter = buildLimiter(Number(process.env.RATE_LIMIT_OTP_PER_MIN || 4));
+// The app's signed-in links to the website (lib/auth/web-handoff.ts): a few a minute is plenty for a person.
+export const handoffLimiter: Limiter = buildLimiter(Number(process.env.RATE_LIMIT_HANDOFF_PER_MIN || 10));
 // Frenz Exclusive Part 2: /sub/return asks Paystack about a payment with no session
 // (the payer usually comes back signed out). Keyed per IP and per reference by the page.
 export const subVerifyLimiter: Limiter = buildLimiter(Number(process.env.RATE_LIMIT_SUB_VERIFY_PER_MIN || 12));

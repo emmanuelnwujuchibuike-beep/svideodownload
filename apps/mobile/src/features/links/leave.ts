@@ -6,6 +6,8 @@
 import { Alert, Linking } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 
+import { getApi } from "@/lib/api";
+
 /** The site's name as people read it: "frenzsave.com", "checkout.bachs.io". Null for anything that isn't a web link. */
 export function siteOf(url: string): string | null {
   try {
@@ -58,6 +60,26 @@ export async function openInMaps(url: string): Promise<boolean> {
   );
   if (go) await Linking.openURL(url).catch(() => undefined);
   return go;
+}
+
+/**
+ * A Frenz website page, opened with the member already signed in (owner 2026-12-19: "it opens exactly the page the user
+ * wants, not the sign-in page"). Asks first, like every website link; only then mints the one-time link (it lasts two
+ * minutes), so reading the warning never wastes it. The server refuses paying pages for the iPhone app, and the app
+ * never asks for one there (features/wallet/coin-buying.ts).
+ */
+export async function openSignedIn(path: string, opts: { why?: string } = {}): Promise<boolean> {
+  if (!(await confirmLeave("frenzsave.com", opts.why))) return false;
+  let url: string;
+  try {
+    url = await getApi().webHandoff(path);
+  } catch {
+    Alert.alert("Couldn't open the website", "Check your connection and try again.");
+    return false;
+  }
+  if (!siteOf(url)) return false;
+  await WebBrowser.openBrowserAsync(url, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET });
+  return true;
 }
 
 /** An email to Frenz support (a report of an AI reply): only a mailto: to support, in the phone's mail app. */

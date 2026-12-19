@@ -91,6 +91,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
 
   /* ── Messaging ── */
   { method: "POST", path: "/api/messages/[id]/typing", auth: "session", category: "messaging", description: "\"… is typing\" push for a direct chat whose other member's app is closed: at most once per 5 minutes per sender, blocks/mute/Ghost Mode re-checked." },
+  { method: "POST", path: "/api/v1/app/web-handoff", auth: "session", category: "sessions", description: "A one-time, two-minute link that opens an allowed website page (add Frenz Coins, ad campaigns, AI usage, a creator's Subscribe) with the app's member already signed in, via /auth/handoff. Never a paying page for the iPhone app. Bearer in the native app." },
   { method: "POST", path: "/api/ai/media", auth: "session", category: "usage", description: "Frenz AI's free writing tools (describe a photo, write a caption, translate, summarise) within the free daily allowance; frames are read in memory and never stored. Cookie on web, Bearer in the native app." },
   { method: "POST", path: "/api/assistant", auth: "session-optional", category: "usage", description: "The Frenz assistant: answers questions about Frenz, rate-limited per client, free. The iPhone app's Frenz AI chat uses it." },
   { method: "GET", path: "/api/v1/app/wallpapers", auth: "session-optional", category: "account", description: "The wallpaper library for the native app (the website's list) with your free daily download allowance; the iPhone app never gets Pro-only wallpapers. Cookie on web, Bearer in the native app." },

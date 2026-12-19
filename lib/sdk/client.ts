@@ -334,6 +334,10 @@ export class FrenzsaveClient {
   async aiResultUrl(id: string): Promise<string> {
     return (await this.action<{ url: string }>(`/api/ai/jobs/${enc(id)}/result`)).url;
   }
+  /** A one-time link that opens this website page with the member already signed in (/api/v1/app/web-handoff). */
+  async webHandoff(path: string): Promise<string> {
+    return (await this.request<{ url: string }>("/api/v1/app/web-handoff", { method: "POST", body: { path }, noDedupe: true })).url;
+  }
   /** The Frenz assistant (free, /api/assistant): the last few turns in, one reply out. */
   async assistant(messages: AssistantTurn[], signal?: AbortSignal): Promise<string> {
     return (await this.action<{ reply: string }>("/api/assistant", { method: "POST", body: { messages: messages.slice(-12) }, signal, timeoutMs: 40_000 })).reply;

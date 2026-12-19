@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() }, Linking: { openURL: vi.fn() } }));
 vi.mock("expo-web-browser", () => ({ openBrowserAsync: vi.fn(), WebBrowserPresentationStyle: { PAGE_SHEET: "pageSheet" } }));
+vi.mock("@/lib/api", () => ({ getApi: () => ({ webHandoff: vi.fn() }) }));
 
 const { leaveText, siteOf } = await import("./leave");
 

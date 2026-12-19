@@ -208,7 +208,7 @@ export default function HomeScreen() {
     empty = (
       <Card style={{ marginHorizontal: theme.spacing.lg }}>
         <EmptyState
-          icon="sparkles-outline"
+          icon="people-outline"
           title={
             sort === "following"
               ? "Nothing new from people you follow"

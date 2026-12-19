@@ -61,6 +61,9 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 const spotKey = (s: StorySpot) => `${s.ring}:${s.item}`;
 
+/** The band under the story kept for the reply pill / seen-by bar, so they never sit on the picture. */
+const STAGE_FOOT = 72;
+
 /** One story video's player: made for the story on screen and the next two, so moving on never waits for a load. */
 function StoryVideo({ item, active, paused, muted, onProgress, onEnd }: { item: StoryRingItem; active: boolean; paused: boolean; muted: boolean; onProgress(p: number): void; onEnd(): void }) {
   const player = useVideoPlayer({ uri: item.mediaUrl, useCaching: true }, (p) => {
@@ -83,8 +86,8 @@ function StoryVideo({ item, active, paused, muted, onProgress, onEnd }: { item: 
   if (!active) return null;
   return (
     <>
-      {item.thumbnailUrl ? <Image source={{ uri: item.thumbnailUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} allowsPictureInPicture={false} />
+      {item.thumbnailUrl ? <Image source={{ uri: item.thumbnailUrl }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : null}
+      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} allowsPictureInPicture={false} />
     </>
   );
 }
@@ -294,13 +297,17 @@ export default function StoryViewer() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.mediaInk }} {...pan.panHandlers}>
-      {/* the picture on screen (already in the cache: it was fetched while the story before played) */}
-      {!isVideo ? <Image source={{ uri: item.mediaUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={item.caption ?? `${ring.displayName}'s story`} /> : null}
-      {videoSpots.map((s) => {
-        const it = rings[s.ring]!.stories[s.item]!;
-        const active = spotKey(s) === key;
-        return <StoryVideo key={it.id} item={it} active={active} paused={paused} muted={muted} onProgress={active ? setProgress : () => undefined} onEnd={() => go(1)} />;
-      })}
+      {/* The stage: the story sits above the reply / reaction band, whole and never cropped (owner, 2026-12-19: "the
+          bottom needs to be occupied with comment and reaction sheet so the video pushes up"). */}
+      <View testID="story-stage" style={{ position: "absolute", left: 0, right: 0, top: insets.top, bottom: insets.bottom + STAGE_FOOT, borderRadius: theme.radius.lg, overflow: "hidden", backgroundColor: theme.colors.mediaInk }}>
+        {/* the picture on screen (already in the cache: it was fetched while the story before played) */}
+        {!isVideo ? <Image source={{ uri: item.mediaUrl }} style={StyleSheet.absoluteFill} resizeMode="contain" accessibilityLabel={item.caption ?? `${ring.displayName}'s story`} /> : null}
+        {videoSpots.map((s) => {
+          const it = rings[s.ring]!.stories[s.item]!;
+          const active = spotKey(s) === key;
+          return <StoryVideo key={it.id} item={it} active={active} paused={paused} muted={muted} onProgress={active ? setProgress : () => undefined} onEnd={() => go(1)} />;
+        })}
+      </View>
 
       {/* left third: back; the rest: next; hold anywhere: pause */}
       <View style={[StyleSheet.absoluteFill, { flexDirection: "row" }]}>

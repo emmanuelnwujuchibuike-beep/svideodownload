@@ -457,21 +457,25 @@ export default function ChatScreen() {
   }, [id]);
   const wash = chatTheme && chatTheme in theme.colors.chatWash ? theme.colors.chatWash[chatTheme as keyof typeof theme.colors.chatWash] : null;
 
+  // With a wallpaper the bar is frosted glass over it, like WhatsApp (owner 2026-12-19); without one it stays solid.
+  // iPhone only: its bar is exactly headerHeight tall and draws the system frost; Android keeps its solid bar.
+  const frosted = Platform.OS === "ios" && !!(myWallpaper ?? sharedWallpaper);
   const typingText = typingLabel(typing.typingNames);
   const subtitle = typingText ?? (isGroup ? (members.length ? `${members.length} members` : null) : otherOnline ? "Online" : params.handle ? `@${params.handle}` : null);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.chatGround }}>
+    <View style={{ flex: 1, backgroundColor: theme.colors.chatGround, paddingTop: frosted ? headerHeight : 0 }}>
       {/* your own wallpaper wins over the chat's shared one (as on the website); a theme's wash sits over either */}
       {myWallpaper ?? sharedWallpaper ? <Image pointerEvents="none" source={{ uri: (myWallpaper ?? sharedWallpaper)! }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
       {wash ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: wash }]} /> : null}
       <Stack.Screen
         options={{
-          // An inverted message list can't scroll under a see-through bar, so this one bar is solid in the chat's own colour.
+          // With a wallpaper: a see-through bar, frosted (iOS's own material) over the wallpaper drawn behind it — the
+          // messages still start below it (the padding below). Without one: solid in the chat's colour.
           // On iOS 26 the back button still draws as Liquid Glass.
-          headerTransparent: false,
-          headerBlurEffect: undefined,
-          headerStyle: { backgroundColor: theme.colors.chatGround },
+          headerTransparent: frosted,
+          headerBlurEffect: frosted ? (theme.scheme === "dark" ? "systemThinMaterialDark" : "systemThinMaterialLight") : undefined,
+          headerStyle: { backgroundColor: frosted ? theme.colors.chatBarFrost : theme.colors.chatGround },
           headerTitle: () => (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Avatar uri={params.avatar || null} handle={isGroup ? null : params.handle} size={32} ring={false} label={`${params.title ?? "Chat"} photo`} />

@@ -1,10 +1,11 @@
 -- ═══════════════════════════════════════════════════════════════════════════
---  0362 — Frenz Financial Ecosystem 2.0: Apple-bought Frenz Coin, coin never withdraws, Exclusive never from coin
+--  0362 — Frenz Financial Ecosystem 2.0: Apple-bought Frenz Coin is restricted, Exclusive never from coin
 --  (2026-12-19)
 -- ═══════════════════════════════════════════════════════════════════════════
 --
 -- Owner's rules (Financial Ecosystem 2.0 brief):
---   "FRENZ COIN = DEPOSIT AND SPEND ONLY. NEVER WITHDRAW."
+--   "Apple-funded Frenz Coin cannot be withdrawn, cashed out or transferred into withdrawable funds."
+--   "Preserve existing eligible withdrawal functionality rather than deleting it globally."
 --   "Exclusive Sub must not use Frenz Coin. Never allow cross-ledger transfers."
 --   "Apple IAP purchases must be product-specific ... Do not allow unrestricted Apple-funded wallet balances."
 -- lib/sdk/payments.ts holds the same rules for the apps and the website. This migration makes the database hold them
@@ -17,22 +18,22 @@
 --   ai_product_balances.apple_restricted_cents
 --                                 on the frenz_coin row: the coins bought through Apple. They pay for things used inside
 --                                 Frenz (AI, plans, ads, gifts, the blue tick). They never pay for Marketplace goods
---                                 (used outside the app), are never sent to anyone, never converted to Gift Coin, and
---                                 (like every coin now) never withdrawn. They are spent LAST.
+--                                 (used outside the app), are never sent to anyone, never converted to Gift Coin and
+--                                 never withdrawn. They are spent LAST. Web-funded coins keep every existing use,
+--                                 withdrawals included.
 --   coin_apple_settle             a DEFERRED constraint trigger: at commit, if the Apple part no longer fits in the
 --                                 available coins, either this transaction spent Apple coins on something they may not
 --                                 pay for (refused, everything rolls back) or on something they may (the Apple part is
 --                                 lowered to what is left). Deferred because the coin functions write balance and ledger
 --                                 in different orders (0279, 0290, 0358).
---   coin_ledger_policy_guard      no NEW coin withdrawal (in-flight ones still settle or return), and no Exclusive
---                                 subscription paid in coins (0320's path is closed).
+--   coin_ledger_policy_guard      no Exclusive subscription paid in coins (0320's path is closed).
 --   grant_apple_coins()           credit + Apple part + mark granted, one transaction.
 --   revoke_apple_coins()          an Apple refund or revocation: takes back what is left of that purchase, never more
 --                                 than the Apple part or the available coins, never below zero.
 --   payment_provider_events       gains 'apple' (App Store Server Notifications, one row per notificationUUID).
 --
--- Existing balances are unchanged: apple_restricted_cents starts at 0 everywhere. A withdrawal already requested keeps
--- its normal path (approve, pay, or return). Exclusive subscriptions already paid run to their end.
+-- Existing balances are unchanged: apple_restricted_cents starts at 0 everywhere, so every existing coin stays exactly as
+-- usable and withdrawable as before. Exclusive subscriptions already paid in coins run to their end.
 -- Re-runnable. No semicolon inside any quoted string. Plain DDL first, every dollar-quoted block last.
 
 create table if not exists public.apple_iap_transactions (
@@ -126,15 +127,13 @@ begin
 end;
 $$;
 
--- No new coin withdrawal, and no Exclusive subscription paid in coins. Rows already written are untouched.
+-- No Exclusive subscription paid in coins ("Never convert Frenz Coin into Exclusive Sub balance"). Rows already written
+-- are untouched. Coin withdrawals are PRESERVED (Ecosystem 2.0, Phase 4): coin_apple_settle keeps Apple coins out of them.
 create or replace function public.coin_ledger_policy_guard() returns trigger
 language plpgsql as $$
 begin
   if new.product <> 'frenz_coin' then
     return new;
-  end if;
-  if new.kind = 'withdrawal' then
-    raise exception 'frenz_coin_never_withdraws' using errcode = 'P0001';
   end if;
   if new.kind = 'purchase' and (coalesce(new.metadata, '{}'::jsonb) ? 'creator_id' or coalesce(new.note, '') like 'Exclusive subscription%') then
     raise exception 'exclusive_not_from_frenz_coin' using errcode = 'P0001';

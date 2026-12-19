@@ -1,11 +1,12 @@
 // 0362 — Financial Ecosystem 2.0, against the REAL coin functions in PGlite:
-//   Frenz Coin never withdraws, Exclusive is never paid in coins, and Apple-bought coins are restricted.
+//   web-funded coins still withdraw, Apple-bought coins never do, Exclusive is never paid in coins, and Apple-bought
+//   coins are restricted (never sent, converted or spent on Marketplace goods; spent last).
 // Run from a folder where @electric-sql/pglite is installed, next to credit_wallet.shared.mjs:
 //   node 0362_apple_iap.pglite.mjs <repo>/supabase/migrations [--mutant=<name>]
 //
 // --mutant=<name> breaks one protection and the run must FAIL:
 //   no-settle      the deferred Apple trigger is dropped        -> Apple coins are sent away / buy Marketplace goods
-//   no-policy      the ledger policy guard is dropped           -> a new withdrawal, Exclusive paid in coins
+//   no-policy      the ledger policy guard is dropped           -> Exclusive paid in coins
 //   store-allowed  Marketplace purchases leave the restricted list -> Apple coins buy goods used outside the app
 import { readFileSync } from "node:fs";
 
@@ -90,13 +91,13 @@ await run(split(apple)); // re-runnable
 if (MUTANT === "no-settle") await db.exec("drop trigger coin_apple_settle on public.ai_product_balances");
 if (MUTANT === "no-policy") await db.exec("drop trigger ai_product_ledger_coin_policy on public.ai_product_ledger");
 
-// ── coin never withdraws; the one in flight still resolves ──
+// ── coin withdrawals are preserved: one in flight resolves, a new one from web-funded coins works ──
 const back = await rpc("select resolve_withdrawal($1, 'rejected', $2, 'test', null)", [w0.id, ADMIN]).catch((e) => ({ ok: false, error: e.message }));
 ok(back?.ok !== false, `a withdrawal requested before 0362 still returns its coins (${JSON.stringify(back).slice(0, 80)})`);
 ok((await coin(C)).b === 1000, "and the member has the coins back");
 const w1 = await withdraw(C, 100, "post-w");
-ok(!w1.ok && /frenz_coin_never_withdraws/.test(w1.error ?? ""), `no new withdrawal, ever (${w1.error ?? w1.reason})`);
-ok((await coin(C)).b === 1000, "and nothing left the wallet");
+ok(w1.ok === true, `web-funded coins still withdraw after 0362 (${JSON.stringify(w1).slice(0, 80)})`);
+await rpc("select resolve_withdrawal($1, 'rejected', $2, 'test', null)", [w1.id, ADMIN]);
 
 // ── Exclusive is never paid in coins ──
 const ex = await execThrows(`begin; select set_config('frenz.coin_writer', 'on', true);
@@ -123,6 +124,8 @@ await invariants("after the grant");
 const wB = await wallet(B);
 const t1 = await send(A, wB, 100, "k1");
 ok(!t1.ok, `sending Apple coins is refused (${t1.error ?? t1.reason})`);
+const wa = await withdraw(A, 100, "apple-w");
+ok(!wa.ok && /apple_restricted_coins/.test(wa.error ?? ""), `withdrawing Apple coins is refused (${wa.error ?? wa.reason})`);
 const cv = await db.query("select convert_fgc($1, 'fc_to_fgc', 100, 'cv1', $2::jsonb, null) r", [A, JSON.stringify(RULES)]).then((r) => r.rows[0].r, (e) => ({ ok: false, error: e.message }));
 ok(!cv.ok, `converting Apple coins to Gift Coin is refused (${cv.error ?? cv.reason})`);
 const st = await spend(A, 100, "store", "store-1");
@@ -136,7 +139,10 @@ await invariants("after the refusals");
 await fund(A, 300, "a-web");
 const t2 = await send(A, wB, 200, "k2");
 ok(t2.ok === true, "web-funded coins still send");
-ok((await spend(A, 100, "store", "store-2")) === null, "and still buy Marketplace goods");
+ok((await spend(A, 50, "store", "store-2")) === null, "and still buy Marketplace goods");
+const ww = await withdraw(A, 50, "web-w");
+ok(ww.ok === true, "and still withdraw");
+await rpc("select resolve_withdrawal($1, 'paid', $2, 'test', 'ref-1')", [ww.id, ADMIN]).catch(() => null);
 s = await coin(A);
 ok(s.b === 1000 && s.a === 1000, `the Apple part is untouched (${JSON.stringify(s)})`);
 ok((await spend(A, 100, "store", "store-3")) !== null, "but Marketplace can't dip into the Apple part");

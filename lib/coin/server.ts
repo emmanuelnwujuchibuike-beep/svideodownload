@@ -1,7 +1,7 @@
 import "server-only";
 
 import { isCoinTransferAuthorized, type CoinTransferAuthorization } from "@/lib/coin/authorization";
-import { COIN_WITHDRAWALS_RETIRED, transferRulesForDb, withdrawalRulesForDb, type FrenzCoinConfig } from "@/lib/coin/config";
+import { transferRulesForDb, withdrawalRulesForDb, type FrenzCoinConfig } from "@/lib/coin/config";
 import { pinPolicy } from "@/lib/coin/pin";
 import { resolveStoryGift, storyGiftPath, type StoryGift } from "@/lib/coin/story-gift";
 import { COIN_WALLET_PATH, coinMemberLabel, emailCoinReceipt, notifyCoin, notifyCoinAdmins } from "@/lib/coin/notify";
@@ -37,8 +37,6 @@ const REFUSED: Record<string, [number, string]> = {
   invalid: [400, "That request isn't valid."],
   rules_invalid: [503, "Frenz Coin isn't configured correctly. Nothing was moved."],
   disabled: [503, "Frenz Coin isn't available right now."],
-  // Financial Ecosystem 2.0: Frenz Coin is deposit-and-spend only
-  withdrawals_retired: [410, "Frenz Coin can't be withdrawn. Spend it on AI, subscriptions, ads and the Marketplace."],
   amount_out_of_range: [400, "That amount is outside the allowed range."],
   no_account: [404, "No wallet has that number."],
   self: [400, "That's your own wallet."],
@@ -174,9 +172,6 @@ async function announceToRecipient(t: { transferId: string; recipientId: string;
  * request_coin_withdrawal is not callable by any API role. The fee (6% by default) comes FROM the gross.
  */
 export async function requestCoinWithdrawal(input: { userId: string; grossCents: number; method: "paystack" | "crypto"; details: { bankCode: string; bankName: string; accountNumber: string; accountName: string } | import("@/lib/crypto/withdrawals").CryptoPayoutDetails; idempotencyKey: string; config: FrenzCoinConfig; authorization: CoinTransferAuthorization | null }): Promise<CoinResult<{ id: string; grossCents: number; feeCents: number; netCents: number; duplicate: boolean }>> {
-  // owner, 2026-12-19: "FRENZ COIN = DEPOSIT AND SPEND ONLY. NEVER WITHDRAW." Refused before anything else, whatever
-  // the stored settings say; 0362 refuses a new coin withdrawal in the database too.
-  if (COIN_WITHDRAWALS_RETIRED) return refuse("withdrawals_retired");
   if (!input.config.enabled || !input.config.withdrawals.enabled) return refuse("disabled");
   if (!isCoinTransferAuthorized(input.authorization, input.userId, "withdrawal")) return refuse("authorization_required");
   if (!Number.isSafeInteger(input.grossCents) || input.grossCents <= 0 || !KEY.test(input.idempotencyKey)) return refuse("invalid");

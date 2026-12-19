@@ -7,9 +7,10 @@
  *
  * TWO SEPARATE FINANCIAL SYSTEMS — never merged, never converted into each other:
  *
- *   FRENZ COIN  the in-app currency. DEPOSIT AND SPEND ONLY — never withdrawn (0362 refuses any new coin withdrawal).
- *               Funded by Apple in-app purchase on iPhone (coin packs), and by BACHs and the other providers on the
- *               website and Android. Spent on AI Services, Subscriptions, Ad Campaign, Marketplace, Other Services.
+ *   FRENZ COIN  the central currency. Funded by Apple in-app purchase on iPhone (coin packs), and by BACHs and the
+ *               other providers on the website and Android. Spent on AI Services, Subscriptions, Ad Campaign,
+ *               Marketplace, Other Services. Web-funded coins keep the existing withdrawal; Apple-funded coins are never
+ *               withdrawn, sent or converted (0362, in the database).
  *   EXCLUSIVE SUB  creator subscriptions. Bought ONLY on the website through BACHs, with its own records, earnings and
  *               withdrawals (sub_purchases, sub_balances, sub_ledger). Never paid in Frenz Coin (0362 refuses it).
  *
@@ -86,7 +87,7 @@ export const PRODUCT_KINDS: readonly ProductKindRule[] = [
     kind: "coin_pack", label: "Get Frenz Coin", category: null, system: "frenz_coin", use: "funding",
     web: ["bachs", "other_provider"], android: ["bachs", "other_provider"], ios: ["apple_iap"],
     appleCoinsMayPay: false, appleType: "consumable",
-    why: "3.1.1: in-app currency is sold with in-app purchase on iPhone. Coins are never withdrawn, so they are a pure in-app currency.",
+    why: "3.1.1: in-app currency is sold with in-app purchase on iPhone. Apple-funded coins are never withdrawn, sent or cashed out (0362).",
   },
   {
     kind: "ai_credits", label: "AI credits and generation", category: "ai_services", system: "frenz_coin", use: "in_app",

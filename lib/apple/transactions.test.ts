@@ -50,9 +50,10 @@ describe("the admin's Apple products", () => {
   });
 });
 
-describe("Frenz Coin never withdraws", () => {
-  it("a stored withdrawal switch can't turn it back on", () => {
-    expect(normalizeCoinConfig({ withdrawals: { enabled: true } }).withdrawals.enabled).toBe(false);
+describe("coin withdrawals are preserved (Financial Ecosystem 2.0, Phase 4)", () => {
+  it("the admin's withdrawal switch still decides; Apple-bought coins are kept out in the database (0362)", () => {
+    expect(normalizeCoinConfig({ withdrawals: { enabled: true } }).withdrawals.enabled).toBe(true);
+    expect(normalizeCoinConfig({ withdrawals: { enabled: false } }).withdrawals.enabled).toBe(false);
   });
 });
 

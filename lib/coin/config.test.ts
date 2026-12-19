@@ -74,7 +74,6 @@ describe("configuration", () => {
   });
   it("the rules handed to the database carry the version and are off unless the master switch is on", () => {
     expect(transferRulesForDb(COIN_DEFAULTS)).toMatchObject({ enabled: false, version: 1, percentBp: 1_000 });
-    // Financial Ecosystem 2.0: coin withdrawals are retired, so the rules the database gets are always off
-    expect(withdrawalRulesForDb({ ...COIN_DEFAULTS, enabled: true })).toMatchObject({ enabled: false, percentBp: 600 });
+    expect(withdrawalRulesForDb({ ...COIN_DEFAULTS, enabled: true })).toMatchObject({ enabled: true, percentBp: 600 });
   });
 });

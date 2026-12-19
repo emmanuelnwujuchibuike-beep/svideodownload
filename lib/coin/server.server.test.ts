@@ -191,13 +191,28 @@ describe("Frenz Coin sent from a story", () => {
 
 describe("requestCoinWithdrawal", () => {
   const ask = (over: Partial<Parameters<typeof coin.requestCoinWithdrawal>[0]> = {}) => coin.requestCoinWithdrawal({ userId: "u1", grossCents: 10_000, method: "paystack", details, idempotencyKey: "cw_0123456789", config: on, authorization: WGRANT as never, ...over });
-  // Financial Ecosystem 2.0 (owner, 2026-12-19): Frenz Coin never withdraws. Even with a valid PIN proof and every
-  // switch on, nothing reaches the database (0362 refuses it there too — supabase/tests/0362_apple_iap.pglite.mjs).
-  it("🔴 never withdraws: a valid proof, bank or crypto, is refused before the database", async () => {
-    for (const method of ["paystack", "crypto"] as const) expect(await ask({ method })).toMatchObject({ ok: false, status: 410, reason: "withdrawals_retired" });
-    expect(await ask({ authorization: null })).toMatchObject({ ok: false, reason: "withdrawals_retired" });
+  it("🔴 closeout: no proof, or a TRANSFER proof, never requests a withdrawal (nothing reaches the database)", async () => {
+    for (const authorization of [null, GRANT]) expect(await ask({ authorization: authorization as never })).toMatchObject({ ok: false, status: 403, reason: "authorization_required" });
     expect(db.rpc.request_coin_withdrawal_with_pin).not.toHaveBeenCalled();
+  });
+  it("the PIN proof and the request go to the database in ONE call", async () => {
+    await ask();
+    expect((db.rpc.request_coin_withdrawal_with_pin as ReturnType<typeof vi.fn>).mock.calls[0]![0]).toMatchObject({ p_user: "u1", p_attempt: "att-w", p_derived: "\xbeef", p_gross: 10_000, p_policy: on.pin });
+  });
+  it("hands the database the withdrawal rules (its own 6% fee, no credit / SUB tiers)", async () => {
+    expect(await ask()).toEqual({ ok: true, id: "w1", grossCents: 10_000, feeCents: 600, netCents: 9_400, duplicate: false });
+    const args = (db.rpc.request_coin_withdrawal_with_pin as ReturnType<typeof vi.fn>).mock.calls[0]![0] as { p_rules: Record<string, unknown> };
+    expect(args.p_rules).toMatchObject({ enabled: true, version: 4, percentBp: 600, flatCents: 0, requireEmailConfirmed: true });
+    expect(args.p_rules).not.toHaveProperty("flatFees");
+  });
+  it("🔴 0279 missing: never the AI-credit withdrawal", async () => {
+    db.rpc.request_coin_withdrawal_with_pin = vi.fn(() => ({ data: null, error: { message: "Could not find the function public.request_coin_withdrawal in the schema cache" } }));
+    expect(await ask()).toMatchObject({ ok: false, reason: "not_available" });
     expect(db.rpc.request_withdrawal).not.toHaveBeenCalled();
+  });
+  it("an out-of-range amount names the configured range", async () => {
+    db.rpc.request_coin_withdrawal_with_pin = vi.fn(() => ({ data: { ok: false, reason: "amount_out_of_range" }, error: null }));
+    expect((await ask()).ok === false && (await ask() as { error: string }).error).toBe("Withdraw between $5.00 and $5000.00.");
   });
 });
 

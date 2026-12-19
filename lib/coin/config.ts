@@ -160,7 +160,7 @@ export const COIN_DEFAULTS: FrenzCoinConfig = {
   currency: "USD",
   centsPerCoin: 100,
   transfers: { enabled: true, percentBp: 1_000, lowThresholdCents: 10_000, highThresholdCents: 50_000, flatBelowCents: 100, flatMidCents: 0, flatAboveCents: 500, minCents: 100, maxCents: 500_000, dailyMaxCents: 1_000_000 },
-  withdrawals: { enabled: false, percentBp: 600, flatCents: 0, minCents: 500, maxCents: 500_000, maxPerDay: 1, maxMonthCents: 2_000_000, requireQualification: false, requireEmailConfirmed: true, payoutCurrency: "NGN", payoutMinorPerUsd: null, payoutRateSource: "none" },
+  withdrawals: { enabled: true, percentBp: 600, flatCents: 0, minCents: 500, maxCents: 500_000, maxPerDay: 1, maxMonthCents: 2_000_000, requireQualification: false, requireEmailConfirmed: true, payoutCurrency: "NGN", payoutMinorPerUsd: null, payoutRateSource: "none" },
   deposits: { enabled: false, holdHours: 1, minCents: 100, maxCents: 500_000 },
   buyRate: { source: "market", minorPerUsd: null },
   pin: { maxAttempts: 5, lockMinutes: 15, resetTtlMinutes: 10, resetMaxPerHour: 3, resetCodeMaxAttempts: 5 },
@@ -178,9 +178,6 @@ const int = (v: unknown, d: number, min: number, max: number) => (typeof v === "
 const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
 /** The same bounds the database enforces (0279 coin_rules_ok): a rule set outside them is refused there. */
 export const COIN_BOUNDS = { maxBp: 5_000, maxCents: 100_000_000, maxFlatCents: 100_000, maxPerDay: 100, minHoldHours: 0, maxHoldHours: 2_160 } as const;
-
-/** Financial Ecosystem 2.0: Frenz Coin is deposit-and-spend only. Withdrawals stay only for requests made before. */
-export const COIN_WITHDRAWALS_RETIRED = true;
 
 /** The admin's App Store products, cleaned: our bundle's ids only, unique, each with what it gives. At most 20. */
 export function appleProductsOf(raw: unknown): AppleProductConfig[] {
@@ -243,9 +240,7 @@ export function normalizeCoinConfig(raw: unknown): FrenzCoinConfig {
       dailyMaxCents: int(t.dailyMaxCents, d.transfers.dailyMaxCents, 1, B.maxCents),
     },
     withdrawals: {
-      // Financial Ecosystem 2.0 (owner, 2026-12-19): "FRENZ COIN = DEPOSIT AND SPEND ONLY. NEVER WITHDRAW." Not a
-      // switch: a stored `true` reads as false, and 0362 refuses any new coin withdrawal in the database too.
-      enabled: COIN_WITHDRAWALS_RETIRED ? false : bool(w.enabled, d.withdrawals.enabled),
+      enabled: bool(w.enabled, d.withdrawals.enabled),
       percentBp: int(w.percentBp, d.withdrawals.percentBp, 0, B.maxBp),
       flatCents: int(w.flatCents, d.withdrawals.flatCents, 0, B.maxFlatCents),
       minCents: wMin,

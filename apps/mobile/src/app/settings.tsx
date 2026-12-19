@@ -57,6 +57,16 @@ export default function SettingsScreen() {
             </Card>
           </Group>
 
+          <Group title="Your profile hub">
+            <Card padded={false}>
+              <ListRow icon="trophy-outline" title="Reputation" detail="Your rank, all ranks and how to rank up" onPress={() => router.push("/hub/reputation" as Href)} />
+              <ListRow icon="ribbon-outline" title="Achievements" detail="What you've earned" onPress={() => router.push("/hub/achievements" as Href)} />
+              <ListRow icon="pulse-outline" title="Profile health" detail="What to improve" onPress={() => router.push("/hub/health" as Href)} />
+              <ListRow icon="hourglass-outline" title="Time capsules" detail="Notes to the future" onPress={() => router.push("/hub/capsules" as Href)} />
+              <ListRow icon="book-outline" title="Private journal" detail="Only you can read it" onPress={() => router.push("/hub/journal" as Href)} last />
+            </Card>
+          </Group>
+
           <Group title="Privacy and notifications">
             <Card padded={false}>
               <ListRow icon="chatbubbles-outline" title="Message settings" detail="Who can message you, read receipts, message and gift alerts" onPress={open("messages")} />

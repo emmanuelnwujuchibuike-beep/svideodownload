@@ -29,3 +29,15 @@ describe("the app's profile hub", () => {
     expect(opensIn("2031-12-19T00:00:00Z", now)).toBe("in 5 years");
   });
 });
+
+describe("every hub section can be opened", () => {
+  it("the screen draws each key, and the stack knows the route (a missing case fails here)", () => {
+    const screen = readFileSync(resolve(__dirname, "../../app/hub/[key].tsx"), "utf8");
+    for (const i of HUB_ITEMS) expect(screen, i.key).toContain(`case "${i.key}":`);
+    expect(readFileSync(resolve(__dirname, "../../app/_layout.tsx"), "utf8")).toContain('name="hub/[key]"');
+  });
+  it("your own reputation pill opens Reputation", () => {
+    const pill = readFileSync(resolve(__dirname, "../profile/ReputationPill.tsx"), "utf8");
+    expect(pill).toMatch(/own \? router\.push\("\/hub\/reputation"/);
+  });
+});

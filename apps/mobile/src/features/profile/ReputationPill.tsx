@@ -4,6 +4,7 @@
  */
 import type { ProfileReputation } from "@frenzsave/sdk";
 import { LinearGradient } from "expo-linear-gradient";
+import { useRouter, type Href } from "expo-router";
 import { Alert, Pressable } from "react-native";
 
 import { AppText, Icon } from "@/components/ui";
@@ -13,12 +14,15 @@ import { reputationLine } from "./visitor-profile";
 
 export function ReputationPill({ reputation, own = false }: { reputation: ProfileReputation; own?: boolean }) {
   const { theme } = useTheme();
+  const router = useRouter();
   const fg = theme.colors.onGradient;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Reputation: ${reputation.rank.name}`}
-      onPress={() => Alert.alert(`${reputation.rank.name} rank`, reputationLine(reputation, own))}
+      accessibilityHint={own ? "Shows all ranks and how to rank up" : undefined}
+      // your own pill opens Reputation (every rank, how to rank up); someone else's says what it is
+      onPress={() => (own ? router.push("/hub/reputation" as Href) : Alert.alert(`${reputation.rank.name} rank`, reputationLine(reputation, own)))}
       hitSlop={6}
     >
       <LinearGradient

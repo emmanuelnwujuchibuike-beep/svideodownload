@@ -41,6 +41,7 @@ import {
   Notice,
   Screen,
 } from "@/components/ui";
+import { HubTiles } from "@/features/hub/HubTiles";
 import { PlanSeals } from "@/features/plan/PlanSeals";
 import { ReputationPill } from "@/features/profile/ReputationPill";
 import { coverStretch } from "@/features/me/cover-stretch";
@@ -587,6 +588,13 @@ function SignedIn({
           </GlassSurface>
         </Pressable>
       </View>
+
+      {/* Your profile hub (owner 2026-12-19): reputation and its ranks, achievements, health, time capsules and more */}
+      {limited ? null : (
+        <View style={{ marginTop: theme.spacing.xl }}>
+          <HubTiles reputation={p.reputation} />
+        </View>
+      )}
 
       {limited ? (
         <View style={{ paddingHorizontal: 20, marginTop: theme.spacing.xl }}>

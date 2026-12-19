@@ -577,7 +577,7 @@ function SignedIn({
         <WalletCard />
         <Pressable accessibilityRole="button" accessibilityLabel="Exclusive" onPress={onExclusive} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
           <GlassSurface interactive style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, padding: theme.spacing.lg, borderRadius: theme.radius.lg }}>
-            <Icon name="sparkles-outline" size={22} />
+            <Icon name="lock-closed-outline" size={22} />
             <View style={{ flex: 1 }}>
               <AppText variant="bodyStrong">Exclusive</AppText>
               <AppText variant="caption" tone="secondary" numberOfLines={1}>

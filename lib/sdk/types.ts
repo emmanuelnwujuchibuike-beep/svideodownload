@@ -659,6 +659,16 @@ export interface PostComment {
   /** A sticker gift sent on the post (`gf:<gift id>`, 0304): the gift's own snapshot, never the comment's words. */
   gift?: CommentGiftCard | null;
   imageUrl: string | null;
+  /** The clip behind a video sticker (`vs:<uuid>`); null for an emoji sticker. */
+  stickerMedia?: { videoUrl: string; posterUrl: string } | null;
+  /** A voice comment: its file, length and bars (0–100). */
+  voiceUrl?: string | null;
+  voiceDurationMs?: number | null;
+  voiceWaveform?: number[] | null;
+  /** A short video reply. */
+  videoUrl?: string | null;
+  videoDurationMs?: number | null;
+  videoThumbnailUrl?: string | null;
   likesCount: number;
   viewerLiked: boolean;
   pinned: boolean;
@@ -1362,3 +1372,35 @@ export type ExclusiveMultipartStep =
   | { action: "start"; ext: string; size: number; contentType?: string }
   | { action: "complete"; key: string; uploadId: string; parts: number }
   | { action: "abort"; key: string; uploadId: string };
+
+/* ───────────── Comment extras (POST /api/posts/:id/comments) and stickers (/api/stickers) ───────────── */
+
+/** What a comment carries besides its words: a sticker, a picture or a voice note (any one, or words alone). */
+export interface CommentExtras {
+  sticker?: string | null;
+  imageUrl?: string | null;
+  voiceUrl?: string | null;
+  voiceDurationMs?: number | null;
+  voiceWaveform?: number[] | null;
+}
+
+export interface VideoStickerClip {
+  id: string;
+  videoUrl: string;
+  posterUrl: string;
+}
+
+/** GET /api/stickers: the ids I saved (emoji and `vs:` video stickers) and the clips behind the video ones. */
+export interface MyStickers {
+  saved: string[];
+  video: VideoStickerClip[];
+}
+
+export interface VideoStickerInput {
+  videoUrl: string;
+  posterUrl: string;
+  durationMs: number;
+  width: number;
+  height: number;
+  mime: "video/mp4" | "video/webm";
+}

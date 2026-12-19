@@ -4,17 +4,15 @@ import { z } from "zod";
 import { isStickerId } from "@/lib/social/stickers";
 import { videoStickerUuid } from "@/lib/social/video-stickers";
 import { loadVideoStickers, videoStickerUsable } from "@/lib/social/video-stickers-server";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** GET /api/stickers — the signed-in member's saved sticker ids. */
-export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export async function GET(request: Request) {
+  // cookie on the website, Bearer in the native app
+  const { supabase, user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ saved: [], video: [] });
 
   try {
@@ -39,10 +37,8 @@ const schema = z.object({ sticker: z.string().max(40) });
 
 /** POST /api/stickers — save a sticker to your collection. */
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // cookie on the website, Bearer in the native app
+  const { supabase, user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   let body: unknown;
@@ -66,10 +62,8 @@ export async function POST(request: Request) {
 
 /** DELETE /api/stickers?sticker=id — remove a saved sticker. */
 export async function DELETE(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // cookie on the website, Bearer in the native app
+  const { supabase, user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const sticker = new URL(request.url).searchParams.get("sticker") ?? "";

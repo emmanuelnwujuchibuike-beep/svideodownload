@@ -5,7 +5,7 @@
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, View, type ViewStyle } from "react-native";
 
 import { GlassButton, GlassSurface } from "@/components/Glass";
 import { AppText, Icon } from "@/components/ui";
@@ -17,7 +17,21 @@ import { voiceNote, type LocalAttachment } from "./send-files";
 const LIVE_BARS = 34;
 const TICK_MS = 100;
 
-export function VoiceRecorder({ onSend, onCancel, onError }: { onSend(a: LocalAttachment): void; onCancel(): void; onError(message: string): void }) {
+export function VoiceRecorder({
+  onSend,
+  onCancel,
+  onError,
+  maxMs = VOICE_MAX_MS,
+  solid = false,
+}: {
+  onSend(a: LocalAttachment): void;
+  onCancel(): void;
+  onError(message: string): void;
+  /** The longest note: 5 minutes in chat, 3 for a voice comment. */
+  maxMs?: number;
+  /** Plain surfaces instead of glass (inside the solid comment sheet). */
+  solid?: boolean;
+}) {
   const { theme } = useTheme();
   const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000, isMeteringEnabled: true });
   const [levels, setLevels] = useState<number[]>([]);
@@ -66,7 +80,7 @@ export function VoiceRecorder({ onSend, onCancel, onError }: { onSend(a: LocalAt
           setLevels((l) => [...l.slice(-(LIVE_BARS - 1)), level]);
           const ms = Date.now() - started.current;
           setElapsed(ms);
-          if (ms >= VOICE_MAX_MS) void finishRef.current(true);
+          if (ms >= maxMs) void finishRef.current(true);
         }, TICK_MS);
       } catch {
         onError("Voice recording couldn't start on this phone. Try again.");
@@ -88,8 +102,14 @@ export function VoiceRecorder({ onSend, onCancel, onError }: { onSend(a: LocalAt
   const bars = waveformFrom(levels.length ? levels : [-60], LIVE_BARS);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
-      <GlassButton icon="trash-outline" accessibilityLabel="Delete voice note" size={46} onPress={() => void finish(false)} />
-      <GlassSurface style={{ flex: 1, borderRadius: 23, height: 46, flexDirection: "row", alignItems: "center", paddingHorizontal: theme.spacing.md, gap: 8 }}>
+      {solid ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Delete voice note" onPress={() => void finish(false)} style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.fill }}>
+          <Icon name="trash-outline" size={20} color={theme.colors.text} />
+        </Pressable>
+      ) : (
+        <GlassButton icon="trash-outline" accessibilityLabel="Delete voice note" size={46} onPress={() => void finish(false)} />
+      )}
+      <Surface solid={solid} style={{ flex: 1, borderRadius: 23, height: 46, flexDirection: "row", alignItems: "center", paddingHorizontal: theme.spacing.md, gap: 8 }}>
         <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: theme.colors.danger }} />
         <AppText variant="bodyStrong" style={{ fontVariant: ["tabular-nums"], minWidth: 40 }}>
           {clock(elapsed)}
@@ -99,7 +119,7 @@ export function VoiceRecorder({ onSend, onCancel, onError }: { onSend(a: LocalAt
             <View key={i} style={{ width: 3, borderRadius: 2, height: Math.max(3, (v / 100) * 28), backgroundColor: theme.colors.accentInk }} />
           ))}
         </View>
-      </GlassSurface>
+      </Surface>
       <Pressable accessibilityRole="button" accessibilityLabel="Send voice note" onPress={() => void finish(true)} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.92 : 1 }] })}>
         <LinearGradient colors={theme.colors.gradientButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" }}>
           <Icon name="arrow-up" size={22} color={theme.colors.onGradient} />
@@ -107,4 +127,9 @@ export function VoiceRecorder({ onSend, onCancel, onError }: { onSend(a: LocalAt
       </Pressable>
     </View>
   );
+}
+
+function Surface({ solid, style, children }: { solid: boolean; style: ViewStyle; children: React.ReactNode }) {
+  const { theme } = useTheme();
+  return solid ? <View style={[style, { backgroundColor: theme.colors.fill }]}>{children}</View> : <GlassSurface style={style}>{children}</GlassSurface>;
 }

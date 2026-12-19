@@ -317,7 +317,6 @@ export default function HomeScreen() {
         }}
         initialNumToRender={4}
         windowSize={7}
-        removeClippedSubviews
       />
       {/* Like the website: Search on the left, Add friends on the right (Create lives in the bottom nav). Float on scroll. */}
       <FloatingTopBar

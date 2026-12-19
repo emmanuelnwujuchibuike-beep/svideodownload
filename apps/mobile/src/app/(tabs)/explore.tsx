@@ -379,7 +379,6 @@ export default function ExploreScreen() {
         initialNumToRender={6}
         maxToRenderPerBatch={6}
         windowSize={9}
-        removeClippedSubviews
       />
     </View>
     </WatchList.Provider>

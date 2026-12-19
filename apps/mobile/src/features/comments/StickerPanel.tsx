@@ -19,7 +19,8 @@ type Tab = CommentSticker["group"] | "mine";
 
 export function StickerPanel({ onPick, signedIn }: { onPick(id: string): void; signedIn: boolean }) {
   const { theme } = useTheme();
-  const [tab, setTab] = useState<Tab>("reactions");
+  // opens on your own stickers, where Make a sticker is, as the website does (sticker-picker.tsx: "library" first)
+  const [tab, setTab] = useState<Tab>(signedIn ? "mine" : "reactions");
   const [mine, setMine] = useState<VideoStickerClip[] | null>(null);
   const [making, setMaking] = useState(false);
 

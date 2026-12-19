@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { assistantLimiter } from "@/lib/rate-limit";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,10 +40,8 @@ function systemPromptFor(mode: "polish" | "translate" | "summarize", targetLangu
 }
 
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // the website's cookie or the app's Bearer token (lib/supabase/request-client.ts)
+  const { supabase, user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   if (!ANTHROPIC_API_KEY) {

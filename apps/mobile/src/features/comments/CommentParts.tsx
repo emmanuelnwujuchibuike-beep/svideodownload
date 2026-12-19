@@ -19,7 +19,11 @@ import { getApi } from "@/lib/api";
 import { compactCount, relativeTime } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 
+import { currentPlace } from "@/features/chat/send-files";
+
 import { COMMENT_VOICE_MAX_MS, isVideoStickerId, stickerGlyph } from "./comment-stickers";
+import { canSendWith, insertMention, mentionQuery, moodOf, placeLine, toolExtras } from "./comment-tools";
+import { AssistPanel, AttachedChip, MentionList, MoodChips, ToolChip } from "./ComposerTools";
 import { likedNext, QUICK_EMOJI } from "./comment-state";
 import { StickerPanel } from "./StickerPanel";
 
@@ -35,10 +39,13 @@ export function CommentRow({
   onReply,
   highlight,
   signedIn = true,
+  onQuote,
 }: {
   c: PostComment;
   reply?: boolean;
   onReply(c: PostComment): void;
+  /** Quote reply (the website's ⋯ › Quote): absent, no Quote action. */
+  onQuote?(c: PostComment): void;
   /** The comment you just posted: tinted for a moment, so you land on it. */
   highlight?: boolean;
   signedIn?: boolean;
@@ -102,7 +109,32 @@ export function CommentRow({
             <Icon name="pin" size={12} color={theme.colors.accentInk} />
           ) : null}
         </View>
+        {moodOf(c.mood) ? (
+          <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, height: 22, borderRadius: theme.radius.pill, backgroundColor: theme.colors.accentSoft }}>
+            <AppText variant="caption" style={{ color: theme.colors.accentInk, fontSize: 12 }}>
+              {moodOf(c.mood)!.emoji} {moodOf(c.mood)!.label}
+            </AppText>
+          </View>
+        ) : null}
+        {c.quotedComment ? (
+          <View accessibilityLabel={`Quoting ${c.quotedComment.author?.displayName ?? "a comment"}`} style={{ borderLeftWidth: 3, borderLeftColor: theme.colors.accent, paddingLeft: 8, paddingVertical: 2, gap: 1 }}>
+            <AppText variant="caption" style={{ fontFamily: theme.typography.bodyStrong.fontFamily }} numberOfLines={1}>
+              {c.quotedComment.author?.displayName || (c.quotedComment.author?.handle ? `@${c.quotedComment.author.handle}` : "Comment")}
+            </AppText>
+            <AppText variant="caption" tone="secondary" numberOfLines={2}>
+              {c.quotedComment.bodySnippet || "A sticker or attachment"}
+            </AppText>
+          </View>
+        ) : null}
         {c.body ? <AppText variant="callout">{c.body}</AppText> : null}
+        {c.location ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <Icon name="location" size={14} color={theme.colors.accentInk} />
+            <AppText variant="caption" style={{ color: theme.colors.accentInk, flexShrink: 1 }} numberOfLines={1}>
+              {placeLine(c.location)}
+            </AppText>
+          </View>
+        ) : null}
         {c.gift ? <CommentGift gift={c.gift} /> : null}
         <CommentAttachment c={c} signedIn={signedIn} />
         {c.imageUrl ? (
@@ -117,7 +149,7 @@ export function CommentRow({
             }}
           />
         ) : null}
-        {!c.body && !c.imageUrl && !c.gift && !hasAttachment(c) ? (
+        {!c.body && !c.imageUrl && !c.gift && !c.location && !hasAttachment(c) ? (
           <AppText variant="caption" tone="secondary">
             Shared a place.
           </AppText>
@@ -139,6 +171,13 @@ export function CommentRow({
               Reply
             </AppText>
           </Pressable>
+          {onQuote && signedIn ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Quote ${name}'s comment`} hitSlop={6} onPress={() => onQuote(c)}>
+              <AppText variant="caption" style={{ color: theme.colors.textSecondary, fontFamily: theme.typography.bodyStrong.fontFamily }}>
+                Quote
+              </AppText>
+            </Pressable>
+          ) : null}
           {signedIn && !c.canDelete ? (
             // Report on every comment that isn't yours (Community Guidelines; App Store 1.2)
             <Pressable accessibilityRole="button" accessibilityLabel={`Report ${name}'s comment`} hitSlop={6} onPress={() => reportComment(c.id)}>
@@ -281,9 +320,17 @@ export function CommentComposer({
   onCancelReply,
   onSend,
   onNeedSignIn,
+  quoted,
+  onCancelQuote,
+  onCreatePoll,
 }: {
   /** Where "Sign in to comment" goes; the sheet closes itself first. Default: the sign-in page. */
   onNeedSignIn?(): void;
+  /** Quote reply: the comment being quoted (any on the post), and how to drop it. */
+  quoted?: PostComment | null;
+  onCancelQuote?(): void;
+  /** The post's owner adds a poll (the post page); absent, no Poll tool. */
+  onCreatePoll?(): void;
   signedIn: boolean;
   canComment: boolean;
   replyTo: PostComment | null;
@@ -296,9 +343,15 @@ export function CommentComposer({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
-  const [panel, setPanel] = useState<"none" | "stickers">("none");
-  const [recording, setRecording] = useState(false);
   const [picture, setPicture] = useState<PickedMedia | null>(null);
+  const [panel, setPanel] = useState<"none" | "stickers" | "tools" | "mood" | "assist">("none");
+  const [mood, setMood] = useState<string | null>(null);
+  const [place, setPlace] = useState<{ lat: number; lng: number; label: string | null } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const attached = { mood, place, quotedId: quoted?.id ?? null };
+  const mention = mentionQuery(draft);
+  const ready = canSendWith(draft, attached, !!picture);
+  const [recording, setRecording] = useState(false);
 
   const landed = () => {
     // owner 2026-12-19: "it should immediately take me to the comment not stuck in placeholder like am still typing"
@@ -321,7 +374,7 @@ export function CommentComposer({
   }
   async function send() {
     const body = draft.trim();
-    if (!body && !picture) return;
+    if (!ready) return;
     let imageUrl: string | undefined;
     if (picture) {
       setSending(true);
@@ -333,9 +386,25 @@ export function CommentComposer({
         return;
       }
     }
-    if (await deliver(body, imageUrl ? { imageUrl } : undefined)) {
+    if (await deliver(body, { ...toolExtras(attached), ...(imageUrl ? { imageUrl } : {}) })) {
       setDraft("");
       setPicture(null);
+      setMood(null);
+      setPlace(null);
+      onCancelQuote?.();
+    }
+  }
+  async function sharePlace() {
+    setSendError(null);
+    setLocating(true);
+    try {
+      const p = await currentPlace();
+      setPlace({ lat: p.lat, lng: p.lng, label: p.label });
+      setPanel("none");
+    } catch (e) {
+      setSendError(e instanceof Error && e.message ? e.message : "Your location couldn't be found.");
+    } finally {
+      setLocating(false);
     }
   }
   async function addPicture() {
@@ -416,12 +485,36 @@ export function CommentComposer({
               </Pressable>
             </View>
           ) : null}
+          {quoted || mood || place ? (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.xs }}>
+              {quoted ? <AttachedChip text={`Quoting @${quoted.author?.handle ?? "comment"}: ${quoted.body || "a comment"}`} removeLabel="Stop quoting" onRemove={() => onCancelQuote?.()} /> : null}
+              {mood ? <AttachedChip text={`${moodOf(mood)?.emoji ?? ""} ${moodOf(mood)?.label ?? ""}`} removeLabel="Remove mood" onRemove={() => setMood(null)} /> : null}
+              {place ? <AttachedChip text={`📍 ${placeLine(place)}`} removeLabel="Remove location" onRemove={() => setPlace(null)} /> : null}
+            </View>
+          ) : null}
+          {mention ? <MentionList query={mention} onPick={(h) => setDraft((d) => insertMention(d, h))} /> : null}
+          {panel === "tools" || panel === "mood" ? (
+            <View style={{ gap: theme.spacing.sm }}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.xs }}>
+                <ToolChip icon="pricetag-outline" label="Mood" active={panel === "mood" || !!mood} onPress={() => setPanel((p) => (p === "mood" ? "tools" : "mood"))} />
+                <ToolChip icon="create-outline" label="Write with AI" onPress={() => setPanel("assist")} />
+                <ToolChip icon="location-outline" label="Location" active={!!place} busy={locating} onPress={() => void sharePlace()} />
+                {onCreatePoll ? <ToolChip icon="stats-chart-outline" label="Poll" onPress={() => (setPanel("none"), onCreatePoll())} /> : null}
+              </View>
+              {panel === "mood" ? <MoodChips value={mood} onPick={(m) => (setMood(m), setPanel("none"))} /> : null}
+            </View>
+          ) : null}
+          {panel === "assist" ? <AssistPanel draft={draft} onUse={setDraft} onClose={() => setPanel("none")} /> : null}
           <View style={{ flexDirection: "row", alignItems: "flex-end", gap: theme.spacing.xs }}>
             {tool("happy-outline", panel === "stickers" ? "Hide stickers" : "Stickers", () => {
               Keyboard.dismiss();
               setPanel((p) => (p === "stickers" ? "none" : "stickers"));
             }, panel === "stickers")}
             {tool("image-outline", "Add a picture", () => void addPicture())}
+            {tool("add-circle-outline", panel === "tools" || panel === "mood" ? "Hide more tools" : "More: mood, AI, location", () => {
+              Keyboard.dismiss();
+              setPanel((p) => (p === "tools" || p === "mood" ? "none" : "tools"));
+            }, panel === "tools" || panel === "mood")}
             <TextInput
               ref={input}
               accessibilityLabel="Write a comment"
@@ -429,12 +522,12 @@ export function CommentComposer({
               placeholderTextColor={theme.colors.textSecondary}
               value={draft}
               onChangeText={setDraft}
-              onFocus={() => setPanel("none")}
+              onFocus={() => setPanel((p) => (p === "assist" ? p : "none"))}
               multiline
               maxLength={1000}
               style={{ flex: 1, minHeight: 44, maxHeight: 120, borderRadius: 22, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.fill, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, color: theme.colors.text, fontFamily: theme.typography.body.fontFamily, fontSize: 16 }}
             />
-            {draft.trim() || picture ? (
+            {ready ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Post comment"

@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 
 import { useQuery } from "@/features/data";
 import { PostViewer } from "@/features/feed/post-viewer";
-import { getApi } from "@/lib/sdk/browser";
+import { getActions } from "@/lib/sdk/browser-actions";
 import type { FeedItem } from "@/lib/social/home-feed";
 import { cn, formatCompactNumber } from "@/lib/utils";
 
@@ -22,7 +22,7 @@ export function FeaturedHero({ initialItems }: { initialItems?: FeedItem[] }) {
     "home-feed:featured",
     async () => {
       try {
-        const d = await getApi().action<{ items: FeedItem[] }>("/api/home-feed", { method: "GET", query: { sort: "trending", limit: 10 } });
+        const d = await getActions().action<{ items: FeedItem[] }>("/api/home-feed", { method: "GET", query: { sort: "trending", limit: 10 } });
         return (d.items ?? []).filter((i) => i.thumbnailUrl).slice(0, 6);
       } catch {
         return [];

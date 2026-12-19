@@ -13,7 +13,7 @@ import { FadeImage } from "@/features/ui/fade-image";
 
 import { ModuleIconBadge } from "@/components/icons/module-icon-badge";
 import { useQuery } from "@/features/data";
-import { getApi } from "@/lib/sdk/browser";
+import { getActions } from "@/lib/sdk/browser-actions";
 import type { FeedItem } from "@/lib/social/home-feed";
 import { formatCompactNumber } from "@/lib/utils";
 
@@ -57,7 +57,7 @@ export function TrendingReels({ initialItems }: { initialItems?: FeedItem[] }) {
         // this rail (the "shows then disappears" bug). If a revalidation
         // errors or comes back empty, keep whatever we're already showing
         // instead of vanishing the section.
-        const d = await getApi().action<{ items: FeedItem[] }>("/api/reels", { method: "GET", query: { sort: "trending", limit: 15 } });
+        const d = await getActions().action<{ items: FeedItem[] }>("/api/reels", { method: "GET", query: { sort: "trending", limit: 15 } });
         const fresh = (d.items ?? []).filter((i) => i.mediaKind === "video").slice(0, 8);
         return fresh.length > 0 ? fresh : (initialItems ?? []);
       } catch {

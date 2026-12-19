@@ -7,6 +7,7 @@ import {
   type CommentsResponse,
   type FeedItem,
   type PostComment,
+  type PostPoll,
 } from "@frenzsave/sdk";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -25,7 +26,11 @@ import { toggled } from "@/features/feed/feed-state";
 import { takePrefetchedPost } from "@/features/feed/post-prefetch";
 import { FeedCard } from "@/features/feed/FeedCard";
 import { CommentComposer, CommentRow, groupHas, messageFor, POSTED_TINT_MS } from "@/features/comments/CommentParts";
+import { PollComposerSheet } from "@/features/chat/ChatSheets";
+import { PostPollCard } from "@/features/comments/PostPollCard";
 import { getApi } from "@/lib/api";
+import { avoidOffset, composerBottom } from "@/components/keyboard-space";
+import { useKeyboardUp } from "@/components/useKeyboardUp";
 import { useTheme } from "@/theme/ThemeProvider";
 
 type Loaded = {
@@ -51,10 +56,28 @@ export default function PostScreen() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [item, setItem] = useState<FeedItem | null>(null);
   const [replyTo, setReplyTo] = useState<PostComment | null>(null);
+  const [quoted, setQuoted] = useState<PostComment | null>(null);
   // the comment you just posted: the page scrolls to it and tints it (owner 2026-12-19: "take me to the comment")
   const [posted, setPosted] = useState<string | null>(null);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const listTop = useRef(0);
+  // the post's poll (the website's post page draws it above the comments); fails open: no poll, nothing drawn
+  const [poll, setPoll] = useState<{ key: string; poll: PostPoll | null } | null>(null);
+  const [pollNonce, setPollNonce] = useState(0);
+  const [pollEditor, setPollEditor] = useState(false);
+  const pollKey = `${key}|${pollNonce}`;
+  useEffect(() => {
+    if (!id) return;
+    const ctl = new AbortController();
+    getApi()
+      .postPoll(id, ctl.signal)
+      .then(
+        (p) => !ctl.signal.aborted && setPoll({ key: pollKey, poll: p }),
+        () => undefined,
+      );
+    return () => ctl.abort();
+  }, [id, pollKey]);
+  const shownPoll = poll?.key === pollKey ? poll.poll : poll?.poll ?? null;
 
   useEffect(() => {
     if (!id) return;
@@ -100,12 +123,14 @@ export default function PostScreen() {
   }
 
   const comments = current?.comments;
+  const keyboardUp = useKeyboardUp();
 
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: theme.colors.background }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={insets.top + 44}
+      // the bar is see-through on iPhone (app/_layout.tsx headerTransparent): nothing to add above the keyboard
+      keyboardVerticalOffset={avoidOffset({ headerHeight: insets.top + 44, headerSeeThrough: Platform.OS === "ios" })}
     >
       <ScrollView
         ref={scroll}
@@ -156,6 +181,11 @@ export default function PostScreen() {
                 paddingTop: theme.spacing.md,
               }}
             >
+              {shownPoll ? (
+                <View style={{ marginBottom: theme.spacing.md }}>
+                  <PostPollCard key={`${shownPoll.id}:${pollNonce}`} poll={shownPoll} signedIn={signedIn} onNeedSignIn={() => router.push("/sign-in")} onEdit={() => setPollEditor(true)} onRemoved={() => setPollNonce((n) => n + 1)} />
+                </View>
+              ) : null}
               <AppText variant="heading">Comments</AppText>
               {!comments && current?.commentsDone === false ? (
                 <ActivityIndicator style={{ marginVertical: theme.spacing.md }} color={theme.colors.textSecondary} />
@@ -169,7 +199,7 @@ export default function PostScreen() {
                       if (groupHas(c, posted)) scroll.current?.scrollTo({ y: Math.max(0, listTop.current + e.nativeEvent.layout.y - 12), animated: true });
                     }}
                   >
-                    <CommentRow c={c} signedIn={signedIn} highlight={c.id === posted} onReply={setReplyTo} />
+                    <CommentRow c={c} signedIn={signedIn} highlight={c.id === posted} onReply={setReplyTo} onQuote={setQuoted} />
                     {c.replies.map((r) => (
                       <CommentRow
                         key={r.id}
@@ -178,6 +208,7 @@ export default function PostScreen() {
                         signedIn={signedIn}
                         highlight={r.id === posted}
                         onReply={() => setReplyTo(c)}
+                        onQuote={setQuoted}
                       />
                     ))}
                   </View>
@@ -205,7 +236,7 @@ export default function PostScreen() {
             backgroundColor: theme.colors.background,
             paddingHorizontal: theme.spacing.lg,
             paddingTop: theme.spacing.sm,
-            paddingBottom: insets.bottom + theme.spacing.sm,
+            paddingBottom: composerBottom(insets.bottom, keyboardUp, theme.spacing.sm),
             gap: theme.spacing.sm,
           }}
         >
@@ -213,6 +244,9 @@ export default function PostScreen() {
             signedIn={signedIn}
             canComment={!comments || comments.canComment}
             replyTo={replyTo}
+            onCreatePoll={post.isOwner ? () => setPollEditor(true) : undefined}
+            quoted={quoted}
+            onCancelQuote={() => setQuoted(null)}
             onCancelReply={() => setReplyTo(null)}
             onSend={async (body, extras) => {
               const r = await getApi().addComment(String(id), body, replyTo?.id ?? null, extras);
@@ -223,6 +257,17 @@ export default function PostScreen() {
             }}
           />
         </View>
+      ) : null}
+      {post?.isOwner ? (
+        <PollComposerSheet
+          visible={pollEditor}
+          sendLabel={shownPoll ? "Replace poll" : "Add poll"}
+          submit={async (question, options) => {
+            await getApi().createPostPoll(post.id, { question, options });
+          }}
+          onClose={() => setPollEditor(false)}
+          onSent={() => setPollNonce((n) => n + 1)}
+        />
       ) : null}
     </KeyboardAvoidingView>
   );

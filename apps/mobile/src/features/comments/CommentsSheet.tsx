@@ -22,6 +22,7 @@ export function CommentsSheet({ item, signedIn, onClose, onPosted, onNeedSignIn 
   const { theme } = useTheme();
   const [nonce, setNonce] = useState(0);
   const [replyTo, setReplyTo] = useState<PostComment | null>(null);
+  const [quoted, setQuoted] = useState<PostComment | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   // the comment you just posted: the list scrolls to it and tints it (owner 2026-12-19: "take me to the comment")
   const [posted, setPosted] = useState<string | null>(null);
@@ -73,9 +74,9 @@ export function CommentsSheet({ item, signedIn, onClose, onPosted, onNeedSignIn 
                 if (groupHas(c, posted)) scroll.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 8), animated: true });
               }}
             >
-              <CommentRow c={c} signedIn={signedIn} highlight={c.id === posted} onReply={setReplyTo} />
+              <CommentRow c={c} signedIn={signedIn} highlight={c.id === posted} onReply={setReplyTo} onQuote={setQuoted} />
               {c.replies.map((r) => (
-                <CommentRow key={r.id} c={r} reply signedIn={signedIn} highlight={r.id === posted} onReply={() => setReplyTo(c)} />
+                <CommentRow key={r.id} c={r} reply signedIn={signedIn} highlight={r.id === posted} onReply={() => setReplyTo(c)} onQuote={setQuoted} />
               ))}
             </View>
           ))
@@ -91,6 +92,8 @@ export function CommentsSheet({ item, signedIn, onClose, onPosted, onNeedSignIn 
             signedIn={signedIn}
             canComment={!comments || comments.canComment}
             replyTo={replyTo}
+            quoted={quoted}
+            onCancelQuote={() => setQuoted(null)}
             onCancelReply={() => setReplyTo(null)}
             onNeedSignIn={() => {
               onClose();

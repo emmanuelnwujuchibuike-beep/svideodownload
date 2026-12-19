@@ -32,7 +32,7 @@ describe("0359: saving in the app is for Pro; 5 free saves per account and phone
   });
   it("the download sends the install id; the id is random 32-hex", () => {
     expect(read("apps/mobile/src/app/scan-rewatch.tsx")).toMatch(/"X-Frenz-Device": device/);
-    expect(read("lib/sdk/client.ts")).toMatch(/headers\["X-Frenz-Device"\] = device/);
+    expect(read("lib/sdk/transport.ts")).toMatch(/headers\["X-Frenz-Device"\] = device/);
     expect(newDeviceId()).toMatch(/^[0-9a-f]{32}$/);
     expect(newDeviceId()).not.toBe(newDeviceId());
   });

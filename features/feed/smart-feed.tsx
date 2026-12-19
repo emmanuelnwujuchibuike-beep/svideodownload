@@ -99,7 +99,7 @@ import {
 } from "@/lib/social/smart-feed";
 import { readReaderAnchor, type ScrollAnchor } from "@/lib/dom/scroll-anchor";
 import { loadFeedContinuity, saveFeedContinuity } from "@/lib/social/feed-continuity";
-import { getApi } from "@/lib/sdk/browser";
+import { getActions } from "@/lib/sdk/browser-actions";
 import { cn } from "@/lib/utils";
 
 
@@ -489,7 +489,7 @@ export function SmartFeed({
       try {
         // Through the shared SDK — same client/path (auth, dedupe, retry, timeout)
         // the native apps use.
-        const data = await getApi().action<{ items: FeedItem[]; nextOffset: number | null; adInterval?: number }>(
+        const data = await getActions().action<{ items: FeedItem[]; nextOffset: number | null; adInterval?: number }>(
           "/api/home-feed",
           {
             method: "GET",
@@ -816,7 +816,7 @@ export function SmartFeed({
 
     const checkQuietly = async () => {
       try {
-        const data = await getApi().action<{ items: FeedItem[] }>("/api/home-feed", {
+        const data = await getActions().action<{ items: FeedItem[] }>("/api/home-feed", {
           method: "GET",
           query: { sort: sortRef.current, offset: 0, limit: PAGE },
         });

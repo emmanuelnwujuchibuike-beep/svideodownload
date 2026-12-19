@@ -10,7 +10,7 @@ import { BrandLoader } from "@/features/app-shell/brand-loader";
 import { useEntitlements } from "@/features/auth/use-entitlements";
 import { ReelDeck } from "@/features/feed/reel-viewer";
 import { ReelTabs } from "@/features/reels/viewer/reel-tabs";
-import { getApi } from "@/lib/sdk/browser";
+import { getActions } from "@/lib/sdk/browser-actions";
 import type { FeedItem } from "@/lib/social/home-feed";
 import {
   clearWatchedReels,
@@ -242,7 +242,7 @@ export function ReelsFeed({
       // `exclude` only rides on page 0. Deeper pages are offsets INTO the
       // already-filtered list the server built for this open, so re-sending the
       // list would filter twice and shift every offset out from under us.
-      const res = await getApi().action<{ items: FeedItem[]; nextOffset: number | null }>("/api/reels", {
+      const res = await getActions().action<{ items: FeedItem[]; nextOffset: number | null }>("/api/reels", {
         method: "GET",
         query: {
           // AI Reels is For You's ranking over Frenz AI posts only — the same endpoint, one filter (0187)

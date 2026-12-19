@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { getApi } from "@/lib/sdk/browser";
+import { getActions } from "@/lib/sdk/browser-actions";
 
 import type { RepostAudience } from "./repost/audience";
 
@@ -75,7 +75,7 @@ export async function toggleRepost(
             ...(options?.quoteMedia ? { quoteMedia: options.quoteMedia } : {}),
           }
         : undefined;
-    const res = await getApi().action<{ reposted: boolean; count: number }>(`/api/posts/${postId}/repost`, {
+    const res = await getActions().action<{ reposted: boolean; count: number }>(`/api/posts/${postId}/repost`, {
       method: next ? "POST" : "DELETE",
       ...(body ? { body } : {}),
     });
@@ -92,12 +92,12 @@ export async function toggleRepost(
 
 /** Edit this repost's caption (15-minute server-enforced window). */
 export async function editRepostCaption(postId: string, caption: string | null): Promise<void> {
-  await getApi().action(`/api/posts/${postId}/repost`, { method: "PATCH", body: { caption } });
+  await getActions().action(`/api/posts/${postId}/repost`, { method: "PATCH", body: { caption } });
 }
 
 /** Pin or unpin this repost on the profile Reposts tab. */
 export async function setRepostPinned(postId: string, pinned: boolean): Promise<void> {
-  await getApi().action(`/api/posts/${postId}/repost`, { method: "PATCH", body: { pinned } });
+  await getActions().action(`/api/posts/${postId}/repost`, { method: "PATCH", body: { pinned } });
 }
 
 /**
@@ -108,5 +108,5 @@ export async function setRepostPinned(postId: string, pinned: boolean): Promise<
  * widening is allowed too.
  */
 export async function setRepostAudience(postId: string, audience: RepostAudience): Promise<void> {
-  await getApi().action(`/api/posts/${postId}/repost`, { method: "PATCH", body: { audience } });
+  await getActions().action(`/api/posts/${postId}/repost`, { method: "PATCH", body: { audience } });
 }

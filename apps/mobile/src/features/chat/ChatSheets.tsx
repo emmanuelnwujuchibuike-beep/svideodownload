@@ -190,7 +190,11 @@ export function PollBubble({ pollId, mine }: { pollId: string; mine: boolean }) 
   );
 }
 
-export function PollComposerSheet({ conversationId, visible, onClose, onSent }: { conversationId: string; visible: boolean; onClose(): void; onSent(): void }) {
+/**
+ * Ask a question with 2–6 options. In a chat it sends to `conversationId`; on a post (`submit`, the owner's poll under
+ * a post, app/post/[id].tsx) it attaches there instead.
+ */
+export function PollComposerSheet({ conversationId, submit, sendLabel = "Send poll", visible, onClose, onSent }: { conversationId?: string; submit?(question: string, options: string[]): Promise<void>; sendLabel?: string; visible: boolean; onClose(): void; onSent(): void }) {
   const { theme } = useTheme();
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState(["", ""]);
@@ -202,13 +206,15 @@ export function PollComposerSheet({ conversationId, visible, onClose, onSent }: 
     if (error) return;
     setBusy(true);
     try {
-      await getApi().createPoll(conversationId, question.trim(), options.map((o) => o.trim()).filter(Boolean));
+      const opts = options.map((o) => o.trim()).filter(Boolean);
+      if (submit) await submit(question.trim(), opts);
+      else if (conversationId) await getApi().createPoll(conversationId, question.trim(), opts);
       setQuestion("");
       setOptions(["", ""]);
       onSent();
       onClose();
-    } catch {
-      Alert.alert("Poll not sent", "Check your connection and try again.");
+    } catch (e) {
+      Alert.alert("Poll not sent", e instanceof Error && e.message ? e.message : "Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -238,7 +244,7 @@ export function PollComposerSheet({ conversationId, visible, onClose, onSent }: 
         ))}
         {options.length < 6 ? <Button label="Add option" variant="outline" icon="add" onPress={() => setOptions((prev) => [...prev, ""])} /> : null}
         <View style={{ height: theme.spacing.sm }} />
-        <Button label="Send poll" icon="stats-chart" loading={busy} disabled={!!error || busy} onPress={() => void send()} />
+        <Button label={sendLabel} icon="stats-chart" loading={busy} disabled={!!error || busy} onPress={() => void send()} />
         {error && (question || options.some(Boolean)) ? (
           <AppText variant="caption" tone="secondary" style={{ textAlign: "center" }}>
             {error}

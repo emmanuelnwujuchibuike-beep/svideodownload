@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 
 import { FadeImage } from "@/features/ui/fade-image";
 import { muteInstant, unmuteWithFade } from "@/lib/media/audio-playback";
-import { getApi } from "@/lib/sdk/browser";
+import { getActions } from "@/lib/sdk/browser-actions";
 import type { DiscoveryItem, DiscoveryResult } from "@/lib/social/discovery";
 import { cn } from "@/lib/utils";
 import { profilePath } from "@/lib/social/profile-url";
@@ -89,7 +89,7 @@ function Deck({
     if (loadingMore.current || offset === null) return;
     loadingMore.current = true;
     try {
-      const d = await getApi().action<DiscoveryResult>("/api/discovery", {
+      const d = await getActions().action<DiscoveryResult>("/api/discovery", {
         method: "GET",
         query: { offset, limit: 12 },
       });

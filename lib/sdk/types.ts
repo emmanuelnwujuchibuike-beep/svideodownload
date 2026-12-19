@@ -823,6 +823,12 @@ export interface PostComment {
   videoUrl?: string | null;
   videoDurationMs?: number | null;
   videoThumbnailUrl?: string | null;
+  /** A mood tag id (COMMENT_MOODS). Older servers leave it out. */
+  mood?: string | null;
+  /** A location comment. */
+  location?: { lat: number; lng: number; label: string | null } | null;
+  /** Quote reply: a snippet of the quoted comment on the same post. */
+  quotedComment?: { id: string; author: CommentAuthor | null; bodySnippet: string } | null;
   likesCount: number;
   viewerLiked: boolean;
   pinned: boolean;
@@ -1608,7 +1614,44 @@ export interface CommentExtras {
   voiceUrl?: string | null;
   voiceDurationMs?: number | null;
   voiceWaveform?: number[] | null;
+  /** A mood tag (COMMENT_MOODS id). */
+  mood?: string | null;
+  /** Quote reply: any comment on the same post. */
+  quotedCommentId?: string | null;
+  /** A location comment. */
+  locationLat?: number | null;
+  locationLng?: number | null;
+  locationLabel?: string | null;
 }
+
+/** Comment mood tags (lib/social/comment-meta.ts COMMENT_MOODS; a test keeps them equal). */
+export const COMMENT_MOODS = [
+  { id: "question", label: "Question", emoji: "❓" },
+  { id: "opinion", label: "Opinion", emoji: "💭" },
+  { id: "tip", label: "Tip", emoji: "💡" },
+  { id: "news", label: "News", emoji: "📰" },
+  { id: "tutorial", label: "Tutorial", emoji: "🛠️" },
+  { id: "funny", label: "Funny", emoji: "😂" },
+  { id: "feedback", label: "Feedback", emoji: "📝" },
+  { id: "announcement", label: "Announcement", emoji: "📣" },
+] as const;
+
+/** GET /api/posts/[id]/poll — a post's poll (lib/social/polls.ts PollView). */
+export interface PostPoll {
+  id: string;
+  postId: string;
+  question: string;
+  allowMultiple: boolean;
+  closesAt: string | null;
+  closed: boolean;
+  totalVotes: number;
+  options: { id: string; label: string; votesCount: number; publicVoters: { handle: string; displayName: string; avatarUrl: string | null }[] }[];
+  isOwner: boolean;
+  viewerVote: { optionId: string; isPublic: boolean } | null;
+}
+
+/** POST /api/comments/assist — what the writing assist does to a draft. */
+export type CommentAssistMode = "polish" | "translate" | "summarize";
 
 export interface VideoStickerClip {
   id: string;

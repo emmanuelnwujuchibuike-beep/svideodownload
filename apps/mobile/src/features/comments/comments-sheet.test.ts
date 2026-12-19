@@ -35,3 +35,23 @@ describe("Reels comments", () => {
     expect(reelCommentProblems('router.push(`/post/${id}`) label="Comments" onPress={() => onComments(item)} <CommentsSheet')).toContain("opens the post page");
   });
 });
+
+/* Owner 2026-12-19: "the comment sheet at the bottom, the gift and all from the website" — the website's ViewerCommentBar. */
+export const reelFootProblems = (src: string): string[] => {
+  const out: string[] = [];
+  if (!/Add a comment…/.test(src)) out.push("no comment bar");
+  if (!/accessibilityLabel=\{`Add a comment\.[^`]*`\}\s*onPress=\{\(\) => onComments\(item\)\}/.test(src)) out.push("bar doesn't open the comments sheet");
+  if (!/<GiftSheet[\s\S]*?postId=\{giftFor\?\.id \?\? null\}/.test(src)) out.push("no reel gift");
+  if (!/onPress=\{\(\) => onGift\(item\)\}/.test(src)) out.push("gift button does nothing");
+  if (!/onPress=\{\(\) => onFollow\(item\)\}/.test(src)) out.push("no follow");
+  return out;
+};
+
+describe("Reels foot, as on the website", () => {
+  it("a comment bar opening the sheet, a gift button and Follow by the name", () => {
+    expect(reelFootProblems(read("app/reels.tsx"))).toEqual([]);
+  });
+  it("the check has teeth", () => {
+    expect(reelFootProblems("<View />")).toEqual(["no comment bar", "bar doesn't open the comments sheet", "no reel gift", "gift button does nothing", "no follow"]);
+  });
+});

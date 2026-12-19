@@ -735,6 +735,22 @@ export interface StoryRingItem {
   allowReplies?: boolean;
 }
 
+/** GET /api/stories/:id/views — the author's own "Seen by". Totals are real counts; null = not counted yet (never a made-up 0). */
+export interface StoryViewer {
+  id: string;
+  handle: string | null;
+  displayName: string | null;
+  avatarUrl: string | null;
+  viewedAt: string;
+  screenshotted: boolean;
+  reacted: boolean;
+}
+export interface StoryViewers {
+  screenshotAlerts: boolean;
+  totals: { viewers: number; reactions: number | null; reshares: number | null };
+  viewers: StoryViewer[];
+}
+
 export interface StoryRing {
   userId: string;
   handle: string;

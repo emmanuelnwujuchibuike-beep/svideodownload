@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiQuoteAnswer, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish, StoryRing, AgeState, ExclusiveFeedPage, ExclusivePostOpen } from "./types";
+import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiQuoteAnswer, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish, StoryRing, StoryViewers, AgeState, ExclusiveFeedPage, ExclusivePostOpen } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -383,6 +383,26 @@ export class FrenzsaveClient {
   /** Active stories grouped by author, as the website's rings (GET /api/stories). */
   async storyRings(scope: "all" | "friends" | "following" = "all", signal?: AbortSignal): Promise<StoryRing[]> {
     return (await this.action<{ groups?: StoryRing[] }>(`/api/stories?scope=${scope}`, { signal })).groups ?? [];
+  }
+  /** Reply to a story (or react: Love it, Fire, Wow, the heart) — a DM to its author. `clientId` makes a retry the same message. */
+  replyToStory(toUserId: string, text: string, opts: { storyId?: string; reaction?: boolean; clientId?: string } = {}): Promise<{ ok: true }> {
+    return this.action(`/api/stories/reply`, { method: "POST", body: { toUserId, text, ...opts } });
+  }
+  /** The 1:1 chat a sticker gift for this story goes into — found or created only when Send is pressed. */
+  storyGiftConversation(storyId: string): Promise<{ conversationId: string }> {
+    return this.action(`/api/stories/${enc(storyId)}/gift-conversation`, { method: "POST" });
+  }
+  /** Who saw my story (the author only): real totals and the newest 200 viewers. */
+  storyViewers(storyId: string, signal?: AbortSignal): Promise<StoryViewers> {
+    return this.action(`/api/stories/${enc(storyId)}/views`, { signal });
+  }
+  /** End my own story: it leaves every ring at once. */
+  deleteStory(storyId: string): Promise<{ ok: true }> {
+    return this.action(`/api/stories/${enc(storyId)}`, { method: "DELETE" });
+  }
+  /** My story's "Allow replies" switch. */
+  setStoryAllowReplies(storyId: string, allowReplies: boolean): Promise<{ ok: true; allowReplies: boolean }> {
+    return this.action(`/api/stories/${enc(storyId)}`, { method: "PATCH", body: { allowReplies } });
   }
   /** Record that I watched a story. `recorded` is true only when the view row exists (the ring then counts as seen). */
   viewStory(storyId: string): Promise<{ ok: true; recorded: boolean; available: boolean }> {

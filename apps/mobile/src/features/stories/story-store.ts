@@ -8,7 +8,7 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { getApi } from "@/lib/api";
 
-import { withSeen } from "./story-rules";
+import { withSeen, withoutStory } from "./story-rules";
 
 type State = { key: string | null; rings: StoryRing[]; at: number };
 let state: State = { key: null, rings: [], at: 0 };
@@ -47,6 +47,11 @@ export function storyRingsNow(): StoryRing[] {
 
 export function markStorySeen(storyId: string) {
   set({ ...state, rings: withSeen(state.rings, storyId) });
+}
+
+/** Your story deleted: it leaves the rail at once. */
+export function dropStory(storyId: string) {
+  set({ ...state, rings: withoutStory(state.rings, storyId) });
 }
 
 /** Sign-out: nobody else's rings stay on screen. */

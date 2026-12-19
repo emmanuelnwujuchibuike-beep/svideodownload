@@ -3,7 +3,10 @@
  * Home's Reels tab (and closed with the glass Close), not a tab of its own.
  * Top: a glass Close, a glass pill of tabs (For You · Following · AI Reels) with the
  * white sliding pill, and Search. Right rail: the creator, heart, comments, save,
- * share, each with its real count. Bottom left: @handle, the caption, a progress line.
+ * share, each with its real count. Bottom left: @handle with Follow, the caption, a progress line.
+ * Foot (the website's ViewerCommentBar, owner 2026-12-19: "the comment sheet at the bottom, the gift and all from the
+ * website"): your face, "Add a comment…" with the count, opening the comments sheet, and the gift button (a gift on a
+ * reel lands in its comments, as on the website).
  *
  * Only the reel on screen plays; the one above and below are mounted (ready) but
  * paused, and nothing further away exists — no decoding nobody watches (the
@@ -38,6 +41,8 @@ import { useFeed } from "@/features/feed/use-feed";
 import { env } from "@/lib/env";
 import { compactCount } from "@/lib/format";
 import { CommentsSheet } from "@/features/comments/CommentsSheet";
+import { GiftSheet } from "@/features/gift/GiftSheet";
+import { useMe } from "@/features/me/use-me";
 import { useTheme } from "@/theme/ThemeProvider";
 
 export type ReelsTab = "for_you" | "following" | "ai";
@@ -115,9 +120,19 @@ const Reel = memo(function Reel({
   onToggleMute,
   onReact,
   onComments,
+  onGift,
+  onFollow,
+  onOpenProfile,
+  viewerAvatar,
 }: {
   /** Opens the comments in a sheet over the reel (features/comments/CommentsSheet.tsx). */
   onComments(item: FeedItem): void;
+  /** The gift sheet for this reel's creator (the gift lands in the reel's comments). */
+  onGift(item: FeedItem): void;
+  onFollow(item: FeedItem): void;
+  onOpenProfile(item: FeedItem): void;
+  /** Your own photo in the comment bar — "you are the one who would be typing". */
+  viewerAvatar: string | null;
   item: FeedItem;
   active: boolean;
   height: number;
@@ -212,7 +227,7 @@ const Reel = memo(function Reel({
         style={{
           position: "absolute",
           right: 12,
-          bottom: 64,
+          bottom: 64 + COMMENT_BAR,
           alignItems: "center",
           gap: 20,
         }}
@@ -265,17 +280,26 @@ const Reel = memo(function Reel({
           position: "absolute",
           left: 16,
           right: 84,
-          bottom: 30,
+          bottom: 30 + COMMENT_BAR,
           gap: 8,
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <AppText
-            variant="heading"
-            style={{ color: theme.colors.onGradient, fontSize: 17 }}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${item.publisher.displayName || item.publisher.handle}'s profile`}
+            onPress={() => onOpenProfile(item)}
+            hitSlop={6}
+            style={{ flexShrink: 1 }}
           >
-            @{item.publisher.handle}
-          </AppText>
+            <AppText
+              variant="heading"
+              numberOfLines={1}
+              style={{ color: theme.colors.onGradient, fontSize: 17 }}
+            >
+              @{item.publisher.handle}
+            </AppText>
+          </Pressable>
           {item.publisher.isVerified ? (
             <Icon
               name="checkmark-circle"
@@ -299,6 +323,30 @@ const Reel = memo(function Reel({
                 AI
               </AppText>
             </View>
+          ) : null}
+          {/* Follow is one tap; unfollowing stays on the profile, never one stray tap away (the website's rule) */}
+          {!item.isFollowing && !item.isOwner ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Follow ${item.publisher.displayName || item.publisher.handle}`}
+              onPress={() => onFollow(item)}
+              hitSlop={6}
+              style={({ pressed }) => ({
+                marginLeft: 4,
+                paddingHorizontal: 12,
+                height: 28,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: theme.colors.onGradient,
+                alignItems: "center",
+                justifyContent: "center",
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <AppText variant="label" style={{ color: theme.colors.onGradient }}>
+                Follow
+              </AppText>
+            </Pressable>
           ) : null}
         </View>
         {caption ? (
@@ -326,7 +374,7 @@ const Reel = memo(function Reel({
             position: "absolute",
             left: 16,
             right: 16,
-            bottom: 14,
+            bottom: COMMENT_BAR + 8,
             height: 2.5,
             borderRadius: 2,
             backgroundColor: theme.colors.onGradientFaint,
@@ -342,6 +390,73 @@ const Reel = memo(function Reel({
           />
         </View>
       ) : null}
+      <View
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: COMMENT_BAR,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          paddingHorizontal: 12,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: theme.colors.mediaGlassBorder,
+          backgroundColor: theme.colors.mediaGlass,
+        }}
+      >
+        {viewerAvatar ? (
+          <Image source={{ uri: viewerAvatar }} style={{ width: 32, height: 32, borderRadius: 16 }} accessibilityIgnoresInvertColors />
+        ) : (
+          <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.onGradientSoft }}>
+            <Icon name="person" size={16} color={theme.colors.onGradient} />
+          </View>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Add a comment. ${item.commentsCount} comments`}
+          onPress={() => onComments(item)}
+          style={{
+            flex: 1,
+            height: 38,
+            borderRadius: 19,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: theme.colors.mediaGlassBorder,
+            flexDirection: "row",
+            alignItems: "center",
+            paddingHorizontal: 14,
+            gap: 6,
+          }}
+        >
+          <AppText numberOfLines={1} style={{ flex: 1, color: theme.colors.onMediaMuted }}>
+            Add a comment…
+          </AppText>
+          {item.commentsCount > 0 ? (
+            <AppText variant="caption" style={{ color: theme.colors.onMediaMuted }}>
+              {compactCount(item.commentsCount)}
+            </AppText>
+          ) : null}
+        </Pressable>
+        {!item.isOwner ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Send ${item.publisher.displayName || item.publisher.handle} a gift`}
+            onPress={() => onGift(item)}
+            style={({ pressed }) => ({
+              width: 38,
+              height: 38,
+              borderRadius: 19,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: theme.colors.onGradientSoft,
+              transform: [{ scale: pressed ? 0.92 : 1 }],
+            })}
+          >
+            <Icon name="gift-outline" size={18} color={theme.colors.onGradient} />
+          </Pressable>
+        ) : null}
+      </View>
       {showMute && active && uri ? (
         <View
           pointerEvents="none"
@@ -364,6 +479,9 @@ const Reel = memo(function Reel({
     </View>
   );
 });
+
+/** The website's comment bar at the foot of every reel. */
+const COMMENT_BAR = 56;
 
 /** The reel you were on in each tab, so reopening Reels picks up where you left off (its list is kept too: feed-cache.ts). */
 const reelSpot = new Map<string, number>();
@@ -399,6 +517,9 @@ export default function ReelsScreen() {
   const [activeIndex, setActiveIndex] = useState(() => reelSpot.get(params.tab === "ai" || params.tab === "following" ? params.tab : "for_you") ?? 0);
   // the reel whose comments are open in the sheet (the reel keeps its size and keeps playing above it)
   const [commentsFor, setCommentsFor] = useState<FeedItem | null>(null);
+  const [giftFor, setGiftFor] = useState<FeedItem | null>(null);
+  const me = useMe(signedIn ? (auth.session?.user.id ?? null) : null, signedIn);
+  const viewerAvatar = me.state.status === "ready" ? (me.state.me.profile?.avatarUrl ?? null) : null;
 
   const needsSignIn = tab === "following" && !signedIn;
   const sort: FeedSort =
@@ -453,6 +574,10 @@ export default function ReelsScreen() {
                 onToggleMute={toggleMute}
                 onReact={(i, t) => void onReact(i, t)}
                 onComments={setCommentsFor}
+                onGift={(i) => (signedIn ? setGiftFor(i) : router.push("/sign-in"))}
+                onFollow={(i) => (signedIn ? void feed.follow(i) : router.push("/sign-in"))}
+                onOpenProfile={(i) => router.push({ pathname: "/u/[handle]", params: { handle: i.publisher.handle } })}
+                viewerAvatar={viewerAvatar}
               />
             )}
             // read once, when the list mounts (on opening, and on each tab, which remounts it): the reel you were on
@@ -636,6 +761,14 @@ export default function ReelsScreen() {
           onPress={() => router.push("/search")}
         />
       </View>
+      <GiftSheet
+        visible={!!giftFor}
+        conversationId={null}
+        postId={giftFor?.id ?? null}
+        recipients={giftFor ? [{ userId: giftFor.publisher.id, name: giftFor.publisher.displayName || `@${giftFor.publisher.handle}`, avatarUrl: giftFor.publisher.avatarUrl }] : []}
+        onClose={() => setGiftFor(null)}
+        onPosted={() => giftFor && feed.patch({ ...giftFor, commentsCount: giftFor.commentsCount + 1 })}
+      />
       <CommentsSheet
         item={commentsFor}
         signedIn={signedIn}

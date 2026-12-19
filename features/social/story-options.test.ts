@@ -96,7 +96,9 @@ describe("DELETE /api/stories/:id", () => {
     // the DELETE handler alone (the file also holds the "Allow replies" PATCH, which writes on the service role after an owner match)
     const file = src("app/api/stories/[id]/route.ts");
     const r = file.slice(file.indexOf("export async function DELETE"), file.indexOf("export async function PATCH"));
-    expect(file).toContain('import { createClient } from "@/lib/supabase/server";');
+    // the member's own session — cookie on web, Bearer in the app (a token-scoped client: the same RLS, never the service role)
+    expect(file).toContain('import { getRequestSupabase } from "@/lib/supabase/request-client";');
+    expect(r).toContain("const { supabase, user } = await getRequestSupabase(request);");
     expect(r).not.toContain("createAdminClient");
     // Stories Part 1 (2026-10-26): not a row delete — that lost the only record of which file the story used
     expect(r).toContain('supabase.rpc("expire_own_story", { p_story: id })');

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import type { StoryRing } from "@frenzsave/sdk";
 import { describe, expect, it } from "vitest";
 
-import { ahead, firstUnseen, orderRings, railQueue, ringSeen, step, storyAge, withSeen } from "./story-rules";
+import { ahead, firstUnseen, isSingleEmoji, orderRings, QUICK_REACTIONS, railQueue, repliesOpen, replyName, ringSeen, step, storyAge, viewersCount, viewersLine, withoutStory, withSeen } from "./story-rules";
 
 /* Owner 2026-12-18: a ring after you share a story; tap it to play; the viewer plays instantly and prefetches the next. */
 const read = (p: string) => readFileSync(resolve(__dirname, "../..", p), "utf8");
@@ -74,5 +74,77 @@ describe("🔴 wiring", () => {
     const web = resolve(__dirname, "../../../../..");
     expect(readFileSync(resolve(web, "app/api/stories/route.ts"), "utf8")).toMatch(/getRequestSupabase\(request\)/);
     expect(readFileSync(resolve(web, "app/api/stories/[id]/views/route.ts"), "utf8")).toMatch(/const \{ user \} = await getRequestSupabase\(request\);/);
+  });
+});
+
+/* Owner 2026-12-19: "Stories and reels lacks a lot, the viewer, the comment sheet at the bottom, the gift and all from the website". */
+describe("the viewer's foot, as on the website", () => {
+  const web = resolve(__dirname, "../../../../..");
+  const viewer = read("app/story.tsx");
+  const v = (id: string, displayName: string | null, handle: string | null = null) => ({ id, displayName, handle, avatarUrl: null, viewedAt: "2026-12-18T10:00:00Z", screenshotted: false, reacted: false });
+
+  it("Seen by: real first names and the real total, never a sample", () => {
+    expect(viewersLine({ viewers: [], totals: { viewers: 0, reactions: null, reshares: null } })).toBe("No viewers yet");
+    expect(viewersLine({ viewers: [v("1", "Ada Obi")], totals: { viewers: 1, reactions: 0, reshares: 0 } })).toBe("Ada");
+    expect(viewersLine({ viewers: [v("1", "Ada Obi"), v("2", null, "tunde")], totals: { viewers: 2, reactions: 0, reshares: 0 } })).toBe("Ada and tunde");
+    expect(viewersLine({ viewers: [v("1", "Ada"), v("2", "Bo")], totals: { viewers: 3, reactions: 0, reshares: 0 } })).toBe("Ada, Bo and 1 other");
+    expect(viewersLine({ viewers: [v("1", "Ada"), v("2", "Bo")], totals: { viewers: 14, reactions: 0, reshares: 0 } })).toBe("Ada, Bo and 12 others");
+    expect(viewersCount(1)).toBe("1 viewer");
+    expect(viewersCount(2)).toBe("2 viewers");
+  });
+
+  it("a one-emoji reply is a reaction; words, or two emoji, are not", () => {
+    expect(isSingleEmoji("🔥")).toBe(true);
+    expect(isSingleEmoji(" ❤️ ")).toBe(true);
+    expect(isSingleEmoji("👍🏽")).toBe(true);
+    expect(isSingleEmoji("🔥🔥")).toBe(false);
+    expect(isSingleEmoji("nice 🔥")).toBe(false);
+    expect(isSingleEmoji("")).toBe(false);
+  });
+
+  it("replies are on unless the author turned them off; the reply box speaks to a first name", () => {
+    expect(repliesOpen({})).toBe(true);
+    expect(repliesOpen({ allowReplies: true })).toBe(true);
+    expect(repliesOpen({ allowReplies: false })).toBe(false);
+    expect(replyName({ displayName: "Ada Obi", handle: "ada" })).toBe("Ada");
+    expect(replyName({ displayName: "", handle: "ada" })).toBe("ada");
+  });
+
+  it("a deleted story leaves its ring; a ring with nothing left goes", () => {
+    const left = withoutStory([me, ann], "m1");
+    expect(left.map((r) => r.userId)).toEqual(["me", "ann"]);
+    expect(left[0]!.stories.map((s) => s.id)).toEqual(["m2"]);
+    expect(withoutStory(withoutStory([me, ann], "m1"), "m2").map((r) => r.userId)).toEqual(["ann"]);
+  });
+
+  it("quick reactions are the website's three, with no sparkle glyph", () => {
+    expect(QUICK_REACTIONS.map((r) => r.emoji)).toEqual(["😍", "🔥", "😮"]);
+    expect(QUICK_REACTIONS.some((r) => /sparkle/.test(r.icon))).toBe(false);
+  });
+
+  it("the viewer has the reply bar, gift, heart, reactions, Seen by, options and the author's profile", () => {
+    expect(viewer).toMatch(/placeholder=\{`Reply to \$\{name\}…`\}/);
+    expect(viewer).toMatch(/\.replyToStory\(toUserId, t, \{ storyId, reaction: single, clientId: randomUUID\(\) \}\)/);
+    expect(viewer).toMatch(/<GiftSheet[\s\S]*?storyId=\{item\.id\}/);
+    expect(viewer).toMatch(/<SeenByBar /);
+    expect(viewer).toMatch(/\.deleteStory\(id\)/);
+    expect(viewer).toMatch(/\.setStoryAllowReplies\(item\.id, want\)/);
+    expect(viewer).toMatch(/pathname: "\/u\/\[handle\]"/);
+    // the story holds still while you type or a sheet is up
+    expect(viewer).toMatch(/const paused = held \|\| typing \|\| sheet !== null;/);
+    expect(read("features/gift/GiftSheet.tsx")).toMatch(/storyId \? \(await api\.storyGiftConversation\(storyId\)\)\.conversationId/);
+  });
+
+  it("every story route the viewer calls takes the app's Bearer token and is registered", () => {
+    const routes = ["app/api/stories/reply/route.ts", "app/api/stories/[id]/route.ts", "app/api/stories/[id]/gift-conversation/route.ts"];
+    for (const r of routes) {
+      const src = readFileSync(resolve(web, r), "utf8");
+      expect(src, r).toMatch(/await getRequestSupabase\(request\)/);
+      expect(src, r).not.toMatch(/from "@\/lib\/supabase\/server"/);
+    }
+    const reg = readFileSync(resolve(web, "lib/platform/api-registry.ts"), "utf8");
+    for (const [m, p] of [["POST", "/api/stories/reply"], ["DELETE", "/api/stories/[id]"], ["PATCH", "/api/stories/[id]"], ["POST", "/api/stories/[id]/gift-conversation"]]) {
+      expect(reg, `${m} ${p}`).toContain(`method: "${m}", path: "${p}"`);
+    }
   });
 });

@@ -15,3 +15,18 @@ describe("Me tab picture", () => {
     expect(meTabIconUrl("https://x.com", "u1", "https://a/p1.jpg")).toEqual(a);
   });
 });
+
+describe("the Me tab photo's size", () => {
+  it("is a tab-icon-sized box at 3x, so the 90 px circle never draws 90 pt wide", async () => {
+    const { meTabIconSource, ME_TAB_ICON_POINTS, ME_TAB_ICON_SCALE } = await import("./me-tab");
+    const src = meTabIconSource("https://x/i.png");
+    expect(src).toEqual({ uri: "https://x/i.png", width: 28, height: 28, scale: 3 });
+    // teeth: the box at its scale must not exceed the pixels the server sends (90), or it would draw blurry/oversized
+    expect(ME_TAB_ICON_POINTS * ME_TAB_ICON_SCALE).toBeLessThanOrEqual(90);
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const layout = readFileSync(resolve(__dirname, "../../app/(tabs)/_layout.tsx"), "utf8");
+    expect(layout).toMatch(/src=\{meTabIconSource\(face\)\}/);
+    expect(layout).not.toMatch(/src=\{\{ uri: face \}\}/);
+  });
+});

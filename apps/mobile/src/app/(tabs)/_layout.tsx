@@ -10,7 +10,7 @@ import { Image } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { useMe } from "@/features/me/use-me";
-import { meTabIconUrl } from "@/features/navigation/me-tab";
+import { meTabIconSource, meTabIconUrl } from "@/features/navigation/me-tab";
 import { TABS } from "@/features/navigation/tabs";
 import { env } from "@/lib/env";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -47,7 +47,7 @@ export default function TabsLayout() {
         <NativeTabs.Trigger key={t.name} name={t.name}>
           <NativeTabs.Trigger.Label>{t.title}</NativeTabs.Trigger.Label>
           {t.name === "profile" && face ? (
-            <NativeTabs.Trigger.Icon src={{ uri: face }} renderingMode="original" />
+            <NativeTabs.Trigger.Icon src={meTabIconSource(face)} renderingMode="original" />
           ) : (
             <NativeTabs.Trigger.Icon sf={t.sf} md={t.md} />
           )}

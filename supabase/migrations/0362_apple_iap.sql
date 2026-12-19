@@ -50,6 +50,7 @@
 --   pay_with_coins_ios()          pay_with_coins / buy_plan_with_coins for a purchase made in the iPhone app (Q1).
 --   buy_plan_with_coins_ios()
 --   store_reserve_order_ios()     the same for a digital gift card bought in the iPhone app (Q4).
+--   coin_finance_summary()        the admin's Frenz Coin finance overview (read-only).
 --   payment_provider_events       gains 'apple' (App Store Server Notifications, one row per notificationUUID).
 --
 -- Existing balances are unchanged: both restricted parts start at 0 everywhere, so every existing coin stays exactly as
@@ -433,6 +434,44 @@ begin
 end;
 $$;
 
+-- The Frenz Coin finance overview for the admin (Ecosystem 2.0, Phase 11): issued, deposits by funding source (Apple
+-- included), spending by purpose (the admin maps purposes to the five categories, lib/sdk/payments.ts), refunds,
+-- withdrawals, and what is outstanding — with the never-withdrawable parts shown separately. Read-only, from the ledger
+-- and the balance rows. Exclusive Sub is a separate system and is not in here.
+create or replace function public.coin_finance_summary() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'outstanding', (select jsonb_build_object(
+        'balance_cents', coalesce(sum(balance_cents), 0),
+        'pending_cents', coalesce(sum(pending_cents), 0),
+        'held_cents', coalesce(sum(held_cents), 0),
+        'apple_cents', coalesce(sum(apple_restricted_cents), 0),
+        'promo_cents', coalesce(sum(promo_cents), 0),
+        'withdrawable_cents', coalesce(sum(greatest(balance_cents - pending_cents - apple_restricted_cents - promo_cents, 0)), 0),
+        'wallets', count(*) filter (where balance_cents <> 0 or held_cents <> 0))
+      from public.ai_product_balances where product = 'frenz_coin'),
+    'deposits', (select coalesce(jsonb_agg(jsonb_build_object('source', src, 'count', n, 'cents', cents, 'last30_cents', cents30) order by cents desc), '[]'::jsonb)
+      from (select coalesce(nullif(metadata ->> 'source', ''), case when metadata ->> 'channel' = 'bank_transfer' then 'bank_transfer' end, nullif(metadata ->> 'provider', ''), 'other') as src,
+                   count(*) as n, sum(delta_cents) as cents, coalesce(sum(delta_cents) filter (where created_at >= now() - interval '30 days'), 0) as cents30
+              from public.ai_product_ledger
+             where product = 'frenz_coin' and kind in ('deposit', 'bonus') and delta_cents > 0 and status <> 'refunded'
+             group by 1) d),
+    'spending', (select coalesce(jsonb_agg(jsonb_build_object('purpose', g.purpose, 'count', g.n, 'cents', g.cents, 'apple_cents', coalesce(a.apple, 0), 'last30_cents', g.cents30) order by g.cents desc), '[]'::jsonb)
+      from (select coalesce(nullif(metadata ->> 'purpose', ''), 'other') as purpose, count(*) as n, -sum(delta_cents) as cents,
+                   coalesce(-sum(delta_cents) filter (where created_at >= now() - interval '30 days'), 0) as cents30
+              from public.ai_product_ledger
+             where product = 'frenz_coin' and kind = 'purchase' and status <> 'refunded'
+             group by 1) g
+      left join (select coalesce(purpose, 'other') as purpose, sum(apple_cents - restored_apple_cents) as apple
+                   from public.coin_restricted_spends group by 1) a on a.purpose = g.purpose),
+    'refunds_cents', (select coalesce(sum(delta_cents), 0) from public.ai_product_ledger where product = 'frenz_coin' and kind = 'refund'),
+    'reversals_cents', (select coalesce(-sum(delta_cents), 0) from public.ai_product_ledger where product = 'frenz_coin' and kind = 'reversal'),
+    'apple_refunds', (select jsonb_build_object('count', count(*), 'revoked_cents', coalesce(sum(revoked_cents), 0)) from public.apple_iap_transactions where status = 'revoked'),
+    'withdrawals_cents', (select coalesce(-sum(delta_cents), 0) from public.ai_product_ledger where product = 'frenz_coin' and kind in ('withdrawal', 'withdrawal_reversal')),
+    'at', now()
+  )
+$$;
+
 do $$
 begin
   execute 'drop trigger if exists coin_apple_settle on public.ai_product_balances';
@@ -448,6 +487,8 @@ begin
   execute 'revoke all on function public.buy_plan_with_coins_ios(uuid, text, text, bigint, text, text, integer) from public, anon, authenticated';
   execute 'revoke all on function public.store_reserve_order_ios(uuid, uuid, text, bigint, text) from public, anon, authenticated';
   execute 'grant execute on function public.store_reserve_order_ios(uuid, uuid, text, bigint, text) to service_role';
+  execute 'revoke all on function public.coin_finance_summary() from public, anon, authenticated';
+  execute 'grant execute on function public.coin_finance_summary() to service_role';
   execute 'grant execute on function public.grant_apple_coins(text) to service_role';
   execute 'grant execute on function public.revoke_apple_coins(text, timestamptz, integer) to service_role';
   execute 'grant execute on function public.grant_promo_coins(uuid, bigint, text, text, text, uuid) to service_role';

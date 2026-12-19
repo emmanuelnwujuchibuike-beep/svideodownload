@@ -243,6 +243,18 @@ ok(!!(await throws("set role authenticated; select grant_promo_coins($1, 100, 'x
 await db.exec("reset role");
 await invariants("after the promotional coins");
 
+// ── the admin's finance overview adds up ──
+const fin = await rpc("select coin_finance_summary()");
+const bal = await one("select coalesce(sum(balance_cents),0)::int b, coalesce(sum(apple_restricted_cents),0)::int a, coalesce(sum(promo_cents),0)::int r from ai_product_balances where product = 'frenz_coin'");
+ok(Number(fin.outstanding.balance_cents) === bal.b && Number(fin.outstanding.apple_cents) === bal.a && Number(fin.outstanding.promo_cents) === bal.r, `outstanding matches the wallets (${JSON.stringify(fin.outstanding)})`);
+ok(Number(fin.outstanding.withdrawable_cents) <= bal.b - bal.a - bal.r, "withdrawable never counts Apple or promotional coins");
+const appleDep = fin.deposits.find((d) => d.source === "apple_iap");
+ok(appleDep && Number(appleDep.cents) === 3000, `Apple deposits are their own source (${JSON.stringify(appleDep)})`);
+ok(fin.spending.some((s) => s.purpose === "ad_campaign") && fin.spending.some((s) => s.purpose === "store"), "spending is split by purpose (Ad Campaign separate from Marketplace)");
+ok(Number(fin.apple_refunds.count) === 2, `Apple refunds counted (${JSON.stringify(fin.apple_refunds)})`);
+ok(!!(await throws("set role authenticated; select coin_finance_summary()")), "a member cannot read the finance overview");
+await db.exec("reset role");
+
 // ── members can't call any of it ──
 ok(!!(await throws("set role authenticated; select grant_apple_coins('t1')")), "a member cannot call grant_apple_coins");
 await db.exec("reset role");

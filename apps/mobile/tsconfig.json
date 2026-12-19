@@ -6,6 +6,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@frenzsave/sdk": ["../../lib/sdk/index.ts"],
+      "@frenzsave/sdk/payments": ["../../lib/sdk/payments.ts"],
       "@frenzsave/design-tokens": ["../../lib/platform/design-tokens.ts"]
     }
   },

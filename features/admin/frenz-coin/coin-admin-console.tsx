@@ -22,15 +22,18 @@ const CoinDepositMethodsPanel = dynamic(() => import("./coin-deposit-methods").t
 const CoinCrypto = dynamic(() => import("./coin-crypto").then((m) => m.CoinCrypto), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
 // 0357: naira bank transfers into the Frenz Bachs virtual account, and the ones waiting for a person
 const CoinBankTransfers = dynamic(() => import("./coin-bank-transfers").then((m) => m.CoinBankTransfers), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
+// Financial Ecosystem 2.0: issued, spent by category, provider breakdown incl. Apple, refunds, withdrawable separately
+const CoinFinance = dynamic(() => import("./coin-finance").then((m) => m.CoinFinance), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
 const CoinReversals = dynamic(() => import("./coin-reversals").then((m) => m.CoinReversals), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
 // Frenz Gift Coin Part 3: the conversion rules and the sticker catalogue
 const GiftSettings = dynamic(() => import("../frenz-gift/gift-settings").then((m) => m.GiftSettings), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
 const GiftGifting = dynamic(() => import("../frenz-gift/gift-gifting").then((m) => m.GiftGifting), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
 const GiftStickers = dynamic(() => import("../frenz-gift/gift-stickers").then((m) => m.GiftStickers), { loading: () => <p className="text-sm text-muted-foreground">Loading…</p> });
 
-type Tab = "settings" | "methods" | "bank" | "crypto" | "withdrawals" | "transfers" | "reversals" | "fund" | "deduct" | "gift" | "stickers";
+type Tab = "settings" | "finance" | "methods" | "bank" | "crypto" | "withdrawals" | "transfers" | "reversals" | "fund" | "deduct" | "gift" | "stickers";
 const TABS: { id: Tab; label: string }[] = [
   { id: "settings", label: "Settings" },
+  { id: "finance", label: "Finance" },
   { id: "methods", label: "Deposit methods" },
   { id: "bank", label: "Bank transfers" },
   { id: "crypto", label: "Crypto" },
@@ -84,6 +87,7 @@ export function CoinAdminConsole({ config, pinConfigured = true }: { config: Fre
       {TABS.filter((t) => seen.has(t.id)).map((t) => (
         <div key={t.id} role="tabpanel" id={`coin-panel-${t.id}`} aria-labelledby={`coin-tab-${t.id}`} hidden={tab !== t.id}>
           {t.id === "settings" ? <CoinSettings config={config} sensitiveFetch={sensitiveFetch} /> : null}
+          {t.id === "finance" ? <CoinFinance /> : null}
           {t.id === "methods" ? <CoinDepositMethodsPanel config={config} sensitiveFetch={sensitiveFetch} /> : null}
           {t.id === "bank" ? <CoinBankTransfers sensitiveFetch={sensitiveFetch} /> : null}
           {t.id === "crypto" ? <CoinCrypto config={config} sensitiveFetch={sensitiveFetch} /> : null}

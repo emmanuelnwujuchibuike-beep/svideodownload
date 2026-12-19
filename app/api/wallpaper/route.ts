@@ -1,3 +1,4 @@
+import { getSessionUser } from "@/lib/api/authenticate";
 import { getUserPlan } from "@/lib/monetization/plan";
 import { alreadyCounted, clientId, consumeDaily } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
@@ -59,9 +60,12 @@ async function enforceWallpaperAllowance(
   proOnly: boolean,
 ): Promise<{ denied: Response | null; userId: string | null }> {
   let userId: string | null = null;
-  // Skip the Supabase round-trip when there is plainly no session — this
-  // endpoint is anonymous-heavy and that lookup is the slowest thing in it.
-  if ((request.headers.get("cookie") ?? "").includes("-auth-token")) {
+  // The native app saves with its Bearer token (Wallpapers in the app, 2026-12-19) — same allowance, same Pro rule.
+  if (/^Bearer\s+\S/i.test(request.headers.get("authorization") ?? "")) {
+    userId = (await getSessionUser(request))?.id ?? null;
+  } else if ((request.headers.get("cookie") ?? "").includes("-auth-token")) {
+    // Skip the Supabase round-trip when there is plainly no session — this
+    // endpoint is anonymous-heavy and that lookup is the slowest thing in it.
     try {
       const supabase = await createClient();
       const {
@@ -74,10 +78,12 @@ async function enforceWallpaperAllowance(
   }
 
   const plan = await getUserPlan(userId);
+  // The iPhone app sells nothing (App Store 3.1.1): its refusals say what happened, never where to upgrade.
+  const ios = request.headers.get("x-client") === "ios";
   // Checked before the allowance so a refused Pro wallpaper never spends a free unit.
   if (proOnly && !planCanDownloadProWallpaper(plan)) {
     return {
-      denied: new Response(JSON.stringify({ error: WALLPAPER_PRO_ONLY_MESSAGE, code: "PRO_REQUIRED" }), {
+      denied: new Response(JSON.stringify({ error: ios ? "This wallpaper can't be saved here." : WALLPAPER_PRO_ONLY_MESSAGE, code: "PRO_REQUIRED" }), {
         status: 403,
         headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
       }),
@@ -98,7 +104,7 @@ async function enforceWallpaperAllowance(
   if (r.allowed) return { denied: null, userId };
 
   return {
-    denied: new Response(JSON.stringify({ error: wallpaperLimitMessage(limit), code: "RATE_LIMITED", limit }), {
+    denied: new Response(JSON.stringify({ error: ios ? `That's your ${limit} free wallpapers for today. The count resets at midnight UTC.` : wallpaperLimitMessage(limit), code: "RATE_LIMITED", limit }), {
       status: 429,
       headers: { "Content-Type": "application/json", "Retry-After": "3600", "Cache-Control": "no-store" },
     }),

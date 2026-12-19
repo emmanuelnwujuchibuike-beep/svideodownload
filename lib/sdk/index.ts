@@ -54,6 +54,8 @@ export type {
   MessageNotifyPrefs,
   PersonProfile,
   ProfileReputation,
+  AppWallpaper,
+  AppWallpapers,
   CoinWallet,
   CoinDepositRules,
   CoinDepositStart,

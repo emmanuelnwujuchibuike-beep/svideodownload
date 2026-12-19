@@ -1,4 +1,5 @@
 import { formatBytes } from "./offer";
+import { PROMOTE_PROBLEM_TEXT, type PromoteProblem } from "./promote-rules";
 import { REGION_COPY } from "@/lib/payments/region-copy";
 
 /**
@@ -253,7 +254,17 @@ export function adMessage(code: string, f: MessageFacts = {}): string {
       return "The new file didn't pass the checks, so your current ad stays live.";
     case "nothing_to_change":
       return "Nothing changed.";
+    /* ── 0363: promote a post (Everywhere) ── */
+    case "post_not_found":
+      return "That post couldn't be found.";
+    case "everywhere_disabled":
+      return "Promoting a post isn't available right now.";
+    case "no_placement_fits":
+      return "There's no free ad space for this post right now. Please try again later.";
+    case "target_split":
+      return "The views couldn't be shared across the placements. Please start again.";
     default:
+      if (code.startsWith("promote_") && code.slice(8) in PROMOTE_PROBLEM_TEXT) return PROMOTE_PROBLEM_TEXT[code.slice(8) as PromoteProblem];
       return "Something went wrong on our side. Please try again.";
   }
 }

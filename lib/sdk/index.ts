@@ -100,6 +100,8 @@ export type {
   AdUploadResult,
   AdSubmitInput,
   AdQuote,
+  PromoteMenu,
+  PromoteInput,
   AdPaymentStart,
   AdPaymentView,
   BankTransferInfo,

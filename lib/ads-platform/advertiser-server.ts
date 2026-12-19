@@ -918,8 +918,15 @@ export async function submitApplication(db: Db, userId: string, input: SubmitInp
     // a doubt about the words holds activation for a person; it never clears an image-level doubt
     ...(textCheck.status === "review" ? { moderation_status: "review", moderation_labels: textCheck.labels, moderated_at: now } : {}),
   };
-  await db.from("ad_creatives").update(copy).eq("id", creative!.id);
-  for (const s of app.siblings) {
+  // 0363: a promoted post (Everywhere) already has a creative per campaign, each in its own placement's format —
+  // the link and words go on each of them, and nothing is copied across
+  const { data: bundleRow } = await db.from("ad_campaigns").select("bundle").eq("id", app.primary.id).maybeSingle();
+  const isBundle = !!(bundleRow as { bundle?: string | null } | null)?.bundle;
+  if (isBundle) {
+    const { error: bErr } = await db.from("ad_creatives").update(copy).in("campaign_id", all.map((r) => r.id)).eq("status", "active");
+    if (bErr) throw new Error(`ad_creatives copy: ${bErr.message}`);
+  } else await db.from("ad_creatives").update(copy).eq("id", creative!.id);
+  for (const s of isBundle ? [] : app.siblings) {
     await db.from("ad_creatives").update({ status: "removed" }).eq("campaign_id", s.id).neq("status", "removed");
     const { id: _id, campaign_id: _c, created_at: _ca, updated_at: _ua, ...rest } = creative as Record<string, unknown>;
     const { error } = await db.from("ad_creatives").insert({ ...rest, ...copy, id: randomUUID(), campaign_id: s.id });

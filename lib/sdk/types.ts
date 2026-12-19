@@ -1415,6 +1415,29 @@ export interface AdSubmitInput {
 }
 
 /** The locked price: the only amount the payment accepts. `total` is what is charged after any free credit. */
+/** 0363: the Promote screen for one of your posts (GET /api/ads/promote). */
+export interface PromoteMenu {
+  post: { id: string; kind: "video" | "image"; thumbnailUrl: string | null; caption: string; durationSec: number | null };
+  /** null = it can be promoted; else the reason, in plain words */
+  problem: string | null;
+  menu: {
+    enabled: boolean;
+    currency: string;
+    periods: { duration_id: string; name: string; days: number; currency: string; price_minor: number }[];
+    views: { rate_per_1000_minor: number; min: number; max: number; step: number; periods: { duration_id: string; name: string; days: number }[] } | null;
+  };
+  /** where it would show; playSeconds = how much of the video plays there (null = the whole post, or a photo) */
+  placements: { code: string; name: string; playSeconds: number | null }[];
+}
+export interface PromoteInput {
+  postId: string;
+  pricingModel: "fixed_period" | "views_based";
+  durationId: string;
+  targetViews?: number | null;
+  /** the website's target_locations shape (country / state / city); absent = everywhere */
+  targetLocations?: unknown;
+}
+
 export interface AdQuote {
   quoteId: string;
   expiresAt: string;

@@ -13,6 +13,7 @@
 import type { FeedItem } from "@frenzsave/sdk";
 import { useEventListener } from "expo";
 import { useIsFocused, useRouter } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import { VideoView, type VideoPlayer } from "expo-video";
 import { useEffect, useState } from "react";
@@ -22,7 +23,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/auth/AuthProvider";
 import { GlassButton } from "@/components/Glass";
 import { AppText, Avatar, Icon } from "@/components/ui";
+import { COMMENT_BAR, CommentBar } from "@/features/comments/CommentBar";
 import { CommentsSheet } from "@/features/comments/CommentsSheet";
+import { GiftSheet } from "@/features/gift/GiftSheet";
+import { useMe } from "@/features/me/use-me";
 import { MediaTap } from "@/features/feed/MediaTap";
 import type { DiscoverVideo } from "@/features/explore/discover";
 import { takeWatchQueue } from "@/features/explore/watch-queue";
@@ -43,7 +47,37 @@ function playWhen(player: VideoPlayer, on: boolean) {
   else player.pause();
 }
 
-function Page({ v, height, active, onOpenComments, post, onPost }: { v: DiscoverVideo; height: number; active: boolean; onOpenComments(p: FeedItem): void; post: FeedItem | null; onPost(p: FeedItem): void }) {
+function soundOn(player: VideoPlayer, muted: boolean) {
+  player.muted = muted;
+}
+
+type PageActions = {
+  onOpenComments(p: FeedItem): void;
+  onPost(p: FeedItem): void;
+  onGift(p: FeedItem): void;
+  onToggleMute(): void;
+};
+
+function Page({
+  v,
+  height,
+  active,
+  post,
+  muted,
+  viewerAvatar,
+  bottomInset,
+  actions,
+}: {
+  v: DiscoverVideo;
+  height: number;
+  active: boolean;
+  post: FeedItem | null;
+  muted: boolean;
+  viewerAvatar: string | null;
+  bottomInset: number;
+  actions: PageActions;
+}) {
+  const { onOpenComments, onPost, onGift, onToggleMute } = actions;
   const { theme } = useTheme();
   const router = useRouter();
   const auth = useAuth();
@@ -56,12 +90,19 @@ function Page({ v, height, active, onOpenComments, post, onPost }: { v: Discover
   const [slow, setSlow] = useState(false);
   const [track, setTrack] = useState<{ width: number; height: number } | null>(null);
   const [poster, setPoster] = useState<{ width: number; height: number } | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     holdPlayer(uri);
     return () => letGoPlayer(uri);
   }, [uri]);
   useEffect(() => playWhen(player, active && !paused), [player, active, paused]);
+  useEffect(() => soundOn(player, muted), [player, muted]);
+  useEventListener(player, "timeUpdate", ({ currentTime }) => {
+    const d = player.duration;
+    if (active && d > 0) setProgress(Math.min(1, currentTime / d));
+  });
   useEventListener(player, "statusChange", ({ status }) => setBuffering(status === "loading"));
   useEventListener(player, "videoTrackChange", ({ videoTrack }) => {
     if (videoTrack?.size) setTrack({ width: videoTrack.size.width, height: videoTrack.size.height });
@@ -77,20 +118,40 @@ function Page({ v, height, active, onOpenComments, post, onPost }: { v: Discover
   }, [buffering, active]);
 
   const fit = reelFit(knownRatio(poster, track));
-  const like = async () => {
+  const signedIn = auth.status === "signed-in";
+  const react = async (type: "like" | "save") => {
     if (!post) return;
-    if (auth.status !== "signed-in") return router.push("/sign-in");
-    const next = toggled(post, "like");
+    if (!signedIn) return router.push("/sign-in");
+    const next = toggled(post, type);
     onPost(next);
     try {
-      await getApi().like(post.id, next.viewerLiked);
+      if (type === "like") await getApi().like(post.id, next.viewerLiked);
+      else await getApi().save(post.id, next.viewerSaved);
     } catch {
       onPost(post);
     }
   };
+  const like = () => react("like");
+  // Follow is one tap; unfollowing stays on the profile, never one stray tap away (the website's rule)
+  const follow = async () => {
+    if (!post) return;
+    if (!signedIn) return router.push("/sign-in");
+    onPost({ ...post, isFollowing: true });
+    try {
+      await getApi().follow(post.publisher.id, true);
+    } catch {
+      onPost(post);
+    }
+  };
+  const openProfile = () => v.publisher && router.push({ pathname: "/u/[handle]", params: { handle: v.publisher.handle } });
+  // the video sits above the comment bar, whole: never cropped behind it (owner 2026-12-19)
+  const stage = height - COMMENT_BAR - bottomInset;
+  const caption = [v.title, post?.description].filter((t): t is string => !!t && t.trim().length > 0).join(" ");
+  const canGift = !!post && !post.isOwner;
 
   return (
     <View style={{ height, backgroundColor: theme.colors.mediaInk }}>
+      <View testID="watch-stage" style={{ height: stage, overflow: "hidden" }}>
       {fit === "contain" && v.thumbnailUrl ? <Image source={{ uri: v.thumbnailUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={40} /> : null}
       <VideoView player={player} style={StyleSheet.absoluteFill} contentFit={fit} nativeControls={false} allowsPictureInPicture={false} onFirstFrameRender={() => setFramed(true)} />
       {/* the poster, only until the first frame (normally already there) */}
@@ -124,27 +185,75 @@ function Page({ v, height, active, onOpenComments, post, onPost }: { v: Discover
       {/* a mature video the viewer hasn't turned on: nothing of it was sent — the eye cover over all of it */}
       {v.covered || post?.covered ? <MatureCover /> : null}
 
+      <LinearGradient pointerEvents="none" colors={[theme.colors.transparent, theme.colors.mediaScrim]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 260 }} />
+
       {/* the rail: fills in from the post, never holding the video up */}
-      <View style={{ position: "absolute", right: 12, bottom: 96, alignItems: "center", gap: 20 }}>
-        {v.publisher ? <Avatar uri={v.publisher.avatarUrl} handle={v.publisher.handle} size={44} ring={false} label={`${v.publisher.displayName}'s photo`} /> : null}
+      <View style={{ position: "absolute", right: 10, bottom: 28, alignItems: "center", gap: 18 }}>
+        {v.publisher ? (
+          <View style={{ alignItems: "center", marginBottom: 4 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Open ${v.publisher.displayName || v.publisher.handle}'s profile`} onPress={openProfile}>
+              <Avatar uri={v.publisher.avatarUrl} handle={v.publisher.handle} size={46} ring={false} label={`${v.publisher.displayName}'s photo`} />
+            </Pressable>
+            {post && !post.isFollowing && !post.isOwner ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Follow ${v.publisher.displayName || v.publisher.handle}`}
+                onPress={() => void follow()}
+                hitSlop={6}
+                style={{ position: "absolute", bottom: -9, width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.accent }}
+              >
+                <Icon name="add" size={15} color={theme.colors.onGradient} />
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
         <RailButton icon={post?.viewerLiked ? "heart" : "heart-outline"} color={post?.viewerLiked ? theme.colors.gradient[2] : undefined} label="Like" count={post?.likesCount} onPress={post ? () => void like() : undefined} />
         <RailButton icon="chatbubble-ellipses" label="Comments" count={post?.commentsCount} onPress={post ? () => onOpenComments(post) : undefined} />
-        <RailButton icon="arrow-redo" label="Share" onPress={() => void Share.share({ message: `${env.apiBaseUrl}/p/${v.id}` }).catch(() => undefined)} />
+        <RailButton icon={post?.viewerSaved ? "bookmark" : "bookmark-outline"} label="Save" count={post?.savesCount} onPress={post ? () => void react("save") : undefined} />
+        {canGift ? <RailButton icon="gift-outline" label="Gift" onPress={() => (signedIn ? onGift(post) : router.push("/sign-in"))} /> : null}
+        <RailButton icon="arrow-redo" label="Share" count={post?.sharesCount} onPress={() => void Share.share({ message: `${env.apiBaseUrl}/p/${v.id}` }).catch(() => undefined)} />
+        <RailButton icon={muted ? "volume-mute" : "volume-high"} label={muted ? "Sound on" : "Sound off"} onPress={onToggleMute} />
       </View>
-      <View pointerEvents="box-none" style={{ position: "absolute", left: 16, right: 84, bottom: 40, gap: 6 }}>
+      <View pointerEvents="box-none" style={{ position: "absolute", left: 16, right: 84, bottom: 22, gap: 6 }}>
         {v.publisher ? (
-          <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: "/u/[handle]", params: { handle: v.publisher!.handle } })}>
-            <AppText variant="bodyStrong" style={{ color: theme.colors.onGradient }}>
-              @{v.publisher.handle}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Pressable accessibilityRole="link" onPress={openProfile} style={{ flexShrink: 1 }}>
+              <AppText variant="heading" numberOfLines={1} style={{ color: theme.colors.onGradient, fontSize: 17 }}>
+                @{v.publisher.handle}
+              </AppText>
+            </Pressable>
+            {v.publisher.isVerified || post?.publisher.isVerified ? <Icon name="checkmark-circle" size={16} color={theme.colors.brand} /> : null}
+          </View>
+        ) : null}
+        {caption ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={expanded ? "Show less" : "Show the whole caption"} onPress={() => setExpanded((e) => !e)}>
+            <AppText variant="callout" numberOfLines={expanded ? 8 : 2} style={{ color: theme.colors.onGradient }}>
+              {caption}
             </AppText>
           </Pressable>
         ) : null}
-        {v.title ? (
-          <AppText numberOfLines={2} style={{ color: theme.colors.onGradient }}>
-            {v.title}
-          </AppText>
+        {v.viewsCount !== null ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <Icon name="play" size={12} color={theme.colors.onGradientMuted} />
+            <AppText variant="caption" style={{ color: theme.colors.onGradientMuted }}>
+              {compactCount(v.viewsCount)} views
+            </AppText>
+          </View>
         ) : null}
       </View>
+      {/* how far in: a thin line on the stage's edge */}
+      <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 2.5, backgroundColor: theme.colors.onGradientFaint }}>
+        <View style={{ width: `${progress * 100}%`, height: "100%", backgroundColor: theme.colors.onGradient }} />
+      </View>
+      </View>
+      <CommentBar
+        count={post?.commentsCount}
+        viewerAvatar={viewerAvatar}
+        creatorName={v.publisher?.displayName || v.publisher?.handle || "the creator"}
+        bottomInset={bottomInset}
+        onComments={post ? () => onOpenComments(post) : undefined}
+        onGift={canGift ? () => (signedIn ? onGift(post) : router.push("/sign-in")) : undefined}
+      />
     </View>
   );
 }
@@ -173,6 +282,13 @@ export default function WatchScreen() {
   const [index, setIndex] = useState(0);
   const [posts, setPosts] = useState<Record<string, FeedItem>>({});
   const [commentsFor, setCommentsFor] = useState<FeedItem | null>(null);
+  const [giftFor, setGiftFor] = useState<FeedItem | null>(null);
+  const [muted, setMuted] = useState(false);
+  const signedIn = auth.status === "signed-in";
+  const me = useMe(signedIn ? (auth.session?.user.id ?? null) : null, signedIn);
+  const viewerAvatar = me.state.status === "ready" ? (me.state.me.profile?.avatarUrl ?? null) : null;
+  const patch = (p: FeedItem) => setPosts((m) => ({ ...m, [p.id]: p }));
+  const actions: PageActions = { onOpenComments: setCommentsFor, onPost: patch, onGift: setGiftFor, onToggleMute: () => setMuted((m) => !m) };
   const current = queue[index];
 
   // the next video warms while this one plays, so a swipe is instant too
@@ -216,9 +332,18 @@ export default function WatchScreen() {
         data={queue}
         keyExtractor={(v) => v.id}
         renderItem={({ item, index: i }) => (
-          <Page v={item} height={height} active={focused && i === index && !commentsFor} post={posts[item.id] ?? null} onPost={(p) => setPosts((m) => ({ ...m, [p.id]: p }))} onOpenComments={setCommentsFor} />
+          <Page
+            v={item}
+            height={height}
+            active={focused && i === index && !commentsFor && !giftFor}
+            post={posts[item.id] ?? null}
+            muted={muted}
+            viewerAvatar={viewerAvatar}
+            bottomInset={insets.bottom}
+            actions={actions}
+          />
         )}
-        extraData={`${index}|${!!commentsFor}|${Object.keys(posts).length}`}
+        extraData={`${index}|${!!commentsFor}|${!!giftFor}|${muted}|${viewerAvatar}|${JSON.stringify(Object.values(posts).map((p) => [p.id, p.viewerLiked, p.viewerSaved, p.isFollowing, p.commentsCount]))}`}
         pagingEnabled
         snapToInterval={height}
         decelerationRate="fast"
@@ -234,9 +359,17 @@ export default function WatchScreen() {
       <View style={{ position: "absolute", top: insets.top + 8, left: 12 }}>
         <GlassButton icon="chevron-back" dark accessibilityLabel="Back" onPress={() => router.back()} />
       </View>
+      <GiftSheet
+        visible={!!giftFor}
+        conversationId={null}
+        postId={giftFor?.id ?? null}
+        recipients={giftFor ? [{ userId: giftFor.publisher.id, name: giftFor.publisher.displayName || `@${giftFor.publisher.handle}`, avatarUrl: giftFor.publisher.avatarUrl }] : []}
+        onClose={() => setGiftFor(null)}
+        onPosted={() => giftFor && patch({ ...giftFor, commentsCount: giftFor.commentsCount + 1 })}
+      />
       <CommentsSheet
         item={commentsFor}
-        signedIn={auth.status === "signed-in"}
+        signedIn={signedIn}
         onClose={() => setCommentsFor(null)}
         onNeedSignIn={() => router.push("/sign-in")}
         onPosted={(p) => {

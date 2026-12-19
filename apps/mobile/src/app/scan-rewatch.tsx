@@ -1,4 +1,4 @@
-import { FrenzsaveError, type AppMediaPreview } from "@frenzsave/sdk";
+import { FrenzsaveError, type AppMediaPreview, type FeedItem } from "@frenzsave/sdk";
 import * as Clipboard from "expo-clipboard";
 import { File, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
@@ -55,6 +55,13 @@ type LinkSave =
       progress: SaveProgress;
     }
   | { status: "saved"; url: string; preview: AppMediaPreview }
+  | { status: "error"; message: string };
+
+/** A Frenz post pasted in the box: opened from the website's route, kept in the member's Saved with one tap. */
+type FrenzPost =
+  | { status: "idle" }
+  | { status: "loading"; postId: string }
+  | { status: "ready"; post: FeedItem; busy: boolean; error: string | null }
   | { status: "error"; message: string };
 
 function fullUrl(raw: string): string {
@@ -115,6 +122,7 @@ export default function ScanRewatchScreen() {
   const signedIn = auth.status === "signed-in";
   const [mediaSaving, setMediaSaving] = useState(false);
   const [save, setSave] = useState<LinkSave>({ status: "idle" });
+  const [frenz, setFrenz] = useState<FrenzPost>({ status: "idle" });
   // 0359: Pro, or how many free saves this account and phone have left (the server enforces it)
   const [allowance, setAllowance] = useState<SaveAllowance>(null);
   const allow = allowanceView(allowance);
@@ -144,8 +152,45 @@ export default function ScanRewatchScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read the switch once per sign-in; the link only seeds it
   }, [sessionKey]);
 
+  function openFrenzPost(postId: string) {
+    setFrenz({ status: "loading", postId });
+    getApi()
+      .postItem(postId)
+      .then(
+        (post) => setFrenz((f) => (f.status === "loading" && f.postId === postId ? { status: "ready", post, busy: false, error: null } : f)),
+        (e: unknown) =>
+          setFrenz((f) =>
+            f.status === "loading" && f.postId === postId
+              ? { status: "error", message: e instanceof FrenzsaveError && e.message ? e.message : "That post isn't available. It may be private or removed." }
+              : f,
+          ),
+      );
+  }
+
+  async function toggleFrenzSave(post: FeedItem) {
+    if (!signedIn) {
+      router.push("/sign-in");
+      return;
+    }
+    const on = !post.viewerSaved;
+    setFrenz({ status: "ready", post, busy: true, error: null });
+    try {
+      await getApi().save(post.id, on);
+      setFrenz({ status: "ready", post: { ...post, viewerSaved: on, savesCount: Math.max(0, post.savesCount + (on ? 1 : -1)) }, busy: false, error: null });
+    } catch (e) {
+      setFrenz({ status: "ready", post, busy: false, error: e instanceof FrenzsaveError && e.message ? e.message : "Couldn't save it. Try again." });
+    }
+  }
+
   function check(text: string, savingOn: boolean = mediaSaving) {
     const r = checkLink(text);
+    setFrenz({ status: "idle" });
+    if (r.kind === "frenz-post") {
+      setSave({ status: "idle" });
+      setResult(r);
+      openFrenzPost(r.postId);
+      return;
+    }
     if (r.kind === "third-party" && savingOn) {
       setResult({ kind: "empty" });
       if (!signedIn) {
@@ -355,6 +400,7 @@ export default function ScanRewatchScreen() {
                 setLink(t);
                 if (result.kind !== "empty") setResult({ kind: "empty" });
                 if (save.status !== "idle") setSave({ status: "idle" });
+                if (frenz.status !== "idle") setFrenz({ status: "idle" });
               }}
               onSubmitEditing={() => check(link)}
               style={{
@@ -376,6 +422,7 @@ export default function ScanRewatchScreen() {
                   setLink("");
                   setResult({ kind: "empty" });
                   setSave({ status: "idle" });
+                  setFrenz({ status: "idle" });
                 }}
                 style={({ pressed }) => ({
                   width: 44,
@@ -425,6 +472,17 @@ export default function ScanRewatchScreen() {
           </Notice>
         ) : null}
         {pickError ? <Notice tone="error">{pickError}</Notice> : null}
+        {frenz.status === "loading" ? <ProgressBar value={null} label="Opening the post…" /> : null}
+        {frenz.status === "error" ? <Notice tone="error">{frenz.message}</Notice> : null}
+        {frenz.status === "ready" ? (
+          <FrenzPostCard
+            post={frenz.post}
+            busy={frenz.busy}
+            error={frenz.error}
+            onSave={() => void toggleFrenzSave(frenz.post)}
+            onOpen={() => router.push(`/post/${frenz.post.id}`)}
+          />
+        ) : null}
         {save.status === "loading" ? (
           <ProgressBar value={null} label="Reading the link…" />
         ) : null}
@@ -613,5 +671,42 @@ export default function ScanRewatchScreen() {
         )}
       </View>
     </Screen>
+  );
+}
+
+/** The Frenz post from a pasted link: who posted it, its picture, Save (to your Saved, on Profile) and Open. */
+function FrenzPostCard({ post, busy, error, onSave, onOpen }: { post: FeedItem; busy: boolean; error: string | null; onSave(): void; onOpen(): void }) {
+  const { theme } = useTheme();
+  const picture = post.covered ? null : post.thumbnailUrl;
+  const title = post.title || post.description;
+  return (
+    <Card style={{ gap: theme.spacing.md }}>
+      <View style={{ flexDirection: "row", gap: theme.spacing.md, alignItems: "center" }}>
+        <View style={{ width: 72, height: 90, borderRadius: theme.radius.md, overflow: "hidden", backgroundColor: theme.colors.fill, alignItems: "center", justifyContent: "center" }}>
+          {picture ? <Image source={{ uri: picture }} style={{ width: "100%", height: "100%" }} resizeMode="cover" accessibilityIgnoresInvertColors /> : <Icon name={post.covered ? "eye-off-outline" : "image-outline"} size={24} color={theme.colors.textSecondary} />}
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <AppText variant="bodyStrong" numberOfLines={1}>
+            @{post.publisher.handle}
+          </AppText>
+          {title ? (
+            <AppText variant="callout" tone="secondary" numberOfLines={2}>
+              {title}
+            </AppText>
+          ) : null}
+          <AppText variant="caption" tone="secondary">
+            Frenz post
+          </AppText>
+        </View>
+      </View>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {post.viewerSaved ? (
+        <Notice tone="success">Saved. Find it any time in Profile › Saved.</Notice>
+      ) : null}
+      <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
+        <Button flex label={post.viewerSaved ? "Saved" : "Save post"} icon={post.viewerSaved ? "bookmark" : "bookmark-outline"} loading={busy} onPress={onSave} />
+        <Button flex variant="outline" label="Open" icon="open-outline" onPress={onOpen} />
+      </View>
+    </Card>
   );
 }

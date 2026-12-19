@@ -5,7 +5,8 @@
  */
 import type { ExploreTopic, FriendshipState, PersonCard } from "@frenzsave/sdk";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
+import { useVideoPlayer, VideoView, type VideoPlayer } from "expo-video";
 import { memo, useEffect, useState } from "react";
 import { ActivityIndicator, Animated, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 
@@ -71,6 +72,27 @@ function Thumb({ v, style }: { v: DiscoverVideo; style: object }) {
   );
 }
 
+function previewOn(player: VideoPlayer, on: boolean) {
+  player.muted = true;
+  player.loop = true;
+  if (on) player.play();
+  else player.pause();
+}
+
+/**
+ * The featured video plays by itself, silent, as soon as Explore is on screen (owner 2026-12-19: "This bold view in
+ * explore should auto play after landing, and open instant on click like it already does"). Its own player, so the
+ * watch page's pooled one (warmed by Explore) is never shared between two screens; it pauses when Explore isn't
+ * on screen. A mature video the viewer hasn't turned on never plays: nothing of it was sent.
+ */
+function FeaturedPreview({ uri }: { uri: string }) {
+  const focused = useIsFocused();
+  const player = useVideoPlayer({ uri, useCaching: true }, (p) => previewOn(p, false));
+  const [framed, setFramed] = useState(false);
+  useEffect(() => previewOn(player, focused), [player, focused]);
+  return <VideoView player={player} style={[StyleSheet.absoluteFill, { opacity: framed ? 1 : 0 }]} contentFit="cover" nativeControls={false} allowsPictureInPicture={false} onFirstFrameRender={() => setFramed(true)} />;
+}
+
 /** The featured video: the first in the trending order (by the server's hot score), big, with who posted it. */
 export const FeaturedVideo = memo(function FeaturedVideo({ v, trending }: { v: DiscoverVideo; trending: boolean }) {
   const { theme } = useTheme();
@@ -78,10 +100,12 @@ export const FeaturedVideo = memo(function FeaturedVideo({ v, trending }: { v: D
   const { width } = useWindowDimensions();
   const w = width - SIDE * 2;
   const dur = durationLabel(v.durationSec);
+  const playsItself = !!v.mediaUrl && !v.covered;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Featured video${v.title ? `: ${v.title}` : ""}`} onPressIn={tap.onPressIn} onPress={tap.onPress} style={pressScale}>
       <View style={{ width: w, height: Math.round(w * 1.12), borderRadius: theme.radius.lg, overflow: "hidden", backgroundColor: theme.colors.fill }}>
         <Thumb v={v} style={StyleSheet.absoluteFill} />
+        {playsItself ? <FeaturedPreview uri={v.mediaUrl!} /> : null}
         <LinearGradient colors={[theme.colors.transparent, theme.colors.mediaScrim]} locations={[0.45, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
         <View style={{ position: "absolute", top: 12, left: 12, right: 12, flexDirection: "row", justifyContent: "space-between" }}>
           {trending ? <MediaPill icon="flame" label="Trending" tint={theme.colors.gradient[2]} /> : <View />}
@@ -107,11 +131,13 @@ export const FeaturedVideo = memo(function FeaturedVideo({ v, trending }: { v: D
             </View>
           ) : null}
         </View>
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
-          <GlassSurface dark style={{ width: 58, height: 58, borderRadius: 29, alignItems: "center", justifyContent: "center" }}>
-            <Icon name="play" size={26} color={theme.colors.onGradient} />
-          </GlassSurface>
-        </View>
+        {playsItself ? null : (
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
+            <GlassSurface dark style={{ width: 58, height: 58, borderRadius: 29, alignItems: "center", justifyContent: "center" }}>
+              <Icon name="play" size={26} color={theme.colors.onGradient} />
+            </GlassSurface>
+          </View>
+        )}
       </View>
     </Pressable>
   );

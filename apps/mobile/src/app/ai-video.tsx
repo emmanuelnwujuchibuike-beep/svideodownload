@@ -136,7 +136,7 @@ export default function AiVideoScreen() {
             </AppText>
           ) : null}
           {error ? <Notice tone="error">{error}</Notice> : null}
-          <Button label={running ? "Making your video…" : "Generate"} icon="sparkles" loading={submitting} disabled={!hasPrompt || !quote?.ok || running} onPress={() => void generate()} />
+          <Button label={running ? "Making your video…" : "Generate"} icon="film-outline" loading={submitting} disabled={!hasPrompt || !quote?.ok || running} onPress={() => void generate()} />
         </View>
       ) : (
         <Notice>{IOS_NOTE}</Notice>

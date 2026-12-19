@@ -93,6 +93,16 @@ describe("the viewer's foot, as on the website", () => {
     expect(viewersCount(2)).toBe("2 viewers");
   });
 
+  it("the story sits above the reply band, whole: never cropped behind it (owner: 'Story viewer is still cropping')", () => {
+    const stage = viewer.slice(viewer.indexOf('testID="story-stage"'), viewer.indexOf("{/* left third: back"));
+    expect(stage).toMatch(/bottom: insets\.bottom \+ STAGE_FOOT/);
+    expect(stage).toMatch(/<StoryVideo /);
+    expect(stage).toMatch(/resizeMode="contain"/);
+    expect(viewer).not.toMatch(/contentFit="cover"|resizeMode="cover" accessibilityLabel=\{item\.caption/);
+    // teeth: the old full-screen cropped picture fails
+    expect(/resizeMode="cover" accessibilityLabel=\{item\.caption/.test(`<Image resizeMode="cover" accessibilityLabel={item.caption}`)).toBe(true);
+  });
+
   it("a one-emoji reply is a reaction; words, or two emoji, are not", () => {
     expect(isSingleEmoji("🔥")).toBe(true);
     expect(isSingleEmoji(" ❤️ ")).toBe(true);

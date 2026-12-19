@@ -37,12 +37,15 @@ describe("Scan & Rewatch link check", () => {
     expect(checkLink("https://notfrenzsave.com/p/1").kind).toBe("third-party");
   });
 
-  it("recognises Frenz's own links but says honestly that saving isn't available yet", () => {
-    const r = checkLink("https://www.frenzsave.com/p/abc");
-    expect(r).toMatchObject({
-      kind: "frenz",
-      available: false,
-      message: MESSAGES.frenz,
-    });
+  it("a Frenz post link opens the post to save it (owner 2026-12-19: 'make users can also save Frenz post')", () => {
+    expect(checkLink("https://www.frenzsave.com/p/abc")).toEqual({ kind: "frenz-post", url: "https://www.frenzsave.com/p/abc", postId: "abc", message: null });
+    expect(checkLink("frenzsave.com/p/0b6c4c1e-9a1f-4c55-9b0e-1d2f3a4b5c6d/")).toMatchObject({ kind: "frenz-post", postId: "0b6c4c1e-9a1f-4c55-9b0e-1d2f3a4b5c6d" });
+  });
+  it("any other Frenz link is not a post: says so, saves nothing", () => {
+    for (const l of ["https://frenzsave.com/u/ada", "https://frenzsave.com/p/", "https://frenzsave.com/p/a/b", "https://frenzsave.com/p/../x"]) {
+      expect(checkLink(l)).toMatchObject({ kind: "frenz", message: MESSAGES.frenz });
+    }
+    // a look-alike host is never treated as Frenz
+    expect(checkLink("https://frenzsave.com.evil.example/p/abc").kind).toBe("third-party");
   });
 });

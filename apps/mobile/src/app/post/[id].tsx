@@ -9,7 +9,7 @@ import {
   type PostComment,
 } from "@frenzsave/sdk";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -23,7 +23,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { AppText, Button, Notice } from "@/components/ui";
 import { toggled } from "@/features/feed/feed-state";
 import { FeedCard } from "@/features/feed/FeedCard";
-import { CommentComposer, CommentRow, messageFor } from "@/features/comments/CommentParts";
+import { CommentComposer, CommentRow, groupHas, messageFor, POSTED_TINT_MS } from "@/features/comments/CommentParts";
 import { getApi } from "@/lib/api";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -48,6 +48,10 @@ export default function PostScreen() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [item, setItem] = useState<FeedItem | null>(null);
   const [replyTo, setReplyTo] = useState<PostComment | null>(null);
+  // the comment you just posted: the page scrolls to it and tints it (owner 2026-12-19: "take me to the comment")
+  const [posted, setPosted] = useState<string | null>(null);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const listTop = useRef(0);
 
   useEffect(() => {
     if (!id) return;
@@ -71,7 +75,8 @@ export default function PostScreen() {
     };
   }, [id, key]);
 
-  const current = loaded?.key === key ? loaded : null;
+  // after posting, the page stays on screen while the fresh comments load — never a spinner in its place
+  const current = loaded?.key === key || (posted && loaded?.key.startsWith(`${id}|`)) ? loaded : null;
   const post = item ?? current?.item ?? null;
 
   async function onReact(p: FeedItem, type: "like" | "save") {
@@ -94,6 +99,7 @@ export default function PostScreen() {
       keyboardVerticalOffset={insets.top + 44}
     >
       <ScrollView
+        ref={scroll}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingBottom: theme.spacing.xl }}
         keyboardShouldPersistTaps="handled"
@@ -125,6 +131,9 @@ export default function PostScreen() {
               playing={focused}
             />
             <View
+              onLayout={(e) => {
+                listTop.current = e.nativeEvent.layout.y;
+              }}
               style={{
                 paddingHorizontal: theme.spacing.lg,
                 borderTopWidth: 1,
@@ -137,13 +146,20 @@ export default function PostScreen() {
                 <Notice tone="error">{"Comments couldn't load."}</Notice>
               ) : comments.comments.length ? (
                 comments.comments.map((c) => (
-                  <View key={c.id}>
-                    <CommentRow c={c} onReply={setReplyTo} />
+                  <View
+                    key={c.id}
+                    onLayout={(e) => {
+                      if (groupHas(c, posted)) scroll.current?.scrollTo({ y: Math.max(0, listTop.current + e.nativeEvent.layout.y - 12), animated: true });
+                    }}
+                  >
+                    <CommentRow c={c} signedIn={signedIn} highlight={c.id === posted} onReply={setReplyTo} />
                     {c.replies.map((r) => (
                       <CommentRow
                         key={r.id}
                         c={r}
                         reply
+                        signedIn={signedIn}
+                        highlight={r.id === posted}
                         onReply={() => setReplyTo(c)}
                       />
                     ))}
@@ -182,8 +198,10 @@ export default function PostScreen() {
             replyTo={replyTo}
             onCancelReply={() => setReplyTo(null)}
             onSend={async (body) => {
-              await getApi().addComment(String(id), body, replyTo?.id ?? null);
+              const r = await getApi().addComment(String(id), body, replyTo?.id ?? null);
               setReplyTo(null);
+              setPosted(r.id);
+              setTimeout(() => setPosted((p) => (p === r.id ? null : p)), POSTED_TINT_MS);
               setNonce((n) => n + 1);
             }}
           />

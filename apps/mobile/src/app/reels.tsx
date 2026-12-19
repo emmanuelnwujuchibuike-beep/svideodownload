@@ -40,6 +40,7 @@ import { knownRatio, reelFit } from "@/features/feed/reel-fit";
 import { useFeed } from "@/features/feed/use-feed";
 import { env } from "@/lib/env";
 import { compactCount } from "@/lib/format";
+import { COMMENT_BAR, CommentBar } from "@/features/comments/CommentBar";
 import { CommentsSheet } from "@/features/comments/CommentsSheet";
 import { GiftSheet } from "@/features/gift/GiftSheet";
 import { useMe } from "@/features/me/use-me";
@@ -393,73 +394,13 @@ const Reel = memo(function Reel({
           />
         </View>
       ) : null}
-      <View
-        style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: COMMENT_BAR,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 8,
-          paddingHorizontal: 12,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: theme.colors.mediaGlassBorder,
-          backgroundColor: theme.colors.mediaGlass,
-        }}
-      >
-        {viewerAvatar ? (
-          <Image source={{ uri: viewerAvatar }} style={{ width: 32, height: 32, borderRadius: 16 }} accessibilityIgnoresInvertColors />
-        ) : (
-          <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.onGradientSoft }}>
-            <Icon name="person" size={16} color={theme.colors.onGradient} />
-          </View>
-        )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Add a comment. ${item.commentsCount} comments`}
-          onPress={() => onComments(item)}
-          style={{
-            flex: 1,
-            height: 38,
-            borderRadius: 19,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: theme.colors.mediaGlassBorder,
-            flexDirection: "row",
-            alignItems: "center",
-            paddingHorizontal: 14,
-            gap: 6,
-          }}
-        >
-          <AppText numberOfLines={1} style={{ flex: 1, color: theme.colors.onMediaMuted }}>
-            Add a comment…
-          </AppText>
-          {item.commentsCount > 0 ? (
-            <AppText variant="caption" style={{ color: theme.colors.onMediaMuted }}>
-              {compactCount(item.commentsCount)}
-            </AppText>
-          ) : null}
-        </Pressable>
-        {!item.isOwner ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Send ${item.publisher.displayName || item.publisher.handle} a gift`}
-            onPress={() => onGift(item)}
-            style={({ pressed }) => ({
-              width: 38,
-              height: 38,
-              borderRadius: 19,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: theme.colors.onGradientSoft,
-              transform: [{ scale: pressed ? 0.92 : 1 }],
-            })}
-          >
-            <Icon name="gift-outline" size={18} color={theme.colors.onGradient} />
-          </Pressable>
-        ) : null}
-      </View>
+      <CommentBar
+        count={item.commentsCount}
+        viewerAvatar={viewerAvatar}
+        creatorName={item.publisher.displayName || item.publisher.handle}
+        onComments={() => onComments(item)}
+        onGift={item.isOwner ? undefined : () => onGift(item)}
+      />
       {showMute && active && uri ? (
         <View
           pointerEvents="none"
@@ -483,8 +424,6 @@ const Reel = memo(function Reel({
   );
 });
 
-/** The website's comment bar at the foot of every reel. */
-const COMMENT_BAR = 56;
 
 /** The reel you were on in each tab, so reopening Reels picks up where you left off (its list is kept too: feed-cache.ts). */
 const reelSpot = new Map<string, number>();

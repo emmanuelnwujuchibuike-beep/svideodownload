@@ -332,7 +332,7 @@ export function PostComposer() {
           />
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
             <Pressable accessibilityRole="button" onPress={() => void loadIdeas()} disabled={ideasBusy || !items.some((i) => i.status === "done")} style={{ flexDirection: "row", alignItems: "center", gap: 6, opacity: ideasBusy || !items.some((i) => i.status === "done") ? 0.5 : 1 }}>
-              <Icon name="sparkles-outline" size={16} color={theme.colors.accentInk} />
+              <Icon name="bulb-outline" size={16} color={theme.colors.accentInk} />
               <AppText variant="caption" tone="accent">
                 {ideasBusy ? "Thinking…" : "Caption ideas"}
               </AppText>

@@ -5,13 +5,18 @@
  */
 import { FrenzsaveError, type PostComment } from "@frenzsave/sdk";
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import { ActivityIndicator, Image, Pressable, TextInput, View } from "react-native";
+import { useRef, useState } from "react";
+import { ActivityIndicator, Image, Keyboard, Pressable, TextInput, View } from "react-native";
 
 import { AppText, Avatar, Button, Icon, Notice } from "@/components/ui";
 import { CommentGift } from "@/features/gift/CommentGift";
-import { relativeTime } from "@/lib/format";
+import { getApi } from "@/lib/api";
+import { compactCount, relativeTime } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
+
+import { likedNext, QUICK_EMOJI } from "./comment-state";
+
+export { groupHas, POSTED_TINT_MS } from "./comment-state";
 
 export function messageFor(e: unknown, fallback: string): string {
   return e instanceof FrenzsaveError && e.message ? e.message : fallback;
@@ -21,13 +26,31 @@ export function CommentRow({
   c,
   reply,
   onReply,
+  highlight,
+  signedIn = true,
 }: {
   c: PostComment;
   reply?: boolean;
   onReply(c: PostComment): void;
+  /** The comment you just posted: tinted for a moment, so you land on it. */
+  highlight?: boolean;
+  signedIn?: boolean;
 }) {
   const { theme } = useTheme();
+  const router = useRouter();
   const name = c.author?.displayName || c.author?.handle || "Someone";
+  const [like, setLike] = useState({ likesCount: c.likesCount, viewerLiked: c.viewerLiked });
+  const toggleLike = async () => {
+    if (!signedIn) return router.push("/sign-in");
+    const before = like;
+    const next = likedNext(before);
+    setLike(next);
+    try {
+      await getApi().likeComment(c.id, next.viewerLiked);
+    } catch {
+      setLike(before);
+    }
+  };
   return (
     <View
       style={{
@@ -35,8 +58,13 @@ export function CommentRow({
         gap: theme.spacing.md,
         paddingVertical: 10,
         paddingLeft: reply ? 48 : 0,
+        marginHorizontal: -8,
+        paddingRight: 8,
+        borderRadius: theme.radius.md,
+        backgroundColor: highlight ? theme.colors.accentSoft : theme.colors.transparent,
       }}
     >
+      <View style={{ width: 8 }} />
       <Avatar
         uri={c.author?.avatarUrl}
         handle={c.author?.handle}
@@ -87,11 +115,6 @@ export function CommentRow({
           </AppText>
         ) : null}
         <View style={{ flexDirection: "row", gap: theme.spacing.lg }}>
-          {c.likesCount ? (
-            <AppText variant="caption" tone="secondary">
-              {c.likesCount} {c.likesCount === 1 ? "like" : "likes"}
-            </AppText>
-          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Reply to ${name}`}
@@ -110,6 +133,20 @@ export function CommentRow({
           </Pressable>
         </View>
       </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${like.viewerLiked ? "Unlike" : "Like"} ${name}'s comment, ${like.likesCount} ${like.likesCount === 1 ? "like" : "likes"}`}
+        hitSlop={8}
+        onPress={() => void toggleLike()}
+        style={({ pressed }) => ({ alignItems: "center", paddingTop: 4, minWidth: 28, gap: 2, transform: [{ scale: pressed ? 0.85 : 1 }] })}
+      >
+        <Icon name={like.viewerLiked ? "heart" : "heart-outline"} size={16} color={like.viewerLiked ? theme.colors.gradient[2] : theme.colors.textSecondary} />
+        {like.likesCount ? (
+          <AppText variant="caption" tone="secondary">
+            {compactCount(like.likesCount)}
+          </AppText>
+        ) : null}
+      </Pressable>
     </View>
   );
 }
@@ -129,10 +166,12 @@ export function CommentComposer({
   canComment: boolean;
   replyTo: PostComment | null;
   onCancelReply(): void;
+  /** Posts the comment; the box then clears, the keyboard goes down and the list takes you to it. */
   onSend(body: string): Promise<void>;
 }) {
   const router = useRouter();
   const { theme } = useTheme();
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -144,6 +183,9 @@ export function CommentComposer({
     try {
       await onSend(body);
       setDraft("");
+      // owner 2026-12-19: "it should immediately take me to the comment not stuck in placeholder like am still typing"
+      input.current?.blur();
+      Keyboard.dismiss();
     } catch (e) {
       setSendError(messageFor(e, "Your comment didn't post. Try again."));
     } finally {
@@ -197,6 +239,20 @@ export function CommentComposer({
                   </Pressable>
                 </View>
               ) : null}
+              <View accessibilityLabel="Quick emoji" style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 4 }}>
+                {QUICK_EMOJI.map((e) => (
+                  <Pressable
+                    key={e}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Add ${e}`}
+                    hitSlop={4}
+                    onPress={() => setDraft((d) => d + e)}
+                    style={({ pressed }) => ({ padding: 2, transform: [{ scale: pressed ? 1.25 : 1 }] })}
+                  >
+                    <AppText style={{ fontSize: 24 }}>{e}</AppText>
+                  </Pressable>
+                ))}
+              </View>
               <View
                 style={{
                   flexDirection: "row",
@@ -205,6 +261,7 @@ export function CommentComposer({
                 }}
               >
                 <TextInput
+                  ref={input}
                   accessibilityLabel="Write a comment"
                   placeholder={replyTo ? "Write a reply…" : "Add a comment…"}
                   placeholderTextColor={theme.colors.textSecondary}
@@ -219,7 +276,7 @@ export function CommentComposer({
                     borderRadius: 22,
                     borderWidth: 1,
                     borderColor: theme.colors.border,
-                    backgroundColor: theme.colors.surface,
+                    backgroundColor: theme.colors.fill,
                     paddingHorizontal: 16,
                     paddingTop: 11,
                     paddingBottom: 11,
@@ -239,20 +296,21 @@ export function CommentComposer({
                     borderRadius: 22,
                     alignItems: "center",
                     justifyContent: "center",
-                    backgroundColor: theme.colors.text,
+                    // owner: buttons are solid violet
+                    backgroundColor: theme.colors.accent,
                     opacity: !draft.trim() || sending ? 0.4 : 1,
                   }}
                 >
                   {sending ? (
                     <ActivityIndicator
                       size="small"
-                      color={theme.colors.background}
+                      color={theme.colors.onGradient}
                     />
                   ) : (
                     <Icon
                       name="arrow-up"
                       size={20}
-                      color={theme.colors.background}
+                      color={theme.colors.onGradient}
                     />
                   )}
                 </Pressable>

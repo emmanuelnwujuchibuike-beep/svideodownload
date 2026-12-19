@@ -185,6 +185,11 @@ export class FrenzsaveClient {
     return this.action(`/api/posts/${encodeURIComponent(postId)}/comments`, { method: "POST", body: { body, parentId } });
   }
 
+  /** Like a comment (❤️) or take the like back. */
+  likeComment(commentId: string, on: boolean): Promise<{ ok: true }> {
+    return this.action(`/api/comments/${encodeURIComponent(commentId)}/like`, on ? { method: "POST", body: {} } : { method: "DELETE" });
+  }
+
   /** The signed-in member's own profile: hero fields, figures, first posts and saved posts. */
   profile(signal?: AbortSignal): Promise<OwnProfile> {
     return this.request<OwnProfile>("/api/v1/app/profile", { signal });

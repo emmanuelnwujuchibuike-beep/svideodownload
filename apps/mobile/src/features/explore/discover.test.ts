@@ -56,8 +56,16 @@ describe("Explore shows only real figures", () => {
     expect(fabricatedCounts('<AppText>12K views</AppText>')).toHaveLength(1);
     expect(fabricatedCounts("label={`${compactCount(v.viewsCount)} views`}")).toHaveLength(0);
   });
-  it("Explore never plays videos by itself", () => {
-    const src = readFileSync(resolve(__dirname, "DiscoverParts.tsx"), "utf8") + readFileSync(resolve(__dirname, "../../app/(tabs)/explore.tsx"), "utf8");
-    expect(src).not.toMatch(/useVideoPlayer|VideoView/);
+  // Owner 2026-12-19: "This bold view in explore should auto play after landing" — the featured video alone plays by
+  // itself (silent); the grid cards never do (the no-heat rule: no decoding nobody asked for).
+  it("only the featured video plays by itself; no grid card ever does", () => {
+    const parts = readFileSync(resolve(__dirname, "DiscoverParts.tsx"), "utf8");
+    const tab = readFileSync(resolve(__dirname, "../../app/(tabs)/explore.tsx"), "utf8");
+    expect(tab).not.toMatch(/useVideoPlayer|VideoView/);
+    expect(parts.match(/useVideoPlayer\(/g)?.length).toBe(1);
+    const preview = parts.slice(parts.indexOf("function FeaturedPreview"), parts.indexOf("export const FeaturedVideo"));
+    expect(preview).toMatch(/useVideoPlayer\(/);
+    const rest = parts.replace(preview, "");
+    expect(rest).not.toMatch(/useVideoPlayer\(|<VideoView/);
   });
 });

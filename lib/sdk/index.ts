@@ -111,6 +111,8 @@ export type {
   StoryPublish,
   StoryRing,
   StoryRingItem,
+  StoryViewer,
+  StoryViewers,
   AgeState,
   ExclusiveCreator,
   ExclusiveDiscoverCreator,

@@ -88,7 +88,7 @@ export function SheetRow({ icon, label, onPress, danger, right }: { icon: ReactN
 }
 
 /** The keyboard's height while the sheet is open (0 when it's down), moving with the keyboard's own animation on iOS. */
-function useKeyboardHeight(active: boolean): number {
+export function useKeyboardHeight(active: boolean): number {
   const [height, setHeight] = useState(0);
   useEffect(() => {
     if (!active) return;

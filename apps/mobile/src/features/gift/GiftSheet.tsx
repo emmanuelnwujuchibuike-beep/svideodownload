@@ -52,6 +52,7 @@ export function GiftSheet({
   recipients,
   requireChoice = false,
   postId = null,
+  storyId = null,
   onClose,
   onSent,
   onPosted,
@@ -64,6 +65,8 @@ export function GiftSheet({
   requireChoice?: boolean;
   /** Sent from a post (the feed's Gift button): the gift lands ON the post, in its comments, never in a chat (0304). */
   postId?: string | null;
+  /** Sent from a story: the 1:1 chat with its author, found or created on Send with the story's own checks (the website's). */
+  storyId?: string | null;
   onClose(): void;
   onSent?(conversationId: string): void;
   /** A gift sent on a post: it now shows in the post's comments. */
@@ -114,14 +117,16 @@ export function GiftSheet({
 
   const send = async () => {
     if (!chosen || !recipient || sending || short || !noteCheck.ok) return;
-    const sig = `${postId ?? conversationId ?? recipient.userId}:${recipient.userId}:${chosen.id}:${chosen.revision}:${chosen.priceFgc}:${quantity}:${noteCheck.note ?? ""}`;
+    const sig = `${postId ?? conversationId ?? storyId ?? recipient.userId}:${recipient.userId}:${chosen.id}:${chosen.revision}:${chosen.priceFgc}:${quantity}:${noteCheck.note ?? ""}`;
     if (key.current?.sig !== sig) key.current = { sig, key: giftKey() };
     if (!(await confirmWalletPayment(`Send ${chosen.name ?? "this gift"}`, "gift"))) return;
     setSending(true);
     setSendError(null);
     try {
       const api = getApi();
-      const chatId = postId ? null : (conversationId ?? (await api.giftConversation(recipient.userId)).conversationId);
+      const chatId = postId
+        ? null
+        : (conversationId ?? (storyId ? (await api.storyGiftConversation(storyId)).conversationId : (await api.giftConversation(recipient.userId)).conversationId));
       const res = await api.sendGift({
         ...(postId ? { place: { kind: "post" as const, id: postId } } : { conversationId: chatId! }),
         recipientId: requireChoice ? recipient.userId : null,

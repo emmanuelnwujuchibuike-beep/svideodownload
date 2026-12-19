@@ -8,7 +8,7 @@ import { STORY_REPLY_PREFIX } from "@/lib/social/story-reply-text";
 import { readStorySettings, replyAllowed } from "@/lib/social/story-settings";
 import { SITE_URL } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,10 +50,7 @@ const schema = z.object({
  *     previews, the in-app row's delivery stamp), not straight to the device.
  */
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   let body: unknown;

@@ -4,7 +4,7 @@
  * load while watching. Users then use the Create button to post." Pure rules here (tested); the rail is
  * StoriesRail.tsx and the viewer app/story.tsx. The rings come from the website's GET /api/stories.
  */
-import type { StoryRing } from "@frenzsave/sdk";
+import type { StoryRing, StoryRingItem, StoryViewers } from "@frenzsave/sdk";
 
 /** A picture stays this long (the website's story timer). A video plays to its end. */
 export const STORY_IMAGE_MS = 5000;
@@ -72,4 +72,55 @@ export function storyAge(createdAt: string, now = Date.now()): string {
   if (mins < 1) return "now";
   if (mins < 60) return `${mins}m`;
   return `${Math.floor(mins / 60)}h`;
+}
+
+/* ── The viewer's foot, as on the website (features/app-shell/dashboard/story-viewer.tsx) ── */
+
+/** A reply's longest length (the website's reply route takes 500). */
+export const REPLY_MAX = 500;
+
+/** The website's quick reactions: the label the viewer sees, the emoji the author receives. No sparkle glyph (owner rule). */
+export const QUICK_REACTIONS = [
+  { label: "Love it", emoji: "😍", icon: "heart-outline" },
+  { label: "Fire", emoji: "🔥", icon: "flame-outline" },
+  { label: "Wow", emoji: "😮", icon: "happy-outline" },
+] as const;
+
+/** Replies are on unless the author turned them off (an older server omits the field: on, its default). */
+export function repliesOpen(item: Pick<StoryRingItem, "allowReplies">): boolean {
+  return item.allowReplies !== false;
+}
+
+/** One emoji and nothing else: sent as a reaction the author can count, and it plays the rise (lib/social/single-emoji.ts). */
+export function isSingleEmoji(text: string): boolean {
+  const t = text.trim();
+  if (!t || t.length > 24) return false;
+  if (!/^[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200D\uFE0F\u20E3]+$/u.test(t)) return false;
+  // one pictograph at most (a ZWJ sequence still passes: its parts are joined)
+  return (t.match(/\p{Extended_Pictographic}/gu) ?? []).length - (t.match(/\u200D/g) ?? []).length <= 1;
+}
+
+/** "Ada, Tunde and 12 others" — the line under your story's viewer count. Real names and the real total only. */
+export function viewersLine(data: Pick<StoryViewers, "viewers" | "totals">): string {
+  const names = data.viewers.slice(0, 2).map((v) => (v.displayName ?? v.handle ?? "Someone").split(" ")[0]!);
+  const total = data.totals.viewers;
+  if (total === 0 || names.length === 0) return "No viewers yet";
+  const others = total - names.length;
+  if (others <= 0) return names.join(" and ");
+  return `${names.join(", ")} and ${others.toLocaleString()} ${others === 1 ? "other" : "others"}`;
+}
+
+/** "12 viewers" / "1 viewer". */
+export function viewersCount(n: number): string {
+  return `${n.toLocaleString()} ${n === 1 ? "viewer" : "viewers"}`;
+}
+
+/** A story you deleted leaves every ring at once (a ring with nothing left is dropped). */
+export function withoutStory(rings: StoryRing[], storyId: string): StoryRing[] {
+  return rings.map((r) => (r.stories.some((s) => s.id === storyId) ? { ...r, stories: r.stories.filter((s) => s.id !== storyId) } : r)).filter((r) => r.stories.length > 0);
+}
+
+/** The first name the reply box speaks to: "Reply to Ada…". */
+export function replyName(ring: Pick<StoryRing, "displayName" | "handle">): string {
+  return (ring.displayName || ring.handle || "them").split(" ")[0]!;
 }

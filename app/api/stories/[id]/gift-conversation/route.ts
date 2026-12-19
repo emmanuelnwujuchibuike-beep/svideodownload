@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getOrCreateConversation } from "@/lib/social/messages";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,13 +17,10 @@ export const dynamic = "force-dynamic";
  * (`story_view_access`), it can't be their own, and the chat follows every direct-message rule (blocks, the author's
  * message setting) through getOrCreateConversation. The gift itself is then checked again by /api/gift/send.
  */
-export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "That story isn't available." }, { status: 404 });
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const admin = createAdminClient();

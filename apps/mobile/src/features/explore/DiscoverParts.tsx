@@ -261,19 +261,24 @@ export const TALL_GAP = 6;
 export const TALL_SIDE = 8;
 
 /**
- * The Following grid's card (owner 2026-12-19: "following grid should be as I showed you in the first reference
- * image"): a tall picture edge to edge, who posted it and the title over a soft fade at the bottom, the views at the
- * top. It plays on its turn like every grid card.
+ * Explore's grid card, on every tab (owner 2026-12-19: the Following grid "for all the tabs"): a tall picture edge to
+ * edge, who posted it and the title over a soft fade at the bottom, the views at the top — and on Trending, the
+ * server's rank ("#2") top left. It plays on its turn like every grid card.
  */
-export const TallCard = memo(function TallCard({ v, width }: { v: DiscoverVideo; width: number }) {
+export const TallCard = memo(function TallCard({ v, width, rank }: { v: DiscoverVideo; width: number; rank?: number }) {
   const { theme } = useTheme();
   const tap = useVideoTap(v);
   const name = v.publisher ? v.publisher.displayName || `@${v.publisher.handle}` : null;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${v.title || "Video"}${name ? ` by ${name}` : ""}`} onPressIn={tap.onPressIn} onPress={tap.onPress} style={pressScale}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${rank ? `Number ${rank}. ` : ""}${v.title || "Video"}${name ? ` by ${name}` : ""}`} onPressIn={tap.onPressIn} onPress={tap.onPress} style={pressScale}>
       <View style={{ width, height: Math.round(width * TALL_RATIO), borderRadius: 10, overflow: "hidden", backgroundColor: theme.colors.fill }}>
         <CardMedia v={v} />
         <LinearGradient colors={[theme.colors.transparent, theme.colors.mediaScrim]} locations={[0.55, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        {rank ? (
+          <View style={{ position: "absolute", top: 8, left: 8 }}>
+            <RankPill label={`#${rank}`} />
+          </View>
+        ) : null}
         {v.viewsCount !== null ? (
           <View style={{ position: "absolute", top: 8, right: 8 }}>
             <MediaPill icon="eye-outline" label={compactCount(v.viewsCount)} />
@@ -296,14 +301,14 @@ export const TallCard = memo(function TallCard({ v, width }: { v: DiscoverVideo;
   );
 });
 
-/** Two tall cards side by side — a row of the Following grid. */
-export function TallPair({ row }: { row: DiscoverVideo[] }) {
+/** Two tall cards side by side — a row of Explore's grid, on every tab. */
+export function TallPair({ row, rankOf }: { row: DiscoverVideo[]; rankOf?: ReadonlyMap<string, number> }) {
   const { width } = useWindowDimensions();
   const w = Math.floor((width - TALL_SIDE * 2 - TALL_GAP) / 2);
   return (
     <View style={{ flexDirection: "row", gap: TALL_GAP, paddingHorizontal: TALL_SIDE, marginBottom: TALL_GAP }}>
       {row.map((v) => (
-        <TallCard key={v.id} v={v} width={w} />
+        <TallCard key={v.id} v={v} width={w} rank={rankOf?.get(v.id)} />
       ))}
     </View>
   );
@@ -510,17 +515,20 @@ export function DiscoverSkeleton({ featured = true }: { featured?: boolean }) {
     loop.start();
     return () => loop.stop();
   }, [pulse]);
-  const w = Math.floor((width - SIDE * 2 - GAP) / 2);
+  // the grid's own tall cards, the same size and gaps as TallPair — so nothing moves when the videos arrive
+  const w = Math.floor((width - TALL_SIDE * 2 - TALL_GAP) / 2);
   const box = { backgroundColor: theme.colors.fill, borderRadius: theme.radius.md };
   return (
-    <Animated.View accessibilityLabel="Loading" style={{ opacity: pulse, gap: 16, paddingHorizontal: SIDE }}>
-      {featured ? <View style={[box, { width: width - SIDE * 2, height: Math.round((width - SIDE * 2) * FEATURED_RATIO), borderRadius: theme.radius.xl }]} /> : null}
-      {[0, 1].map((r) => (
-        <View key={r} style={{ flexDirection: "row", gap: GAP }}>
-          <View style={[box, { width: w, height: Math.round(w * CARD_RATIO), borderRadius: theme.radius.xl }]} />
-          <View style={[box, { width: w, height: Math.round(w * CARD_RATIO), borderRadius: theme.radius.xl }]} />
-        </View>
-      ))}
+    <Animated.View accessibilityLabel="Loading" style={{ opacity: pulse, gap: 16 }}>
+      {featured ? <View style={[box, { marginHorizontal: SIDE, width: width - SIDE * 2, height: Math.round((width - SIDE * 2) * FEATURED_RATIO), borderRadius: theme.radius.xl }]} /> : null}
+      <View style={{ gap: TALL_GAP, paddingHorizontal: TALL_SIDE }}>
+        {[0, 1].map((r) => (
+          <View key={r} style={{ flexDirection: "row", gap: TALL_GAP }}>
+            <View style={[box, { width: w, height: Math.round(w * TALL_RATIO), borderRadius: 10 }]} />
+            <View style={[box, { width: w, height: Math.round(w * TALL_RATIO), borderRadius: 10 }]} />
+          </View>
+        ))}
+      </View>
     </Animated.View>
   );
 }

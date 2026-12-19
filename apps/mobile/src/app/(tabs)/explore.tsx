@@ -17,7 +17,7 @@ import { GlassButton } from "@/components/Glass";
 import { AppText, Button, Card, EmptyState, Notice } from "@/components/ui";
 import { CATEGORIES, topicTarget, topicLabel, trendingRanks, type DiscoverVideo, type ExploreCategory } from "@/features/explore/discover";
 import { setRunning, setVisible } from "@/features/explore/autoplay";
-import { CategoryBar, CreatorCard, CreatorStories, DiscoverSkeleton, FeaturedVideo, SectionTitle, SIDE, TallPair, TopicChip, VideoPair, VideoRail } from "@/features/explore/DiscoverParts";
+import { CategoryBar, CreatorCard, CreatorStories, DiscoverSkeleton, FeaturedVideo, SectionTitle, SIDE, TallPair, TopicChip, VideoRail } from "@/features/explore/DiscoverParts";
 import type { FriendStates } from "@/features/explore/friend-state";
 import { PersonRow, SearchField, useFriendActions } from "@/features/explore/PeopleParts";
 import { prefetchCreatorStories, prefetchPeople, prefetchTab, useCreatorStories, useForYou, usePeople, useVideoList } from "@/features/explore/use-explore";
@@ -135,7 +135,7 @@ export default function ExploreScreen() {
             <View style={{ gap: 12 }}>
               <SectionTitle title="Trending on Frenz" action={{ label: "See all", onPress: () => pick("popular") }} />
               <View>
-                {pairs(fy.trending).map((r) => (r.type === "pair" ? <VideoPair key={r.key} row={r.row} rankOf={rankOf} /> : null))}
+                {pairs(fy.trending).map((r) => (r.type === "pair" ? <TallPair key={r.key} row={r.row} rankOf={rankOf} /> : null))}
               </View>
             </View>
           ) : null}
@@ -343,7 +343,7 @@ export default function ExploreScreen() {
         keyExtractor={(r) => r.key}
         renderItem={({ item }) =>
           item.type === "pair" ? (
-            category === "following" ? <TallPair row={item.row} /> : <VideoPair row={item.row} />
+            <TallPair row={item.row} />
           ) : (
             <View style={{ paddingHorizontal: SIDE }}>
               <PersonRow

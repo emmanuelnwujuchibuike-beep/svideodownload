@@ -7,14 +7,14 @@ import { FrenzsaveError, type AiImageToVideoInput, type AiJob, type AiQuoteAnswe
 import * as ImagePicker from "expo-image-picker";
 import { randomUUID } from "expo-crypto";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useVideoPlayer, VideoView } from "expo-video";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Image, Platform, Pressable, TextInput, View } from "react-native";
+import { Image, Platform, Pressable, TextInput, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { ChoiceChips, SwitchRow } from "@/components/forms";
 import { AppText, Button, Card, Icon, Notice, Screen, ScreenHeader } from "@/components/ui";
 import { ensureAiConsent } from "@/features/ai/ai-consent";
+import { JobCard } from "@/features/ai/AiJobCard";
 import { uploadAiPhoto } from "@/features/ai/ai-upload";
 import { ASPECTS, canGenerate, DURATIONS, FREE_VIDEO, freeOnly, IOS_FREE_LINE, phaseOf, pollDelay, priceLine, PROMPT_MAX, RESOLUTIONS, statusText } from "@/features/ai/video-rules";
 import { getApi } from "@/lib/api";
@@ -189,52 +189,6 @@ export default function AiVideoScreen() {
       {job ? <JobCard job={job} /> : null}
       <History />
     </Screen>
-  );
-}
-
-/** A job: its progress while it runs, the video once it's ready, or the server's reason it failed. */
-function JobCard({ job }: { job: AiJob }) {
-  const { theme } = useTheme();
-  const phase = phaseOf(job.status);
-  const [url, setUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  useEffect(() => {
-    if (phase !== "done") return;
-    let live = true;
-    getApi()
-      .aiResultUrl(job.id)
-      .then((u) => live && setUrl(u), (e: unknown) => live && setFailed(errText(e, "This video couldn't be opened.")));
-    return () => {
-      live = false;
-    };
-  }, [phase, job.id]);
-  return (
-    <Card>
-      <View style={{ gap: theme.spacing.sm }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          {phase === "running" ? <ActivityIndicator color={theme.colors.brand} /> : <Icon name={phase === "done" ? "checkmark-circle" : "alert-circle"} size={20} color={phase === "done" ? theme.colors.brand : theme.colors.danger} />}
-          <AppText variant="bodyStrong">{statusText(job)}</AppText>
-        </View>
-        {phase === "running" ? (
-          <AppText variant="caption" tone="secondary">
-            Videos take a few minutes. You can leave this screen — it keeps going and shows up in Your videos.
-          </AppText>
-        ) : null}
-        {url ? <ResultVideo url={url} /> : failed ? <AppText tone="danger">{failed}</AppText> : phase === "done" ? <ActivityIndicator color={theme.colors.textSecondary} /> : null}
-      </View>
-    </Card>
-  );
-}
-
-function ResultVideo({ url }: { url: string }) {
-  const player = useVideoPlayer(url, (p) => {
-    p.loop = true;
-  });
-  return (
-    <View style={{ gap: 6 }}>
-      <VideoView player={player} style={{ width: "100%", aspectRatio: 9 / 16, maxHeight: 520, borderRadius: 16 }} contentFit="contain" nativeControls allowsPictureInPicture={false} />
-      <AppText variant="caption" tone="secondary">Made with Frenz AI</AppText>
-    </View>
   );
 }
 

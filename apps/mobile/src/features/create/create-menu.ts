@@ -36,6 +36,9 @@ export function aiPanelTools(os: string): PanelTool[] {
   const video = AI_TOOLS.find((t) => t.id === "text-to-video")!;
   const photo = AI_TOOLS.find((t) => t.id === "image-to-video")!;
   // Image to Video runs in the app everywhere now (2026-12-19), on the same complimentary allowance as Text to Video
-  const inApp = (t: (typeof AI_TOOLS)[number]): PanelTool => (t.id === "text-to-video" ? { ...t, route: "/ai-video" } : t.id === "image-to-video" ? { ...t, route: "/ai-video?mode=image" } : t);
-  return os === "ios" ? [inApp(video), inApp(photo), ...FREE_AI_TOOLS] : AI_TOOLS.map(inApp);
+  const lips = AI_TOOLS.find((t) => t.id === "lip-sync")!;
+  // 2026-12-19: Image to Video and Lip Sync run in the app everywhere, on the free allowances on iPhone
+  const ROUTES: Record<string, string> = { "text-to-video": "/ai-video", "image-to-video": "/ai-video?mode=image", "lip-sync": "/ai-lip-sync" };
+  const inApp = (t: (typeof AI_TOOLS)[number]): PanelTool => (ROUTES[t.id] ? { ...t, route: ROUTES[t.id] } : t);
+  return os === "ios" ? [inApp(video), inApp(photo), inApp(lips), ...FREE_AI_TOOLS] : AI_TOOLS.map(inApp);
 }

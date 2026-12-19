@@ -11,7 +11,7 @@
 import * as Clipboard from "expo-clipboard";
 import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
-import { Image, Platform, Pressable, TextInput, View, type ImageSourcePropType } from "react-native";
+import { Image, Platform, Pressable, ScrollView, TextInput, View, type ImageSourcePropType } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { AppText, Icon, Screen } from "@/components/ui";
@@ -87,19 +87,20 @@ export default function CreateScreen() {
       <AiHero />
 
       <View accessibilityLabel="Frenz AI" style={{ marginTop: 12, padding: 10, gap: 8, borderRadius: 30, backgroundColor: c.aiPanel }}>
-        <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 4 }}>
+        {/* the tools scroll sideways when there are more than fit (the iPhone has the free tools too) */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" contentContainerStyle={{ gap: 4, flexGrow: 1 }}>
           {tools.map((t) => {
             const on = t.id === mode;
             return (
-              <Pressable key={t.id} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => setMode(t.id)} style={{ flex: 1, height: 76, borderRadius: 20, alignItems: "center", justifyContent: "center", gap: 5, backgroundColor: on ? c.onGradient : c.transparent }}>
+              <Pressable key={t.id} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => setMode(t.id)} style={{ flexGrow: 1, minWidth: tools.length > 4 ? 78 : undefined, flexBasis: tools.length > 4 ? 78 : 0, height: 76, borderRadius: 20, alignItems: "center", justifyContent: "center", gap: 5, backgroundColor: on ? c.onGradient : c.transparent }}>
                 <Icon name={t.icon} size={24} color={on ? c.aiInk : c.onGradient} />
-                <AppText variant="caption" style={{ color: on ? c.aiInk : c.onGradient, textAlign: "center", fontSize: tools.length > 4 ? 12 : 13, lineHeight: 15, fontFamily: theme.typography.bodyStrong.fontFamily }}>
+                <AppText variant="caption" style={{ color: on ? c.aiInk : c.onGradient, textAlign: "center", fontSize: 13, lineHeight: 15, fontFamily: theme.typography.bodyStrong.fontFamily }}>
                   {t.tab}
                 </AppText>
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
         <View style={{ paddingTop: 14, paddingRight: 10, paddingBottom: 10, paddingLeft: 14, gap: 8, borderRadius: 22, backgroundColor: c.aiWell }}>
           {tool.slots.length ? (
             <>

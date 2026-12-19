@@ -481,6 +481,65 @@ export interface AiVideoQuote {
 export type AiQuoteAnswer =
   | { ok: true; quote: AiVideoQuote; complimentary?: { available?: boolean; eligible?: boolean; rules?: string; blockedBy?: string | null } }
   | { ok: false; reason?: string; capability?: { state: string; reason: string } };
+/* ── Frenz AI · Lip Sync (website routes /api/ai/lip-sync/*) ── */
+/** A one-file upload target the server signed (PUT the bytes to `uploadUrl`). */
+export interface AiUploadTicket {
+  path: string;
+  uploadUrl: string;
+  expiresIn: number;
+}
+export interface LipSyncVoice {
+  id: string;
+  label: string;
+  blurb: string;
+  own?: boolean;
+}
+export interface LipSyncConfigView {
+  config: {
+    enabled: boolean;
+    textMode: { enabled: boolean; minimumCharacters: number; maximumCharacters: number; speed: { min: number; max: number; default: number } };
+    audioMode: { enabled: boolean; maximumDurationSeconds: number; maximumUploadBytes: number };
+    video: { maximumDurationSeconds: number; minimumDurationSeconds: number; maximumUploadBytes: number };
+    voices: LipSyncVoice[];
+    languages: { code: string; label: string }[];
+  };
+  available: boolean;
+  unavailableReason: string | null;
+  processingAvailable: boolean;
+  processingUnavailableReason: string | null;
+}
+/** The server's signed price. Sent back unchanged (these fields only) to start the job. */
+export interface LipSyncQuoteView {
+  id: string;
+  durationMs: number;
+  speechSource: "text" | "audio";
+  speechPath: "native" | "tts" | "audio";
+  textCharacters: number;
+  routeKey: string;
+  totalCents: number;
+  currency: string;
+  pricingConfigVersion: number;
+  expiresAt: string;
+  credits?: number | null;
+}
+export interface LipSyncQuoteAnswer {
+  quote: LipSyncQuoteView;
+  billing: { complimentary: boolean; remaining: number | null; reason: string | null };
+}
+export type LipSyncSpeech =
+  | { source: "text"; text: string; voiceId?: string | null; languageCode?: string | null; speed?: number }
+  | { source: "audio"; audio: { name: string; mimeType: string; size: number; durationMs: number | null } };
+export interface LipSyncCreateInput {
+  clientRequestId: string;
+  video: { name: string; mimeType: string; size: number; durationMs: number; width: number; height: number; hasAudio?: boolean | null };
+  speech: LipSyncSpeech;
+}
+export interface LipSyncCreated {
+  job: AiJob;
+  created: boolean;
+  uploads: { video: AiUploadTicket; audio: AiUploadTicket | null } | null;
+}
+
 /** One turn of a conversation with the Frenz assistant. */
 export interface AssistantTurn {
   role: "user" | "assistant";

@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiImageToVideoInput, AiVideoFeature, AiQuoteAnswer, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish, StoryRing, StoryViewers, AgeState, ExclusiveFeedPage, ExclusivePostOpen, ExclusiveOwnerSettings, SubGalleryPage, SubWalletPayResult, SubEarningsView, SubEarningsOverview, ExclusivePostInput, ExclusiveMultipartStep, CommentExtras, MyStickers, VideoStickerClip, VideoStickerInput, AppWallpapers, AssistantTurn, AiWriteInput, AiWriteResult, HubSection, ProfileHubKey } from "./types";
+import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiImageToVideoInput, AiVideoFeature, AiQuoteAnswer, LipSyncConfigView, LipSyncQuoteAnswer, LipSyncQuoteView, LipSyncCreateInput, LipSyncCreated, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish, StoryRing, StoryViewers, AgeState, ExclusiveFeedPage, ExclusivePostOpen, ExclusiveOwnerSettings, SubGalleryPage, SubWalletPayResult, SubEarningsView, SubEarningsOverview, ExclusivePostInput, ExclusiveMultipartStep, CommentExtras, MyStickers, VideoStickerClip, VideoStickerInput, AppWallpapers, AssistantTurn, AiWriteInput, AiWriteResult, HubSection, ProfileHubKey } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -322,6 +322,22 @@ export class FrenzsaveClient {
   /** Generate. `clientRequestId` stays the same across retries of one request, so a lost reply never pays twice. */
   async startAiVideo(input: AiTextToVideoInput | AiImageToVideoInput, clientRequestId: string, shownTotalCents?: number, feature: AiVideoFeature = "text_to_video"): Promise<{ jobId: string }> {
     return this.action<{ jobId: string }>("/api/ai/video/jobs", { method: "POST", body: { feature, input, clientRequestId, ...(shownTotalCents !== undefined ? { shownTotalCents } : {}) }, timeoutMs: 60_000 });
+  }
+  /** Frenz AI · Lip Sync: what's on offer (voices, languages, limits) and whether it's available. */
+  lipSyncConfig(signal?: AbortSignal): Promise<LipSyncConfigView> {
+    return this.action<LipSyncConfigView>("/api/ai/lip-sync/config", { signal });
+  }
+  lipSyncQuote(body: { selectedDurationMs: number; speechSource: "text" | "audio"; textCharacters?: number; speed?: number }, signal?: AbortSignal): Promise<LipSyncQuoteAnswer> {
+    return this.action<LipSyncQuoteAnswer>("/api/ai/lip-sync/quote", { method: "POST", body, signal });
+  }
+  /** Opens the job and hands back where to upload its files. The same clientRequestId on a retry finds the same job. */
+  createLipSyncJob(body: LipSyncCreateInput): Promise<LipSyncCreated> {
+    return this.action<LipSyncCreated>("/api/ai/lip-sync/jobs", { method: "POST", body, timeoutMs: 60_000 });
+  }
+  /** After the uploads: start it with the server's own quote (its fields only, unchanged). */
+  startLipSyncJob(id: string, quote: LipSyncQuoteView, trim: { startMs: number; endMs: number } | null): Promise<{ job: AiJob; started: boolean }> {
+    const { id: qid, durationMs, speechSource, speechPath, textCharacters, routeKey, totalCents, currency, pricingConfigVersion, expiresAt } = quote;
+    return this.action(`/api/ai/lip-sync/jobs/${enc(id)}/start`, { method: "POST", body: { quote: { id: qid, durationMs, speechSource, speechPath, textCharacters, routeKey, totalCents, currency, pricingConfigVersion, expiresAt }, trim, consent: true }, timeoutMs: 60_000 });
   }
   async aiJob(id: string, signal?: AbortSignal): Promise<AiJob> {
     return (await this.action<{ job: AiJob }>(`/api/ai/jobs/${enc(id)}`, { signal })).job;

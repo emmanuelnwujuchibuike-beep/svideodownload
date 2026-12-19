@@ -96,6 +96,7 @@ function RootStack() {
         <Stack.Screen name="chat/[id]" options={{ title: "" }} />
         <Stack.Screen name="secret/[id]" options={{ title: "" }} />
         <Stack.Screen name="ai-video" options={{ title: "" }} />
+        <Stack.Screen name="ai-lip-sync" options={{ title: "" }} />
         <Stack.Screen name="ai-chat" options={{ title: "Frenz AI" }} />
         <Stack.Screen name="ai-write" options={{ title: "" }} />
         <Stack.Screen name="policy/[id]" options={{ title: "" }} />

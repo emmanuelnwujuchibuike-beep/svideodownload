@@ -33,7 +33,7 @@ import { takeWatchQueue } from "@/features/explore/watch-queue";
 import { toggled } from "@/features/feed/feed-state";
 import { MatureCover } from "@/features/mature/MatureCover";
 import { knownRatio, reelFit } from "@/features/feed/reel-fit";
-import { holdPlayer, letGoPlayer, warmPlayer } from "@/features/video/player-pool";
+import { holdPlayer, letGoPlayer, onPlayer, warmPlayer } from "@/features/video/player-pool";
 import { getApi } from "@/lib/api";
 import { env } from "@/lib/env";
 import { compactCount } from "@/lib/format";
@@ -43,12 +43,13 @@ import { useTheme } from "@/theme/ThemeProvider";
 const BUFFER_GRACE_MS = 700;
 
 function playWhen(player: VideoPlayer, on: boolean) {
-  if (on) player.play();
-  else player.pause();
+  onPlayer(player, (p) => (on ? p.play() : p.pause()));
 }
 
 function soundOn(player: VideoPlayer, muted: boolean) {
-  player.muted = muted;
+  onPlayer(player, (p) => {
+    p.muted = muted;
+  });
 }
 
 type PageActions = {

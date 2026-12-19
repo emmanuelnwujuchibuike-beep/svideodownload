@@ -8,7 +8,7 @@ import type { FeedItem } from "@frenzsave/sdk";
 import { VideoView, type VideoPlayer } from "expo-video";
 import { useRouter } from "expo-router";
 
-import { holders, usePooledPlayer } from "@/features/video/player-pool";
+import { holders, onPlayer, usePooledPlayer } from "@/features/video/player-pool";
 import { memo, useEffect, useState, useSyncExternalStore } from "react";
 import { Animated, Easing, Image, Pressable, Share, StyleSheet, Text, View } from "react-native";
 
@@ -85,18 +85,21 @@ function VideoMedia({ plan, playing, warm, views, onFirstFrame }: { plan: Extrac
 }
 
 function applyMuted(player: VideoPlayer, muted: boolean) {
-  player.muted = muted;
+  onPlayer(player, (p) => {
+    p.muted = muted;
+  });
 }
 
 /** The feed's sound: the shared mute, and other apps' music keeps playing while muted (sound on takes over, as on Instagram). */
 function feedSound(player: VideoPlayer) {
-  player.muted = feedMuted;
-  player.audioMixingMode = "auto";
+  onPlayer(player, (p) => {
+    p.muted = feedMuted;
+    p.audioMixingMode = "auto";
+  });
 }
 
 function playWhen(player: VideoPlayer, on: boolean) {
-  if (on) player.play();
-  else player.pause();
+  onPlayer(player, (p) => (on ? p.play() : p.pause()));
 }
 
 function FeedVideo({ uri, poster, active, onFirstFrame }: { uri: string; poster: string | null; active: boolean; onFirstFrame?: () => void }) {

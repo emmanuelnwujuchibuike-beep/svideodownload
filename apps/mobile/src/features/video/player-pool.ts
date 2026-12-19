@@ -11,7 +11,14 @@ import { useEffect, useMemo } from "react";
 /** Room for the feed's three warm cards, the Reels page either side, and a tapped Explore card. */
 export const POOL_MAX = 6;
 
-type Entry = { player: VideoPlayer; holds: number; at: number };
+/**
+ * A player handed out while a component renders isn't held until that component's effect runs. Until then it is
+ * leased: the pool never releases it, or the component would set `muted` on a released player and the app would
+ * crash ("Unable to find the native shared object", seen on cold start 2026-12-19). Effects run well inside this.
+ */
+export const LEASE_MS = 3000;
+
+type Entry = { player: VideoPlayer; holds: number; at: number; leasedUntil: number };
 const pool = new Map<string, Entry>();
 let clock = 0; // a counter, not the time: the order players were last wanted in
 
@@ -19,8 +26,9 @@ function trim() {
   while (pool.size > POOL_MAX) {
     let victim: string | null = null;
     let oldest = Infinity;
-    for (const [uri, e] of pool) if (e.holds === 0 && e.at < oldest) [victim, oldest] = [uri, e.at];
-    if (!victim) return; // everything is on screen: keep them all for now
+    const now = Date.now();
+    for (const [uri, e] of pool) if (e.holds === 0 && e.leasedUntil <= now && e.at < oldest) [victim, oldest] = [uri, e.at];
+    if (!victim) return; // everything is on screen (or about to be): keep them all for now
     pool.get(victim)!.player.release();
     pool.delete(victim);
   }
@@ -32,10 +40,13 @@ export function warmPlayer(uri: string): VideoPlayer {
   if (!e) {
     const player = createVideoPlayer({ uri });
     player.loop = true;
-    e = { player, holds: 0, at: ++clock };
+    e = { player, holds: 0, at: ++clock, leasedUntil: Date.now() + LEASE_MS };
     pool.set(uri, e);
     trim();
-  } else e.at = ++clock;
+  } else {
+    e.at = ++clock;
+    e.leasedUntil = Date.now() + LEASE_MS;
+  }
   return e.player;
 }
 
@@ -78,4 +89,16 @@ export function usePooledPlayer(uri: string | null): VideoPlayer | null {
     return () => letGoPlayer(uri);
   }, [uri]);
   return player;
+}
+
+/**
+ * Change a player, never crashing the app if it was released under us: a player that is gone just doesn't play.
+ * Every property set and play/pause on a pooled player goes through this.
+ */
+export function onPlayer(player: VideoPlayer, change: (p: VideoPlayer) => void): void {
+  try {
+    change(player);
+  } catch {
+    // released (or not ready): nothing to do; the card shows its poster
+  }
 }

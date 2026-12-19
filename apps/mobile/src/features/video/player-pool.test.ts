@@ -12,7 +12,7 @@ vi.mock("expo-video", () => ({
     return p;
   },
 }));
-const { holders, holdPlayer, letGoPlayer, poolSize, POOL_MAX, warmPlayer } = await import("./player-pool");
+const { holders, holdPlayer, LEASE_MS, letGoPlayer, onPlayer, poolSize, POOL_MAX, warmPlayer } = await import("./player-pool");
 const read = (p: string) => readFileSync(resolve(__dirname, "../..", p), "utf8");
 
 describe("warm players", () => {
@@ -24,11 +24,39 @@ describe("warm players", () => {
     expect((a as unknown as { paused: number }).paused).toBe(1); // leaving the page stops it
   });
   it("keeps at most POOL_MAX, releasing the one wanted longest ago — never one on screen", () => {
+    vi.useFakeTimers();
     holdPlayer("on-screen");
     for (let i = 0; i < POOL_MAX + 3; i++) warmPlayer(`w${i}`);
+    vi.advanceTimersByTime(LEASE_MS + 1);
+    warmPlayer("next"); // the next want trims the pool
     expect(poolSize()).toBe(POOL_MAX);
     expect(made.find((p) => p.uri === "on-screen")!.released).toBe(false);
     expect(made.find((p) => p.uri === "w0")!.released).toBe(true);
+    vi.useRealTimers();
+  });
+  it("cold start, 2026-12-19: a player handed to a card while it renders is never released before the card holds it", () => {
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(LEASE_MS + 1); // the earlier test's players are no longer leased
+    // the card renders: it gets its player (not yet held — that happens in its effect)
+    const card = warmPlayer("card") as unknown as { released: boolean };
+    // meanwhile the rest of the screen fills the pool past its limit
+    for (let i = 0; i < POOL_MAX + 2; i++) holdPlayer(`rush${i}`);
+    // teeth: before the lease, this card's player was the oldest unheld one, released here, and its effect then
+    // set `muted` on a released player ("Unable to find the native shared object")
+    expect(card.released).toBe(false);
+    expect(holdPlayer("card")).toBe(card as never);
+    for (let i = 0; i < POOL_MAX + 2; i++) letGoPlayer(`rush${i}`);
+    letGoPlayer("card");
+    vi.useRealTimers();
+  });
+  it("a released player is never a crash", () => {
+    const gone = { set muted(_v: boolean) { throw new Error("Unable to find the native shared object"); } };
+    expect(() => onPlayer(gone as never, (p) => { p.muted = true; })).not.toThrow();
+  });
+  it("every screen changes pooled players through onPlayer", () => {
+    for (const f of ["features/feed/FeedCard.tsx", "app/reels.tsx", "app/watch.tsx", "features/explore/DiscoverParts.tsx"]) {
+      expect(read(f), f).not.toMatch(/\bplayer\.(muted|loop|audioMixingMode|timeUpdateEventInterval)\s*=|\bplayer\.(play|pause)\(\)/);
+    }
   });
 });
 

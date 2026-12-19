@@ -20,7 +20,7 @@ import { useEventListener } from "expo";
 import { createVideoPlayer, VideoView, type VideoPlayer } from "expo-video";
 
 import { takeReelLead, withLead } from "@/features/feed/reel-lead";
-import { usePooledPlayer } from "@/features/video/player-pool";
+import { onPlayer, usePooledPlayer } from "@/features/video/player-pool";
 import { memo, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -113,13 +113,20 @@ function RailButton({
 // The player is a native object we own; setting its sound lives outside the component so the compiler's
 // "don't mutate hook values" rule doesn't mistake it for React state.
 function applyMuted(player: VideoPlayer, muted: boolean) {
-  player.muted = muted;
+  onPlayer(player, (p) => {
+    p.muted = muted;
+  });
 }
 
 /** Reels' own settings on a (possibly pooled) player: progress ticks, and its sound takes over from other apps. */
 function reelSetup(player: VideoPlayer) {
-  player.timeUpdateEventInterval = 0.25;
-  player.audioMixingMode = "doNotMix";
+  onPlayer(player, (p) => {
+    p.timeUpdateEventInterval = 0.25;
+    p.audioMixingMode = "doNotMix";
+  });
+}
+function playWhen(player: VideoPlayer, on: boolean) {
+  onPlayer(player, (p) => (on ? p.play() : p.pause()));
 }
 
 const Reel = memo(function Reel({
@@ -179,8 +186,7 @@ const Reel = memo(function Reel({
     applyMuted(player, muted);
   }, [player, muted]);
   useEffect(() => {
-    if (active) player.play();
-    else player.pause();
+    playWhen(player, active);
   }, [player, active]);
   useEventListener(player, "timeUpdate", ({ currentTime }) => {
     const d = player.duration;

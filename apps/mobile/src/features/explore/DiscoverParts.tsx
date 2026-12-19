@@ -22,7 +22,7 @@ import { useIsPreviewing } from "./autoplay";
 import { setWatchQueue, useWatchList } from "./watch-queue";
 import { openStories } from "@/features/stories/viewer-queue";
 import { ringSeen } from "@/features/stories/story-rules";
-import { holders, holdPlayer, letGoPlayer, warmPlayer } from "@/features/video/player-pool";
+import { holders, holdPlayer, letGoPlayer, onPlayer, warmPlayer } from "@/features/video/player-pool";
 
 /**
  * A video card's touch (owner 2026-12-18: Explore videos play instantly on tap): the finger landing warms the
@@ -79,10 +79,12 @@ function Thumb({ v, style }: { v: DiscoverVideo; style: object }) {
 }
 
 function previewOn(player: VideoPlayer, on: boolean) {
-  player.muted = true;
-  player.loop = true;
-  if (on) player.play();
-  else player.pause();
+  onPlayer(player, (p) => {
+    p.muted = true;
+    p.loop = true;
+    if (on) p.play();
+    else p.pause();
+  });
 }
 
 /**

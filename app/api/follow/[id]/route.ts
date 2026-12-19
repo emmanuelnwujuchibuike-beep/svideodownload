@@ -6,19 +6,16 @@ import { isFollowSource } from "@/lib/social/follow-policy";
 import { followUser, unfollowUser } from "@/lib/social/follows";
 import { checkFollowerMilestone } from "@/lib/social/milestones";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function requireUser() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  return { supabase, user };
+/** The website's cookie or the app's Bearer token (owner 2026-12-19: following from the app said "Sign in required"). */
+async function requireUser(req: Request) {
+  return getRequestSupabase(req);
 }
 
 // Feature 19 · Part 3 — plain words for every refusal (lib/social/follow-policy.ts)
@@ -43,7 +40,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Bad id." }, { status: 400 });
 
-  const { user } = await requireUser();
+  const { user } = await requireUser(req);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const body = (await req.json().catch(() => null)) as { source?: unknown } | null;
@@ -79,11 +76,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 }
 
 /** DELETE /api/follow/:id — unfollow a user, and withdraw a pending follow request. */
-export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Bad id." }, { status: 400 });
 
-  const { user } = await requireUser();
+  const { user } = await requireUser(req);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   try {

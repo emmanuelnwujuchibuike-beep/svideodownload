@@ -1,6 +1,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { clearAge } from "@/features/exclusive/age-store";
 import { clearFeedCache } from "@/features/feed/feed-cache";
 import { forgetSavedFeeds } from "@/features/feed/feed-disk";
 import { clearStoryRings } from "@/features/stories/story-store";
@@ -82,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearFeedCache();
     forgetSavedFeeds();
     clearStoryRings();
+    clearAge();
     // Local first (scope: "local" never waits on the network), so sign-out always works offline.
     await sb?.auth.signOut({ scope: "local" }).catch(() => undefined);
   }, [sb]);

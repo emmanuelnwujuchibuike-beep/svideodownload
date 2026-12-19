@@ -11,6 +11,7 @@ import {
   DataSection,
   DiscoverySection,
   GhostSection,
+  MatureSection,
   MessagesSection,
   NotificationsSection,
   PasswordSection,
@@ -30,6 +31,7 @@ const SECTIONS = {
   messages: "Message settings",
   stories: "Stories",
   discovery: "Discovery",
+  mature: "Mature content",
   ghost: "Ghost Mode",
 } as const;
 type Section = keyof typeof SECTIONS;
@@ -58,6 +60,8 @@ export default function AccountSectionScreen() {
     <StoriesSection />
   ) : key === "discovery" ? (
     <DiscoverySection />
+  ) : key === "mature" ? (
+    <MatureSection />
   ) : key === "ghost" ? (
     <GhostSection />
   ) : key === "password" ? (

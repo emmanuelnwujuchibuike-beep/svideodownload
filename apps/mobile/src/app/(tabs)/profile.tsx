@@ -272,6 +272,7 @@ function SignedIn({
   p,
   limited,
   onArcade,
+  onExclusive,
   onEdit,
   onOpen,
   onChanged,
@@ -279,6 +280,8 @@ function SignedIn({
   p: OwnProfile;
   limited: boolean;
   onArcade(): void;
+  /** Exclusive: specially made content from creators (app/exclusive.tsx) */
+  onExclusive(): void;
   onEdit(): void;
   onOpen(id: string): void;
   /** A picture changed here: reload the profile. */
@@ -572,6 +575,18 @@ function SignedIn({
           </Pressable>
         </View>
         <WalletCard />
+        <Pressable accessibilityRole="button" accessibilityLabel="Exclusive" onPress={onExclusive} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+          <GlassSurface interactive style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, padding: theme.spacing.lg, borderRadius: theme.radius.lg }}>
+            <Icon name="sparkles-outline" size={22} />
+            <View style={{ flex: 1 }}>
+              <AppText variant="bodyStrong">Exclusive</AppText>
+              <AppText variant="caption" tone="secondary" numberOfLines={1}>
+                Specially made content — AI movies, series and more
+              </AppText>
+            </View>
+            <Icon name="chevron-forward" size={18} color={theme.colors.textSecondary} />
+          </GlassSurface>
+        </Pressable>
       </View>
 
       {limited ? (
@@ -720,6 +735,7 @@ export default function ProfileScreen() {
             p={state.profile}
             limited={state.limited ?? false}
             onArcade={() => router.push("/arcade")}
+            onExclusive={() => router.push("/exclusive")}
             onEdit={() => router.push("/edit-profile")}
             onOpen={(id) => router.push(`/post/${id}`)}
             onChanged={reload}

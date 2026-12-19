@@ -90,3 +90,12 @@ export function topicTarget(t: Pick<ExploreTopic, "tag" | "source">): { kind: "c
 
 /** "#comedy" for a hashtag, "Comedy" for a category. */
 export const topicLabel = (t: Pick<ExploreTopic, "tag" | "source">) => (t.source === "hashtag" ? `#${t.tag.replace(/^#/, "")}` : t.tag.charAt(0).toUpperCase() + t.tag.slice(1));
+
+/**
+ * Trending ranks, from the server's own order (owner design 2026-12-19: "#1", "#2" on the cards). The featured video
+ * is the first in that order, so when it's shown the grid counts on from #2 — a rank is never invented or repeated.
+ */
+export function trendingRanks(featured: Pick<DiscoverVideo, "id"> | null, trending: Pick<DiscoverVideo, "id">[]): Map<string, number> {
+  const first = featured ? 2 : 1;
+  return new Map(trending.filter((v) => v.id !== featured?.id).map((v, i) => [v.id, i + first] as const));
+}

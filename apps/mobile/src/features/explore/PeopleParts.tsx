@@ -141,7 +141,7 @@ export function SearchField({
     flexDirection: "row" as const,
     alignItems: "center" as const,
     gap: theme.spacing.sm,
-    minHeight: 48,
+    minHeight: 50,
     paddingHorizontal: theme.spacing.lg,
     borderRadius: theme.radius.pill,
   };

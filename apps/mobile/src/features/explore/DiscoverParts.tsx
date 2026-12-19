@@ -42,7 +42,10 @@ function useVideoTap(v: DiscoverVideo) {
 }
 
 export const SIDE = 16;
-export const GAP = 10;
+export const GAP = 12;
+/** The design's shapes (owner 2026-12-19): the featured card 398 × 282, a grid card 193 × 196. */
+export const FEATURED_RATIO = 282 / 398;
+export const CARD_RATIO = 196 / 193;
 
 /** Subtle press feedback for a card. */
 const pressScale = ({ pressed }: { pressed: boolean }) => ({ transform: [{ scale: pressed ? 0.97 : 1 }], opacity: pressed ? 0.92 : 1 });
@@ -93,7 +96,23 @@ function FeaturedPreview({ uri }: { uri: string }) {
   return <VideoView player={player} style={[StyleSheet.absoluteFill, { opacity: framed ? 1 : 0 }]} contentFit="cover" nativeControls={false} allowsPictureInPicture={false} onFirstFrameRender={() => setFramed(true)} />;
 }
 
-/** The featured video: the first in the trending order (by the server's hot score), big, with who posted it. */
+/** A solid white pill over a picture, violet words: the rank ("#2") or the featured label (owner design 2026-12-19). */
+function RankPill({ label, big }: { label: string; big?: boolean }) {
+  const { theme } = useTheme();
+  return (
+    <View style={{ minWidth: 32, height: 32, paddingHorizontal: big ? 13 : 9, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.surface }}>
+      <AppText variant="bodyStrong" style={{ color: theme.colors.accentInk, fontSize: big ? 13.5 : 15, fontFamily: theme.typography.button.fontFamily }}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+/**
+ * The featured video (owner design 2026-12-19): a wide card, "#1 on Frenz" — it is the first in the server's trending
+ * order, so the Trending grid under it starts at #2 — the title large, who posted it and its views on one line, and a
+ * white play button. It still plays by itself, silent (FeaturedPreview); a tap opens it at once.
+ */
 export const FeaturedVideo = memo(function FeaturedVideo({ v, trending }: { v: DiscoverVideo; trending: boolean }) {
   const { theme } = useTheme();
   const tap = useVideoTap(v);
@@ -103,83 +122,83 @@ export const FeaturedVideo = memo(function FeaturedVideo({ v, trending }: { v: D
   const playsItself = !!v.mediaUrl && !v.covered;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Featured video${v.title ? `: ${v.title}` : ""}`} onPressIn={tap.onPressIn} onPress={tap.onPress} style={pressScale}>
-      <View style={{ width: w, height: Math.round(w * 1.12), borderRadius: theme.radius.lg, overflow: "hidden", backgroundColor: theme.colors.fill }}>
+      <View style={{ width: w, height: Math.round(w * FEATURED_RATIO), borderRadius: theme.radius.xl, overflow: "hidden", backgroundColor: theme.colors.fill }}>
         <Thumb v={v} style={StyleSheet.absoluteFill} />
         {playsItself ? <FeaturedPreview uri={v.mediaUrl!} /> : null}
-        <LinearGradient colors={[theme.colors.transparent, theme.colors.mediaScrim]} locations={[0.45, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
-        <View style={{ position: "absolute", top: 12, left: 12, right: 12, flexDirection: "row", justifyContent: "space-between" }}>
-          {trending ? <MediaPill icon="flame" label="Trending" tint={theme.colors.gradient[2]} /> : <View />}
+        <LinearGradient colors={[theme.colors.transparent, theme.colors.mediaScrim]} locations={[0.4, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        <View style={{ position: "absolute", top: 14, left: 14, right: 14, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          {trending ? <RankPill label="#1 on Frenz" big /> : <View />}
           {dur ? <MediaPill label={dur} /> : null}
         </View>
-        <View style={{ position: "absolute", left: 14, right: 14, bottom: 14, gap: 8 }}>
-          {v.publisher ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Avatar uri={v.publisher.avatarUrl} handle={v.publisher.handle} size={32} ring={false} label={`${v.publisher.displayName}'s photo`} />
-              <AppText variant="bodyStrong" numberOfLines={1} style={{ color: theme.colors.onGradient, flexShrink: 1 }}>
-                @{v.publisher.handle}
+        <View style={{ position: "absolute", left: 16, right: 16, bottom: 16, flexDirection: "row", alignItems: "flex-end", gap: 12 }}>
+          <View style={{ flex: 1, gap: 8 }}>
+            {v.title ? (
+              <AppText numberOfLines={2} style={{ color: theme.colors.onGradient, fontFamily: theme.typography.largeTitle.fontFamily, fontSize: 22, lineHeight: 26, letterSpacing: -0.4 }}>
+                {v.title}
               </AppText>
-            </View>
-          ) : null}
-          {v.title ? (
-            <AppText variant="heading" numberOfLines={2} style={{ color: theme.colors.onGradient }}>
-              {v.title}
-            </AppText>
-          ) : null}
-          {v.viewsCount !== null ? (
-            <View style={{ flexDirection: "row" }}>
-              <MediaPill icon="eye-outline" label={`${compactCount(v.viewsCount)} views`} />
-            </View>
-          ) : null}
-        </View>
-        {playsItself ? null : (
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
-            <GlassSurface dark style={{ width: 58, height: 58, borderRadius: 29, alignItems: "center", justifyContent: "center" }}>
-              <Icon name="play" size={26} color={theme.colors.onGradient} />
-            </GlassSurface>
+            ) : null}
+            {v.publisher || v.viewsCount !== null ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                {v.publisher ? <Avatar uri={v.publisher.avatarUrl} handle={v.publisher.handle} size={26} ring={false} label={`${v.publisher.displayName}'s photo`} /> : null}
+                {v.publisher ? (
+                  <AppText variant="bodyStrong" numberOfLines={1} style={{ color: theme.colors.onGradient, fontSize: 14, flexShrink: 1 }}>
+                    @{v.publisher.handle}
+                  </AppText>
+                ) : null}
+                {v.viewsCount !== null ? (
+                  <AppText variant="bodyStrong" style={{ color: theme.colors.onGradientMuted, fontSize: 14 }}>
+                    {compactCount(v.viewsCount)} views
+                  </AppText>
+                ) : null}
+              </View>
+            ) : null}
           </View>
-        )}
+          <View pointerEvents="none" style={{ width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", paddingLeft: 3, backgroundColor: theme.colors.surface }}>
+            <Icon name="play" size={24} color={theme.colors.accentInk} />
+          </View>
+        </View>
       </View>
     </Pressable>
   );
 });
 
-/** One grid card: a 4:5 thumbnail (every card the same shape), views and length on it, who posted it under it. */
-export const VideoCard = memo(function VideoCard({ v, width, trending }: { v: DiscoverVideo; width: number; trending?: boolean }) {
+/**
+ * One grid card (owner design 2026-12-19): a near-square thumbnail with soft corners, the rank on Trending ("#2"),
+ * its views in a dark pill, and the title then @handle under it. Every number is the server's.
+ */
+export const VideoCard = memo(function VideoCard({ v, width, rank }: { v: DiscoverVideo; width: number; rank?: number }) {
   const { theme } = useTheme();
   const tap = useVideoTap(v);
   const dur = durationLabel(v.durationSec);
+  const handle = v.publisher ? `@${v.publisher.handle}` : null;
+  const headline = v.title || handle;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${v.title || "Video"}${v.publisher ? ` by @${v.publisher.handle}` : ""}`} onPressIn={tap.onPressIn} onPress={tap.onPress} style={[{ width, gap: 6 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${rank ? `Number ${rank}. ` : ""}${v.title || "Video"}${handle ? ` by ${handle}` : ""}`} onPressIn={tap.onPressIn} onPress={tap.onPress} style={[{ width, gap: 9 }]}>
       {({ pressed }) => (
         <>
-          <View style={{ width, height: Math.round(width * 1.25), borderRadius: theme.radius.md, overflow: "hidden", backgroundColor: theme.colors.fill, transform: [{ scale: pressed ? 0.97 : 1 }] }}>
+          <View style={{ width, height: Math.round(width * CARD_RATIO), borderRadius: theme.radius.xl, overflow: "hidden", backgroundColor: theme.colors.fill, transform: [{ scale: pressed ? 0.97 : 1 }] }}>
             <Thumb v={v} style={StyleSheet.absoluteFill} />
-            <LinearGradient colors={[theme.colors.transparent, theme.colors.mediaScrim]} locations={[0.6, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
-            <View style={{ position: "absolute", top: 8, left: 8, right: 8, flexDirection: "row", justifyContent: "space-between" }}>
-              {trending ? <MediaPill icon="flame" label="Trending" tint={theme.colors.gradient[2]} /> : <View />}
+            <View style={{ position: "absolute", top: 10, left: 10, right: 10, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              {rank ? <RankPill label={`#${rank}`} /> : <View />}
               {dur ? <MediaPill label={dur} /> : null}
             </View>
             {v.viewsCount !== null ? (
-              <View style={{ position: "absolute", left: 8, bottom: 8, flexDirection: "row", alignItems: "center", gap: 3 }}>
-                <Icon name="play" size={12} color={theme.colors.onGradient} />
-                <AppText variant="caption" style={{ color: theme.colors.onGradient, fontWeight: "700" }}>
-                  {compactCount(v.viewsCount)}
-                </AppText>
+              <View style={{ position: "absolute", left: 10, bottom: 10 }}>
+                <MediaPill icon="eye-outline" label={compactCount(v.viewsCount)} />
               </View>
             ) : null}
           </View>
-          {v.publisher ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Avatar uri={v.publisher.avatarUrl} handle={v.publisher.handle} size={22} ring={false} label={`${v.publisher.displayName}'s photo`} />
-              <AppText variant="caption" numberOfLines={1} style={{ flex: 1, fontWeight: "600", color: theme.colors.text }}>
-                @{v.publisher.handle}
+          {headline ? (
+            <View style={{ gap: 2, paddingHorizontal: 4 }}>
+              <AppText variant="bodyStrong" numberOfLines={1} style={{ fontSize: 15, lineHeight: 19 }}>
+                {headline}
               </AppText>
+              {v.title && handle ? (
+                <AppText variant="caption" tone="secondary" numberOfLines={1}>
+                  {handle}
+                </AppText>
+              ) : null}
             </View>
-          ) : null}
-          {v.title ? (
-            <AppText variant="caption" tone="secondary" numberOfLines={2} style={{ marginTop: -2 }}>
-              {v.title}
-            </AppText>
           ) : null}
         </>
       )}
@@ -188,13 +207,13 @@ export const VideoCard = memo(function VideoCard({ v, width, trending }: { v: Di
 });
 
 /** Two cards side by side — one row of the virtualized grid. */
-export function VideoPair({ row, trendingIds }: { row: DiscoverVideo[]; trendingIds?: ReadonlySet<string> }) {
+export function VideoPair({ row, rankOf }: { row: DiscoverVideo[]; rankOf?: ReadonlyMap<string, number> }) {
   const { width } = useWindowDimensions();
   const w = Math.floor((width - SIDE * 2 - GAP) / 2);
   return (
-    <View style={{ flexDirection: "row", gap: GAP, paddingHorizontal: SIDE, marginBottom: 16 }}>
+    <View style={{ flexDirection: "row", gap: GAP, paddingHorizontal: SIDE, marginBottom: 18 }}>
       {row.map((v) => (
-        <VideoCard key={v.id} v={v} width={w} trending={trendingIds?.has(v.id)} />
+        <VideoCard key={v.id} v={v} width={w} rank={rankOf?.get(v.id)} />
       ))}
     </View>
   );
@@ -282,14 +301,14 @@ export function CategoryBar<K extends string = ExploreCategory>({ value, options
         return (
           <Pressable key={o.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(o.key)} style={pressScale}>
             {on ? (
-              <View style={{ height: 38, paddingHorizontal: 16, borderRadius: theme.radius.pill, backgroundColor: theme.colors.accentInk, alignItems: "center", justifyContent: "center" }}>
-                <AppText variant="bodyStrong" style={{ fontSize: 14, color: theme.colors.onGradient }}>
+              <View style={{ height: 40, paddingHorizontal: 18, borderRadius: theme.radius.pill, backgroundColor: theme.colors.accent, alignItems: "center", justifyContent: "center" }}>
+                <AppText variant="bodyStrong" style={{ fontSize: 15, color: theme.colors.onGradient }}>
                   {o.label}
                 </AppText>
               </View>
             ) : (
-              <GlassSurface interactive style={{ height: 38, paddingHorizontal: 16, borderRadius: theme.radius.pill, alignItems: "center", justifyContent: "center" }}>
-                <AppText variant="bodyStrong" style={{ fontSize: 14 }}>
+              <GlassSurface interactive style={{ height: 40, paddingHorizontal: 18, borderRadius: theme.radius.pill, alignItems: "center", justifyContent: "center" }}>
+                <AppText variant="bodyStrong" style={{ fontSize: 15 }}>
                   {o.label}
                 </AppText>
               </GlassSurface>
@@ -307,7 +326,9 @@ export function SectionTitle({ title, sub, action }: { title: string; sub?: stri
   return (
     <View style={{ paddingHorizontal: SIDE, flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
       <View style={{ flex: 1, gap: 2 }}>
-        <AppText variant="title">{title}</AppText>
+        <AppText variant="title" style={{ fontSize: 22, lineHeight: 28 }}>
+          {title}
+        </AppText>
         {sub ? (
           <AppText variant="caption" tone="secondary">
             {sub}
@@ -316,7 +337,7 @@ export function SectionTitle({ title, sub, action }: { title: string; sub?: stri
       </View>
       {action ? (
         <Pressable accessibilityRole="button" onPress={action.onPress} hitSlop={8}>
-          <AppText variant="bodyStrong" style={{ color: theme.colors.accentInk, fontSize: 14 }}>
+          <AppText variant="bodyStrong" style={{ color: theme.colors.accentInk, fontSize: 15, fontFamily: theme.typography.button.fontFamily }}>
             {action.label}
           </AppText>
         </Pressable>
@@ -339,11 +360,11 @@ export function DiscoverSkeleton({ featured = true }: { featured?: boolean }) {
   const box = { backgroundColor: theme.colors.fill, borderRadius: theme.radius.md };
   return (
     <Animated.View accessibilityLabel="Loading" style={{ opacity: pulse, gap: 16, paddingHorizontal: SIDE }}>
-      {featured ? <View style={[box, { width: width - SIDE * 2, height: Math.round((width - SIDE * 2) * 1.12), borderRadius: theme.radius.lg }]} /> : null}
+      {featured ? <View style={[box, { width: width - SIDE * 2, height: Math.round((width - SIDE * 2) * FEATURED_RATIO), borderRadius: theme.radius.xl }]} /> : null}
       {[0, 1].map((r) => (
         <View key={r} style={{ flexDirection: "row", gap: GAP }}>
-          <View style={[box, { width: w, height: Math.round(w * 1.25) }]} />
-          <View style={[box, { width: w, height: Math.round(w * 1.25) }]} />
+          <View style={[box, { width: w, height: Math.round(w * CARD_RATIO), borderRadius: theme.radius.xl }]} />
+          <View style={[box, { width: w, height: Math.round(w * CARD_RATIO), borderRadius: theme.radius.xl }]} />
         </View>
       ))}
     </Animated.View>

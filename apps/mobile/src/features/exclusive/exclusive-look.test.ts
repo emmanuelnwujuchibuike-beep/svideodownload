@@ -68,3 +68,14 @@ describe("membership chip", () => {
     expect(membershipChip("2026-12-18T00:00:00Z", now)).toEqual({ tone: "ended", text: "Access ended" });
   });
 });
+
+describe("the Exclusive button on Profile", () => {
+  it("is a lock, never a sparkle (owner, 2026-12-19)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const src = readFileSync(resolve(__dirname, "../../app/(tabs)/profile.tsx"), "utf8");
+    const button = src.slice(src.indexOf('accessibilityLabel="Exclusive"'), src.indexOf('accessibilityLabel="Exclusive"') + 600);
+    expect(button).toContain('name="lock-closed-outline"');
+    expect(button).not.toMatch(/sparkles/);
+  });
+});

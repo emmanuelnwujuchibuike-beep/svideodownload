@@ -47,6 +47,7 @@ import { openPhotoMenu } from "@/features/me/profile-photo";
 import { WalletCard } from "@/features/wallet/WalletCard";
 import { useOwnProfile } from "@/features/me/use-profile";
 import { choose } from "@/lib/choose";
+import { OwnerExclusive } from "@/features/exclusive/OwnerExclusive";
 import { env, missingEnv } from "@/lib/env";
 import { compactCount } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -54,7 +55,8 @@ import { openExternal } from "@/features/links/leave";
 
 const PLAN_LABEL = { free: null, pro: "Pro", business: "Business" } as const;
 const TABS = ["Posts", "Reels", "Saved"] as const;
-type Tab = (typeof TABS)[number];
+/** Exclusive joins the tabs when the server sends your Exclusive settings (setup before you're live, then your studio). */
+type Tab = (typeof TABS)[number] | "Exclusive";
 const MONTHS = [
   "January",
   "February",
@@ -581,7 +583,7 @@ function SignedIn({
             <View style={{ flex: 1 }}>
               <AppText variant="bodyStrong">Exclusive</AppText>
               <AppText variant="caption" tone="secondary" numberOfLines={1}>
-                Specially made content — AI movies, series and more
+                Personal content, AI movies, series and more
               </AppText>
             </View>
             <Icon name="chevron-forward" size={18} color={theme.colors.textSecondary} />
@@ -608,7 +610,7 @@ function SignedIn({
               borderBottomColor: theme.colors.border,
             }}
           >
-            {TABS.map((t) => {
+            {(p.exclusive?.owner ? [...TABS, "Exclusive" as const] : TABS).map((t) => {
               const on = t === tab;
               return (
                 <Pressable
@@ -637,7 +639,11 @@ function SignedIn({
             })}
           </View>
 
-          {tiles.length ? (
+          {tab === "Exclusive" && p.exclusive?.owner ? (
+            <View style={{ marginTop: theme.spacing.md }}>
+              <OwnerExclusive userId={p.id} handle={p.handle} owner={p.exclusive.owner} />
+            </View>
+          ) : tiles.length ? (
             <View style={{ marginTop: 2 }}>
               <PostGrid tiles={tiles} onOpen={onOpen} />
             </View>

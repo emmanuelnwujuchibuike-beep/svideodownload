@@ -10,8 +10,13 @@ const listed: unknown[] = [];
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/api/authenticate", () => ({ getSessionUser: async () => ({ id: "viewer" }) }));
 vi.mock("@/lib/social/profile", () => ({ getPublicProfile: async () => profile, explainProfileMiss: async () => miss }));
-vi.mock("@/lib/social/friends", () => ({ friendshipState: async () => "none" }));
-vi.mock("@/lib/profile/hub-data", () => ({ publishedPostsCount: async () => 3 }));
+vi.mock("@/lib/social/friends", () => ({ friendshipState: async () => "none", mutualFriendsCount: async () => 2 }));
+vi.mock("@/lib/profile/hub-data", () => ({ publishedPostsCount: async () => 3, creatorTotals: async () => ({ likes: 40 }) }));
+let sub: unknown = null;
+vi.mock("@/lib/sub/profile", () => ({ subTabFor: async () => sub }));
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ eq: async () => ({ count: 1 }) }) }) }) }),
+}));
 vi.mock("@/lib/social/posts", () => ({
   listUserPosts: async (...a: unknown[]) => (listed.push(a), [{ id: "p1", mediaKind: "video", thumbnailUrl: "t", mediaUrl: "m", albumCount: 1, likesCount: 2 }]),
 }));
@@ -36,6 +41,16 @@ describe("GET /api/v1/app/people/[handle]", () => {
     expect((r.body.data!.posts as unknown[]).length).toBe(1);
     // no X-Client here: the website rule (mature posts left out); the apps get them covered
     expect(listed[0]).toEqual(["u1", "viewer", 24, "drop"]);
+    // the website's visitor hero: Likes, Follows you, mutual friends
+    expect(r.body.data).toMatchObject({ likesCount: 40, followsYou: true, mutualFriends: 2, exclusive: null });
+  });
+  it("the Exclusive card: Android gets the price, the iPhone app never does", async () => {
+    profile = { ...base };
+    sub = { creatorName: "Ada", signedIn: true, settings: null, bounds: { minPriceCents: 100, maxPriceCents: 9000, purchaseFeePercent: 10, withdrawalFeePercent: 5 }, quote: { priceCents: 500, feeCents: 50, totalCents: 550, feePercent: 10, periodDays: 30, options: [] } };
+    const at = (client: string) => GET(new Request("https://frenz.test/api/v1/app/people/ada", { headers: { "x-client": client } }), { params: Promise.resolve({ handle: "ada" }) }).then((r) => r.json() as Promise<{ data: { exclusive: { sellable: boolean; quote: unknown } } }>);
+    expect((await at("android")).data.exclusive).toMatchObject({ sellable: true, quote: { totalCents: 550 } });
+    expect((await at("ios")).data.exclusive).toMatchObject({ sellable: false, quote: null });
+    sub = null;
   });
   it("a private profile the viewer can't see: the card only — no bio, website, count or posts, and posts are never read", async () => {
     profile = { ...base, restricted: true };

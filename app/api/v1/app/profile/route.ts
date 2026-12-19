@@ -11,6 +11,8 @@ import { listSavedPosts, listUserPosts, type PostCard } from "@/lib/social/posts
 import { getProfileExtras, getPublicProfile } from "@/lib/social/profile";
 import { getProfileIdentity } from "@/lib/social/profile-platform";
 import { getStreak } from "@/lib/streaks/engine";
+import { appClientOf, appExclusive } from "@/lib/sub/app-offer";
+import { subTabFor } from "@/lib/sub/profile";
 import { streakContext } from "@/lib/streaks/request";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -64,7 +66,7 @@ export async function GET(request: Request) {
     const profile = handle ? await getPublicProfile(handle, user.id) : null;
     if (!profile) return fail("not_found", "Pick a handle on frenzsave.com to finish your profile.");
 
-    const [plan, postsTotal, totals, identity, location, posts, saved, streak, extras] = await Promise.all([
+    const [plan, postsTotal, totals, identity, location, posts, saved, streak, extras, sub] = await Promise.all([
       getUserPlan(profile.id),
       publishedPostsCount(profile.id, true),
       creatorTotals(profile.id),
@@ -74,6 +76,8 @@ export async function GET(request: Request) {
       listSavedPosts(user.id, 24, { viewerId: user.id, matureMode: matureModeFor(request) }),
       currentStreak(request),
       getProfileExtras(profile.id),
+      // the Exclusive tab: setup until it's live, then the creator's own settings (lib/sub/app-offer.ts)
+      subTabFor(profile.id, profile.displayName, user.id, true),
     ]);
     const type = profileType(identity.type);
 
@@ -93,6 +97,7 @@ export async function GET(request: Request) {
         location,
         joinedAt: profile.createdAt,
         streak,
+        exclusive: appExclusive(sub, appClientOf(request), true),
         // The editor's current values (Edit profile in the app): who sees the profile, status, mood, accent, type.
         visibility: profile.visibility,
         status: extras.status,

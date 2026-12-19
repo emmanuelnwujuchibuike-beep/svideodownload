@@ -26,7 +26,7 @@ export function Field({
   max: number;
   multiline?: boolean;
   placeholder?: string;
-  keyboardType?: "default" | "url" | "number-pad";
+  keyboardType?: "default" | "url" | "number-pad" | "decimal-pad";
   /** Shown before the input, e.g. "@" for a username. */
   prefix?: string;
   secure?: boolean;

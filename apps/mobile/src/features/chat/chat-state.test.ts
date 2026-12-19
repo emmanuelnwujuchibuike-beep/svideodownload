@@ -1,7 +1,7 @@
 import type { ChatMessage } from "@frenzsave/sdk";
 import { describe, expect, it } from "vitest";
 
-import { bubbleContent, conversationTitle, dayLabel, mergeMessages, previewFor, settlePending } from "./chat-state";
+import { bubbleContent, conversationTitle, isBlankMessage, systemText, dayLabel, mergeMessages, previewFor, settlePending } from "./chat-state";
 
 function msg(over: Partial<ChatMessage> = {}): ChatMessage {
   return {
@@ -115,5 +115,28 @@ describe("rich bubbles (what the website's chat room draws)", () => {
     const { resolve } = await import("node:path");
     const chat = readFileSync(resolve(__dirname, "../../app/chat/[id].tsx"), "utf8");
     for (const k of ["media", "voice", "file", "location", "contact", "gift", "label", "deleted"]) expect(chat).toContain(`content.kind === "${k}"`);
+  });
+});
+
+describe("chat notices (the empty purple bubbles, owner screenshot 2026-12-19)", () => {
+  const notice = msg({ body: "", metadata: { kind: "system", text: "Dan turned on disappearing messages." } });
+  it("a system notice is a line of text, never a bubble", () => {
+    expect(systemText(notice)).toBe("Dan turned on disappearing messages.");
+    expect(isBlankMessage(notice)).toBe(false);
+    expect(systemText(msg({ body: "hi" }))).toBeNull();
+  });
+  it("a message with nothing in it is left out, not drawn empty", () => {
+    expect(isBlankMessage(msg({ body: "  ", attachments: [], metadata: null }))).toBe(true);
+    expect(isBlankMessage(msg({ body: "", metadata: { kind: "system" } }))).toBe(true);
+    expect(isBlankMessage(msg({ body: "hi" }))).toBe(false);
+    expect(isBlankMessage(msg({ body: "", metadata: { kind: "gift", name: "Rose" } }))).toBe(false);
+  });
+  it("the chat screen draws notices as their own row (teeth: fails if they go back into Bubble)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const src = readFileSync(resolve(__dirname, "../../app/chat/[id].tsx"), "utf8");
+    expect(src).toMatch(/const notice = systemText\(m\);\s*if \(notice\) \{\s*rows\.push\(\{ key: m\.id, kind: "system"/);
+    expect(src).toMatch(/all\.filter\(\(m\) => !isBlankMessage\(m\)\)/);
+    expect(src).toMatch(/if \(item\.kind === "system"\)/);
   });
 });

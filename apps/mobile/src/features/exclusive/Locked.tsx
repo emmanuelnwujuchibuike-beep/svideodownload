@@ -18,6 +18,7 @@ import { Alert, FlatList, Image, Modal, Platform, Pressable, StyleSheet, useWind
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { GlassButton } from "@/components/Glass";
+import { reportExclusivePost } from "@/features/exclusive/report-exclusive";
 import { AppText, Avatar, Icon } from "@/components/ui";
 import { getApi } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
@@ -139,6 +140,9 @@ export function LockedCard({ card, creator, active, onOpen }: { card: Card; crea
             </AppText>
           </Pressable>
         </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Report this post" hitSlop={10} onPress={() => reportExclusivePost(card.id)}>
+          <Icon name="ellipsis-horizontal" size={20} color={theme.colors.textSecondary} />
+        </Pressable>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel={`Open ${creator.name}'s locked post in Reels`} onPress={onOpen} style={{ aspectRatio: 1, width: "100%", overflow: "hidden", backgroundColor: theme.colors.mediaInk }}>
         <LockedMedia card={card} creator={creator} active={active} />
@@ -232,6 +236,11 @@ export function LockedReels({ cards, creators, startId, onClose }: { cards: Card
         <View style={{ position: "absolute", top: insets.top + 8, left: 16 }}>
           <GlassButton icon="close" dark accessibilityLabel="Close" onPress={onClose} />
         </View>
+        {cards[at] ? (
+          <View style={{ position: "absolute", top: insets.top + 8, right: 16 }}>
+            <GlassButton icon="flag-outline" dark accessibilityLabel="Report this post" onPress={() => reportExclusivePost(cards[at]!.id)} />
+          </View>
+        ) : null}
       </View>
     </Modal>
   );

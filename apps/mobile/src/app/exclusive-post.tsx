@@ -17,8 +17,10 @@ import { GlassButton } from "@/components/Glass";
 import { AppText, Button } from "@/components/ui";
 import { useAge } from "@/features/exclusive/age-store";
 import { MatureChip } from "@/features/exclusive/MatureChip";
+import { reportExclusivePost } from "@/features/exclusive/report-exclusive";
 import { MATURE_ABOUT, MATURE_WEB_NOTE, matureSwitchInApp, openRefusal, type OpenRefusal } from "@/features/exclusive/exclusive-rules";
 import { getApi } from "@/lib/api";
+import { choose } from "@/lib/choose";
 import { useTheme } from "@/theme/ThemeProvider";
 
 type Media = ExclusivePostOpen["media"][number];
@@ -142,6 +144,17 @@ export default function ExclusivePost() {
             {index + 1}/{post.media.length}
           </AppText>
         ) : null}
+        <GlassButton
+          icon="ellipsis-horizontal"
+          dark
+          accessibilityLabel="Post options"
+          onPress={() =>
+            choose("Exclusive post", [
+              ...(post.creatorHandle ? [{ label: `View @${post.creatorHandle}`, run: () => router.push({ pathname: "/u/[handle]", params: { handle: post.creatorHandle! } }) }] : []),
+              { label: "Report post", destructive: true, run: () => reportExclusivePost(String(id)) },
+            ])
+          }
+        />
       </View>
       {post.caption ? (
         <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: theme.spacing.lg, paddingBottom: insets.bottom + theme.spacing.lg, backgroundColor: theme.colors.mediaScrimSoft }}>

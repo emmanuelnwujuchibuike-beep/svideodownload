@@ -200,7 +200,8 @@ export interface ChatSettings {
 }
 
 /** What a report can be about (website /api/report). */
-export type ReportTarget = "post" | "comment" | "user";
+/** sub_post / sub_comment: Exclusive content (0247), reviewed by an admin every time (lib/sub/moderation.ts). */
+export type ReportTarget = "post" | "comment" | "user" | "sub_post" | "sub_comment";
 
 export interface ChatPrefs {
   muted?: boolean;
@@ -1335,3 +1336,29 @@ export interface ExclusivePostOpen {
   creatorHandle: string | null;
   mature?: boolean;
 }
+
+/* ───────────── Exclusive posting (POST /api/sub/posts, /upload, /upload/multipart) ───────────── */
+
+/** One file of a new Exclusive post: a key in the creator's own private folder (and a video's JPG still). */
+export interface ExclusiveMediaInput {
+  key: string;
+  kind: "image" | "video";
+  width?: number | null;
+  height?: number | null;
+  thumbKey?: string;
+}
+
+export interface ExclusivePostInput {
+  caption?: string | null;
+  media: ExclusiveMediaInput[];
+  /** locked: non-subscribers see a blurred preview; hidden: only subscribers know it exists */
+  audience?: "locked" | "hidden";
+  /** Mature (18+, never sexual or explicit) */
+  mature?: boolean;
+  blurLevel?: "light" | "medium" | "strong";
+}
+
+export type ExclusiveMultipartStep =
+  | { action: "start"; ext: string; size: number; contentType?: string }
+  | { action: "complete"; key: string; uploadId: string; parts: number }
+  | { action: "abort"; key: string; uploadId: string };

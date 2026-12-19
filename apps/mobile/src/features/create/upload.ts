@@ -78,13 +78,13 @@ export async function pickMedia(opts: { source: "library" | "camera"; filter: "a
 }
 
 /** PUT a file (or a piece written to disk) to a signed link, streamed from disk. */
-async function put(url: string, uri: string, headers: Record<string, string>, onProgress?: (sent: number) => void): Promise<void> {
+export async function put(url: string, uri: string, headers: Record<string, string>, onProgress?: (sent: number) => void): Promise<void> {
   const task = createUploadTask(url, uri, { httpMethod: "PUT", uploadType: FileSystemUploadType.BINARY_CONTENT, headers }, (p) => onProgress?.(p.totalBytesSent));
   const res = await task.uploadAsync();
   if (!res || res.status < 200 || res.status >= 300) throw new Error(`upload ${res?.status ?? 0}`);
 }
 
-async function retry<T>(job: (attempt: number) => Promise<T>, tries = 3): Promise<T> {
+export async function retry<T>(job: (attempt: number) => Promise<T>, tries = 3): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
       return await job(attempt);

@@ -13,7 +13,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 import { blurRadiusFor } from "./exclusive-rules";
 
-export function ExclusiveGallery({ posts, access, onLocked }: { posts: SubGalleryCard[]; access: boolean; onLocked(): void }) {
+export function ExclusiveGallery({ posts, access, onLocked, onReport }: { posts: SubGalleryCard[]; access: boolean; onLocked(): void; /** A long press reports the post (someone else's gallery only). */ onReport?(postId: string): void }) {
   const { theme } = useTheme();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -29,6 +29,7 @@ export function ExclusiveGallery({ posts, access, onLocked }: { posts: SubGaller
             accessibilityRole="button"
             accessibilityLabel={open ? "Open exclusive post" : "Locked exclusive post"}
             onPress={() => (open ? router.push({ pathname: "/exclusive-post", params: { id: p.id } }) : onLocked())}
+            onLongPress={onReport && !p.removed ? () => onReport(p.id) : undefined}
             style={({ pressed }) => ({ width: size, height: size * 1.25, backgroundColor: theme.colors.mediaInk, opacity: pressed ? 0.85 : 1, overflow: "hidden" })}
           >
             {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={open ? 0 : blurRadiusFor(p.blurLevel)} accessibilityIgnoresInvertColors /> : null}

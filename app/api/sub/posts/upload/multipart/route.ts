@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { trackLimiter } from "@/lib/rate-limit";
 import { subMultipartAbort, subMultipartComplete, subMultipartStart } from "@/lib/sub/posts";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,10 +20,8 @@ const body = z.discriminatedUnion("action", [
  * go from the browser straight to storage; the finished file is checked again before anything is posted.
  */
 export async function POST(req: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // cookie on the website, Bearer in the native app
+  const { user } = await getRequestSupabase(req);
   const headers = { "Cache-Control": "private, no-store" };
   if (!user) return NextResponse.json({ ok: false, error: "Sign in required." }, { status: 401, headers });
   const { success } = await trackLimiter.limit(`sub-upload:${user.id}`);

@@ -9,9 +9,12 @@ export const UPGRADE_PRO_EVENT = "frenz:upgrade-pro";
 /** Which limit was reached — the sheet names it (owner 2026-12-01: a weekly limit for free users). */
 export type LimitPeriod = "day" | "week";
 
-export function requestUpgradeSheet(period: LimitPeriod = "day"): void {
+/** What the sheet opens for: a limit period, and `history` when a History play was stopped (owner 2026-12-19). */
+export type UpgradeAsk = LimitPeriod | { period: LimitPeriod; history?: boolean };
+
+export function requestUpgradeSheet(ask: UpgradeAsk = "day"): void {
   try {
-    window.dispatchEvent(new CustomEvent<LimitPeriod>(UPGRADE_PRO_EVENT, { detail: period }));
+    window.dispatchEvent(new CustomEvent<UpgradeAsk>(UPGRADE_PRO_EVENT, { detail: ask }));
   } catch {
     /* no window */
   }

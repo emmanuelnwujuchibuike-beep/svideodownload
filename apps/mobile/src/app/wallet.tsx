@@ -20,12 +20,15 @@ import {
 } from "@frenzsave/sdk";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, TextInput, View } from "react-native";
 
 import { GlassSurface } from "@/components/Glass";
 import { Sheet } from "@/components/Sheet";
 import { AppText, Button, Card, EmptyState, Icon, Notice, Screen, ScreenHeader, Segmented } from "@/components/ui";
+import { useAuth } from "@/auth/AuthProvider";
 import { AddCoinsSheet } from "@/features/wallet/AddCoinsSheet";
+import { GetCoinsSheet } from "@/features/wallet/GetCoinsSheet";
+import { recoverPurchases } from "@/features/wallet/storekit";
 import { parseCoinAmount } from "@/features/wallet/amount";
 import { Sticker } from "@/features/gift/Sticker";
 import { isNigeriaUser } from "@/features/topups/topup-spec";
@@ -239,6 +242,13 @@ export default function WalletScreen() {
   const [more, setMore] = useState(false);
   const [converting, setConverting] = useState(false);
   const [adding, setAdding] = useState(false);
+  // iPhone: coins from Apple only (features/wallet/GetCoinsSheet); a purchase left unfinished last time is sent again
+  const ios = Platform.OS === "ios";
+  const userId = useAuth().session?.user.id ?? null;
+  const [getting, setGetting] = useState(false);
+  useEffect(() => {
+    if (ios && userId) void recoverPurchases().then(() => setNonce((n) => n + 1));
+  }, [ios, userId]);
 
   useEffect(() => {
     const ctl = new AbortController();
@@ -349,7 +359,9 @@ export default function WalletScreen() {
         </AppText>
       ) : null}
 
-      {coin.deposits.enabled ? <Button label="Add Frenz Coins" icon="add-circle-outline" onPress={() => setAdding(true)} /> : null}
+      {/* App Store 3.1.1: on iPhone coins come only from Apple (features/wallet/GetCoinsSheet), never a web checkout */}
+      {coin.deposits.enabled && !ios ? <Button label="Add Frenz Coins" icon="add-circle-outline" onPress={() => setAdding(true)} /> : null}
+      {ios && userId ? <Button label="Get Frenz Coins" icon="add-circle-outline" onPress={() => setGetting(true)} /> : null}
       <Button label="Convert" variant="outline" icon="swap-horizontal" onPress={() => setConverting(true)} />
       <AppText variant="caption" tone="secondary">
         To send coins, open someone&apos;s profile or a chat and tap Gift.
@@ -433,7 +445,8 @@ export default function WalletScreen() {
           Alert.alert("Converted", "Your balances are updated.");
         }}
       />
-      <AddCoinsSheet visible={adding} coin={coin} onClose={() => setAdding(false)} onDone={() => setNonce((n) => n + 1)} />
+      {ios && userId ? <GetCoinsSheet visible={getting} userId={userId} centsPerCoin={coin.centsPerCoin} onClose={() => setGetting(false)} onDone={() => setNonce((n) => n + 1)} /> : null}
+      <AddCoinsSheet visible={adding && !ios} coin={coin} onClose={() => setAdding(false)} onDone={() => setNonce((n) => n + 1)} />
     </Screen>
   );
 }

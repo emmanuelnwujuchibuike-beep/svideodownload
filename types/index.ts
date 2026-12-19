@@ -297,7 +297,9 @@ export interface ApiError {
     | "FEATURE_DISABLED"
     | "INVALID_REQUEST"
     // a guest's one download of the day is used — sign in (lib/downloads/guest-pass.ts)
-    | "SIGN_IN_REQUIRED";
+    | "SIGN_IN_REQUIRED"
+    // a free account at its daily or weekly limit — no fetch at all, the Upgrade to Pro sheet (lib/downloads/free-limit-hit.ts)
+    | "DOWNLOAD_LIMIT";
 }
 
 export type ApiResult<T> = { ok: true; data: T } | ({ ok: false } & ApiError);

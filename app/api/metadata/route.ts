@@ -4,6 +4,7 @@ import { browserCorsHeaders, isBrowserDirectCall, trustedClientIp, userIdFromAcc
 import { getMetadata } from "@/server/extractors";
 import { ContentUnavailableError } from "@/server/extractors/types";
 import { LINK_NOT_SERVABLE_MESSAGE } from "@/lib/downloads/failure-copy";
+import { freeLimitHit, LIMIT_FETCH_MESSAGE } from "@/lib/downloads/free-limit-hit";
 import { isBanned, requestIp } from "@/lib/security/app-bans";
 import { BANNED_CODE, BANNED_MESSAGE } from "@/lib/security/ban-copy";
 import { detectPlatform } from "@/lib/platforms";
@@ -85,6 +86,15 @@ async function handle(request: Request, browser: boolean): Promise<Response> {
     const userId = t ? await userIdFromAccessToken(t).catch(() => null) : null;
     if (await isBanned({ userId, deviceId: d ?? null, fingerprint: f ?? null, ip: requestIp(request.headers), userAgent: request.headers.get("user-agent") })) {
       return fail(BANNED_MESSAGE, BANNED_CODE, 403);
+    }
+    /*
+      🔴 A FREE ACCOUNT AT ITS LIMIT GETS NO PREVIEW (owner 2026-12-19). Before the proxy hop and the extractor: the
+      account's and the phone's counters, on the server — clearing the browser or a new account on the phone changes
+      nothing. The browser turns this into the Upgrade to Pro sheet, never an ad or a download.
+    */
+    if (userId) {
+      const period = await freeLimitHit({ request, userId, device: d ?? null, fingerprint: f ?? null });
+      if (period) return NextResponse.json({ error: LIMIT_FETCH_MESSAGE, code: "DOWNLOAD_LIMIT", period }, { status: 429, headers: { "Cache-Control": "no-store" } });
     }
   }
 

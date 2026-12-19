@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { freeLimitsFor } from "@/lib/downloads/audience-limits-server";
-import { limitRegion } from "@/lib/geo/limit-region";
-import { getUserPlan } from "@/lib/monetization/plan";
-import { peekDaily, peekWeekly } from "@/lib/rate-limit";
+import { freeLimitHit } from "@/lib/downloads/free-limit-hit";
+import { deviceParam } from "@/lib/downloads/guest-pass";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -30,13 +28,9 @@ export async function GET(request: Request) {
     userId = null;
   }
   if (!userId) return reply({ limited: false });
-  const plan = await getUserPlan(userId);
-  if (plan !== "free") return reply({ limited: false });
-  const limits = await freeLimitsFor({ signedIn: true, country: limitRegion(request.headers).country, userId });
-  const key = `dl:u:${userId}`;
-  const [day, week] = await Promise.all([peekDaily(key), limits.weeklyDownloads === null ? Promise.resolve(0) : peekWeekly(key)]);
-  // the same rule the download route applies: 0 = no daily cap (consumeDaily), weekly null = none
-  if (limits.weeklyDownloads !== null && week >= limits.weeklyDownloads) return reply({ limited: true, period: "week" });
-  if (limits.downloads > 0 && day >= limits.downloads) return reply({ limited: true, period: "day" });
+  // the same counters as the preview and the download: the account, and the phone when the page names it (?d=&f=)
+  const q = new URL(request.url).searchParams;
+  const period = await freeLimitHit({ request, userId, device: deviceParam(q.get("d")), fingerprint: q.get("f")?.slice(0, 128) || null });
+  if (period) return reply({ limited: true, period });
   return reply({ limited: false });
 }

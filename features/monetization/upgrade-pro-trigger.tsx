@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 
 import { checkLimitSoon } from "@/features/downloads/limit-state";
-import { UPGRADE_PRO_EVENT, type LimitPeriod } from "@/lib/monetization/upgrade-event";
+import { UPGRADE_PRO_EVENT, type LimitPeriod, type UpgradeAsk } from "@/lib/monetization/upgrade-event";
 
 /**
  * The daily-limit Upgrade to Pro sheet, mounted once in the app shell (owner, 2026-11-27). One listener until it is
@@ -15,9 +15,13 @@ const UpgradeProSheet = dynamic(() => import("@/features/monetization/upgrade-pr
 export function UpgradeProTrigger() {
   const [open, setOpen] = useState(false);
   const [period, setPeriod] = useState<LimitPeriod>("day");
+  const [history, setHistory] = useState(false);
   useEffect(() => {
     const onAsk = (e: Event) => {
-      setPeriod((e as CustomEvent<LimitPeriod>).detail === "week" ? "week" : "day");
+      const ask = (e as CustomEvent<UpgradeAsk>).detail;
+      const p = typeof ask === "object" && ask ? ask.period : ask;
+      setPeriod(p === "week" ? "week" : "day");
+      setHistory(typeof ask === "object" && !!ask?.history);
       setOpen(true);
     };
     window.addEventListener(UPGRADE_PRO_EVENT, onAsk);
@@ -31,5 +35,5 @@ export function UpgradeProTrigger() {
       window.clearTimeout(t);
     };
   }, []);
-  return open ? <UpgradeProSheet period={period} onClose={() => setOpen(false)} /> : null;
+  return open ? <UpgradeProSheet period={period} history={history} onClose={() => setOpen(false)} /> : null;
 }

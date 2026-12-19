@@ -98,7 +98,7 @@ export function adAt<T>(pool: readonly T[], n: number, offset: number): T | null
 
 /** Frenz's own feature cards, shown when no campaign is live. In-app screens only — nothing sold, no website. */
 export const HOUSE_PROMOS = [
-  { id: "scan_rewatch", icon: "scan-outline", title: "Save it, watch it again", body: "Paste a link in Scan & Rewatch to keep the video in your History.", cta: "Open Scan & Rewatch", route: "/scan-rewatch" },
+  { id: "scan_rewatch", icon: "scan-outline", title: "Keep the posts you love", body: "Paste a Frenz post link in Scan & Rewatch to save it and watch it again.", cta: "Open Scan & Rewatch", route: "/scan-rewatch" },
   { id: "ai_video", icon: "sparkles-outline", title: "Make a video with Frenz AI", body: "Describe a scene, or bring a photo to life.", cta: "Try Frenz AI", route: "/ai-video" },
   { id: "story", icon: "aperture-outline", title: "Share a story", body: "Post a photo or video for 24 hours — everyone, friends or close friends.", cta: "Add to your story", route: "/create/story" },
   { id: "voice_clone", icon: "mic-outline", title: "Your own AI voice", body: "Clone your voice and use it in Lip sync.", cta: "Clone your voice", route: "/ai-voice-clone" },

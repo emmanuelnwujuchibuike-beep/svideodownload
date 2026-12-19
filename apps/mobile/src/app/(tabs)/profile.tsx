@@ -549,10 +549,11 @@ function SignedIn({
           </View>
         )}
 
-        {/* The action row: Share, Wallpapers (clearly visible), and the compact Tools button. */}
+        {/* The action row, compact like a visitor's (40 tall): Edit, Share, and the Arcade button. */}
         <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
-          <Button label="Edit profile" variant="ink" flex onPress={onEdit} />
+          <Button size="sm" label="Edit profile" variant="ink" flex onPress={onEdit} />
           <Button
+            size="sm"
             label="Share profile"
             variant="outline"
             icon="share-outline"
@@ -569,8 +570,8 @@ function SignedIn({
             onPress={onArcade}
             style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }] })}
           >
-            <GlassSurface interactive style={{ width: 54, height: 54, borderRadius: theme.radius.lg, alignItems: "center", justifyContent: "center" }}>
-              <Icon name="grid-outline" size={22} />
+            <GlassSurface interactive style={{ width: 40, height: 40, borderRadius: theme.radius.md, alignItems: "center", justifyContent: "center" }}>
+              <Icon name="grid-outline" size={18} />
             </GlassSurface>
           </Pressable>
         </View>

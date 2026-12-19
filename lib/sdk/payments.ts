@@ -257,6 +257,7 @@ export function categoryOfPurpose(purpose: string | null | undefined): CoinCateg
     case "boost":
       return "ad_campaign";
     case "store":
+    case "topup":
     case "marketplace":
       return "marketplace";
     default:

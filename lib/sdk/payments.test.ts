@@ -106,6 +106,7 @@ describe("categories", () => {
     expect(categoryOfPurpose("ad_campaign")).toBe("ad_campaign");
     expect(coinCategoryLabel("ad_campaign")).toBe("Ad Campaign");
     expect(categoryOfPurpose("store")).toBe("marketplace");
+    expect(categoryOfPurpose("topup")).toBe("marketplace");
   });
 
   it("maps every purpose the ledger writes, and anything new to Other Services", () => {

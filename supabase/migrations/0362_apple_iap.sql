@@ -91,11 +91,12 @@ alter table public.payment_provider_events add constraint payment_provider_event
 --  EVERY DOLLAR-QUOTED BLOCK FROM HERE DOWN.
 -- ═════════════════════════════════════════════════════════════════════════════
 
--- The coin movements Apple-bought coins may never pay for: sending, converting, withdrawing, Marketplace goods.
+-- The coin movements Apple-bought coins may never pay for: sending, converting, withdrawing, Marketplace goods (the
+-- digital-code store, 0351, and airtime / data / bill top-ups, 0358 — all used outside the app).
 create or replace function public.coin_debit_apple_restricted(p_kind text, p_metadata jsonb) returns boolean
 language sql immutable as $$
   select p_kind in ('transfer_out', 'transfer_fee', 'conversion_out', 'conversion_fee', 'withdrawal')
-      or (p_kind = 'purchase' and coalesce(p_metadata ->> 'purpose', '') = 'store')
+      or (p_kind = 'purchase' and coalesce(p_metadata ->> 'purpose', '') in ('store', 'topup'))
 $$;
 
 create or replace function public.coin_apple_settle() returns trigger

@@ -84,7 +84,7 @@ const w0 = await withdraw(C, 500, "pre-w");
 ok(w0.ok, "before 0362 a withdrawal could be requested");
 
 let apple = read("0362_apple_iap.sql");
-if (MUTANT === "store-allowed") apple = apple.replace(" or (p_kind = 'purchase' and coalesce(p_metadata ->> 'purpose', '') = 'store')", "");
+if (MUTANT === "store-allowed") apple = apple.replace("in ('store', 'topup')", "in ('none')");
 await run(split(apple));
 await run(split(apple)); // re-runnable
 if (MUTANT === "no-settle") await db.exec("drop trigger coin_apple_settle on public.ai_product_balances");
@@ -127,6 +127,8 @@ const cv = await db.query("select convert_fgc($1, 'fc_to_fgc', 100, 'cv1', $2::j
 ok(!cv.ok, `converting Apple coins to Gift Coin is refused (${cv.error ?? cv.reason})`);
 const st = await spend(A, 100, "store", "store-1");
 ok(st !== null && /apple_restricted_coins/.test(st), `Apple coins don't buy Marketplace goods (${st})`);
+const tu = await spend(A, 100, "topup", "topup-1");
+ok(tu !== null && /apple_restricted_coins/.test(tu), `nor airtime and bill top-ups (${tu})`);
 ok((await coin(A)).b === 1000, "nothing moved");
 await invariants("after the refusals");
 

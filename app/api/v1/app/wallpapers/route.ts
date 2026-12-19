@@ -42,7 +42,8 @@ function appWallpaper(w: Wallpaper, origin: string) {
 export async function GET(request: Request) {
   const user = await getSessionUser(request);
   try {
-    const [all, plan] = await Promise.all([listWallpapers(user?.id ?? null), getUserPlan(user?.id ?? null)]);
+    // No viewer id for the list: the app draws no like/save marks, and a viewer list adds two lookups over every id.
+    const [all, plan] = await Promise.all([listWallpapers(null), getUserPlan(user?.id ?? null)]);
     const ios = appClientOf(request) === "ios";
     const origin = new URL(request.url).origin;
     const shown = all.filter((w) => !(ios && w.proOnly));

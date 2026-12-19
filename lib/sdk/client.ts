@@ -122,7 +122,8 @@ export class FrenzsaveClient {
 
   /** The wallpaper library (GET /api/v1/app/wallpapers): the website's list and your free daily allowance. */
   wallpapers(signal?: AbortSignal): Promise<AppWallpapers> {
-    return this.request<AppWallpapers>(`/api/v1/app/wallpapers`, { signal });
+    // The whole library in one reply (hundreds of KB): a phone on a slow network needs longer than the default 15s.
+    return this.request<AppWallpapers>(`/api/v1/app/wallpapers`, { signal, timeoutMs: 45_000 });
   }
 
   /** Where a wallpaper is saved from (GET /api/wallpaper?dl=1, counted against the allowance); `t` makes a retry free. */

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import type { AppWallpaper } from "@frenzsave/sdk";
 import { describe, expect, it } from "vitest";
 
-import { ALL, allowanceLine, categoryChips, filterWallpapers, saveRefusal, sizeLabel, tileRatio, wallpaperFileName } from "./wallpaper-rules";
+import { ALL, allowanceLine, categoryChips, filterWallpapers, loadFailure, saveRefusal, sizeLabel, tileRatio, wallpaperFileName } from "./wallpaper-rules";
 
 const app = (p: string) => readFileSync(resolve(__dirname, "../..", p), "utf8");
 const web = (p: string) => readFileSync(resolve(__dirname, "../../../../..", p), "utf8");
@@ -60,5 +60,16 @@ describe("wallpapers in the app", () => {
     expect(door).toMatch(/error: ios \? "This wallpaper can't be saved here\." : WALLPAPER_PRO_ONLY_MESSAGE/);
     expect(door).toMatch(/error: ios \? `That's your \$\{limit\} free wallpapers for today\. The count resets at midnight UTC\.` : wallpaperLimitMessage\(limit\)/);
     expect(door).toMatch(/userId = \(await getSessionUser\(request\)\)\?\.id \?\? null;/);
+  });
+});
+
+describe("loadFailure", () => {
+  it("names a timeout apart from a dropped connection and a server fault", () => {
+    const t = loadFailure({ code: "timeout" });
+    const n = loadFailure({ code: "network" });
+    const s = loadFailure({ code: "upstream_error" });
+    expect(new Set([t, n, s]).size).toBe(3);
+    expect(t).toMatch(/too long/);
+    expect(loadFailure(new Error("x"))).toBe("Wallpapers couldn't load. Try again.");
   });
 });

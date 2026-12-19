@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { GlassButton } from "@/components/Glass";
 import { AppText, Badge, Button, Card, EmptyState, Icon } from "@/components/ui";
-import { ALL, allowanceLine, categoryChips, filterWallpapers, saveRefusal, sizeLabel, tileRatio, wallpaperFileName } from "@/features/wallpapers/wallpaper-rules";
+import { ALL, allowanceLine, categoryChips, filterWallpapers, loadFailure, saveRefusal, sizeLabel, tileRatio, wallpaperFileName } from "@/features/wallpapers/wallpaper-rules";
 import { getApi } from "@/lib/api";
 import { compactCount } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -139,7 +139,7 @@ export default function WallpapersScreen() {
           setData(d);
           setError(null);
         },
-        () => !ctl.signal.aborted && setError("Wallpapers couldn't load. Check your connection and try again."),
+        (e: unknown) => !ctl.signal.aborted && setError(loadFailure(e)),
       );
     return () => ctl.abort();
   }, [nonce]);

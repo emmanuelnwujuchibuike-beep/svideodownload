@@ -5,7 +5,6 @@ import { trackLimiter } from "@/lib/rate-limit";
 import { isBlurLevel } from "@/lib/sub/blur-level";
 import { decodeSubCursor } from "@/lib/sub/guards";
 import { createSubPost, listSubPosts } from "@/lib/sub/posts";
-import { createClient } from "@/lib/supabase/server";
 import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
@@ -55,10 +54,8 @@ const body = z
 
 /** POST — publish a subscriber-only post. Only files from the creator's own private folder. */
 export async function POST(req: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // cookie on the website, Bearer in the native app
+  const { user } = await getRequestSupabase(req);
   if (!user) return NextResponse.json({ ok: false, error: "Sign in required." }, { status: 401 });
   const { success } = await trackLimiter.limit(`sub-post:${user.id}`);
   if (!success) return NextResponse.json({ ok: false, error: "Too many requests." }, { status: 429 });

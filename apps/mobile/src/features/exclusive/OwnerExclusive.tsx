@@ -8,12 +8,11 @@
  * (lib/media/make-blur-clip.ts), which the app can't yet. Planned for the app; never implied as done.
  */
 import type { AppExclusive, SubEarningsView, SubGalleryPage } from "@frenzsave/sdk";
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Platform, Share, View } from "react-native";
 
 import { AppText, Button, Card, EmptyState, Icon } from "@/components/ui";
-import { openExternal } from "@/features/links/leave";
 import { getApi } from "@/lib/api";
 import { env } from "@/lib/env";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -46,15 +45,17 @@ export function OwnerExclusive({ userId, handle, owner: initial }: { userId: str
   const [earn, setEarn] = useState<SubEarningsView | null>(null);
   const [how, setHow] = useState(false);
   const live = owner.settings.setupCompleted;
+  // read again each time the profile is back on screen (after posting, the new post is in the gallery)
+  const focused = useIsFocused();
 
   useEffect(() => {
-    if (!live) return;
+    if (!live || !focused) return;
     const ctl = new AbortController();
     const api = getApi();
     void api.subGallery(userId, null, ctl.signal).then((p) => !ctl.signal.aborted && setPage(p), () => undefined);
     void api.subEarnings(ctl.signal).then((e) => !ctl.signal.aborted && setEarn(e), () => undefined);
     return () => ctl.abort();
-  }, [live, userId]);
+  }, [live, userId, focused]);
 
   if (!live) {
     return (
@@ -96,7 +97,7 @@ export function OwnerExclusive({ userId, handle, owner: initial }: { userId: str
               <Button label="Dashboard" icon="stats-chart-outline" flex onPress={() => router.push("/exclusive-dashboard")} />
               <Button label="Share link" variant="outline" icon="link-outline" flex onPress={() => void Share.share({ message: exclusiveLink(handle) }).catch(() => undefined)} />
             </View>
-            <Button label="New exclusive post" variant="outline" icon="add" onPress={() => void openExternal(exclusiveLink(handle), { why: "Exclusive posts are made on frenzsave.com for now." })} />
+            <Button label="New exclusive post" icon="add" onPress={() => router.push("/exclusive-new")} />
             <Button label="How Exclusive works" variant="outline" icon="information-circle-outline" onPress={() => setHow(true)} />
           </View>
         </Card>

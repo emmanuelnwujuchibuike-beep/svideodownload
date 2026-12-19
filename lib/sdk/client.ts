@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiQuoteAnswer, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish, StoryRing, StoryViewers, AgeState, ExclusiveFeedPage, ExclusivePostOpen, ExclusiveOwnerSettings, SubGalleryPage, SubWalletPayResult, SubEarningsView, SubEarningsOverview } from "./types";
+import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiQuoteAnswer, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish, StoryRing, StoryViewers, AgeState, ExclusiveFeedPage, ExclusivePostOpen, ExclusiveOwnerSettings, SubGalleryPage, SubWalletPayResult, SubEarningsView, SubEarningsOverview, ExclusivePostInput, ExclusiveMultipartStep } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -471,6 +471,18 @@ export class FrenzsaveClient {
   /** My own Exclusive settings (I am the creator): price or inquiry, the auto message, setup step, live / paused. */
   saveExclusiveSettings(patch: { priceCents?: number; step?: number; complete?: boolean; active?: boolean; pricingMode?: "price" | "inquiry"; inquiryMessage?: string | null }): Promise<{ ok: true; settings?: ExclusiveOwnerSettings }> {
     return this.action("/api/members", { method: "POST", body: { op: "settings", ...patch } });
+  }
+  /** A five-minute upload link into my own private Exclusive folder. */
+  exclusiveUploadLink(kind: "image" | "video", ext: string): Promise<{ ok: true; uploadUrl: string; key: string }> {
+    return this.action("/api/sub/posts/upload", { method: "POST", body: { kind, ext } });
+  }
+  /** A big Exclusive video in pieces: start (a link per piece), complete, or abort. */
+  exclusiveMultipart<S extends ExclusiveMultipartStep>(step: S): Promise<S["action"] extends "start" ? { ok: true; key: string; uploadId: string; partBytes: number; parts: string[] } : { ok: true; key?: string }> {
+    return this.action("/api/sub/posts/upload/multipart", { method: "POST", body: step });
+  }
+  /** Publish an Exclusive post from files already in my private folder (refused with code age_required for Mature before the 18+ check). */
+  createExclusivePost(input: ExclusivePostInput): Promise<{ ok: true; id: string; audience: "locked" | "hidden"; mature: boolean }> {
+    return this.action("/api/sub/posts", { method: "POST", body: input });
   }
   /** My Exclusive earnings: balances, the ledger and the withdrawal rules. */
   subEarnings(signal?: AbortSignal): Promise<SubEarningsView> {

@@ -16,6 +16,7 @@ import { AppText, Button, Card, EmptyState, Icon } from "@/components/ui";
 import { getApi } from "@/lib/api";
 import { useTheme } from "@/theme/ThemeProvider";
 
+import { reportExclusivePost } from "./report-exclusive";
 import { ExclusiveGallery } from "./ExclusiveGallery";
 import { HowExclusiveWorks } from "./HowExclusiveWorks";
 import { offerAction, priceSummary, subscribedLine } from "./profile-exclusive";
@@ -124,7 +125,7 @@ export function ExclusiveTab({ creator, ex, signedIn }: { creator: ExclusiveCrea
       ) : !page ? (
         <ActivityIndicator color={theme.colors.textSecondary} style={{ marginTop: theme.spacing.lg }} />
       ) : page.posts.length ? (
-        <ExclusiveGallery posts={page.posts} access={page.access} onLocked={onLocked} />
+        <ExclusiveGallery posts={page.posts} access={page.access} onLocked={onLocked} onReport={page.isCreator ? undefined : reportExclusivePost} />
       ) : (
         <EmptyState icon="lock-closed-outline" title="No exclusive posts yet" body={`When ${creator.displayName} posts exclusive content, it shows up here.`} tag={null} />
       )}

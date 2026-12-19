@@ -17,6 +17,8 @@ import { getApi } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 
+import { reportExclusivePost } from "./report-exclusive";
+
 import { membershipChip } from "./exclusive-rules";
 import { MatureChip } from "./MatureChip";
 
@@ -105,6 +107,11 @@ export function ExclusivePostCard({ post, creator, active, viewerHandle, onAgeLo
             </AppText>
           </View>
         ) : null}
+        {creator?.self ? null : (
+          <Pressable accessibilityRole="button" accessibilityLabel="Report this post" hitSlop={10} onPress={() => reportExclusivePost(post.id)}>
+            <Icon name="ellipsis-horizontal" size={20} color={theme.colors.textSecondary} />
+          </Pressable>
+        )}
       </View>
 
       <Pressable accessibilityRole="button" accessibilityLabel={post.ageLocked ? "Mature post. Confirm your age to open it." : "Open exclusive post"} onPress={open} style={{ width: "100%", aspectRatio: post.ageLocked ? 4 / 5 : ratioOf(post), overflow: "hidden", backgroundColor: post.ageLocked ? theme.colors.mediaInk : theme.colors.fill }}>

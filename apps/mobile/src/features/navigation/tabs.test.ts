@@ -31,3 +31,15 @@ describe("bottom navigation", () => {
     expect(TABS.some((t) => /exclusive/i.test(t.title + t.name))).toBe(false);
   });
 });
+
+/* "The profile me button is showing blank" (owner, 2026-12-19): the system tab bar draws a picture that fails as
+   nothing, so the photo replaces the symbol only once it has actually loaded. */
+describe("the Me tab never goes blank", () => {
+  it("swaps in the photo only after it loads", () => {
+    const native = readFileSync(path.join(__dirname, "../../app/(tabs)/_layout.tsx"), "utf8");
+    expect(native).toContain("Image.prefetch(want)");
+    expect(native).toContain("setLoaded(ok ? want : null)");
+    expect(native).toContain("const face = want && loaded === want ? want : null;");
+    expect(native).toContain('t.name === "profile" && face ?');
+  });
+});

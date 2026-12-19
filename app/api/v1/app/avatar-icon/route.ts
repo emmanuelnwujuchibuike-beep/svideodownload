@@ -1,13 +1,12 @@
-import { ImageResponse } from "next/og";
-import { createElement } from "react";
-
+import { roundIcon } from "@/lib/media/round-icon";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 
-/** 30 pt at @3x: the size iOS draws a tab bar picture. */
-const SIZE = 90;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A profile photo is small; anything bigger is not one, and is not read. */
+const MAX_BYTES = 8 * 1024 * 1024;
+const FETCH_MS = 6000;
 
 /**
  * GET /api/v1/app/avatar-icon?u=<profile id>&v=<version>
@@ -17,14 +16,19 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * WhatsApp"). The system tab bar draws a picture as given — it cannot round
  * one — so the circle is cut here.
  *
+ * Drawn with sharp, not next/og (owner, 2026-12-19: "the profile me button is showing blank"): next/og cannot read
+ * a WebP photo, and the app's own uploads are WebP, so most faces came back as nothing. sharp reads WebP, JPEG, PNG,
+ * AVIF and GIF.
+ *
  * The photo's address is read from the profile row, never taken from the
  * request, so this cannot be pointed at another host. A profile photo is
  * already public on the profile page; `v` changes when the photo does, so the
- * picture is cached for a year. No photo → 404, and the app keeps its symbol.
+ * picture is cached for a year. No photo, or one that can't be read → 404, and
+ * the app keeps its symbol.
  */
 export async function GET(request: Request) {
   const u = new URL(request.url).searchParams.get("u") ?? "";
-  if (!UUID.test(u)) return new Response("Not found", { status: 404 });
+  if (!UUID.test(u)) return notFound();
   let avatar: string | null = null;
   try {
     const { data } = await createAdminClient().from("profiles").select("avatar_url").eq("id", u).maybeSingle();
@@ -32,22 +36,24 @@ export async function GET(request: Request) {
   } catch {
     avatar = null;
   }
-  if (!avatar || !/^https:\/\//.test(avatar)) return new Response("Not found", { status: 404 });
+  if (!avatar || !/^https:\/\//.test(avatar)) return notFound();
   try {
-    const image = new ImageResponse(
-      // next/og draws plain elements (no JSX here: the registry keeps routes in route.ts)
-      createElement(
-        "div",
-        { style: { width: SIZE, height: SIZE, display: "flex" } },
-        createElement("img", { src: avatar, width: SIZE, height: SIZE, alt: "", style: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, objectFit: "cover" } }),
-      ),
-      { width: SIZE, height: SIZE },
-    );
-    const body = await image.arrayBuffer();
-    return new Response(body, {
+    const res = await fetch(avatar, { signal: AbortSignal.timeout(FETCH_MS) });
+    if (!res.ok) return notFound();
+    const declared = Number(res.headers.get("content-length") ?? "0");
+    if (declared > MAX_BYTES) return notFound();
+    const bytes = Buffer.from(await res.arrayBuffer());
+    if (!bytes.length || bytes.length > MAX_BYTES) return notFound();
+    const body = await roundIcon(bytes);
+    return new Response(new Uint8Array(body), {
       headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=31536000, immutable" },
     });
   } catch {
-    return new Response("Not found", { status: 404 });
+    return notFound();
   }
+}
+
+function notFound(): Response {
+  // never cached: a photo added a minute later must show
+  return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
 }

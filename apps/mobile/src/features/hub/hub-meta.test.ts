@@ -41,3 +41,19 @@ describe("every hub section can be opened", () => {
     expect(pill).toMatch(/own \? router\.push\("\/hub\/reputation"/);
   });
 });
+
+/* Owner 2026-12-19: "All these should be in a drop down menu, I only asked for the wallet and exclusive to be grid". */
+describe("the profile hub is one dropdown, not tile rows", () => {
+  const tiles = readFileSync(resolve(__dirname, "HubTiles.tsx"), "utf8");
+  const profile = readFileSync(resolve(__dirname, "../../app/(tabs)/profile.tsx"), "utf8");
+  it("starts closed, opens on a tap, and draws no sideways tile rows", () => {
+    expect(tiles).toContain("useState(false)");
+    expect(tiles).toContain("accessibilityState={{ expanded: open }}");
+    expect(tiles).toMatch(/\{open\s*\?\s*HUB_GROUPS\.map/);
+    expect(tiles).not.toContain("ScrollView");
+  });
+  it("Wallet and Exclusive stay the profile's only grid", () => {
+    expect(profile).toContain("<WalletCard tile />");
+    expect(profile.match(/<HubTiles\b/g)?.length).toBe(1);
+  });
+});

@@ -14,6 +14,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { ChoiceChips, SwitchRow } from "@/components/forms";
 import { AppText, Button, Card, Icon, Notice, Screen, ScreenHeader } from "@/components/ui";
 import { ensureAiConsent } from "@/features/ai/ai-consent";
+import { ShowcaseHero } from "@/features/ai/ShowcaseHero";
 import { JobCard } from "@/features/ai/AiJobCard";
 import { uploadAiPhoto } from "@/features/ai/ai-upload";
 import { ASPECTS, canGenerate, DURATIONS, FREE_VIDEO, freeOnly, IOS_FREE_LINE, phaseOf, pollDelay, priceLine, PROMPT_MAX, RESOLUTIONS, statusText } from "@/features/ai/video-rules";
@@ -129,7 +130,7 @@ export default function AiVideoScreen() {
     <Screen>
       <ScreenHeader title={photoMode ? "Image to video" : "Text to video"} subtitle={photoMode ? "Bring a photo to life" : "Describe it and Frenz AI makes the video"} />
       <View style={{ gap: theme.spacing.lg }}>
-          {iphone ? <Notice>{IOS_FREE_LINE}</Notice> : null}
+          <ShowcaseHero photoMode={photoMode} line={iphone ? IOS_FREE_LINE : null} fallback={iphone ? <Notice>{IOS_FREE_LINE}</Notice> : null} />
           {photoMode ? (
             <Pressable accessibilityRole="button" accessibilityLabel={photo ? "Change the photo" : "Add a photo"} onPress={() => void pickPhoto()} disabled={photo?.busy}>
               <Card>

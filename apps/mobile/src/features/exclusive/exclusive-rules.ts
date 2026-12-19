@@ -11,15 +11,15 @@
 import { FrenzsaveError, type AgeState, type ExclusiveDiscoverCreator } from "@frenzsave/sdk";
 
 export const EXCLUSIVE_ABOUT = "Personal content, AI movies, series and more.";
-export const MATURE_ABOUT = "Posts labelled Mature show non-sexual nudity (art, swimwear, breastfeeding, medical), suggestive or violent content or strong language. While this is off they're fully covered. Frenz never allows sexually explicit content.";
+export const MATURE_ABOUT = "Posts labelled 18+ show non-sexual nudity (art, swimwear, breastfeeding, medical), suggestive or violent content or strong language. While this is off they're fully covered. Frenz never allows sexually explicit content.";
 export const MATURE_WEB_NOTE = "On iPhone, turn this on at frenzsave.com in Account → Personalization. It applies here straight away.";
 /** The pop-up before mature posts are turned on — the same words as the website's (features/account/discovery-controls.tsx). */
 export const MATURE_CONFIRM = {
-  title: "Turn on mature posts?",
-  body: "You'll see posts labelled Mature: non-sexual nudity, suggestive or violent content and strong language. You must be 18 or older. You can turn this off any time.",
+  title: "Turn on 18+ posts?",
+  body: "You'll see posts labelled 18+: non-sexual nudity, suggestive or violent content and strong language. You must be 18 or older. You can turn this off any time.",
 } as const;
 /** What a covered post says (features/mature/MatureCover.tsx); tapping it opens Settings → Mature content. */
-export const MATURE_COVER = { title: "Mature content", body: "Turn on mature posts in Settings to see this." } as const;
+export const MATURE_COVER = { title: "18+ content", body: "Turn on 18+ posts in Settings to see this." } as const;
 /** Where the cover leads. */
 export const MATURE_SETTINGS_PATH = "/account/mature";
 

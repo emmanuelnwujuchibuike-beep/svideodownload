@@ -390,7 +390,7 @@ export function PostComposer() {
           {TOGGLES.map((t) => (
             <SwitchRow key={t.key} title={t.label} value={f[t.key]} onChange={(v) => set(t.key, v)} />
           ))}
-          <SwitchRow title="Mature content" detail={MATURE_DETAIL} value={f.mature} onChange={(v) => set("mature", v)} last />
+          <SwitchRow title="18+ content" detail={MATURE_DETAIL} value={f.mature} onChange={(v) => set("mature", v)} last />
         </FormGroup>
 
         {failed.length ? <Notice tone="error">{`${failed.length === 1 ? "One file" : `${failed.length} files`} didn't upload. Tap Retry on it, or remove it.`}</Notice> : null}

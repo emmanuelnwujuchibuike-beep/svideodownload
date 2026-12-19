@@ -7,10 +7,10 @@ import { useTheme } from "@/theme/ThemeProvider";
 export function MatureChip() {
   const { theme } = useTheme();
   return (
-    <View accessibilityLabel="Mature" style={{ flexDirection: "row", alignItems: "center", gap: 4, borderRadius: theme.radius.pill, backgroundColor: theme.colors.mediaScrim, paddingHorizontal: 8, paddingVertical: 3 }}>
+    <View accessibilityLabel="18+" style={{ flexDirection: "row", alignItems: "center", gap: 4, borderRadius: theme.radius.pill, backgroundColor: theme.colors.mediaScrim, paddingHorizontal: 8, paddingVertical: 3 }}>
       <Icon name="warning-outline" size={12} color={theme.colors.onMedia} />
       <AppText variant="label" style={{ color: theme.colors.onMedia }}>
-        MATURE
+        18+
       </AppText>
     </View>
   );

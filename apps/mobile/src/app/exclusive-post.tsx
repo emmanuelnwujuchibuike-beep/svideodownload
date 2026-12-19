@@ -74,7 +74,7 @@ export default function ExclusivePost() {
         <Button label="Confirm your age" onPress={() => router.push("/age")} />
       ) : refused.why === "mature" ? (
         matureSwitchInApp(Platform.OS) ? (
-          <Button label="Turn on Mature content" onPress={turnOnMature} loading={busy} disabled={busy} />
+          <Button label="Turn on 18+ content" onPress={turnOnMature} loading={busy} disabled={busy} />
         ) : (
           <AppText tone="secondary" style={{ textAlign: "center" }}>
             {MATURE_WEB_NOTE}
@@ -85,8 +85,8 @@ export default function ExclusivePost() {
       ) : refused.why === "other" ? (
         <Button label="Try again" onPress={load} />
       ) : null;
-    const title = refused.why === "age" ? "This post is labelled Mature" : refused.why === "mature" ? "Mature content is off" : refused.why === "locked" ? "Subscribers only" : "Couldn't open this post";
-    const body = refused.why === "age" ? "Confirm you're 18 or older to see Mature posts." : refused.why === "mature" ? MATURE_ABOUT : refused.text;
+    const title = refused.why === "age" ? "This post is 18+" : refused.why === "mature" ? "18+ content is off" : refused.why === "locked" ? "Subscribers only" : "Couldn't open this post";
+    const body = refused.why === "age" ? "Confirm you're 18 or older to see 18+ posts." : refused.why === "mature" ? MATURE_ABOUT : refused.text;
     return (
       <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: insets.top + theme.spacing.sm, paddingHorizontal: theme.spacing.lg }}>
         {close}

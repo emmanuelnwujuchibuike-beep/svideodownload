@@ -3,4 +3,4 @@
  * `mature`). Our team can also set it from the moderation queue, which locks it. Sexual content is never allowed,
  * Mature or not (owner, 2026-12-19).
  */
-export const MATURE_DETAIL = "Non-sexual nudity, suggestive or violent content. Covered for people who haven't turned mature posts on, and never shared to stories.";
+export const MATURE_DETAIL = "Non-sexual nudity, suggestive or violent content. Covered for people who haven't turned 18+ posts on, and never shared to stories.";

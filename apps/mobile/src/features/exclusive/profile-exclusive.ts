@@ -98,7 +98,7 @@ export function howExclusiveWorks(os: string, fees: { purchaseFeePercent?: numbe
       : [{ icon: "wallet-outline" as const, title: "Subscribe from your wallet", body: `Subscribing unlocks every post for the period you choose. You pay the creator's price${fees.purchaseFeePercent ? ` plus a ${fees.purchaseFeePercent}% purchase fee` : ""} from your Frenz Coin wallet, shown before you confirm.` }]),
     { icon: "chatbubbles-outline", title: "Inquire", body: "Some creators take inquiries. Tap Inquire to open a chat with them about their content." },
     { icon: "lock-closed-outline", title: "Private by design", body: "Exclusive posts can't be reposted, shared to stories or downloaded, and carry the creator's watermark." },
-    { icon: "ban-outline", title: "Never explicit", body: "Sexual or explicit content is not allowed and is removed. Mature posts (non-sexual nudity, violence) stay covered unless you turn them on." },
+    { icon: "ban-outline", title: "Never explicit", body: "Sexual or explicit content is not allowed and is removed. 18+ posts (non-sexual nudity, violence) stay covered unless you turn them on." },
   ];
   const creators: HowItem[] = [
     { icon: "film-outline", title: "Set it up from your profile", body: "Open the Exclusive tab on your profile, set your monthly price (or choose Inquiry with an auto message), and go live." },

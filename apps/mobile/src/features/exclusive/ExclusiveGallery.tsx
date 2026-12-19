@@ -45,7 +45,7 @@ export function ExclusiveGallery({ posts, access, onLocked, onReport }: { posts:
             {p.mature ? (
               <View style={{ position: "absolute", left: 6, bottom: 6, borderRadius: theme.radius.pill, backgroundColor: theme.colors.mediaScrim, paddingHorizontal: 6, paddingVertical: 2 }}>
                 <AppText variant="caption" style={{ color: theme.colors.onGradient, fontSize: 11, fontWeight: "700" }}>
-                  Mature
+                  18+
                 </AppText>
               </View>
             ) : null}

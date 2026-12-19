@@ -73,7 +73,7 @@ export default function SettingsScreen() {
               <ListRow icon="eye-off-outline" title="Privacy" detail="Who sees your activity and who can reach you" onPress={open("privacy")} />
               <ListRow icon="albums-outline" title="Stories" detail="Who sees them, replies, resharing, hide from people" onPress={open("stories")} />
               <ListRow icon="search-outline" title="Discovery" detail="How people can find you in search" onPress={open("discovery")} />
-              <ListRow icon="warning-outline" title="Mature content" detail="Posts labelled Mature in your feeds and Exclusive" onPress={open("mature")} />
+              <ListRow icon="warning-outline" title="18+ content" detail="Posts labelled 18+ in your feeds and Exclusive" onPress={open("mature")} />
               <ListRow icon="eye-off-outline" title="Ghost Mode" detail="Hide your online dot, typing, read receipts and more" onPress={open("ghost")} />
               <ListRow icon="notifications-outline" title="Notifications" detail="What you hear about, quiet hours, lock screen" onPress={open("notifications")} last />
             </Card>

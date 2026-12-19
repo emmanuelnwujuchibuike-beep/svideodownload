@@ -121,7 +121,7 @@ export default function ExclusiveScreen() {
       <Pressable accessibilityRole="button" onPress={() => router.push("/account/mature")} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: theme.spacing.lg }}>
         <MatureChip />
         <AppText variant="caption" tone="secondary" style={{ flex: 1 }}>
-          Mature posts are hidden until you turn them on ›
+          18+ posts are hidden until you turn them on ›
         </AppText>
       </Pressable>
       {error ? (

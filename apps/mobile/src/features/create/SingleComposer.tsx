@@ -134,7 +134,7 @@ export function SingleComposer({ mode }: { mode: "reel" | "story" }) {
 
         {reel ? (
           <FormGroup>
-            <SwitchRow title="Mature content" detail={MATURE_DETAIL} value={mature} onChange={setMature} disabled={!!busy} last />
+            <SwitchRow title="18+ content" detail={MATURE_DETAIL} value={mature} onChange={setMature} disabled={!!busy} last />
           </FormGroup>
         ) : null}
 

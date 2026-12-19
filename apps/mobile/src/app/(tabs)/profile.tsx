@@ -47,7 +47,7 @@ import { ReputationPill } from "@/features/profile/ReputationPill";
 import { coverStretch } from "@/features/me/cover-stretch";
 import { PhotoViewer } from "@/features/me/PhotoViewer";
 import { openPhotoMenu } from "@/features/me/profile-photo";
-import { WalletCard } from "@/features/wallet/WalletCard";
+import { ProfileTile, WalletCard } from "@/features/wallet/WalletCard";
 import { useOwnProfile } from "@/features/me/use-profile";
 import { choose } from "@/lib/choose";
 import { OwnerExclusive } from "@/features/exclusive/OwnerExclusive";
@@ -574,19 +574,11 @@ function SignedIn({
             </GlassSurface>
           </Pressable>
         </View>
-        <WalletCard />
-        <Pressable accessibilityRole="button" accessibilityLabel="Exclusive" onPress={onExclusive} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-          <GlassSurface interactive style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, padding: theme.spacing.lg, borderRadius: theme.radius.lg }}>
-            <Icon name="lock-closed-outline" size={22} />
-            <View style={{ flex: 1 }}>
-              <AppText variant="bodyStrong">Exclusive</AppText>
-              <AppText variant="caption" tone="secondary" numberOfLines={1}>
-                Personal content, AI movies, series and more
-              </AppText>
-            </View>
-            <Icon name="chevron-forward" size={18} color={theme.colors.textSecondary} />
-          </GlassSurface>
-        </Pressable>
+        {/* Wallet and Exclusive side by side, a two-up grid (owner 2026-12-19) */}
+        <View style={{ flexDirection: "row", gap: theme.spacing.md }}>
+          <WalletCard tile />
+          <ProfileTile icon="lock-closed-outline" title="Exclusive" line="Personal content, AI movies, series and more" onPress={onExclusive} />
+        </View>
       </View>
 
       {/* Your profile hub (owner 2026-12-19): reputation and its ranks, achievements, health, time capsules and more */}

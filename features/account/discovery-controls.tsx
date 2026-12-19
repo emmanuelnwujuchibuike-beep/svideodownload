@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 /** The pop-up before mature posts are turned on — the same words as the app's (apps/mobile exclusive-rules MATURE_CONFIRM). */
 const MATURE_CONFIRM =
-  "Turn on mature posts?\n\nYou'll see posts labelled Mature: non-sexual nudity, suggestive or violent content and strong language. You must be 18 or older. You can turn this off any time.";
+  "Turn on 18+ posts?\n\nYou'll see posts labelled 18+: non-sexual nudity, suggestive or violent content and strong language. You must be 18 or older. You can turn this off any time.";
 
 /**
  * Discovery Controls + FrenzDNA™ (Feature 15 Part 8) — the viewer's own real

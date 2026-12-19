@@ -98,7 +98,7 @@ export function PostMenu({ item, signedIn, actions, onClose, onNeedSignIn }: { i
         // the creator's own Mature tick (PATCH /api/posts/[id]); a post our team marked is locked (409, said as is)
         <SheetRow
           icon={icon(item.mature ? "eye-outline" : "eye-off-outline")}
-          label={item.mature ? "Remove Mature label" : "Mark as mature"}
+          label={item.mature ? "Remove 18+ label" : "Mark as 18+"}
           onPress={() => {
             close();
             const on = !item.mature;
@@ -108,7 +108,7 @@ export function PostMenu({ item, signedIn, actions, onClose, onNeedSignIn }: { i
                 () => {
                   const { mature: _was, ...rest } = item;
                   actions.patch?.(on ? { ...item, mature: true } : rest);
-                  Alert.alert(on ? "Marked as mature" : "Mature label removed", on ? "It's covered for people who haven't turned mature posts on, and can't go to stories." : "Everyone can see it again.");
+                  Alert.alert(on ? "Marked as 18+" : "18+ label removed", on ? "It's covered for people who haven't turned 18+ posts on, and can't go to stories." : "Everyone can see it again.");
                 },
                 (e: unknown) => Alert.alert("Not changed", e instanceof Error && e.message ? e.message : "Try again."),
               );

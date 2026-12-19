@@ -31,7 +31,7 @@ const SECTIONS = {
   messages: "Message settings",
   stories: "Stories",
   discovery: "Discovery",
-  mature: "Mature content",
+  mature: "18+ content",
   ghost: "Ghost Mode",
 } as const;
 type Section = keyof typeof SECTIONS;

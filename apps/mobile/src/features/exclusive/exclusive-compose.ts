@@ -50,4 +50,4 @@ export const AUDIENCE_HELP: Record<Audience, string> = {
 };
 
 /** The content rule, shown above Post every time. */
-export const EXCLUSIVE_POST_RULE = "Sexual or explicit content isn't allowed on Frenz and is removed. Mark violence, strong language and other 18+ themes as Mature.";
+export const EXCLUSIVE_POST_RULE = "Sexual or explicit content isn't allowed on Frenz and is removed. Mark violence, strong language and other adult themes as 18+.";

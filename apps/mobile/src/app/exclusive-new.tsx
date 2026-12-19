@@ -59,7 +59,7 @@ export default function NewExclusivePost() {
     } catch (e) {
       setSending(null);
       if (openRefusal(e) === "age") {
-        Alert.alert("Confirm your age", "Only people who have confirmed they're 18 or older can post Mature content.", [
+        Alert.alert("Confirm your age", "Only people who have confirmed they're 18 or older can post 18+ content.", [
           { text: "Not now", style: "cancel" },
           { text: "Confirm my age", onPress: () => router.push("/age") },
         ]);
@@ -149,7 +149,7 @@ export default function NewExclusivePost() {
         ) : null}
 
         <FormGroup>
-          <SwitchRow title="Mature (18+)" detail="Violence, strong language or other adult themes. Only people who confirmed they're 18+ and turned Mature on can open it." value={mature} onChange={setMature} disabled={busy} last />
+          <SwitchRow title="18+" detail="Violence, strong language or other adult themes. Only people who confirmed they're 18+ and turned 18+ content on can open it." value={mature} onChange={setMature} disabled={busy} last />
         </FormGroup>
 
         <Notice tone="info">{EXCLUSIVE_POST_RULE}</Notice>

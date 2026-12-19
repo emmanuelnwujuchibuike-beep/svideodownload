@@ -114,7 +114,7 @@ export function ExclusivePostCard({ post, creator, active, viewerHandle, onAgeLo
         )}
       </View>
 
-      <Pressable accessibilityRole="button" accessibilityLabel={post.ageLocked ? "Mature post. Confirm your age to open it." : "Open exclusive post"} onPress={open} style={{ width: "100%", aspectRatio: post.ageLocked ? 4 / 5 : ratioOf(post), overflow: "hidden", backgroundColor: post.ageLocked ? theme.colors.mediaInk : theme.colors.fill }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={post.ageLocked ? "18+ post. Confirm your age to open it." : "Open exclusive post"} onPress={open} style={{ width: "100%", aspectRatio: post.ageLocked ? 4 / 5 : ratioOf(post), overflow: "hidden", backgroundColor: post.ageLocked ? theme.colors.mediaInk : theme.colors.fill }}>
         {post.ageLocked ? (
           <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", gap: 6, padding: 24 }}>
             <AppText variant="largeTitle" style={{ color: theme.colors.onMedia }}>

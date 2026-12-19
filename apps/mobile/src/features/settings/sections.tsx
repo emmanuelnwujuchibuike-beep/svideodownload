@@ -1000,19 +1000,19 @@ export function MatureSection() {
       {msg ? <Notice tone="error">{msg}</Notice> : null}
       {inApp ? (
         <FormGroup note={MATURE_ABOUT}>
-          <SwitchRow title="Show mature content" detail="18+ only. Off by default." value={on} onChange={save} last />
+          <SwitchRow title="Show 18+ content" detail="18+ only. Off by default." value={on} onChange={save} last />
         </FormGroup>
       ) : (
         <FormGroup note={MATURE_ABOUT}>
           <View style={{ padding: theme.spacing.lg, gap: theme.spacing.md }}>
-            <AppText variant="bodyStrong">{on ? "Mature content is on" : "Mature content is off"}</AppText>
+            <AppText variant="bodyStrong">{on ? "18+ content is on" : "18+ content is off"}</AppText>
             <AppText variant="caption" tone="secondary">
               {MATURE_WEB_NOTE}
             </AppText>
             <Button
               label={on ? "Change on frenzsave.com" : "Turn on at frenzsave.com"}
               variant="outline"
-              onPress={() => void openExternal(`${env.apiBaseUrl}/account/personalization`, { why: "Mature content is set on the website." })}
+              onPress={() => void openExternal(`${env.apiBaseUrl}/account/personalization`, { why: "18+ content is set on the website." })}
             />
           </View>
         </FormGroup>

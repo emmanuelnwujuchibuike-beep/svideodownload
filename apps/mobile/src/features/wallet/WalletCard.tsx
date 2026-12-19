@@ -15,7 +15,8 @@ import { getApi } from "@/lib/api";
 import { useLocks } from "@/lib/device-lock";
 import { useTheme } from "@/theme/ThemeProvider";
 
-export function WalletCard() {
+/** `tile`: a square-ish grid tile (your Profile, beside Exclusive); otherwise a full-width row. */
+export function WalletCard({ tile = false }: { tile?: boolean } = {}) {
   const router = useRouter();
   const { theme } = useTheme();
   const { locks, balanceOpen } = useLocks();
@@ -36,6 +37,11 @@ export function WalletCard() {
   if (!w) return null;
   // Hidden by the person's own choice, or behind Face ID / passcode until the wallet page unlocks it.
   const hidden = w.coin.hideBalance || (locks.walletBalance && !balanceOpen);
+  const line = hidden ? "Balance hidden" : `${fcText(w.coin.availableCents, w.coin.centsPerCoin)}${w.gift ? ` · ${coinText(w.gift.available)} Gift Coins` : ""}`;
+  if (tile)
+    return (
+      <ProfileTile icon="wallet-outline" title="Wallet" line={line} onPress={() => router.push("/wallet")} />
+    );
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Wallet" onPress={() => router.push("/wallet")} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
       <GlassSurface interactive style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingVertical: 12, borderRadius: theme.radius.lg }}>
@@ -45,10 +51,33 @@ export function WalletCard() {
         <View style={{ flex: 1 }}>
           <AppText variant="bodyStrong">Wallet</AppText>
           <AppText variant="caption" tone="secondary" numberOfLines={1}>
-            {hidden ? "Balance hidden" : `${fcText(w.coin.availableCents, w.coin.centsPerCoin)}${w.gift ? ` · ${coinText(w.gift.available)} Gift Coins` : ""}`}
+            {line}
           </AppText>
         </View>
         <Icon name="chevron-forward" size={18} color={theme.colors.textSecondary} />
+      </GlassSurface>
+    </Pressable>
+  );
+}
+
+/** One tile of the Profile's two-up grid (Wallet, Exclusive): the icon in its soft circle, the name, one line. */
+export function ProfileTile({ icon, title, line, onPress }: { icon: React.ComponentProps<typeof Icon>["name"]; title: string; line: string; onPress(): void }) {
+  const { theme } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${line}`} onPress={onPress} style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      <GlassSurface interactive style={{ flex: 1, gap: theme.spacing.sm, padding: theme.spacing.lg, borderRadius: theme.radius.lg, minHeight: 112 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.accentSoft }}>
+            <Icon name={icon} size={20} color={theme.colors.accentInk} />
+          </View>
+          <Icon name="chevron-forward" size={16} color={theme.colors.textSecondary} />
+        </View>
+        <View style={{ gap: 2 }}>
+          <AppText variant="bodyStrong">{title}</AppText>
+          <AppText variant="caption" tone="secondary" numberOfLines={2}>
+            {line}
+          </AppText>
+        </View>
       </GlassSurface>
     </Pressable>
   );

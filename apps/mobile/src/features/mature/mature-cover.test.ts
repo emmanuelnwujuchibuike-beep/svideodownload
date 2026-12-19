@@ -47,7 +47,7 @@ describe("the mature cover", () => {
     expect(code).toMatch(/router\.push\(MATURE_SETTINGS_PATH\)/);
     expect(code).not.toMatch(/<Image|blurRadius/);
     expect(MATURE_SETTINGS_PATH).toBe("/account/mature");
-    expect(src("app/account/[section].tsx")).toMatch(/mature: "Mature content"/);
+    expect(src("app/account/[section].tsx")).toMatch(/mature: "18\+ content"/);
     expect(MATURE_COVER.body).toMatch(/Settings/);
   });
 
@@ -101,10 +101,10 @@ describe("turning mature posts on", () => {
 
 describe("marking a post mature", () => {
   it("the post and reel composers have the switch; the story composer doesn't send it", () => {
-    expect(src("features/create/PostComposer.tsx")).toMatch(/title="Mature content"[\s\S]{0,80}value=\{f\.mature\}/);
+    expect(src("features/create/PostComposer.tsx")).toMatch(/title="18\+ content"[\s\S]{0,80}value=\{f\.mature\}/);
     const single = src("features/create/SingleComposer.tsx");
     expect(single).toMatch(/\.\.\.\(reel && mature \? \{ mature: true \} : \{\}\)/);
-    expect(single).toMatch(/\{reel \? \(\s*<FormGroup>\s*<SwitchRow title="Mature content"/);
+    expect(single).toMatch(/\{reel \? \(\s*<FormGroup>\s*<SwitchRow title="18\+ content"/);
   });
 
   it("your own post's menu can mark it", () => {

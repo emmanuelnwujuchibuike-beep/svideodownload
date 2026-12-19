@@ -139,6 +139,12 @@ export default function PostScreen() {
               onNeedSignIn={() => router.push("/sign-in")}
               playing={focused}
             />
+            {post.isOwner && !post.mature && (post.mediaKind === "video" || post.mediaKind === "image") ? (
+              // 0363 (owner, 2026-12-19, "just like TikTok"): your own post becomes the ad — nothing to upload
+              <View style={{ paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.md }}>
+                <Button label="Promote this post" icon="megaphone-outline" variant="outline" onPress={() => router.push({ pathname: "/promote", params: { post: post.id } })} />
+              </View>
+            ) : null}
             <View
               onLayout={(e) => {
                 listTop.current = e.nativeEvent.layout.y;

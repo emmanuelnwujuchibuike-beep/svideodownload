@@ -1,10 +1,11 @@
 /**
  * A post's ⋯ menu, after the website's feed card (features/feed/feed-post-card.tsx): Share, Copy link, Download, then
  * for someone else's post Follow / Unfollow, Mute creator, Hide this post, Not interested and Report (with its
- * reasons, in the same sheet); on your own post, Mark as mature. A sheet, not an alert: Android alerts hold only three buttons.
+ * reasons, in the same sheet); on your own post, Promote and Mark as mature. A sheet, not an alert: Android alerts hold only three buttons.
  */
 import type { FeedItem } from "@frenzsave/sdk";
 import * as Clipboard from "expo-clipboard";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Share, View } from "react-native";
 
@@ -29,6 +30,7 @@ export interface PostMenuActions {
 
 export function PostMenu({ item, signedIn, actions, onClose, onNeedSignIn }: { item: FeedItem | null; signedIn: boolean; actions: PostMenuActions; onClose(): void; onNeedSignIn(): void }) {
   const { theme } = useTheme();
+  const router = useRouter();
   const [reporting, setReporting] = useState(false);
   const icon = (name: React.ComponentProps<typeof Icon>["name"], danger = false) => <Icon name={name} size={21} color={danger ? theme.colors.danger : theme.colors.text} />;
   const close = () => {
@@ -92,6 +94,17 @@ export function PostMenu({ item, signedIn, actions, onClose, onNeedSignIn }: { i
                 : Alert.alert(r.upgrade ? "Frenz Pro" : "Not downloaded", r.message),
             );
           })}
+        />
+      ) : null}
+      {item.isOwner && !item.mature && (item.mediaKind === "video" || item.mediaKind === "image") ? (
+        // 0363: the post becomes the ad, everywhere it fits (the server says if it can't, e.g. a video saved from elsewhere)
+        <SheetRow
+          icon={icon("megaphone-outline")}
+          label="Promote"
+          onPress={() => {
+            close();
+            router.push({ pathname: "/promote", params: { post: item.id } });
+          }}
         />
       ) : null}
       {item.isOwner ? (

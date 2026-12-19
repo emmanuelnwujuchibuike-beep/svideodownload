@@ -10,7 +10,7 @@
  * The app sells fixed-length campaigns with one picture. Views-based buying, videos, slideshows, several placements,
  * location targeting and stats stay on the website.
  */
-import { fcText, type AdPaymentView, type AdQuote, type CoinWallet } from "@frenzsave/sdk";
+import { fcText, type AdQuote, type CoinWallet } from "@frenzsave/sdk";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Image, Pressable, View } from "react-native";
@@ -32,9 +32,6 @@ import {
   moneyText,
   normalizeLink,
   pauseAction,
-  PAYMENT_POLL_LIMIT,
-  PAYMENT_POLL_MS,
-  PAYMENT_TEXT,
   placementsFor,
   recommendedSize,
   ADVERTISING_RULES_VERSION,
@@ -43,6 +40,7 @@ import {
   type AdForm,
   type AdMenu,
 } from "@/features/ads/ad-spec";
+import { PaymentStatus } from "@/features/ads/PaymentStatus";
 import { adError, loadAdMenu, loadMyCampaigns, pickAdPicture, uploadAdPicture, type MyCampaign } from "@/features/ads/ads-data";
 import { getApi } from "@/lib/api";
 import { confirmWalletPayment } from "@/lib/device-lock";
@@ -75,61 +73,6 @@ function Choice({ title, detail, right, on, onPress }: { title: string; detail?:
         <Icon name={on ? "checkmark-circle" : "ellipse-outline"} size={22} color={on ? theme.colors.accentInk : theme.colors.textSecondary} />
       </GlassSurface>
     </Pressable>
-  );
-}
-
-/** The payment as it stands, polled until it settles. */
-function PaymentStatus({ reference, onDone }: { reference: string; onDone(): void }) {
-  const { theme } = useTheme();
-  const [view, setView] = useState<AdPaymentView | null>(null);
-  const [gaveUp, setGaveUp] = useState(false);
-
-  useEffect(() => {
-    let stop = false;
-    let n = 0;
-    let t: ReturnType<typeof setTimeout> | undefined;
-    const tick = () => {
-      getApi()
-        .adPayment(reference)
-        .then(
-          (v) => {
-            if (stop) return;
-            setView(v);
-            if (PAYMENT_TEXT[v.state]?.done) return;
-            if (++n >= PAYMENT_POLL_LIMIT) return setGaveUp(true);
-            t = setTimeout(tick, PAYMENT_POLL_MS);
-          },
-          () => {
-            if (stop) return;
-            if (++n >= PAYMENT_POLL_LIMIT) return setGaveUp(true);
-            t = setTimeout(tick, PAYMENT_POLL_MS);
-          },
-        );
-    };
-    tick();
-    return () => {
-      stop = true;
-      clearTimeout(t);
-    };
-  }, [reference]);
-
-  const text = view ? (PAYMENT_TEXT[view.state] ?? { label: view.state, done: true }) : { label: "Confirming your payment…", done: false };
-  return (
-    <View style={{ gap: theme.spacing.md }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
-        {text.done ? <Icon name={view?.state === "live" || view?.state === "review" ? "checkmark-circle" : "information-circle"} size={22} color={theme.colors.accentInk} /> : <ActivityIndicator color={theme.colors.textSecondary} />}
-        <AppText variant="bodyStrong" style={{ flex: 1 }}>
-          {text.label}
-        </AppText>
-      </View>
-      {view?.campaigns.map((c) => (
-        <AppText key={c.id} tone="secondary">
-          {[c.name, c.placement, campaignStatusText({ status: c.status, status_reason: null, start_at: c.startAt })].filter(Boolean).join(" · ")}
-        </AppText>
-      ))}
-      {gaveUp && !text.done ? <Notice>This is taking longer than usual. Your campaign list shows where it is.</Notice> : null}
-      <Button label="See my campaigns" variant="outline" icon="megaphone-outline" onPress={onDone} />
-    </View>
   );
 }
 

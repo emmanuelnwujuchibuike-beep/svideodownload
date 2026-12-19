@@ -224,6 +224,18 @@ describe("what the new indicators carry — from the same reads", () => {
     expect(out.discover!.creators[C.discover]).toMatchObject({ priceCents: 500, feeCents: 50, feePercent: 10, totalCents: 550, periodDays: 30 });
   });
 
+  it("2026-12-19: a creator on price on inquiry is offered with no price at all — the stored one never leaves", async () => {
+    const row = db.tables.creator_membership_settings!.find((r) => r.creator_id === C.discover)!;
+    row.pricing_mode = "inquiry";
+    const out = await feed.discover(VIEWER, new Set([C.active]));
+    expect(out.creators[C.discover]).toMatchObject({ inquiry: true, priceCents: 0, feeCents: 0, totalCents: 0 });
+    // teeth: back on a price, the price returns and the flag goes
+    row.pricing_mode = "price";
+    const back = await feed.discover(VIEWER, new Set([C.active]));
+    expect(back.creators[C.discover]).toMatchObject({ priceCents: 500, totalCents: 550 });
+    expect(back.creators[C.discover]!.inquiry).toBeUndefined();
+  });
+
   it("every page says when its links were signed and how long they last", async () => {
     const before = Date.now();
     const out = await feed.exclusiveFeed(VIEWER);

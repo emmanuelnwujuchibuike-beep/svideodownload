@@ -136,10 +136,15 @@ function LockedPage({ card, creator, near }: { card: Card; creator: DiscoverCrea
         <div className="mt-3 flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="m-0 text-[21px] font-extrabold tracking-[-0.03em] tabular-nums [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]">
-              {usd(creator.totalCents)} <small className="text-[13px] font-semibold tracking-normal text-white/75">/ {creator.periodDays} days</small>
+              {creator.inquiry ? "Price on inquiry" : <>{usd(creator.totalCents)} <small className="text-[13px] font-semibold tracking-normal text-white/75">/ {creator.periodDays} days</small></>}
             </p>
-            <p className="m-0 mt-0.5 text-[12px] text-white/75">Doesn&apos;t renew automatically</p>
+            <p className="m-0 mt-0.5 text-[12px] text-white/75">{creator.inquiry ? "Ask the creator about price and periods" : "Doesn\u2019t renew automatically"}</p>
           </div>
+          {creator.inquiry ? (
+            <Link href={`${profilePath(creator.handle)}?tab=sub`} prefetch={false} className="flex h-[52px] shrink-0 items-center rounded-full bg-white px-[26px] text-[16px] font-bold text-[#0E0E12] no-underline">
+              Inquire
+            </Link>
+          ) : (
           <button
             type="button"
             onClick={() => subscribe(creator.id, creator.totalCents)}
@@ -150,6 +155,7 @@ function LockedPage({ card, creator, near }: { card: Card; creator: DiscoverCrea
             Subscribe
             <ArrowRight className="h-4 w-4" strokeWidth={2.6} aria-hidden />
           </button>
+          )}
         </div>
         {typeof state === "object" ? (
           <p role="alert" className="mt-2 text-[12.5px] font-medium text-rose-300">

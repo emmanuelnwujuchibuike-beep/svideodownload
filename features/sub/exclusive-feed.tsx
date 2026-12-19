@@ -103,7 +103,7 @@ export interface Card {
   /** 0307: how blurry the creator wants it (lib/sub/blur-level.ts) */
   blurLevel?: string;
 }
-export type DiscoverCreator = Creator & { priceCents: number; feeCents: number; feePercent: number; totalCents: number; periodDays: number; totalPosts?: number | null };
+export type DiscoverCreator = Creator & { priceCents: number; feeCents: number; feePercent: number; totalCents: number; periodDays: number; totalPosts?: number | null; inquiry?: boolean };
 export interface ExclusiveFeedPageView {
   posts: Post[];
   creators: Record<string, Creator>;
@@ -741,10 +741,16 @@ export function LockedPreviewCard({ card, creator, onOpen }: { card: Card; creat
       <div className="flex items-center gap-3 px-4 pb-1.5 pt-4">
         <div className="min-w-0 flex-1">
           <p className="m-0 text-[23px] font-extrabold tracking-[-0.03em] tabular-nums">
-            {usd(creator.totalCents)} <small className="text-[14px] font-semibold tracking-normal text-[#8A8A96]">/ {creator.periodDays} days</small>
+            {creator.inquiry ? "Price on inquiry" : <>{usd(creator.totalCents)} <small className="text-[14px] font-semibold tracking-normal text-[#8A8A96]">/ {creator.periodDays} days</small></>}
           </p>
-          <p className="m-0 mt-0.5 text-[12.5px] text-[#8A8A96]">Doesn&apos;t renew automatically</p>
+          <p className="m-0 mt-0.5 text-[12.5px] text-[#8A8A96]">{creator.inquiry ? "Ask the creator about price and periods" : "Doesn\u2019t renew automatically"}</p>
         </div>
+        {creator.inquiry ? (
+          <Link href={`${profilePath(creator.handle)}?tab=sub`} prefetch={false} className="flex h-[52px] shrink-0 items-center gap-2 rounded-full bg-[#0E0E12] px-[26px] text-[16px] font-bold text-white no-underline dark:bg-white dark:text-[#0E0E12]">
+            Inquire
+            <ArrowRight className="h-4 w-4" strokeWidth={2.6} aria-hidden />
+          </Link>
+        ) : (
         <button
           type="button"
           onClick={() => void subscribe()}
@@ -755,6 +761,7 @@ export function LockedPreviewCard({ card, creator, onOpen }: { card: Card; creat
           Subscribe
           <ArrowRight className="h-4 w-4" strokeWidth={2.6} aria-hidden />
         </button>
+        )}
       </div>
       <div className="flex flex-wrap gap-2 px-4 pb-[18px] pt-2.5">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F4F3F8] px-[11px] py-[7px] text-[12.5px] font-semibold text-[#4A4A55] dark:bg-white/[0.06] dark:text-frenz-ink">
@@ -1092,7 +1099,7 @@ function CreatorsRail({ creators }: { creators: Record<string, DiscoverCreator> 
             <b className="block truncate text-[14.5px] font-bold">{c.name}</b>
             <span className="mb-2.5 mt-0.5 block text-[12px] text-[#8A8A96]">
               {c.totalPosts ? `${c.totalPosts.toLocaleString()} ${c.totalPosts === 1 ? "post" : "posts"} · ` : ""}
-              {usd(c.totalCents)}
+              {c.inquiry ? "Price on inquiry" : usd(c.totalCents)}
             </span>
             <Link href={`${profilePath(c.handle)}?tab=sub`} prefetch={false} className="flex h-[34px] w-full items-center justify-center rounded-full bg-[#F1EDFE] text-[13px] font-bold text-[#7B5CF0] no-underline dark:bg-[#7B5CF0]/20">
               Preview

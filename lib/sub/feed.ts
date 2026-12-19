@@ -164,6 +164,8 @@ export interface DiscoverCreator extends FeedCreator {
   periodDays: number;
   /** step 13: how many posts a non-subscriber may know exist (locked, published) — "1 of N posts" */
   totalPosts?: number | null;
+  /** price on inquiry (0360): the prices above are 0 and the card links to the profile's Inquire button */
+  inquiry?: boolean;
 }
 
 export interface ExclusiveFeedPage {
@@ -512,14 +514,17 @@ export async function discover(viewerId: string | null, subscribed: Set<string>,
   if (blocks?.error) return empty;
   const blocked = knownBlocked ?? new Set(((blocks?.data ?? []) as Row[]).map((b) => (b.blocker_id === viewerId ? b.blocked_id : b.blocker_id) as string));
   // every creator taking subscriptions right now, at a price inside the admin's bounds — not only the ones followed
-  const { data: settings } = await db.from("creator_membership_settings").select("creator_id, sub_price_cents").eq("sub_active", true).not("sub_price_cents", "is", null).limit(DISCOVER_PUBLIC_CREATORS);
+  const { data: settings } = await db.from("creator_membership_settings").select("creator_id, sub_price_cents, pricing_mode").eq("sub_active", true).not("sub_price_cents", "is", null).limit(DISCOVER_PUBLIC_CREATORS);
   const price = new Map<string, number>();
+  // a creator on "price on inquiry" (0360): the card says so and never shows the stored price
+  const inquiry = new Set<string>();
   for (const s of (settings ?? []) as Row[]) {
     const id = s.creator_id as string;
     // never the viewer's own posts, a creator blocked either way, or one already subscribed (their posts are the feed proper)
     if (id === viewerId || subscribed.has(id) || blocked.has(id)) continue;
     const p = Number(s.sub_price_cents);
     if (Number.isInteger(p) && p >= cfg.minPriceCents && p <= cfg.maxPriceCents) price.set(id, p);
+    if (s.pricing_mode === "inquiry") inquiry.add(id);
   }
   const live = [...price.keys()];
   if (!live.length) return empty;
@@ -568,7 +573,9 @@ export async function discover(viewerId: string | null, subscribed: Set<string>,
   for (const r of latest) {
     const id = r.creator_id as string;
     const charge = subscriptionCharge(price.get(id)!, cfg.purchaseFeePercent);
-    creators[id] = { ...people.get(id)!, priceCents: charge.priceCents, feeCents: charge.feeCents, feePercent: cfg.purchaseFeePercent, totalCents: charge.totalCents, periodDays: cfg.periodDays, totalPosts: totals.get(id) ?? null };
+    creators[id] = inquiry.has(id)
+      ? { ...people.get(id)!, priceCents: 0, feeCents: 0, feePercent: cfg.purchaseFeePercent, totalCents: 0, periodDays: cfg.periodDays, totalPosts: totals.get(id) ?? null, inquiry: true }
+      : { ...people.get(id)!, priceCents: charge.priceCents, feeCents: charge.feeCents, feePercent: cfg.purchaseFeePercent, totalCents: charge.totalCents, periodDays: cfg.periodDays, totalPosts: totals.get(id) ?? null };
   }
   /*
     A locked video with no blurred clip yet: the worker makes every missing one (owner, 2026-10-29 — every exclusive

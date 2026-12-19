@@ -96,8 +96,8 @@ export function CommentsSheet({ item, signedIn, onClose, onPosted, onNeedSignIn 
               onClose();
               onNeedSignIn();
             }}
-            onSend={async (body) => {
-              const r = await getApi().addComment(item.id, body, replyTo?.id ?? null);
+            onSend={async (body, extras) => {
+              const r = await getApi().addComment(item.id, body, replyTo?.id ?? null, extras);
               setReplyTo(null);
               setPosted(r.id);
               setTimeout(() => setPosted((p) => (p === r.id ? null : p)), POSTED_TINT_MS);

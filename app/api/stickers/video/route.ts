@@ -5,7 +5,7 @@ import { trackLimiter } from "@/lib/rate-limit";
 import { VIDEO_STICKER_MAX_MS, videoStickerId } from "@/lib/social/video-stickers";
 import { isOwnUpload, storageBasesFromEnv } from "@/lib/storage/owned-media";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,10 +29,8 @@ const schema = z
   .strict();
 
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // cookie on the website, Bearer in the native app
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ error: "Sign in to make stickers." }, { status: 401 });
   const { success } = await trackLimiter.limit(`video-sticker:${user.id}`);
   if (!success) return NextResponse.json({ error: "Too many stickers at once. Try again in a minute." }, { status: 429 });

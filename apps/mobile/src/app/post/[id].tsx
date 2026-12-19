@@ -197,8 +197,8 @@ export default function PostScreen() {
             canComment={!comments || comments.canComment}
             replyTo={replyTo}
             onCancelReply={() => setReplyTo(null)}
-            onSend={async (body) => {
-              const r = await getApi().addComment(String(id), body, replyTo?.id ?? null);
+            onSend={async (body, extras) => {
+              const r = await getApi().addComment(String(id), body, replyTo?.id ?? null, extras);
               setReplyTo(null);
               setPosted(r.id);
               setTimeout(() => setPosted((p) => (p === r.id ? null : p)), POSTED_TINT_MS);

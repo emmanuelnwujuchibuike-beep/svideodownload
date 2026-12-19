@@ -17,7 +17,10 @@ export const watchProblems = (src: string): string[] => {
   const out: string[] = [];
   if (!/const stage = height - COMMENT_BAR - bottomInset/.test(src) || !/testID="watch-stage" style=\{\{ height: stage/.test(src)) out.push("video not above the bar");
   if (!/<CommentBar[\s\S]{0,400}onComments=/.test(src)) out.push("no comment bar");
-  for (const l of ["Like", "Comments", "Save", "Gift", "Share"]) if (!new RegExp(`label="${l}"`).test(src)) out.push(`no ${l}`);
+  for (const l of ["Like", "Comments", "Save", "Share"]) if (!new RegExp(`label="${l}"`).test(src)) out.push(`no ${l}`);
+  // one gift button only: the comment bar's (owner 2026-12-19: "remove gift button from the explore engagement tray")
+  if (/<RailButton[^>]*label="Gift"/.test(src)) out.push("second gift button on the rail");
+  if (!/<CommentBar[\s\S]{0,500}onGift=\{canGift/.test(src)) out.push("no gift on the comment bar");
   if (!/accessibilityLabel=\{`Follow /.test(src)) out.push("no follow");
   if (!/<GiftSheet/.test(src)) out.push("no gift sheet");
   return out;
@@ -28,7 +31,7 @@ describe("the Explore viewer", () => {
     expect(watchProblems(read("app/watch.tsx"))).toEqual([]);
   });
   it("the check has teeth", () => {
-    expect(watchProblems('<RailButton label="Like" />')).toEqual(["video not above the bar", "no comment bar", "no Comments", "no Save", "no Gift", "no Share", "no follow", "no gift sheet"]);
+    expect(watchProblems('<RailButton label="Like" /><RailButton icon="gift-outline" label="Gift" />')).toEqual(["video not above the bar", "no comment bar", "no Comments", "no Save", "no Share", "second gift button on the rail", "no gift on the comment bar", "no follow", "no gift sheet"]);
   });
   it("the featured video plays by itself, silent, and only while Explore is on screen", () => {
     const parts = read("features/explore/DiscoverParts.tsx");
@@ -51,7 +54,8 @@ describe("after posting a comment you land on it", () => {
   });
   it("the box lets go of the keyboard, and both lists scroll to the new comment", () => {
     const parts = read("features/comments/CommentParts.tsx");
-    expect(parts).toMatch(/await onSend\(body\);\s*setDraft\(""\);[\s\S]{0,200}input\.current\?\.blur\(\);\s*Keyboard\.dismiss\(\);/);
+    expect(parts).toMatch(/const landed = \(\) => \{[\s\S]{0,200}input\.current\?\.blur\(\);\s*Keyboard\.dismiss\(\);/);
+    expect(parts).toMatch(/await onSend\(body, extras\);\s*landed\(\);/);
     for (const f of ["features/comments/CommentsSheet.tsx", "app/post/[id].tsx"]) {
       const src = read(f);
       expect(src).toMatch(/const r = await getApi\(\)\.addComment\(/);

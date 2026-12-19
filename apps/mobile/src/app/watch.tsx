@@ -210,7 +210,7 @@ function Page({
         <RailButton icon={post?.viewerLiked ? "heart" : "heart-outline"} color={post?.viewerLiked ? theme.colors.gradient[2] : undefined} label="Like" count={post?.likesCount} onPress={post ? () => void like() : undefined} />
         <RailButton icon="chatbubble-ellipses" label="Comments" count={post?.commentsCount} onPress={post ? () => onOpenComments(post) : undefined} />
         <RailButton icon={post?.viewerSaved ? "bookmark" : "bookmark-outline"} label="Save" count={post?.savesCount} onPress={post ? () => void react("save") : undefined} />
-        {canGift ? <RailButton icon="gift-outline" label="Gift" onPress={() => (signedIn ? onGift(post) : router.push("/sign-in"))} /> : null}
+        {/* no Gift here: the comment bar below has it, as on Reels (owner 2026-12-19) */}
         <RailButton icon="arrow-redo" label="Share" count={post?.sharesCount} onPress={() => void Share.share({ message: `${env.apiBaseUrl}/p/${v.id}` }).catch(() => undefined)} />
         <RailButton icon={muted ? "volume-mute" : "volume-high"} label={muted ? "Sound on" : "Sound off"} onPress={onToggleMute} />
       </View>

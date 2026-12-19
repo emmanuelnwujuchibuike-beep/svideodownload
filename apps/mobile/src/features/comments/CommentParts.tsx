@@ -3,18 +3,24 @@
  * (features/comments/CommentsSheet.tsx): one comment as the website draws it, and the box you write in. Who may
  * comment is the server's answer (`canComment`), not the app's guess.
  */
-import { FrenzsaveError, type PostComment } from "@frenzsave/sdk";
+import { FrenzsaveError, type CommentExtras, type PostComment } from "@frenzsave/sdk";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import { ActivityIndicator, Image, Keyboard, Pressable, TextInput, View } from "react-native";
+import { useVideoPlayer, VideoView } from "expo-video";
+import { ActivityIndicator, Alert, Image, Keyboard, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { AppText, Avatar, Button, Icon, Notice } from "@/components/ui";
+import { VoiceBubble } from "@/features/chat/MessageParts";
+import { VoiceRecorder } from "@/features/chat/VoiceRecorder";
+import { pickMedia, uploadFile, type PickedMedia } from "@/features/create/upload";
 import { CommentGift } from "@/features/gift/CommentGift";
 import { getApi } from "@/lib/api";
 import { compactCount, relativeTime } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 
+import { COMMENT_VOICE_MAX_MS, isVideoStickerId, stickerGlyph } from "./comment-stickers";
 import { likedNext, QUICK_EMOJI } from "./comment-state";
+import { StickerPanel } from "./StickerPanel";
 
 export { groupHas, POSTED_TINT_MS } from "./comment-state";
 
@@ -97,6 +103,7 @@ export function CommentRow({
         </View>
         {c.body ? <AppText variant="callout">{c.body}</AppText> : null}
         {c.gift ? <CommentGift gift={c.gift} /> : null}
+        <CommentAttachment c={c} signedIn={signedIn} />
         {c.imageUrl ? (
           <Image
             source={{ uri: c.imageUrl }}
@@ -109,9 +116,9 @@ export function CommentRow({
             }}
           />
         ) : null}
-        {!c.body && !c.imageUrl && !c.gift ? (
+        {!c.body && !c.imageUrl && !c.gift && !hasAttachment(c) ? (
           <AppText variant="caption" tone="secondary">
-            Sent a sticker or a voice or video reply — open it on frenzsave.com.
+            Shared a place.
           </AppText>
         ) : null}
         <View style={{ flexDirection: "row", gap: theme.spacing.lg }}>
@@ -151,7 +158,96 @@ export function CommentRow({
   );
 }
 
-/** The box you write a comment in; it posts through `onSend` and clears itself when that succeeds. */
+
+const hasAttachment = (c: PostComment) => !!(c.sticker || c.voiceUrl || c.videoUrl);
+
+/** A comment's sticker (emoji or video), voice note or video reply. Long-press a sticker to keep it. */
+function CommentAttachment({ c, signedIn }: { c: PostComment; signedIn: boolean }) {
+  const { theme } = useTheme();
+  const glyph = stickerGlyph(c.sticker);
+  const keep = c.sticker
+    ? () => {
+        if (!signedIn) return;
+        void getApi()
+          .saveSticker(c.sticker!, true)
+          .then(
+            () => Alert.alert("Sticker saved", "Find it under Mine in your stickers."),
+            (e: unknown) => Alert.alert("Not saved", messageFor(e, "Try again.")),
+          );
+      }
+    : undefined;
+  return (
+    <>
+      {glyph ? (
+        <Pressable accessibilityRole="image" accessibilityLabel="Sticker. Long-press to save it." onLongPress={keep}>
+          <AppText style={{ fontSize: 56, lineHeight: 66 }}>{glyph}</AppText>
+        </Pressable>
+      ) : null}
+      {isVideoStickerId(c.sticker) && c.stickerMedia ? (
+        <Pressable accessibilityRole="image" accessibilityLabel="Video sticker. Long-press to save it." onLongPress={keep}>
+          <StickerClip uri={c.stickerMedia.videoUrl} poster={c.stickerMedia.posterUrl} />
+        </Pressable>
+      ) : null}
+      {c.voiceUrl ? (
+        <View style={{ alignSelf: "flex-start", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: theme.colors.fill, maxWidth: 280 }}>
+          <VoiceBubble url={c.voiceUrl} durationMs={c.voiceDurationMs ?? null} waveform={c.voiceWaveform ?? null} mine={false} />
+        </View>
+      ) : null}
+      {c.videoUrl ? <VideoReply uri={c.videoUrl} poster={c.videoThumbnailUrl ?? null} /> : null}
+    </>
+  );
+}
+
+/** A video sticker: a small silent loop, like the website. */
+function StickerClip({ uri, poster }: { uri: string; poster: string }) {
+  const { theme } = useTheme();
+  const player = useVideoPlayer({ uri, useCaching: true }, (p) => {
+    p.loop = true;
+    p.muted = true;
+    p.play();
+  });
+  return (
+    <View style={{ width: 110, height: 110, borderRadius: theme.radius.md, overflow: "hidden", backgroundColor: theme.colors.fill }}>
+      <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
+      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} allowsPictureInPicture={false} />
+    </View>
+  );
+}
+
+/** A video reply: its picture until tapped, then it plays with controls (no player until then). */
+function VideoReply({ uri, poster }: { uri: string; poster: string | null }) {
+  const { theme } = useTheme();
+  const [on, setOn] = useState(false);
+  return (
+    <View style={{ width: 150, height: 200, borderRadius: theme.radius.md, overflow: "hidden", backgroundColor: theme.colors.mediaInk }}>
+      {on ? (
+        <PlayingReply uri={uri} />
+      ) : (
+        <Pressable accessibilityRole="button" accessibilityLabel="Play video reply" onPress={() => setOn(true)} style={StyleSheet.absoluteFill}>
+          {poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
+          <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
+            <Icon name="play-circle" size={42} color={theme.colors.onGradient} />
+          </View>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function PlayingReply({ uri }: { uri: string }) {
+  const player = useVideoPlayer({ uri }, (p) => p.play());
+  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls allowsPictureInPicture={false} />;
+}
+
+/** What one send carries: words, and optionally a sticker, a picture or a voice note (CommentExtras). */
+export type CommentSend = (body: string, extras?: CommentExtras) => Promise<void>;
+
+/**
+ * The box you write a comment in (the website's composer): words with quick emoji, and beside them a sticker panel
+ * (emoji stickers, your video stickers, Make a sticker), a picture from your photos and a voice note. A sticker or a
+ * voice note is sent at once as its own comment; a picture goes with the words. After a send the box clears and the
+ * keyboard goes down, and the list takes you to it.
+ */
 export function CommentComposer({
   signedIn,
   canComment,
@@ -166,8 +262,7 @@ export function CommentComposer({
   canComment: boolean;
   replyTo: PostComment | null;
   onCancelReply(): void;
-  /** Posts the comment; the box then clears, the keyboard goes down and the list takes you to it. */
-  onSend(body: string): Promise<void>;
+  onSend: CommentSend;
 }) {
   const router = useRouter();
   const { theme } = useTheme();
@@ -175,148 +270,172 @@ export function CommentComposer({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
-  async function send() {
-    const body = draft.trim();
-    if (!body) return;
+  const [panel, setPanel] = useState<"none" | "stickers">("none");
+  const [recording, setRecording] = useState(false);
+  const [picture, setPicture] = useState<PickedMedia | null>(null);
+
+  const landed = () => {
+    // owner 2026-12-19: "it should immediately take me to the comment not stuck in placeholder like am still typing"
+    input.current?.blur();
+    Keyboard.dismiss();
+  };
+  async function deliver(body: string, extras?: CommentExtras): Promise<boolean> {
     setSending(true);
     setSendError(null);
     try {
-      await onSend(body);
-      setDraft("");
-      // owner 2026-12-19: "it should immediately take me to the comment not stuck in placeholder like am still typing"
-      input.current?.blur();
-      Keyboard.dismiss();
+      await onSend(body, extras);
+      landed();
+      return true;
     } catch (e) {
       setSendError(messageFor(e, "Your comment didn't post. Try again."));
+      return false;
     } finally {
       setSending(false);
     }
   }
+  async function send() {
+    const body = draft.trim();
+    if (!body && !picture) return;
+    let imageUrl: string | undefined;
+    if (picture) {
+      setSending(true);
+      try {
+        imageUrl = await uploadFile(picture.uri, picture.mime, "image", undefined, picture.sizeBytes);
+      } catch {
+        setSending(false);
+        setSendError("The picture didn't upload. Try again.");
+        return;
+      }
+    }
+    if (await deliver(body, imageUrl ? { imageUrl } : undefined)) {
+      setDraft("");
+      setPicture(null);
+    }
+  }
+  async function addPicture() {
+    setSendError(null);
+    try {
+      const picked = await pickMedia({ source: "library", filter: "image", max: 1 });
+      if (picked?.[0]) setPicture(picked[0]);
+    } catch (e) {
+      setSendError(e instanceof Error && e.message ? e.message : "Your photos couldn't be opened.");
+    }
+  }
+  const tool = (icon: React.ComponentProps<typeof Icon>["name"], label: string, onPress: () => void, active = false) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={6} disabled={sending} onPress={onPress} style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: active ? theme.colors.accentSoft : theme.colors.transparent, opacity: pressed || sending ? 0.6 : 1 })}>
+      <Icon name={icon} size={21} color={active ? theme.colors.accentInk : theme.colors.textSecondary} />
+    </Pressable>
+  );
+
+  if (!signedIn) {
+    return (
+      <>
+        {sendError ? <Notice tone="error">{sendError}</Notice> : null}
+        <Button label="Sign in to comment" onPress={onNeedSignIn ?? (() => router.push("/sign-in"))} />
+      </>
+    );
+  }
+  if (!canComment) {
+    return (
+      <AppText variant="caption" tone="secondary" style={{ textAlign: "center", paddingVertical: theme.spacing.sm }}>
+        Comments are limited on this post.
+      </AppText>
+    );
+  }
   return (
     <>
-          {sendError ? <Notice tone="error">{sendError}</Notice> : null}
-          {!signedIn ? (
-            <Button
-              label="Sign in to comment"
-              onPress={onNeedSignIn ?? (() => router.push("/sign-in"))}
+      {sendError ? <Notice tone="error">{sendError}</Notice> : null}
+      {replyTo ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
+          <AppText variant="caption" tone="secondary" style={{ flex: 1 }}>
+            Replying to @{replyTo.author?.handle ?? "comment"}
+          </AppText>
+          <Pressable accessibilityRole="button" accessibilityLabel="Cancel reply" hitSlop={8} onPress={onCancelReply}>
+            <Icon name="close" size={16} color={theme.colors.textSecondary} />
+          </Pressable>
+        </View>
+      ) : null}
+      {recording ? (
+        <VoiceRecorder
+          solid
+          maxMs={COMMENT_VOICE_MAX_MS}
+          onCancel={() => setRecording(false)}
+          onError={(m) => (setRecording(false), setSendError(m))}
+          onSend={(a) => {
+            setRecording(false);
+            setSending(true);
+            void uploadFile(a.uri, a.mime, "audio", undefined, 0, "m4a").then(
+              (voiceUrl) => void deliver("", { voiceUrl, voiceDurationMs: a.durationMs, voiceWaveform: a.waveform ?? null }),
+              () => {
+                setSending(false);
+                setSendError("The voice note didn't upload. Try again.");
+              },
+            );
+          }}
+        />
+      ) : (
+        <>
+          <View accessibilityLabel="Quick emoji" style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 4 }}>
+            {QUICK_EMOJI.map((e) => (
+              <Pressable key={e} accessibilityRole="button" accessibilityLabel={`Add ${e}`} hitSlop={4} onPress={() => setDraft((d) => d + e)} style={({ pressed }) => ({ padding: 2, transform: [{ scale: pressed ? 1.25 : 1 }] })}>
+                <AppText style={{ fontSize: 24 }}>{e}</AppText>
+              </Pressable>
+            ))}
+          </View>
+          {picture ? (
+            <View style={{ alignSelf: "flex-start" }}>
+              <Image source={{ uri: picture.uri }} style={{ width: 72, height: 72, borderRadius: theme.radius.md }} accessibilityLabel="Picture to send" />
+              <Pressable accessibilityRole="button" accessibilityLabel="Remove picture" hitSlop={6} onPress={() => setPicture(null)} style={{ position: "absolute", top: -6, right: -6, width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.text }}>
+                <Icon name="close" size={13} color={theme.colors.background} />
+              </Pressable>
+            </View>
+          ) : null}
+          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: theme.spacing.xs }}>
+            {tool("happy-outline", panel === "stickers" ? "Hide stickers" : "Stickers", () => {
+              Keyboard.dismiss();
+              setPanel((p) => (p === "stickers" ? "none" : "stickers"));
+            }, panel === "stickers")}
+            {tool("image-outline", "Add a picture", () => void addPicture())}
+            <TextInput
+              ref={input}
+              accessibilityLabel="Write a comment"
+              placeholder={replyTo ? "Write a reply…" : "Add a comment…"}
+              placeholderTextColor={theme.colors.textSecondary}
+              value={draft}
+              onChangeText={setDraft}
+              onFocus={() => setPanel("none")}
+              multiline
+              maxLength={1000}
+              style={{ flex: 1, minHeight: 44, maxHeight: 120, borderRadius: 22, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.fill, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, color: theme.colors.text, fontFamily: theme.typography.body.fontFamily, fontSize: 16 }}
             />
-          ) : !canComment ? (
-            <AppText
-              variant="caption"
-              tone="secondary"
-              style={{ textAlign: "center", paddingVertical: theme.spacing.sm }}
-            >
-              Comments are limited on this post.
-            </AppText>
-          ) : (
-            <>
-              {replyTo ? (
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: theme.spacing.sm,
-                  }}
-                >
-                  <AppText
-                    variant="caption"
-                    tone="secondary"
-                    style={{ flex: 1 }}
-                  >
-                    Replying to @{replyTo.author?.handle ?? "comment"}
-                  </AppText>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Cancel reply"
-                    hitSlop={8}
-                    onPress={onCancelReply}
-                  >
-                    <Icon
-                      name="close"
-                      size={16}
-                      color={theme.colors.textSecondary}
-                    />
-                  </Pressable>
-                </View>
-              ) : null}
-              <View accessibilityLabel="Quick emoji" style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 4 }}>
-                {QUICK_EMOJI.map((e) => (
-                  <Pressable
-                    key={e}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Add ${e}`}
-                    hitSlop={4}
-                    onPress={() => setDraft((d) => d + e)}
-                    style={({ pressed }) => ({ padding: 2, transform: [{ scale: pressed ? 1.25 : 1 }] })}
-                  >
-                    <AppText style={{ fontSize: 24 }}>{e}</AppText>
-                  </Pressable>
-                ))}
-              </View>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "flex-end",
-                  gap: theme.spacing.sm,
-                }}
+            {draft.trim() || picture ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Post comment"
+                disabled={sending}
+                onPress={() => void send()}
+                // owner: buttons are solid violet
+                style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.accent, opacity: sending ? 0.5 : 1 }}
               >
-                <TextInput
-                  ref={input}
-                  accessibilityLabel="Write a comment"
-                  placeholder={replyTo ? "Write a reply…" : "Add a comment…"}
-                  placeholderTextColor={theme.colors.textSecondary}
-                  value={draft}
-                  onChangeText={setDraft}
-                  multiline
-                  maxLength={1000}
-                  style={{
-                    flex: 1,
-                    minHeight: 44,
-                    maxHeight: 120,
-                    borderRadius: 22,
-                    borderWidth: 1,
-                    borderColor: theme.colors.border,
-                    backgroundColor: theme.colors.fill,
-                    paddingHorizontal: 16,
-                    paddingTop: 11,
-                    paddingBottom: 11,
-                    color: theme.colors.text,
-                    fontFamily: theme.typography.body.fontFamily,
-                    fontSize: 16,
-                  }}
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Post comment"
-                  disabled={!draft.trim() || sending}
-                  onPress={() => void send()}
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 22,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    // owner: buttons are solid violet
-                    backgroundColor: theme.colors.accent,
-                    opacity: !draft.trim() || sending ? 0.4 : 1,
-                  }}
-                >
-                  {sending ? (
-                    <ActivityIndicator
-                      size="small"
-                      color={theme.colors.onGradient}
-                    />
-                  ) : (
-                    <Icon
-                      name="arrow-up"
-                      size={20}
-                      color={theme.colors.onGradient}
-                    />
-                  )}
-                </Pressable>
-              </View>
-            </>
-          )}
+                {sending ? <ActivityIndicator size="small" color={theme.colors.onGradient} /> : <Icon name="arrow-up" size={20} color={theme.colors.onGradient} />}
+              </Pressable>
+            ) : (
+              <Pressable accessibilityRole="button" accessibilityLabel="Record a voice comment" disabled={sending} onPress={() => (setPanel("none"), setRecording(true))} style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.accent, opacity: sending ? 0.5 : 1 }}>
+                {sending ? <ActivityIndicator size="small" color={theme.colors.onGradient} /> : <Icon name="mic" size={20} color={theme.colors.onGradient} />}
+              </Pressable>
+            )}
+          </View>
+          {panel === "stickers" ? (
+            <StickerPanel
+              signedIn={signedIn}
+              onPick={(sticker) => {
+                setPanel("none");
+                void deliver("", { sticker });
+              }}
+            />
+          ) : null}
+        </>
+      )}
     </>
   );
 }

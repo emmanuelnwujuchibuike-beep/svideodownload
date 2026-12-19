@@ -66,6 +66,7 @@ export type {
   InboxResponse,
   OwnProfile,
   AppConfig,
+  AiShowcaseSlide,
   CommentAuthor,
   CommentsResponse,
   PostComment,

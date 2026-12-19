@@ -57,6 +57,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
   { method: "GET", path: "/api/v1/usage", auth: "api-key", category: "usage", description: "Your API usage and remaining quota." },
 
   /* ── app API (session) ── */
+  { method: "GET", path: "/api/v1/app/ai-showcase", auth: "session-optional", category: "feed", description: "The Frenz AI showcase slides the admin edits (words, image, optional clip, the tool each opens) for the app's AI tool pages' hero card." },
   { method: "GET", path: "/api/v1/app/avatar-icon", auth: "session-optional", category: "account", description: "A member's profile photo as a round PNG for the app's Me tab (address read from the profile row)." },
   { method: "GET", path: "/api/v1/app/profile/hub/[key]", auth: "session", category: "account", description: "One section of your own profile hub for the app (reputation with ranks and how to rank up, achievements, health, analytics, journey, capsules, journal, friends, activity)." },
   { method: "POST", path: "/api/v1/app/time-capsules", auth: "session", category: "account", description: "Seal a time capsule from the app (the website's rules)." },

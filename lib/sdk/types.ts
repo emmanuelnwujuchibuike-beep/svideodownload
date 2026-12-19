@@ -649,6 +649,22 @@ export interface AppConfig {
   saves?: { pro: boolean; freeLimit: number; freeUsed: number } | null;
 }
 
+/** GET /api/v1/app/ai-showcase — one Frenz AI showcase slide the admin edits (lib/ai/showcase/slides.ts). */
+export interface AiShowcaseSlide {
+  id: string;
+  chip: string;
+  title: string;
+  /** The headline's second line, drawn in the accent colour. */
+  highlight: string;
+  description: string;
+  /** The tool it is about: "text-to-video", "image-to-video", "lip-sync", "text-to-audio", "voice-cloning", … */
+  target: string;
+  image: { sm: string; lg: string; width: number; height: number } | null;
+  /** A short muted loop; the image is its poster. */
+  video: { url: string } | null;
+  alt: string;
+}
+
 /** POST /api/v1/app/media — a pasted link's preview: what it is and which formats can be saved. */
 export interface AppMediaPreview {
   title: string;

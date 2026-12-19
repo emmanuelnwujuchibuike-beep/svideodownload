@@ -10,6 +10,7 @@ import { freeAccessLimitsView } from "@/lib/ai/character-replace/free-access-rul
 import type { CharacterReplaceQuote } from "@/lib/ai/character-replace/pricing";
 import type { AiSubject } from "@/lib/ai/subject";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { appClientOf } from "@/lib/sub/app-offer";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -54,11 +55,24 @@ function hmac(value: string, purpose: string): string {
   return createHmac("sha256", key()).update(`${purpose}:${value}`).digest("base64url").slice(0, 43);
 }
 
-/** The device id the browser carries, or null. Read from the raw Cookie header so it works in every route. */
+const DEVICE_ID = /^[A-Za-z0-9_-]{16,64}$/;
+
+/**
+ * The device id this request carries, or null. A browser's is the `frenz_did` cookie, read from the raw Cookie header
+ * so it works in every route. The native app's is its install id (apps/mobile/src/lib/device-id.ts: random, kept in
+ * the Keychain), sent as X-Frenz-Device — found on the app, 2026-12-19: the app keeps no cookie for its first request,
+ * so every quote read "pending" and the iPhone's complimentary video could never be made. It is the same kind of
+ * marker as the cookie (a caller can drop either and look new); the network hash and the per-account grant still
+ * bound the offer, and only a keyed hash of it is stored. Only a request that says it is the app (X-Client) is read
+ * this way, so the website keeps the cookie alone.
+ */
 export function readDeviceId(request: Request): string | null {
   const raw = request.headers.get("cookie") ?? "";
   const m = raw.match(new RegExp(`(?:^|;\\s*)${DEVICE_COOKIE}=([A-Za-z0-9_-]{16,64})`));
-  return m?.[1] ?? null;
+  if (m?.[1]) return m[1];
+  if (appClientOf(request) === "web") return null;
+  const app = request.headers.get("x-frenz-device")?.trim() ?? "";
+  return DEVICE_ID.test(app) ? `app_${app}` : null;
 }
 
 export function newDeviceId(): string {

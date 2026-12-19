@@ -73,3 +73,77 @@ export function priceLine(c: Pick<ExclusiveDiscoverCreator, "inquiry" | "totalCe
   if (!sellsInApp(os)) return null;
   return `${usdText(c.totalCents)} / ${c.periodDays} days`;
 }
+
+/* ── The feed's look, after the website (features/sub/exclusive-feed.tsx, locked-reels.tsx, blurred-slides.tsx) ── */
+
+/** A blurred album moves on every SLIDE_MS (one loop of a blurred clip). */
+export const SLIDE_MS = 4000;
+/** A locked card sits after every LOCKED_EVERY posts; the rest after the last. */
+export const LOCKED_EVERY = 3;
+
+type BlurSlide = { kind: "image" | "video"; blurUrl?: string; blurVideoUrl?: string };
+
+/** The slider position (0–100) for a post's blur level — a named band answers its anchor (lib/sub/blur-level.ts). */
+export function blurAmount(level: unknown): number {
+  if (level === "light") return 15;
+  if (level === "strong") return 85;
+  if (typeof level === "string" && /^b(\d|[1-9]\d|100)$/.test(level)) return Number(level.slice(1));
+  return 50;
+}
+
+/**
+ * The extra blur on a locked still, in points. The stored still is already only 20 px wide, so nothing is in it to
+ * un-blur: this is the look the creator chose, never the gate.
+ */
+export function blurRadiusFor(level: unknown): number {
+  return Math.round(4 + blurAmount(level) / 8);
+}
+
+/** Every item of a locked post as the server sent it; one slide from the older fields, or none. */
+export function slidesOf(card: { slides?: BlurSlide[]; blurUrl?: string; blurVideoUrl?: string; coverUrl?: string | null }): BlurSlide[] {
+  if (card.slides?.length) return card.slides;
+  if (card.blurVideoUrl || card.blurUrl) return [{ kind: card.blurVideoUrl ? "video" : "image", blurUrl: card.blurUrl, blurVideoUrl: card.blurVideoUrl }];
+  return [];
+}
+
+/** A locked post's chip — "Video", "Video · 3 items", "Photo set · 4", "Photo". */
+export function lockedKindLabel(card: { hasVideo: boolean; items: number }): string {
+  if (card.hasVideo) return card.items > 1 ? `Video · ${card.items} items` : "Video";
+  return card.items > 1 ? `Photo set · ${card.items}` : "Photo";
+}
+
+/** The line under a locked post's lock, from the creator's real post count. */
+export function unlockLine(total: number | null | undefined, inquiry = false): string {
+  if (inquiry) return "Ask the creator to unlock it";
+  return total && total > 1 ? `Subscribe to unlock all ${total.toLocaleString("en-US")} posts` : "Subscribe to unlock it";
+}
+
+/** One stream: subscribed posts, with a locked card after every third and the rest after the last. */
+export function interleave<P, C>(posts: P[], locked: C[]): ({ kind: "post"; post: P } | { kind: "locked"; card: C })[] {
+  const out: ({ kind: "post"; post: P } | { kind: "locked"; card: C })[] = [];
+  let li = 0;
+  posts.forEach((post, i) => {
+    out.push({ kind: "post", post });
+    if ((i + 1) % LOCKED_EVERY === 0 && li < locked.length) out.push({ kind: "locked", card: locked[li++]! });
+  });
+  while (li < locked.length) out.push({ kind: "locked", card: locked[li++]! });
+  return out;
+}
+
+/** The membership chip on a subscribed creator's post, from the server's period_end (never an invented date). */
+export function membershipChip(accessUntil: string | null | undefined, now = Date.now()): { tone: "active" | "ending" | "ended"; text: string } | null {
+  if (accessUntil === undefined) return null;
+  if (!accessUntil || Number.isNaN(Date.parse(accessUntil))) return { tone: "active", text: "Subscribed" };
+  const end = Date.parse(accessUntil);
+  if (end <= now) return { tone: "ended", text: "Access ended" };
+  // the last three days: when it ends (it never renews by itself)
+  if (end - now <= 3 * 86_400_000) return { tone: "ending", text: `Ends ${new Date(end).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` };
+  return { tone: "active", text: "Subscribed" };
+}
+
+/** "12.4K" — the hero cards' real figures. */
+export function compactFigure(n: number): string {
+  if (n < 1000) return String(n);
+  if (n < 1_000_000) return `${(Math.floor(n / 100) / 10).toString()}K`;
+  return `${(Math.floor(n / 100_000) / 10).toString()}M`;
+}

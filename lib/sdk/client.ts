@@ -421,6 +421,10 @@ export class FrenzsaveClient {
   openExclusivePost(postId: string, signal?: AbortSignal): Promise<ExclusivePostOpen> {
     return this.action(`/api/sub/posts/${enc(postId)}`, { signal });
   }
+  /** Like or unlike an Exclusive post (subscribers and the creator). */
+  likeExclusive(postId: string, like: boolean): Promise<{ ok: true }> {
+    return this.action(`/api/sub/posts/${enc(postId)}/like`, { method: "POST", body: { like } });
+  }
   /** Ask a "price on inquiry" creator: opens the chat with my opener and their auto message. */
   inquire(creatorId: string): Promise<{ conversationId: string; autoSent: boolean }> {
     return this.action("/api/sub/inquire", { method: "POST", body: { creatorId } });

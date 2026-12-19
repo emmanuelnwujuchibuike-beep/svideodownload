@@ -107,17 +107,24 @@ interface IgItem extends IgMedia {
   error?: string;
 }
 
-function igFormats(item: IgItem): { formats: MediaFormat[]; thumb: string | null } {
+/**
+ * A post's formats. A carousel's slides are SEPARATE items, each with its own poster (owner 2026-12-19: "apps don't save
+ * links with multiple posts, it only pick the first one"). Unflagged, a carousel holding a video read as one video post
+ * in qualities — the app's save plan and the website's batch both took "the best video" and dropped every other slide.
+ */
+export function igFormats(item: IgItem): { formats: MediaFormat[]; thumb: string | null } {
   const children = item.childPosts?.length ? item.childPosts : [item];
+  const multi = children.length > 1;
   const formats: MediaFormat[] = [];
   let thumb: string | null = item.displayUrl ?? null;
   children.forEach((c, i) => {
+    const poster = c.displayUrl || c.images?.[0];
+    const own = multi ? { isSeparateItem: true, ...(poster?.startsWith("http") ? { thumbnail: poster } : {}) } : {};
     if (c.videoUrl?.startsWith("http")) {
-      formats.push(videoFormat(children.length > 1 ? `vid-${i}` : "best", children.length > 1 ? `Video ${i + 1}` : "HD", c.videoUrl));
+      formats.push({ ...videoFormat(multi ? `vid-${i}` : "best", multi ? `Video ${i + 1}` : "HD", c.videoUrl), ...own });
       if (!thumb) thumb = c.displayUrl ?? null;
-    } else {
-      const img = c.displayUrl || c.images?.[0];
-      if (img?.startsWith("http")) formats.push(imageFormat(`img-${i}`, children.length > 1 ? `Photo ${i + 1}` : "Photo", img));
+    } else if (poster?.startsWith("http")) {
+      formats.push({ ...imageFormat(`img-${i}`, multi ? `Photo ${i + 1}` : "Photo", poster), ...own });
     }
   });
   return { formats, thumb };
@@ -245,7 +252,7 @@ export async function apifyThreadsDiag(url: string): Promise<Record<string, unkn
   };
 }
 
-function threadsFormats(post: ThreadsItem): MediaFormat[] {
+export function threadsFormats(post: ThreadsItem): MediaFormat[] {
   const urls = (post.media_urls?.length ? post.media_urls : post.media_url ? [post.media_url] : []).filter(
     (u) => typeof u === "string" && u.startsWith("http"),
   );
@@ -254,10 +261,11 @@ function threadsFormats(post: ThreadsItem): MediaFormat[] {
   if (isVideo) {
     const v = urls.find((u) => /\.mp4|video/i.test(u)) || urls[0];
     if (v) formats.push(videoFormat("best", "HD", v));
-    // any remaining images in the post
+    // any remaining images in the post — distinct media beside the video, so every piece is a separate item
     urls.filter((u) => u !== v && /\.(jpg|jpeg|png|webp)/i.test(u)).forEach((u, i) =>
-      formats.push(imageFormat(`img-${i}`, `Photo ${i + 1}`, u)),
+      formats.push({ ...imageFormat(`img-${i}`, `Photo ${i + 1}`, u), isSeparateItem: true, thumbnail: u }),
     );
+    if (formats.length > 1) formats[0] = { ...formats[0]!, isSeparateItem: true };
   } else {
     urls.forEach((u, i) => formats.push(imageFormat(`img-${i}`, urls.length > 1 ? `Photo ${i + 1}` : "Photo", u)));
   }

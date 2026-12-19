@@ -17,6 +17,8 @@ import { getApi } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 
+import { AlbumPager } from "./AlbumPager";
+import { albumFresh, wantsAlbum, type AlbumItem } from "./exclusive-album";
 import { reportExclusivePost } from "./report-exclusive";
 
 import { membershipChip } from "./exclusive-rules";
@@ -58,6 +60,34 @@ function CardVideo({ uri, poster, active }: { uri: string; poster: string | null
   );
 }
 
+/** Albums read for the visit, by post, until a minute before their links lapse (exclusive-album.ts). */
+const albums = new Map<string, { media: AlbumItem[]; expiresAt: string }>();
+
+/** An album's items once its card has been on screen; null until then, or when the read fails (the first item stays). */
+function useAlbum(post: ExclusivePost, active: boolean): AlbumItem[] | null {
+  const want = wantsAlbum(post);
+  const [got, setGot] = useState<{ id: string; media: AlbumItem[] } | null>(() => {
+    const kept = albums.get(post.id);
+    return want && kept && albumFresh(kept, Date.now()) ? { id: post.id, media: kept.media } : null;
+  });
+  useEffect(() => {
+    if (!want || !active || albumFresh(albums.get(post.id), Date.now())) return;
+    const ctl = new AbortController();
+    getApi()
+      .openExclusivePost(post.id, ctl.signal)
+      .then(
+        (open) => {
+          if (ctl.signal.aborted || open.media.length < 2) return;
+          albums.set(post.id, { media: open.media, expiresAt: open.expiresAt });
+          setGot({ id: post.id, media: open.media });
+        },
+        () => undefined, // the first item stays; opening the post still shows every item
+      );
+    return () => ctl.abort();
+  }, [want, active, post.id]);
+  return want && got?.id === post.id ? got.media : null;
+}
+
 /** The post's own shape, kept between 4:5 tall and 1.91:1 wide (as the feed does). */
 function ratioOf(post: ExclusivePost): number {
   const w = post.mediaWidth ?? 0;
@@ -80,6 +110,8 @@ export function ExclusivePostCard({ post, creator, active, viewerHandle, onAgeLo
       .catch(() => setLiked(!next));
   };
   const still = post.mediaKind === "image" ? (post.mediaUrl ?? post.previewUrl) : post.previewUrl;
+  const album = useAlbum(post, active);
+  const [slide, setSlide] = useState(0);
   return (
     <View style={{ backgroundColor: theme.colors.surface, borderBottomWidth: 8, borderBottomColor: theme.colors.background }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 }}>
@@ -127,6 +159,8 @@ export function ExclusivePostCard({ post, creator, active, viewerHandle, onAgeLo
               Tap to confirm your age
             </AppText>
           </View>
+        ) : album ? (
+          <AlbumPager items={album} active={active} onSlide={setSlide} />
         ) : post.mediaKind === "video" && post.mediaUrl ? (
           <CardVideo uri={post.mediaUrl} poster={post.previewUrl} active={active} />
         ) : still ? (
@@ -157,7 +191,7 @@ export function ExclusivePostCard({ post, creator, active, viewerHandle, onAgeLo
         <View pointerEvents="none" style={{ position: "absolute", top: 12, right: 12, flexDirection: "row", alignItems: "center", gap: 4, borderRadius: theme.radius.pill, backgroundColor: theme.colors.mediaScrim, paddingHorizontal: 10, paddingVertical: 4 }}>
           <Icon name={post.hasVideo ? "film-outline" : "images-outline"} size={13} color={theme.colors.onMedia} />
           <AppText variant="caption" style={{ color: theme.colors.onMedia }}>
-            {post.items}
+            {album ? `${slide + 1}/${album.length}` : post.items}
           </AppText>
         </View>
         {post.mature && !post.ageLocked ? (

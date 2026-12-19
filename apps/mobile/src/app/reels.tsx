@@ -17,7 +17,10 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEventListener } from "expo";
-import { useVideoPlayer, VideoView, type VideoPlayer } from "expo-video";
+import { createVideoPlayer, VideoView, type VideoPlayer } from "expo-video";
+
+import { takeReelLead, withLead } from "@/features/feed/reel-lead";
+import { usePooledPlayer } from "@/features/video/player-pool";
 import { memo, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -113,6 +116,12 @@ function applyMuted(player: VideoPlayer, muted: boolean) {
   player.muted = muted;
 }
 
+/** Reels' own settings on a (possibly pooled) player: progress ticks, and its sound takes over from other apps. */
+function reelSetup(player: VideoPlayer) {
+  player.timeUpdateEventInterval = 0.25;
+  player.audioMixingMode = "doNotMix";
+}
+
 const Reel = memo(function Reel({
   item,
   active,
@@ -152,10 +161,13 @@ const Reel = memo(function Reel({
       : plan.kind === "image"
         ? plan.uri
         : item.thumbnailUrl;
-  const player = useVideoPlayer(uri ? { uri } : null, (p) => {
-    p.loop = true;
-    p.timeUpdateEventInterval = 0.25;
-  });
+  // the pooled player: a reel opened from the feed carries on the very player the feed was playing
+  const pooled = usePooledPlayer(uri);
+  // a photo reel has no video: an empty player, so the hooks below always have one
+  const [spare] = useState(() => (uri ? null : createVideoPlayer(null)));
+  useEffect(() => () => spare?.release(), [spare]);
+  const player = (pooled ?? spare)!;
+  useEffect(() => reelSetup(player), [player]);
   const [progress, setProgress] = useState(0);
   const [expanded, setExpanded] = useState(false);
   // the website's rule (reel-fit.ts): only 9:16 and taller fills the screen; the rest is shown whole
@@ -438,7 +450,9 @@ export default function ReelsScreen() {
   const chrome = insets.bottom;
   const height = screenHeight - chrome;
   const focused = useIsFocused();
-  const params = useLocalSearchParams<{ tab?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; post?: string }>();
+  // a video tapped in the feed: it leads the list and plays on its first frame (features/feed/reel-lead.ts)
+  const [lead] = useState(() => takeReelLead(params.post));
   const auth = useAuth();
   const signedIn = auth.status === "signed-in";
   const [tab, setTab] = useState<ReelsTab>(
@@ -456,7 +470,7 @@ export default function ReelsScreen() {
     if (flashTimer) clearTimeout(flashTimer);
     setFlashTimer(setTimeout(() => setShowMute(false), 800));
   }
-  const [activeIndex, setActiveIndex] = useState(() => reelSpot.get(params.tab === "ai" || params.tab === "following" ? params.tab : "for_you") ?? 0);
+  const [activeIndex, setActiveIndex] = useState(() => (lead ? 0 : (reelSpot.get(params.tab === "ai" || params.tab === "following" ? params.tab : "for_you") ?? 0)));
   // the reel whose comments are open in the sheet (the reel keeps its size and keeps playing above it)
   const [commentsFor, setCommentsFor] = useState<FeedItem | null>(null);
   const [giftFor, setGiftFor] = useState<FeedItem | null>(null);
@@ -471,7 +485,7 @@ export default function ReelsScreen() {
     `${auth.session?.user.id ?? "anon"}:${needsSignIn}`,
     { format: "reel", type: tab === "ai" ? "ai_video" : undefined },
   );
-  const items = needsSignIn ? [] : feed.items;
+  const items = needsSignIn ? [] : withLead(tab === "for_you" ? lead : null, feed.items);
   useEffect(() => {
     reelSpot.set(tab, activeIndex);
   }, [tab, activeIndex]);

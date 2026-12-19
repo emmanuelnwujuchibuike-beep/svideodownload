@@ -5,9 +5,12 @@
  * own — nothing is padded or invented.
  */
 import type { FeedItem } from "@frenzsave/sdk";
-import { useVideoPlayer, VideoView, type VideoPlayer } from "expo-video";
+import { VideoView, type VideoPlayer } from "expo-video";
+import { useRouter } from "expo-router";
+
+import { holders, usePooledPlayer } from "@/features/video/player-pool";
 import { memo, useEffect, useState, useSyncExternalStore } from "react";
-import { Image, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Image, Pressable, Share, StyleSheet, Text, View } from "react-native";
 
 import { GlassButton } from "@/components/Glass";
 import { AppText, Avatar, Icon } from "@/components/ui";
@@ -21,6 +24,7 @@ import { albumOf, mediaPlan, type MediaPlan } from "./feed-state";
 import { doubleTapAction } from "./media-tap";
 import { MediaTap } from "./MediaTap";
 import { postLink } from "./PostMenu";
+import { setReelLead } from "./reel-lead";
 
 /**
  * The feed's sound setting, shared by every card: videos start muted (like Instagram and X); a tap turns sound on
@@ -84,6 +88,12 @@ function applyMuted(player: VideoPlayer, muted: boolean) {
   player.muted = muted;
 }
 
+/** The feed's sound: the shared mute, and other apps' music keeps playing while muted (sound on takes over, as on Instagram). */
+function feedSound(player: VideoPlayer) {
+  player.muted = feedMuted;
+  player.audioMixingMode = "auto";
+}
+
 function playWhen(player: VideoPlayer, on: boolean) {
   if (on) player.play();
   else player.pause();
@@ -91,18 +101,22 @@ function playWhen(player: VideoPlayer, on: boolean) {
 
 function FeedVideo({ uri, poster, active, onFirstFrame }: { uri: string; poster: string | null; active: boolean; onFirstFrame?: () => void }) {
   const muted = useFeedMuted();
-  // made (and loading) as soon as the card is warm, before it is in view; it plays only once it is
-  const player = useVideoPlayer(uri, (p) => {
-    p.loop = true;
-    p.muted = feedMuted;
-    // other apps' music keeps playing while the feed is muted; sound on takes over, as on Instagram
-    p.audioMixingMode = "auto";
-  });
+  // made (and loading) as soon as the card is warm, before it is in view; it plays only once it is. Pooled, so Reels
+  // takes over this very player when the video is tapped.
+  const player = usePooledPlayer(uri)!;
   const [framed, setFramed] = useState(false);
   useEffect(() => {
     applyMuted(player, muted);
   }, [player, muted]);
-  useEffect(() => playWhen(player, active), [player, active]);
+  useEffect(() => {
+    if (active) {
+      // back from Reels: the feed's own sound setting again
+      feedSound(player);
+    }
+    // leaving the feed for Reels: Reels holds this player too and is playing it, so the feed doesn't pause it
+    if (!active && holders(uri) > 1) return;
+    playWhen(player, active);
+  }, [player, active, uri]);
   return (
     <>
       {/* a TextureView on Android, so it scrolls and layers with the poster cleanly */}
@@ -185,6 +199,62 @@ function Action({
   );
 }
 
+/**
+ * Repost, with a moment that shows it happened (owner 2026-12-19): the arrows spin a full turn and pop, and a
+ * "Reposted" chip floats up from the button. Undoing a repost just turns it back, quietly.
+ */
+function RepostAction({ item, onPress }: { item: FeedItem; onPress?: () => void }) {
+  const { theme } = useTheme();
+  const [spin] = useState(() => new Animated.Value(0));
+  const [chip] = useState(() => new Animated.Value(0));
+  const [shown, setShown] = useState(false);
+  const go = () => {
+    if (!onPress) return;
+    if (!item.viewerReposted) {
+      spin.setValue(0);
+      chip.setValue(0);
+      setShown(true);
+      Animated.parallel([
+        Animated.timing(spin, { toValue: 1, duration: 520, easing: Easing.out(Easing.back(1.6)), useNativeDriver: true }),
+        Animated.sequence([
+          Animated.timing(chip, { toValue: 1, duration: 260, useNativeDriver: true }),
+          Animated.timing(chip, { toValue: 2, duration: 420, delay: 520, useNativeDriver: true }),
+        ]),
+      ]).start(() => setShown(false));
+    }
+    onPress();
+  };
+  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
+  const scale = spin.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.35, 1] });
+  return (
+    <View>
+      <Animated.View style={{ transform: [{ rotate }, { scale }] }}>
+        <Action icon="repeat" label={item.viewerReposted ? "Undo repost" : "Repost"} count={item.repostsCount} active={!!item.viewerReposted} activeColor={theme.colors.accentInk} onPress={onPress ? go : undefined} />
+      </Animated.View>
+      {shown ? (
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            bottom: 34,
+            left: -18,
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+            borderRadius: theme.radius.pill,
+            backgroundColor: theme.colors.accent,
+            opacity: chip.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 1, 0] }),
+            transform: [{ translateY: chip.interpolate({ inputRange: [0, 1, 2], outputRange: [8, 0, -14] }) }, { scale: chip.interpolate({ inputRange: [0, 1, 2], outputRange: [0.7, 1, 1] }) }],
+          }}
+        >
+          <AppText variant="caption" style={{ color: theme.colors.onGradient, fontWeight: "700" }}>
+            Reposted
+          </AppText>
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
 export const FeedCard = memo(function FeedCard({
   item,
   onReact,
@@ -231,6 +301,11 @@ export const FeedCard = memo(function FeedCard({
   const [picking, setPicking] = useState(false);
   const album = albumOf(item);
   const signed = (run?: (i: FeedItem) => void) => (run ? () => (signedIn ? run(item) : onNeedSignIn()) : undefined);
+  const router = useRouter();
+  const openReel = () => {
+    setReelLead(item);
+    router.push({ pathname: "/reels", params: { post: item.id } });
+  };
 
   return (
     <View style={{ gap: theme.spacing.md, paddingBottom: theme.spacing.lg }}>
@@ -320,8 +395,8 @@ export const FeedCard = memo(function FeedCard({
       ) : plan.kind === "image" || plan.kind === "video" ? (
         <MediaTap
           label={item.title || (plan.kind === "video" ? "Video" : "Post")}
-          // one tap on a playing video: sound on or off; two taps anywhere on the media: like
-          onSingle={plan.kind === "video" && playing ? () => setFeedMuted(!feedMuted) : undefined}
+          // one tap on a video opens it in Reels (the speaker button mutes); two taps anywhere on the media: like
+          onSingle={plan.kind === "video" ? () => openReel() : undefined}
           onDouble={() => {
             const act = doubleTapAction(item.viewerLiked, signedIn);
             if (act === "sign-in") onNeedSignIn();
@@ -370,7 +445,7 @@ export const FeedCard = memo(function FeedCard({
           onPress={onComments ? () => onComments(item) : undefined}
         />
         {onRepost ? (
-          <Action icon="repeat" label={item.viewerReposted ? "Undo repost" : "Repost"} count={item.repostsCount} active={!!item.viewerReposted} activeColor={theme.colors.accentInk} onPress={signed(onRepost)} />
+          <RepostAction item={item} onPress={signed(onRepost)} />
         ) : null}
         {onGift && !item.isOwner ? <Action icon="gift-outline" label="Gift" onPress={signed(onGift)} /> : null}
         <Action

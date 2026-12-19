@@ -6,8 +6,10 @@
  * POOL_MAX players; the oldest one nothing is showing is released first.
  */
 import { createVideoPlayer, type VideoPlayer } from "expo-video";
+import { useEffect, useMemo } from "react";
 
-export const POOL_MAX = 4;
+/** Room for the feed's three warm cards, the Reels page either side, and a tapped Explore card. */
+export const POOL_MAX = 6;
 
 type Entry = { player: VideoPlayer; holds: number; at: number };
 const pool = new Map<string, Entry>();
@@ -61,4 +63,19 @@ export function holders(uri: string): number {
 /** For tests. */
 export function poolSize(): number {
   return pool.size;
+}
+
+/**
+ * The pooled player for a video, held while the component is on screen. The feed and Reels both use it, so tapping
+ * a feed video opens Reels on the SAME player: already loaded, already playing, no second fetch (owner 2026-12-19:
+ * "opening the reels should never load, it should warm up while the video plays in feed").
+ */
+export function usePooledPlayer(uri: string | null): VideoPlayer | null {
+  const player = useMemo(() => (uri ? warmPlayer(uri) : null), [uri]);
+  useEffect(() => {
+    if (!uri) return;
+    holdPlayer(uri);
+    return () => letGoPlayer(uri);
+  }, [uri]);
+  return player;
 }

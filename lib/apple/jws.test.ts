@@ -7,13 +7,13 @@ import { describe, expect, it } from "vitest";
 import { APPLE_ROOT_CA_G3_SHA256, verifyAppleJws } from "./jws";
 
 /*
- * A real ES256 chain made for these tests (lib/apple/__fixtures__: a root, an intermediate carrying Apple's WWDR marker
+ * A real ES256 chain made for these tests (lib/apple/__fixtures__ (see its README): a root, an intermediate carrying Apple's WWDR marker
  * OID and a leaf carrying the receipt-signing marker OID, plus a leaf WITHOUT it). Only the root's fingerprint differs
  * from Apple's, and that is passed in explicitly — production never passes it.
  */
 const fx = (f: string) => readFileSync(join(__dirname, "__fixtures__", f), "utf8");
 const der = (pem: string) => new X509Certificate(pem).raw.toString("base64");
-const ROOT = fx("root.pem"), INT = fx("int.pem"), LEAF = fx("leaf.pem"), NOMARK = fx("leaf-nomark.pem");
+const ROOT = fx("root.crt"), INT = fx("int.crt"), LEAF = fx("leaf.crt"), NOMARK = fx("leaf-nomark.crt");
 const KEY = createPrivateKey(fx("leaf.p8"));
 const ROOT_SHA = createHash("sha256").update(new X509Certificate(ROOT).raw).digest("hex");
 const b64u = (b: Buffer | string) => Buffer.from(b).toString("base64url");

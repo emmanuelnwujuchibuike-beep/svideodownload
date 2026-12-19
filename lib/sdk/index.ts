@@ -14,6 +14,7 @@ export { MESSAGE_REACTIONS, POST_AUDIENCES, POST_REACTIONS, PROFILE_ACCENT_KEYS,
 export { COUNTRIES, countryNameOf } from "./countries";
 export type {
   ApiEnvelope,
+  AiPlan,
   BillingPlan,
   ChatAttachment,
   ChatAttachmentInput,

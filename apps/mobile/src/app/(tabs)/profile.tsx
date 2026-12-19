@@ -41,6 +41,7 @@ import {
   Notice,
   Screen,
 } from "@/components/ui";
+import { PlanSeals } from "@/features/plan/PlanSeals";
 import { ReputationPill } from "@/features/profile/ReputationPill";
 import { coverStretch } from "@/features/me/cover-stretch";
 import { PhotoViewer } from "@/features/me/PhotoViewer";
@@ -54,7 +55,6 @@ import { compactCount } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 import { openExternal } from "@/features/links/leave";
 
-const PLAN_LABEL = { free: null, pro: "Pro", business: "Business" } as const;
 const TABS = ["Posts", "Reels", "Saved"] as const;
 /** Exclusive joins the tabs when the server sends your Exclusive settings (setup before you're live, then your studio). */
 type Tab = (typeof TABS)[number] | "Exclusive";
@@ -314,12 +314,6 @@ function SignedIn({
       { label: kind === "avatar" ? "View photo" : "View cover", run: () => setViewing(kind) },
       { label: kind === "avatar" ? "Edit photo" : "Edit cover", run: () => setTimeout(kind === "avatar" ? editPhoto : editCover, 350) },
     ]);
-  // The plan badge, unless the profile type already says the same word (a Business plan on a Business profile).
-  const planLabel = PLAN_LABEL[p.plan];
-  const plan =
-    planLabel && planLabel.toLowerCase() !== p.typeLabel?.toLowerCase()
-      ? planLabel
-      : null;
   const joined = joinedLabel(p.joinedAt);
   const nameSize =
     p.displayName.length <= 14 ? 26 : p.displayName.length <= 20 ? 23 : 20;
@@ -449,7 +443,8 @@ function SignedIn({
                 color={theme.colors.brand}
               />
             ) : null}
-            {plan ? <Badge label={plan} /> : null}
+            {/* The plan seals (a crowned hexagon for Pro, a gold diamond for Business, a sparkle for Frenz AI), not a word. */}
+            <PlanSeals plan={p.plan} aiPlan={p.aiPlan} size={20} />
           </View>
           <View
             style={{

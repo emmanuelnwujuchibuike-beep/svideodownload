@@ -15,7 +15,23 @@ import { Icon } from "@/components/ui";
 import { env } from "@/lib/env";
 import { useTheme } from "@/theme/ThemeProvider";
 
-import { stickerStill, stickerStrip, stripSteps, TURN_FRAMES } from "./sticker-art";
+import { stickerStill, stickerStrip, stockSlug, stripSteps, TURN_FRAMES } from "./sticker-art";
+
+/* The stock stickers, bundled (assets/stickers/LICENSE.md): no download, no turntable strip — a light 3D card turn. */
+const STOCK: Record<string, number> = {
+  heart: require("../../../assets/stickers/heart.png"),
+  rose: require("../../../assets/stickers/rose.png"),
+  flame: require("../../../assets/stickers/flame.png"),
+  star: require("../../../assets/stickers/star.png"),
+  cake: require("../../../assets/stickers/cake.png"),
+  coffee: require("../../../assets/stickers/coffee.png"),
+  moon: require("../../../assets/stickers/moon.png"),
+  planet: require("../../../assets/stickers/planet.png"),
+  rocket: require("../../../assets/stickers/rocket.png"),
+  diamond: require("../../../assets/stickers/diamond.png"),
+  gift: require("../../../assets/stickers/gift.png"),
+  crown: require("../../../assets/stickers/crown.png"),
+};
 
 const SPIN_MS = 3200; // the website's turn
 const GAP_MS = 700;
@@ -61,8 +77,11 @@ function join(t: Turner) {
 
 export function Sticker({ url, size, loop = false, label }: { url: string | null | undefined; size: number; loop?: boolean; label?: string }) {
   const { theme } = useTheme();
-  const still = stickerStill(url, env.apiBaseUrl);
-  const strip = stickerStrip(url, env.apiBaseUrl);
+  const slug = stockSlug(url);
+  const bundled = slug ? STOCK[slug] : undefined;
+  const still = bundled ? null : stickerStill(url, env.apiBaseUrl);
+  const strip = bundled ? null : stickerStrip(url, env.apiBaseUrl);
+  const source = bundled ?? (still ? { uri: still } : null);
   const [failed, setFailed] = useState(false);
   const [stripFailed, setStripFailed] = useState(false);
   const [frame] = useState(() => new Animated.Value(0));
@@ -73,7 +92,7 @@ export function Sticker({ url, size, loop = false, label }: { url: string | null
   const useStrip = !!strip && !stripFailed && stripReady;
 
   useEffect(() => {
-    if (!still || failed) return;
+    if ((!still && !bundled) || failed) return;
     const run = () => {
       if (useStrip) {
         setTurning(true);
@@ -98,9 +117,9 @@ export function Sticker({ url, size, loop = false, label }: { url: string | null
       stop = true;
       if (t) clearTimeout(t);
     };
-  }, [still, failed, useStrip, loop, frame, spin]);
+  }, [still, bundled, failed, useStrip, loop, frame, spin]);
 
-  if (!still || failed)
+  if (!source || failed)
     return (
       <View accessible={!!label} accessibilityLabel={label} style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
         <Icon name="gift" size={Math.round(size * 0.6)} color={theme.colors.accentInk} />
@@ -111,7 +130,7 @@ export function Sticker({ url, size, loop = false, label }: { url: string | null
   return (
     <View accessible={!!label} accessibilityLabel={label} style={{ width: size, height: size, overflow: "hidden" }}>
       <Animated.Image
-        source={{ uri: still }}
+        source={source}
         onError={() => setFailed(true)}
         resizeMode="contain"
         accessibilityIgnoresInvertColors

@@ -32,5 +32,5 @@ export const TABS: readonly TabDef[] = [
     md: "chat",
     web: { default: "chatbubbles-outline", selected: "chatbubbles" },
   },
-  { name: "profile", title: "Profile", sf: { default: "person.crop.circle", selected: "person.crop.circle.fill" }, md: "account_circle", web: { default: "person-circle-outline", selected: "person-circle" } },
+  { name: "profile", title: "Me", sf: { default: "person.crop.circle", selected: "person.crop.circle.fill" }, md: "account_circle", web: { default: "person-circle-outline", selected: "person-circle" } },
 ];

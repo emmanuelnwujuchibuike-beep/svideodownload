@@ -36,6 +36,8 @@ export type ApiEnvelope<T> =
   | { ok: false; error: { code: string; message: string; details?: unknown } };
 
 export type BillingPlan = "free" | "pro" | "business";
+/** A Frenz AI subscription (lib/ai/credits/config.ts AiPlanId). */
+export type AiPlan = "ai_pro" | "ai_max";
 
 export interface MeResponse {
   authenticated: boolean;
@@ -43,6 +45,8 @@ export interface MeResponse {
   handle: string | null;
   profile: { displayName: string | null; avatarUrl: string | null; isVerified: boolean } | null;
   plan: BillingPlan;
+  /** The active Frenz AI plan, or null. Optional: older servers omit it. */
+  aiPlan?: AiPlan | null;
   isPremium: boolean;
   isBusiness: boolean;
   showAds: boolean;
@@ -368,6 +372,8 @@ export interface OwnProfile {
   bannerUrl: string | null;
   isVerified: boolean;
   plan: BillingPlan;
+  /** Your active Frenz AI plan, or null. Optional: older servers omit it. */
+  aiPlan?: AiPlan | null;
   typeLabel: string | null;
   location: string | null;
   joinedAt: string;
@@ -1017,6 +1023,8 @@ export interface PersonProfile {
   avatarUrl: string | null;
   bannerUrl: string | null;
   isVerified: boolean;
+  /** Their site plan, for the seal beside the name. Optional: older servers omit it. */
+  plan?: BillingPlan;
   /** null when the account is private to you (or you blocked it) */
   bio: string | null;
   website: string | null;

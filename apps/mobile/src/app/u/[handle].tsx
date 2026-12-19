@@ -3,6 +3,7 @@
  * Gift, Message and Add friend live here; gifting is how coins go to people (the wallet has no Send).
  * A private account you can't see shows only its card; a blocked, suspended or missing one says so.
  */
+import { PlanSeals } from "@/features/plan/PlanSeals";
 import { LinearGradient } from "expo-linear-gradient";
 import { FrenzsaveError, profileShareUrl, type FriendshipState, type PersonProfile } from "@frenzsave/sdk";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -226,6 +227,7 @@ export default function PersonScreen() {
                 {p.displayName}
               </AppText>
               {p.isVerified ? <Icon name="checkmark-circle" size={18} color={theme.colors.brand} /> : null}
+              <PlanSeals plan={p.plan} size={18} />
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
               <AppText tone="secondary">@{p.handle}</AppText>

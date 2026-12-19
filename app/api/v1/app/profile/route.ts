@@ -2,6 +2,7 @@ import { getSessionUser } from "@/lib/api/authenticate";
 import { corsPreflight } from "@/lib/api/cors";
 import { noStore } from "@/lib/api/edge-cache";
 import { fail, ok } from "@/lib/api/respond";
+import { getActiveAiPlan } from "@/lib/ai/credits/subscription";
 import { getUserPlan } from "@/lib/monetization/plan";
 import { creatorTotals, publishedPostsCount } from "@/lib/profile/hub-data";
 import { visibleLocation } from "@/lib/profile/location-server";
@@ -67,8 +68,9 @@ export async function GET(request: Request) {
     const profile = handle ? await getPublicProfile(handle, user.id) : null;
     if (!profile) return fail("not_found", "Pick a handle on frenzsave.com to finish your profile.");
 
-    const [plan, postsTotal, totals, identity, location, posts, saved, streak, extras, sub] = await Promise.all([
+    const [plan, aiPlan, postsTotal, totals, identity, location, posts, saved, streak, extras, sub] = await Promise.all([
       getUserPlan(profile.id),
+      getActiveAiPlan(profile.id),
       publishedPostsCount(profile.id, true),
       creatorTotals(profile.id),
       getProfileIdentity(profile.id),
@@ -95,6 +97,7 @@ export async function GET(request: Request) {
         bannerUrl: profile.bannerUrl,
         isVerified: profile.isVerified,
         plan,
+        aiPlan,
         // Only a declared type gets a label, like the website ("Personal" shows nothing).
         typeLabel: identity.type !== "personal" ? type.label : null,
         location,

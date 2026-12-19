@@ -2,6 +2,7 @@ import { getSessionUser } from "@/lib/api/authenticate";
 import { corsPreflight } from "@/lib/api/cors";
 import { noStore } from "@/lib/api/edge-cache";
 import { fail, ok } from "@/lib/api/respond";
+import { getUserPlan } from "@/lib/monetization/plan";
 import { creatorTotals, publishedPostsCount } from "@/lib/profile/hub-data";
 import { visibleLocation } from "@/lib/profile/location-server";
 import { profileType } from "@/lib/profile/profile-types";
@@ -69,7 +70,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ handle: str
     }
     const hidden = profile.restricted || profile.viewerHasBlocked;
     const viewer = !!me && !profile.isOwner;
-    const [friendship, postsTotal, posts, totals, followsYou, mutualFriends, sub, identity, details, extras, location] = await Promise.all([
+    const [friendship, postsTotal, posts, totals, followsYou, mutualFriends, sub, identity, details, extras, location, plan] = await Promise.all([
       viewer ? friendshipState(me!, profile.id) : Promise.resolve(profile.isOwner ? ("self" as const) : ("none" as const)),
       hidden ? Promise.resolve(null) : publishedPostsCount(profile.id, profile.isOwner),
       hidden ? Promise.resolve([] as PostCard[]) : listUserPosts(profile.id, me, 24, matureModeFor(request)),
@@ -82,6 +83,8 @@ export async function GET(request: Request, ctx: { params: Promise<{ handle: str
       hidden ? Promise.resolve(null) : getProfileDetails(profile.id).catch(() => null),
       hidden ? Promise.resolve(null) : getProfileExtras(profile.id).catch(() => null),
       hidden ? Promise.resolve(null) : visibleLocation(profile.id, { isSelf: profile.isOwner, viewerId: me }),
+      // the website's plan seal beside the name (Pro crown, Business diamond); free shows nothing
+      getUserPlan(profile.id).catch(() => "free" as const),
     ]);
     // the website's reputation pill — only when the member shows it (privacy), never for a hidden profile
     const reputation = hidden
@@ -95,6 +98,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ handle: str
         avatarUrl: profile.avatarUrl,
         bannerUrl: profile.bannerUrl,
         isVerified: profile.isVerified,
+        plan,
         bio: hidden ? null : profile.bio,
         website: hidden ? null : profile.website,
         followersCount: profile.followersCount,

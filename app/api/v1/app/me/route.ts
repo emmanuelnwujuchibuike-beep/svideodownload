@@ -2,6 +2,7 @@ import { getSessionUser } from "@/lib/api/authenticate";
 import { corsPreflight } from "@/lib/api/cors";
 import { noStore } from "@/lib/api/edge-cache";
 import { ok } from "@/lib/api/respond";
+import { getActiveAiPlan } from "@/lib/ai/credits/subscription";
 import { getPlanLimits, getUserPlan } from "@/lib/monetization/plan";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -20,7 +21,8 @@ export function OPTIONS() {
  */
 export async function GET(request: Request) {
   const user = await getSessionUser(request);
-  const plan = await getUserPlan(user?.id ?? null);
+  // The Frenz AI plan rides alongside the site plan so the app can show its seal; it fails open to null.
+  const [plan, aiPlan] = await Promise.all([getUserPlan(user?.id ?? null), user ? getActiveAiPlan(user.id) : Promise.resolve(null)]);
   const limits = (await getPlanLimits())[plan];
 
   let handle: string | null = null;
@@ -53,6 +55,7 @@ export async function GET(request: Request) {
       handle,
       profile,
       plan,
+      aiPlan,
       isPremium: plan !== "free",
       isBusiness: plan === "business",
       showAds: limits.ads,

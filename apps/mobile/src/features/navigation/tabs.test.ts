@@ -9,7 +9,7 @@ const tabsDir = path.resolve(__dirname, "../../app/(tabs)");
 
 describe("bottom navigation", () => {
   it("has exactly the five tabs from the brief, in order", () => {
-    expect(TABS.map((t) => t.title)).toEqual(["Home", "Explore", "Create", "Messages", "Profile"]);
+    expect(TABS.map((t) => t.title)).toEqual(["Home", "Explore", "Create", "Messages", "Me"]);
   });
 
   it("points every tab at a real screen file", () => {

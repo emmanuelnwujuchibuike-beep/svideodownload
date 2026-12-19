@@ -32,6 +32,7 @@ vi.mock("@/lib/social/profile", () => ({
 vi.mock("@/lib/streaks/request", () => ({ streakContext: async () => ({ enabled: true, identity: { kind: "user", userId: "u1", anonId: null } }) }));
 vi.mock("@/lib/streaks/engine", () => ({ getStreak: async () => ({ currentStreak: 93 }) }));
 vi.mock("@/lib/monetization/plan", () => ({ getUserPlan: async () => "business" }));
+vi.mock("@/lib/ai/credits/subscription", () => ({ getActiveAiPlan: async () => "ai_max" }));
 vi.mock("@/lib/profile/hub-data", () => ({ publishedPostsCount: async () => 47, creatorTotals: async () => ({ likes: 721000 }) }));
 vi.mock("@/lib/profile/location-server", () => ({ visibleLocation: async () => "Lagos, Nigeria" }));
 vi.mock("@/lib/profile/profile-types", () => ({ profileType: () => ({ label: "Business" }) }));

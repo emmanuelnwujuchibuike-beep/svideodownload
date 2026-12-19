@@ -44,6 +44,9 @@ async function confirmSkipped(): Promise<boolean> {
   }
 }
 
+/** The last gallery this session saw: the sheet opens on it at once and refreshes behind it (the server re-checks every price on Send). */
+let lastGallery: GiftGallery | null = null;
+
 const RARITY: Record<GiftSticker["rarity"], string | null> = { common: null, rare: "Rare", epic: "Epic", legendary: "Legendary" };
 
 export function GiftSheet({
@@ -74,7 +77,7 @@ export function GiftSheet({
 }) {
   const router = useRouter();
   const { theme } = useTheme();
-  const [data, setData] = useState<GiftGallery | null>(null);
+  const [data, setData] = useState<GiftGallery | null>(lastGallery);
   const [error, setError] = useState<string | null>(null);
   const [chosen, setChosen] = useState<GiftSticker | null>(null);
   const [to, setTo] = useState<GiftRecipient | null>(null);
@@ -92,6 +95,7 @@ export function GiftSheet({
       .then(
         (g) => {
           if (ctl.signal.aborted) return;
+          lastGallery = g;
           setData(g);
           setError(null);
         },

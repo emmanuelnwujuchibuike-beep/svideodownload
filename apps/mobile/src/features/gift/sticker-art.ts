@@ -16,6 +16,24 @@ const OWN_3D_STILL = /^\/stickers\/3d\/([a-z0-9-]+)\.webp$/;
 
 const trim = (base: string) => base.replace(/\/+$/, "");
 
+/**
+ * The stock sticker a stored address names (its flat SVG, 3D still or turntable), or null for anything else.
+ *
+ * Owner 2026-12-19: "the sticker gallery takes time to open. Use a more light iOS 3D sticker quality and not the one
+ * with blender." Each Blender sticker also loaded a 7680 × 160 turntable strip (100–200 KB, ~5 MB once decoded), twelve
+ * of them per sheet. The app now draws the stock stickers from art bundled with it (assets/stickers: Fluent 3D, MIT),
+ * so the gallery shows at once with nothing downloaded; an uploaded sticker still loads from its address.
+ */
+export function stockSlug(url: string | null | undefined): string | null {
+  if (typeof url !== "string" || !url) return null;
+  const m = OWN.exec(url);
+  if (!m) return null;
+  const s = /^\/stickers\/(?:3d\/)?([a-z]+)(?:-(?:turn|loop))?\.(?:svg|webp)$/.exec(m[1]!);
+  return s && STOCK_3D.has(s[1]!) ? s[1]! : null;
+}
+
+export const STOCK_SLUGS: readonly string[] = [...STOCK_3D];
+
 /** The address to load a sticker's still from; null when there is none or it's not a web address. */
 export function stickerStill(url: string | null | undefined, base: string): string | null {
   if (typeof url !== "string" || !url) return null;

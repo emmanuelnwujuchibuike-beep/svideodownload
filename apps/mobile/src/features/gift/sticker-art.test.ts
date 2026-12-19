@@ -58,3 +58,25 @@ describe("sticker artwork in the app", () => {
     expect(readFileSync(resolve(SRC, "../../../lib/sdk/types.ts"), "utf8")).toMatch(/gift\?: CommentGiftCard \| null;/);
   });
 });
+
+describe("bundled stock stickers (owner 2026-12-19: light iOS-style 3D, not the Blender renders)", () => {
+  it("every way a stock sticker is stored maps to its bundled art; uploads and unknowns don't", async () => {
+    const { stockSlug } = await import("./sticker-art");
+    expect(stockSlug("https://frenzsave.com/stickers/heart.svg")).toBe("heart");
+    expect(stockSlug("https://www.frenzsave.com/stickers/3d/crown.webp")).toBe("crown");
+    expect(stockSlug("/stickers/3d/rose-turn.webp")).toBe("rose");
+    expect(stockSlug("https://frenzsave.com/stickers/unknown.svg")).toBeNull();
+    expect(stockSlug("https://cdn.example.com/stickers/3d/heart.webp")).toBeNull();
+    expect(stockSlug(null)).toBeNull();
+  });
+  it("every stock slug has a bundled picture and a require in Sticker.tsx (a missing file fails here)", async () => {
+    const { STOCK_SLUGS } = await import("./sticker-art");
+    const { existsSync } = await import("node:fs");
+    const sticker = readFileSync(resolve(SRC, "features/gift/Sticker.tsx"), "utf8");
+    expect(STOCK_SLUGS.length).toBe(12);
+    for (const slug of STOCK_SLUGS) {
+      expect(existsSync(resolve(SRC, `../assets/stickers/${slug}.png`)), slug).toBe(true);
+      expect(sticker).toContain(`${slug}: require("../../../assets/stickers/${slug}.png")`);
+    }
+  });
+});

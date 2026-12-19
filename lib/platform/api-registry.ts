@@ -57,6 +57,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
   { method: "GET", path: "/api/v1/usage", auth: "api-key", category: "usage", description: "Your API usage and remaining quota." },
 
   /* ── app API (session) ── */
+  { method: "GET", path: "/api/v1/app/avatar-icon", auth: "session-optional", category: "account", description: "A member's profile photo as a round PNG for the app's Me tab (address read from the profile row)." },
   { method: "GET", path: "/api/v1/app/me", auth: "session", category: "account", description: "Signed-in identity + entitlements (logged-out shell for anon)." },
   { method: "GET", path: "/api/v1/app/feed", auth: "session", category: "feed", description: "A page of the user's home feed." },
 

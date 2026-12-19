@@ -107,6 +107,8 @@ export interface Colors {
   aiPanel: string;
   aiWell: string;
   aiInk: string;
+  /** Paid seals (the website's --gold): the Business diamond and the AI Max sparkle. */
+  gold: string;
   danger: string;
   /** Tab bar inactive icons/labels. */
   tabInactive: string;
@@ -186,6 +188,7 @@ export function colorsFor(scheme: Scheme): Colors {
     aiPanel: shade("frenz-violet", scheme, 64, scheme === "light" ? 46 : 42),
     aiWell: shade("frenz-violet", scheme, 73, scheme === "light" ? 36 : 31),
     aiInk: shade("frenz-violet", scheme, 69, 39),
+    gold: pick("gold", scheme),
     // The registry has no destructive token yet; this is the only native-only colour (see AGENTS.md → Gap ledger).
     danger: scheme === "light" ? "hsl(0, 72%, 45%)" : "hsl(0, 85%, 66%)",
     tabInactive: pick("frenz-muted", scheme),

@@ -14,6 +14,7 @@ import { cn, formatCompactNumber } from "@/lib/utils";
 
 import { claimOpening, fresh, type Opened, openedCache } from "./opened-cache";
 import { forgetSubPosts, loadSubPosts, SUB_POSTS_FRESH_MS, subPostsLoadedAt } from "./sub-posts-cache";
+import { InquireCard } from "./inquire-card";
 import { CreatorSubscribeCard } from "./subscribe-card";
 import { profilePath } from "@/lib/social/profile-url";
 import type { SubOption } from "@/lib/sub/pricing";
@@ -69,6 +70,7 @@ interface Card {
   mature?: true;
   /** 0261: Mature, and this viewer hasn't confirmed they're 18+ — the server sent no media, preview, caption or cover */
   ageLocked?: true;
+  matureOff?: true;
   /** 0263: for a viewer without access, the post's tiny blurred preview (a data URL) — never the file */
   blurUrl?: string;
   /** 0305: a locked video's blurred clip, for a viewer without access */
@@ -92,7 +94,7 @@ export interface SubQuoteView {
   options?: SubOption[];
 }
 
-export function SubGallery({ creatorId, creatorName, quote, signedIn, loginNext, onCompose, onAccess }: { creatorId: string; creatorName: string; quote: SubQuoteView | null; signedIn: boolean; loginNext: string; onCompose?: () => void; onAccess?: (subscribed: boolean) => void }) {
+export function SubGallery({ creatorId, creatorName, quote, inquiry, signedIn, loginNext, onCompose, onAccess }: { creatorId: string; creatorName: string; quote: SubQuoteView | null; inquiry?: boolean; signedIn: boolean; loginNext: string; onCompose?: () => void; onAccess?: (subscribed: boolean) => void }) {
   const [state, setState] = useState<{ posts: Card[]; access: boolean; isCreator: boolean; next: string | null; ready: boolean; accessUntil?: string | null; membership?: OfferMembership; totals?: { images: number; videos: number } } | null>(null);
   // the tab's "for paid subscribers only" notice gives way to "You're subscribed" (2026-10-12)
   useEffect(() => {
@@ -237,7 +239,7 @@ export function SubGallery({ creatorId, creatorName, quote, signedIn, loginNext,
   return (
     <div>
       {/* Part 4: ONE card for every visitor — the offer, a renewal, "you're subscribed" or "not taking subscriptions" (lib/sub/offer.ts) */}
-      {!state.isCreator ? <CreatorSubscribeCard creatorId={creatorId} creatorName={creatorName} quote={quote} membership={state.membership} signedIn={signedIn} returnPath={loginNext} /> : null}
+      {!state.isCreator ? inquiry && state.membership?.state !== "active" ? <InquireCard creatorId={creatorId} creatorName={creatorName} signedIn={signedIn} returnPath={loginNext} /> : <CreatorSubscribeCard creatorId={creatorId} creatorName={creatorName} quote={quote} membership={state.membership} signedIn={signedIn} returnPath={loginNext} /> : null}
 
       {/* Owner 2026-10-17: a non-subscriber sees what the creator has made here (counted on the server, hidden posts excluded) */}
       {!state.access && !state.isCreator && state.totals && state.totals.images + state.totals.videos > 0 ? (
@@ -286,7 +288,7 @@ export function SubGallery({ creatorId, creatorName, quote, signedIn, loginNext,
             <li key={p.id}>
               <button
                 type="button"
-                onClick={() => (state.access && p.ageLocked ? setAgeGate(true) : state.access && !p.removed ? setOpen(p.id) : void 0)}
+                onClick={() => (state.access && p.matureOff ? void (window.location.href = "/account/personalization") : state.access && p.ageLocked ? setAgeGate(true) : state.access && !p.removed ? setOpen(p.id) : void 0)}
                 disabled={!!p.removed}
                 aria-label={p.removed ? "Removed by Frenzsave. Under review." : state.access && p.ageLocked ? "Mature (18+). Confirm your age to open." : state.access ? `Open subscriber post${p.caption ? `: ${p.caption.slice(0, 60)}` : ""}` : p.mature ? "Mature (18+). Subscriber only." : "Subscriber only. Subscribe to unlock."}
                 className={cn("relative block aspect-[3/4] w-full bg-frenz-fill transition active:scale-[0.98] sm:rounded-lg motion-reduce:active:scale-100", ROUNDED_CLIP, BLUR_FRAME_CLASS)}

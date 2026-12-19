@@ -6,6 +6,7 @@ import { isBlurLevel } from "@/lib/sub/blur-level";
 import { decodeSubCursor } from "@/lib/sub/guards";
 import { createSubPost, listSubPosts } from "@/lib/sub/posts";
 import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,10 +20,8 @@ export async function GET(req: Request) {
   const before = url.searchParams.get("before");
   // Part 3: "before" is the opaque keyset cursor from the previous page (a bare timestamp is still accepted)
   if (!UUID.test(creator) || decodeSubCursor(before) === "invalid") return NextResponse.json({ error: "Bad request." }, { status: 400 });
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; either is verified with getUser.
+  const { user } = await getRequestSupabase(req);
   let out = await listSubPosts(creator, user?.id ?? null, before);
   /*
     Self-heal (2026-10-12): a signed-in viewer without access who has their OWN unsettled

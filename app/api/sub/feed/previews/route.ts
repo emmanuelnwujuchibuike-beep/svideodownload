@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { trackLimiter } from "@/lib/rate-limit";
 import { feedPreviews } from "@/lib/sub/feed";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,10 +13,8 @@ export const dynamic = "force-dynamic";
  * page; posts the viewer may no longer see are left out of the answer. Nothing here is cached.
  */
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; either is verified with getUser.
+  const { user } = await getRequestSupabase(request);
   const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" };
   if (!user) return NextResponse.json({ error: "Sign in to see your exclusive feed." }, { status: 401, headers });
   const { success } = await trackLimiter.limit(`sub-feed-previews:${user.id}`);

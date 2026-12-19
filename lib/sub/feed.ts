@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isAdult } from "@/lib/age/server";
+import { canSeeMature } from "@/lib/age/server";
 import { subscriptionCharge } from "@/lib/creator/membership/engine";
 import { flagsOf, isAccountVisibleTo } from "@/lib/social/account-visibility";
 import { hasPrivateR2, presignPrivateGet } from "@/lib/storage/r2";
@@ -355,13 +355,17 @@ export async function exclusiveFeed(viewerId: string, cursor?: string | null, vi
     if (res.error && MISSING(res.error.message)) res = await read(2);
     if (res.error) return { ok: true, posts: [], creators: {}, next: null, subscriptions: subscribedCount, ready: false, issuedAt, previewTtl: SIGNED_TTL_SECONDS };
     const rows = (res.data ?? []) as unknown as Row[];
+    const matureOk = rows.some((r) => r.mature === true && r.creator_id !== viewerId) ? await canSeeMature(viewerId).catch(() => false) : true;
     const ordered = exclusiveOrder(
       rows.map((r) => ({ id: r.id as string, creatorId: r.creator_id as string, createdAt: r.created_at as string, row: r })),
       seed,
       since,
-    ).map((o) => o.row);
+    )
+      .map((o) => o.row)
+      // a Mature post is left out of the feed altogether unless the viewer is an adult who turned it on (the viewer's own always show)
+      .filter((r) => r.mature !== true || matureOk || r.creator_id === viewerId);
     const page = ordered.slice(offset, offset + FEED_PAGE);
-    const adult = page.some((r) => r.mature === true) ? await isAdult(viewerId).catch(() => false) : true;
+    const adult = true; // every Mature row left on the page is one this viewer may see
     const pageIds = page.map((r) => r.id as string);
     const [media, mine] = await Promise.all([
       mediaOf(pageIds, true),
@@ -464,7 +468,7 @@ export async function feedPreviews(viewerId: string, ids: unknown): Promise<({ o
   if (res.error) return answer;
   // 0261: a Mature post is refreshed only for a viewer who confirmed they're 18+ — otherwise it is left out
   const all = (res.data ?? []) as unknown as Row[];
-  const adult = all.some((r) => r.mature === true) ? await isAdult(viewerId).catch(() => false) : true;
+  const adult = all.some((r) => r.mature === true) ? await canSeeMature(viewerId).catch(() => false) : true;
   const rows = all.filter((r) => adult || r.mature !== true);
   const items = await mediaOf(rows.map((r) => r.id as string), true);
   await Promise.all(
@@ -534,8 +538,11 @@ export async function discover(viewerId: string | null, subscribed: Set<string>,
   // the newest locked posts across them — several per creator now, not one — of visible accounts only
   // the same order as the feed (lib/sub/feed-order.ts, owner 2026-10-31): new since the last visit first, then this visit's
   // shuffle — newest-first opened on the same creator every time
+  const discoverRows = (postsR.data ?? []) as unknown as Row[];
+  // Mature posts are left out of discover unless the viewer is an adult who turned "Show mature content" on
+  const matureOk = discoverRows.some((r) => r.mature === true) ? (viewerId ? await canSeeMature(viewerId).catch(() => false) : false) : true;
   const latest = exclusiveOrder(
-    ((postsR.data ?? []) as unknown as Row[]).filter((r) => people.has(r.creator_id as string)).map((r) => ({ id: r.id as string, creatorId: r.creator_id as string, createdAt: r.created_at as string, row: r })),
+    discoverRows.filter((r) => people.has(r.creator_id as string) && (matureOk || r.mature !== true)).map((r) => ({ id: r.id as string, creatorId: r.creator_id as string, createdAt: r.created_at as string, row: r })),
     cleanSeed(visit.seed) ?? newSeed(),
     typeof visit.since === "number" && visit.since > 0 ? visit.since : null,
   )
@@ -543,7 +550,7 @@ export async function discover(viewerId: string | null, subscribed: Set<string>,
     .slice(0, DISCOVER_CARDS);
   const [media, adult, blurs, blurVideos, slides, levels] = await Promise.all([
     mediaOf(latest.map((r) => r.id as string), false),
-    latest.some((r) => r.mature === true) ? (viewerId ? isAdult(viewerId).catch(() => false) : Promise.resolve(false)) : Promise.resolve(true),
+    Promise.resolve(matureOk),
     readBlurPreviews(latest.map((r) => r.id as string)).catch(() => new Map<string, string>()),
     readBlurVideos(latest.map((r) => r.id as string)).catch(() => new Map<string, string>()),
     readBlurSlides(latest.map((r) => r.id as string)).catch(() => new Map<string, BlurSlide[]>()),

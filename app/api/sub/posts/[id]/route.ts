@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { trackLimiter } from "@/lib/rate-limit";
 import { deleteSubPost, openSubPost } from "@/lib/sub/posts";
 import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,13 +14,11 @@ const UUID = /^[0-9a-f-]{36}$/i;
  * GET — open one subscriber-only post: an active subscription is checked on EVERY
  * request, then five-minute links are minted. No store, no share link, no embed.
  */
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Bad id." }, { status: 400 });
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; either is verified with getUser.
+  const { user } = await getRequestSupabase(request);
   const out = await openSubPost(id, user?.id ?? null);
   const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive" };
   // 0261: "age_required" tells the browser to show the age check rather than an error

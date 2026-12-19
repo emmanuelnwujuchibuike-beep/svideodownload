@@ -66,6 +66,7 @@ beforeEach(() => {
     creator_memberships: [{ id: "mm", creator_id: CREATOR, member_id: SUBSCRIBER, status: "active", billing: "sub", period_end: future }],
     creator_membership_settings: [{ creator_id: CREATOR, sub_active: true, sub_price_cents: 500 }],
     age_checks: [],
+    user_home_preferences: [],
     follows: [{ follower_id: FOLLOWER, following_id: CREATOR }],
     blocks: [],
     sub_post_likes: [],
@@ -117,12 +118,12 @@ describe("a subscriber who hasn't confirmed their age", () => {
     expect((await like.GET!(req("GET"), paramsOf(PLAIN))).status).toBe(200);
   });
 
-  it("the Exclusive feed sends the card without its preview or caption, and a refresh leaves it out", async () => {
+  it("the Exclusive feed leaves the Mature post out altogether (owner 2026-12-18: hidden until turned on), and so does a refresh", async () => {
     const feed = await route(import("@/app/api/sub/feed/route"));
     const out = (await (await feed.GET!(req("GET", undefined, "https://frenzsave.com/api/sub/feed"))).json()) as { posts: Record<string, unknown>[] };
-    const m = out.posts.find((p) => p.id === MATURE)!;
-    expect(m).toMatchObject({ mature: true, ageLocked: true, previewUrl: null, caption: null });
+    expect(out.posts.find((p) => p.id === MATURE)).toBeUndefined();
     expect(out.posts.find((p) => p.id === PLAIN)!.previewUrl).toMatch(/plain\.jpg/);
+    expect(JSON.stringify(out)).not.toMatch(NOTHING_OF_THE_MATURE_POST);
     const previews = await route(import("@/app/api/sub/feed/previews/route"));
     const refreshed = (await (await previews.POST!(req("POST", { ids: [MATURE, PLAIN] }))).json()) as { previews: Record<string, string | null> };
     expect(MATURE in refreshed.previews).toBe(false);
@@ -138,10 +139,31 @@ describe("a subscriber who hasn't confirmed their age", () => {
     const row = db.tables.age_checks![0]!;
     expect(row).toMatchObject({ user_id: SUBSCRIBER, result: "adult", method: "self_declared_dob", eligible_on: null });
     expect(JSON.stringify(row)).not.toContain(dob);
+    // an adult still sees nothing Mature until they turn "Show mature content" on (owner 2026-12-18, X-style)
     const r = await route(import("@/app/api/sub/posts/[id]/route"));
+    const off = await r.GET!(req("GET"), paramsOf(MATURE));
+    expect(off.status).toBe(403);
+    const offText = await off.text();
+    expect(JSON.parse(offText)).toMatchObject({ code: "mature_off" });
+    expect(offText).not.toMatch(NOTHING_OF_THE_MATURE_POST);
+    const gallery = await route(import("@/app/api/sub/posts/route"));
+    const tiles = (await (await gallery.GET!(req("GET", undefined, `https://frenzsave.com/api/sub/posts?creator=${CREATOR}`))).json()) as { posts: Record<string, unknown>[] };
+    expect(tiles.posts.find((p) => p.id === MATURE)).toMatchObject({ ageLocked: true, matureOff: true, coverUrl: null });
+    db.tables.user_home_preferences!.push({ user_id: SUBSCRIBER, sensitive_content: true });
     const open = await r.GET!(req("GET"), paramsOf(MATURE));
     expect(open.status).toBe(200);
     expect(await open.json()).toMatchObject({ caption: "mature caption", mature: true });
+    const feed = await route(import("@/app/api/sub/feed/route"));
+    const out = (await (await feed.GET!(req("GET", undefined, "https://frenzsave.com/api/sub/feed"))).json()) as { posts: Record<string, unknown>[] };
+    expect(out.posts.find((p) => p.id === MATURE)).toMatchObject({ mature: true, caption: "mature caption" });
+  });
+
+  it("🔴 turned on without the age check, nothing Mature opens", async () => {
+    db.tables.user_home_preferences!.push({ user_id: SUBSCRIBER, sensitive_content: true });
+    const r = await route(import("@/app/api/sub/posts/[id]/route"));
+    const res = await r.GET!(req("GET"), paramsOf(MATURE));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: "age_required" });
   });
 });
 
@@ -203,13 +225,17 @@ describe("the creator and discover", () => {
     expect((await r.PATCH!(req("PATCH", { mature: "yes" }), paramsOf(PLAIN))).status).toBe(400);
   });
 
-  it("discover shows a follower the Mature post's card without its public cover", async () => {
+  it("discover leaves the Mature post out for a follower who hasn't turned it on; shows it labelled once they have", async () => {
     sessionUser = { id: FOLLOWER };
     const feed = await route(import("@/app/api/sub/feed/route"));
     const out = (await (await feed.GET!(req("GET", undefined, "https://frenzsave.com/api/sub/feed"))).json()) as { discover?: { cards: Record<string, unknown>[] } };
-    const card = out.discover?.cards.find((c) => c.id === MATURE);
-    expect(card).toMatchObject({ mature: true, coverUrl: null });
+    expect(out.discover?.cards.find((c) => c.id === MATURE)).toBeUndefined();
+    expect(out.discover?.cards.some((c) => c.id === PLAIN)).toBe(true);
     expect(JSON.stringify(out)).not.toMatch(NOTHING_OF_THE_MATURE_POST);
+    db.tables.age_checks!.push({ user_id: FOLLOWER, result: "adult", method: "self_declared_dob", eligible_on: null });
+    db.tables.user_home_preferences!.push({ user_id: FOLLOWER, sensitive_content: true });
+    const on = (await (await feed.GET!(req("GET", undefined, "https://frenzsave.com/api/sub/feed"))).json()) as { discover?: { cards: Record<string, unknown>[] } };
+    expect(on.discover?.cards.find((c) => c.id === MATURE)).toMatchObject({ mature: true, coverUrl: COVER });
   });
 });
 

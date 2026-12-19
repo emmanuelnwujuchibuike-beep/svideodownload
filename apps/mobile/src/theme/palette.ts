@@ -47,6 +47,12 @@ function pick(name: string, scheme: Scheme): string {
   return hslFromChannels(token(name)[scheme]);
 }
 
+/** A token's own hue at another saturation and lightness — deeper shades of a brand colour, never a copied value. */
+function shade(name: string, scheme: Scheme, saturation: number, lightness: number): string {
+  const hue = token(name)[scheme].trim().split(/\s+/)[0];
+  return hslFromChannels(`${hue} ${saturation}% ${lightness}%`);
+}
+
 export interface Colors {
   /** Screen ground (the website's `frenz-page`: pure white in light). */
   background: string;
@@ -95,6 +101,10 @@ export interface Colors {
   mediaScrimSoft: string;
   mediaGlass: string;
   mediaGlassBorder: string;
+  /** Create's Frenz AI panel (owner design, 2026-12-19): a deep violet panel, a deeper well, and the ink on white over it. */
+  aiPanel: string;
+  aiWell: string;
+  aiInk: string;
   danger: string;
   /** Tab bar inactive icons/labels. */
   tabInactive: string;
@@ -170,6 +180,9 @@ export function colorsFor(scheme: Scheme): Colors {
       midnight: hslFromChannels(token("frenz-ink").light),
       mono: pick("frenz-muted", scheme),
     },
+    aiPanel: shade("frenz-violet", scheme, 64, scheme === "light" ? 46 : 42),
+    aiWell: shade("frenz-violet", scheme, 73, scheme === "light" ? 36 : 31),
+    aiInk: shade("frenz-violet", scheme, 69, 39),
     // The registry has no destructive token yet; this is the only native-only colour (see AGENTS.md → Gap ledger).
     danger: scheme === "light" ? "hsl(0, 72%, 45%)" : "hsl(0, 85%, 66%)",
     tabInactive: pick("frenz-muted", scheme),

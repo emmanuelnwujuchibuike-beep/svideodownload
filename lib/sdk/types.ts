@@ -1131,6 +1131,12 @@ export interface ExclusiveCreator {
   accessUntil?: string | null;
   /** the viewer's own account */
   self?: true;
+  /** the profile's own cover, if they set one */
+  coverUrl?: string | null;
+  /** a stored, real follower count */
+  followers?: number;
+  /** likes over their published posts — absent when it could not be read, never guessed */
+  likes?: number;
 }
 
 /** A creator offered in discover, with the server's own price (the one checkout charges). */
@@ -1176,6 +1182,12 @@ export interface ExclusiveDiscoverCard {
   mature?: true;
   /** a tiny blurred image (a data URL) */
   blurUrl?: string;
+  /** a locked video's tiny blurred clip (24–48 px wide): nothing in it to un-blur */
+  blurVideoUrl?: string;
+  /** one blurred slide per item (an album slides sideways) */
+  slides?: { kind: "image" | "video"; blurUrl?: string; blurVideoUrl?: string }[];
+  /** how blurry the creator wants it: "light" | "medium" | "strong" or a slider position "b0"…"b100" */
+  blurLevel?: string;
 }
 
 /** GET /api/sub/feed */

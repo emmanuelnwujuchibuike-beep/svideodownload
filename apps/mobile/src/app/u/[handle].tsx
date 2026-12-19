@@ -4,7 +4,7 @@
  * A private account you can't see shows only its card; a blocked, suspended or missing one says so.
  */
 import { LinearGradient } from "expo-linear-gradient";
-import { FrenzsaveError, type FriendshipState, type PersonProfile } from "@frenzsave/sdk";
+import { FrenzsaveError, profileShareUrl, type FriendshipState, type PersonProfile } from "@frenzsave/sdk";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
@@ -136,7 +136,7 @@ export default function PersonScreen() {
       Alert.alert("Not done", errText(e, "Try again."));
     }
   };
-  const share = () => void Share.share({ message: `${env.apiBaseUrl}/u/${encodeURIComponent(p.handle)}` }).catch(() => undefined);
+  const share = () => void Share.share({ message: profileShareUrl(env.apiBaseUrl, p.handle) }).catch(() => undefined);
   const tabs = visitorTabs(p);
   const shownTab = tabs.some((t) => t.key === tab) ? tab : "posts";
   const chips = relationChips({ friendship: state, followsYou: !!p.followsYou, isFollowing, mutualFriends: p.mutualFriends ?? 0 });

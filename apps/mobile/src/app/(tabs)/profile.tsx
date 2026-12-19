@@ -10,7 +10,7 @@
  * Owner, 2026-12-17: Wallpapers sits in the action row where it's clearly visible;
  * Scan & Rewatch and the rest live behind the smaller Arcade button (renamed from Tools 2026-12-18).
  */
-import type { OwnProfile } from "@frenzsave/sdk";
+import { profileShareUrl, type OwnProfile } from "@frenzsave/sdk";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
 import { createContext, useCallback, useContext, useRef, useState } from "react";
@@ -563,7 +563,7 @@ function SignedIn({
             flex
             onPress={() =>
               void Share.share({
-                message: `${env.apiBaseUrl}/u/${p.handle}`,
+                message: profileShareUrl(env.apiBaseUrl, p.handle),
               }).catch(() => undefined)
             }
           />

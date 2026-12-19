@@ -7,7 +7,7 @@
  * Posting a new exclusive post is on frenzsave.com for now: the composer makes the blurred preview clip in the browser
  * (lib/media/make-blur-clip.ts), which the app can't yet. Planned for the app; never implied as done.
  */
-import type { AppExclusive, SubEarningsView, SubGalleryPage } from "@frenzsave/sdk";
+import { profileShareUrl, type AppExclusive, type SubEarningsView, type SubGalleryPage } from "@frenzsave/sdk";
 import { useIsFocused, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Platform, Share, View } from "react-native";
@@ -24,7 +24,7 @@ import { HowExclusiveWorks } from "./HowExclusiveWorks";
 
 type Owner = NonNullable<AppExclusive["owner"]>;
 
-export const exclusiveLink = (handle: string) => `${env.apiBaseUrl}/u/${encodeURIComponent(handle)}?tab=sub`;
+export const exclusiveLink = (handle: string) => `${profileShareUrl(env.apiBaseUrl, handle)}?tab=sub`;
 
 function Figure({ value, label }: { value: string; label: string }) {
   return (

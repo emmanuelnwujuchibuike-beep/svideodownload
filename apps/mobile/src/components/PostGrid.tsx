@@ -7,7 +7,9 @@ import {
 } from "react-native";
 
 import { Icon } from "@/components/ui";
+import { prefetchPost } from "@/features/feed/post-prefetch";
 import { MatureCover } from "@/features/mature/MatureCover";
+import { getApi } from "@/lib/api";
 import { useTheme } from "@/theme/ThemeProvider";
 
 /** What a grid tile needs — a profile tile or an Explore/search post. */
@@ -47,6 +49,8 @@ export function PostGrid({
               t.mediaKind === "video" ? "Open video" : "Open post"
             }
             disabled={!onOpen}
+            // the post starts loading on finger-down, so a video opens playing (features/feed/post-prefetch.ts)
+            onPressIn={onOpen ? () => prefetchPost(t.id, (id) => getApi().postItem(id)) : undefined}
             onPress={() => onOpen?.(t.id)}
             style={({ pressed }) => ({
               width: size,

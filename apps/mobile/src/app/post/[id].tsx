@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/auth/AuthProvider";
 import { AppText, Button, Notice } from "@/components/ui";
 import { toggled } from "@/features/feed/feed-state";
+import { takePrefetchedPost } from "@/features/feed/post-prefetch";
 import { FeedCard } from "@/features/feed/FeedCard";
 import { CommentComposer, CommentRow, groupHas, messageFor, POSTED_TINT_MS } from "@/features/comments/CommentParts";
 import { getApi } from "@/lib/api";
@@ -31,6 +32,8 @@ type Loaded = {
   key: string;
   item: FeedItem | null;
   comments: CommentsResponse | null;
+  /** false while the comments are still on their way (the post is already drawn) */
+  commentsDone: boolean;
   error: string | null;
 };
 
@@ -57,23 +60,29 @@ export default function PostScreen() {
     if (!id) return;
     let live = true;
     const api = getApi();
-    Promise.allSettled([api.postItem(id), api.comments(id)]).then(([p, c]) => {
-      if (!live) return;
-      setLoaded({
-        key,
-        item: p.status === "fulfilled" ? p.value : null,
-        comments: c.status === "fulfilled" ? c.value : null,
-        error:
-          p.status === "rejected"
-            ? messageFor(p.reason, "This post isn't available.")
-            : null,
-      });
-      setItem(null);
+    // the post is drawn the moment it arrives (its video starts at once); comments follow on their own. A post the
+    // grid started loading on finger-down is taken over, never asked for twice (post-prefetch.ts).
+    const postReq = (nonce === 0 ? takePrefetchedPost(id) : null) ?? api.postItem(id);
+    const commentsReq = api.comments(id);
+    postReq.then(
+      (value) => {
+        if (!live) return;
+        setLoaded((prev) => (prev?.key === key && prev.commentsDone ? prev : { key, item: value, comments: null, commentsDone: false, error: null }));
+        setItem(null);
+      },
+      (reason) => {
+        if (!live) return;
+        setLoaded({ key, item: null, comments: null, commentsDone: true, error: messageFor(reason, "This post isn't available.") });
+      },
+    );
+    void Promise.allSettled([postReq, commentsReq]).then(([p, c]) => {
+      if (!live || p.status !== "fulfilled") return;
+      setLoaded({ key, item: p.value, comments: c.status === "fulfilled" ? c.value : null, commentsDone: true, error: null });
     });
     return () => {
       live = false;
     };
-  }, [id, key]);
+  }, [id, key, nonce]);
 
   // after posting, the page stays on screen while the fresh comments load — never a spinner in its place
   const current = loaded?.key === key || (posted && loaded?.key.startsWith(`${id}|`)) ? loaded : null;
@@ -142,7 +151,9 @@ export default function PostScreen() {
               }}
             >
               <AppText variant="heading">Comments</AppText>
-              {!comments ? (
+              {!comments && current?.commentsDone === false ? (
+                <ActivityIndicator style={{ marginVertical: theme.spacing.md }} color={theme.colors.textSecondary} />
+              ) : !comments ? (
                 <Notice tone="error">{"Comments couldn't load."}</Notice>
               ) : comments.comments.length ? (
                 comments.comments.map((c) => (

@@ -26,7 +26,7 @@ describe("History viewer", () => {
     expect(takeViewerQueue("z")).toEqual(["z"]);
   });
   it("a save keeps its Photos id so History can play it, and the viewer never uses the iOS player", () => {
-    const save = readFileSync(resolve(__dirname, "../../app/scan-rewatch.tsx"), "utf8");
+    const save = readFileSync(resolve(__dirname, "../scan-rewatch/save-items.ts"), "utf8");
     expect(save).toMatch(/const asset = await Asset\.create\(file\.uri\)/);
     expect(save).toMatch(/assetId: asset\.id/);
     const viewer = readFileSync(resolve(__dirname, "../../app/history-view.tsx"), "utf8");

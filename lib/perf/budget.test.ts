@@ -890,7 +890,11 @@ const FULL_ENTRY_CEILINGS: Record<string, number> = {
   // or image"). A photo seen in the feed, and a video whose autoplay the phone blocked, never counted a view. The fix is
   // one effect in the feed card that loads the counter AFTER paint (its own chunk, features/feed/use-seen-view.ts) and
   // one in the photo viewer; what is left in the first load is that effect and its chunk reference: measured 331 kB.
-  "/(app)/home/page": 331 * 1024,
+  // 2026-12-19 — JUSTIFIED RAISE, +1 kB (owner, 0363: "your post becomes the ad" — the Promote action in the post menu, and
+  // the comment parity the owner asked for). Before raising, /home was cut: FrenzsaveError and the transport moved out of
+  // the full client (lib/sdk/transport.ts, browser-actions.ts) so home's cards no longer carry every SDK method. What is
+  // left over the old line is the Promote item and its Megaphone icon: measured 339,028 B (84 B over 331 kB).
+  "/(app)/home/page": 332 * 1024,
 };
 
 describe("ancestorEntries", () => {

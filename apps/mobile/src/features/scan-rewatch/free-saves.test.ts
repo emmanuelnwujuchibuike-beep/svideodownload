@@ -31,7 +31,7 @@ describe("0359: saving in the app is for Pro; 5 free saves per account and phone
     expect(saveErrorMessage(new Error("Unable to download file: 403"))).not.toBe(FREE_SAVES_USED_UP);
   });
   it("the download sends the install id; the id is random 32-hex", () => {
-    expect(read("apps/mobile/src/app/scan-rewatch.tsx")).toMatch(/"X-Frenz-Device": device/);
+    expect(read("apps/mobile/src/features/scan-rewatch/save-items.ts")).toMatch(/"X-Frenz-Device": device/);
     expect(read("lib/sdk/transport.ts")).toMatch(/headers\["X-Frenz-Device"\] = device/);
     expect(newDeviceId()).toMatch(/^[0-9a-f]{32}$/);
     expect(newDeviceId()).not.toBe(newDeviceId());

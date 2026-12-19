@@ -647,6 +647,8 @@ export interface AppConfig {
   mediaSaving: boolean;
   /** 0359: Pro saves freely; a free member has `freeLimit` saves per account and phone. Null when signed out. */
   saves?: { pro: boolean; freeLimit: number; freeUsed: number } | null;
+  /** Multiple links in Scan & Rewatch: the admin's switch and how many links this plan may add. Null signed out. */
+  multiLinks?: { enabled: boolean; sourceLimit: number; fetchConcurrency: number; upsellMessage: string } | null;
 }
 
 /** GET /api/v1/app/ai-showcase — one Frenz AI showcase slide the admin edits (lib/ai/showcase/slides.ts). */

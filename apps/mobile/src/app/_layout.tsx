@@ -76,6 +76,7 @@ function RootStack() {
           options={{ title: "", presentation: "modal" }}
         />
         <Stack.Screen name="scan-rewatch" options={{ title: "" }} />
+        <Stack.Screen name="multi-save" options={{ title: "" }} />
         <Stack.Screen name="wallpapers" options={{ title: "" }} />
         <Stack.Screen name="reels" options={{ headerShown: false, animation: "fade_from_bottom" }} />
         <Stack.Screen name="create/post" options={{ title: "" }} />

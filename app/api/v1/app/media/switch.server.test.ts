@@ -61,7 +61,12 @@ describe("app media saving behind the admin switch", () => {
   });
 
   it("OFF (the default): config says no, both routes refuse with the app's sentence and touch nothing", async () => {
-    expect((await (await config.GET(new Request("https://x"))).json()).data).toEqual({ mediaSaving: false, saves: { pro: false, freeLimit: 5, freeUsed: 2 } });
+    expect((await (await config.GET(new Request("https://x"))).json()).data).toEqual({
+      mediaSaving: false,
+      saves: { pro: false, freeLimit: 5, freeUsed: 2 },
+      // Multiple links: the website's batch policy for this plan (defaults here — no admin settings in the test)
+      multiLinks: { enabled: true, sourceLimit: 3, fetchConcurrency: 2, upsellMessage: "Pro supports up to 6 sources per batch with unlimited batch downloads and no reward ads." },
+    });
     for (const res of [await preview(), await fetchFile()]) {
       expect(res.status).toBe(403);
       expect((await res.json()).error.message).toMatch(/can't save media from other apps or sites/);

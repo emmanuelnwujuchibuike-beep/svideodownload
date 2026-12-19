@@ -2,7 +2,7 @@ import "server-only";
 
 import { after } from "next/server";
 
-import { isAdult } from "@/lib/age/server";
+import { canSeeMature, isAdult, matureAccess } from "@/lib/age/server";
 import { makeSizedWebp } from "@/lib/media/thumbnail";
 import { abortPrivateMultipart, completePrivateMultipart, deletePrivate, deleteR2, hasPrivateR2, presignPrivateGet, presignPrivatePart, presignPrivatePut, r2PublicUrl, readPrivatePrefix, startPrivateMultipart } from "@/lib/storage/r2";
 import { SUB_MAX_VIDEO_BYTES } from "@/lib/sub/upload-check";
@@ -72,9 +72,11 @@ const PAGE = 24;
 const IMAGE_EXT = new Set(["jpg", "jpeg", "png", "webp", "avif", "gif"]);
 const VIDEO_EXT = new Set(["mp4", "webm", "mov"]);
 
-export type Fail = { ok: false; error: string; status: number; code?: "age_required" };
+export type Fail = { ok: false; error: string; status: number; code?: "age_required" | "mature_off" };
 const fail = (error: string, status = 400): Fail => ({ ok: false, error, status });
 const AGE_REQUIRED: Fail = { ok: false, error: "Confirm your age to see this post.", status: 403, code: "age_required" };
+/** An adult who hasn't turned "Show mature content" on (owner 2026-12-18: labelled like X, off until they turn it on). */
+const MATURE_OFF: Fail = { ok: false, error: "This post is labelled Mature. Turn on Show mature content to see it.", status: 403, code: "mature_off" };
 /** 0261 (owner 2026-10-18: "should cover both users making post and viewers") — a creator marks a post Mature only after confirming 18+ */
 const AGE_REQUIRED_TO_POST: Fail = { ok: false, error: "Confirm you're 18 or older to post Mature content.", status: 403, code: "age_required" };
 
@@ -282,6 +284,8 @@ export interface SubPostCard {
   mature?: true;
   /** 0261: Mature and this viewer hasn't confirmed they're 18+ — no media, preview, caption or cover was sent */
   ageLocked?: true;
+  /** an adult who hasn't turned "Show mature content" on: the tile asks them to turn it on, not for their age */
+  matureOff?: true;
   /**
    * 0263 (owner, REQUIRED): for a viewer WITHOUT access, the post's heavily blurred 20 px preview — a data
    * URL made on the server. The only picture of the post they ever receive; never a link to the file.
@@ -346,7 +350,9 @@ export async function listSubPosts(creatorId: string, viewerId: string | null, b
   const rows = (postsR.data ?? []) as unknown as Row[];
   const page = rows.slice(0, PAGE);
   // 0261: a Mature post is withheld from anyone but the creator and a viewer who confirmed they're 18+ — asked once, only when the page has one
-  const adult = isCreator || !page.some((r) => r.mature === true) ? true : await isAdult(viewerId).catch(() => false);
+  // owner 2026-12-18: Mature opens only for an adult who turned "Show mature content" on; matureOff = an adult who hasn't
+  const mature = isCreator || !page.some((r) => r.mature === true) ? ("ok" as const) : await matureAccess(viewerId).catch(() => "age" as const);
+  const adult = mature === "ok";
   const ageLocked = (r: Row) => r.mature === true && !adult;
   const ids = page.map((r) => r.id as string);
   const opening = access && !!viewerId && hasPrivateR2;
@@ -443,7 +449,7 @@ export async function listSubPosts(creatorId: string, viewerId: string | null, b
     );
   }
   return {
-    posts: page.map((r) => ({ id: r.id as string, ...(access ? { audience: audienceOf(r.audience) } : {}), ...(r.mature === true ? { mature: true as const } : {}), ...(ageLocked(r) ? { ageLocked: true as const } : {}), ...(!access && !isCreator && blurs.has(r.id as string) ? { blurUrl: blurs.get(r.id as string)! } : {}), ...(!access && !isCreator && blurVideos.has(r.id as string) ? { blurVideoUrl: blurVideos.get(r.id as string)! } : {}), ...(!access && !isCreator && slides.has(r.id as string) ? { slides: slides.get(r.id as string)! } : {}), ...(levels.has(r.id as string) ? { blurLevel: levels.get(r.id as string)! } : {}), caption: access && !ageLocked(r) ? ((r.caption as string | null) ?? null) : null, coverUrl: ageLocked(r) ? null : ((r.cover_url as string | null) ?? null), items: counts.get(r.id as string)?.n ?? 0, hasVideo: counts.get(r.id as string)?.video ?? false, createdAt: r.created_at as string, ...(r.status === "archived" ? { removed: true } : {}), ...(opened.has(r.id as string) ? { open: opened.get(r.id as string) } : {}), ...(thumbs.has(r.id as string) ? { thumbUrl: thumbs.get(r.id as string) } : {}) })),
+    posts: page.map((r) => ({ id: r.id as string, ...(access ? { audience: audienceOf(r.audience) } : {}), ...(r.mature === true ? { mature: true as const } : {}), ...(ageLocked(r) ? { ageLocked: true as const } : {}), ...(ageLocked(r) && mature === "setting" ? { matureOff: true as const } : {}), ...(!access && !isCreator && blurs.has(r.id as string) ? { blurUrl: blurs.get(r.id as string)! } : {}), ...(!access && !isCreator && blurVideos.has(r.id as string) ? { blurVideoUrl: blurVideos.get(r.id as string)! } : {}), ...(!access && !isCreator && slides.has(r.id as string) ? { slides: slides.get(r.id as string)! } : {}), ...(levels.has(r.id as string) ? { blurLevel: levels.get(r.id as string)! } : {}), caption: access && !ageLocked(r) ? ((r.caption as string | null) ?? null) : null, coverUrl: ageLocked(r) ? null : ((r.cover_url as string | null) ?? null), items: counts.get(r.id as string)?.n ?? 0, hasVideo: counts.get(r.id as string)?.video ?? false, createdAt: r.created_at as string, ...(r.status === "archived" ? { removed: true } : {}), ...(opened.has(r.id as string) ? { open: opened.get(r.id as string) } : {}), ...(thumbs.has(r.id as string) ? { thumbUrl: thumbs.get(r.id as string) } : {}) })),
     access,
     isCreator,
     next: rows.length > PAGE ? encodeSubCursor(page[page.length - 1]!.created_at as string, page[page.length - 1]!.id as string) : null,
@@ -485,7 +491,10 @@ export async function openSubPost(postId: string, viewerId: string | null): Prom
   // Part 3: a HIDDEN post answers a viewer without access exactly like a post that does not exist
   if (!access) return visibleTo(gate.audience, false) ? fail("Subscribe to see this post.", 403) : fail("This post isn't available.", 404);
   // 0261: a Mature post opens only for the creator or a viewer who confirmed they're 18+
-  if (gate.mature && viewerId !== gate.creatorId && !(await isAdult(viewerId).catch(() => false))) return AGE_REQUIRED;
+  if (gate.mature && viewerId !== gate.creatorId) {
+    const m = await matureAccess(viewerId).catch(() => "age" as const);
+    if (m !== "ok") return m === "setting" ? MATURE_OFF : AGE_REQUIRED;
+  }
   if (!hasPrivateR2) return fail("Private storage isn't available right now.", 503);
   // 0265: one view per viewer per day, for the creator's Top exclusive posts — after the answer, never slowing it
   after(() => recordSubPostView(postId, gate.creatorId, viewerId));
@@ -645,7 +654,7 @@ export async function previewSubPost(postId: string, viewerId: string | null): P
   const db = createAdminClient();
   const access = viewerId ? viewerId === gate.creatorId || (await hasActiveSub(viewerId, gate.creatorId)) : false;
   if (!access && !visibleTo(gate.audience, false)) return fail("This post isn't available.", 404);
-  const adult = !gate.mature || (viewerId ? await isAdult(viewerId).catch(() => false) : false);
+  const adult = !gate.mature || viewerId === gate.creatorId || (viewerId ? await canSeeMature(viewerId).catch(() => false) : false);
   const [{ data: prof }, { data: post }, { data: media }, blurs, clips] = await Promise.all([
     db.from("profiles").select("handle, display_name, avatar_url").eq("id", gate.creatorId).maybeSingle(),
     db.from("sub_posts").select("cover_url").eq("id", postId).maybeSingle(),

@@ -205,8 +205,8 @@ export function DiscoveryControls({
         <div className="space-y-2.5">
           <ToggleRow
             icon={ShieldAlert}
-            title="Sensitive content"
-            desc="Include mature-flagged posts in your feeds and Explore (off by default)"
+            title="Show mature content"
+            desc="Posts labelled Mature in your feeds, Explore and Exclusive. 18+ only, off by default. Mature is never sexually explicit."
             on={sensitive}
             onToggle={() => void toggleSensitive()}
           />

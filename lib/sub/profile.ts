@@ -48,6 +48,8 @@ export async function subTabFor(creatorId: string, creatorName: string, viewerId
       const creator = creatorR.data as { is_suspended?: boolean; is_hidden?: boolean } | null;
       if (!creator || creator.is_suspended) return null;
       const offering = isAccountVisibleTo(flagsOf(creator), "stranger");
+      // 0360: price "as inquiry" — no price leaves the server; the card offers Inquire (app/api/sub/inquire)
+      if (offering && settings.pricingMode === "inquiry" && settings.inquiryMessage) return { creatorName, signedIn: !!viewerId, bounds, quote: null, settings: null, inquiry: true };
       const c = offering && settings.priceCents ? subscriptionCharge(settings.priceCents, cfg.purchaseFeePercent) : null;
       // 0277: every duration on offer with its best live promotion — the same numbers checkout charges
       const promos = c && settings.bundlesReady ? await activePromotions(creatorId) : { rules: [], live: {}, names: {} };
@@ -66,7 +68,7 @@ export async function subTabFor(creatorId: string, creatorName: string, viewerId
       signedIn: !!viewerId,
       bounds,
       quote: c ? { priceCents: c.priceCents, feeCents: c.feeCents, totalCents: c.totalCents, feePercent: cfg.purchaseFeePercent, periodDays: cfg.periodDays } : null,
-      settings: { priceCents: settings.priceCents, active: settings.active, setupStep: settings.setupStep, setupCompleted: settings.setupCompleted, promoDismissed: settings.promoDismissed, notifySubscribed: settings.notifySubscribed, bundlePrices: { 3: settings.bundlePrices[3], 6: settings.bundlePrices[6], 12: settings.bundlePrices[12] }, bundlesReady: settings.bundlesReady },
+      settings: { priceCents: settings.priceCents, active: settings.active, setupStep: settings.setupStep, setupCompleted: settings.setupCompleted, promoDismissed: settings.promoDismissed, notifySubscribed: settings.notifySubscribed, bundlePrices: { 3: settings.bundlePrices[3], 6: settings.bundlePrices[6], 12: settings.bundlePrices[12] }, bundlesReady: settings.bundlesReady, pricingMode: settings.pricingMode, inquiryMessage: settings.inquiryMessage },
     };
   } catch {
     // a non-critical read: no tab beats a broken profile

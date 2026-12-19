@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isAdult } from "@/lib/age/server";
+import { canSeeMature } from "@/lib/age/server";
 import { giftCommentId, type CommentGift } from "@/lib/gift/comment-gifts";
 import { loadCommentGifts } from "@/lib/gift/comment-gifts-server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -28,7 +28,7 @@ async function access(postId: string, userId: string | null): Promise<{ ok: true
     return visibleTo(gate.audience, false) ? fail("Subscribe to like and comment.", 403) : fail("This post isn't available.", 404);
   }
   // 0261: a Mature post's likes and comments follow the post — the creator, or a subscriber who confirmed they're 18+
-  if (gate.mature && userId !== gate.creatorId && !(await isAdult(userId).catch(() => false))) return { ok: false, error: "Confirm your age to see this post.", status: 403, code: "age_required" };
+  if (gate.mature && userId !== gate.creatorId && !(await canSeeMature(userId).catch(() => false))) return { ok: false, error: "This post is labelled Mature. Confirm your age and turn on Show mature content to see it.", status: 403, code: "age_required" };
   return { ok: true, creatorId: gate.creatorId };
 }
 

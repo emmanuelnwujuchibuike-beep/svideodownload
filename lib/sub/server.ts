@@ -27,6 +27,7 @@ import { checkoutBlockedByActive, RENEW_WINDOW_DAYS } from "./lifecycle";
 import { BUNDLE_MONTHS, isSubMonths, parseBundlePrices, periodDaysFor, promotionEligible, promotionPriceCents, regularPriceFor, subOptions, validateBundlePrice, type BundlePrices, type SubMonths, type SubOption } from "./pricing";
 import { activePromotions, promotionCounts, promotionForCheckout } from "./promotions";
 import { profilePath } from "@/lib/social/profile-url";
+import { cleanInquiryMessage, inquiryReady, isPricingMode, type PricingMode } from "./inquiry-rules";
 
 /**
  * SUB — paid subscriptions and SUB withdrawals (owner brief 2026-10-11, 0227).
@@ -73,6 +74,9 @@ export interface SubSettings {
   bundlePrices: BundlePrices;
   /** 0277 has run: bundles and promotions can be saved and sold */
   bundlesReady: boolean;
+  /** 0360: show the price, or "Inquire" with the creator's auto message */
+  pricingMode: PricingMode;
+  inquiryMessage: string | null;
 }
 
 export type NotifyMode = "off" | "push" | "email" | "both";
@@ -93,13 +97,17 @@ export async function getSubSettings(creatorId: string): Promise<SubSettings & {
   if (res.error && MISSING(res.error.message)) res = (await db.from("creator_membership_settings").select(base).eq("creator_id", creatorId).maybeSingle()) as typeof res;
   const { data, error } = res;
   const r = (data ?? {}) as Row;
-  return { priceCents: (r.sub_price_cents as number | null) ?? null, active: !!r.sub_active, setupStep: Number(r.setup_step ?? 0), setupCompleted: !!r.setup_completed_at, open: !!r.open, welcome: (r.welcome as string | null) ?? null, promoDismissed: !!r.promo_dismissed_at, notifySubscribed: isNotifyMode(r.notify_subscribed) ? r.notify_subscribed : "both", bundlePrices: parseBundlePrices(r.bundle_prices), bundlesReady: bundlesReady && !error, ready: !error };
+  // 0360's columns, read apart so an older database answers "price" without touching the reads above
+  const inq = await db.from("creator_membership_settings").select("pricing_mode, inquiry_message").eq("creator_id", creatorId).maybeSingle();
+  const q = (inq.error ? {} : (inq.data ?? {})) as Row;
+  const inquiry = { pricingMode: isPricingMode(q.pricing_mode) ? q.pricing_mode : ("price" as const), inquiryMessage: (q.inquiry_message as string | null) ?? null };
+  return { ...inquiry, priceCents: (r.sub_price_cents as number | null) ?? null, active: !!r.sub_active, setupStep: Number(r.setup_step ?? 0), setupCompleted: !!r.setup_completed_at, open: !!r.open, welcome: (r.welcome as string | null) ?? null, promoDismissed: !!r.promo_dismissed_at, notifySubscribed: isNotifyMode(r.notify_subscribed) ? r.notify_subscribed : "both", bundlePrices: parseBundlePrices(r.bundle_prices), bundlesReady: bundlesReady && !error, ready: !error };
 }
 
 export type BundlePricesPatch = Partial<Record<"3" | "6" | "12", number | null>>;
 
 /** Saves setup progress and the price. Completing setup needs a valid price; it never grants payout eligibility. */
-export async function saveSubSettings(creatorId: string, patch: { priceCents?: number; step?: number; complete?: boolean; active?: boolean; open?: boolean; welcome?: string | null; dismissPromo?: boolean; notifySubscribed?: string; bundlePrices?: BundlePricesPatch }): Promise<Result<{ settings: SubSettings }>> {
+export async function saveSubSettings(creatorId: string, patch: { priceCents?: number; step?: number; complete?: boolean; active?: boolean; open?: boolean; welcome?: string | null; dismissPromo?: boolean; notifySubscribed?: string; bundlePrices?: BundlePricesPatch; pricingMode?: string; inquiryMessage?: string | null }): Promise<Result<{ settings: SubSettings }>> {
   const cfg = await subConfig();
   const db = createAdminClient();
   const current = await getSubSettings(creatorId);
@@ -146,6 +154,21 @@ export async function saveSubSettings(creatorId: string, patch: { priceCents?: n
       next[String(m)] = v;
     }
     cols.bundle_prices = next;
+  }
+  // 0360: price or inquiry. Inquiry needs an auto message to send — the one saved, or the one in this patch.
+  if (patch.inquiryMessage !== undefined) {
+    const m = cleanInquiryMessage(patch.inquiryMessage);
+    if (!m.ok) return fail(m.error);
+    cols.inquiry_message = m.value;
+  }
+  if (patch.pricingMode !== undefined) {
+    if (!isPricingMode(patch.pricingMode)) return fail("Choose price or inquiry.");
+    cols.pricing_mode = patch.pricingMode;
+  }
+  if (patch.pricingMode !== undefined || patch.inquiryMessage !== undefined) {
+    const mode = (cols.pricing_mode as PricingMode | undefined) ?? current.pricingMode;
+    const message = cols.inquiry_message !== undefined ? (cols.inquiry_message as string | null) : current.inquiryMessage;
+    if (!inquiryReady(mode, message)) return fail("Write the message people get when they inquire.");
   }
   if (patch.dismissPromo !== undefined) cols.promo_dismissed_at = patch.dismissPromo ? new Date().toISOString() : null;
   if (patch.welcome !== undefined) {

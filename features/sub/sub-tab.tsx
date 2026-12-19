@@ -49,6 +49,9 @@ export interface SubOwnerSettings {
   bundlePrices?: BundlePrices;
   /** 0277 has run: bundles and promotions can be saved */
   bundlesReady?: boolean;
+  /** 0360: show the price, or "Inquire" with the auto message */
+  pricingMode?: "price" | "inquiry";
+  inquiryMessage?: string | null;
 }
 
 export interface SubBounds {
@@ -66,10 +69,12 @@ export function SubTab({
   isOwner,
   signedIn,
   quote,
+  inquiry,
   settings,
   bounds,
   onLiveChange,
 }: {
+  inquiry?: boolean;
   /** tells the profile's "Get paid" card when setup has gone live (or been paused) */
   onLiveChange?: (live: boolean) => void;
   creatorId: string;
@@ -157,7 +162,7 @@ export function SubTab({
           <SubscriberAnnouncements creatorId={creatorId} />
         </>
       ) : null}
-      <SubGallery key={galleryKey} creatorId={creatorId} creatorName={creatorName} quote={isOwner ? null : quote} signedIn={signedIn} loginNext={loginNext} />
+      <SubGallery key={galleryKey} creatorId={creatorId} creatorName={creatorName} quote={isOwner ? null : quote} inquiry={!isOwner && !!inquiry} signedIn={signedIn} loginNext={loginNext} />
       {composing ? <SubComposer onClose={() => setComposing(false)} onPosted={() => {
             forgetSubPosts(creatorId);
             setGalleryKey((k) => k + 1);

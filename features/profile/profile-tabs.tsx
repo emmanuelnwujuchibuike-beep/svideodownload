@@ -34,8 +34,10 @@ export interface SubTabData {
   signedIn: boolean;
   /** 0277: `options` — every prepaid duration on offer (1 / 3 / 6 / 12 months) with its promotion, from the server */
   quote: { priceCents: number; feeCents: number; totalCents: number; feePercent: number; periodDays: number; options?: SubOption[] } | null;
-  settings: { priceCents: number | null; active: boolean; setupStep: number; setupCompleted: boolean; promoDismissed?: boolean; notifySubscribed?: "off" | "push" | "email" | "both"; bundlePrices?: BundlePrices; bundlesReady?: boolean } | null;
+  settings: { priceCents: number | null; active: boolean; setupStep: number; setupCompleted: boolean; promoDismissed?: boolean; notifySubscribed?: "off" | "push" | "email" | "both"; bundlePrices?: BundlePrices; bundlesReady?: boolean; pricingMode?: "price" | "inquiry"; inquiryMessage?: string | null } | null;
   bounds: { minPriceCents: number; maxPriceCents: number; purchaseFeePercent: number; withdrawalFeePercent: number };
+  /** 0360: the creator set their price "as inquiry": the card shows Inquire, never a price */
+  inquiry?: boolean;
 }
 
 /** The post-backed sections this component renders from its own datasets. */
@@ -223,7 +225,7 @@ export function ProfileTabs({
   }, [bar, springs]);
 
   const renderPanel = (active: string) => {
-    if (active === SUB_TAB_KEY && sub) return <SubTab onLiveChange={setSubLive} creatorId={ownerId} creatorName={sub.creatorName} handle={handle} isOwner={isOwner} signedIn={sub.signedIn} quote={sub.quote} settings={sub.settings} bounds={sub.bounds} />;
+    if (active === SUB_TAB_KEY && sub) return <SubTab onLiveChange={setSubLive} creatorId={ownerId} creatorName={sub.creatorName} handle={handle} isOwner={isOwner} signedIn={sub.signedIn} quote={sub.quote} inquiry={!!sub.inquiry} settings={sub.settings} bounds={sub.bounds} />;
     if (!POST_TABS.has(active)) return panels?.[active] ?? null;
     if (active === "downloads" && isOwner) return <DownloadsTab emptyText={empty.downloads!} />;
     if (active === "collections") return <CollectionsTab ownerId={ownerId} isOwner={isOwner} emptyText={empty.collections!} />;

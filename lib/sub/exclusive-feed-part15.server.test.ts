@@ -344,7 +344,7 @@ describe("the server-rendered first page", () => {
     expect(fn).toContain("posts: []");
     expect(fn).not.toMatch(/presign|mediaOf|exclusiveFeed\(/);
     // and a visitor (no viewer) is never shown a Mature cover
-    expect(lib).toContain("(viewerId ? isAdult(viewerId).catch(() => false) : Promise.resolve(false))");
+    expect(lib).toContain("(viewerId ? await canSeeMature(viewerId).catch(() => false) : false)");
   });
 
   it("teeth: a cached variant is caught", () => {

@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { readAgeState, recordAgeCheck } from "@/lib/age/server";
 import { trackLimiter } from "@/lib/rate-limit";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,11 +17,9 @@ export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
 /** GET — this member's answer: adult, minor (with the day they may answer again) or none. */
-export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export async function GET(request: Request) {
+  // Website cookie or the native app's Bearer token; either is verified with getUser.
+  const { user } = await getRequestSupabase(request);
   if (!user) return NextResponse.json({ status: "none", eligibleOn: null }, { headers: NO_STORE });
   return NextResponse.json(await readAgeState(user.id), { headers: NO_STORE });
 }
@@ -30,10 +28,8 @@ const body = z.object({ birthDate: z.string().max(10), confirm: z.boolean() }).s
 
 /** POST { birthDate: "YYYY-MM-DD", confirm } — answer the check. An adult answer is final; a minor's stands until they turn 18. */
 export async function POST(req: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Website cookie or the native app's Bearer token; either is verified with getUser.
+  const { user } = await getRequestSupabase(req);
   if (!user) return NextResponse.json({ ok: false, error: "Sign in to confirm your age." }, { status: 401, headers: NO_STORE });
   const { success } = await trackLimiter.limit(`age-check:${user.id}`);
   if (!success) return NextResponse.json({ ok: false, error: "Too many tries — wait a moment." }, { status: 429, headers: NO_STORE });

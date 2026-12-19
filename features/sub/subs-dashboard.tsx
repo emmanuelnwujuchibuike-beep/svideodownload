@@ -20,6 +20,7 @@ const CreatorAnnouncements = dynamic(() => import("@/features/sub/announcements"
 const CreatorNotifySettings = dynamic(() => import("@/features/sub/creator-notify-settings").then((m) => m.CreatorNotifySettings), { ssr: false });
 const SubWithdrawSheet = dynamic(() => import("@/features/sub/sub-withdraw").then((m) => m.SubWithdrawSheet), { ssr: false });
 // 0277: bundles and promotions — loaded only when their panel opens
+const CreatorInquirySettings = dynamic(() => import("@/features/sub/creator-inquiry-settings").then((m) => m.CreatorInquirySettings), { ssr: false });
 const SubBundleEditor = dynamic(() => import("@/features/sub/sub-bundle-editor").then((m) => m.SubBundleEditor), { ssr: false });
 const SubPromotions = dynamic(() => import("@/features/sub/sub-promotions").then((m) => m.SubPromotions), { ssr: false });
 const NO_BUNDLES = { 3: null, 6: null, 12: null } as const;
@@ -174,6 +175,7 @@ export function SubsDashboard({ creatorId, handle, settings: initial, bounds }: 
             </div>
             {!priceOk && price ? <p className="m-0 mt-1 text-[12.5px] text-rose-600 dark:text-rose-400">Choose from {usd(bounds.minPriceCents)} to {usd(bounds.maxPriceCents)}.</p> : null}
             <SubBundleEditor monthlyCents={settings.priceCents} initial={settings.bundlePrices ?? NO_BUNDLES} bounds={bounds} ready={!!settings.bundlesReady} onSaved={(b) => setSettings({ ...settings, bundlePrices: b })} />
+            <CreatorInquirySettings initialMode={settings.pricingMode ?? "price"} initialMessage={settings.inquiryMessage ?? null} onSaved={(pricingMode, inquiryMessage) => setSettings({ ...settings, pricingMode, inquiryMessage })} />
           </div>
         ) : null}
         <Row icon={<BadgePercent className="h-[18px] w-[18px]" />} label="Promotions" expanded={panel === "promotions"} onClick={() => open("promotions")} />

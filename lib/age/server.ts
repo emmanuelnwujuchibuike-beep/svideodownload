@@ -96,3 +96,25 @@ export async function resetAgeCheck(userId: string): Promise<{ ok: true; cleared
   if (error) return /schema cache|does not exist/i.test(error.message) ? { ok: false, error: "Age checks arrive with the next update.", status: 503 } : { ok: false, error: "Couldn't reset that.", status: 500 };
   return { ok: true, cleared: before.status === "none" ? null : before };
 }
+
+/*
+ * Mature (18+) exclusive posts, X-style (owner 2026-12-18): a Mature post is labelled, and it reaches a viewer only
+ * when they are an adult (the age check) AND have turned "Show mature content" on (user_home_preferences
+ * .sensitive_content, the same switch as the home feed's). Off is the default. Mature is never sexually explicit (0261).
+ * "age": the check isn't answered as adult; "setting": an adult who hasn't turned it on. Fails closed.
+ */
+export type MatureAccess = "ok" | "age" | "setting";
+
+export async function matureAccess(userId: string | null): Promise<MatureAccess> {
+  if (!userId) return "age";
+  const [age, pref] = await Promise.all([
+    readAgeState(userId),
+    createAdminClient().from("user_home_preferences").select("sensitive_content").eq("user_id", userId).maybeSingle(),
+  ]);
+  if (age.status !== "adult") return "age";
+  return !pref.error && (pref.data as Row | null)?.sensitive_content === true ? "ok" : "setting";
+}
+
+export async function canSeeMature(userId: string | null): Promise<boolean> {
+  return (await matureAccess(userId)) === "ok";
+}

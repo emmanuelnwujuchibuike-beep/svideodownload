@@ -17,6 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
+import { FrenzsaveError } from "./error";
 import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiImageToVideoInput, AiVideoFeature, AiQuoteAnswer, LipSyncConfigView, LipSyncQuoteAnswer, LipSyncQuoteView, LipSyncCreateInput, LipSyncCreated, VoiceCloneConfigView, VoiceCloneView, VoiceCloneCreated, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, PromoteMenu, PromoteInput, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AiShowcaseSlide, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish, StoryRing, StoryViewers, AgeState, ExclusiveFeedPage, ExclusivePostOpen, ExclusiveOwnerSettings, SubGalleryPage, SubWalletPayResult, SubEarningsView, SubEarningsOverview, ExclusivePostInput, ExclusiveMultipartStep, CommentExtras, MyStickers, VideoStickerClip, VideoStickerInput, AppWallpapers, AssistantTurn, AiWriteInput, AiWriteResult, HubSection, ProfileHubKey } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
@@ -41,20 +42,7 @@ export interface FrenzsaveClientOptions {
   getDeviceId?: () => Promise<string | null>;
 }
 
-export class FrenzsaveError extends Error {
-  readonly code: string;
-  readonly status: number;
-  readonly details?: unknown;
-  readonly requestId?: string;
-  constructor(code: string, message: string, status: number, details?: unknown, requestId?: string) {
-    super(message);
-    this.name = "FrenzsaveError";
-    this.code = code;
-    this.status = status;
-    this.details = details;
-    this.requestId = requestId;
-  }
-}
+export { FrenzsaveError };
 
 interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";

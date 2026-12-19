@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { toast } from "@/features/ui/toast";
-import { FrenzsaveError } from "@/lib/sdk";
+import { FrenzsaveError } from "@/lib/sdk/error";
 import { springs } from "@/lib/motion/springs";
 import { audienceSpec, type RepostAudience } from "@/lib/social/repost/audience";
 import { editRepostCaption, toggleRepost } from "@/lib/social/repost-store";

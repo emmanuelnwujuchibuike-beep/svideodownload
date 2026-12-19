@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { toast } from "@/features/ui/toast";
-import { FrenzsaveError } from "@/lib/sdk";
+import { FrenzsaveError } from "@/lib/sdk/error";
 import { springs } from "@/lib/motion/springs";
 import { haptic } from "@/lib/motion/haptics";
 import {

@@ -5,7 +5,7 @@
  */
 import { FrenzsaveError, type AiJob, type AiQuoteAnswer, type AiTextToVideoInput } from "@frenzsave/sdk";
 import { randomUUID } from "expo-crypto";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, TextInput, View } from "react-native";
@@ -25,7 +25,9 @@ export default function AiVideoScreen() {
   const auth = useAuth();
   const generateHere = canGenerate(Platform.OS);
 
-  const [prompt, setPrompt] = useState("");
+  // a prompt typed on the Create page comes along
+  const params = useLocalSearchParams<{ prompt?: string }>();
+  const [prompt, setPrompt] = useState(() => (params.prompt ?? "").slice(0, PROMPT_MAX));
   const [seconds, setSeconds] = useState<string>("5");
   const [aspect, setAspect] = useState<"9:16" | "16:9" | "1:1">("9:16");
   const [resolution, setResolution] = useState<(typeof RESOLUTIONS)[number]>("720p");

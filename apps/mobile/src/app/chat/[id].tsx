@@ -40,6 +40,8 @@ import { useMe } from "@/features/me/use-me";
 import { Sticker } from "@/features/gift/Sticker";
 import { getApi } from "@/lib/api";
 import { clockTime } from "@/lib/format";
+import { avoidOffset, composerBottom } from "@/components/keyboard-space";
+import { useKeyboardUp } from "@/components/useKeyboardUp";
 import { useTheme } from "@/theme/ThemeProvider";
 
 type Row =
@@ -462,6 +464,7 @@ export default function ChatScreen() {
   // With a wallpaper the bar is frosted glass over it, like WhatsApp (owner 2026-12-19); without one it stays solid.
   // iPhone only: its bar is exactly headerHeight tall and draws the system frost; Android keeps its solid bar.
   const frosted = Platform.OS === "ios" && !!(myWallpaper ?? sharedWallpaper);
+  const keyboardUp = useKeyboardUp();
   const topSpace = frosted ? headerHeight + (pinned ? pinnedHeight : 0) : 0;
   const typingText = typingLabel(typing.typingNames);
   const subtitle = typingText ?? (isGroup ? (members.length ? `${members.length} members` : null) : otherOnline ? "Online" : params.handle ? `@${params.handle}` : null);
@@ -521,7 +524,7 @@ export default function ChatScreen() {
           </View>
         </Pressable>
       ) : null}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" && !frosted ? headerHeight : 0}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? avoidOffset({ headerHeight, headerSeeThrough: frosted, above: !frosted && pinned ? pinnedHeight : 0 }) : 0}>
         {thread.status === "loading" ? (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingTop: topSpace }}>
             <ActivityIndicator color={theme.colors.textSecondary} />
@@ -689,7 +692,7 @@ export default function ChatScreen() {
           </View>
         ) : null}
 
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.sm, paddingBottom: Math.max(insets.bottom, theme.spacing.sm), backgroundColor: wash || myWallpaper || sharedWallpaper ? theme.colors.transparent : theme.colors.chatGround }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.sm, paddingBottom: composerBottom(insets.bottom, keyboardUp, theme.spacing.sm), backgroundColor: wash || myWallpaper || sharedWallpaper ? theme.colors.transparent : theme.colors.chatGround }}>
           {!postable ? (
             <AppText variant="caption" tone="secondary" style={{ flex: 1, textAlign: "center", paddingVertical: theme.spacing.md }}>
               {ADMINS_ONLY_NOTE}

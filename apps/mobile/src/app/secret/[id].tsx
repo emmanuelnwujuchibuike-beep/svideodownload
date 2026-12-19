@@ -23,6 +23,8 @@ import { open, seal, sharedKey } from "@/features/secret/secret-crypto";
 import { getApi } from "@/lib/api";
 import { unlockSecretChats } from "@/lib/device-lock";
 import { clockTime } from "@/lib/format";
+import { avoidOffset, composerBottom } from "@/components/keyboard-space";
+import { useKeyboardUp } from "@/components/useKeyboardUp";
 import { useTheme } from "@/theme/ThemeProvider";
 
 type Gate =
@@ -37,6 +39,7 @@ export default function SecretChatScreen() {
   const { theme } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const keyboardUp = useKeyboardUp();
   const auth = useAuth();
   const userId = auth.session?.user.id ?? null;
   const params = useLocalSearchParams<{ id: string; title?: string; avatar?: string; handle?: string; other?: string }>();
@@ -172,7 +175,7 @@ export default function SecretChatScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.chatGround }}>
       {header}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? insets.top + 44 : 0}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? avoidOffset({ headerHeight: insets.top + 44, headerSeeThrough: false }) : 0}>
         <FlatList
           inverted
           data={[...thread.pending.map((p) => ({ key: p.clientId, pending: p })).reverse(), ...shown.map((x) => ({ key: x.m.id, row: x }))]}
@@ -243,7 +246,7 @@ export default function SecretChatScreen() {
             );
           }}
         />
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.sm, paddingBottom: Math.max(insets.bottom, theme.spacing.sm) }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.sm, paddingBottom: composerBottom(insets.bottom, keyboardUp, theme.spacing.sm) }}>
           <GlassSurface style={{ flex: 1, borderRadius: 23 }}>
             <TextInput
               accessibilityLabel="Encrypted message"

@@ -13,7 +13,8 @@ function frostProblems(src: string): string[] {
   if (!/headerBlurEffect: frosted \?/.test(src)) out.push("no frost behind the bar");
   if (!/ListFooterComponent=\{topSpace \? <View style=\{\{ height: topSpace \}\} \/> : undefined\}/.test(src)) out.push("the oldest message would hide under the bar");
   if (/paddingTop: frosted \? headerHeight : 0/.test(src)) out.push("messages stop below the bar instead of scrolling under it");
-  if (!/keyboardVerticalOffset=\{Platform\.OS === "ios" && !frosted \? headerHeight : 0\}/.test(src)) out.push("the keyboard lift ignores the overlaid bar");
+  // the see-through bar adds nothing above the keyboard; a solid one (and a pinned bar under it) does (keyboard-space.ts)
+  if (!/keyboardVerticalOffset=\{Platform\.OS === "ios" \? avoidOffset\(\{ headerHeight, headerSeeThrough: frosted, above: !frosted && pinned \? pinnedHeight : 0 \}\) : 0\}/.test(src)) out.push("the keyboard lift ignores the overlaid bar");
   return out;
 }
 

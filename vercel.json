@@ -13,6 +13,9 @@
     "app/api/metadata/route.ts": {
       "maxDuration": 60
     },
+    "app/api/cron/repair-covers/route.ts": {
+      "maxDuration": 300
+    },
     "app/api/cron/trending/route.ts": {
       "maxDuration": 120
     },
@@ -45,6 +48,10 @@
     }
   },
   "crons": [
+    {
+      "path": "/api/cron/repair-covers",
+      "schedule": "50 * * * *"
+    },
     {
       "path": "/api/cron/trending",
       "schedule": "0 3 * * *"

@@ -18,8 +18,10 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { AppText, Button, Card, Icon, Notice, Screen, ScreenHeader } from "@/components/ui";
 import { ensureAiConsent } from "@/features/ai/ai-consent";
 import { JobCard } from "@/features/ai/AiJobCard";
-import { freeOnly, phaseOf, pollDelay } from "@/features/ai/video-rules";
-import { canClone, CONSENT_LINE, IOS_VOICE_LINE, sampleProblem, voiceCloneLine, type Sample } from "@/features/ai/voice-clone-rules";
+import { phaseOf, pollDelay } from "@/features/ai/video-rules";
+import { FreeGift } from "@/features/ai/FreeGift";
+import { voiceFreeAvailable } from "@/features/ai/free-gift";
+import { canClone, CONSENT_LINE, sampleProblem, voiceCloneLine, type Sample } from "@/features/ai/voice-clone-rules";
 import { getApi } from "@/lib/api";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -156,7 +158,7 @@ export default function AiVoiceCloneScreen() {
     <Screen>
       <ScreenHeader title="Voice clone" subtitle="Your own voice for Frenz AI" />
       <View style={{ gap: theme.spacing.lg }}>
-        {freeOnly(os) ? <Notice>{IOS_VOICE_LINE}</Notice> : null}
+        {voiceFreeAvailable(cfg) ? <FreeGift kind="voice" remaining={cfg?.free.remaining} /> : null}
         {cfgError ? <Notice tone="error">{cfgError}</Notice> : null}
 
         <Card>

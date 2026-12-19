@@ -35,7 +35,10 @@ describe("Frenz policies", () => {
     expect(text("ai-policy")).toMatch(/screens what you ask for/);
     expect(read("app/api/assistant/route.ts")).toMatch(/screenPrompt\(/);
     expect(read("app/api/ai/video/jobs/route.ts")).toMatch(/screenPrompt\(/);
-    expect(text("iphone")).toMatch(/complimentary AI video \(3 seconds, 720p\)/);
+    // owner 2026-12-19: free AI is the admin's and not always on — the page never promises it
+    expect(text("iphone")).toMatch(/aren't always available/);
+    expect(text("iphone")).not.toMatch(/is free|complimentary AI video|free daily allowance/);
+    expect(read("apps/mobile/src/features/ai/FreeGift.tsx")).toMatch(/export function FreeGift/);
     expect(read("lib/ai/ios-rule.ts")).toMatch(/export function iphoneFreeOnly/);
     expect(text("community-guidelines")).toMatch(/zero tolerance for objectionable content or abusive users/);
     expect(text("community-guidelines")).toMatch(/Report/);

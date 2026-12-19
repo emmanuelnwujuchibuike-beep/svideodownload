@@ -25,7 +25,6 @@ export function canGenerate(os: string, a: AiQuoteAnswer | null): boolean {
 }
 /** The complimentary video's fixed settings (lib/ai/video/free-video.ts): the iPhone app is held to them. */
 export const FREE_VIDEO = { seconds: "3", resolution: "720p", sound: false } as const;
-export const IOS_FREE_LINE = "On iPhone, Frenz AI makes your complimentary video: 3 seconds at 720p.";
 
 export type Phase = "running" | "done" | "failed";
 const RUNNING: AiJobStatus[] = ["queued", "waiting", "acquiring", "processing", "finalizing"];
@@ -68,7 +67,7 @@ export function priceLine(a: AiQuoteAnswer | null, os = "android"): string | nul
   if (!a) return null;
   if (!a.ok) return a.capability?.reason ?? a.reason ?? "This can't be priced right now.";
   if (a.complimentary?.eligible) return "Free — your complimentary video";
-  if (freeOnly(os)) return a.complimentary?.available === false ? "Your complimentary video has been used." : (a.complimentary?.blockedBy ?? "This one can't be made in the iPhone app.");
+  if (freeOnly(os)) return a.complimentary?.available ? (a.complimentary.blockedBy ?? "This one can't be made in the iPhone app.") : "No free video is available right now, and nothing is sold in the iPhone app.";
   if (a.quote.credits !== null) return `${a.quote.credits} credits · ${a.quote.billableSeconds}s · ${a.quote.resolution}`;
   return `${a.quote.billableSeconds}s · ${a.quote.resolution}`;
 }

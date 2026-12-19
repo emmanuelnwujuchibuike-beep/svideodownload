@@ -1,7 +1,7 @@
 /**
  * Frenz AI · Voice clone in the app — the website's tool (app/(marketing)/ai/voice-cloning): a name, recordings of the
- * voice, the member's consent, then create → upload → start. Pure rules here. On iPhone nothing is spent: only the
- * month's free voice can be made, and no price is shown (the server's iPhone rule refuses anything else too).
+ * voice, the member's consent, then create → upload → start. Pure rules here. On iPhone nothing is spent: only a
+ * free voice (when the admin has one on) can be made, and no price is shown (the server's iPhone rule refuses anything else too).
  */
 import type { VoiceCloneConfigView } from "@frenzsave/sdk";
 
@@ -9,7 +9,6 @@ import { freeOnly } from "./video-rules";
 
 export type Sample = { uri: string; name: string; mime: string; size: number };
 
-export const IOS_VOICE_LINE = "On iPhone, Frenz AI makes your free voice each month only.";
 export const CONSENT_LINE = "This is my own voice, or I have the speaker's clear permission to clone it.";
 
 export function canClone(os: string, cfg: VoiceCloneConfigView | null): boolean {
@@ -24,7 +23,7 @@ export function voiceCloneLine(cfg: VoiceCloneConfigView | null, os: string): st
   if (!cfg.available) return cfg.unavailableReason ?? "Voice cloning isn't available right now.";
   if (cfg.slots.total > 0 && cfg.slots.used >= cfg.slots.total) return `You have ${cfg.slots.total} voices, the most you can keep. Delete one on the website to make another.`.replace(" on the website", freeOnly(os) ? "" : " on the website");
   if (cfg.free.remaining > 0 && cfg.quote.totalCents === 0) return "Free — your voice this month";
-  if (freeOnly(os)) return "Your free voice this month has been used.";
+  if (freeOnly(os)) return "No free voice clone is available right now, and nothing is sold in the iPhone app.";
   return cfg.config.priceLine;
 }
 

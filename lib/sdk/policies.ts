@@ -141,15 +141,15 @@ export const POLICIES: readonly Policy[] = [
   {
     id: "iphone",
     title: "Frenz on iPhone",
-    summary: "Frenz AI on iPhone is free, and how safety works.",
+    summary: "How Frenz AI works on iPhone, and how safety works.",
     updated: "2026-12-19",
     webPath: null,
     sections: [
       {
-        heading: "Frenz AI on iPhone is free",
+        heading: "Frenz AI on iPhone",
         body: [
           "Nothing in Frenz AI is sold in the iPhone app: there are no AI prices, credits or plans in it.",
-          "On iPhone you can use the Frenz assistant and the writing tools within a free daily allowance, and make your complimentary AI video (3 seconds, 720p). Your finished AI videos are in your history to watch and save.",
+          "Free AI creations are set by Frenz and aren't always available. When you have one, a gift shows on the tool — tap it to see what's included. Your finished AI creations are in your history to watch and save.",
           "Frenz AI on iPhone follows the Frenz AI Use Policy, and asks before it sends anything to an AI provider.",
         ],
       },

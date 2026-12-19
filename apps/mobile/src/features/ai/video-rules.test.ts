@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { canGenerate, DURATIONS, FREE_VIDEO, IOS_FREE_LINE, phaseOf, pollDelay, priceLine, PROMPT_MAX, RESOLUTIONS, statusText } from "./video-rules";
+import { canGenerate, DURATIONS, FREE_VIDEO, phaseOf, pollDelay, priceLine, PROMPT_MAX, RESOLUTIONS, statusText } from "./video-rules";
 
 const root = resolve(__dirname, "../../../../..");
 const read = (p: string) => readFileSync(resolve(root, p), "utf8");
@@ -23,7 +23,6 @@ describe("Text to Video in the app", () => {
     expect(canGenerate("android", q)).toBe(true);
     expect(canGenerate("android", { ok: false, reason: "x" })).toBe(false);
     expect(FREE_VIDEO).toEqual({ seconds: "3", resolution: "720p", sound: false });
-    expect(IOS_FREE_LINE).not.toMatch(/soon|credit|price|buy|web/i);
   });
 
   it("reads every server status", () => {
@@ -49,6 +48,6 @@ describe("Text to Video in the app", () => {
     expect(priceLine({ ok: true, quote, complimentary: { eligible: true } })).toBe("Free — your complimentary video");
     // on iPhone, never a price: only free or why not
     expect(priceLine({ ok: true, quote }, "ios")).not.toMatch(/credit|\d+s/);
-    expect(priceLine({ ok: true, quote, complimentary: { available: false } }, "ios")).toBe("Your complimentary video has been used.");
+    expect(priceLine({ ok: true, quote, complimentary: { available: false } }, "ios")).toBe("No free video is available right now, and nothing is sold in the iPhone app.");
   });
 });

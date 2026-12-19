@@ -19,8 +19,10 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { AppText, Button, Card, Icon, Notice, Screen, ScreenHeader } from "@/components/ui";
 import { ensureAiConsent } from "@/features/ai/ai-consent";
 import { JobCard } from "@/features/ai/AiJobCard";
-import { canStartLipSync, IOS_LIP_SYNC_LINE, lipSyncPriceLine, lipSyncSpan } from "@/features/ai/lip-sync-rules";
-import { freeOnly, phaseOf, pollDelay } from "@/features/ai/video-rules";
+import { FreeGift } from "@/features/ai/FreeGift";
+import { lipSyncFreeAvailable } from "@/features/ai/free-gift";
+import { canStartLipSync, lipSyncPriceLine, lipSyncSpan } from "@/features/ai/lip-sync-rules";
+import { phaseOf, pollDelay } from "@/features/ai/video-rules";
 import { getApi } from "@/lib/api";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -184,7 +186,7 @@ export default function AiLipSyncScreen() {
     <Screen>
       <ScreenHeader title="Lip sync" subtitle="Match a video to any voice" />
       <View style={{ gap: theme.spacing.lg }}>
-        {freeOnly(os) ? <Notice>{IOS_LIP_SYNC_LINE}</Notice> : null}
+        {lipSyncFreeAvailable(quote) ? <FreeGift kind="lipSync" /> : null}
         {cfgError ? <Notice tone="error">{cfgError}</Notice> : null}
         {unavailable ? <Notice>{unavailable}</Notice> : null}
 

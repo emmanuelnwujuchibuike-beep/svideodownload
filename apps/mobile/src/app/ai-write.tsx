@@ -76,7 +76,7 @@ export default function AiWriteScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Frenz AI" subtitle="Free writing tools" />
+      <ScreenHeader title="Frenz AI" subtitle="Writing tools" />
       <ChoiceChips label="Tool" options={WRITE_TOOLS.map((t) => ({ value: t.id, label: t.label }))} value={toolId} onChange={(v) => v && (setToolId(v as WriteToolId), setResult(null), setError(null))} />
       <AppText tone="secondary">{tool.hint}</AppText>
 

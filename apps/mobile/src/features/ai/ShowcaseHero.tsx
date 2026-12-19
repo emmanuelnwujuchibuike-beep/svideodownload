@@ -3,8 +3,7 @@
  * and image set by admin. Video or image hero card. Not just plain placeholder"). It shows the admin's Frenz AI
  * showcase slide for this tool (GET /api/v1/app/ai-showcase, the website's hero): the picture as the poster, its short
  * muted loop over it once the first frame draws, the chip in a glass pill, the headline with its accent line.
- * On iPhone the complimentary-video line rides on the card. Fails open: no slides, or the read fails, and the page
- * shows `fallback` (the plain line) as before.
+ * An optional `line` rides on the card. Fails open: no slides, or the read fails, and the page shows `fallback`.
  */
 import type { AiShowcaseSlide } from "@frenzsave/sdk";
 import { LinearGradient } from "expo-linear-gradient";

@@ -14,10 +14,12 @@ import { useAuth } from "@/auth/AuthProvider";
 import { ChoiceChips, SwitchRow } from "@/components/forms";
 import { AppText, Button, Card, Icon, Notice, Screen, ScreenHeader } from "@/components/ui";
 import { ensureAiConsent } from "@/features/ai/ai-consent";
+import { FreeGift } from "@/features/ai/FreeGift";
+import { videoFreeAvailable } from "@/features/ai/free-gift";
 import { ShowcaseHero } from "@/features/ai/ShowcaseHero";
 import { JobCard } from "@/features/ai/AiJobCard";
 import { uploadAiPhoto } from "@/features/ai/ai-upload";
-import { ASPECTS, canGenerate, DURATIONS, FREE_VIDEO, freeOnly, IOS_FREE_LINE, phaseOf, pollDelay, priceLine, PROMPT_MAX, RESOLUTIONS, statusText } from "@/features/ai/video-rules";
+import { ASPECTS, canGenerate, DURATIONS, FREE_VIDEO, freeOnly, phaseOf, pollDelay, priceLine, PROMPT_MAX, RESOLUTIONS, statusText } from "@/features/ai/video-rules";
 import { getApi } from "@/lib/api";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -72,6 +74,21 @@ export default function AiVideoScreen() {
     return () => (clearTimeout(t), ctl.abort());
     // eslint-disable-next-line react-hooks/exhaustive-deps -- priced settings only
   }, [hasPrompt, photo?.url, seconds, aspect, resolution, sound, auth.status]);
+
+  /*
+    Is a free video left at all? Asked once with the free video's own settings, before anything is typed, so the gift
+    can show from the start. Display only — the job route decides again. The live quote replaces it once there is one.
+  */
+  const [freeProbe, setFreeProbe] = useState<AiQuoteAnswer | null>(null);
+  useEffect(() => {
+    if (auth.status !== "signed-in") return;
+    const ctl = new AbortController();
+    const probe: AiTextToVideoInput = { prompt: "A short calm clip", options: { durationSeconds: Number(FREE_VIDEO.seconds), aspectRatio: "9:16", resolution: FREE_VIDEO.resolution, audio: "off" } };
+    getApi()
+      .aiVideoQuote(probe, ctl.signal, "text_to_video")
+      .then((a) => !ctl.signal.aborted && setFreeProbe(a), () => undefined);
+    return () => ctl.abort();
+  }, [auth.status]);
 
   // one key per request, kept across retries so a lost reply can never pay twice; a new request gets a new key
   const fingerprint = JSON.stringify(input);
@@ -130,7 +147,9 @@ export default function AiVideoScreen() {
     <Screen>
       <ScreenHeader title={photoMode ? "Image to video" : "Text to video"} subtitle={photoMode ? "Bring a photo to life" : "Describe it and Frenz AI makes the video"} />
       <View style={{ gap: theme.spacing.lg }}>
-          <ShowcaseHero photoMode={photoMode} line={iphone ? IOS_FREE_LINE : null} fallback={iphone ? <Notice>{IOS_FREE_LINE}</Notice> : null} />
+          <ShowcaseHero photoMode={photoMode} />
+          {/* owner 2026-12-19: free is the admin's and not always on — a gift only while the server says one is left */}
+          {videoFreeAvailable(quote ?? freeProbe) ? <FreeGift kind="video" /> : null}
           {photoMode ? (
             <Pressable accessibilityRole="button" accessibilityLabel={photo ? "Change the photo" : "Add a photo"} onPress={() => void pickPhoto()} disabled={photo?.busy}>
               <Card>

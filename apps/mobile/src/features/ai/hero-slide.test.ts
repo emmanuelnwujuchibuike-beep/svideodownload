@@ -30,6 +30,8 @@ describe("the AI video page", () => {
     const { resolve } = await import("node:path");
     const page = readFileSync(resolve(__dirname, "../../app/ai-video.tsx"), "utf8");
     expect(page).toMatch(/<ShowcaseHero photoMode=\{photoMode\}/);
-    expect(page).not.toMatch(/^\s*\{iphone \? <Notice>\{IOS_FREE_LINE\}<\/Notice> : null\}$/m);
+    // owner 2026-12-19: no standing "free" line — a gift only while the server says one is left
+    expect(page).not.toMatch(/IOS_FREE_LINE|complimentary video: 3 seconds/);
+    expect(page).toMatch(/videoFreeAvailable\(quote \?\? freeProbe\) \? <FreeGift kind="video" \/> : null/);
   });
 });

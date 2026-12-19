@@ -96,7 +96,7 @@ export default function SettingsScreen() {
           <ListRow icon="help-buoy-outline" title="Help and support" onPress={web("/help")} />
           <ListRow icon="people-outline" title="Community Guidelines" detail="What's allowed, reporting and blocking" onPress={() => router.push("/policy/community-guidelines")} />
           <ListRow icon="hardware-chip-outline" title="Frenz AI Use Policy" detail="What Frenz AI sends to AI providers and won't make" onPress={() => router.push("/policy/ai-policy")} />
-          {Platform.OS === "ios" ? <ListRow icon="phone-portrait-outline" title="Frenz on iPhone" detail="Frenz AI here is free" onPress={() => router.push("/policy/iphone")} /> : null}
+          {Platform.OS === "ios" ? <ListRow icon="phone-portrait-outline" title="Frenz on iPhone" onPress={() => router.push("/policy/iphone")} /> : null}
           <ListRow icon="document-text-outline" title="Terms" onPress={web("/terms")} />
           <ListRow icon="shield-outline" title="Privacy policy" onPress={web("/privacy")} last />
         </Card>

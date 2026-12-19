@@ -69,7 +69,7 @@ export default function AiChatScreen() {
         ListHeaderComponent={
           <View style={{ gap: theme.spacing.sm, marginBottom: theme.spacing.md }}>
             <AppText variant="title">Ask Frenz AI</AppText>
-            <AppText tone="secondary">{"Questions about Frenz, answered by AI. It's free, and it can make mistakes."}</AppText>
+            <AppText tone="secondary">{"Questions about Frenz, answered by AI. It can make mistakes."}</AppText>
             {!turns.length ? (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: theme.spacing.sm }}>
                 {STARTERS.map((q) => (

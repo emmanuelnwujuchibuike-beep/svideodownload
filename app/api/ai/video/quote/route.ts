@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { promptRefusalMessage, promptTextOf, screenPrompt } from "@/lib/ai/prompt-screen";
 import { deviceCookieHeader, getCharacterReplaceFreeEligibility, newDeviceId, readDeviceId } from "@/lib/ai/character-replace/free-access";
 import { featureContext } from "@/lib/ai/credits/feature-gate";
 import { getAiEntitlement } from "@/lib/ai/entitlement";
@@ -55,6 +56,9 @@ export async function POST(request: Request) {
   // the signed inspection → measured facts; nothing in storage is touched for a quote
   const resolved = await resolveVideoInput(parsed.data.feature, parsed.data.input, { userId: subject.userId, forCharge: false });
   if (!resolved.ok) return NextResponse.json({ ok: false, reason: resolved.error }, { status: 200 });
+  // Frenz AI's own prompt screen, before a price is shown (lib/ai/prompt-screen.ts)
+  const refusedPrompt = screenPrompt(promptTextOf(parsed.data.input));
+  if (refusedPrompt) return NextResponse.json({ ok: false, reason: promptRefusalMessage(refusedPrompt) }, { status: 200 });
   const input = resolved.input;
   const pricing = effectiveKlingPricing(settings.frenzAiKlingPricing, { isAdmin, feature: parsed.data.feature, input });
   const capability = klingCapability(parsed.data.feature, { configured: klingConfigured(), pricing });

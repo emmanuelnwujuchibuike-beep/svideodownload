@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { PageShell } from "@/components/layout/page-shell";
 import { withSocial } from "@/lib/seo/page-metadata";
@@ -21,7 +22,7 @@ export const metadata: Metadata = withSocial({
 
 export default function PrivacyPage() {
   return (
-    <PageShell title="Privacy Policy" updated="August 2, 2026">
+    <PageShell title="Privacy Policy" updated="December 19, 2026">
       <p>
         Your privacy matters. This policy explains what FrenzSave processes,
         why, and how our advertising partners are involved.
@@ -178,6 +179,18 @@ export default function PrivacyPage() {
         until you clear it. Account content (profile, posts, messages, journal
         and capsule entries) is retained until you delete it or close your
         account.
+      </p>
+
+      <h2>Frenz AI and AI providers</h2>
+      <p>
+        When you use a Frenz AI tool, Frenz sends only what you give that tool to
+        the AI provider that runs it: your message, text or chosen photo to
+        Anthropic (Claude) for the assistant and writing tools, and your video
+        description and settings to Kling AI for video tools. A photo used by a
+        writing tool is read once and not stored by Frenz; finished AI videos stay
+        in your Frenz AI history until they expire or you delete them. The app
+        asks before the first time you use Frenz AI. See the{" "}
+        <Link href="/ai-policy">Frenz AI Use Policy</Link>.
       </p>
 
       <h2>7. Your rights</h2>

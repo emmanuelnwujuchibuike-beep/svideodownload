@@ -98,6 +98,8 @@ export interface CreateKlingVideoOptions<K extends KlingRunnableFeature> {
   sourceFacts?: Record<string, unknown>;
   /** The member's request — its device cookie and network decide the complimentary video's device rule. */
   request?: Request;
+  /** The iPhone app: only the complimentary video may be made (lib/ai/ios-rule.ts) — never credits, included or wallet. */
+  freeOnly?: boolean;
 }
 
 type Refusal = { ok: false; code: string; extra?: Record<string, unknown> };
@@ -191,6 +193,9 @@ export async function createKlingVideoJob<K extends KlingRunnableFeature>(opts: 
       freeGranted = eligibility && eligibility.remainingFreeUses !== null ? eligibility.granted : null;
     }
   }
+
+  // 🔴 the iPhone app spends nothing (App Store 3.1.1): the complimentary video or a refusal, before any money is looked at
+  if (opts.freeOnly && !complimentary) return refuse("IOS_FREE_ONLY");
 
   // 0185: one of the month's included generations for this tier, before any credit is spent
   const included = !complimentary && fctx.includedRemaining > 0;

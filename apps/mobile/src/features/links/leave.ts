@@ -60,6 +60,14 @@ export async function openInMaps(url: string): Promise<boolean> {
   return go;
 }
 
+/** An email to Frenz support (a report of an AI reply): only a mailto: to support, in the phone's mail app. */
+export async function openSupportEmail(url: string): Promise<boolean> {
+  if (!/^mailto:support@frenzsave\.com\?/.test(url)) return false;
+  return Linking.openURL(url).then(
+    () => true,
+    () => false,
+  );
+}
 
 /**
  * The payment partner's checkout (owner 2026-12-18: no "You're leaving" notice here). It opens in the in-app sheet over

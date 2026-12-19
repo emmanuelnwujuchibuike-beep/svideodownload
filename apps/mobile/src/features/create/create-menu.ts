@@ -16,3 +16,23 @@ export const AI_TOOLS: { id: string; icon: IconName; label: string; tab: string;
   { id: "text-to-audio", icon: "pulse-outline", label: "Text to audio", tab: "Text to\naudio", hint: "Turn words into voice and sound", cta: "Make audio", slots: [], path: "/ai/text-to-audio" },
   { id: "lip-sync", icon: "mic-outline", label: "Lip sync", tab: "Lip\nsync", hint: "Match a video to any voice", cta: "Sync video", slots: ["Add video", "Add voice"], path: "/ai/lip-sync" },
 ];
+
+/** A Frenz AI tool that runs inside the app: the screen it opens and how the typed prompt rides along. */
+export type PanelTool = Omit<(typeof AI_TOOLS)[number], "path"> & { path?: string; route?: string };
+
+/** The free Frenz AI tools built into the app (app/ai-chat.tsx, app/ai-write.tsx). Free on every platform. */
+export const FREE_AI_TOOLS: PanelTool[] = [
+  { id: "ask", icon: "chatbubble-ellipses-outline", label: "Ask Frenz AI", tab: "Ask\nFrenz AI", hint: "Ask Frenz AI anything", cta: "Ask", slots: [], route: "/ai-chat" },
+  { id: "describe", icon: "image-outline", label: "Describe a photo", tab: "Photo to\nwords", hint: "Pick a photo and Frenz AI describes it", cta: "Pick photo", slots: ["Add photo"], route: "/ai-write?tool=describe" },
+  { id: "caption", icon: "create-outline", label: "Write a caption", tab: "Write a\ncaption", hint: "Pick a photo and Frenz AI writes the caption", cta: "Pick photo", slots: ["Add photo"], route: "/ai-write?tool=caption" },
+];
+
+/**
+ * The Create page's Frenz AI panel, per platform. The iPhone app sells nothing (App Store 3.1.1), so on iPhone the panel
+ * holds only what runs free inside the app: your complimentary AI video and the free tools. It never opens a website
+ * tool there. Android and the web keep the website's four tools; the free tools sit under the panel.
+ */
+export function aiPanelTools(os: string): PanelTool[] {
+  const video = AI_TOOLS.find((t) => t.id === "text-to-video")!;
+  return os === "ios" ? [{ ...video, route: "/ai-video" }, ...FREE_AI_TOOLS] : AI_TOOLS.map((t) => (t.id === "text-to-video" ? { ...t, route: "/ai-video" } : t));
+}

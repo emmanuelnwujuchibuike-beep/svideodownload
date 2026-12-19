@@ -127,6 +127,10 @@ export type AiErrorCode =
   */
   | "CR_BALANCE_REQUIRED"
   | "CR_FREE_UNAVAILABLE"
+  /* The iPhone app runs free AI only — complimentary creations and free tools (lib/ai/ios-rule.ts). No price, no way out. */
+  | "IOS_FREE_ONLY"
+  /* Frenz AI's own prompt screen refused the words (lib/ai/prompt-screen.ts); the body's `error` says why. */
+  | "PROMPT_REFUSED"
   /*
     ── Character Replace (Part 8) ──────────────────────────────────────────
     The limits and the switches, decided at /start BEFORE anything is
@@ -275,6 +279,8 @@ export const AI_ERRORS: Record<AiErrorCode, AiErrorSpec> = {
   STORAGE_ERROR: { status: 500, message: "We couldn't save that file. Try again in a moment." },
   RATE_LIMITED: { status: 429, message: "You're going a bit fast — give it a moment." },
   CR_BALANCE_REQUIRED: { status: 402, message: "You don't have enough credits for this. Top up credits or get AI Pro to continue." },
+  PROMPT_REFUSED: { status: 422, message: "Frenz AI can't make this request. Try describing something else." },
+  IOS_FREE_ONLY: { status: 403, message: "In the iPhone app, Frenz AI makes free creations only. Nothing was charged." },
   CR_FREE_UNAVAILABLE: { status: 409, message: "Your complimentary creation was just used on another video. Check the price and try again — nothing was charged." },
   CR_ACTIVE_LIMIT: { status: 409, message: "You already have a video being made. Wait for it to finish, then start this one — nothing was charged." },
   CR_DAILY_LIMIT: { status: 429, message: "You've reached today's limit for Character Replace videos. Try again tomorrow — nothing was charged." },

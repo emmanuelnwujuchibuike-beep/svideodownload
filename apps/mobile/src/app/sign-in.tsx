@@ -156,6 +156,18 @@ export default function SignInScreen() {
           ) : null}
         </View>
       ) : null}
+      {/* the agreement Apple asks of an app with posts and chat (1.2): zero tolerance, in the guidelines themselves */}
+      <AppText variant="caption" tone="secondary" style={{ textAlign: "center", marginTop: theme.spacing.md }}>
+        {"By continuing, you agree to Frenz's "}
+        <AppText variant="caption" style={{ color: theme.colors.accentInk }} onPress={() => router.push("/policy/community-guidelines")}>
+          Community Guidelines
+        </AppText>
+        {", including zero tolerance for objectionable content and abusive users, and the "}
+        <AppText variant="caption" style={{ color: theme.colors.accentInk }} onPress={() => router.push("/policy/ai-policy")}>
+          AI Use Policy
+        </AppText>
+        .
+      </AppText>
     </Screen>
   );
 }

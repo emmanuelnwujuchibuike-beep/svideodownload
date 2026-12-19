@@ -96,6 +96,9 @@ function RootStack() {
         <Stack.Screen name="chat/[id]" options={{ title: "" }} />
         <Stack.Screen name="secret/[id]" options={{ title: "" }} />
         <Stack.Screen name="ai-video" options={{ title: "" }} />
+        <Stack.Screen name="ai-chat" options={{ title: "Frenz AI" }} />
+        <Stack.Screen name="ai-write" options={{ title: "" }} />
+        <Stack.Screen name="policy/[id]" options={{ title: "" }} />
         <Stack.Screen name="edit-profile" options={{ title: "" }} />
         <Stack.Screen name="post/[id]" options={{ title: "" }} />
         {/* Explore's videos: a quick fade straight into the already-playing video (app/watch.tsx) */}

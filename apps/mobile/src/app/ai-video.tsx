@@ -1,7 +1,7 @@
 /**
  * Frenz AI · Text to Video — describe a scene, see the server's price, generate, and watch it here. The same routes
- * as the website (/api/ai/video/quote, /api/ai/video/jobs, /api/ai/jobs) with the app's sign-in. On iPhone the
- * tool shows your videos but doesn't generate until Apple's in-app purchase is set up (video-rules.ts).
+ * as the website (/api/ai/video/quote, /api/ai/video/jobs, /api/ai/jobs) with the app's sign-in. On iPhone it makes
+ * the complimentary video only and shows no price — nothing is sold there (video-rules.ts; the server enforces it).
  */
 import { FrenzsaveError, type AiJob, type AiQuoteAnswer, type AiTextToVideoInput } from "@frenzsave/sdk";
 import { randomUUID } from "expo-crypto";
@@ -13,7 +13,8 @@ import { ActivityIndicator, Platform, Pressable, TextInput, View } from "react-n
 import { useAuth } from "@/auth/AuthProvider";
 import { ChoiceChips, SwitchRow } from "@/components/forms";
 import { AppText, Button, Card, Icon, Notice, Screen, ScreenHeader } from "@/components/ui";
-import { ASPECTS, canGenerate, DURATIONS, IOS_NOTE, phaseOf, pollDelay, priceLine, PROMPT_MAX, RESOLUTIONS, statusText } from "@/features/ai/video-rules";
+import { ensureAiConsent } from "@/features/ai/ai-consent";
+import { ASPECTS, canGenerate, DURATIONS, FREE_VIDEO, freeOnly, IOS_FREE_LINE, phaseOf, pollDelay, priceLine, PROMPT_MAX, RESOLUTIONS, statusText } from "@/features/ai/video-rules";
 import { getApi } from "@/lib/api";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -23,15 +24,15 @@ export default function AiVideoScreen() {
   const { theme } = useTheme();
   const router = useRouter();
   const auth = useAuth();
-  const generateHere = canGenerate(Platform.OS);
+  const iphone = freeOnly(Platform.OS);
 
   // a prompt typed on the Create page comes along
   const params = useLocalSearchParams<{ prompt?: string }>();
   const [prompt, setPrompt] = useState(() => (params.prompt ?? "").slice(0, PROMPT_MAX));
-  const [seconds, setSeconds] = useState<string>("5");
+  const [seconds, setSeconds] = useState<string>(iphone ? FREE_VIDEO.seconds : "5");
   const [aspect, setAspect] = useState<"9:16" | "16:9" | "1:1">("9:16");
-  const [resolution, setResolution] = useState<(typeof RESOLUTIONS)[number]>("720p");
-  const [sound, setSound] = useState(false);
+  const [resolution, setResolution] = useState<(typeof RESOLUTIONS)[number]>(FREE_VIDEO.resolution);
+  const [sound, setSound] = useState<boolean>(FREE_VIDEO.sound);
   const input: AiTextToVideoInput = useMemo(
     () => ({ prompt: prompt.trim(), options: { durationSeconds: Number(seconds), aspectRatio: aspect, resolution, audio: sound ? "native" : "off" } }),
     [prompt, seconds, aspect, resolution, sound],
@@ -41,7 +42,7 @@ export default function AiVideoScreen() {
   const [quote, setQuote] = useState<AiQuoteAnswer | null>(null);
   const hasPrompt = input.prompt.length > 0;
   useEffect(() => {
-    if (!generateHere || !hasPrompt || auth.status !== "signed-in") return;
+    if (!hasPrompt || auth.status !== "signed-in") return;
     const ctl = new AbortController();
     const t = setTimeout(() => {
       getApi()
@@ -50,7 +51,7 @@ export default function AiVideoScreen() {
     }, 400);
     return () => (clearTimeout(t), ctl.abort());
     // eslint-disable-next-line react-hooks/exhaustive-deps -- priced settings only
-  }, [generateHere, hasPrompt, seconds, aspect, resolution, sound, auth.status]);
+  }, [hasPrompt, seconds, aspect, resolution, sound, auth.status]);
 
   // one key per request, kept across retries so a lost reply can never pay twice; a new request gets a new key
   const fingerprint = JSON.stringify(input);
@@ -61,7 +62,8 @@ export default function AiVideoScreen() {
   const [startedAt, setStartedAt] = useState(0);
 
   const generate = async () => {
-    if (submitting || !quote?.ok) return;
+    if (submitting || !canGenerate(Platform.OS, quote) || !quote?.ok) return;
+    if (!(await ensureAiConsent(router))) return;
     const k = key?.for === fingerprint ? key : { for: fingerprint, id: randomUUID() };
     setKey(k);
     setSubmitting(true);
@@ -107,8 +109,8 @@ export default function AiVideoScreen() {
   return (
     <Screen>
       <ScreenHeader title="Text to video" subtitle="Describe it and Frenz AI makes the video" />
-      {generateHere ? (
-        <View style={{ gap: theme.spacing.lg }}>
+      <View style={{ gap: theme.spacing.lg }}>
+          {iphone ? <Notice>{IOS_FREE_LINE}</Notice> : null}
           <Card>
             <TextInput
               value={prompt}
@@ -124,23 +126,27 @@ export default function AiVideoScreen() {
               {prompt.length}/{PROMPT_MAX}
             </AppText>
           </Card>
-          <ChoiceChips label="Length" options={DURATIONS.map((d) => ({ value: String(d), label: `${d} sec` }))} value={seconds} onChange={(v) => v && setSeconds(v)} />
+          {!iphone ? <ChoiceChips label="Length" options={DURATIONS.map((d) => ({ value: String(d), label: `${d} sec` }))} value={seconds} onChange={(v) => v && setSeconds(v)} /> : null}
           <ChoiceChips label="Shape" options={ASPECTS} value={aspect} onChange={(v) => v && setAspect(v)} />
-          <ChoiceChips label="Quality" options={RESOLUTIONS.map((r) => ({ value: r, label: r === "4k" ? "4K" : r }))} value={resolution} onChange={(v) => v && setResolution(v)} />
-          <Card>
-            <SwitchRow title="Sound" detail="Generated audio to match the scene." value={sound} onChange={setSound} last />
-          </Card>
+          {!iphone ? (
+            <>
+              <ChoiceChips label="Quality" options={RESOLUTIONS.map((r) => ({ value: r, label: r === "4k" ? "4K" : r }))} value={resolution} onChange={(v) => v && setResolution(v)} />
+              <Card>
+                <SwitchRow title="Sound" detail="Generated audio to match the scene." value={sound} onChange={setSound} last />
+              </Card>
+            </>
+          ) : null}
           {hasPrompt && quote ? (
             <AppText variant="caption" tone={quote.ok ? "secondary" : "danger"} style={{ textAlign: "center" }}>
-              {priceLine(quote)}
+              {priceLine(quote, Platform.OS)}
             </AppText>
           ) : null}
           {error ? <Notice tone="error">{error}</Notice> : null}
-          <Button label={running ? "Making your video…" : "Generate"} icon="film-outline" loading={submitting} disabled={!hasPrompt || !quote?.ok || running} onPress={() => void generate()} />
-        </View>
-      ) : (
-        <Notice>{IOS_NOTE}</Notice>
-      )}
+          <Button label={running ? "Making your video…" : "Generate"} icon="film-outline" loading={submitting} disabled={!hasPrompt || !canGenerate(Platform.OS, quote) || running} onPress={() => void generate()} />
+          <AppText variant="caption" tone="secondary" style={{ textAlign: "center" }}>
+            Made by AI, so check it before you share. Frenz AI follows the AI Use Policy.
+          </AppText>
+      </View>
       {job ? <JobCard job={job} /> : null}
       <History />
     </Screen>
@@ -185,7 +191,12 @@ function ResultVideo({ url }: { url: string }) {
   const player = useVideoPlayer(url, (p) => {
     p.loop = true;
   });
-  return <VideoView player={player} style={{ width: "100%", aspectRatio: 9 / 16, maxHeight: 520, borderRadius: 16 }} contentFit="contain" nativeControls allowsPictureInPicture={false} />;
+  return (
+    <View style={{ gap: 6 }}>
+      <VideoView player={player} style={{ width: "100%", aspectRatio: 9 / 16, maxHeight: 520, borderRadius: 16 }} contentFit="contain" nativeControls allowsPictureInPicture={false} />
+      <AppText variant="caption" tone="secondary">Made with Frenz AI</AppText>
+    </View>
+  );
 }
 
 /** Your recent Text to Video jobs; tap one to watch it. */

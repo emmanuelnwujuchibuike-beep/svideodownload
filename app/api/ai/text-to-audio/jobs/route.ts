@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { iphoneFreeOnly } from "@/lib/ai/ios-rule";
 import { getAiEntitlement } from "@/lib/ai/entitlement";
 import { aiErrorBody, aiErrorStatus, isAiJobError, storedErrorMessage } from "@/lib/ai/errors";
 import { aiFeature, isValidClientRequestId, jobToView } from "@/lib/ai/jobs";
@@ -28,6 +29,8 @@ function fail(code: Parameters<typeof aiErrorBody>[0], extra?: Record<string, un
 export async function POST(request: Request) {
   const feature = aiFeature("ai_text_to_audio");
   if (!feature) return fail("FEATURE_UNAVAILABLE");
+  // the iPhone app spends nothing on AI (App Store 3.1.1) — lib/ai/ios-rule.ts
+  if (iphoneFreeOnly(request)) return fail("IOS_FREE_ONLY");
   const { subject } = await resolveAiSubject(request, feature.id);
   if (!subject || subject.kind !== "user") return fail("AUTH_REQUIRED");
   const burst = await aiJobCreateLimiter.limit(`ai-tta-job:${subject.key}`);

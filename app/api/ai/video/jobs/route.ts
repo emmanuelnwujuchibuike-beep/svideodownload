@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { promptRefusalMessage, promptTextOf, screenPrompt } from "@/lib/ai/prompt-screen";
+import { iphoneFreeOnly } from "@/lib/ai/ios-rule";
 import { getAiEntitlement } from "@/lib/ai/entitlement";
 import { aiErrorBody, aiErrorStatus, isAiJobError } from "@/lib/ai/errors";
 import { aiFeature, isValidClientRequestId } from "@/lib/ai/jobs";
@@ -44,6 +46,9 @@ export async function POST(request: Request) {
   const parsed = createVideoJobSchema.safeParse(raw);
   if (!parsed.success) return fail("INVALID_INPUT");
   if (!isValidClientRequestId(parsed.data.clientRequestId)) return fail("INVALID_INPUT");
+  // Frenz AI's own prompt screen, before anything is priced or reserved (lib/ai/prompt-screen.ts)
+  const refusedPrompt = screenPrompt(promptTextOf(parsed.data.input));
+  if (refusedPrompt) return fail("PROMPT_REFUSED", { error: promptRefusalMessage(refusedPrompt) });
 
   const pipeline = klingPipeline(parsed.data.feature);
   const feature = aiFeature(pipeline.aiFeature);
@@ -72,6 +77,8 @@ export async function POST(request: Request) {
       entitlement,
       isAdmin: !!adminUser,
       callbackUrl: `${origin}/api/webhooks/kling`,
+      // the iPhone app makes the complimentary video only (lib/ai/ios-rule.ts)
+      freeOnly: iphoneFreeOnly(request),
       // the complimentary video's device rule reads the device cookie + network from here
       request,
     });

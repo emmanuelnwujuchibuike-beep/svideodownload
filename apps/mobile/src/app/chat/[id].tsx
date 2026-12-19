@@ -286,6 +286,8 @@ export default function ChatScreen() {
 
   const rows = useMemo(() => buildRows(thread.messages, thread.pending), [thread.messages, thread.pending]);
   const pinned = useMemo(() => [...thread.messages].reverse().find((m) => m.pinned && !m.deletedAt) ?? null, [thread.messages]);
+  // the pinned bar's height, so the list leaves room for it when it floats over a frosted chat
+  const [pinnedHeight, setPinnedHeight] = useState(52);
 
   const onType = (t: string) => {
     setText(t);
@@ -460,18 +462,19 @@ export default function ChatScreen() {
   // With a wallpaper the bar is frosted glass over it, like WhatsApp (owner 2026-12-19); without one it stays solid.
   // iPhone only: its bar is exactly headerHeight tall and draws the system frost; Android keeps its solid bar.
   const frosted = Platform.OS === "ios" && !!(myWallpaper ?? sharedWallpaper);
+  const topSpace = frosted ? headerHeight + (pinned ? pinnedHeight : 0) : 0;
   const typingText = typingLabel(typing.typingNames);
   const subtitle = typingText ?? (isGroup ? (members.length ? `${members.length} members` : null) : otherOnline ? "Online" : params.handle ? `@${params.handle}` : null);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.chatGround, paddingTop: frosted ? headerHeight : 0 }}>
+    <View style={{ flex: 1, backgroundColor: theme.colors.chatGround }}>
       {/* your own wallpaper wins over the chat's shared one (as on the website); a theme's wash sits over either */}
       {myWallpaper ?? sharedWallpaper ? <Image pointerEvents="none" source={{ uri: (myWallpaper ?? sharedWallpaper)! }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
       {wash ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: wash }]} /> : null}
       <Stack.Screen
         options={{
-          // With a wallpaper: a see-through bar, frosted (iOS's own material) over the wallpaper drawn behind it — the
-          // messages still start below it (the padding below). Without one: solid in the chat's colour.
+          // With a wallpaper: a see-through bar, frosted (iOS's own material), and the messages scroll up under it as on
+          // WhatsApp (owner 2026-12-19) — a spacer at the list's top keeps the oldest one reachable. Without: solid.
           // On iOS 26 the back button still draws as Liquid Glass.
           headerTransparent: frosted,
           headerBlurEffect: frosted ? (theme.scheme === "dark" ? "systemThinMaterialDark" : "systemThinMaterialLight") : undefined,
@@ -501,7 +504,12 @@ export default function ChatScreen() {
         }}
       />
       {pinned ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Pinned message: ${quoteText(pinned.body, false)}. Tap to show it.`} onPress={() => jumpTo(pinned.id)} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: theme.spacing.lg, paddingVertical: 8, backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Pinned message: ${quoteText(pinned.body, false)}. Tap to show it.`}
+          onPress={() => jumpTo(pinned.id)}
+          onLayout={(e) => setPinnedHeight(e.nativeEvent.layout.height)}
+          style={{ ...(frosted ? { position: "absolute", top: headerHeight, left: 0, right: 0, zIndex: 2 } : null), flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: theme.spacing.lg, paddingVertical: 8, backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
           <Icon name="pin" size={15} color={theme.colors.accentInk} />
           <View style={{ flex: 1 }}>
             <AppText variant="caption" tone="accent">
@@ -513,13 +521,13 @@ export default function ChatScreen() {
           </View>
         </Pressable>
       ) : null}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? headerHeight : 0}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" && !frosted ? headerHeight : 0}>
         {thread.status === "loading" ? (
-          <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingTop: topSpace }}>
             <ActivityIndicator color={theme.colors.textSecondary} />
           </View>
         ) : thread.status === "error" ? (
-          <View style={{ flex: 1, justifyContent: "center", padding: theme.spacing.lg }}>
+          <View style={{ flex: 1, justifyContent: "center", padding: theme.spacing.lg, paddingTop: topSpace + theme.spacing.lg }}>
             <EmptyState icon="cloud-offline-outline" title="Can't open this chat" body="Check your connection and try again." tag={null} action={<Button label="Try again" variant="outline" icon="refresh" onPress={() => void thread.reload()} />} />
           </View>
         ) : (
@@ -531,6 +539,8 @@ export default function ChatScreen() {
             keyboardDismissMode="interactive"
             onScrollToIndexFailed={(info) => setTimeout(() => listRef.current?.scrollToIndex({ index: info.index, viewPosition: 0.5 }), 200)}
             contentContainerStyle={{ paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.md, gap: 4 }}
+            // inverted: the footer is the visual top — room for the frosted bar (and a pinned message) to sit over
+            ListFooterComponent={topSpace ? <View style={{ height: topSpace }} /> : undefined}
             ListHeaderComponent={
               typingText ? (
                 <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: theme.colors.bubbleTheirs, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, marginTop: 4 }}>

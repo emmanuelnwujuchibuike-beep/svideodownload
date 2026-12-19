@@ -397,6 +397,7 @@ interface Product {
   name: string;
   brand: string | null;
   category: string;
+  iosClass: string;
   faceValueMinor: number | null;
   faceCurrency: string | null;
   redemptionCountry: string | null;
@@ -416,6 +417,7 @@ function ProductRow({ p, onSaved }: { p: Product; onSaved: () => void }) {
   const [price, setPrice] = useState(p.priceCents == null ? "" : (p.priceCents / 100).toFixed(2));
   const [country, setCountry] = useState(p.redemptionCountry ?? "");
   const [category, setCategory] = useState(p.category);
+  const [iosClass, setIosClass] = useState(p.iosClass);
   const [face, setFace] = useState(p.faceValueMinor == null ? "" : (p.faceValueMinor / 100).toString());
   const [faceCur, setFaceCur] = useState(p.faceCurrency ?? "");
   const [instr, setInstr] = useState(p.instructions ?? "");
@@ -434,6 +436,7 @@ function ProductRow({ p, onSaved }: { p: Product; onSaved: () => void }) {
           id: p.id,
           name: name.trim(),
           category,
+          iosClass,
           // the price is sent only when it changed: saving anything else keeps the automatic price
           ...(backToAuto ? { priceAuto: true } : (price.trim() ? Math.round(Number(price) * 100) : null) !== p.priceCents ? { priceCents: price.trim() ? Math.round(Number(price) * 100) : null } : {}),
           redemptionCountry: country.trim() ? country.trim().toUpperCase() : null,
@@ -475,6 +478,12 @@ function ProductRow({ p, onSaved }: { p: Product; onSaved: () => void }) {
             <option value="subscription">Subscription</option>
             <option value="gaming">Gaming</option>
             <option value="other">Other</option>
+          </select>
+          <select value={iosClass} onChange={(e) => setIosClass(e.target.value)} title="Only a digital gift card is sold in the iPhone app, paid with coins bought through Apple" className="h-9 rounded-xl border border-border bg-background px-2 text-sm sm:col-span-3">
+            <option value="review">iPhone: not classified (not sold in the iPhone app)</option>
+            <option value="digital_voucher">iPhone: digital gift card (Apple-bought coins pay)</option>
+            <option value="telecom">iPhone: airtime / data / bills (not sold here)</option>
+            <option value="physical">iPhone: physical goods (not sold here)</option>
           </select>
           <input value={face} onChange={(e) => setFace(e.target.value)} placeholder="Face value (e.g. 50)" inputMode="decimal" className="h-9 rounded-xl border border-border bg-background px-2 text-sm" />
           <input value={faceCur} onChange={(e) => setFaceCur(e.target.value)} placeholder="Face currency (USD)" maxLength={3} className="h-9 rounded-xl border border-border bg-background px-2 text-sm uppercase" />

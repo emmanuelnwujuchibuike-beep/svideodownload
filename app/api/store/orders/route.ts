@@ -1,6 +1,8 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 
+import { coinPayMessage, restrictedCoinReason } from "@/lib/coin/pay-with-coins";
+import { platformOf } from "@/lib/payments/eligibility";
 import { isSupplierId } from "@/lib/store/config";
 import { driveOrder, refreshSupplierBalance } from "@/lib/store/fulfil";
 import { memberOrder, memberOrders, reserveMessage } from "@/lib/store/orders";
@@ -57,7 +59,16 @@ export async function POST(request: Request) {
   const parsed = buySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
 
-  const { data, error } = await createAdminClient().rpc("store_reserve_order", {
+  // 0362 (owner, Q4): in the iPhone app a code is sold only once it is classed digital_voucher, and is paid only with
+  // Frenz Coin bought through Apple (store_reserve_order_ios). Unclassed codes stay on the website and Android.
+  const inApp = platformOf(request) === "ios";
+  if (inApp) {
+    const { data: p } = await createAdminClient().from("store_products").select("ios_class").eq("id", parsed.data.productId).maybeSingle();
+    if ((p as { ios_class?: string } | null)?.ios_class !== "digital_voucher") {
+      return NextResponse.json({ error: "This item isn't available in the iPhone app.", code: "NOT_ON_THIS_PLATFORM" }, { status: 403, headers: NO_STORE });
+    }
+  }
+  const { data, error } = await createAdminClient().rpc(inApp ? "store_reserve_order_ios" : "store_reserve_order", {
     p_user: user.id,
     p_product: parsed.data.productId,
     p_idem: parsed.data.idempotencyKey,
@@ -65,6 +76,8 @@ export async function POST(request: Request) {
     p_country: parsed.data.country ? parsed.data.country.toUpperCase() : null,
   });
   if (error) {
+    const restricted = restrictedCoinReason(error.message);
+    if (restricted) return NextResponse.json({ error: coinPayMessage(restricted), reason: restricted }, { status: 402, headers: NO_STORE });
     console.error("[store] reserve failed", { code: error.code });
     return NextResponse.json({ error: "Purchases aren't available right now." }, { status: 503 });
   }

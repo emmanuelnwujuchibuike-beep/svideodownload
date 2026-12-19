@@ -20,6 +20,8 @@ const schema = z
     name: z.string().trim().min(1).max(120).optional(),
     brand: z.string().trim().max(80).nullable().optional(),
     category: z.enum(["gift_card", "subscription", "gaming", "other"]).optional(),
+    // 0362 (Q4): only digital_voucher is sold in the iPhone app, paid with Apple-bought coins
+    iosClass: z.enum(["digital_voucher", "telecom", "physical", "review"]).optional(),
     faceValueMinor: z.number().int().positive().max(1e12).nullable().optional(),
     faceCurrency: z.string().regex(/^[A-Za-z]{3}$/).nullable().optional(),
     redemptionCountry: z.string().regex(/^[A-Za-z]{2}$/).nullable().optional(),

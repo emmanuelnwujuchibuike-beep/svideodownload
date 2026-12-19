@@ -14,8 +14,12 @@
  *   EXCLUSIVE SUB  creator subscriptions. Bought ONLY on the website through BACHs, with its own records, earnings and
  *               withdrawals (sub_purchases, sub_balances, sub_ledger). Never paid in Frenz Coin (0362 refuses it).
  *
- * Apple-bought coins are a restricted part of the coin balance: they pay for things used INSIDE Frenz, never for
- * Marketplace goods used outside it, and they are never sent or converted. They are spent last.
+ * Restricted parts of the coin balance (0362; owner's answers of 2026-12-19, docs/FINANCIAL_ECOSYSTEM_2.md §7):
+ *   Apple-bought  pay for things used INSIDE Frenz and for digital gift cards (Q4); never airtime, data, bills or
+ *                 physical goods; never sent, converted or withdrawn. On iPhone they are the ONLY coins an in-app
+ *                 purchase draws (Q1): `iosCoins: "apple_only"`.
+ *   Promotional   never expire (Q3); pay only for things used inside Frenz; never sent, converted or withdrawn.
+ * Elsewhere both are spent LAST, after web-funded coins.
  *
  * Dependency-free (part of @frenzsave/sdk). lib/sdk/payments.test.ts pins every row and fails on a bad one.
  */
@@ -58,6 +62,8 @@ export type ProductKind =
   | "paid_verification"
   | "ad_campaign"
   | "creator_gift"
+  | "digital_voucher"
+  | "telecom_topup"
   | "marketplace_item"
   | "other_service"
   | "exclusive_sub";
@@ -76,6 +82,11 @@ export interface ProductKindRule {
   ios: readonly PayMethod[];
   /** Apple-bought coins may pay for it */
   appleCoinsMayPay: boolean;
+  /**
+   * Which coins pay for it in the iPhone app: apple_only = coins bought through Apple (and promotional coins), never
+   * web-funded ones (Q1, the *_ios database functions); any = every coin (goods used outside the app); null = no coins.
+   */
+  iosCoins: "apple_only" | "any" | null;
   /** the App Store type of its Apple product, when one may exist */
   appleType: "consumable" | "subscription" | null;
   /** the rule behind the iPhone row, for App Review and the docs */
@@ -86,61 +97,73 @@ export const PRODUCT_KINDS: readonly ProductKindRule[] = [
   {
     kind: "coin_pack", label: "Get Frenz Coin", category: null, system: "frenz_coin", use: "funding",
     web: ["bachs", "other_provider"], android: ["bachs", "other_provider"], ios: ["apple_iap"],
-    appleCoinsMayPay: false, appleType: "consumable",
+    appleCoinsMayPay: false, iosCoins: null, appleType: "consumable",
     why: "3.1.1: in-app currency is sold with in-app purchase on iPhone. Apple-funded coins are never withdrawn, sent or cashed out (0362).",
   },
   {
     kind: "ai_credits", label: "AI credits and generation", category: "ai_services", system: "frenz_coin", use: "in_app",
     web: ["frenz_coin", "bachs", "other_provider"], android: ["frenz_coin", "bachs", "other_provider"], ios: ["frenz_coin"],
-    appleCoinsMayPay: true, appleType: null,
-    why: "Paid in Frenz Coin, which iPhone sells through in-app purchase (3.1.1). Coins bought elsewhere may be used too, as coins are also sold in the app (3.1.3(b)).",
+    appleCoinsMayPay: true, iosCoins: "apple_only", appleType: null,
+    why: "Paid in Frenz Coin, which iPhone sells through in-app purchase (3.1.1). Owner's rule (Q1): on iPhone only coins bought through Apple pay for it.",
   },
   {
     kind: "ai_plan", label: "AI Pro / AI Max", category: "subscriptions", system: "frenz_coin", use: "in_app",
     web: ["frenz_coin", "bachs", "other_provider"], android: ["frenz_coin", "bachs", "other_provider"], ios: ["apple_iap", "frenz_coin"],
-    appleCoinsMayPay: true, appleType: "subscription",
+    appleCoinsMayPay: true, iosCoins: "apple_only", appleType: "subscription",
     why: "3.1.2: an auto-renewing plan is an Apple subscription on iPhone; one period paid in Frenz Coin is a coin purchase.",
   },
   {
     kind: "frenz_pro", label: "FrenzSave Pro / Business", category: "subscriptions", system: "frenz_coin", use: "in_app",
     web: ["frenz_coin", "bachs", "other_provider"], android: ["frenz_coin", "bachs", "other_provider"], ios: ["frenz_coin"],
-    appleCoinsMayPay: true, appleType: null,
+    appleCoinsMayPay: true, iosCoins: "apple_only", appleType: null,
     why: "Premium features in the app, paid in Frenz Coin on iPhone (3.1.1).",
   },
   {
     kind: "paid_verification", label: "Blue tick", category: "subscriptions", system: "frenz_coin", use: "in_app",
     web: ["frenz_coin", "bachs", "other_provider"], android: ["frenz_coin", "bachs", "other_provider"], ios: ["frenz_coin"],
-    appleCoinsMayPay: true, appleType: null,
+    appleCoinsMayPay: true, iosCoins: "apple_only", appleType: null,
     why: "A feature shown in the app, paid in Frenz Coin on iPhone (3.1.1).",
   },
   {
     kind: "ad_campaign", label: "Ad Campaign", category: "ad_campaign", system: "frenz_coin", use: "in_app",
     web: ["frenz_coin", "bachs", "other_provider"], android: ["frenz_coin", "bachs", "other_provider"], ios: ["frenz_coin"],
-    appleCoinsMayPay: true, appleType: null,
+    appleCoinsMayPay: true, iosCoins: "apple_only", appleType: null,
     why: "Frenz campaigns are placements inside Frenz (in-app promotion), so on iPhone they are paid in Frenz Coin bought through in-app purchase, never by card.",
   },
   {
     kind: "creator_gift", label: "Gifts to creators", category: "other_services", system: "frenz_coin", use: "in_app",
-    web: ["frenz_coin"], android: ["frenz_coin"], ios: ["frenz_coin"],
-    appleCoinsMayPay: true, appleType: null,
-    why: "3.1.1: digital gifts to creators use in-app purchase. They are paid in Frenz Coin, which iPhone sells through in-app purchase.",
+    web: ["frenz_coin"], android: ["frenz_coin"], ios: [],
+    appleCoinsMayPay: false, iosCoins: null, appleType: null,
+    why: "3.1.1 allows gifts bought with in-app purchase, but gifts are sent in Gift Coin, which is converted from Frenz Coin, and Apple-bought coins are never converted (creator earnings are withdrawable). Not in the iPhone app until Apple-funded Gift Coin is built (planned, docs/FINANCIAL_ECOSYSTEM_2.md).",
   },
   {
-    kind: "marketplace_item", label: "Marketplace (gift cards, airtime, codes for other services)", category: "marketplace", system: "frenz_coin", use: "outside_app",
+    kind: "digital_voucher", label: "Digital gift cards (Netflix, YouTube, gaming codes)", category: "marketplace", system: "frenz_coin", use: "outside_app",
     web: ["frenz_coin"], android: ["frenz_coin"], ios: ["frenz_coin"],
-    appleCoinsMayPay: false, appleType: null,
-    why: "3.1.3(e) and 3.1.5(a): goods used outside the app are not sold with in-app purchase, so Apple-bought coins never pay for them (0362 refuses it). Coins bought on the website may.",
+    appleCoinsMayPay: true, iosCoins: "apple_only", appleType: null,
+    why: "Owner's decision (Q4): on iPhone a code classed digital_voucher (store_products.ios_class) is paid only with coins bought through Apple, so Apple's commission applies. NEEDS App Review confirmation: a code redeemed in another digital service may be read as 3.1.1 or 3.1.3(e).",
+  },
+  {
+    kind: "telecom_topup", label: "Airtime, data and bills", category: "marketplace", system: "frenz_coin", use: "outside_app",
+    web: ["frenz_coin"], android: ["frenz_coin"], ios: ["frenz_coin"],
+    appleCoinsMayPay: false, iosCoins: "any", appleType: null,
+    why: "3.1.3(e): a service used outside the app (a phone network, a utility) is not sold with in-app purchase. Apple-bought coins never pay for it (0362); web-funded coins may, in the iPhone app too (owner, Q1).",
+  },
+  {
+    kind: "marketplace_item", label: "Marketplace item not yet classified", category: "marketplace", system: "frenz_coin", use: "outside_app",
+    web: ["frenz_coin"], android: ["frenz_coin"], ios: [],
+    appleCoinsMayPay: false, iosCoins: null, appleType: null,
+    why: "Brief: an item whose iPhone eligibility is uncertain is flagged for review (ios_class review) and not sold in the iPhone app. Apple-bought coins never pay for it (0362).",
   },
   {
     kind: "other_service", label: "Other Frenz services", category: "other_services", system: "frenz_coin", use: "in_app",
     web: ["frenz_coin", "bachs", "other_provider"], android: ["frenz_coin", "bachs", "other_provider"], ios: ["frenz_coin"],
-    appleCoinsMayPay: true, appleType: null,
+    appleCoinsMayPay: true, iosCoins: "apple_only", appleType: null,
     why: "A new Frenz service used in the app: paid in Frenz Coin on iPhone (3.1.1). A new service used outside the app belongs under Marketplace instead.",
   },
   {
     kind: "exclusive_sub", label: "Exclusive Sub", category: null, system: "exclusive_sub", use: "in_app",
     web: ["bachs"], android: [], ios: [],
-    appleCoinsMayPay: false, appleType: null,
+    appleCoinsMayPay: false, iosCoins: null, appleType: null,
     why: "Owner's rule: Exclusive Sub is its own system, bought on the website through BACHs only, never with Frenz Coin. Not sold in the apps (on iPhone, 3.1.1 also forbids pointing to the website to buy).",
   },
 ];
@@ -151,13 +174,15 @@ export function productKind(kind: ProductKind): ProductKindRule {
   return r;
 }
 
+/** How the iPhone app may sell a store item (store_products.ios_class, 0362). Unknown = review. */
+export type MarketplaceIosClass = "digital_voucher" | "telecom" | "physical" | "review";
+
 /**
- * Marketplace items are NOT all alike: an item used inside Frenz (a Frenz code) is an in-app product, one used outside
- * (a gift card for another service) is a Marketplace good. The store says which; anything unknown is treated as
- * outside the app, the stricter rule for Apple coins.
+ * Marketplace items are NOT all alike. The catalogue classes each one; anything unclassified is "review", which the
+ * iPhone app doesn't sell (the stricter rule). Airtime, data and bills are always telecom. Physical goods have no rail yet.
  */
-export function marketplaceKind(itemUse: "in_app" | "outside_app" | null | undefined): ProductKind {
-  return itemUse === "in_app" ? "other_service" : "marketplace_item";
+export function marketplaceKind(iosClass: string | null | undefined): ProductKind {
+  return iosClass === "digital_voucher" ? "digital_voucher" : iosClass === "telecom" ? "telecom_topup" : "marketplace_item";
 }
 
 /** App Store products are configured by the admin (product id → coins or plan), never hard-coded here. */
@@ -221,9 +246,9 @@ function ready(m: PayMethod, kind: ProductKind, ctx: PayContext): boolean {
 export function eligibleMethods(kind: ProductKind, ctx: PayContext): Eligibility {
   const rule = productKind(kind);
   const listed = ctx.platform === "ios" ? rule.ios : ctx.platform === "android" ? rule.android : rule.web;
-  // on iPhone, spending coins on an in-app product is fine only while coins are on sale there through Apple (3.1.3(b))
-  const coinsSoldHere = ctx.platform !== "ios" || ready("apple_iap", "coin_pack", ctx);
-  const methods = listed.filter((m) => ready(m, kind, ctx) && (m !== "frenz_coin" || rule.use === "outside_app" || coinsSoldHere));
+  // on iPhone, coins pay for an "apple_only" product only while coins are on sale there through Apple (Q1)
+  const coinsSoldHere = ctx.platform !== "ios" || rule.iosCoins !== "apple_only" || ready("apple_iap", "coin_pack", ctx);
+  const methods = listed.filter((m) => ready(m, kind, ctx) && (m !== "frenz_coin" || coinsSoldHere));
   if (methods.length) return { methods, note: null };
   if (!listed.length) return { methods: [], note: rule.system === "exclusive_sub" ? "Exclusive Sub is bought on the Frenz website." : "Not available in this app." };
   return { methods: [], note: "Not available right now." };

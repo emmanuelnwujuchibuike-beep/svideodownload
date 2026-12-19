@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { APPLE_RENEWING_MESSAGE, appleRenewingAiPlan } from "@/lib/apple/transactions";
+import { platformOf } from "@/lib/payments/eligibility";
 import { buyPlanWithCoins, setPlanAutoRenew } from "@/lib/plans/wallet-plans";
 import { aiJobCreateLimiter } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
@@ -31,8 +32,10 @@ export async function POST(request: Request) {
   if ((target === "ai_plan") !== plan.startsWith("ai_")) return NextResponse.json({ error: "Choose a valid plan." }, { status: 400 });
   // 0362: never a second AI plan beside one Apple still renews
   if (target === "ai_plan" && (await appleRenewingAiPlan(user.id))) return NextResponse.json({ error: APPLE_RENEWING_MESSAGE, code: "RENEWING_ELSEWHERE" }, { status: 409 });
-  const out = await buyPlanWithCoins({ userId: user.id, target, plan, source: "member" });
+  const inApp = platformOf(request) === "ios";
+  const out = await buyPlanWithCoins({ userId: user.id, target, plan, source: "member", inApp });
   if (!out.ok) return NextResponse.json({ error: out.error, reason: out.reason, neededCents: "neededCents" in out ? out.neededCents : undefined, availableCents: "availableCents" in out ? out.availableCents : undefined }, { status: out.status });
-  const autoRenew = parsed.data.autoRenew === true ? (await setPlanAutoRenew(user.id, target, true)).ok : false;
+  // renewing from the wallet runs without the app, so it is never switched on from iPhone (Q1)
+  const autoRenew = parsed.data.autoRenew === true && !inApp ? (await setPlanAutoRenew(user.id, target, true)).ok : false;
   return NextResponse.json({ ok: true, periodEnd: out.periodEnd, balanceCents: out.balanceCents, cents: out.cents, autoRenew }, { headers: { "Cache-Control": "private, no-store" } });
 }

@@ -1,7 +1,7 @@
 import { advertiserRoute, str } from "@/lib/ads-platform/advertiser-route";
 import { AdApplicationError } from "@/lib/ads-platform/advertiser-server";
 import { createAdCampaignPayment } from "@/lib/ads-platform/payment-server";
-import { refuseForPlatform } from "@/lib/payments/eligibility";
+import { platformOf, refuseForPlatform } from "@/lib/payments/eligibility";
 import { africaCheckout, parsePaymentRegion } from "@/lib/payments/region";
 
 export const runtime = "nodejs";
@@ -41,6 +41,7 @@ export async function POST(request: Request) {
       africaCountry: where?.ok ? where.country : undefined,
       // Part 6: an extension of a running campaign - the quote says so and the database re-checks it
       extension: body.extension === true,
+      inApp: platformOf(request) === "ios",
     });
     if (r.kind === "refused") throw new AdApplicationError(r.code, r.status, r.facts ?? {});
     if (r.kind === "free") return { free: true, campaignId: r.campaignId };

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
-  0320 — Exclusive subscriptions paid from the Frenz Coin wallet, and renewed from it. The SQL (one transaction, available
-  coins only, the renewal window, rollback) is proven in supabase/tests/0320_wallet_subscriptions.pglite.mjs. Here: the
-  SERVER's price reaches the database, refusals keep their meaning, and the renewal sweep renews only members who switched
-  it on, tells a member whose wallet is short ONCE per period, and stays quiet after that.
+  Financial Ecosystem 2.0 (0362; owner confirmed 2026-12-19, Q2): Exclusive Sub is NEVER paid or renewed in Frenz Coin.
+  The 0320 path is closed: paySubWithCoins refuses before the database, and the renewal sweep turns each member's coin
+  auto-renewal off and tells them ONCE to renew on the website. The database refuses it too
+  (supabase/tests/0362_apple_iap.pglite.mjs). Exclusive subscriptions already paid run to their end.
 */
 
 const rpc = vi.fn();
@@ -62,57 +62,35 @@ beforeEach(() => {
   autorenew = [{ user_id: M, target: C, failure_notified_for: null }];
 });
 
-describe("paying an Exclusive subscription with coins", () => {
-  it("sends the SERVER's price + fee, the period, the hold and the renewal window — and a wallet reference", async () => {
-    rpc.mockResolvedValueOnce({ data: { ok: true, period_end: END, balance: 3900 }, error: null });
-    expect(await paySubWithCoins({ subscriberId: M, creatorId: C })).toMatchObject({ ok: true, balanceCents: 3900, totalCents: 1100 });
-    const [name, args] = rpc.mock.calls[0]!;
-    expect(name).toBe("pay_sub_with_coins");
-    expect(args).toMatchObject({ p_subscriber: M, p_creator: C, p_price_cents: 1000, p_fee_cents: 100, p_total_cents: 1100, p_period_days: 30, p_hold_days: 0, p_months: 1, p_source: "member", p_renew_window_days: 3 });
-    expect(String(args.p_reference)).toMatch(/^frenz_sub_fc_[0-9a-f-]{36}$/);
+describe("Exclusive Sub is never paid in coins", () => {
+  it("refused before the database, whatever the wallet holds", async () => {
+    expect(await paySubWithCoins({ subscriberId: M, creatorId: C })).toMatchObject({ ok: false, status: 409, reason: "exclusive_not_from_coin" });
+    expect(await paySubWithCoins({ subscriberId: M, creatorId: C, source: "auto" })).toMatchObject({ ok: false, reason: "exclusive_not_from_coin" });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("not enough coins comes back with what's needed and what's available; nothing else is asked", async () => {
-    rpc.mockResolvedValueOnce({ data: { ok: false, reason: "insufficient", needed: 1100, available: 300 }, error: null });
-    expect(await paySubWithCoins({ subscriberId: M, creatorId: C })).toMatchObject({ ok: false, status: 402, reason: "insufficient", neededCents: 1100, availableCents: 300 });
-  });
-
-  it("refused before the database while Frenz Coin is off", async () => {
+  it("refused while Frenz Coin is off too (never a different answer)", async () => {
     coinEnabled = false;
-    expect(await paySubWithCoins({ subscriberId: M, creatorId: C })).toMatchObject({ ok: false, reason: "wallet_off" });
+    expect(await paySubWithCoins({ subscriberId: M, creatorId: C })).toMatchObject({ ok: false, reason: "exclusive_not_from_coin" });
     expect(rpc).not.toHaveBeenCalled();
   });
 });
 
-describe("the renewal sweep", () => {
-  it("renews a member who switched it on, as an automatic renewal, and tells them", async () => {
-    rpc.mockResolvedValueOnce({ data: { ok: true, period_end: END, balance: 100 }, error: null });
-    expect(await sweepCoinSubRenewals()).toEqual({ checked: 1, renewed: 1, failedNotified: 0 });
-    expect(rpc.mock.calls[0]![1]).toMatchObject({ p_source: "auto", p_months: 1 });
+describe("the renewal sweep retires coin renewals", () => {
+  it("turns a member's coin auto-renewal off, never charges, and tells them once to renew on the website", async () => {
+    expect(await sweepCoinSubRenewals()).toEqual({ checked: 1, renewed: 0, failedNotified: 1 });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(updates).toContainEqual(expect.objectContaining({ enabled: false, failure_notified_for: END }));
     expect(push).toHaveBeenCalledTimes(1);
+    expect(email).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(email.mock.calls[0])).toMatch(/website/);
+    expect(JSON.stringify(email.mock.calls[0])).not.toMatch(/Top up your wallet/);
   });
 
   it("never touches a member who didn't switch it on", async () => {
     autorenew = [];
     expect(await sweepCoinSubRenewals()).toEqual({ checked: 0, renewed: 0, failedNotified: 0 });
     expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it("a short wallet: one push and one email for this period, the period recorded first", async () => {
-    rpc.mockResolvedValue({ data: { ok: false, reason: "insufficient", needed: 1100, available: 300 }, error: null });
-    expect(await sweepCoinSubRenewals()).toEqual({ checked: 1, renewed: 0, failedNotified: 1 });
-    expect(updates).toContainEqual(expect.objectContaining({ failure_notified_for: END }));
-    expect(push).toHaveBeenCalledTimes(1);
-    expect(email).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(email.mock.calls[0])).toContain("$3.00");
-  });
-
-  it("teeth: already told for this period → it still tries, but sends nothing", async () => {
-    autorenew = [{ user_id: M, target: C, failure_notified_for: END }];
-    rpc.mockResolvedValue({ data: { ok: false, reason: "insufficient", needed: 1100, available: 300 }, error: null });
-    expect(await sweepCoinSubRenewals()).toEqual({ checked: 1, renewed: 0, failedNotified: 0 });
-    expect(rpc).toHaveBeenCalledTimes(1);
     expect(push).not.toHaveBeenCalled();
-    expect(email).not.toHaveBeenCalled();
   });
 });

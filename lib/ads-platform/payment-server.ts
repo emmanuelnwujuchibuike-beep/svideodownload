@@ -131,7 +131,7 @@ const returnUrl = (reference: string) => `${SITE_URL}/advertise/payment?referenc
  */
 export async function createAdCampaignPayment(
   db: Db,
-  input: { userId: string; email: string; campaignId: string; quoteId: string; /** 2026-12-11: korapay (Africa, `africaCountry` confirmed by africaCheckout) or the Frenz Coin wallet (everywhere) */ rail: "bachs" | "wallet" | null; africaCountry?: string; extension?: boolean },
+  input: { userId: string; email: string; campaignId: string; quoteId: string; /** 2026-12-11: korapay (Africa, `africaCountry` confirmed by africaCheckout) or the Frenz Coin wallet (everywhere) */ rail: "bachs" | "wallet" | null; africaCountry?: string; extension?: boolean; /** the iPhone app: Apple-bought coins only (0362) */ inApp?: boolean },
 ): Promise<PaymentStart> {
   const { data: settings } = await db.from("ad_platform_settings").select("payments_enabled").limit(1);
   if (settings?.[0]?.payments_enabled !== true) return { kind: "refused", code: "payments_disabled", status: 503 };
@@ -272,7 +272,7 @@ async function beginBachs(db: Db, input: { userId: string; email: string; africa
  * under the attempt's reference as the idempotency key, then the same ad_payment_settle every rail uses. A settle that
  * failed leaves the coins recorded as owed: the reconcile (and the advertiser's status check) finishes it.
  */
-async function beginWallet(db: Db, input: { userId: string }, applicationId: string, quoteId: string, totalUsd: number): Promise<PaymentStart> {
+async function beginWallet(db: Db, input: { userId: string; inApp?: boolean }, applicationId: string, quoteId: string, totalUsd: number): Promise<PaymentStart> {
   const reference = `frenz_ad_wl_${crypto.randomUUID()}`;
   let stop: PaymentStart | null;
   try {
@@ -282,11 +282,12 @@ async function beginWallet(db: Db, input: { userId: string }, applicationId: str
     return { kind: "refused", code: "payments_unavailable", status: 503 };
   }
   if (stop) return stop;
-  const paid = await payWithCoins({ userId: input.userId, purpose: "ad_campaign", item: applicationId, cents: totalUsd, label: "Frenz ad campaign", idem: reference });
+  const paid = await payWithCoins({ userId: input.userId, purpose: "ad_campaign", item: applicationId, cents: totalUsd, label: "Frenz ad campaign", idem: reference, inApp: input.inApp });
   if (!paid.ok) {
     // nothing was taken: the attempt is closed so the advertiser can fund the wallet and try again
     await release(db, reference, "failed", `wallet ${paid.reason}`);
     if (paid.reason === "insufficient" && "availableCents" in paid) return { kind: "refused", code: "wallet_insufficient", status: 402, facts: { availableCents: paid.availableCents, neededCents: paid.neededCents } };
+    if (paid.reason === "apple_coins_insufficient") return { kind: "refused", code: "apple_coins_insufficient", status: 402 };
     return { kind: "refused", code: "wallet_unavailable", status: 409 };
   }
   log("payment_session_created", { provider: "wallet", reference, applicationId, currency: "USD", amount: totalUsd });

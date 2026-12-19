@@ -196,7 +196,7 @@ async function openBachsVerification(input: { userId: string; email: string; afr
  * the tick is granted through the same `grantPurchase` a card payment uses. A grant that failed is retried by the
  * reconcile (lib/coin/pay-with-coins.ts) — the coins are never taken twice for one purchase.
  */
-export async function startWalletVerification(input: { userId: string }): Promise<{ ok: true } | { ok: false; status: number; error: string; reason?: string; availableCents?: number; neededCents?: number }> {
+export async function startWalletVerification(input: { userId: string; /** the iPhone app: Apple-bought coins only (0362) */ inApp?: boolean }): Promise<{ ok: true } | { ok: false; status: number; error: string; reason?: string; availableCents?: number; neededCents?: number }> {
   const cfg = await getPaidVerificationConfig();
   if (!cfg.enabled) return { ok: false, error: "Paid verification isn't available right now.", status: 409 };
   const db = createAdminClient();
@@ -213,7 +213,7 @@ export async function startWalletVerification(input: { userId: string }): Promis
     const refused = await insertVerificationPurchase({ user_id: input.userId, reference, provider: "wallet", price_cents: cfg.priceCents, charged_currency: "USD", charged_minor: cfg.priceCents, fx_minor_per_usd: null, period_days: cfg.periodDays });
     if (refused) return { ok: false, status: refused.ok ? 409 : refused.status, error: refused.ok ? "Your last payment is still being confirmed. Try again in a few minutes." : refused.error };
   }
-  const paid = await payWithCoins({ userId: input.userId, purpose: "verification", item: null, cents: cfg.priceCents, label: "Frenz verification", idem: reference });
+  const paid = await payWithCoins({ userId: input.userId, purpose: "verification", item: null, cents: cfg.priceCents, label: "Frenz verification", idem: reference, inApp: input.inApp });
   if (!paid.ok) {
     // nothing was taken: the open row is closed so a later attempt starts clean
     await db.from("verification_purchases").update({ status: "failed", failure_source: `wallet_${paid.reason}`.slice(0, 60), updated_at: new Date().toISOString() }).eq("reference", reference).eq("status", "initiated");

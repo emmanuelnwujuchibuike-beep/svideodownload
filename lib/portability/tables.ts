@@ -339,6 +339,8 @@ export const OWNER_COLUMN: Record<string, string> = {
   coin_autorenewals: "user_id", // 0320: your "renew from my wallet" switches
   crypto_deposit_claims: "user_id", // 0319: your crypto deposits — the address you sent to, your transaction hash, the decision
   coin_purchases: "user_id", // 0347: what you paid for from your wallet (AI credits, the blue tick, ads) and whether it was delivered
+  apple_iap_transactions: "user_id", // 0362: your App Store purchases (Apple ids, never card data)
+  coin_restricted_spends: "user_id", // 0362: which purchases used coins bought on iPhone or promotional coins
   // 0283: corrections an administrator made to a transfer you sent
   coin_transfer_corrections: "sender_id",
   // 0301: a manual Frenz Coin funding of your wallet by an administrator (the amount, the reason and when)

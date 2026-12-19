@@ -30,15 +30,38 @@ export function coinPayMessage(reason: string): string {
       return "This payment changed while it was being sent. Please try again.";
     case "invalid":
       return "This payment isn't valid. Please try again.";
+    case "apple_coins_insufficient":
+      return APPLE_COINS_MESSAGE;
+    case "apple_restricted_coins":
+    case "promo_restricted_coins":
+      return "Coins bought on iPhone and promotional coins can't pay for this.";
     default:
       return "Your wallet can't make payments right now.";
   }
 }
 
-export async function payWithCoins(input: { userId: string; purpose: CoinPurpose; item: string | null; cents: number; label: string; idem: string }): Promise<CoinPayResult> {
+/** On iPhone only coins bought through Apple (and promotional coins) pay for things used in the app (owner, Q1, 0362). */
+export const APPLE_COINS_MESSAGE = "On iPhone, pay with Frenz Coin bought in the app. Get coins in the app, then try again.";
+
+/** The 0362 refusals the database raises, by name, from an RPC error message (null when it is something else). */
+export function restrictedCoinReason(message: string | null | undefined): "apple_coins_insufficient" | "apple_restricted_coins" | "promo_restricted_coins" | null {
+  const m = message ?? "";
+  if (m.includes("apple_coins_insufficient")) return "apple_coins_insufficient";
+  if (m.includes("apple_restricted_coins")) return "apple_restricted_coins";
+  if (m.includes("promo_restricted_coins")) return "promo_restricted_coins";
+  return null;
+}
+
+/**
+ * `inApp` = a purchase made in the iPhone app (X-Client ios): `pay_with_coins_ios` takes it from Apple-bought and
+ * promotional coins only, never web-funded ones (the database refuses otherwise, whatever this code does).
+ */
+export async function payWithCoins(input: { userId: string; purpose: CoinPurpose; item: string | null; cents: number; label: string; idem: string; inApp?: boolean }): Promise<CoinPayResult> {
   if (!Number.isSafeInteger(input.cents) || input.cents <= 0) return { ok: false, reason: "invalid" };
-  const { data, error } = await createAdminClient().rpc("pay_with_coins", { p_user: input.userId, p_purpose: input.purpose, p_item: input.item, p_cents: input.cents, p_label: input.label, p_idem: input.idem });
+  const { data, error } = await createAdminClient().rpc(input.inApp ? "pay_with_coins_ios" : "pay_with_coins", { p_user: input.userId, p_purpose: input.purpose, p_item: input.item, p_cents: input.cents, p_label: input.label, p_idem: input.idem });
   if (error) {
+    const restricted = restrictedCoinReason(error.message);
+    if (restricted) return { ok: false, reason: restricted };
     console.error("[coin/pay] pay_with_coins failed", { purpose: input.purpose, code: error.code, message: error.message.slice(0, 160) });
     return { ok: false, reason: "unavailable" };
   }

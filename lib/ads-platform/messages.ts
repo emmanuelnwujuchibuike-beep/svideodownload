@@ -169,6 +169,8 @@ export function adMessage(code: string, f: MessageFacts = {}): string {
       return REGION_COPY.cryptoOnly;
     case "wallet_insufficient":
       return "Your wallet doesn't have enough Frenz Coin for this campaign. Add funds with crypto, then pay again.";
+    case "apple_coins_insufficient":
+      return "On iPhone, ad campaigns are paid with Frenz Coin bought in the app. Get coins in the app, then pay again.";
     case "wallet_unavailable":
       return "Your wallet can't make payments right now. Please try again later.";
     case "payments_disabled":

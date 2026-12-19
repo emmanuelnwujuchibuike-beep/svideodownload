@@ -62,8 +62,25 @@ describe("iPhone", () => {
   it("in-app products are paid in coins only while coins are on sale through Apple", () => {
     expect(eligibleMethods("ai_credits", ios()).methods).toEqual(["frenz_coin"]);
     expect(eligibleMethods("ad_campaign", ios()).methods).toEqual(["frenz_coin"]);
-    expect(eligibleMethods("creator_gift", ios()).methods).toEqual(["frenz_coin"]);
     expect(eligibleMethods("ai_credits", ios({ appleProducts: [proPlan] })).methods).toEqual([]);
+  });
+
+  it("Q1: every in-app product draws Apple-bought coins only", () => {
+    for (const p of PRODUCT_KINDS.filter((k) => k.use === "in_app" && k.ios.includes("frenz_coin"))) expect(p.iosCoins, p.kind).toBe("apple_only");
+  });
+
+  it("creator gifts wait for Apple-funded Gift Coin", () => {
+    expect(eligibleMethods("creator_gift", ios()).methods).toEqual([]);
+    expect(eligibleMethods("creator_gift", web).methods).toEqual(["frenz_coin"]);
+  });
+
+  it("Marketplace: digital gift cards with Apple coins (Q4), top-ups with any coins, unclassified items not at all", () => {
+    expect(eligibleMethods("digital_voucher", ios()).methods).toEqual(["frenz_coin"]);
+    expect(eligibleMethods("digital_voucher", ios({ appleProducts: [] })).methods).toEqual([]);
+    expect(eligibleMethods("telecom_topup", ios({ appleProducts: [] })).methods).toEqual(["frenz_coin"]);
+    expect(productKind("telecom_topup").appleCoinsMayPay).toBe(false);
+    expect(eligibleMethods("marketplace_item", ios()).methods).toEqual([]);
+    expect(eligibleMethods("marketplace_item", web).methods).toEqual(["frenz_coin"]);
   });
 
   it("AI plans: an Apple subscription or one period in coins", () => {
@@ -117,10 +134,13 @@ describe("categories", () => {
     expect(categoryOfPurpose(null)).toBe("other_services");
   });
 
-  it("marketplace items are not all alike", () => {
-    expect(marketplaceKind("outside_app")).toBe("marketplace_item");
+  it("marketplace items are not all alike, and anything unclassified is held for review", () => {
+    expect(marketplaceKind("digital_voucher")).toBe("digital_voucher");
+    expect(marketplaceKind("telecom")).toBe("telecom_topup");
+    expect(marketplaceKind("review")).toBe("marketplace_item");
+    expect(marketplaceKind("physical")).toBe("marketplace_item");
     expect(marketplaceKind(undefined)).toBe("marketplace_item");
-    expect(marketplaceKind("in_app")).toBe("other_service");
+    for (const k of ["digital_voucher", "telecom_topup", "marketplace_item"] as const) expect(productKind(k).category).toBe("marketplace");
   });
 });
 
@@ -131,7 +151,9 @@ describe("the table itself", () => {
       if (p.web.includes("apple_iap") || p.android.includes("apple_iap")) problems.push(`${p.kind}: Apple outside iPhone`);
       if (p.ios.some((m) => m === "bachs" || m === "other_provider" || m === "website_checkout")) problems.push(`${p.kind}: an outside payment on iPhone`);
       if (p.system === "exclusive_sub" && [...p.web, ...p.android, ...p.ios].includes("frenz_coin")) problems.push(`${p.kind}: Exclusive in coins`);
-      if (p.use === "outside_app" && p.appleCoinsMayPay) problems.push(`${p.kind}: Apple coins outside the app`);
+      if (p.appleCoinsMayPay !== (p.iosCoins === "apple_only")) problems.push(`${p.kind}: Apple coins and the iPhone coin rule disagree`);
+      if ((p.iosCoins !== null) !== p.ios.includes("frenz_coin")) problems.push(`${p.kind}: iPhone coin rule without coins`);
+      if (p.use === "outside_app" && p.appleCoinsMayPay && p.kind !== "digital_voucher") problems.push(`${p.kind}: Apple coins outside the app`);
       if (p.ios.includes("apple_iap") && !p.appleType) problems.push(`${p.kind}: Apple without a type`);
       if (p.why.length < 20) problems.push(`${p.kind}: no reason`);
     }
@@ -144,7 +166,7 @@ describe("the table itself", () => {
   });
 
   it("has teeth: a bad row is caught", () => {
-    const bad = PRODUCT_KINDS.map((p) => (p.kind === "exclusive_sub" ? { ...p, web: ["bachs", "frenz_coin"] as const } : p.kind === "marketplace_item" ? { ...p, appleCoinsMayPay: true } : p));
+    const bad = PRODUCT_KINDS.map((p) => (p.kind === "exclusive_sub" ? { ...p, web: ["bachs", "frenz_coin"] as const } : p.kind === "telecom_topup" ? { ...p, appleCoinsMayPay: true, iosCoins: "apple_only" as const } : p));
     expect(check(bad)).toHaveLength(2);
   });
 

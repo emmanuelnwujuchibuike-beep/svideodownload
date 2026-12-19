@@ -189,6 +189,8 @@ export interface AdminProduct {
   name: string;
   brand: string | null;
   category: string;
+  /** how the iPhone app may sell it (0362): digital_voucher | telecom | physical | review */
+  iosClass: string;
   faceValueMinor: number | null;
   faceCurrency: string | null;
   redemptionCountry: string | null;
@@ -215,6 +217,7 @@ export async function adminProducts(): Promise<AdminProduct[]> {
     name: String(p.name),
     brand: (p.brand as string | null) ?? null,
     category: String(p.category),
+    iosClass: typeof p.ios_class === "string" ? p.ios_class : "review",
     faceValueMinor: p.face_value_minor == null ? null : Number(p.face_value_minor),
     faceCurrency: (p.face_currency as string | null) ?? null,
     redemptionCountry: (p.redemption_country as string | null) ?? null,
@@ -235,6 +238,7 @@ export interface ProductPatch {
   name?: string;
   brand?: string | null;
   category?: "gift_card" | "subscription" | "gaming" | "other";
+  iosClass?: "digital_voucher" | "telecom" | "physical" | "review";
   faceValueMinor?: number | null;
   faceCurrency?: string | null;
   redemptionCountry?: string | null;
@@ -254,6 +258,7 @@ export async function updateProduct(id: string, patch: ProductPatch, adminId: st
     ["name", "name"],
     ["brand", "brand"],
     ["category", "category"],
+    ["iosClass", "ios_class"],
     ["faceValueMinor", "face_value_minor"],
     ["faceCurrency", "face_currency"],
     ["redemptionCountry", "redemption_country"],

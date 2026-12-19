@@ -78,3 +78,26 @@ describe("every payment route the apps can reach asks the platform rules first",
     expect("export async function POST() { return pay(); }").not.toMatch(/refuseForPlatform\(request, "coin_pack"/);
   });
 });
+
+describe("Q1: an iPhone purchase is paid with Apple-bought coins only (the *_ios database functions)", () => {
+  const routed: [string, RegExp][] = [
+    ["app/api/ai/balance/wallet-pay/route.ts", /inApp: platformOf\(request\) === "ios"/],
+    ["app/api/verification/paid/wallet/route.ts", /inApp: platformOf\(request\) === "ios"/],
+    ["app/api/ads/payment/create/route.ts", /inApp: platformOf\(request\) === "ios"/],
+    ["app/api/plans/wallet-pay/route.ts", /platformOf\(request\) === "ios"/],
+    ["app/api/store/orders/route.ts", /store_reserve_order_ios/],
+    ["lib/coin/pay-with-coins.ts", /input\.inApp \? "pay_with_coins_ios"/],
+    ["lib/plans/wallet-plans.ts", /"buy_plan_with_coins_ios"/],
+  ];
+  it.each(routed)("%s", (file, re) => {
+    expect(readFileSync(file, "utf8")).toMatch(re);
+  });
+
+  it("the store sells only digital_voucher codes in the iPhone app (Q4)", () => {
+    expect(readFileSync("app/api/store/orders/route.ts", "utf8")).toMatch(/ios_class \!== "digital_voucher"/);
+  });
+
+  it("has teeth: a route that always takes web coins would be caught", () => {
+    expect('rpc("pay_with_coins", {})').not.toMatch(/input\.inApp \? "pay_with_coins_ios"/);
+  });
+});

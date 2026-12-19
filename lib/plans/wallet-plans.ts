@@ -10,6 +10,7 @@ import { getPricing } from "@/lib/monetization/pricing";
 import { sendSmartPush } from "@/lib/notifications/smart-delivery";
 import { aiPlanShownUsdCents, displayPriceUsdCents } from "@/lib/payments/plan-compat";
 import { categoryForType } from "@/lib/social/notifications";
+import { APPLE_COINS_MESSAGE, restrictedCoinReason } from "@/lib/coin/pay-with-coins";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -80,15 +81,20 @@ const REFUSALS: Record<string, [number, string]> = {
 };
 
 /** Buy one period of a plan with coins. `source` 'auto' = the renewal sweep. */
-export async function buyPlanWithCoins(input: { userId: string; target: WalletPlanTarget; plan: string; source?: "member" | "auto" }): Promise<WalletPlanBuy> {
+export async function buyPlanWithCoins(input: { userId: string; target: WalletPlanTarget; plan: string; source?: "member" | "auto"; /** the iPhone app: Apple-bought coins only (0362, Q1) */ inApp?: boolean }): Promise<WalletPlanBuy> {
   const settings = await getLandingSettings();
   if (!settings.frenzCoin.enabled) return fail(503, "wallet_off", "Paying from the wallet isn't available right now.");
   const facts = await planFacts(input.target, input.plan);
   if (!facts) return fail(409, "not_offered", "This plan can't be paid from the wallet right now.");
-  const { data, error } = await createAdminClient().rpc("buy_plan_with_coins", {
-    p_user: input.userId, p_target: input.target, p_plan: input.plan, p_cents: facts.cents, p_interval: facts.interval, p_source: input.source ?? "member", p_label: facts.label, p_renew_window_days: RENEW_WINDOW_DAYS,
-  });
+  const inApp = input.inApp === true && (input.source ?? "member") === "member";
+  const { data, error } = inApp
+    ? await createAdminClient().rpc("buy_plan_with_coins_ios", { p_user: input.userId, p_target: input.target, p_plan: input.plan, p_cents: facts.cents, p_interval: facts.interval, p_label: facts.label, p_renew_window_days: RENEW_WINDOW_DAYS })
+    : await createAdminClient().rpc("buy_plan_with_coins", {
+        p_user: input.userId, p_target: input.target, p_plan: input.plan, p_cents: facts.cents, p_interval: facts.interval, p_source: input.source ?? "member", p_label: facts.label, p_renew_window_days: RENEW_WINDOW_DAYS,
+      });
   if (error) {
+    const restricted = restrictedCoinReason(error.message);
+    if (restricted) return fail(402, restricted, restricted === "apple_coins_insufficient" ? APPLE_COINS_MESSAGE : "These coins can't pay for this plan.");
     if (MISSING(error.message)) return fail(503, "not_available", "Paying from the wallet arrives with the next update.");
     console.error("[plans/wallet] buy failed", { code: error.code });
     return fail(503, "error", "Couldn't take the payment. Nothing was charged.");

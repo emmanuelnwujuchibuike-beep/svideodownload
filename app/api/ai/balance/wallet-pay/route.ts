@@ -4,6 +4,7 @@ import { z } from "zod";
 import { resolvePurchase } from "@/lib/ai/credits/wallet-config";
 import { coinPayMessage, grantCoinPurchase, payWithCoins } from "@/lib/coin/pay-with-coins";
 import { getLandingSettings } from "@/lib/landing/settings";
+import { platformOf } from "@/lib/payments/eligibility";
 import { aiJobCreateLimiter } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 
@@ -38,10 +39,10 @@ export async function POST(request: Request) {
   const purchase = resolvePurchase({ packId: parsed.data.packId, credits: parsed.data.credits ?? legacyCredits }, plans.wallet, plans.credits.centsPerCredit);
   if ("error" in purchase) return NextResponse.json({ error: purchase.error }, { status: 400 });
 
-  const paid = await payWithCoins({ userId: user.id, purpose: "ai_credits", item: purchase.packId ?? null, cents: purchase.priceUsdCents, label: `Frenz AI credits · ${purchase.credits}`, idem: parsed.data.idempotencyKey });
+  const paid = await payWithCoins({ userId: user.id, purpose: "ai_credits", item: purchase.packId ?? null, cents: purchase.priceUsdCents, label: `Frenz AI credits · ${purchase.credits}`, idem: parsed.data.idempotencyKey, inApp: platformOf(request) === "ios" });
   if (!paid.ok) {
     const short = "availableCents" in paid ? { availableCents: paid.availableCents, neededCents: paid.neededCents } : {};
-    return NextResponse.json({ error: coinPayMessage(paid.reason), reason: paid.reason, ...short }, { status: paid.reason === "insufficient" ? 402 : paid.reason === "unavailable" ? 503 : 409 });
+    return NextResponse.json({ error: coinPayMessage(paid.reason), reason: paid.reason, ...short }, { status: paid.reason === "insufficient" || paid.reason === "apple_coins_insufficient" ? 402 : paid.reason === "unavailable" ? 503 : 409 });
   }
   const granted = await grantCoinPurchase({ reference: paid.reference, user_id: user.id, purpose: "ai_credits", item_id: purchase.packId ?? null, cents: purchase.priceUsdCents, idem: parsed.data.idempotencyKey, status: paid.status });
   return NextResponse.json({ ok: true, granted, credits: purchase.credits, bonusCredits: purchase.bonusCredits, priceUsdCents: purchase.priceUsdCents, reference: paid.reference }, { headers: { "Cache-Control": "private, no-store" } });

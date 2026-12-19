@@ -3,15 +3,21 @@
  * with live counts, an Archived view, and the website's row actions (pin, mute, archive, delete) on a
  * long-press. The compose button starts a chat with a friend or makes a group; the search button
  * searches every message, and the star lists starred ones.
+ *
+ * Long-press picks a chat (owner 2026-12-19: "make users can make different chats from tap and hold and so they can
+ * send multiple messages to them, create group, and send announcement"): tap more to add them, then send one message
+ * to each, make a group of their people, or send an announcement; More keeps pin, mute, archive and delete for one.
  */
 import { FrenzsaveError, type ChatConversation, type ChatSearchHit, type FriendRequest } from "@frenzsave/sdk";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, BackHandler, FlatList, Pressable, RefreshControl, StyleSheet, TextInput, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { GlassButton, GlassSurface } from "@/components/Glass";
 import { AppText, Avatar, Button, useScrollTopPad, Card, EmptyState, Icon, ScreenHeader } from "@/components/ui";
+import { BulkSheet } from "@/features/chat/BulkSheet";
+import { BULK_MAX, togglePick, type BulkMode } from "@/features/chat/bulk";
 import { conversationTitle, previewFor } from "@/features/chat/chat-state";
 import { ChatSearchSheet, PeoplePickerSheet, StarredSheet } from "@/features/chat/ChatSheets";
 import { useInbox } from "@/features/chat/use-chat";
@@ -25,20 +31,26 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 type Filter = "all" | "unread" | "groups" | "requests";
 
-function Row({ c, onPress, onLongPress }: { c: ChatConversation; onPress(): void; onLongPress(): void }) {
+function Row({ c, onPress, onLongPress, picking, picked }: { c: ChatConversation; onPress(): void; onLongPress(): void; picking: boolean; picked: boolean }) {
   const { theme } = useTheme();
   const title = conversationTitle(c);
   const avatar = c.type === "group" ? c.avatarUrl : (c.other?.avatarUrl ?? null);
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={picking ? "checkbox" : "button"}
+      accessibilityState={picking ? { checked: picked } : undefined}
       accessibilityLabel={`${title}${c.unread ? `, ${c.unreadCount} unread` : ""}`}
-      accessibilityHint="Long-press to pin, mute, archive or delete"
+      accessibilityHint={picking ? "Tap to pick or unpick" : "Long-press to pick this chat and others"}
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={350}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingVertical: 10, backgroundColor: pressed ? theme.colors.fill : theme.colors.transparent })}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingVertical: 10, backgroundColor: picked ? theme.colors.fill : pressed ? theme.colors.fill : theme.colors.transparent })}
     >
+      {picking ? (
+        <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: picked ? 0 : 1.5, borderColor: theme.colors.textSecondary, backgroundColor: picked ? theme.colors.accentInk : theme.colors.transparent }}>
+          {picked ? <Icon name="checkmark" size={16} color={theme.colors.onGradient} /> : null}
+        </View>
+      ) : null}
       <Avatar uri={avatar} handle={c.type === "group" ? null : c.other?.handle} size={56} ring={c.unread} label={`${title}'s photo`} />
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -136,6 +148,10 @@ export default function MessagesScreen() {
   const [showArchived, setShowArchived] = useState(false);
   const [q, setQ] = useState("");
   const [sheet, setSheet] = useState<null | "search" | "starred" | "new-chat" | "new-group" | "new-secret">(null);
+  // the chats picked with a long-press (several at once), and what to do with them
+  const [pickedIds, setPickedIds] = useState<string[]>([]);
+  const [bulk, setBulk] = useState<BulkMode | null>(null);
+  const picking = pickedIds.length > 0;
   const topPad = useScrollTopPad(true);
   // The story rings above the search box, as on the website's messages page (one store with the feed's rail).
   const storyRings = useStoryRings(auth.session?.user.id ?? "anon", auth.status === "loading");
@@ -226,6 +242,20 @@ export default function MessagesScreen() {
           ]),
       },
     ]);
+
+  const pickedChats = useMemo(() => pickedIds.map((id) => inbox.conversations.find((c) => c.id === id)).filter((c): c is ChatConversation => !!c), [pickedIds, inbox.conversations]);
+  const pick = (c: ChatConversation) => {
+    const next = togglePick(pickedIds, c.id);
+    if (next.length === pickedIds.length && !pickedIds.includes(c.id)) Alert.alert(`Up to ${BULK_MAX} chats at once`, "Send to these first, then pick more.");
+    setPickedIds(next);
+  };
+  const stopPicking = () => setPickedIds([]);
+  // Android's back button leaves picking before it leaves the screen
+  useEffect(() => {
+    if (!picking) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => (setPickedIds([]), true));
+    return () => sub.remove();
+  }, [picking]);
 
   const answer = async (r: FriendRequest, accept: boolean) => {
     setAnswering(r.id);
@@ -393,7 +423,14 @@ export default function MessagesScreen() {
       <FlatList
         data={items}
         keyExtractor={(i) => (i.kind === "chat" ? i.c.id : `req-${i.r.id}`)}
-        renderItem={({ item }) => (item.kind === "chat" ? <Row c={item.c} onPress={() => openChat(item.c)} onLongPress={() => rowMenu(item.c)} /> : <RequestRow r={item.r} busy={answering === item.r.id} onAnswer={(a) => void answer(item.r, a)} />)}
+        extraData={pickedIds}
+        renderItem={({ item }) =>
+          item.kind === "chat" ? (
+            <Row c={item.c} picking={picking} picked={pickedIds.includes(item.c.id)} onPress={() => (picking ? pick(item.c) : openChat(item.c))} onLongPress={() => pick(item.c)} />
+          ) : (
+            <RequestRow r={item.r} busy={answering === item.r.id} onAnswer={(a) => void answer(item.r, a)} />
+          )
+        }
         ItemSeparatorComponent={ChatSeparator}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
@@ -404,7 +441,48 @@ export default function MessagesScreen() {
           ) : undefined
         }
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingTop: topPad, paddingBottom: theme.spacing.xxxl }}
+        contentContainerStyle={{ paddingTop: topPad, paddingBottom: picking ? 200 : theme.spacing.xxxl }}
+      />
+
+      {picking ? (
+        <View pointerEvents="box-none" style={{ position: "absolute", left: theme.spacing.lg, right: theme.spacing.lg, bottom: 104 }}>
+          <GlassSurface style={{ borderRadius: 26, padding: 10, gap: 10 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 6 }}>
+              <AppText variant="bodyStrong" style={{ flex: 1 }} accessibilityLiveRegion="polite">
+                {pickedIds.length === 1 ? "1 chat picked" : `${pickedIds.length} chats picked`}
+              </AppText>
+              <Pressable accessibilityRole="button" accessibilityLabel="Stop picking" onPress={stopPicking} hitSlop={10}>
+                <AppText variant="bodyStrong" tone="accent">
+                  Cancel
+                </AppText>
+              </Pressable>
+            </View>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {(
+                [
+                  { key: "message", icon: "paper-plane-outline", label: "Send" },
+                  { key: "group", icon: "people-outline", label: "Group" },
+                  { key: "announcement", icon: "megaphone-outline", label: "Announce" },
+                ] as const
+              ).map((a) => (
+                <GlassButton key={a.key} icon={a.icon} label={a.label} accessibilityLabel={a.key === "message" ? "Send a message to each" : a.key === "group" ? "Make a group with these people" : "Send an announcement"} onPress={() => setBulk(a.key)} />
+              ))}
+              {pickedChats.length === 1 ? <GlassButton icon="ellipsis-horizontal" accessibilityLabel="More: pin, mute, archive or delete" size={44} onPress={() => (rowMenu(pickedChats[0]!), stopPicking())} /> : null}
+            </View>
+          </GlassSurface>
+        </View>
+      ) : null}
+      <BulkSheet
+        mode={bulk}
+        picked={pickedChats}
+        onClose={() => setBulk(null)}
+        onDone={(r) => {
+          setBulk(null);
+          stopPicking();
+          inbox.refresh();
+          if (r.kind === "group") router.push({ pathname: "/chat/[id]", params: { id: r.id, title: r.title, group: "1" } });
+          else Alert.alert("Sent", "Your message went to each chat.");
+        }}
       />
 
       <ChatSearchSheet visible={sheet === "search"} onClose={() => setSheet(null)} onOpen={openHit} />

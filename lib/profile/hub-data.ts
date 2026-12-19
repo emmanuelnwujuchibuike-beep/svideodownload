@@ -111,6 +111,19 @@ export async function readHubSection(handle: string, key: HubKey, viewerId: stri
   return engineSection(profile, key, viewerId);
 }
 
+/**
+ * Your OWN achievements, every one with its progress — for the app's Achievements page (owner 2026-12-19:
+ * it showed "This section isn't available"). The engine gate above hides the Achievements module until
+ * something is earned (or when the profile type leaves it out), which is right for a visitor but left the
+ * owner with an error instead of the list of what they can earn. Owner only: anyone else gets 403.
+ */
+export async function readOwnAchievements(handle: string, viewerId: string): Promise<{ ok: true; achievements: EarnedAchievement[] } | { ok: false; status: 403 | 404 }> {
+  const profile = await getPublicProfile(handle, viewerId);
+  if (!profile) return { ok: false, status: 404 };
+  if (!profile.isOwner) return { ok: false, status: 403 };
+  return { ok: true, achievements: await achievementsFor(profile) };
+}
+
 /* ───────────────────────────── engine keys ───────────────────────────────── */
 
 async function engineSection(profile: PublicProfile, key: HubEngineKey, viewerId: string | null): Promise<HubRead> {

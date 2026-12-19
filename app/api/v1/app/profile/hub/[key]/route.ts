@@ -2,7 +2,7 @@ import { getSessionUser } from "@/lib/api/authenticate";
 import { corsPreflight } from "@/lib/api/cors";
 import { noStore } from "@/lib/api/edge-cache";
 import { fail, ok } from "@/lib/api/respond";
-import { readHubSection } from "@/lib/profile/hub-data";
+import { readHubSection, readOwnAchievements } from "@/lib/profile/hub-data";
 import { getProfileHealth } from "@/lib/social/profile-health";
 import { REPUTATION_RANKS, REPUTATION_WAYS } from "@/lib/social/reputation";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -42,6 +42,17 @@ export async function GET(request: Request, ctx: { params: Promise<{ key: string
     const { data: row } = await createAdminClient().from("profiles").select("handle").eq("id", user.id).maybeSingle();
     const handle = (row?.handle as string | null) ?? null;
     if (!handle) return fail("not_found", "Pick a handle on frenzsave.com to finish your profile.");
+    if (key === "achievements") {
+      // your own list, always — not the visitor gate that hides the module until something is earned
+      const own = await readOwnAchievements(handle, user.id);
+      if (!own.ok) return fail("not_found", "This section isn't available.");
+      return noStore(
+        ok({
+          key,
+          achievements: own.achievements.map((a) => ({ id: a.def.id, title: a.def.title, description: a.def.description, category: a.def.category, rarity: a.def.rarity, iconKey: a.def.iconKey, target: a.def.target, earned: a.earned, progress: a.progress, value: a.value })),
+        }),
+      );
+    }
     const read = await readHubSection(handle, key, user.id);
     if (!read.ok) return fail(read.status === 401 ? "unauthorized" : "not_found", "This section isn't available.");
     const p = read.payload;
@@ -54,14 +65,6 @@ export async function GET(request: Request, ctx: { params: Promise<{ key: string
           reputation: { score: r.score, trustIndex: r.trustIndex, progress: r.progress, toNext: r.toNext, rank: rank(r.rank), nextRank: r.nextRank ? rank(r.nextRank) : null },
           ranks: REPUTATION_RANKS.map(rank),
           ways: REPUTATION_WAYS.map((w) => ({ key: w.key, title: w.title, detail: w.detail, max: w.max })),
-        }),
-      );
-    }
-    if (p.key === "achievements") {
-      return noStore(
-        ok({
-          key,
-          achievements: p.achievements.map((a) => ({ id: a.def.id, title: a.def.title, description: a.def.description, category: a.def.category, rarity: a.def.rarity, iconKey: a.def.iconKey, target: a.def.target, earned: a.earned, progress: a.progress, value: a.value })),
         }),
       );
     }

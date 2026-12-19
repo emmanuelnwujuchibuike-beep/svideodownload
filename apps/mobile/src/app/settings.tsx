@@ -13,6 +13,7 @@ import { useTheme, type ThemeMode } from "@/theme/ThemeProvider";
 import { openExternal } from "@/features/links/leave";
 import { useMe } from "@/features/me/use-me";
 import { isPaidPlan, planName } from "@/features/plan/pro-tour";
+import { PlanBadgeRow } from "@/features/settings/PlanBadgeRow";
 
 const MODES: { value: ThemeMode; label: string; icon: "sunny-outline" | "moon-outline" | "phone-portrait-outline" }[] = [
   { value: "light", label: "Light", icon: "sunny-outline" },
@@ -57,7 +58,9 @@ export default function SettingsScreen() {
           <Group title="Profile">
             <Card padded={false}>
               <ListRow icon="person-circle-outline" title="Edit profile" detail="Photo, cover, name, username, bio" onPress={() => router.push("/edit-profile")} />
-              <ListRow icon="radio-button-on-outline" title="Online status" detail="Available, away, busy, invisible" onPress={open("status")} last={!paid} />
+              <ListRow icon="radio-button-on-outline" title="Online status" detail="Available, away, busy, invisible" onPress={open("status")} />
+              {/* owner 2026-12-19: the plan badge's switch lives here, on by default (Privacy keeps the finer audience) */}
+              <PlanBadgeRow last={!paid} />
               {paid ? <ListRow icon="diamond-outline" title={`Your ${planName(paid)} tour`} detail="Everything your plan gives you, and where to find it" onPress={() => router.push(`/pro-welcome?plan=${paid}` as Href)} last /> : null}
             </Card>
           </Group>

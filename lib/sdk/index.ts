@@ -81,6 +81,8 @@ export type {
   AppWallpaper,
   AppWallpapers,
   CoinWallet,
+  AppleProductsView,
+  AppleTxResult,
   CoinDepositRules,
   CoinDepositStart,
   CoinDepositCheck,

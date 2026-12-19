@@ -50,7 +50,10 @@
           "imageWidth": 160,
           "resizeMode": "contain",
           "backgroundColor": "#FFFFFF",
-          "dark": { "image": "./assets/splash-icon.png", "backgroundColor": "#050816" }
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#050816"
+          }
         }
       ],
       "expo-video",
@@ -80,7 +83,8 @@
         {
           "locationWhenInUsePermission": "Frenz reads your location only when you choose to share it in a chat."
         }
-      ]
+      ],
+      "expo-iap"
     ],
     "experiments": {
       "typedRoutes": true

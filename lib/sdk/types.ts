@@ -927,6 +927,24 @@ export interface StoryRing {
 
 /* ── Frenz Coin wallet and gifts (website /api/coin/*, /api/gift/*). Amounts: FC in US cents, FGC in minor units (1 FGC = 100). ── */
 
+/** GET /api/apple/products (0362): the App Store products the iPhone app may offer now. Never a price: StoreKit shows Apple's. */
+export interface AppleProductsView {
+  enabled: boolean;
+  products: { productId: string; kind: "coin_pack" | "ai_plan" | string; coinCents: number | null; plan: string | null }[];
+}
+
+/** POST /api/apple/transactions, one answer per signed transaction. `finish`: the app may close it in StoreKit. */
+export interface AppleTxResult {
+  ok: boolean;
+  finish: boolean;
+  kind?: string;
+  status?: "granted" | "revoked" | "expired";
+  already?: boolean;
+  coinCents?: number;
+  reason?: string;
+  error?: string;
+}
+
 /** GET /api/coin/wallet, the part the app shows (no money movement in the app beyond gifts and conversion). */
 export interface CoinWallet {
   enabled: boolean;

@@ -34,5 +34,8 @@ export const FREE_AI_TOOLS: PanelTool[] = [
  */
 export function aiPanelTools(os: string): PanelTool[] {
   const video = AI_TOOLS.find((t) => t.id === "text-to-video")!;
-  return os === "ios" ? [{ ...video, route: "/ai-video" }, ...FREE_AI_TOOLS] : AI_TOOLS.map((t) => (t.id === "text-to-video" ? { ...t, route: "/ai-video" } : t));
+  const photo = AI_TOOLS.find((t) => t.id === "image-to-video")!;
+  // Image to Video runs in the app everywhere now (2026-12-19), on the same complimentary allowance as Text to Video
+  const inApp = (t: (typeof AI_TOOLS)[number]): PanelTool => (t.id === "text-to-video" ? { ...t, route: "/ai-video" } : t.id === "image-to-video" ? { ...t, route: "/ai-video?mode=image" } : t);
+  return os === "ios" ? [inApp(video), inApp(photo), ...FREE_AI_TOOLS] : AI_TOOLS.map(inApp);
 }

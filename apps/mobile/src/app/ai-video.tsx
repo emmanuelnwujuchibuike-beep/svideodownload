@@ -1,19 +1,21 @@
 /**
- * Frenz AI · Text to Video — describe a scene, see the server's price, generate, and watch it here. The same routes
+ * Frenz AI · Text to Video and Image to Video (?mode=image: a photo the clip starts on) — describe a scene, see the server's price, generate, and watch it here. The same routes
  * as the website (/api/ai/video/quote, /api/ai/video/jobs, /api/ai/jobs) with the app's sign-in. On iPhone it makes
  * the complimentary video only and shows no price — nothing is sold there (video-rules.ts; the server enforces it).
  */
-import { FrenzsaveError, type AiJob, type AiQuoteAnswer, type AiTextToVideoInput } from "@frenzsave/sdk";
+import { FrenzsaveError, type AiImageToVideoInput, type AiJob, type AiQuoteAnswer, type AiTextToVideoInput } from "@frenzsave/sdk";
+import * as ImagePicker from "expo-image-picker";
 import { randomUUID } from "expo-crypto";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, Platform, Pressable, TextInput, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { ChoiceChips, SwitchRow } from "@/components/forms";
 import { AppText, Button, Card, Icon, Notice, Screen, ScreenHeader } from "@/components/ui";
 import { ensureAiConsent } from "@/features/ai/ai-consent";
+import { uploadAiPhoto } from "@/features/ai/ai-upload";
 import { ASPECTS, canGenerate, DURATIONS, FREE_VIDEO, freeOnly, IOS_FREE_LINE, phaseOf, pollDelay, priceLine, PROMPT_MAX, RESOLUTIONS, statusText } from "@/features/ai/video-rules";
 import { getApi } from "@/lib/api";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -27,31 +29,48 @@ export default function AiVideoScreen() {
   const iphone = freeOnly(Platform.OS);
 
   // a prompt typed on the Create page comes along
-  const params = useLocalSearchParams<{ prompt?: string }>();
+  const params = useLocalSearchParams<{ prompt?: string; mode?: string }>();
+  const photoMode = params.mode === "image";
+  const feature = photoMode ? "image_to_video" : "text_to_video";
+  // Image to Video: the photo, uploaded the moment it's picked (its link is what the job starts from)
+  const [photo, setPhoto] = useState<{ uri: string; url: string | null; busy: boolean; error: string | null } | null>(null);
+  const pickPhoto = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.9, preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible });
+    const a = res.canceled ? null : res.assets[0];
+    if (!a) return;
+    setPhoto({ uri: a.uri, url: null, busy: true, error: null });
+    try {
+      const url = await uploadAiPhoto(a.uri, a.mimeType ?? "image/jpeg");
+      setPhoto((p) => (p?.uri === a.uri ? { ...p, url, busy: false } : p));
+    } catch (e) {
+      setPhoto((p) => (p?.uri === a.uri ? { ...p, busy: false, error: e instanceof Error && e.message ? e.message : "The photo didn't upload. Try again." } : p));
+    }
+  };
   const [prompt, setPrompt] = useState(() => (params.prompt ?? "").slice(0, PROMPT_MAX));
   const [seconds, setSeconds] = useState<string>(iphone ? FREE_VIDEO.seconds : "5");
   const [aspect, setAspect] = useState<"9:16" | "16:9" | "1:1">("9:16");
   const [resolution, setResolution] = useState<(typeof RESOLUTIONS)[number]>(FREE_VIDEO.resolution);
   const [sound, setSound] = useState<boolean>(FREE_VIDEO.sound);
-  const input: AiTextToVideoInput = useMemo(
-    () => ({ prompt: prompt.trim(), options: { durationSeconds: Number(seconds), aspectRatio: aspect, resolution, audio: sound ? "native" : "off" } }),
-    [prompt, seconds, aspect, resolution, sound],
-  );
+  const input: AiTextToVideoInput | AiImageToVideoInput = useMemo(() => {
+    const options = { durationSeconds: Number(seconds), aspectRatio: aspect, resolution, audio: sound ? ("native" as const) : ("off" as const) };
+    return photoMode ? { firstFrameUrl: photo?.url ?? "", ...(prompt.trim() ? { prompt: prompt.trim() } : {}), options } : { prompt: prompt.trim(), options };
+  }, [photoMode, photo?.url, prompt, seconds, aspect, resolution, sound]);
 
   // the price is the server's; re-asked when a priced setting changes (the words don't change it)
   const [quote, setQuote] = useState<AiQuoteAnswer | null>(null);
-  const hasPrompt = input.prompt.length > 0;
+  // ready to price: a description (Text to Video) or an uploaded photo (Image to Video)
+  const hasPrompt = photoMode ? !!photo?.url : prompt.trim().length > 0;
   useEffect(() => {
     if (!hasPrompt || auth.status !== "signed-in") return;
     const ctl = new AbortController();
     const t = setTimeout(() => {
       getApi()
-        .aiVideoQuote(input, ctl.signal)
+        .aiVideoQuote(input, ctl.signal, feature)
         .then(setQuote, (e: unknown) => !ctl.signal.aborted && setQuote({ ok: false, reason: errText(e, "This can't be priced right now.") }));
     }, 400);
     return () => (clearTimeout(t), ctl.abort());
     // eslint-disable-next-line react-hooks/exhaustive-deps -- priced settings only
-  }, [hasPrompt, seconds, aspect, resolution, sound, auth.status]);
+  }, [hasPrompt, photo?.url, seconds, aspect, resolution, sound, auth.status]);
 
   // one key per request, kept across retries so a lost reply can never pay twice; a new request gets a new key
   const fingerprint = JSON.stringify(input);
@@ -69,7 +88,7 @@ export default function AiVideoScreen() {
     setSubmitting(true);
     setError(null);
     try {
-      const { jobId } = await getApi().startAiVideo(input, k.id, quote.quote.totalCents);
+      const { jobId } = await getApi().startAiVideo(input, k.id, quote.quote.totalCents, feature);
       setKey(null);
       setStartedAt(Date.now());
       setJob(await getApi().aiJob(jobId));
@@ -98,7 +117,7 @@ export default function AiVideoScreen() {
   if (auth.status !== "signed-in") {
     return (
       <Screen>
-        <ScreenHeader title="Text to video" />
+        <ScreenHeader title={photoMode ? "Image to video" : "Text to video"} />
         <Notice>Frenz AI is for members. Sign in to make videos.</Notice>
         <Button label="Sign in" onPress={() => router.push("/sign-in")} />
       </Screen>
@@ -108,18 +127,38 @@ export default function AiVideoScreen() {
   const running = !!job && phaseOf(job.status) === "running";
   return (
     <Screen>
-      <ScreenHeader title="Text to video" subtitle="Describe it and Frenz AI makes the video" />
+      <ScreenHeader title={photoMode ? "Image to video" : "Text to video"} subtitle={photoMode ? "Bring a photo to life" : "Describe it and Frenz AI makes the video"} />
       <View style={{ gap: theme.spacing.lg }}>
           {iphone ? <Notice>{IOS_FREE_LINE}</Notice> : null}
+          {photoMode ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={photo ? "Change the photo" : "Add a photo"} onPress={() => void pickPhoto()} disabled={photo?.busy}>
+              <Card>
+                {photo ? (
+                  <View style={{ gap: 8 }}>
+                    <Image source={{ uri: photo.uri }} style={{ width: "100%", aspectRatio: 4 / 5, borderRadius: theme.radius.md, backgroundColor: theme.colors.fill }} resizeMode="cover" />
+                    <AppText variant="caption" tone={photo.error ? "danger" : "secondary"} style={{ textAlign: "center" }}>
+                      {photo.error ?? (photo.busy ? "Uploading…" : "Tap to change the photo")}
+                    </AppText>
+                  </View>
+                ) : (
+                  <View style={{ alignItems: "center", gap: 8, paddingVertical: theme.spacing.xl }}>
+                    <Icon name="image-outline" size={34} color={theme.colors.accentInk} />
+                    <AppText variant="bodyStrong">Add a photo</AppText>
+                    <AppText variant="caption" tone="secondary">JPEG or PNG. The video starts on it.</AppText>
+                  </View>
+                )}
+              </Card>
+            </Pressable>
+          ) : null}
           <Card>
             <TextInput
               value={prompt}
               onChangeText={setPrompt}
               maxLength={PROMPT_MAX}
               multiline
-              placeholder="A golden retriever surfing a wave at sunset, slow motion…"
+              placeholder={photoMode ? "Optional: what happens, like \"she turns and smiles\"…" : "A golden retriever surfing a wave at sunset, slow motion…"}
               placeholderTextColor={theme.colors.textSecondary}
-              accessibilityLabel="Describe your video"
+              accessibilityLabel={photoMode ? "What happens in the video (optional)" : "Describe your video"}
               style={{ minHeight: 110, color: theme.colors.text, fontSize: 16, textAlignVertical: "top" }}
             />
             <AppText variant="caption" tone="secondary" style={{ alignSelf: "flex-end" }}>
@@ -208,7 +247,7 @@ function History() {
     const ctl = new AbortController();
     getApi()
       .aiJobs(null, ctl.signal)
-      .then((r) => setJobs(r.jobs.filter((j) => j.feature === "ai_text_to_video")), () => !ctl.signal.aborted && setJobs([]));
+      .then((r) => setJobs(r.jobs.filter((j) => j.feature === "ai_text_to_video" || j.feature === "ai_image_to_video")), () => !ctl.signal.aborted && setJobs([]));
     return () => ctl.abort();
   }, []);
   if (!jobs?.length) return null;

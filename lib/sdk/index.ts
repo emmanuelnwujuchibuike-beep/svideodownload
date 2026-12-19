@@ -27,6 +27,8 @@ export type {
   ChatAttachmentInput,
   ChatShareMeta,
   AiTextToVideoInput,
+  AiImageToVideoInput,
+  AiVideoFeature,
   AiVideoQuote,
   AiQuoteAnswer,
   AssistantTurn,

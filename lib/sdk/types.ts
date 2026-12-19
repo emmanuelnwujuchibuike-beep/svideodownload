@@ -461,6 +461,13 @@ export interface AiTextToVideoInput {
   prompt: string;
   options?: { durationSeconds?: number; resolution?: "720p" | "1080p" | "4k"; aspectRatio?: "16:9" | "9:16" | "1:1"; audio?: "native" | "off" };
 }
+/** Frenz AI · Image to Video: the photo the clip starts on (a link from aiVideoUpload), and optionally what happens. */
+export interface AiImageToVideoInput {
+  firstFrameUrl: string;
+  prompt?: string;
+  options?: AiTextToVideoInput["options"];
+}
+export type AiVideoFeature = "text_to_video" | "image_to_video";
 /** A price the server worked out (never computed on the phone). */
 export interface AiVideoQuote {
   feature: string;

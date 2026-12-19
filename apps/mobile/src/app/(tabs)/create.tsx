@@ -5,6 +5,7 @@
  *     prompt (or the files a mode needs) and its button. Text to video runs here (app/ai-video.tsx); the other
  *     three are the website's own tools (app/(marketing)/ai/*), opened in the browser until the app has them.
  *  3. Resave your content, with Paste: a link on the clipboard goes straight to Scan & Rewatch.
+ * On iPhone the panel adds Image to video (app/ai-video.tsx?mode=image); its photo is picked on that screen.
  * Go Live is not shown until it exists.
  */
 import * as Clipboard from "expo-clipboard";
@@ -14,6 +15,7 @@ import { Image, Platform, Pressable, TextInput, View, type ImageSourcePropType }
 
 import { useAuth } from "@/auth/AuthProvider";
 import { AppText, Icon, Screen } from "@/components/ui";
+import { AiHero } from "@/features/ai/AiHero";
 import { aiPanelTools, FREE_AI_TOOLS, SHARE, type PanelTool } from "@/features/create/create-menu";
 import { openExternal } from "@/features/links/leave";
 import { env } from "@/lib/env";
@@ -82,12 +84,7 @@ export default function CreateScreen() {
         ))}
       </View>
 
-      <View style={{ marginTop: 26, paddingHorizontal: 4 }}>
-        <AppText variant="title">Frenz AI</AppText>
-        <AppText variant="callout" tone="secondary" style={{ marginTop: 1 }}>
-          {ios ? "Make a video, ask anything, write captions" : "Make AI videos and audio"}
-        </AppText>
-      </View>
+      <AiHero />
 
       <View accessibilityLabel="Frenz AI" style={{ marginTop: 12, padding: 10, gap: 8, borderRadius: 30, backgroundColor: c.aiPanel }}>
         <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 4 }}>
@@ -96,7 +93,7 @@ export default function CreateScreen() {
             return (
               <Pressable key={t.id} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => setMode(t.id)} style={{ flex: 1, height: 76, borderRadius: 20, alignItems: "center", justifyContent: "center", gap: 5, backgroundColor: on ? c.onGradient : c.transparent }}>
                 <Icon name={t.icon} size={24} color={on ? c.aiInk : c.onGradient} />
-                <AppText variant="caption" style={{ color: on ? c.aiInk : c.onGradient, textAlign: "center", fontSize: 13, lineHeight: 15, fontFamily: theme.typography.bodyStrong.fontFamily }}>
+                <AppText variant="caption" style={{ color: on ? c.aiInk : c.onGradient, textAlign: "center", fontSize: tools.length > 4 ? 12 : 13, lineHeight: 15, fontFamily: theme.typography.bodyStrong.fontFamily }}>
                   {t.tab}
                 </AppText>
               </Pressable>

@@ -19,7 +19,7 @@ const SELLING = /\$|₦|price|buy|purchase|subscribe|upgrade|\bpro\b|credits?\b|
 describe("Frenz AI on iPhone", () => {
   it("the Create panel on iPhone holds only in-app tools and opens no website", () => {
     const ios = aiPanelTools("ios");
-    expect(ios.map((t) => t.id)).toEqual(["text-to-video", "ask", "describe", "caption"]);
+    expect(ios.map((t) => t.id)).toEqual(["text-to-video", "image-to-video", "ask", "describe", "caption"]);
     for (const t of ios) expect(t.route, t.id).toBeTruthy();
     // Android keeps the website's tools
     expect(aiPanelTools("android").some((t) => t.id === "lip-sync")).toBe(true);

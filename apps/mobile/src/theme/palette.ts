@@ -101,6 +101,8 @@ export interface Colors {
   mediaScrimSoft: string;
   mediaGlass: string;
   mediaGlassBorder: string;
+  /** A chat's top bar over its wallpaper: the page colour, see-through, frosted behind (WhatsApp-like, owner 2026-12-19). */
+  chatBarFrost: string;
   /** Create's Frenz AI panel (owner design, 2026-12-19): a deep violet panel, a deeper well, and the ink on white over it. */
   aiPanel: string;
   aiWell: string;
@@ -163,6 +165,7 @@ export function colorsFor(scheme: Scheme): Colors {
     mediaScrimSoft: hslaFromChannels(token("frenz-ink").light, 0.45),
     mediaGlass: hslaFromChannels(token("frenz-ink").light, 0.55),
     mediaGlassBorder: hslaFromChannels(token("frenz-ink").dark, 0.14),
+    chatBarFrost: hslaFromChannels(token("frenz-app-ground")[scheme], scheme === "light" ? 0.55 : 0.5),
     chatGround: pick("frenz-app-ground", scheme),
     bubbleMine: [pick("frenz-violet", scheme), pick("frenz-violet", scheme)],
     bubbleTheirs: pick(scheme === "light" ? "frenz-card" : "secondary", scheme),

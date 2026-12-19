@@ -65,6 +65,7 @@ function Page({
   post,
   muted,
   viewerAvatar,
+  viewerHandle,
   bottomInset,
   actions,
 }: {
@@ -74,6 +75,8 @@ function Page({
   post: FeedItem | null;
   muted: boolean;
   viewerAvatar: string | null;
+  /** Your handle, so the comment bar's Gift is there from the first frame on someone else's video. */
+  viewerHandle: string | null;
   bottomInset: number;
   actions: PageActions;
 }) {
@@ -147,7 +150,13 @@ function Page({
   // the video sits above the comment bar, whole: never cropped behind it (owner 2026-12-19)
   const stage = height - COMMENT_BAR - bottomInset;
   const caption = [v.title, post?.description].filter((t): t is string => !!t && t.trim().length > 0).join(" ");
-  const canGift = !!post && !post.isOwner;
+  // decided from the first frame (not when the post arrives), so the comment bar never squeezes under a finger
+  const canGift = post ? !post.isOwner : !!v.publisher && v.publisher.handle !== viewerHandle;
+  const gift = async () => {
+    if (!signedIn) return router.push("/sign-in");
+    const p = post ?? (await getApi().postItem(v.id).catch(() => null));
+    if (p && !p.isOwner) onGift(p);
+  };
 
   return (
     <View style={{ height, backgroundColor: theme.colors.mediaInk }}>
@@ -207,11 +216,11 @@ function Page({
             ) : null}
           </View>
         ) : null}
-        <RailButton icon={post?.viewerLiked ? "heart" : "heart-outline"} color={post?.viewerLiked ? theme.colors.gradient[2] : undefined} label="Like" count={post?.likesCount} onPress={post ? () => void like() : undefined} />
-        <RailButton icon="chatbubble-ellipses" label="Comments" count={post?.commentsCount} onPress={post ? () => onOpenComments(post) : undefined} />
-        <RailButton icon={post?.viewerSaved ? "bookmark" : "bookmark-outline"} label="Save" count={post?.savesCount} onPress={post ? () => void react("save") : undefined} />
+        <RailButton icon={post?.viewerLiked ? "heart" : "heart-outline"} color={post?.viewerLiked ? theme.colors.gradient[2] : undefined} label="Like" counted count={post?.likesCount} onPress={post ? () => void like() : undefined} />
+        <RailButton icon="chatbubble-ellipses" label="Comments" counted count={post?.commentsCount} onPress={post ? () => onOpenComments(post) : undefined} />
+        <RailButton icon={post?.viewerSaved ? "bookmark" : "bookmark-outline"} label="Save" counted count={post?.savesCount} onPress={post ? () => void react("save") : undefined} />
         {/* no Gift here: the comment bar below has it, as on Reels (owner 2026-12-19) */}
-        <RailButton icon="arrow-redo" label="Share" count={post?.sharesCount} onPress={() => void Share.share({ message: `${env.apiBaseUrl}/p/${v.id}` }).catch(() => undefined)} />
+        <RailButton icon="arrow-redo" label="Share" counted count={post?.sharesCount} onPress={() => void Share.share({ message: `${env.apiBaseUrl}/p/${v.id}` }).catch(() => undefined)} />
         <RailButton icon={muted ? "volume-mute" : "volume-high"} label={muted ? "Sound on" : "Sound off"} onPress={onToggleMute} />
       </View>
       <View pointerEvents="box-none" style={{ position: "absolute", left: 16, right: 84, bottom: 22, gap: 6 }}>
@@ -252,20 +261,26 @@ function Page({
         creatorName={v.publisher?.displayName || v.publisher?.handle || "the creator"}
         bottomInset={bottomInset}
         onComments={post ? () => onOpenComments(post) : undefined}
-        onGift={canGift ? () => (signedIn ? onGift(post) : router.push("/sign-in")) : undefined}
+        onGift={canGift ? () => void gift() : undefined}
       />
     </View>
   );
 }
 
-function RailButton({ icon, label, count, onPress, color }: { icon: React.ComponentProps<typeof Icon>["name"]; label: string; count?: number; onPress?: () => void; color?: string }) {
+const RAIL_COUNT_HEIGHT = 16;
+
+/**
+ * One rail button. `counted` keeps the number's line from the first frame, empty until the post arrives, so the
+ * rail never grows and shifts under a finger mid-tap (owner 2026-12-19: fast taps landed on the wrong button).
+ */
+function RailButton({ icon, label, count, counted, onPress, color }: { icon: React.ComponentProps<typeof Icon>["name"]; label: string; count?: number; counted?: boolean; onPress?: () => void; color?: string }) {
   const { theme } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={count !== undefined ? `${label}, ${count}` : label} disabled={!onPress} onPress={onPress} hitSlop={6} style={({ pressed }) => ({ alignItems: "center", gap: 3, opacity: pressed ? 0.6 : 1 })}>
       <Icon name={icon} size={32} color={color ?? theme.colors.onGradient} />
-      {count !== undefined ? (
-        <AppText variant="caption" style={{ color: theme.colors.onGradient, fontWeight: "700" }}>
-          {compactCount(count)}
+      {counted ? (
+        <AppText variant="caption" numberOfLines={1} style={{ color: theme.colors.onGradient, fontWeight: "700", height: RAIL_COUNT_HEIGHT, lineHeight: RAIL_COUNT_HEIGHT }}>
+          {count !== undefined ? compactCount(count) : ""}
         </AppText>
       ) : null}
     </Pressable>
@@ -287,6 +302,7 @@ export default function WatchScreen() {
   const signedIn = auth.status === "signed-in";
   const me = useMe(signedIn ? (auth.session?.user.id ?? null) : null, signedIn);
   const viewerAvatar = me.state.status === "ready" ? (me.state.me.profile?.avatarUrl ?? null) : null;
+  const viewerHandle = me.state.status === "ready" ? me.state.me.handle : null;
   const patch = (p: FeedItem) => setPosts((m) => ({ ...m, [p.id]: p }));
   const actions: PageActions = { onOpenComments: setCommentsFor, onPost: patch, onGift: setGiftFor, onToggleMute: () => setMuted((m) => !m) };
   const current = queue[index];
@@ -310,6 +326,20 @@ export default function WatchScreen() {
       live = false;
     };
   }, [currentId, known]);
+  // the next video's numbers too, so its rail is whole the moment it's swiped to
+  const nextId = queue[index + 1]?.id ?? null;
+  const nextKnown = nextId ? !!posts[nextId] : true;
+  useEffect(() => {
+    if (!nextId || nextKnown) return;
+    let live = true;
+    getApi()
+      .postItem(nextId)
+      .then((p) => live && setPosts((m) => ({ ...m, [p.id]: p })))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [nextId, nextKnown]);
 
   const [onViewable] = useState(() => ({ viewableItems }: { viewableItems: { index?: number | null; isViewable: boolean }[] }) => {
     const first = viewableItems.find((x) => x.isViewable);
@@ -339,6 +369,7 @@ export default function WatchScreen() {
             post={posts[item.id] ?? null}
             muted={muted}
             viewerAvatar={viewerAvatar}
+            viewerHandle={viewerHandle}
             bottomInset={insets.bottom}
             actions={actions}
           />

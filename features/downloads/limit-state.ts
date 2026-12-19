@@ -3,7 +3,6 @@
 import { readEntitlements } from "@/features/auth/use-entitlements";
 import { hasAuthCookie } from "@/lib/auth/has-auth-cookie";
 import { requestUpgradeSheet, type LimitPeriod } from "@/lib/monetization/upgrade-event";
-import { deviceSignals } from "@/lib/security/device-signals";
 import { utcWeekOf } from "@/lib/monetization/week";
 
 /*
@@ -117,7 +116,9 @@ export function serverLimit(): Promise<LimitPeriod | null> {
   const plan = readEntitlements()?.plan;
   if (plan && plan !== "free") return Promise.resolve(null);
   asked ??= (async () => {
-    const sig = await deviceSignals().catch(() => null);
+    // loaded here, not at the top: this file is in every page's shell and the landing's tool, and the device signals
+    // are only needed for this one question (the 2-second cold-entry budget, lib/perf/budget.test.ts)
+    const sig = await import("@/lib/security/device-signals").then((m) => m.deviceSignals()).catch(() => null);
     const q = new URLSearchParams();
     if (sig?.deviceId) q.set("d", sig.deviceId);
     if (sig?.fingerprint) q.set("f", sig.fingerprint);

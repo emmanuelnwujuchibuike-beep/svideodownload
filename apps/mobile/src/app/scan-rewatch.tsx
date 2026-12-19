@@ -36,6 +36,8 @@ import {
   allowanceView,
   type SaveAllowance,
 } from "@/features/scan-rewatch/save-plan";
+import { HistoryGrid } from "@/features/history/HistoryTile";
+import { useHistoryLayout } from "@/features/history/layout-pref";
 import { history, useHistory } from "@/features/history/store";
 import type { HistoryRecord } from "@/features/history/history-state";
 import { getApi } from "@/lib/api";
@@ -134,6 +136,8 @@ export default function ScanRewatchScreen() {
   const recent = useHistory()
     .items.filter((r) => !r.private)
     .slice(0, 4);
+  // the same grid or list as History (owner 2026-12-19: grid by default)
+  const libraryLayout = useHistoryLayout();
 
   // The admin switch, read once per sign-in. Until it answers (or if it can't), saving stays OFF.
   const sessionKey = auth.session?.user.id ?? "anon";
@@ -626,7 +630,9 @@ export default function ScanRewatchScreen() {
           title="Your library"
           action={{ label: "See all", onPress: () => router.push("/history") }}
         />
-        {recent.length ? (
+        {recent.length && libraryLayout === "grid" ? (
+          <HistoryGrid items={recent} onPress={() => router.push("/history")} />
+        ) : recent.length ? (
           <Card>
             {recent.map((r) => (
               <Pressable

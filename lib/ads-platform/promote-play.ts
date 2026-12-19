@@ -18,3 +18,17 @@ export function promotedCta(ad: { post?: string; mediaType: string }): string | 
   if (!ad.post) return null;
   return ad.mediaType === "video" ? "Watch full video" : "View post";
 }
+
+/* Why a post can't be promoted, in words. Here (not promote-rules.ts) because the browser's ad messages read it, and
+   promote-rules pulls in the catalog code the feed doesn't need (the cold-entry budget). */
+export type PromoteProblem = "not_yours" | "not_your_upload" | "not_published" | "not_public" | "mature" | "no_media";
+
+/** What a member reads for each problem. */
+export const PROMOTE_PROBLEM_TEXT: Record<PromoteProblem, string> = {
+  not_yours: "You can only promote your own posts.",
+  not_your_upload: "Only posts you uploaded to Frenz can be promoted — not videos saved from other sites.",
+  not_published: "Promote a post once it's published.",
+  not_public: "Only public posts can be promoted. Make this post public first.",
+  mature: "Posts marked mature can't be promoted.",
+  no_media: "Only posts with a photo or video can be promoted.",
+};

@@ -54,7 +54,7 @@ export const CARD_RATIO = 196 / 193;
 const pressScale = ({ pressed }: { pressed: boolean }) => ({ transform: [{ scale: pressed ? 0.97 : 1 }], opacity: pressed ? 0.92 : 1 });
 
 /** A glass pill over a picture: views, a duration, "Trending". */
-function MediaPill({ icon, label, tint }: { icon?: React.ComponentProps<typeof Icon>["name"]; label: string; tint?: string }) {
+export function MediaPill({ icon, label, tint }: { icon?: React.ComponentProps<typeof Icon>["name"]; label: string; tint?: string }) {
   const { theme } = useTheme();
   return (
     <GlassSurface dark style={{ flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 8, height: 24, borderRadius: theme.radius.pill }}>

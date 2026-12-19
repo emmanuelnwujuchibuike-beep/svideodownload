@@ -3,6 +3,9 @@
  * cleared (store.ts). Like the website's: Recent (All / Videos / Images / Audio), Favourites, Failed and Private,
  * search, and per-item Favourite, Save again, Copy link, Move to Private and Remove. Private opens only after
  * Face ID, Touch ID or the phone's passcode, and locks again when you leave.
+ *
+ * Laid out as Explore's grid by default; the switch in the header turns it into a list, and the choice is kept
+ * (owner 2026-12-19).
  */
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -25,6 +28,9 @@ import {
   Screen,
   ScreenHeader,
 } from "@/components/ui";
+import { GlassButton } from "@/components/Glass";
+import { HistoryGrid } from "@/features/history/HistoryTile";
+import { setHistoryLayout, useHistoryLayout } from "@/features/history/layout-pref";
 import { prefetchSource } from "@/features/history/media-source";
 import { openHistoryMenu } from "@/features/history/menu";
 import { setViewerQueue } from "@/features/history/viewer-queue";
@@ -213,6 +219,7 @@ export default function HistoryScreen() {
   const [query, setQuery] = useState("");
   const [unlocked, setUnlocked] = useState(false);
   const [lockError, setLockError] = useState<string | null>(null);
+  const layout = useHistoryLayout();
 
   const list = visible(items, { tab, kind, query });
   const count = (t: HistoryTab) =>
@@ -264,21 +271,28 @@ export default function HistoryScreen() {
         title="History"
         subtitle="Kept on this phone until you clear it."
         right={
-          list.length && !locked ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Clear all"
-              onPress={confirmClear}
-              hitSlop={8}
-            >
-              <AppText
-                variant="bodyStrong"
-                style={{ color: theme.colors.danger }}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md }}>
+            {list.length && !locked ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Clear all"
+                onPress={confirmClear}
+                hitSlop={8}
               >
-                Clear all
-              </AppText>
-            </Pressable>
-          ) : undefined
+                <AppText
+                  variant="bodyStrong"
+                  style={{ color: theme.colors.danger }}
+                >
+                  Clear all
+                </AppText>
+              </Pressable>
+            ) : null}
+            <GlassButton
+              icon={layout === "grid" ? "list" : "grid-outline"}
+              accessibilityLabel={layout === "grid" ? "Show as a list" : "Show as a grid"}
+              onPress={() => setHistoryLayout(layout === "grid" ? "list" : "grid")}
+            />
+          </View>
         }
       />
 
@@ -399,11 +413,15 @@ export default function HistoryScreen() {
           {lockError ? <Notice tone="error">{lockError}</Notice> : null}
         </Card>
       ) : list.length ? (
-        <View>
-          {list.map((r) => (
-            <Row key={r.id} r={r} onMenu={menu} onPlay={play} />
-          ))}
-        </View>
+        layout === "grid" ? (
+          <HistoryGrid items={list} onPress={(r) => (playable(r) ? play(r) : menu(r))} onMenu={menu} />
+        ) : (
+          <View>
+            {list.map((r) => (
+              <Row key={r.id} r={r} onMenu={menu} onPlay={play} />
+            ))}
+          </View>
+        )
       ) : (
         <Card>
           <EmptyState

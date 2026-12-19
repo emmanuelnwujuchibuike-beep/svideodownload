@@ -1,5 +1,5 @@
 import { formatBytes } from "./offer";
-import { PROMOTE_PROBLEM_TEXT, type PromoteProblem } from "./promote-rules";
+import { PROMOTE_PROBLEM_TEXT, type PromoteProblem } from "./promote-play";
 import { REGION_COPY } from "@/lib/payments/region-copy";
 
 /**

@@ -12,7 +12,10 @@
  * it; these rules decide what may be priced.
  */
 import type { AdCatalog } from "./offer";
+import { PROMOTE_PROBLEM_TEXT, type PromoteProblem } from "./promote-play";
 import { STUDIO_PLACEMENT } from "./studio";
+
+export { PROMOTE_PROBLEM_TEXT, type PromoteProblem };
 
 /** The post fields the rules read (posts table, migration 0007 onward). */
 export interface PromotablePost {
@@ -29,7 +32,6 @@ export interface PromotablePost {
   scheduled_at?: string | null;
 }
 
-export type PromoteProblem = "not_yours" | "not_your_upload" | "not_published" | "not_public" | "mature" | "no_media";
 
 /**
  * Why this post can't be promoted, or null. Only a member's OWN upload on Frenz (platform "frenz"): a video saved
@@ -45,15 +47,6 @@ export function promoteProblem(post: PromotablePost, userId: string, now: number
   return null;
 }
 
-/** What a member reads for each problem. */
-export const PROMOTE_PROBLEM_TEXT: Record<PromoteProblem, string> = {
-  not_yours: "You can only promote your own posts.",
-  not_your_upload: "Only posts you uploaded to Frenz can be promoted — not videos saved from other sites.",
-  not_published: "Promote a post once it's published.",
-  not_public: "Only public posts can be promoted. Make this post public first.",
-  mature: "Posts marked mature can't be promoted.",
-  no_media: "Only posts with a photo or video can be promoted.",
-};
 
 /**
  * Everywhere = every placement on sale whose format shows this kind of media. The Apps Studio is left out (it shows

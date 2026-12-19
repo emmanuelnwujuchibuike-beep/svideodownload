@@ -1,4 +1,4 @@
-/** The chat's top bar is frosted glass over a wallpaper, like WhatsApp (owner 2026-12-19), and solid without one. */
+/** The chat's top bar is frosted glass over a wallpaper with the messages scrolling under it, like WhatsApp (owner 2026-12-19); solid without one. */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -11,7 +11,9 @@ function frostProblems(src: string): string[] {
   if (!/const frosted = Platform\.OS === "ios" && !!\(myWallpaper \?\? sharedWallpaper\);/.test(src)) out.push("frost isn't tied to the wallpaper");
   if (!/headerTransparent: frosted,/.test(src)) out.push("the bar is never see-through");
   if (!/headerBlurEffect: frosted \?/.test(src)) out.push("no frost behind the bar");
-  if (!/paddingTop: frosted \? headerHeight : 0/.test(src)) out.push("messages would slide under the bar");
+  if (!/ListFooterComponent=\{topSpace \? <View style=\{\{ height: topSpace \}\} \/> : undefined\}/.test(src)) out.push("the oldest message would hide under the bar");
+  if (/paddingTop: frosted \? headerHeight : 0/.test(src)) out.push("messages stop below the bar instead of scrolling under it");
+  if (!/keyboardVerticalOffset=\{Platform\.OS === "ios" && !frosted \? headerHeight : 0\}/.test(src)) out.push("the keyboard lift ignores the overlaid bar");
   return out;
 }
 
@@ -20,6 +22,13 @@ describe("chat top bar over a wallpaper", () => {
     expect(frostProblems(room)).toEqual([]);
   });
   it("catches a solid-only bar (teeth)", () => {
-    expect(frostProblems("headerTransparent: false, headerBlurEffect: undefined")).toHaveLength(4);
+    expect(frostProblems("headerTransparent: false, headerBlurEffect: undefined, paddingTop: frosted ? headerHeight : 0")).toEqual([
+      "frost isn't tied to the wallpaper",
+      "the bar is never see-through",
+      "no frost behind the bar",
+      "the oldest message would hide under the bar",
+      "messages stop below the bar instead of scrolling under it",
+      "the keyboard lift ignores the overlaid bar",
+    ]);
   });
 });

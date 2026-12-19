@@ -12,7 +12,7 @@ vi.mock("expo-video", () => ({
     return p;
   },
 }));
-const { holdPlayer, letGoPlayer, poolSize, POOL_MAX, warmPlayer } = await import("./player-pool");
+const { holders, holdPlayer, letGoPlayer, poolSize, POOL_MAX, warmPlayer } = await import("./player-pool");
 const read = (p: string) => readFileSync(resolve(__dirname, "../..", p), "utf8");
 
 describe("warm players", () => {
@@ -29,6 +29,20 @@ describe("warm players", () => {
     expect(poolSize()).toBe(POOL_MAX);
     expect(made.find((p) => p.uri === "on-screen")!.released).toBe(false);
     expect(made.find((p) => p.uri === "w0")!.released).toBe(true);
+  });
+});
+
+describe("the featured preview hands its player to the watch page", () => {
+  it("both hold the same player; the watch page leaving doesn't stop the preview, and the preview sees it isn't alone", () => {
+    const preview = holdPlayer("feat");
+    expect(holders("feat")).toBe(1);
+    const watch = holdPlayer("feat"); // the tap: the watch page takes the playing player, no second fetch
+    expect(watch).toBe(preview);
+    expect(made.filter((p) => p.uri === "feat")).toHaveLength(1);
+    expect(holders("feat")).toBe(2); // Explore blurred: not alone, so it doesn't pause
+    letGoPlayer("feat"); // back from the watch page
+    expect((preview as unknown as { paused: number }).paused).toBe(0);
+    expect(holders("feat")).toBe(1);
   });
 });
 

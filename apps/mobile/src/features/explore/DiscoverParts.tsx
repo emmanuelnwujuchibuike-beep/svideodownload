@@ -6,7 +6,7 @@
 import type { ExploreTopic, FriendshipState, PersonCard } from "@frenzsave/sdk";
 import { LinearGradient } from "expo-linear-gradient";
 import { useIsFocused, useRouter } from "expo-router";
-import { useVideoPlayer, VideoView, type VideoPlayer } from "expo-video";
+import { VideoView, type VideoPlayer } from "expo-video";
 import { memo, useEffect, useState } from "react";
 import { ActivityIndicator, Animated, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 
@@ -19,7 +19,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 import { durationLabel, topicLabel, type DiscoverVideo, type ExploreCategory } from "./discover";
 import { setWatchQueue, useWatchList } from "./watch-queue";
-import { warmPlayer } from "@/features/video/player-pool";
+import { holders, holdPlayer, letGoPlayer, warmPlayer } from "@/features/video/player-pool";
 
 /**
  * A video card's touch (owner 2026-12-18: Explore videos play instantly on tap): the finger landing warms the
@@ -84,17 +84,36 @@ function previewOn(player: VideoPlayer, on: boolean) {
 
 /**
  * The featured video plays by itself, silent, as soon as Explore is on screen (owner 2026-12-19: "This bold view in
- * explore should auto play after landing, and open instant on click like it already does"). Its own player, so the
- * watch page's pooled one (warmed by Explore) is never shared between two screens; it pauses when Explore isn't
- * on screen. A mature video the viewer hasn't turned on never plays: nothing of it was sent.
+ * explore should auto play after landing, and open instant on click like it already does").
+ *
+ * It plays on the watch page's POOLED player (features/video/player-pool.ts), not one of its own (owner 2026-12-19:
+ * "Tapping on the top #1 on Frenz in explore page delays to play the video"). With its own player, a tap opened the
+ * watch page on a second, cold player for the same file, which fetched it again from the start; now the tap hands
+ * over the player that is already playing, and the watch page simply turns the sound on. When Explore leaves the
+ * screen it pauses the preview only if no other page took the player over. A mature video the viewer hasn't turned
+ * on never plays: nothing of it was sent.
  */
 function FeaturedPreview({ uri }: { uri: string }) {
   const focused = useIsFocused();
-  const player = useVideoPlayer({ uri, useCaching: true }, (p) => previewOn(p, false));
+  const [player] = useState(() => warmPlayer(uri));
   const [framed, setFramed] = useState(false);
-  useEffect(() => previewOn(player, focused), [player, focused]);
+  useEffect(() => {
+    holdPlayer(uri);
+    return () => letGoPlayer(uri);
+  }, [uri]);
+  useEffect(() => {
+    if (focused) return previewOn(player, true);
+    // the watch page mounts in the same moment Explore blurs: look once it has had time to take the player
+    const t = setTimeout(() => {
+      if (holders(uri) <= 1) previewOn(player, false);
+    }, HANDOVER_MS);
+    return () => clearTimeout(t);
+  }, [player, focused, uri]);
   return <VideoView player={player} style={[StyleSheet.absoluteFill, { opacity: framed ? 1 : 0 }]} contentFit="cover" nativeControls={false} allowsPictureInPicture={false} onFirstFrameRender={() => setFramed(true)} />;
 }
+
+/** How long Explore waits, after it leaves the screen, before pausing a preview no other page took over. */
+const HANDOVER_MS = 400;
 
 /** A solid white pill over a picture, violet words: the rank ("#2") or the featured label (owner design 2026-12-19). */
 function RankPill({ label, big }: { label: string; big?: boolean }) {
@@ -124,7 +143,7 @@ export const FeaturedVideo = memo(function FeaturedVideo({ v, trending }: { v: D
     <Pressable accessibilityRole="button" accessibilityLabel={`Featured video${v.title ? `: ${v.title}` : ""}`} onPressIn={tap.onPressIn} onPress={tap.onPress} style={pressScale}>
       <View style={{ width: w, height: Math.round(w * FEATURED_RATIO), borderRadius: theme.radius.xl, overflow: "hidden", backgroundColor: theme.colors.fill }}>
         <Thumb v={v} style={StyleSheet.absoluteFill} />
-        {playsItself ? <FeaturedPreview uri={v.mediaUrl!} /> : null}
+        {playsItself ? <FeaturedPreview key={v.mediaUrl!} uri={v.mediaUrl!} /> : null}
         <LinearGradient colors={[theme.colors.transparent, theme.colors.mediaScrim]} locations={[0.4, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
         <View style={{ position: "absolute", top: 14, left: 14, right: 14, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           {trending ? <RankPill label="#1 on Frenz" big /> : <View />}

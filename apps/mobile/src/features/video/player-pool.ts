@@ -53,6 +53,11 @@ export function letGoPlayer(uri: string): void {
   trim();
 }
 
+/** How many pages are showing this video's player right now. */
+export function holders(uri: string): number {
+  return pool.get(uri)?.holds ?? 0;
+}
+
 /** For tests. */
 export function poolSize(): number {
   return pool.size;

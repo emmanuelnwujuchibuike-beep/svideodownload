@@ -36,9 +36,11 @@ describe("the Explore viewer", () => {
   it("the featured video plays by itself, silent, and only while Explore is on screen", () => {
     const parts = read("features/explore/DiscoverParts.tsx");
     expect(parts).toMatch(/player\.muted = true/);
-    expect(parts).toMatch(/useEffect\(\(\) => previewOn\(player, focused\), \[player, focused\]\)/);
+    // plays while Explore is focused; once it isn't, pauses unless the watch page took the player over
+    expect(parts).toMatch(/if \(focused\) return previewOn\(player, true\);/);
+    expect(parts).toMatch(/if \(holders\(uri\) <= 1\) previewOn\(player, false\);/);
     expect(parts).toMatch(/const playsItself = !!v\.mediaUrl && !v\.covered/);
-    expect(parts).toMatch(/\{playsItself \? <FeaturedPreview uri=/);
+    expect(parts).toMatch(/\{playsItself \? <FeaturedPreview key=\{v\.mediaUrl!\} uri=/);
   });
 });
 

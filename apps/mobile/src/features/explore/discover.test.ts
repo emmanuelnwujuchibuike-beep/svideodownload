@@ -62,10 +62,14 @@ describe("Explore shows only real figures", () => {
     const parts = readFileSync(resolve(__dirname, "DiscoverParts.tsx"), "utf8");
     const tab = readFileSync(resolve(__dirname, "../../app/(tabs)/explore.tsx"), "utf8");
     expect(tab).not.toMatch(/useVideoPlayer|VideoView/);
-    expect(parts.match(/useVideoPlayer\(/g)?.length).toBe(1);
+    // one player in all of Explore: the featured preview's, taken from the watch page's pool (never a second, cold
+    // player for the same file — owner 2026-12-19: "Tapping on the top #1 on Frenz ... delays to play the video")
+    expect(parts).not.toMatch(/useVideoPlayer\(/);
     const preview = parts.slice(parts.indexOf("function FeaturedPreview"), parts.indexOf("export const FeaturedVideo"));
-    expect(preview).toMatch(/useVideoPlayer\(/);
+    expect(preview).toMatch(/warmPlayer\(uri\)/);
+    expect(preview).toMatch(/holdPlayer\(uri\)/);
+    expect(preview).toMatch(/holders\(uri\) <= 1/); // never pauses a player the watch page took over
     const rest = parts.replace(preview, "");
-    expect(rest).not.toMatch(/useVideoPlayer\(|<VideoView/);
+    expect(rest).not.toMatch(/<VideoView/);
   });
 });

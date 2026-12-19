@@ -195,3 +195,4 @@ export { POLICIES, SUPPORT_EMAIL, policyById, type Policy, type PolicyId, type P
 // Financial Ecosystem 2.0 (0362): the payments engine is its own entry, @frenzsave/sdk/payments (lib/sdk/payments.ts),
 // kept out of this barrel so pages that only need the client never carry the payment table.
 export { profileLinkPath, profileShareUrl } from "./profile-link";
+export { TEXT_COVER_MAX_CHARS, textCover, type TextCover } from "./text-cover";

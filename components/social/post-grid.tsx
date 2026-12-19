@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 
+import { textCover } from "@/lib/sdk/text-cover";
 import type { FeedItem } from "@/lib/social/home-feed";
 import type { PostCard } from "@/lib/social/posts";
 import { postViewHref } from "@/lib/social/post-url";
@@ -57,6 +58,22 @@ export function PostCover({
   const KindIcon = KIND_ICON[post.mediaKind] ?? Play;
   if (post.thumbnailUrl) {
     return <Image src={post.thumbnailUrl} alt="" fill sizes={sizes} loading="lazy" className={cn("object-cover", className)} />;
+  }
+  // a write-up has no picture: its words are its cover, like TikTok's text posts (owner 2026-12-19; lib/sdk/text-cover.ts)
+  const words = post.mediaKind === "text" ? textCover(post.title) : null;
+  if (words) {
+    return (
+      <div className={cn("flex h-full w-full items-center justify-center bg-gradient-to-br from-frenz-violet to-frenz-magenta p-[9%] text-center text-white", className)}>
+        <p
+          className={cn(
+            "whitespace-pre-line break-words font-bold",
+            words.size === "lg" ? "line-clamp-4 text-[clamp(14px,4.2vw,24px)] leading-tight" : words.size === "md" ? "line-clamp-6 text-[clamp(12px,3.2vw,18px)] leading-snug" : "line-clamp-[8] text-[clamp(11px,2.6vw,15px)] leading-snug",
+          )}
+        >
+          {words.text}
+        </p>
+      </div>
+    );
   }
   /*
     🔴 A GRID TILE NEVER LOADS A VIDEO (2026-10-06, measured on production).

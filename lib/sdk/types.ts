@@ -714,7 +714,12 @@ export interface PersonCard {
 /** A post as the grids draw it (a subset of the website's PostCard). */
 export interface PostTile {
   id: string;
-  mediaKind: "video" | "audio" | "image";
+  /** "text": a write-up with no media — the grid draws `text` as its cover (lib/sdk/text-cover.ts). */
+  mediaKind: "video" | "audio" | "image" | "text";
+  /** A write-up's words, for its cover. */
+  text?: string;
+  /** Some lists (search, Explore) send the post title; a write-up's title is its words. */
+  title?: string;
   thumbnailUrl: string | null;
   mediaUrl: string | null;
   albumCount?: number;

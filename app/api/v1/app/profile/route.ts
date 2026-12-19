@@ -34,6 +34,8 @@ function tile(p: PostCard) {
     mediaUrl: p.mediaUrl,
     albumCount: p.albumCount ?? 1,
     likesCount: p.likesCount,
+    // a write-up has no picture: its words are its cover (lib/sdk/text-cover.ts)
+    ...(p.mediaKind === "text" ? { text: p.title } : {}),
     // a mature post (lib/social/mature.ts): `covered` — nothing of it was sent, the app draws its eye cover
     ...(p.mature ? { mature: true as const } : {}),
     ...(p.covered ? { covered: true as const } : {}),

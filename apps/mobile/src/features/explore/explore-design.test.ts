@@ -33,3 +33,17 @@ describe("Explore design", () => {
     expect(screen).toMatch(/rankOf=\{rankOf\}/);
   });
 });
+
+/* Owner 2026-12-19: every Explore tab but People uses the tall Following grid, but "only this #1 on Frenz should be
+   kept the same it is and not be as other grid styles". */
+describe("the #1 on Frenz card stays its own big card", () => {
+  it("For You opens on FeaturedVideo, full width, never a tall grid card", () => {
+    expect(screen).toContain("<FeaturedVideo v={fy.featured} trending />");
+    expect(screen).not.toMatch(/<TallCard[^>]*fy\.featured/);
+    expect(parts).toContain('{trending ? <RankPill label="#1 on Frenz" big /> : <View />}');
+  });
+  it("every other video grid on Explore is the tall one", () => {
+    expect(screen).not.toContain("<VideoPair");
+    expect(screen.match(/<TallPair\b/g)?.length).toBe(2);
+  });
+});

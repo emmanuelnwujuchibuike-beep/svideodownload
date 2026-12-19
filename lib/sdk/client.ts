@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiImageToVideoInput, AiVideoFeature, AiQuoteAnswer, LipSyncConfigView, LipSyncQuoteAnswer, LipSyncQuoteView, LipSyncCreateInput, LipSyncCreated, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish, StoryRing, StoryViewers, AgeState, ExclusiveFeedPage, ExclusivePostOpen, ExclusiveOwnerSettings, SubGalleryPage, SubWalletPayResult, SubEarningsView, SubEarningsOverview, ExclusivePostInput, ExclusiveMultipartStep, CommentExtras, MyStickers, VideoStickerClip, VideoStickerInput, AppWallpapers, AssistantTurn, AiWriteInput, AiWriteResult, HubSection, ProfileHubKey } from "./types";
+import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiImageToVideoInput, AiVideoFeature, AiQuoteAnswer, LipSyncConfigView, LipSyncQuoteAnswer, LipSyncQuoteView, LipSyncCreateInput, LipSyncCreated, VoiceCloneConfigView, VoiceCloneView, VoiceCloneCreated, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish, StoryRing, StoryViewers, AgeState, ExclusiveFeedPage, ExclusivePostOpen, ExclusiveOwnerSettings, SubGalleryPage, SubWalletPayResult, SubEarningsView, SubEarningsOverview, ExclusivePostInput, ExclusiveMultipartStep, CommentExtras, MyStickers, VideoStickerClip, VideoStickerInput, AppWallpapers, AssistantTurn, AiWriteInput, AiWriteResult, HubSection, ProfileHubKey } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -338,6 +338,21 @@ export class FrenzsaveClient {
   startLipSyncJob(id: string, quote: LipSyncQuoteView, trim: { startMs: number; endMs: number } | null): Promise<{ job: AiJob; started: boolean }> {
     const { id: qid, durationMs, speechSource, speechPath, textCharacters, routeKey, totalCents, currency, pricingConfigVersion, expiresAt } = quote;
     return this.action(`/api/ai/lip-sync/jobs/${enc(id)}/start`, { method: "POST", body: { quote: { id: qid, durationMs, speechSource, speechPath, textCharacters, routeKey, totalCents, currency, pricingConfigVersion, expiresAt }, trim, consent: true }, timeoutMs: 60_000 });
+  }
+  /** Frenz AI · Voice clone: limits, the free voices left this month, the next voice's price, your slots. */
+  voiceCloneConfig(signal?: AbortSignal): Promise<VoiceCloneConfigView> {
+    return this.action<VoiceCloneConfigView>("/api/ai/voice-clones/config", { signal });
+  }
+  async voiceClones(signal?: AbortSignal): Promise<VoiceCloneView[]> {
+    return (await this.action<{ voices?: VoiceCloneView[] }>("/api/ai/voice-clones", { signal })).voices ?? [];
+  }
+  /** Opens the job and hands back one upload target per sample, in the order given. */
+  createVoiceCloneJob(body: { clientRequestId: string; name: string; samples: { name: string; mimeType: string; size: number; durationMs?: number | null }[] }): Promise<VoiceCloneCreated> {
+    return this.action<VoiceCloneCreated>("/api/ai/voice-clones/jobs", { method: "POST", body, timeoutMs: 60_000 });
+  }
+  /** After the uploads: start it, with the price the member was shown (the server refuses a different one). */
+  startVoiceCloneJob(id: string, quote: { totalCents: number; pricingConfigVersion: number }): Promise<{ job: AiJob }> {
+    return this.action(`/api/ai/voice-clones/jobs/${enc(id)}/start`, { method: "POST", body: { consent: true, quote: { totalCents: quote.totalCents, pricingConfigVersion: quote.pricingConfigVersion } }, timeoutMs: 60_000 });
   }
   async aiJob(id: string, signal?: AbortSignal): Promise<AiJob> {
     return (await this.action<{ job: AiJob }>(`/api/ai/jobs/${enc(id)}`, { signal })).job;

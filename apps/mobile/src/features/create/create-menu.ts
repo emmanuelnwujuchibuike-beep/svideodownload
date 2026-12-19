@@ -15,6 +15,7 @@ export const AI_TOOLS: { id: string; icon: IconName; label: string; tab: string;
   { id: "image-to-video", icon: "image-outline", label: "Image to video", tab: "Image to\nvideo", hint: "Bring a photo to life", cta: "Make video", slots: ["Add photo"], path: "/ai/image-to-video" },
   { id: "text-to-audio", icon: "pulse-outline", label: "Text to audio", tab: "Text to\naudio", hint: "Turn words into voice and sound", cta: "Make audio", slots: [], path: "/ai/text-to-audio" },
   { id: "lip-sync", icon: "mic-outline", label: "Lip sync", tab: "Lip\nsync", hint: "Match a video to any voice", cta: "Sync video", slots: ["Add video", "Add voice"], path: "/ai/lip-sync" },
+  { id: "voice-clone", icon: "person-circle-outline", label: "Voice clone", tab: "Voice\nclone", hint: "Make your own voice for Frenz AI", cta: "Clone voice", slots: ["Add recordings"], path: "/ai/voice-cloning" },
 ];
 
 /** A Frenz AI tool that runs inside the app: the screen it opens and how the typed prompt rides along. */
@@ -37,8 +38,9 @@ export function aiPanelTools(os: string): PanelTool[] {
   const photo = AI_TOOLS.find((t) => t.id === "image-to-video")!;
   // Image to Video runs in the app everywhere now (2026-12-19), on the same complimentary allowance as Text to Video
   const lips = AI_TOOLS.find((t) => t.id === "lip-sync")!;
-  // 2026-12-19: Image to Video and Lip Sync run in the app everywhere, on the free allowances on iPhone
-  const ROUTES: Record<string, string> = { "text-to-video": "/ai-video", "image-to-video": "/ai-video?mode=image", "lip-sync": "/ai-lip-sync" };
+  const voice = AI_TOOLS.find((t) => t.id === "voice-clone")!;
+  // 2026-12-19: Image to Video, Lip Sync and Voice Clone run in the app everywhere, on the free allowances on iPhone
+  const ROUTES: Record<string, string> = { "text-to-video": "/ai-video", "image-to-video": "/ai-video?mode=image", "lip-sync": "/ai-lip-sync", "voice-clone": "/ai-voice-clone" };
   const inApp = (t: (typeof AI_TOOLS)[number]): PanelTool => (ROUTES[t.id] ? { ...t, route: ROUTES[t.id] } : t);
-  return os === "ios" ? [inApp(video), inApp(photo), inApp(lips), ...FREE_AI_TOOLS] : AI_TOOLS.map(inApp);
+  return os === "ios" ? [inApp(video), inApp(photo), inApp(lips), inApp(voice), ...FREE_AI_TOOLS] : AI_TOOLS.map(inApp);
 }

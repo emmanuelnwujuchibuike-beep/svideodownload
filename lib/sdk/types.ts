@@ -540,6 +540,34 @@ export interface LipSyncCreated {
   uploads: { video: AiUploadTicket; audio: AiUploadTicket | null } | null;
 }
 
+/* ── Frenz AI · Voice clone (website routes /api/ai/voice-clones/*) ── */
+export interface VoiceCloneConfigView {
+  config: {
+    enabled: boolean;
+    priceLine: string | null;
+    freeClonesPerMonth: number;
+    samples: { minimum: number; maximum: number; maximumBytes: number; minimumSecondsTotal: number; maximumSecondsEach: number; formatLabels: string[] };
+  };
+  free: { allowance: number; used: number; remaining: number };
+  /** The price of the next voice; 0 when it's a free one. Sent back unchanged to start. */
+  quote: { totalCents: number; pricingConfigVersion: number; credits?: number };
+  slots: { used: number; total: number };
+  available: boolean;
+  unavailableReason: string | null;
+}
+export interface VoiceCloneView {
+  id: string;
+  name: string;
+  status: "pending" | "ready" | "failed" | "deleted" | string;
+  sampleCount: number;
+  createdAt: string;
+}
+export interface VoiceCloneCreated {
+  job: AiJob;
+  created: boolean;
+  uploads: { index: number; path: string; uploadUrl: string; expiresIn: number }[];
+}
+
 /** One turn of a conversation with the Frenz assistant. */
 export interface AssistantTurn {
   role: "user" | "assistant";

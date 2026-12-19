@@ -19,7 +19,7 @@ const SELLING = /\$|₦|price|buy|purchase|subscribe|upgrade|\bpro\b|credits?\b|
 describe("Frenz AI on iPhone", () => {
   it("the Create panel on iPhone holds only in-app tools and opens no website", () => {
     const ios = aiPanelTools("ios");
-    expect(ios.map((t) => t.id)).toEqual(["text-to-video", "image-to-video", "lip-sync", "ask", "describe", "caption"]);
+    expect(ios.map((t) => t.id)).toEqual(["text-to-video", "image-to-video", "lip-sync", "voice-clone", "ask", "describe", "caption"]);
     for (const t of ios) expect(t.route, t.id).toBeTruthy();
     // Android keeps the website's tools
     expect(aiPanelTools("android").some((t) => t.id === "lip-sync")).toBe(true);
@@ -35,7 +35,7 @@ describe("Frenz AI on iPhone", () => {
   });
 
   it("every AI screen asks before it sends anything", () => {
-    for (const f of ["ai-chat.tsx", "ai-write.tsx", "ai-video.tsx", "ai-lip-sync.tsx"]) expect(app(f), f).toMatch(/await ensureAiConsent\(router\)/);
+    for (const f of ["ai-chat.tsx", "ai-write.tsx", "ai-video.tsx", "ai-lip-sync.tsx", "ai-voice-clone.tsx"]) expect(app(f), f).toMatch(/await ensureAiConsent\(router\)/);
     // teeth: a screen without the ask fails
     expect("const send = async () => { await getApi().assistant([]) }").not.toMatch(/await ensureAiConsent\(router\)/);
   });

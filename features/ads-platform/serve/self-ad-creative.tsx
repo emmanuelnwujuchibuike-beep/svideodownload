@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, 
 
 import type { EligibleAd } from "@/lib/ads-platform/eligibility";
 import { FIT_RULE } from "@/lib/ads-platform/media-spec";
+import { promotedCta, promotedStopAt } from "@/lib/ads-platform/promote-play";
 import { markCreativeFailed } from "@/lib/ads-platform/serving-state";
 import { registerAutoplay, reportVisibility, visibleScore } from "@/lib/media/feed-autoplay";
 import { claimPlayback, isSuspended, releasePlayback } from "@/lib/media/video-coordinator";
@@ -415,6 +416,7 @@ export function SelfAdCreative({
     };
   }, [view, isSlides, ownsSurface]);
 
+  const cta = promotedCta(ad);
   const fail = (e?: { currentTarget: HTMLVideoElement | HTMLImageElement }) => {
     const el = e?.currentTarget;
     if (unmounting.current) return;
@@ -499,10 +501,23 @@ export function SelfAdCreative({
             trackAdEvent(view, "video_start");
             onPlaying?.();
           }}
-          onTimeUpdate={onProgress ? (e) => {
+          onTimeUpdate={(e) => {
             const v = e.currentTarget;
-            if (v.duration > 0 && Number.isFinite(v.duration)) onProgress(Math.min(1, v.currentTime / v.duration));
-          } : undefined}
+            // 0363: a promoted post plays its first part only (play_seconds) — then it ends, or starts over, as the file would
+            const stop = promotedStopAt(ad, v.duration);
+            if (stop !== null && v.currentTime >= stop) {
+              if (loop) v.currentTime = 0;
+              else {
+                v.pause();
+                trackAdEvent(view, "video_complete");
+                onProgress?.(1);
+                onEnded?.();
+              }
+              return;
+            }
+            const span = stop ?? v.duration;
+            if (onProgress && span > 0 && Number.isFinite(span)) onProgress(Math.min(1, v.currentTime / span));
+          }}
           onEnded={() => {
             trackAdEvent(view, "video_complete");
             onProgress?.(1);
@@ -525,6 +540,10 @@ export function SelfAdCreative({
           onError={fail}
         />
       )}
+      {cta ? (
+        // 0363: the whole ad is the link to the post (its destination), so this is words, not a second link
+        <span className="pointer-events-none absolute bottom-2 left-2 z-30 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white ring-1 ring-inset ring-white/15 backdrop-blur-sm">{cta} ›</span>
+      ) : null}
       {gated && soundGate ? (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/55 p-5 animate-in fade-in duration-200 motion-reduce:animate-none" role="alertdialog" aria-modal="false" aria-labelledby={`gate-${ad.cr}`}>
           <div className="w-full max-w-[320px] rounded-3xl bg-white/10 p-5 text-center text-white ring-1 ring-inset ring-white/20 backdrop-blur-md">

@@ -75,6 +75,9 @@ export interface SnapshotCreative {
   /** 0334: a slideshow's published slides, in order (public addresses), and its track — absent before 0334 */
   slides?: string[] | null;
   audio_url?: string | null;
+  /** 0363: a promoted post — the post this creative IS, and how much of its video plays (absent before 0363) */
+  post_id?: string | null;
+  play_seconds?: number | null;
 }
 
 export interface SnapshotCampaign {
@@ -130,6 +133,9 @@ export interface EligibleAd {
   audio?: string | null;
   /** owner 2026-12-03 (set on the server, lib/ads-platform/server.ts loadServingPayload): the ad's topics (lib/ads-platform/interests.ts) — matched in the browser against what the visitor saves */
   tp?: string[];
+  /** 0363: a promoted post — its id (the ad's "Watch full video" opens /p/<id>), and the seconds of it that play here */
+  post?: string;
+  play?: number | null;
 }
 
 export interface FormatRules {
@@ -244,6 +250,7 @@ export function eligibleForPlacement(snapshot: ServingSnapshot, placementCode: s
       end: c.end_at!,
       pages: c.target_pages,
       ...(Array.isArray(c.target_locations) && c.target_locations.length ? { locs: c.target_locations } : {}),
+      ...(cr.post_id ? { post: cr.post_id, play: num(cr.play_seconds) } : {}),
       ...(cr.media_type === "slides" && Array.isArray(cr.slides)
         ? { slides: cr.slides.filter((u): u is string => typeof u === "string" && !!u).slice(0, SLIDES_MAX).map((u) => sizedAdImageUrl(u, edge)!), audio: cr.audio_url ?? null }
         : {}),

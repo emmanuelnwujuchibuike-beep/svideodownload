@@ -39,6 +39,9 @@ export type SelfAd = {
   pages: string[];
   locs?: unknown[];
   slides?: string[];
+  /** 0363: a promoted post — its id (the ad opens the post in the app) and the seconds of its video that play */
+  post?: string;
+  play?: number | null;
 };
 type Placement = { pages: string[]; rules: { maxDurationSeconds: number | null }; ads: SelfAd[] };
 export type SelfPayload = { v: 1; enabled: boolean; b: number; placements: Record<string, Placement> };
@@ -136,3 +139,16 @@ export function ingestRequest(supabaseUrl: string, anonKey: string, fn: "track_a
 
 /** The house slot name the admin's house-ad counts use: a lowercase id the RPC accepts. */
 export const houseSlot = (promoId: string) => `app_feed_${promoId}`.slice(0, 40);
+
+/*
+  0363 — promote a post. The website's lib/ads-platform/promote-play.ts, here because the app can't import lib/ads-platform
+  (promote-play.test.ts checks the two agree). A long post plays its first part, then starts over; the tap opens the post.
+*/
+export function promotedStopAt(ad: { post?: string; play?: number | null; mediaType: string }, fileSeconds: number): number | null {
+  if (!ad.post || ad.mediaType !== "video" || !ad.play || ad.play <= 0) return null;
+  return Number.isFinite(fileSeconds) && fileSeconds > ad.play + 0.25 ? ad.play : null;
+}
+export function promotedCta(ad: { post?: string; mediaType: string }): string | null {
+  if (!ad.post) return null;
+  return ad.mediaType === "video" ? "Watch full video" : "View post";
+}

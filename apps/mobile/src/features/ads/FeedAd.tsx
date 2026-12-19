@@ -4,6 +4,7 @@
  * link opens only after the "You're leaving Frenz" notice. An impression is the website's rule: at least half on screen
  * for one continuous second (the Feed's viewability watcher sets `seen`), once per card.
  */
+import { useEventListener } from "expo";
 import { useRouter, type Href } from "expo-router";
 import { useVideoPlayer, VideoView, type VideoPlayer } from "expo-video";
 import { useEffect, useRef, useState } from "react";
@@ -14,22 +15,32 @@ import { openExternal } from "@/features/links/leave";
 import { useTheme } from "@/theme/ThemeProvider";
 
 import { trackAd, trackHouse } from "./ad-events";
-import { FEED_PAGE, houseSlot, type HousePromo, type SelfAd } from "./self-ads";
+import { FEED_PAGE, houseSlot, promotedCta, promotedStopAt, type HousePromo, type SelfAd } from "./self-ads";
 
 const ratioOf = (ad: SelfAd) => Math.min(16 / 9, Math.max(4 / 5, ad.w && ad.h ? ad.w / ad.h : 1));
 function quiet(p: VideoPlayer) {
   p.muted = true;
   p.loop = true;
+  p.timeUpdateEventInterval = 0.25;
+}
+function restart(p: VideoPlayer) {
+  p.currentTime = 0;
 }
 function run(p: VideoPlayer, on: boolean) {
   if (on) p.play();
   else p.pause();
 }
 
-function AdVideo({ uri, poster, playing }: { uri: string; poster: string | null; playing: boolean }) {
-  const player = useVideoPlayer(uri, quiet);
+function AdVideo({ ad, playing }: { ad: SelfAd; playing: boolean }) {
+  const player = useVideoPlayer(ad.media, quiet);
+  const poster = ad.thumb;
   const [framed, setFramed] = useState(false);
   useEffect(() => run(player, playing), [player, playing]);
+  // 0363: a promoted post plays its first part, then starts over (the website's rule)
+  useEventListener(player, "timeUpdate", ({ currentTime }) => {
+    const stop = promotedStopAt(ad, player.duration);
+    if (stop !== null && currentTime >= stop) restart(player);
+  });
   return (
     <View style={{ flex: 1 }}>
       <VideoView player={player} style={{ flex: 1 }} contentFit="cover" nativeControls={false} onFirstFrameRender={() => setFramed(true)} />
@@ -40,6 +51,8 @@ function AdVideo({ uri, poster, playing }: { uri: string; poster: string | null;
 
 export function FeedAd({ ad, seen, playing }: { ad: SelfAd; seen: boolean; playing: boolean }) {
   const { theme } = useTheme();
+  const router = useRouter();
+  const cta = promotedCta(ad);
   const counted = useRef(false);
   useEffect(() => {
     if (!seen || counted.current) return;
@@ -48,7 +61,9 @@ export function FeedAd({ ad, seen, playing }: { ad: SelfAd; seen: boolean; playi
   }, [seen, ad.c, ad.cr]);
   const visit = () => {
     trackAd(ad.c, ad.cr, "click", FEED_PAGE);
-    void openExternal(ad.url, { system: true, why: `A Sponsored post from ${ad.sponsor}.` });
+    // 0363: a promoted post is a Frenz post — it opens here, not in the browser, and there is no "leaving Frenz" notice
+    if (ad.post) router.push(`/post/${ad.post}` as Href);
+    else void openExternal(ad.url, { system: true, why: `A Sponsored post from ${ad.sponsor}.` });
   };
   const still = ad.mediaType === "slides" ? (ad.slides?.[0] ?? ad.thumb) : ad.mediaType === "image" ? ad.media : null;
   return (
@@ -68,7 +83,15 @@ export function FeedAd({ ad, seen, playing }: { ad: SelfAd; seen: boolean; playi
       </View>
       {ad.mediaType !== "link" ? (
         <Pressable onPress={visit} accessibilityRole="link" accessibilityLabel={ad.headline ?? `Visit ${ad.sponsor}`} style={{ width: "100%", aspectRatio: ratioOf(ad), backgroundColor: theme.colors.fill }}>
-          {ad.mediaType === "video" ? <AdVideo uri={ad.media} poster={ad.thumb} playing={playing} /> : still ? <Image source={{ uri: still }} style={{ flex: 1 }} resizeMode="cover" /> : null}
+          {ad.mediaType === "video" ? <AdVideo ad={ad} playing={playing} /> : still ? <Image source={{ uri: still }} style={{ flex: 1 }} resizeMode="cover" /> : null}
+          {cta ? (
+            <View pointerEvents="none" style={{ position: "absolute", left: theme.spacing.sm, bottom: theme.spacing.sm, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.colors.mediaGlassBorder, backgroundColor: theme.colors.mediaScrim }}>
+              <AppText variant="caption" style={{ color: theme.colors.onMedia, fontWeight: "600" }}>
+                {cta}
+              </AppText>
+              <Icon name="chevron-forward" size={12} color={theme.colors.onMedia} />
+            </View>
+          ) : null}
         </Pressable>
       ) : null}
       <View style={{ paddingHorizontal: theme.spacing.lg, gap: theme.spacing.xs }}>
@@ -80,7 +103,7 @@ export function FeedAd({ ad, seen, playing }: { ad: SelfAd; seen: boolean; playi
         ) : null}
       </View>
       <View style={{ paddingHorizontal: theme.spacing.lg }}>
-        <Button size="sm" variant="outline" label="Learn more" icon="open-outline" onPress={visit} />
+        <Button size="sm" variant="outline" label={cta ?? "Learn more"} icon={cta ? "play-circle-outline" : "open-outline"} onPress={visit} />
       </View>
     </View>
   );

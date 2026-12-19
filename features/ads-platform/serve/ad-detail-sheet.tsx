@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Portal } from "@/components/ui/portal";
 import type { EligibleAd } from "@/lib/ads-platform/eligibility";
+import { promotedStopAt } from "@/lib/ads-platform/promote-play";
 import { haptic } from "@/lib/motion/haptics";
 
 import { trackAdEvent, type AdView } from "../ad-events-client";
@@ -61,7 +62,21 @@ export function AdDetailSheet({ ad, view, onClose }: { ad: EligibleAd; view: AdV
             <div className="px-4">
               <div className="overflow-hidden rounded-2xl bg-muted ring-1 ring-inset ring-black/[0.06] dark:ring-white/10">
                 {ad.mediaType === "video" ? (
-                  <video src={ad.media} poster={ad.thumb ?? undefined} className="max-h-[42vh] w-full bg-black object-contain" muted playsInline autoPlay loop controls />
+                  <video
+                    src={ad.media}
+                    poster={ad.thumb ?? undefined}
+                    className="max-h-[42vh] w-full bg-black object-contain"
+                    muted
+                    playsInline
+                    autoPlay
+                    loop
+                    controls
+                    // 0363: a promoted post plays its first part here too — the post opens for the rest
+                    onTimeUpdate={(e) => {
+                      const stop = promotedStopAt(ad, e.currentTarget.duration);
+                      if (stop !== null && e.currentTarget.currentTime >= stop) e.currentTarget.currentTime = 0;
+                    }}
+                  />
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={ad.media} alt="" className="max-h-[42vh] w-full object-contain" />

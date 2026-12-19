@@ -41,6 +41,7 @@ import { ProfileActions } from "@/features/social/profile-actions";
 import { PostGridSkeleton } from "@/features/ui/page-skeletons";
 import { getUserPlan } from "@/lib/monetization/plan";
 import { friendsCount, friendshipState, mutualFriendsCount } from "@/lib/social/friends";
+import { planBadgeShown } from "@/lib/social/plan-badge";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { viewableCollectionsCount } from "@/lib/social/collections";
 import { existingDirectConversationId } from "@/lib/social/messages";
@@ -645,8 +646,15 @@ async function ProfileData({
               }
               name={profile.displayName}
               verified={profile.isVerified}
-              /* the plan badge stays behind the member's privacy switch, the seal never does */
-              badges={<IdentityBadges verified={false} plan={plan} showPlan={privacy.show_plan_badge} accent={heroAccent} />}
+              /* the plan badge follows the member's audience (0366), the seal never does */
+              badges={
+                <IdentityBadges
+                  verified={false}
+                  plan={plan}
+                  showPlan={planBadgeShown(privacy.plan_badge_visibility, { isSelf: profile.isOwner, isFriend: friendState === "friends", viewerFollows: profile.isFollowing })}
+                  accent={heroAccent}
+                />
+              }
               handle={profile.handle}
               /*
                 A calmer visitor hero (owner, 2026-12-13: "too crowded and clustered"): the profile type is a plain 2D

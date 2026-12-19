@@ -9,7 +9,9 @@ const listed: unknown[] = [];
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/api/authenticate", () => ({ getSessionUser: async () => ({ id: "viewer" }) }));
-vi.mock("@/lib/social/profile", () => ({ getPublicProfile: async () => profile, explainProfileMiss: async () => miss, getProfileExtras: async () => ({ status: "Building", mood: "Happy", accent: null }) }));
+let badge = "everyone";
+vi.mock("@/lib/monetization/plan", () => ({ getUserPlan: async () => "pro" }));
+vi.mock("@/lib/social/profile", () => ({ getPrivacySettings: async () => ({ plan_badge_visibility: badge }), getPublicProfile: async () => profile, explainProfileMiss: async () => miss, getProfileExtras: async () => ({ status: "Building", mood: "Happy", accent: null }) }));
 vi.mock("@/lib/social/profile-platform", () => ({ getProfileIdentity: async () => ({ type: "creator" }), getProfileDetails: async () => ({ headline: "Film maker" }) }));
 vi.mock("@/lib/profile/location-server", () => ({ visibleLocation: async () => "Lagos, Nigeria" }));
 let rep: unknown = { score: 400, rank: { key: "contributor", name: "Contributor", from: "#06b6d4", to: "#22d3ee" } };
@@ -36,6 +38,20 @@ const base = { id: "u1", handle: "ada", displayName: "Ada", avatarUrl: null, ban
 describe("GET /api/v1/app/people/[handle]", () => {
   beforeEach(() => {
     listed.length = 0;
+  });
+  it("the plan seal follows the member's own badge setting (everyone by default; followers / friends / only me)", async () => {
+    profile = { ...base };
+    badge = "everyone";
+    expect((await call()).body.data).toMatchObject({ plan: "pro" });
+    badge = "followers"; // the viewer doesn't follow
+    expect((await call()).body.data).toMatchObject({ plan: "free" });
+    profile = { ...base, isFollowing: true };
+    expect((await call()).body.data).toMatchObject({ plan: "pro" });
+    badge = "nobody";
+    expect((await call()).body.data).toMatchObject({ plan: "free" });
+    profile = { ...base, isOwner: true };
+    expect((await call()).body.data).toMatchObject({ plan: "pro" });
+    badge = "everyone";
   });
   it("a public profile: bio, website and the viewer's visible posts", async () => {
     profile = { ...base };

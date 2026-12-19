@@ -60,6 +60,11 @@ export class FrenzsaveClient extends FrenzsaveTransport {
     return this.request<{ granted: true; sessionId: string }>("/api/v1/app/reward/complete", { method: "POST", body: input, noDedupe: true });
   }
 
+  /** The optional plan survey at the end of the Pro tour (POST /api/ai/subscriptions/survey, family "site"): the server reads the plan from your paid subscription, keeps the first answer per plan, and stores nothing for an empty one. */
+  planSurvey(input: { features: string[]; goal: string | null; comment: string | null }): Promise<{ ok: true; stored: boolean }> {
+    return this.action<{ ok: true; stored: boolean }>("/api/ai/subscriptions/survey", { method: "POST", body: { family: "site", ...input } });
+  }
+
   /** The wallpaper library (GET /api/v1/app/wallpapers): the website's list and your free daily allowance. */
   wallpapers(signal?: AbortSignal): Promise<AppWallpapers> {
     // The whole library in one reply (hundreds of KB): a phone on a slow network needs longer than the default 15s.

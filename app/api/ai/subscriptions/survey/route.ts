@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 
+import { getSessionUser } from "@/lib/api/authenticate";
 import { normalizePlanSurvey, type PlanFamily } from "@/lib/ai/credits/plan-survey";
 import { getAiSubscription } from "@/lib/ai/credits/subscription";
 import { aiJobReadLimiter } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,13 +16,11 @@ export const dynamic = "force-dynamic";
  * (`family: "ai" | "site"`); the plan itself is the one the member's own
  * subscription row says is active — never one the body names.
  * The first answer per plan is kept (a second submit is a no-op), and an
- * empty answer is not stored at all.
+ * empty answer is not stored at all. Cookie on the website, Bearer in the app.
  */
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // cookie on the website, Bearer in the native app (the app's Pro tour asks the same optional survey)
+  const user = await getSessionUser(request);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   const burst = await aiJobReadLimiter.limit(`ai-plan-survey:${user.id}`);
   if (!burst.success) return NextResponse.json({ error: "Too many attempts." }, { status: 429 });

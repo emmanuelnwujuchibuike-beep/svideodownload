@@ -1,5 +1,7 @@
 import "server-only";
 
+import { relationshipPrivacy } from "@/lib/social/graph/store";
+import { planBadgeAudience, type PlanBadgeAudience } from "@/lib/social/plan-badge";
 import { cacheDelete, getCachedUnlessOwn } from "@/lib/cache";
 
 /** The 30-second profile cache's key, per (handle, viewer) — one place, so saving can clear exactly it. */
@@ -396,6 +398,12 @@ export interface PrivacySettings {
    *  the Pro/Business (Diamond/Crown) badge shown next to the name. */
   show_reputation: boolean;
   show_plan_badge: boolean;
+  /** 0366 — who sees the plan badge (everyone by default); show_plan_badge mirrors it. */
+  plan_badge_visibility: PlanBadgeAudience;
+  /** 0112 — relationship privacy, read here too so the app's Privacy screen has every setting the website has. */
+  friends_visibility?: "public" | "friends" | "private";
+  following_visibility?: Visibility;
+  show_mutual_connections?: boolean;
   /** Migration 0106 — the profile's total view count, public by default. */
   show_views: boolean;
   /**
@@ -444,6 +452,7 @@ export const DEFAULT_PRIVACY: PrivacySettings = {
   group_invite_policy: "everyone",
   show_reputation: true,
   show_plan_badge: true,
+  plan_badge_visibility: "everyone",
   show_views: true,
   story_screenshot_alerts: true,
   muted_comment_keywords: [],
@@ -649,6 +658,32 @@ const PRIVACY_0232_COLS = "mention_policy, collab_invite_policy, memory_tag_poli
 
 export async function getPrivacySettings(userId: string): Promise<PrivacySettings> {
   if (!hasSupabase) return DEFAULT_PRIVACY;
+  // 0366 rides beside the tiers: before it runs, the audience comes from the older on/off switch
+  const [base, badge, rel] = await Promise.all([
+    loadPrivacySettings(userId),
+    createAdminClient()
+      .from("privacy_settings")
+      .select("plan_badge_visibility")
+      .eq("user_id", userId)
+      .maybeSingle()
+      .then(
+        (r) => (r.error ? null : ((r.data as { plan_badge_visibility?: string } | null) ?? {})),
+        () => null,
+      ),
+    relationshipPrivacy(userId),
+  ]);
+  const plan_badge_visibility = planBadgeAudience({ plan_badge_visibility: badge?.plan_badge_visibility, show_plan_badge: base.show_plan_badge });
+  return {
+    ...base,
+    plan_badge_visibility,
+    show_plan_badge: plan_badge_visibility !== "nobody",
+    friends_visibility: rel.friendsVisibility,
+    following_visibility: rel.followingVisibility,
+    show_mutual_connections: rel.showMutualConnections,
+  };
+}
+
+async function loadPrivacySettings(userId: string): Promise<PrivacySettings> {
   const db = createAdminClient();
   // Three-tier fallback, oldest columns last — a later migration not being
   // applied yet must never revert an EARLIER, already-live setting to its

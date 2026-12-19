@@ -40,6 +40,13 @@ const POLICY: Choice[] = [
   { value: "off", label: "Off" },
 ];
 /** 0216 — who may send you a friend request (lib/social/friend-requests/trust.ts) */
+/** 0366 — who sees the plan badge (lib/social/plan-badge.ts). */
+const PLAN_BADGE_CHOICES: Choice[] = [
+  { value: "everyone", label: "Everyone" },
+  { value: "followers", label: "Followers" },
+  { value: "friends", label: "Friends" },
+  { value: "nobody", label: "Only me" },
+];
 const REQUEST_POLICY: Choice[] = [
   { value: "everyone", label: "Everyone" },
   { value: "friends_of_friends", label: "Mutuals" },
@@ -101,7 +108,8 @@ export function PrivacyEditor({ settings }: { settings: PrivacySettings }) {
           <ToggleRow icon={TrendingUp} tint="purple" title="Recommendations" desc="Show me in suggestions & trending" on={state.show_in_recommendations} onToggle={() => set("show_in_recommendations", !state.show_in_recommendations)} />
           {/* Public-by-default, hideable (owner). */}
           <ToggleRow icon={Award} tint="amber" title="Show my reputation" desc="Display your rank on your public profile" on={state.show_reputation} onToggle={() => set("show_reputation", !state.show_reputation)} />
-          <ToggleRow icon={Crown} tint="violet" title="Show my Pro / Business badge" desc="Display your plan badge next to your name" on={state.show_plan_badge} onToggle={() => set("show_plan_badge", !state.show_plan_badge)} />
+          {/* 0366 (owner 2026-12-19): who can see the plan badge — Everyone by default */}
+          <SelectRow icon={Crown} tint="violet" title="Who can see my Pro / Business badge" desc="The plan badge next to your name. You always see your own." value={state.plan_badge_visibility} choices={PLAN_BADGE_CHOICES} onChange={(v) => set("plan_badge_visibility", v as PrivacySettings["plan_badge_visibility"])} />
           {/* "Show my view count" removed (owner 2026-10-16): views are no longer shown on any public profile, so the switch would do nothing */}
           {/*
             ── Story screenshots (0181) — RECIPROCAL, and the copy says so ────

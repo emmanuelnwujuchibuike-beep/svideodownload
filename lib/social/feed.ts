@@ -199,7 +199,7 @@ async function loadFeed(
     const publisherIds = [...new Set(rows.map((r) => r.publisher_id))];
     // friendIdSet rides IN the batch — it only needs viewerId, so awaiting it
     // after this was a free extra round trip on the feed's critical path.
-    const [{ data: profs }, { data: privs }, blocks, friends, follows] = await Promise.all([
+    const [{ data: profs }, { data: privs }, blocks, friends, follows, followers] = await Promise.all([
       db.from("profiles").select("id, handle, display_name, avatar_url, is_suspended, is_hidden, trust_score").in("id", publisherIds),
       db.from("privacy_settings").select("user_id, show_in_recommendations").in("user_id", publisherIds),
       viewerId
@@ -209,10 +209,21 @@ async function loadFeed(
       circle && viewerId
         ? db.from("follows").select("following_id").eq("follower_id", viewerId).in("following_id", publisherIds)
         : Promise.resolve({ data: [] as { following_id: string }[] }),
+      // owner 2026-12-19: "not their friends or follower" — people who follow the viewer are in the circle too
+      circle && viewerId
+        ? db.from("follows").select("follower_id").eq("following_id", viewerId).in("follower_id", publisherIds)
+        : Promise.resolve({ data: [] as { follower_id: string }[] }),
     ]);
-    // outside the circle: never the viewer, someone they follow, or a friend
+    // outside the circle: never the viewer, someone they follow, someone who follows them, or a friend
     const inCircle = new Set<string>(
-      circle && viewerId ? [viewerId, ...friends, ...((follows.data ?? []) as { following_id: string }[]).map((f) => f.following_id)] : [],
+      circle && viewerId
+        ? [
+            viewerId,
+            ...friends,
+            ...((follows.data ?? []) as { following_id: string }[]).map((f) => f.following_id),
+            ...((followers.data ?? []) as { follower_id: string }[]).map((f) => f.follower_id),
+          ]
+        : [],
     );
 
     const profRows = (profs ?? []) as { id: string; handle: string | null; display_name: string | null; avatar_url: string | null; is_suspended: boolean; is_hidden: boolean; trust_score: number }[];

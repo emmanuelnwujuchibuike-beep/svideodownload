@@ -30,6 +30,8 @@ export interface ForYou {
   nearby: PersonCard[];
   states: FriendStates;
   error: string | null;
+  /** Trending's fresh slots after the ranking was seen: videos from people outside the member's circle (circle=new). */
+  pool: DiscoverVideo[];
 }
 
 const EMPTY_FRIENDS = { friends: [], incoming: [], outgoing: [] };
@@ -52,7 +54,9 @@ export function useForYou(userKey: string, signedIn: boolean, selfId: string | n
       people("creators", 16),
       people("nearby", 12),
       signedIn ? api.friends() : Promise.resolve(EMPTY_FRIENDS),
-    ]).then(([tr, wk, tp, rec, cr, nb, fr]) => {
+      // owner 2026-12-19: once the ranking was seen, Trending's slots show people outside your circle
+      signedIn ? api.explore(undefined, { sort: "trending", kind: "video", circle: "new", limit: 30 }) : Promise.resolve([]),
+    ]).then(([tr, wk, tp, rec, cr, nb, fr, nw]) => {
       if (!live) return;
       const trendingAll = tr.status === "fulfilled" ? videosOf(tr.value) : [];
       const featured = trendingAll[0] ?? null;
@@ -79,6 +83,8 @@ export function useForYou(userKey: string, signedIn: boolean, selfId: string | n
         nearby: nb.status === "fulfilled" ? nb.value : [],
         states: statesFrom(fr.status === "fulfilled" ? fr.value : EMPTY_FRIENDS, selfId),
         error: failed && !trendingAll.length ? messageFor(failed.reason) : null,
+        // signed out there is no circle: the rest of the trending list
+        pool: signedIn ? (nw.status === "fulfilled" ? videosOf(nw.value) : []) : trendingAll.slice(9),
       };
       forYouCache.set(userKey, next);
       setData(next);

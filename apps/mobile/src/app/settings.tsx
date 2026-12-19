@@ -11,6 +11,8 @@ import { useLocks } from "@/lib/device-lock";
 import { env } from "@/lib/env";
 import { useTheme, type ThemeMode } from "@/theme/ThemeProvider";
 import { openExternal } from "@/features/links/leave";
+import { useMe } from "@/features/me/use-me";
+import { isPaidPlan, planName } from "@/features/plan/pro-tour";
 
 const MODES: { value: ThemeMode; label: string; icon: "sunny-outline" | "moon-outline" | "phone-portrait-outline" }[] = [
   { value: "light", label: "Light", icon: "sunny-outline" },
@@ -38,6 +40,8 @@ export default function SettingsScreen() {
   const auth = useAuth();
   const signedIn = auth.status === "signed-in";
   const { locks } = useLocks();
+  const me = useMe(signedIn ? (auth.session?.user.id ?? null) : null, signedIn);
+  const paid = me.state.status === "ready" && isPaidPlan(me.state.me.plan) ? me.state.me.plan : null;
   const open = (section: string) => () => router.push(`/account/${section}` as Href);
 
   return (
@@ -53,7 +57,8 @@ export default function SettingsScreen() {
           <Group title="Profile">
             <Card padded={false}>
               <ListRow icon="person-circle-outline" title="Edit profile" detail="Photo, cover, name, username, bio" onPress={() => router.push("/edit-profile")} />
-              <ListRow icon="radio-button-on-outline" title="Online status" detail="Available, away, busy, invisible" onPress={open("status")} last />
+              <ListRow icon="radio-button-on-outline" title="Online status" detail="Available, away, busy, invisible" onPress={open("status")} last={!paid} />
+              {paid ? <ListRow icon="diamond-outline" title={`Your ${planName(paid)} tour`} detail="Everything your plan gives you, and where to find it" onPress={() => router.push(`/pro-welcome?plan=${paid}` as Href)} last /> : null}
             </Card>
           </Group>
 

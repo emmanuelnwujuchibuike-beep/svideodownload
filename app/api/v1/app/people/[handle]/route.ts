@@ -3,6 +3,7 @@ import { corsPreflight } from "@/lib/api/cors";
 import { noStore } from "@/lib/api/edge-cache";
 import { fail, ok } from "@/lib/api/respond";
 import { getUserPlan } from "@/lib/monetization/plan";
+import { planBadgeShown } from "@/lib/social/plan-badge";
 import { creatorTotals, publishedPostsCount } from "@/lib/profile/hub-data";
 import { visibleLocation } from "@/lib/profile/location-server";
 import { profileType } from "@/lib/profile/profile-types";
@@ -10,7 +11,7 @@ import { friendshipState, mutualFriendsCount } from "@/lib/social/friends";
 import { appReputation } from "@/lib/social/app-reputation";
 import { matureModeFor } from "@/lib/social/mature";
 import { listUserPosts, type PostCard } from "@/lib/social/posts";
-import { explainProfileMiss, getProfileExtras, getPublicProfile } from "@/lib/social/profile";
+import { explainProfileMiss, getPrivacySettings, getProfileExtras, getPublicProfile } from "@/lib/social/profile";
 import { getProfileDetails, getProfileIdentity } from "@/lib/social/profile-platform";
 import { appClientOf, appExclusive } from "@/lib/sub/app-offer";
 import { subTabFor } from "@/lib/sub/profile";
@@ -88,6 +89,9 @@ export async function GET(request: Request, ctx: { params: Promise<{ handle: str
       // the website's plan seal beside the name (Pro crown, Business diamond); free shows nothing
       getUserPlan(profile.id).catch(() => "free" as const),
     ]);
+    // 0366: only for the audience the member chose (everyone by default); unreadable → hidden
+    const badgeAudience = hidden ? "nobody" : await getPrivacySettings(profile.id).then((p) => p.plan_badge_visibility, () => "nobody" as const);
+    const showPlan = planBadgeShown(badgeAudience, { isSelf: profile.isOwner, isFriend: friendship === "friends", viewerFollows: profile.isFollowing });
     // the website's reputation pill — only when the member shows it (privacy), never for a hidden profile
     const reputation = hidden
       ? null
@@ -100,7 +104,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ handle: str
         avatarUrl: profile.avatarUrl,
         bannerUrl: profile.bannerUrl,
         isVerified: profile.isVerified,
-        plan,
+        plan: showPlan ? plan : "free",
         bio: hidden ? null : profile.bio,
         website: hidden ? null : profile.website,
         followersCount: profile.followersCount,

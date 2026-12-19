@@ -12,6 +12,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { useMe } from "@/features/me/use-me";
 import { meTabIconSource, meTabIconUrl } from "@/features/navigation/me-tab";
 import { TABS } from "@/features/navigation/tabs";
+import { useProTourTrigger } from "@/features/plan/use-pro-tour";
 import { env } from "@/lib/env";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -20,6 +21,8 @@ export default function TabsLayout() {
   const auth = useAuth();
   const signedIn = auth.status === "signed-in";
   const me = useMe(signedIn ? (auth.session?.user.id ?? null) : null, signedIn);
+  // the Pro / Business welcome tour, once per plan (owner 2026-12-19)
+  useProTourTrigger(signedIn ? (auth.session?.user.id ?? null) : null);
   // "Me" wears your photo, like WhatsApp; until it loads, or with no photo, the person symbol stays.
   const want =
     me.state.status === "ready" ? meTabIconUrl(env.apiBaseUrl, me.state.me.userId, me.state.me.profile?.avatarUrl) : null;

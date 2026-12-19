@@ -21,6 +21,8 @@ import { CategoryBar, CreatorCard, CreatorStories, DiscoverSkeleton, FeaturedVid
 import type { FriendStates } from "@/features/explore/friend-state";
 import { PersonRow, SearchField, useFriendActions } from "@/features/explore/PeopleParts";
 import { prefetchCreatorStories, prefetchPeople, prefetchTab, useCreatorStories, useForYou, usePeople, useVideoList } from "@/features/explore/use-explore";
+import { rankingSignature, trendingFor, type TrendingView } from "@/features/explore/trending-rotation";
+import { markRankingSeen, seenRanking } from "@/features/explore/trending-seen";
 import { WatchList } from "@/features/explore/watch-queue";
 import { warmPlayer } from "@/features/video/player-pool";
 import { compactCount } from "@/lib/format";
@@ -97,8 +99,36 @@ export default function ExploreScreen() {
   const act = (p: PersonCard, a: "request" | "cancel" | "accept") => void friends.act(p.id, a, "suggestion");
 
   const categories = CATEGORIES.filter((c) => !c.signedInOnly || signedIn);
+  /*
+    Trending refreshes on every entry (owner 2026-12-19, trending-rotation.ts): a ranking not yet seen shows ranked
+    (the big #1, then #2 …); every later entry hides the #1 card and fills the slots with random videos from people
+    outside your circle. An entry = Explore coming into view, or a pull to refresh.
+  */
+  const inView = useIsFocused();
+  const [entry, setEntry] = useState(1);
+  const [wasInView, setWasInView] = useState(inView);
+  if (inView !== wasInView) {
+    setWasInView(inView);
+    if (inView) setEntry((n) => n + 1);
+  }
+  const [trend, setTrend] = useState<TrendingView | null>(null);
+  const decided = useRef<string>("");
+  useEffect(() => {
+    if (!fy || forYou.loading) return;
+    const at = `${entry}|${fy.key}`;
+    if (decided.current === at) return;
+    decided.current = at;
+    const member = userKey;
+    const ranking = { featured: fy.featured, trending: fy.trending };
+    void seenRanking(member).then((seen) => {
+      const view = trendingFor(ranking, seen, fy.pool);
+      setTrend(view);
+      if (view.mode === "ranking") void markRankingSeen(member, rankingSignature(ranking.featured, ranking.trending));
+    });
+  }, [fy, forYou.loading, entry, userKey]);
+  const shownTrend: TrendingView = useMemo(() => trend ?? { mode: "ranking", featured: fy?.featured ?? null, trending: fy?.trending ?? [] }, [trend, fy]);
   // the server's trending order: the featured video is #1, so the Trending grid counts on from #2 (never an invented rank)
-  const rankOf = useMemo(() => trendingRanks(fy?.featured ?? null, fy?.trending ?? []), [fy]);
+  const rankOf = useMemo(() => (shownTrend.mode === "ranking" ? trendingRanks(shownTrend.featured, shownTrend.trending) : new Map<string, number>()), [shownTrend]);
 
   /* ── the part above the list: header, search, categories, then the category's own top ── */
   const peopleRail = (list: PersonCard[]) => (
@@ -121,21 +151,21 @@ export default function ExploreScreen() {
               <Button label="Try again" variant="outline" icon="refresh" onPress={() => setNonce((n) => n + 1)} />
             </View>
           ) : null}
-          {fy.featured ? (
+          {shownTrend.featured ? (
             <View style={{ paddingHorizontal: SIDE }}>
-              <FeaturedVideo v={fy.featured} trending />
+              <FeaturedVideo v={shownTrend.featured} trending />
             </View>
-          ) : !fy.error ? (
+          ) : !fy.error && shownTrend.mode === "ranking" ? (
             <Card style={{ marginHorizontal: SIDE }}>
               <EmptyState icon="videocam-outline" title="No trending videos yet" body="New videos show up here as people post them. Pull down to check again." tag={null} action={<Button label="Browse newest videos" variant="outline" onPress={() => pick("videos")} />} />
             </Card>
           ) : null}
 
-          {fy.trending.length ? (
+          {shownTrend.trending.length ? (
             <View style={{ gap: 12 }}>
               <SectionTitle title="Trending on Frenz" action={{ label: "See all", onPress: () => pick("popular") }} />
               <View>
-                {pairs(fy.trending).map((r) => (r.type === "pair" ? <TallPair key={r.key} row={r.row} rankOf={rankOf} /> : null))}
+                {pairs(shownTrend.trending).map((r) => (r.type === "pair" ? <TallPair key={r.key} row={r.row} rankOf={rankOf} /> : null))}
               </View>
             </View>
           ) : null}

@@ -38,7 +38,7 @@ describe("Explore design", () => {
    kept the same it is and not be as other grid styles". */
 describe("the #1 on Frenz card stays its own big card", () => {
   it("For You opens on FeaturedVideo, full width, never a tall grid card", () => {
-    expect(screen).toContain("<FeaturedVideo v={fy.featured} trending />");
+    expect(screen).toContain("<FeaturedVideo v={shownTrend.featured} trending />");
     expect(screen).not.toMatch(/<TallCard[^>]*fy\.featured/);
     expect(parts).toContain('{trending ? <RankPill label="#1 on Frenz" big /> : <View />}');
   });

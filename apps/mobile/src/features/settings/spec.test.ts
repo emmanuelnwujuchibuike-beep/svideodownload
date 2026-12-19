@@ -36,6 +36,7 @@ function privacySchema(): Map<string, "boolean" | string[]> {
     else if (expr.startsWith("z.enum([")) out.set(key, [...expr.matchAll(/"([^"]+)"/g)].map((x) => x[1]!));
     else if (expr === "z.enum(REQUEST_POLICIES)") out.set(key, constList("lib/social/friend-requests/trust.ts", "REQUEST_POLICIES")!);
     else if (expr === "z.enum(FOLLOW_POLICIES)") out.set(key, constList("lib/social/follow-policy.ts", "FOLLOW_POLICIES")!);
+    else if (expr === "z.enum(PLAN_BADGE_AUDIENCES)") out.set(key, constList("lib/social/plan-badge.ts", "PLAN_BADGE_AUDIENCES")!);
   }
   return out;
 }

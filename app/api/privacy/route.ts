@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { FOLLOW_POLICIES } from "@/lib/social/follow-policy";
+import { PLAN_BADGE_AUDIENCES } from "@/lib/social/plan-badge";
 import { REQUEST_POLICIES } from "@/lib/social/friend-requests/trust";
 import { getPrivacySettings } from "@/lib/social/profile";
 import { getRequestSupabase } from "@/lib/supabase/request-client";
@@ -31,6 +32,8 @@ const schema = z.object({
   // Migrations 0102 + 0106 — public-by-default, hideable.
   show_reputation: z.boolean().optional(),
   show_plan_badge: z.boolean().optional(),
+  /** 0366 — who sees the plan badge; kept in step with show_plan_badge */
+  plan_badge_visibility: z.enum(PLAN_BADGE_AUDIENCES).optional(),
   show_views: z.boolean().optional(),
   /*
     Migration 0181 — story screenshot alerts. RECIPROCAL: off means the member
@@ -73,7 +76,11 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Invalid privacy settings." }, { status: 400 });
   }
 
-  const row = { user_id: user.id, ...parsed.data, updated_at: new Date().toISOString() };
+  // 0366: the audience and the older switch say the same thing — whichever was sent sets both
+  const data = { ...parsed.data };
+  if (data.plan_badge_visibility) data.show_plan_badge = data.plan_badge_visibility !== "nobody";
+  else if (data.show_plan_badge !== undefined) data.plan_badge_visibility = data.show_plan_badge ? "everyone" : "nobody";
+  const row = { user_id: user.id, ...data, updated_at: new Date().toISOString() };
   const { error } = await supabase.from("privacy_settings").upsert(row, { onConflict: "user_id" });
   if (error) {
     // The migration-0102/0106/0112 columns may not be applied yet — retry WITHOUT
@@ -82,6 +89,7 @@ export async function PATCH(request: Request) {
     const {
       show_reputation: _sr,
       show_plan_badge: _spb,
+      plan_badge_visibility: _pbv,
       show_views: _sv,
       story_screenshot_alerts: _ssa,
       friends_visibility: _fv,
@@ -94,6 +102,7 @@ export async function PATCH(request: Request) {
     } = row;
     void _sr;
     void _spb;
+    void _pbv;
     void _sv;
     void _ssa;
     void _fv;

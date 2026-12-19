@@ -36,6 +36,27 @@ const FOLLOW_POLICY: Choice[] = [
   { value: "approval", label: "Only people I approve" },
   { value: "nobody", label: "Nobody" },
 ];
+const FRIENDS_VIS: Choice[] = [
+  { value: "public", label: "Everyone" },
+  { value: "friends", label: "Friends" },
+  { value: "private", label: "Only me" },
+];
+const CONNECT_POLICY: Choice[] = [
+  { value: "everyone", label: "Everyone" },
+  { value: "following", label: "People you follow" },
+  { value: "friends", label: "Friends" },
+  { value: "nobody", label: "Nobody" },
+];
+const MEMORY_POLICY: Choice[] = [
+  { value: "friends", label: "Friends" },
+  { value: "nobody", label: "Nobody" },
+];
+const PLAN_BADGE: Choice[] = [
+  { value: "everyone", label: "Everyone" },
+  { value: "followers", label: "Followers" },
+  { value: "friends", label: "Friends" },
+  { value: "nobody", label: "Only me" },
+];
 const REL_POLICY: Choice[] = [
   { value: "everyone", label: "Everyone" },
   { value: "friends", label: "Friends" },
@@ -73,12 +94,25 @@ export const PRIVACY_GROUPS: { title: string; rows: PrivacyRow[] }[] = [
     ],
   },
   {
+    // the website's Relationships and Privacy Center settings, now in the app too (owner 2026-12-19)
+    title: "Connections",
+    rows: [
+      { key: "friends_visibility", kind: "choice", title: "Who can see your friends", desc: "Your friend list on your profile", choices: FRIENDS_VIS },
+      { key: "following_visibility", kind: "choice", title: "Who can see who you follow", desc: "The list of accounts you follow", choices: VIS },
+      { key: "show_mutual_connections", kind: "toggle", title: "Count me in friends in common", desc: "Show up in 'friends in common' on other people's profiles" },
+      { key: "mention_policy", kind: "choice", title: "Who can mention you", desc: "Who can tag you with an @mention", choices: CONNECT_POLICY },
+      { key: "collab_invite_policy", kind: "choice", title: "Who can invite you to collaborate", desc: "Collaboration invites on posts", choices: CONNECT_POLICY },
+      { key: "memory_tag_policy", kind: "choice", title: "Who can add you to a memory", desc: "Shared memories with you in them", choices: MEMORY_POLICY },
+    ],
+  },
+  {
     title: "Discovery",
     rows: [
       { key: "allow_indexing", kind: "toggle", title: "Search engine indexing", desc: "Let Google show your profile" },
       { key: "show_in_recommendations", kind: "toggle", title: "Recommendations", desc: "Show me in suggestions & trending" },
       { key: "show_reputation", kind: "toggle", title: "Show my reputation", desc: "Display your rank on your public profile" },
-      { key: "show_plan_badge", kind: "toggle", title: "Show my Pro / Business badge", desc: "Display your plan badge next to your name" },
+      // 0366 (owner 2026-12-19): who can see the plan badge — Everyone by default
+      { key: "plan_badge_visibility", kind: "choice", title: "Who can see my Pro / Business badge", desc: "The plan badge next to your name. You always see your own.", choices: PLAN_BADGE },
       {
         key: "story_screenshot_alerts",
         kind: "toggle",

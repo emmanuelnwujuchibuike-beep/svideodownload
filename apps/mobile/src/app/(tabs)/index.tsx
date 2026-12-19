@@ -27,6 +27,9 @@ import {
   EmptyState,
   Notice,
 } from "@/components/ui";
+import { FeedAd, HouseCard } from "@/features/ads/FeedAd";
+import { adAt, HOUSE_PROMOS, withAds, type Row } from "@/features/ads/self-ads";
+import { useFeedAds } from "@/features/ads/use-feed-ads";
 import { FeedCard } from "@/features/feed/FeedCard";
 import { PostMenu } from "@/features/feed/PostMenu";
 import { GiftSheet } from "@/features/gift/GiftSheet";
@@ -41,6 +44,8 @@ import { usePullRefresh } from "@/lib/pull-refresh";
 import { useTheme } from "@/theme/ThemeProvider";
 
 const isVideo = (item: FeedItem) => mediaPlan(item, env.streamCustomerCode).kind === "video";
+type FeedRow = Row<FeedItem>;
+const postOf = (r: FeedRow | null | undefined) => (r?.kind === "post" ? r.post : null);
 
 /** A video counts as in view once 60% of it has been on screen for a moment. */
 const NO_ITEMS: FeedItem[] = [];
@@ -84,11 +89,19 @@ export default function HomeScreen() {
     const sub = AppState.addEventListener("change", (s) => setAppActive(s === "active"));
     return () => sub.remove();
   }, []);
-  const [top, setTop] = useState(0);
+  const [topId, setTopId] = useState<string | null>(null);
+  // Frenz's own ads (features/ads/self-ads.ts): the ads in view now (their video plays) and those seen for a second
+  const [adsInView, setAdsInView] = useState<ReadonlySet<string>>(() => new Set());
+  const [adsSeen, setAdsSeen] = useState<ReadonlySet<string>>(() => new Set());
   // Two watchers (feed-state.ts pickInView): the video covering half the screen, else the first one wholly on screen.
-  const [viewPairs] = useState<NonNullable<FlatListProps<FeedItem>["viewabilityConfigCallbackPairs"]>>(() => {
+  const [viewPairs] = useState<NonNullable<FlatListProps<FeedRow>["viewabilityConfigCallbackPairs"]>>(() => {
     const seen = { covering: [] as string[], whole: [] as string[] };
-    const videos = (list: { isViewable: boolean; item: FeedItem | null | undefined }[]) => list.filter((v) => v.isViewable && v.item && isVideo(v.item)).map((v) => v.item!.id);
+    const videos = (list: { isViewable: boolean; item: FeedRow | null | undefined }[]) =>
+      list.flatMap((v) => {
+        const post = v.isViewable ? postOf(v.item) : null;
+        return post && isVideo(post) ? [post.id] : [];
+      });
+    const adIds = (list: { isViewable: boolean; item: FeedRow | null | undefined }[]) => list.flatMap((v) => (v.isViewable && v.item?.kind === "ad" ? [v.item.id] : []));
     const pick = () => setInView(pickInView(seen.covering, seen.whole));
     return [
       {
@@ -107,7 +120,19 @@ export default function HomeScreen() {
       },
       {
         viewabilityConfig: VIEWABILITY,
-        onViewableItemsChanged: ({ viewableItems }) => setTop(viewableItems[0]?.index ?? 0),
+        onViewableItemsChanged: ({ viewableItems }) => setTopId(viewableItems.map((v) => postOf(v.item)).find(Boolean)?.id ?? null),
+      },
+      {
+        viewabilityConfig: { itemVisiblePercentThreshold: 50, minimumViewTime: 100 },
+        onViewableItemsChanged: ({ viewableItems }) => setAdsInView(new Set(adIds(viewableItems))),
+      },
+      {
+        // an impression: at least half on screen for one continuous second (the website's rule)
+        viewabilityConfig: { itemVisiblePercentThreshold: 50, minimumViewTime: 1000 },
+        onViewableItemsChanged: ({ viewableItems }) => {
+          const ids = adIds(viewableItems);
+          if (ids.length) setAdsSeen((seen) => (ids.every((id) => seen.has(id)) ? seen : new Set([...seen, ...ids])));
+        },
       },
     ];
   });
@@ -115,6 +140,9 @@ export default function HomeScreen() {
   // TikTok-style instant start: the videos around the one in view load ahead, behind their posters
   const items = wantsSignIn ? NO_ITEMS : feed.items;
   const posts = useMemo(() => items.map((i) => ({ id: i.id, video: isVideo(i) })), [items]);
+  const top = Math.max(0, topId ? posts.findIndex((p) => p.id === topId) : 0);
+  const feedAds = useFeedAds(signedIn ? (auth.session?.user.id ?? null) : null, auth.status === "loading" || feed.status === "loading");
+  const rows = useMemo(() => withAds(items, feedAds.every), [items, feedAds.every]);
   const warm = useMemo(() => new Set(warmVideoIds(posts, top, inView)), [posts, top, inView]);
   // the posters of the next few posts, fetched before you scroll to them
   useEffect(() => {
@@ -228,9 +256,17 @@ export default function HomeScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <FlatList
-        data={items}
-        keyExtractor={(i) => i.id}
-        renderItem={({ item }) => (
+        data={rows}
+        keyExtractor={(r) => r.id}
+        renderItem={({ item: row }) => {
+          if (row.kind === "ad") {
+            const ad = adAt(feedAds.pool, row.n, feedAds.offset);
+            if (ad) return <FeedAd key={`${row.id}:${ad.cr}`} ad={ad} seen={adsSeen.has(row.id)} playing={focused && appActive && adsInView.has(row.id)} />;
+            const promo = adAt(HOUSE_PROMOS, row.n, feedAds.offset);
+            return promo ? <HouseCard key={`${row.id}:${promo.id}`} promo={promo} seen={adsSeen.has(row.id)} /> : null;
+          }
+          const item = row.post;
+          return (
           <FeedCard
             item={item}
             signedIn={signedIn}
@@ -246,7 +282,8 @@ export default function HomeScreen() {
             onMenu={setMenuFor}
             onGift={setGiftFor}
           />
-        )}
+          );
+        }}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         ListFooterComponent={
@@ -267,7 +304,7 @@ export default function HomeScreen() {
           />
         )}
         viewabilityConfigCallbackPairs={viewPairs}
-        extraData={`${playingId}|${[...warm].join()}|${firstVideoAt}`}
+        extraData={`${playingId}|${[...warm].join()}|${firstVideoAt}|${[...adsInView].join()}|${adsSeen.size}|${focused && appActive}`}
         onEndReached={() => void feed.loadMore()}
         onEndReachedThreshold={0.6}
         refreshControl={

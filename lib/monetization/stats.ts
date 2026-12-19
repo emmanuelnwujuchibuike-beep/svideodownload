@@ -58,6 +58,22 @@ export interface Subscriber {
   plan: string;
   status: string;
   provider: string;
+  /** Name and @username from the profile, where set. */
+  name: string | null;
+  username: string | null;
+  /** When the current paid plan began (0364); null = before that was recorded. */
+  startedAt: string | null;
+  /** When the paid time runs out; null = a manual grant with no end date. */
+  periodEnd: string | null;
+  /** True: ends at periodEnd. False with a card/App Store provider: renews then. */
+  cancelAtPeriodEnd: boolean;
+  /** The last change to the row (a renewal, a grant, a webhook). */
+  updatedAt: string | null;
+  /** The recurring price on the subscription contract, where the provider gave one. */
+  contract: { amountMinor: number; currency: string; interval: string | null } | null;
+  /** Card renewals recorded for this member (plan_renewals) and the latest one. */
+  renewals: number;
+  lastRenewalAt: string | null;
 }
 
 /** Active/trialing subscribers with their email — for the admin members list. */
@@ -67,20 +83,45 @@ export async function fetchSubscribers(): Promise<Subscriber[]> {
     const db = createAdminClient();
     const { data: subs } = await db
       .from("subscriptions")
-      .select("user_id, plan, status, provider, updated_at")
+      .select("user_id, plan, status, provider, updated_at, started_at, current_period_end, cancel_at_period_end, contract_amount_minor, contract_currency, contract_interval")
       .in("status", ["active", "trialing"])
       .order("updated_at", { ascending: false })
       .limit(100);
     if (!subs?.length) return [];
-    const ids = subs.map((s) => s.user_id);
-    const { data: profs } = await db.from("profiles").select("id, email").in("id", ids);
-    const emailById = new Map((profs ?? []).map((p) => [p.id as string, p.email as string]));
-    return subs.map((s) => ({
-      email: emailById.get(s.user_id as string) ?? (s.user_id as string),
-      plan: s.plan as string,
-      status: s.status as string,
-      provider: (s.provider as string) ?? "—",
-    }));
+    const ids = subs.map((s) => s.user_id as string);
+    const [{ data: profs }, renewalRows] = await Promise.all([
+      db.from("profiles").select("id, email, display_name, handle").in("id", ids),
+      // non-critical detail: the list still shows without it
+      db.from("plan_renewals").select("user_id, created_at").in("user_id", ids).then((r) => r.data ?? [], () => []),
+    ]);
+    const profById = new Map((profs ?? []).map((p) => [p.id as string, p]));
+    const renewalsById = new Map<string, { n: number; last: string | null }>();
+    for (const r of renewalRows as { user_id: string; created_at: string }[]) {
+      const cur = renewalsById.get(r.user_id) ?? { n: 0, last: null };
+      renewalsById.set(r.user_id, { n: cur.n + 1, last: !cur.last || r.created_at > cur.last ? r.created_at : cur.last });
+    }
+    return subs.map((s) => {
+      const prof = profById.get(s.user_id as string);
+      const renew = renewalsById.get(s.user_id as string);
+      return {
+        email: (prof?.email as string | undefined) ?? (s.user_id as string),
+        plan: s.plan as string,
+        status: s.status as string,
+        provider: (s.provider as string) ?? "—",
+        name: (prof?.display_name as string | null | undefined) ?? null,
+        username: (prof?.handle as string | null | undefined) ?? null,
+        startedAt: (s.started_at as string | null) ?? null,
+        periodEnd: (s.current_period_end as string | null) ?? null,
+        cancelAtPeriodEnd: s.cancel_at_period_end === true,
+        updatedAt: (s.updated_at as string | null) ?? null,
+        contract:
+          s.contract_amount_minor != null && s.contract_currency
+            ? { amountMinor: Number(s.contract_amount_minor), currency: s.contract_currency as string, interval: (s.contract_interval as string | null) ?? null }
+            : null,
+        renewals: renew?.n ?? 0,
+        lastRenewalAt: renew?.last ?? null,
+      };
+    });
   } catch {
     return [];
   }

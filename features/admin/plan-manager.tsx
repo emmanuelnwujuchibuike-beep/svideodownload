@@ -1,17 +1,13 @@
 "use client";
 
-import { Loader2, UserPlus, X } from "lucide-react";
+import { ChevronDown, Loader2, UserPlus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
+import type { Subscriber } from "@/lib/monetization/stats";
 import { cn } from "@/lib/utils";
 
-interface Subscriber {
-  email: string;
-  plan: string;
-  status: string;
-  provider: string;
-}
+import { subscriberView } from "./subscriber-view";
 
 type Plan = "free" | "pro" | "business";
 
@@ -21,6 +17,7 @@ export function PlanManager({ subscribers }: { subscribers: Subscriber[] }) {
   const [plan, setPlan] = useState<Plan>("pro");
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
 
   const setUserPlan = async (targetEmail: string, targetPlan: Plan, key: string) => {
     setBusy(key);
@@ -106,32 +103,96 @@ export function PlanManager({ subscribers }: { subscribers: Subscriber[] }) {
           <p className="text-sm text-muted-foreground">No paid members yet.</p>
         ) : (
           <ul className="divide-y divide-border/60">
-            {subscribers.map((s) => (
-              <li key={s.email} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <span className="min-w-0 truncate">{s.email}</span>
-                <span className="flex shrink-0 items-center gap-2">
-                  <span
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase",
-                      s.plan === "business" ? "bg-primary/15 text-primary" : "bg-secondary text-muted-foreground",
-                    )}
-                  >
-                    {s.plan}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground">{s.provider}</span>
-                  <button
-                    type="button"
-                    onClick={() => setUserPlan(s.email, "free", s.email)}
-                    disabled={busy === s.email}
-                    aria-label={`Remove ${s.email}`}
-                    title="Remove from plan"
-                    className="rounded-lg p-1 text-muted-foreground transition hover:bg-secondary hover:text-red-400"
-                  >
-                    {busy === s.email ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
-                  </button>
-                </span>
-              </li>
-            ))}
+            {subscribers.map((s) => {
+              const v = subscriberView(s);
+              const expanded = open === s.email;
+              return (
+                <li key={s.email} className="py-2 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setOpen(expanded ? null : s.email)}
+                      aria-expanded={expanded}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <span className="block truncate">{s.email}</span>
+                      <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
+                        <span>Since {v.started}</span>
+                        <span aria-hidden>·</span>
+                        <span>{v.daysLeft === null ? v.ends : `${v.renewal === "Renews on card" ? "Renews" : "Ends"} ${v.ends}`}</span>
+                        {v.warning ? <span className="font-medium text-amber-500">{v.warning}</span> : null}
+                        <ChevronDown className={cn("h-3 w-3 transition", expanded && "rotate-180")} />
+                      </span>
+                    </button>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase",
+                          s.plan === "business" ? "bg-primary/15 text-primary" : "bg-secondary text-muted-foreground",
+                        )}
+                      >
+                        {s.plan}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">{s.provider}</span>
+                      <button
+                        type="button"
+                        onClick={() => setUserPlan(s.email, "free", s.email)}
+                        disabled={busy === s.email}
+                        aria-label={`Remove ${s.email}`}
+                        title="Remove from plan"
+                        className="rounded-lg p-1 text-muted-foreground transition hover:bg-secondary hover:text-red-400"
+                      >
+                        {busy === s.email ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+                      </button>
+                    </span>
+                  </div>
+                  {expanded ? (
+                    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-xl bg-secondary/50 p-3 text-xs">
+                      {s.name || s.username ? (
+                        <>
+                          <dt className="text-muted-foreground">Member</dt>
+                          <dd>{[s.name, s.username ? `@${s.username}` : null].filter(Boolean).join(" · ")}</dd>
+                        </>
+                      ) : null}
+                      <dt className="text-muted-foreground">Plan</dt>
+                      <dd className="capitalize">{`${s.plan} · ${s.status}`}</dd>
+                      <dt className="text-muted-foreground">Paid through</dt>
+                      <dd>{s.provider}</dd>
+                      <dt className="text-muted-foreground">Subscribed</dt>
+                      <dd>{v.started}</dd>
+                      <dt className="text-muted-foreground">Expires</dt>
+                      <dd>{v.ends}</dd>
+                      <dt className="text-muted-foreground">After that</dt>
+                      <dd>{v.renewal}</dd>
+                      {v.daysLeft !== null ? (
+                        <>
+                          <dt className="text-muted-foreground">Days left</dt>
+                          <dd>{v.daysLeft < 0 ? "Past its end date" : String(v.daysLeft)}</dd>
+                        </>
+                      ) : null}
+                      {v.price ? (
+                        <>
+                          <dt className="text-muted-foreground">Price</dt>
+                          <dd>{v.price}</dd>
+                        </>
+                      ) : null}
+                      {v.renewals ? (
+                        <>
+                          <dt className="text-muted-foreground">Renewals</dt>
+                          <dd>{v.renewals}</dd>
+                        </>
+                      ) : null}
+                      {v.lastChange ? (
+                        <>
+                          <dt className="text-muted-foreground">Last change</dt>
+                          <dd>{v.lastChange}</dd>
+                        </>
+                      ) : null}
+                    </dl>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

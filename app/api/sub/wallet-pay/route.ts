@@ -5,7 +5,7 @@ import { parseXrefCookie, XREF_COOKIE } from "@/lib/exclusive-affiliate/link";
 import { claimClicks } from "@/lib/exclusive-affiliate/server";
 import { trackLimiter } from "@/lib/rate-limit";
 import { paySubWithCoins, setSubAutoRenew } from "@/lib/sub/wallet-pay";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,10 +19,8 @@ const body = z.object({ creatorId: z.string().uuid(), months: z.union([z.literal
  * transaction; nothing is taken if anything is refused. `autoRenew` switches "renew from my wallet" on for this creator.
  */
 export async function POST(req: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // website cookie or the app's Bearer token
+  const { user } = await getRequestSupabase(req);
   if (!user) return NextResponse.json({ ok: false, error: "Sign in to subscribe." }, { status: 401 });
   const { success } = await trackLimiter.limit(`sub-wallet:${user.id}`);
   if (!success) return NextResponse.json({ ok: false, error: "Too many requests." }, { status: 429 });

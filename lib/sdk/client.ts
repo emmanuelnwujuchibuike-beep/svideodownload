@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiQuoteAnswer, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish, StoryRing, StoryViewers, AgeState, ExclusiveFeedPage, ExclusivePostOpen } from "./types";
+import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiQuoteAnswer, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish, StoryRing, StoryViewers, AgeState, ExclusiveFeedPage, ExclusivePostOpen, ExclusiveOwnerSettings, SubGalleryPage, SubWalletPayResult, SubEarningsView, SubEarningsOverview } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -453,6 +453,31 @@ export class FrenzsaveClient {
   /** Ask a "price on inquiry" creator: opens the chat with my opener and their auto message. */
   inquire(creatorId: string): Promise<{ conversationId: string; autoSent: boolean }> {
     return this.action("/api/sub/inquire", { method: "POST", body: { creatorId } });
+  }
+
+  /** A creator's Exclusive gallery: locked covers for a visitor, the posts for a subscriber or the creator. */
+  subGallery(creatorId: string, before?: string | null, signal?: AbortSignal): Promise<SubGalleryPage> {
+    return this.action(`/api/sub/posts`, { query: { creator: creatorId, ...(before ? { before } : {}) }, signal });
+  }
+  /** Subscribe from my Frenz Coin wallet: I name the duration (and promotion); the server prices it. Not on iPhone. */
+  subWalletPay(input: { creatorId: string; months?: 1 | 3 | 6 | 12; promotionId?: string | null; autoRenew?: boolean }): Promise<SubWalletPayResult> {
+    return this.action("/api/sub/wallet-pay", { method: "POST", body: input });
+  }
+  /** My own Exclusive settings (I am the creator): price or inquiry, the auto message, setup step, live / paused. */
+  saveExclusiveSettings(patch: { priceCents?: number; step?: number; complete?: boolean; active?: boolean; pricingMode?: "price" | "inquiry"; inquiryMessage?: string | null }): Promise<{ ok: true; settings?: ExclusiveOwnerSettings }> {
+    return this.action("/api/members", { method: "POST", body: { op: "settings", ...patch } });
+  }
+  /** My Exclusive earnings: balances, the ledger and the withdrawal rules. */
+  subEarnings(signal?: AbortSignal): Promise<SubEarningsView> {
+    return this.action("/api/sub/earnings", { signal });
+  }
+  /** My Exclusive analytics for 7, 30 or 90 days. */
+  subEarningsOverview(days: 7 | 30 | 90, signal?: AbortSignal): Promise<SubEarningsOverview> {
+    return this.action("/api/sub/earnings/overview", { query: { days: String(days) }, signal });
+  }
+  /** Stop renewing at the end of the paid period, or take that back. Never changes access or money. */
+  setSubRenewal(creatorId: string, renew: boolean): Promise<{ ok: true }> {
+    return this.action("/api/sub/subscriptions", { method: "POST", body: { op: renew ? "resume" : "cancel", creatorId } });
   }
 
   /* ── Create (the website's composers; app/api/compose/* and POST /api/stories) ── */

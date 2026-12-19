@@ -4,7 +4,7 @@ import { z } from "zod";
 import { addNote, deleteNote, deleteSponsor, joinFree, leave, removeMember, saveFeedback, saveSponsor, setMemberRole, setRecognition } from "@/lib/creator/membership/server";
 import { trackLimiter } from "@/lib/rate-limit";
 import { saveSubSettings } from "@/lib/sub/server";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,10 +33,8 @@ const body = z.discriminatedUnion("op", [
  * The actor is always the session user: nobody edits another creator's settings.
  */
 export async function POST(req: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // website cookie or the app's Bearer token
+  const { user } = await getRequestSupabase(req);
   if (!user) return NextResponse.json({ ok: false, error: "Sign in required." }, { status: 401 });
   const { success } = await trackLimiter.limit(`members:${user.id}`);
   if (!success) return NextResponse.json({ ok: false, error: "Too many requests." }, { status: 429 });

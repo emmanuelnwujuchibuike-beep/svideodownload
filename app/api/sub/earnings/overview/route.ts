@@ -2,17 +2,15 @@ import { NextResponse } from "next/server";
 
 import { trackLimiter } from "@/lib/rate-limit";
 import { earningsOverview, isPeriod } from "@/lib/sub/earnings";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestSupabase } from "@/lib/supabase/request-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** GET ?days=7|30|90 — the signed-in creator's OWN balances and period analytics (Part 7). Never anyone else's. */
 export async function GET(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // website cookie or the app's Bearer token
+  const { user } = await getRequestSupabase(request);
   const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" };
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401, headers });
   const { success } = await trackLimiter.limit(`sub-earn:${user.id}`);

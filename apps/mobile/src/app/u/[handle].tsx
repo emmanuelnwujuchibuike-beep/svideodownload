@@ -7,19 +7,22 @@ import { LinearGradient } from "expo-linear-gradient";
 import { FrenzsaveError, type FriendshipState, type PersonProfile } from "@frenzsave/sdk";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { HeaderGlassButton } from "@/components/Glass";
 import { PostGrid } from "@/components/PostGrid";
 import { AppText, Avatar, Button, Card, EmptyState, Icon, Notice } from "@/components/ui";
 import { REPORT_REASONS } from "@/features/chat/options-spec";
+import { ExclusiveTab } from "@/features/exclusive/ExclusiveTab";
 import { buttonFor } from "@/features/explore/friend-state";
 import { GiftSheet } from "@/features/gift/GiftSheet";
 import { getApi } from "@/lib/api";
 import { choose } from "@/lib/choose";
+import { env } from "@/lib/env";
 import { compactCount } from "@/lib/format";
 import { PhotoViewer } from "@/features/me/PhotoViewer";
+import { joinedLine, relationChips, visitorTabs, type VisitorTab } from "@/features/profile/visitor-profile";
 import { useTheme } from "@/theme/ThemeProvider";
 import { openExternal } from "@/features/links/leave";
 
@@ -51,6 +54,8 @@ export default function PersonScreen() {
   const [busy, setBusy] = useState(false);
   const [gifting, setGifting] = useState(false);
   const [viewing, setViewing] = useState<"avatar" | "banner" | null>(null);
+  const [following, setFollowing] = useState<boolean | null>(null);
+  const [tab, setTab] = useState<VisitorTab>("posts");
 
   useEffect(() => {
     const ctl = new AbortController();
@@ -62,6 +67,7 @@ export default function PersonScreen() {
           if (v.isOwner) return router.replace("/(tabs)/profile");
           setP(v);
           setFriend(v.friendship);
+          setFollowing(v.isFollowing);
           setError(null);
         },
         (e: unknown) => !ctl.signal.aborted && setError(errText(e, "This profile couldn't load.")),
@@ -115,6 +121,25 @@ export default function PersonScreen() {
       Alert.alert("Can't message", errText(e, "You can't message this person right now."));
     }
   };
+
+  const isFollowing = following ?? p.isFollowing;
+  const follow = async () => {
+    if (!signedIn) return needSignIn();
+    const next = !isFollowing;
+    setFollowing(next);
+    try {
+      const r = await getApi().follow(p.id, next);
+      setFollowing(r.following);
+    } catch (e) {
+      setFollowing(!next);
+      Alert.alert("Not done", errText(e, "Try again."));
+    }
+  };
+  const share = () => void Share.share({ message: `${env.apiBaseUrl}/u/${encodeURIComponent(p.handle)}` }).catch(() => undefined);
+  const tabs = visitorTabs(p);
+  const shownTab = tabs.some((t) => t.key === tab) ? tab : "posts";
+  const chips = relationChips({ friendship: state, followsYou: !!p.followsYou, isFollowing, mutualFriends: p.mutualFriends ?? 0 });
+  const joined = joinedLine(p.joinedAt ?? null);
 
   const more = () =>
     choose(p.displayName, [
@@ -214,15 +239,39 @@ export default function PersonScreen() {
             <Stat value={p.postsCount} label="Posts" />
             <Stat value={p.followersCount} label="Followers" />
             <Stat value={p.followingCount} label="Following" />
+            {p.likesCount !== undefined ? <Stat value={p.likesCount} label="Likes" /> : null}
           </View>
+          {joined ? (
+            <AppText variant="caption" tone="secondary">
+              {joined}
+            </AppText>
+          ) : null}
+          {chips.length ? (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {chips.map((c) => (
+                <View key={c} style={{ borderRadius: theme.radius.pill, backgroundColor: theme.colors.accentSoft, paddingHorizontal: 10, paddingVertical: 4 }}>
+                  <AppText variant="caption" style={{ color: theme.colors.accentInk, fontWeight: "600" }}>
+                    {c}
+                  </AppText>
+                </View>
+              ))}
+            </View>
+          ) : null}
 
           {p.viewerHasBlocked ? (
             <Notice tone="info">You blocked this account. Unblock them in Settings → Privacy to see their posts.</Notice>
           ) : (
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              {b.action || state === "friends" ? <Button label={busy ? "…" : b.label} variant={b.quiet ? "outline" : "ink"} flex disabled={!b.action || busy} onPress={() => void act()} /> : null}
-              <Button label="Message" variant="outline" icon="chatbubble-outline" flex onPress={() => void message()} />
-              <Button label="Gift" variant="outline" icon="gift-outline" flex onPress={() => (signedIn ? setGifting(true) : needSignIn())} />
+            <View style={{ gap: 8 }}>
+              {/* like the website: Follow and Message side by side, then Add friend, Gift and Share */}
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <Button label={isFollowing ? "Following" : p.followsYou ? "Follow back" : "Follow"} variant={isFollowing ? "outline" : "primary"} flex onPress={() => void follow()} />
+                <Button label="Message" variant="outline" icon="chatbubble-outline" flex onPress={() => void message()} />
+              </View>
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                {b.action || state === "friends" ? <Button label={busy ? "…" : b.label} variant={b.quiet ? "outline" : "ink"} flex disabled={!b.action || busy} onPress={() => void act()} /> : null}
+                <Button label="Gift" variant="outline" icon="gift-outline" flex onPress={() => (signedIn ? setGifting(true) : needSignIn())} />
+                <Button label="Share" variant="outline" icon="share-outline" flex onPress={share} />
+              </View>
             </View>
           )}
         </View>
@@ -236,10 +285,33 @@ export default function PersonScreen() {
                 </Card>
               </View>
             ) : null
-          ) : p.posts.length ? (
-            <PostGrid tiles={p.posts} onOpen={(id) => router.push(`/post/${id}`)} />
           ) : (
-            <EmptyState icon="images-outline" title="No posts yet" body={`When ${p.displayName} posts, it shows up here.`} tag={null} />
+            <View style={{ gap: theme.spacing.md }}>
+              {tabs.length > 1 ? (
+                <View accessibilityRole="tablist" style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
+                  {tabs.map((t) => {
+                    const on = t.key === shownTab;
+                    return (
+                      <Pressable key={t.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setTab(t.key)} style={{ flex: 1, alignItems: "center", paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: on ? theme.colors.accent : theme.colors.transparent }}>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                          {t.key === "exclusive" ? <Icon name="lock-closed" size={13} color={on ? theme.colors.text : theme.colors.textSecondary} /> : null}
+                          <AppText variant="bodyStrong" style={{ color: on ? theme.colors.text : theme.colors.textSecondary }}>
+                            {t.label}
+                          </AppText>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+              {shownTab === "exclusive" && p.exclusive ? (
+                <ExclusiveTab creator={{ id: p.id, displayName: p.displayName, handle: p.handle, avatarUrl: p.avatarUrl, isVerified: p.isVerified }} ex={p.exclusive} signedIn={signedIn} />
+              ) : (shownTab === "reels" ? p.posts.filter((t) => t.mediaKind === "video") : p.posts).length ? (
+                <PostGrid tiles={shownTab === "reels" ? p.posts.filter((t) => t.mediaKind === "video") : p.posts} onOpen={(id) => router.push(`/post/${id}`)} />
+              ) : (
+                <EmptyState icon="images-outline" title={shownTab === "reels" ? "No reels yet" : "No posts yet"} body={`When ${p.displayName} posts, it shows up here.`} tag={null} />
+              )}
+            </View>
           )}
         </View>
       </ScrollView>

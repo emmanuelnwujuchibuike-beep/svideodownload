@@ -10,7 +10,7 @@
  */
 import { FrenzsaveError, type AgeState, type ExclusiveDiscoverCreator } from "@frenzsave/sdk";
 
-export const EXCLUSIVE_ABOUT = "Specially made content from creators — AI movies, series, lessons and more.";
+export const EXCLUSIVE_ABOUT = "Personal content, AI movies, series and more.";
 export const MATURE_ABOUT = "Posts labelled Mature show non-sexual nudity (art, swimwear, breastfeeding, medical), suggestive or violent content or strong language. While this is off they're fully covered. Frenz never allows sexually explicit content.";
 export const MATURE_WEB_NOTE = "On iPhone, turn this on at frenzsave.com in Account → Personalization. It applies here straight away.";
 /** The pop-up before mature posts are turned on — the same words as the website's (features/account/discovery-controls.tsx). */

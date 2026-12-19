@@ -368,6 +368,8 @@ export interface OwnProfile {
   joinedAt: string;
   /** Current daily streak, as the website's profile pill shows it; null when streaks are off. Optional: older servers omit it. */
   streak?: number | null;
+  /** Your Exclusive tab: setup until it's live, then your settings (lib/sub/app-offer.ts). Optional: older servers. */
+  exclusive?: AppExclusive | null;
   /** The editor's current values (optional: older servers omit them). */
   visibility?: ProfileVisibility;
   status?: string | null;
@@ -954,6 +956,96 @@ export interface PersonProfile {
   isFollowing: boolean;
   friendship: FriendshipState;
   posts: ProfileTile[];
+  /** Likes on their posts, as the website's hero shows; null when hidden or unreadable. Optional: older servers. */
+  likesCount?: number | null;
+  /** They follow you back ("Follows you"). */
+  followsYou?: boolean;
+  mutualFriends?: number;
+  joinedAt?: string | null;
+  /** Their Exclusive card; null when they offer none. Never a price in the iPhone app. */
+  exclusive?: AppExclusive | null;
+}
+
+/* ── Exclusive on profiles (lib/sub/app-offer.ts, /api/sub/posts, /api/members, /api/sub/wallet-pay) ── */
+
+export interface AppExclusiveOption {
+  months: number;
+  totalCents: number;
+  regularTotalCents: number;
+  savingsPercent: number;
+  promotion: { id: string; name: string; endsAt: string } | null;
+}
+
+export interface ExclusiveOwnerSettings {
+  priceCents: number | null;
+  active: boolean;
+  setupStep: number;
+  setupCompleted: boolean;
+  bundlePrices?: { 3?: number | null; 6?: number | null; 12?: number | null };
+  pricingMode?: "price" | "inquiry";
+  inquiryMessage?: string | null;
+}
+
+export interface AppExclusive {
+  /** price "as inquiry": Inquire opens a chat with the creator's auto message */
+  inquiry: boolean;
+  /** this app may sell it (never the iPhone app) and a price is on offer */
+  sellable: boolean;
+  quote: { priceCents: number; feeCents: number; totalCents: number; feePercent: number; periodDays: number; options: AppExclusiveOption[] } | null;
+  /** only on your own profile */
+  owner: { settings: ExclusiveOwnerSettings; bounds: { minPriceCents: number; maxPriceCents: number; purchaseFeePercent: number; withdrawalFeePercent: number } } | null;
+}
+
+export type SubMembership = { state: "active"; until: string | null } | { state: "expired"; endedAt: string | null } | { state: "none" };
+
+/** One tile of a creator's Exclusive gallery: covers and counts for a viewer without access, nothing private. */
+export interface SubGalleryCard {
+  id: string;
+  thumbUrl?: string | null;
+  caption: string | null;
+  removed?: true;
+  mature?: true;
+  ageLocked?: true;
+  matureOff?: true;
+  blurUrl?: string;
+  blurVideoUrl?: string;
+  blurLevel?: string;
+  coverUrl: string | null;
+  items: number;
+  hasVideo: boolean;
+  createdAt: string;
+}
+
+export interface SubGalleryPage {
+  posts: SubGalleryCard[];
+  access: boolean;
+  isCreator: boolean;
+  next: string | null;
+  ready: boolean;
+  accessUntil?: string | null;
+  membership?: SubMembership;
+  /** photos and videos behind the lock, for a visitor without access */
+  totals?: { images: number; videos: number };
+}
+
+export interface SubWalletPayResult {
+  ok: true;
+  periodEnd: string | null;
+  balanceCents: number;
+  totalCents: number;
+  autoRenew: boolean;
+}
+
+export interface SubEarningsView {
+  earnings: { pendingCents: number; availableCents: number; heldCents: number; debtCents: number; lifetimeCents: number; withdrawnCents: number; activeSubscribers: number; ledger: { kind: string; amountCents: number; note: string | null; at: string }[]; ready: boolean };
+  rules: { withdrawalsEnabled: boolean; withdrawalFeePercent: number; minWithdrawalCents: number };
+}
+
+export interface SubEarningsOverview {
+  period: { days: number; earnedCents: number; netCents: number; newSubs: number; renewals: number; refunds: number; postsPublished?: number; likes?: number; comments?: number; daily: { day: string; netCents: number; newSubs: number; renewals: number }[] } | null;
+  profileVisits: number | null;
+  analyticsReady: boolean;
+  [key: string]: unknown;
 }
 
 /* ── Digital code store (0351): gift cards and codes paid from the Frenz Coin wallet ── */

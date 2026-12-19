@@ -26,8 +26,10 @@ import {
   type LinkCheck,
 } from "@/features/scan-rewatch/link-check";
 import {
+  batchLabel,
   fileNameFor,
-  pickFormat,
+  pickItems,
+  type SaveFormat,
   saveErrorMessage,
   saveProgress,
   type SaveProgress,
@@ -54,7 +56,7 @@ type LinkSave =
       preview: AppMediaPreview;
       progress: SaveProgress;
     }
-  | { status: "saved"; url: string; preview: AppMediaPreview }
+  | { status: "saved"; url: string; preview: AppMediaPreview; count: number }
   | { status: "error"; message: string };
 
 /** A Frenz post pasted in the box: opened from the website's route, kept in the member's Saved with one tap. */
@@ -122,6 +124,8 @@ export default function ScanRewatchScreen() {
   const signedIn = auth.status === "signed-in";
   const [mediaSaving, setMediaSaving] = useState(false);
   const [save, setSave] = useState<LinkSave>({ status: "idle" });
+  // a link with several posts (a carousel, a story): which of its items to save — all of them until untoggled
+  const [unpicked, setUnpicked] = useState<ReadonlySet<string>>(new Set());
   const [frenz, setFrenz] = useState<FrenzPost>({ status: "idle" });
   // 0359: Pro, or how many free saves this account and phone have left (the server enforces it)
   const [allowance, setAllowance] = useState<SaveAllowance>(null);
@@ -202,7 +206,10 @@ export default function ScanRewatchScreen() {
       getApi()
         .mediaPreview(url)
         .then(
-          (preview) => setSave({ status: "ready", url, preview }),
+          (preview) => {
+            setUnpicked(new Set());
+            setSave({ status: "ready", url, preview });
+          },
           (e: unknown) => {
             // A 403 means the admin switched saving off since this screen opened: the standing sentence, unchanged.
             if (e instanceof FrenzsaveError && e.code === "forbidden") {
@@ -226,92 +233,83 @@ export default function ScanRewatchScreen() {
     setResult(r);
   }
 
-  async function saveToPhotos(url: string, preview: AppMediaPreview) {
-    const format = pickFormat(preview.formats);
-    if (!format) {
+  /** Saves each chosen item of the link to Photos, one after another; a refusal stops the rest. */
+  async function saveToPhotos(url: string, preview: AppMediaPreview, items: SaveFormat[]) {
+    if (items.length === 0) {
       setSave({ status: "error", message: "No media found at that link." });
       return;
     }
-    setSave({
-      status: "saving",
-      url,
-      preview,
-      progress: { fraction: null, label: "Starting…" },
-    });
-    const saveId = newSaveId();
-    let file: File | null = null;
-    let lastLabel = "";
-    try {
-      const permission = await requestPermissionsAsync(true);
-      if (!permission.granted) {
-        setSave({
-          status: "error",
-          message:
-            "Allow Frenz to add to your Photos in Settings, then try again.",
-        });
-        return;
-      }
-      const api = getApi();
-      const [token, device] = await Promise.all([api.bearerToken(), api.deviceId()]);
-      file = await File.downloadFileAsync(
-        api.mediaFileUrl({
-          url,
-          formatId: format.formatId,
-          kind: format.kind,
-          saveId,
-        }),
-        new File(Paths.cache, fileNameFor(saveId, format)),
-        {
-          headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(device ? { "X-Frenz-Device": device } : {}) },
-          idempotent: true,
-          // Real progress from the bytes arriving; the label only changes when the whole percent (or MB) does.
-          onProgress: ({ bytesWritten, totalBytes }) => {
-            const progress = saveProgress(
-              bytesWritten,
-              totalBytes,
-              format.filesize,
-            );
-            if (progress.label === lastLabel) return;
-            lastLabel = progress.label;
-            setSave({ status: "saving", url, preview, progress });
-          },
-        },
-      );
-      setSave({
-        status: "saving",
-        url,
-        preview,
-        progress: { fraction: 1, label: "Adding to your Photos…" },
-      });
-      const asset = await Asset.create(file.uri);
-      setSave({ status: "saved", url, preview });
-      // History keeps the Photos copy's id so it can play it (owner 2026-12-18), never a second copy of the file.
-      history.add(historyRecord(url, preview, format, "saved", null, { saveId, assetId: asset.id }));
-      // the count moved on the server: read it again
-      getApi()
-        .appConfig()
-        .then(
-          (c) => setAllowance(c.saves),
-          () => undefined,
-        );
-    } catch (e) {
-      const message = saveErrorMessage(e);
-      if (message === MESSAGES.thirdParty) {
-        setMediaSaving(false);
-        setSave({ status: "idle" });
-        setResult(checkLink(url));
-        return;
-      }
-      setSave({ status: "error", message });
-      if (/\b402\b/.test(e instanceof Error ? e.message : "")) setAllowance((a) => (a ? { ...a, freeUsed: a.freeLimit } : a));
-      history.add(historyRecord(url, preview, format, "failed", message));
-    } finally {
+    const show = (progress: SaveProgress) => setSave({ status: "saving", url, preview, progress });
+    show({ fraction: null, label: batchLabel(0, items.length, "Starting…") });
+    const permission = await requestPermissionsAsync(true).catch(() => null);
+    if (!permission?.granted) {
+      setSave({ status: "error", message: "Allow Frenz to add to your Photos in Settings, then try again." });
+      return;
+    }
+    const api = getApi();
+    const [token, device] = await Promise.all([api.bearerToken(), api.deviceId()]);
+    let saved = 0;
+    for (const [i, format] of items.entries()) {
+      const saveId = newSaveId();
+      const itemPreview = items.length > 1 ? { ...preview, title: `${preview.title || "Untitled"} · ${i + 1}`, thumbnail: format.thumbnail ?? preview.thumbnail } : preview;
+      let file: File | null = null;
+      let lastLabel = "";
       try {
-        file?.delete();
-      } catch {
-        /* the cache copy is the system's to clear */
+        file = await File.downloadFileAsync(
+          api.mediaFileUrl({ url, formatId: format.formatId, kind: format.kind, saveId }),
+          new File(Paths.cache, fileNameFor(saveId, format)),
+          {
+            headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(device ? { "X-Frenz-Device": device } : {}) },
+            idempotent: true,
+            // Real progress from the bytes arriving; the label only changes when the whole percent (or MB) does.
+            onProgress: ({ bytesWritten, totalBytes }) => {
+              const p = saveProgress(bytesWritten, totalBytes, format.filesize);
+              const label = batchLabel(i, items.length, p.label);
+              if (label === lastLabel) return;
+              lastLabel = label;
+              // the bar covers the whole batch: finished items plus this one's share
+              show({ fraction: p.fraction === null ? null : (i + p.fraction) / items.length, label });
+            },
+          },
+        );
+        show({ fraction: (i + 1) / items.length, label: batchLabel(i, items.length, "Adding to your Photos…") });
+        const asset = await Asset.create(file.uri);
+        saved += 1;
+        // History keeps the Photos copy's id so it can play it (owner 2026-12-18), never a second copy of the file.
+        history.add(historyRecord(url, itemPreview, format, "saved", null, { saveId, assetId: asset.id }));
+      } catch (e) {
+        const message = saveErrorMessage(e);
+        if (message === MESSAGES.thirdParty) {
+          setMediaSaving(false);
+          setSave({ status: "idle" });
+          setResult(checkLink(url));
+          return;
+        }
+        if (/\b402\b/.test(e instanceof Error ? e.message : "")) setAllowance((a) => (a ? { ...a, freeUsed: a.freeLimit } : a));
+        history.add(historyRecord(url, itemPreview, format, "failed", message));
+        setSave({ status: "error", message: saved > 0 ? `${saved} of ${items.length} saved to your Photos. ${message}` : message });
+        refreshAllowance();
+        return;
+      } finally {
+        try {
+          file?.delete();
+        } catch {
+          /* the cache copy is the system's to clear */
+        }
       }
     }
+    setSave({ status: "saved", url, preview, count: saved });
+    refreshAllowance();
+  }
+
+  // the count moved on the server: read it again
+  function refreshAllowance() {
+    getApi()
+      .appConfig()
+      .then(
+        (c) => setAllowance(c.saves),
+        () => undefined,
+      );
   }
 
   async function pickMedia() {
@@ -340,6 +338,8 @@ export default function ScanRewatchScreen() {
   }
 
   const message = result.kind === "empty" ? null : result.message;
+  const items = save.status === "ready" || save.status === "saving" || save.status === "saved" ? pickItems(save.preview.formats) : [];
+  const chosen = items.filter((f) => !unpicked.has(f.formatId));
 
   return (
     <Screen edges={[]}>
@@ -536,11 +536,31 @@ export default function ScanRewatchScreen() {
                 <AppText variant="bodyStrong" numberOfLines={3}>
                   {save.preview.title || "Untitled"}
                 </AppText>
+                {items.length > 1 ? (
+                  <AppText variant="caption" tone="secondary">
+                    {`${items.length} items · ${chosen.length} chosen`}
+                  </AppText>
+                ) : null}
               </View>
             </View>
+            {items.length > 1 ? (
+              <ItemGrid
+                items={items}
+                unpicked={unpicked}
+                disabled={save.status !== "ready"}
+                onToggle={(id) =>
+                  setUnpicked((u) => {
+                    const next = new Set(u);
+                    if (next.has(id)) next.delete(id);
+                    else next.add(id);
+                    return next;
+                  })
+                }
+              />
+            ) : null}
             <View style={{ marginTop: theme.spacing.md }}>
               {save.status === "saved" ? (
-                <Notice tone="success">Saved to your Photos.</Notice>
+                <Notice tone="success">{save.count > 1 ? `All ${save.count} saved to your Photos.` : "Saved to your Photos."}</Notice>
               ) : save.status === "saving" ? (
                 <ProgressBar
                   value={save.progress.fraction}
@@ -549,10 +569,10 @@ export default function ScanRewatchScreen() {
               ) : (
                 <View style={{ gap: theme.spacing.sm }}>
                   <Button
-                    label="Save to Photos"
+                    label={chosen.length > 1 ? `Save ${chosen.length} to Photos` : "Save to Photos"}
                     icon="download-outline"
-                    disabled={!allow.canSave}
-                    onPress={() => void saveToPhotos(save.url, save.preview)}
+                    disabled={!allow.canSave || chosen.length === 0}
+                    onPress={() => void saveToPhotos(save.url, save.preview, chosen)}
                   />
                   {allow.line ? (
                     <AppText variant="caption" tone="secondary">
@@ -708,5 +728,45 @@ function FrenzPostCard({ post, busy, error, onSave, onOpen }: { post: FeedItem; 
         <Button flex variant="outline" label="Open" icon="open-outline" onPress={onOpen} />
       </View>
     </Card>
+  );
+}
+
+/** The items of a link with several posts, three to a row; each one ticked until tapped off. */
+function ItemGrid({ items, unpicked, disabled, onToggle }: { items: SaveFormat[]; unpicked: ReadonlySet<string>; disabled: boolean; onToggle(id: string): void }) {
+  const { theme } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: theme.spacing.md }}>
+      {items.map((f, i) => {
+        const on = !unpicked.has(f.formatId);
+        return (
+          <Pressable
+            key={f.formatId}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: on, disabled }}
+            accessibilityLabel={`Item ${i + 1}, ${f.kind === "image" ? "photo" : f.kind}`}
+            disabled={disabled}
+            onPress={() => onToggle(f.formatId)}
+            style={{ width: "32%", aspectRatio: 3 / 4, borderRadius: theme.radius.md, overflow: "hidden", backgroundColor: theme.colors.fill, alignItems: "center", justifyContent: "center", opacity: on ? 1 : 0.45 }}
+          >
+            {f.thumbnail ? (
+              <Image source={{ uri: f.thumbnail }} style={{ position: "absolute", width: "100%", height: "100%" }} resizeMode="cover" accessibilityIgnoresInvertColors />
+            ) : (
+              <View style={{ alignItems: "center", gap: 4 }}>
+                <Icon name={f.kind === "image" ? "image-outline" : "film-outline"} size={22} color={theme.colors.textSecondary} />
+                <AppText variant="caption" tone="secondary">{String(i + 1)}</AppText>
+              </View>
+            )}
+            <View style={{ position: "absolute", top: 6, right: 6 }}>
+              <Icon name={on ? "checkmark-circle" : "ellipse-outline"} size={22} color={on ? theme.colors.accent : theme.colors.textSecondary} />
+            </View>
+            {f.kind === "video" ? (
+              <View style={{ position: "absolute", bottom: 6, left: 6 }}>
+                <Icon name="play" size={14} color={theme.colors.textSecondary} />
+              </View>
+            ) : null}
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }

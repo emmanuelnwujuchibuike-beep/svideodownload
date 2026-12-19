@@ -21,6 +21,28 @@ export function pickFormat(formats: SaveFormat[]): SaveFormat | null {
   );
 }
 
+/**
+ * Every piece of media a link holds, as the website's downloader reads it (features/downloader/multi-link/state.ts):
+ * items the server marked separate (a story's snaps, a carousel's slides) are one each; otherwise formats are
+ * qualities of ONE post, so a video post is one item (the best video) and a post of several photos is each photo.
+ */
+export function pickItems(formats: SaveFormat[]): SaveFormat[] {
+  const separate = formats.filter((f) => f.separate);
+  if (separate.length > 1) return separate;
+  const video = formats.find((f) => f.kind === "video" && !f.separate);
+  if (video) return [video];
+  const images = formats.filter((f) => f.kind === "image");
+  if (images.length > 0) return images;
+  const one = pickFormat(formats);
+  return one ? [one] : [];
+}
+
+/** The line while a batch saves: "Saving 2 of 5…" with the current file's progress after it. */
+export function batchLabel(index: number, total: number, inner: string): string {
+  if (total <= 1) return inner;
+  return `${index + 1} of ${total} · ${inner}`;
+}
+
 /** A file name the photo library accepts: the save id and a plain extension. */
 export function fileNameFor(saveId: string, format: SaveFormat): string {
   const ext = /^[a-z0-9]{2,5}$/i.test(format.ext)

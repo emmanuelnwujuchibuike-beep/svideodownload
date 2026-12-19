@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { MESSAGES } from "./link-check";
 import {
+  batchLabel,
+  pickItems,
   fileNameFor,
   pickFormat,
   saveProgress,
@@ -72,5 +74,26 @@ describe("saveProgress", () => {
       fraction: null,
       label: "Saving… 2.0 MB",
     });
+  });
+});
+
+describe("pickItems (a link with several posts saves every one)", () => {
+  const f = (formatId: string, kind: "video" | "image" | "audio", separate = false) => ({ formatId, kind, label: formatId, ext: kind === "image" ? "jpg" : "mp4", filesize: null, separate });
+  it("a story or carousel the server marked separate: every item", () => {
+    expect(pickItems([f("s1", "video", true), f("s2", "image", true), f("s3", "video", true)]).map((x) => x.formatId)).toEqual(["s1", "s2", "s3"]);
+  });
+  it("qualities of one video are ONE item, never the same video four times", () => {
+    expect(pickItems([f("1080", "video"), f("720", "video"), f("audio", "audio")]).map((x) => x.formatId)).toEqual(["1080"]);
+  });
+  it("a post of several photos: each photo", () => {
+    expect(pickItems([f("p1", "image"), f("p2", "image")]).map((x) => x.formatId)).toEqual(["p1", "p2"]);
+  });
+  it("a single separate item is just the post; nothing at all is nothing", () => {
+    expect(pickItems([f("s1", "image", true), f("720", "video")]).map((x) => x.formatId)).toEqual(["720"]);
+    expect(pickItems([])).toEqual([]);
+  });
+  it("batch line counts items only when there are several", () => {
+    expect(batchLabel(1, 5, "Saving… 40%")).toBe("2 of 5 · Saving… 40%");
+    expect(batchLabel(0, 1, "Saving…")).toBe("Saving…");
   });
 });

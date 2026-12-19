@@ -18,6 +18,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 import { PickButtons, ProgressLine } from "./CreateParts";
 import { CAPTION_MAX, MAX_ITEMS, mediaProblem, newClientDraftId, scheduleProblem } from "./media-rules";
+import { takeHandoff } from "./handoff";
 import { MATURE_DETAIL } from "./mature";
 import { pickMedia, uploadPostFile, type PickedMedia } from "./upload";
 
@@ -91,6 +92,19 @@ export function PostComposer() {
         if (!live) return;
         setDraftId(d.id);
         setOpening(null);
+        // a repost from Scan & Rewatch: its file, audience and credit line arrive as soon as the draft is open
+        const h = takeHandoff();
+        if (!h) return;
+        const bad = h.media.kind ? mediaProblem({ kind: h.media.kind, mime: h.media.mime, sizeBytes: h.media.sizeBytes, durationMs: h.media.durationMs }) : "Photos must be JPG, PNG, WebP or HEIC.";
+        dirty.current = true;
+        setF((s) => ({ ...s, audience: h.audience, caption: s.caption || h.caption }));
+        if (bad) return setError(bad);
+        const id = h.media.localId;
+        const patch = (p: Partial<Item>) => setItems((list) => list.map((it) => (it.m.localId === id ? { ...it, ...p } : it)));
+        setItems((list) => [...list, { m: h.media, status: "uploading", progress: 0, mediaId: null, error: null }]);
+        uploadPostFile(d.id, h.media, (progress) => patch({ progress }))
+          .then((media) => patch({ status: "done", progress: 1, mediaId: media.id }))
+          .catch((e: unknown) => patch({ status: "failed", error: errText(e, "The upload stopped.") }));
       })
       .catch((e: unknown) => live && setOpening(errText(e, "Your draft didn't open. Check your connection and try again.")));
     return () => {

@@ -565,7 +565,17 @@ export interface AppMediaPreview {
   /** The poster's @username and profile picture, where the platform gave them. Older servers leave them out. */
   creatorHandle?: string | null;
   creatorAvatar?: string | null;
-  formats: { formatId: string; kind: "video" | "audio" | "image"; label: string; ext: string; filesize: number | null }[];
+  formats: {
+    formatId: string;
+    kind: "video" | "audio" | "image";
+    label: string;
+    ext: string;
+    filesize: number | null;
+    /** A distinct item of a link with several (a story's snaps, a carousel's slides). Older servers leave it out. */
+    separate?: boolean;
+    /** That item's own cover. Older servers leave it out. */
+    thumbnail?: string | null;
+  }[];
 }
 
 /* ── Friends & Explore (website routes /api/search, /api/friends, /api/people/suggestions, /api/explore) ── */

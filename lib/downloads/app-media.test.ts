@@ -19,4 +19,21 @@ describe("toAppPreview", () => {
     expect(p.creatorAvatar).toBeNull();
     expect(JSON.stringify(p)).not.toContain("cdn.secret");
   });
+  it("marks a link's separate items with their own posters, and never sends a photo's file address as its cover", () => {
+    const p = toAppPreview(
+      meta({
+        formats: [
+          { formatId: "s1", kind: "video", label: "Story 1", ext: "mp4", filesize: null, isSeparateItem: true, thumbnail: "https://p/1.jpg", directUrl: "https://cdn.secret/1" },
+          { formatId: "s2", kind: "image", label: "Story 2", ext: "jpg", filesize: null, isSeparateItem: true, directUrl: "https://cdn.secret/2" },
+          { formatId: "720", kind: "video", label: "720p", ext: "mp4", filesize: 1 },
+        ] as VideoMetadata["formats"],
+      }),
+    );
+    expect(p.formats.map((f) => [f.formatId, f.separate, f.thumbnail])).toEqual([
+      ["s1", true, "https://p/1.jpg"],
+      ["s2", true, null],
+      ["720", false, null],
+    ]);
+    expect(JSON.stringify(p)).not.toContain("cdn.secret");
+  });
 });

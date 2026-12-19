@@ -39,7 +39,17 @@ export interface AppMediaPreview {
   /** The poster's @username and profile picture, where the platform gave them (History's viewer shows them). */
   creatorHandle: string | null;
   creatorAvatar: string | null;
-  formats: { formatId: string; kind: MediaFormat["kind"]; label: string; ext: string; filesize: number | null }[];
+  formats: {
+    formatId: string;
+    kind: MediaFormat["kind"];
+    label: string;
+    ext: string;
+    filesize: number | null;
+    /** A distinct piece of media (a story's snaps, a carousel's slides), not another quality of the same one. */
+    separate: boolean;
+    /** This item's own poster, for a link with several items, when the platform gave one (never the file's address). */
+    thumbnail: string | null;
+  }[];
 }
 
 export function toAppPreview(meta: VideoMetadata): AppMediaPreview {
@@ -51,6 +61,14 @@ export function toAppPreview(meta: VideoMetadata): AppMediaPreview {
     creator: meta.creator,
     creatorHandle: meta.creatorHandle ?? null,
     creatorAvatar: meta.creatorAvatar ?? null,
-    formats: meta.formats.map((f) => ({ formatId: f.formatId, kind: f.kind, label: f.label, ext: f.ext, filesize: f.filesize })),
+    formats: meta.formats.map((f) => ({
+      formatId: f.formatId,
+      kind: f.kind,
+      label: f.label,
+      ext: f.ext,
+      filesize: f.filesize,
+      separate: f.isSeparateItem === true,
+      thumbnail: f.thumbnail ?? null,
+    })),
   };
 }

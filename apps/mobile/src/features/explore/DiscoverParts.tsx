@@ -3,7 +3,7 @@
  * topic chips, the category bar and the loading skeletons. Thumbnails stay the hero: glass is only on the floating
  * pills over a picture and on the selected controls, never on every card. Every number is the server's own.
  */
-import type { ExploreTopic, FriendshipState, PersonCard } from "@frenzsave/sdk";
+import type { ExploreTopic, FriendshipState, PersonCard, StoryRing } from "@frenzsave/sdk";
 import { LinearGradient } from "expo-linear-gradient";
 import { useIsFocused, useRouter } from "expo-router";
 import { VideoView, type VideoPlayer } from "expo-video";
@@ -18,7 +18,10 @@ import { compactCount } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeProvider";
 
 import { durationLabel, topicLabel, type DiscoverVideo, type ExploreCategory } from "./discover";
+import { useIsPreviewing } from "./autoplay";
 import { setWatchQueue, useWatchList } from "./watch-queue";
+import { openStories } from "@/features/stories/viewer-queue";
+import { ringSeen } from "@/features/stories/story-rules";
 import { holders, holdPlayer, letGoPlayer, warmPlayer } from "@/features/video/player-pool";
 
 /**
@@ -115,6 +118,33 @@ function FeaturedPreview({ uri }: { uri: string }) {
 /** How long Explore waits, after it leaves the screen, before pausing a preview no other page took over. */
 const HANDOVER_MS = 400;
 
+/**
+ * A grid card's silent preview, while it is the card's turn (features/explore/autoplay.ts: one card at a time, in
+ * order). It plays on the pooled player, so a tap on a playing card opens it already loaded; when the turn passes the
+ * view goes and the pool pauses the player unless the watch page took it.
+ */
+function GridPreview({ uri }: { uri: string }) {
+  const [player] = useState(() => warmPlayer(uri));
+  const [framed, setFramed] = useState(false);
+  useEffect(() => {
+    holdPlayer(uri);
+    previewOn(player, true);
+    return () => letGoPlayer(uri);
+  }, [player, uri]);
+  return <VideoView player={player} style={[StyleSheet.absoluteFill, { opacity: framed ? 1 : 0 }]} contentFit="cover" nativeControls={false} allowsPictureInPicture={false} onFirstFrameRender={() => setFramed(true)} />;
+}
+
+/** The card's picture, and its preview on its turn. */
+function CardMedia({ v }: { v: DiscoverVideo }) {
+  const previewing = useIsPreviewing(v.id);
+  return (
+    <>
+      <Thumb v={v} style={StyleSheet.absoluteFill} />
+      {previewing && v.mediaUrl && !v.covered ? <GridPreview key={v.mediaUrl} uri={v.mediaUrl} /> : null}
+    </>
+  );
+}
+
 /** A solid white pill over a picture, violet words: the rank ("#2") or the featured label (owner design 2026-12-19). */
 function RankPill({ label, big }: { label: string; big?: boolean }) {
   const { theme } = useTheme();
@@ -196,7 +226,7 @@ export const VideoCard = memo(function VideoCard({ v, width, rank }: { v: Discov
       {({ pressed }) => (
         <>
           <View style={{ width, height: Math.round(width * CARD_RATIO), borderRadius: theme.radius.xl, overflow: "hidden", backgroundColor: theme.colors.fill, transform: [{ scale: pressed ? 0.97 : 1 }] }}>
-            <Thumb v={v} style={StyleSheet.absoluteFill} />
+            <CardMedia v={v} />
             <View style={{ position: "absolute", top: 10, left: 10, right: 10, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
               {rank ? <RankPill label={`#${rank}`} /> : <View />}
               {dur ? <MediaPill label={dur} /> : null}
@@ -224,6 +254,111 @@ export const VideoCard = memo(function VideoCard({ v, width, rank }: { v: Discov
     </Pressable>
   );
 });
+
+/** The tall card's shape (owner reference 2026-12-19, Snapchat's Stories grid): portrait, close together. */
+export const TALL_RATIO = 1.48;
+export const TALL_GAP = 6;
+export const TALL_SIDE = 8;
+
+/**
+ * The Following grid's card (owner 2026-12-19: "following grid should be as I showed you in the first reference
+ * image"): a tall picture edge to edge, who posted it and the title over a soft fade at the bottom, the views at the
+ * top. It plays on its turn like every grid card.
+ */
+export const TallCard = memo(function TallCard({ v, width }: { v: DiscoverVideo; width: number }) {
+  const { theme } = useTheme();
+  const tap = useVideoTap(v);
+  const name = v.publisher ? v.publisher.displayName || `@${v.publisher.handle}` : null;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${v.title || "Video"}${name ? ` by ${name}` : ""}`} onPressIn={tap.onPressIn} onPress={tap.onPress} style={pressScale}>
+      <View style={{ width, height: Math.round(width * TALL_RATIO), borderRadius: 10, overflow: "hidden", backgroundColor: theme.colors.fill }}>
+        <CardMedia v={v} />
+        <LinearGradient colors={[theme.colors.transparent, theme.colors.mediaScrim]} locations={[0.55, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        {v.viewsCount !== null ? (
+          <View style={{ position: "absolute", top: 8, right: 8 }}>
+            <MediaPill icon="eye-outline" label={compactCount(v.viewsCount)} />
+          </View>
+        ) : null}
+        <View style={{ position: "absolute", left: 10, right: 10, bottom: 10, gap: 2 }}>
+          {name ? (
+            <AppText numberOfLines={1} style={{ color: theme.colors.onMedia, fontFamily: theme.typography.largeTitle.fontFamily, fontSize: 17, lineHeight: 21 }}>
+              {name}
+            </AppText>
+          ) : null}
+          {v.title ? (
+            <AppText variant="caption" numberOfLines={1} style={{ color: theme.colors.onMediaMuted }}>
+              {v.title}
+            </AppText>
+          ) : null}
+        </View>
+      </View>
+    </Pressable>
+  );
+});
+
+/** Two tall cards side by side — a row of the Following grid. */
+export function TallPair({ row }: { row: DiscoverVideo[] }) {
+  const { width } = useWindowDimensions();
+  const w = Math.floor((width - TALL_SIDE * 2 - TALL_GAP) / 2);
+  return (
+    <View style={{ flexDirection: "row", gap: TALL_GAP, paddingHorizontal: TALL_SIDE, marginBottom: TALL_GAP }}>
+      {row.map((v) => (
+        <TallCard key={v.id} v={v} width={w} />
+      ))}
+    </View>
+  );
+}
+
+/** A story's picture: its cover, else the photo itself (a video story with no cover shows the author's photo). */
+function ringCover(r: StoryRing): string | null {
+  const s = r.stories.find((x) => !x.seen) ?? r.stories[0];
+  if (!s) return r.avatarUrl;
+  return s.thumbnailUrl ?? (s.mediaKind === "image" ? s.mediaUrl : r.avatarUrl);
+}
+
+/**
+ * Stories from people you follow who don't follow you back, under the search (owner 2026-12-19: "should be stories
+ * from people they follow but they don't follow them back, their stories appear there in grid like Snapchat
+ * discover"). Tall cards in a row you swipe through; an unwatched story has a violet ring on its author's face. A
+ * tap opens the story viewer on that person, then the next.
+ */
+export function CreatorStories({ rings, myId }: { rings: StoryRing[]; myId: string | null }) {
+  const router = useRouter();
+  const { theme } = useTheme();
+  const { width } = useWindowDimensions();
+  if (!rings.length) return null;
+  const w = Math.floor((width - SIDE - TALL_GAP * 2) / 2.35);
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ paddingHorizontal: SIDE }}>
+        <AppText variant="heading">Stories</AppText>
+        <AppText variant="caption" tone="secondary">
+          From creators you follow
+        </AppText>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: TALL_GAP, paddingHorizontal: SIDE }}>
+        {rings.map((r) => {
+          const cover = ringCover(r);
+          const unseen = !ringSeen(r);
+          return (
+            <Pressable key={r.userId} accessibilityRole="button" accessibilityLabel={`${r.displayName}'s story${unseen ? ", new" : ""}`} onPress={() => openStories(router, rings, myId, r.userId)} style={pressScale}>
+              <View style={{ width: w, height: Math.round(w * TALL_RATIO), borderRadius: 10, overflow: "hidden", backgroundColor: theme.colors.fill }}>
+                {cover ? <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" fadeDuration={120} accessibilityIgnoresInvertColors /> : null}
+                <LinearGradient colors={[theme.colors.transparent, theme.colors.mediaScrim]} locations={[0.5, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+                <View style={{ position: "absolute", top: 8, left: 8, width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: unseen ? theme.colors.accent : theme.colors.onMediaMuted, alignItems: "center", justifyContent: "center" }}>
+                  <Avatar uri={r.avatarUrl} size={30} ring={false} label={`${r.displayName}'s photo`} />
+                </View>
+                <AppText numberOfLines={2} style={{ position: "absolute", left: 10, right: 10, bottom: 10, color: theme.colors.onMedia, fontFamily: theme.typography.largeTitle.fontFamily, fontSize: 16, lineHeight: 20 }}>
+                  {r.displayName}
+                </AppText>
+              </View>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
 
 /** Two cards side by side — one row of the virtualized grid. */
 export function VideoPair({ row, rankOf }: { row: DiscoverVideo[]; rankOf?: ReadonlyMap<string, number> }) {

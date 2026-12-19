@@ -54,6 +54,6 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: missing ? "Story settings aren't available yet." : "Couldn't save that." }, { status: missing ? 503 : 500 });
   }
   // the member's own 20 s copy of the rings carries the reply rule — it must not lag
-  await Promise.all((["all", "friends", "following"] as const).map((s) => cacheDelete(`stories:${user.id}:${s}`))).catch(() => {});
+  await Promise.all((["all", "friends", "following", "creators"] as const).map((s) => cacheDelete(`stories:${user.id}:${s}`))).catch(() => {});
   return NextResponse.json({ ok: true, settings: await readStorySettings(db, user.id) });
 }

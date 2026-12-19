@@ -63,6 +63,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (error) return NextResponse.json({ error: "Couldn't save that." }, { status: 500 });
   if (!data || data.length === 0) return NextResponse.json({ error: "Not found." }, { status: 404 });
   // the author's own rings carry the switch — their 20 s copy must not show the old value
-  await Promise.all((["all", "friends", "following"] as const).map((s) => cacheDelete(`stories:${user.id}:${s}`))).catch(() => {});
+  await Promise.all((["all", "friends", "following", "creators"] as const).map((s) => cacheDelete(`stories:${user.id}:${s}`))).catch(() => {});
   return NextResponse.json({ ok: true, allowReplies: body.allowReplies });
 }

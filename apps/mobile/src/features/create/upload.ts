@@ -150,10 +150,18 @@ export async function uploadFile(uri: string, mime: string, kind: "image" | "vid
   });
 }
 
-/** A video's first frame, uploaded as its cover. Null when it can't be made (the post still goes out). */
+/**
+ * Where a video's cover is taken from, in ms: half a second in, never the very first frame. The first frame of a phone
+ * video is often black (a fade-in, or the encoder's lead-in), and covers taken there showed as black cards in
+ * Explore (owner 2026-12-19: "following shouldn't be black, they should have a cover thumbnail"). The website's
+ * lib/media/video-poster.ts seeks ~0.5 s in for the same reason. A clip shorter than that falls back to its start.
+ */
+export const COVER_AT_MS = 500;
+
+/** A video's cover frame, uploaded as its cover. Null when it can't be made (the post still goes out). */
 export async function uploadVideoCover(uri: string): Promise<string | null> {
   try {
-    const { uri: frame } = await VideoThumbnails.getThumbnailAsync(uri, { time: 0, quality: 0.8 });
+    const { uri: frame } = await VideoThumbnails.getThumbnailAsync(uri, { time: COVER_AT_MS, quality: 0.8 }).catch(() => VideoThumbnails.getThumbnailAsync(uri, { time: 0, quality: 0.8 }));
     return await uploadFile(frame, "image/jpeg", "image");
   } catch {
     return null;

@@ -51,7 +51,7 @@ describe("Explore plays on tap", () => {
     const parts = read("features/explore/DiscoverParts.tsx");
     expect(parts).toMatch(/onPressIn: \(\) => \{\s*if \(v\.mediaUrl\) warmPlayer\(v\.mediaUrl\)/);
     expect(parts).toMatch(/router\.push\("\/watch"\)/);
-    expect(parts.match(/onPressIn=\{tap\.onPressIn\} onPress=\{tap\.onPress\}/g)).toHaveLength(2); // featured + grid card
+    expect(parts.match(/onPressIn=\{tap\.onPressIn\} onPress=\{tap\.onPress\}/g)).toHaveLength(3); // featured + grid card + tall Following card
   });
   it("the watch page plays the warmed player straight away; a spinner only after a real wait", () => {
     const w = read("app/watch.tsx");

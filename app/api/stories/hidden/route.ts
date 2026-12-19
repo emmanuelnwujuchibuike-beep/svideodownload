@@ -29,7 +29,7 @@ async function me(request: Request) {
 }
 
 const bustRingsOf = (userId: string) =>
-  Promise.all((["all", "friends", "following"] as const).map((s) => cacheDelete(`stories:${userId}:${s}`))).catch(() => {});
+  Promise.all((["all", "friends", "following", "creators"] as const).map((s) => cacheDelete(`stories:${userId}:${s}`))).catch(() => {});
 
 export async function GET(request: Request) {
   const user = await me(request);

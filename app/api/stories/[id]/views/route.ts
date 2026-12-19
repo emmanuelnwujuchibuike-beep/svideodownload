@@ -110,7 +110,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       view inserts nothing (ON CONFLICT DO NOTHING returns no row) and costs nothing.
     */
     if ((inserted ?? []).length > 0) {
-      await Promise.all((["all", "friends", "following"] as const).map((s) => cacheDelete(`stories:${user.id}:${s}`))).catch(() => {});
+      await Promise.all((["all", "friends", "following", "creators"] as const).map((s) => cacheDelete(`stories:${user.id}:${s}`))).catch(() => {});
     }
     return NextResponse.json({ ok: true, recorded: true, available: true });
   } catch {

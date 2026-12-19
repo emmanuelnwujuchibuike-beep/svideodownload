@@ -171,7 +171,7 @@ export class FrenzsaveClient {
 
   /** Explore's discovery posts (website /api/explore): trending by default; by category, kind and the last week. */
   async explore(signal?: AbortSignal, q: ExploreQuery = {}): Promise<ExplorePost[]> {
-    const query = { sort: q.sort ?? "trending", category: q.category ?? undefined, kind: q.kind ?? undefined, window: q.window ?? undefined, limit: q.limit };
+    const query = { sort: q.sort ?? "trending", category: q.category ?? undefined, kind: q.kind ?? undefined, window: q.window ?? undefined, limit: q.limit, circle: q.circle ?? undefined, page: q.page || undefined };
     return (await this.action<{ posts?: ExplorePost[] }>("/api/explore", { query, signal })).posts ?? [];
   }
 
@@ -428,7 +428,7 @@ export class FrenzsaveClient {
     return this.action(`/api/account/export`, { method: "GET", timeoutMs: 60_000 });
   }
   /** Active stories grouped by author, as the website's rings (GET /api/stories). */
-  async storyRings(scope: "all" | "friends" | "following" = "all", signal?: AbortSignal): Promise<StoryRing[]> {
+  async storyRings(scope: "all" | "friends" | "following" | "creators" = "all", signal?: AbortSignal): Promise<StoryRing[]> {
     return (await this.action<{ groups?: StoryRing[] }>(`/api/stories?scope=${scope}`, { signal })).groups ?? [];
   }
   /** Reply to a story (or react: Love it, Fire, Wow, the heart) — a DM to its author. `clientId` makes a retry the same message. */

@@ -59,8 +59,12 @@ export interface StoryGroup {
   audience?: StoryAudience;
 }
 
-/** Who a story feed is scoped to: everyone (default), just friends, or people you follow. */
-export type StoryScope = "all" | "friends" | "following";
+/**
+ * Who a story feed is scoped to: everyone (default), just friends, people you follow, or `creators` — people you
+ * follow who don't follow you back and aren't your friends (the app's Explore, owner 2026-12-19: "stories from people
+ * they follow but they don't follow them back ... in grid like Snapchat discover").
+ */
+export type StoryScope = "all" | "friends" | "following" | "creators";
 
 type Db = ReturnType<typeof createAdminClient>;
 
@@ -120,6 +124,27 @@ async function viewerTiesUnbounded(db: Db, viewerId: string): Promise<Ties> {
     following: new Set(fo.rows.map((r) => r.following_id)),
     chats: new Set(ch.rows.map(other).filter(Boolean)),
   };
+}
+
+/**
+ * The people the viewer follows who are not their friends and don't follow them back. A failed read is "nobody"
+ * (fewer rings, never more).
+ */
+async function oneWayFollows(db: Db, viewerId: string | null, ties: Ties): Promise<Set<string>> {
+  if (!viewerId) return new Set();
+  const candidates = [...ties.following].filter((id) => !ties.friends.has(id) && id !== viewerId);
+  if (!candidates.length) return new Set();
+  try {
+    const back = new Set<string>();
+    for (const c of chunks(candidates)) {
+      const { data, error } = await db.from("follows").select("follower_id").eq("following_id", viewerId).in("follower_id", c);
+      if (error) return new Set();
+      for (const r of (data ?? []) as { follower_id: string }[]) back.add(r.follower_id);
+    }
+    return new Set(candidates.filter((id) => !back.has(id)));
+  } catch {
+    return new Set();
+  }
 }
 
 /** A failed or slow read is "no ties" — the viewer then sees only public stories, never more. */
@@ -341,10 +366,12 @@ export async function getActiveStories(viewerId: string | null, limit = 50, scop
     const blocksUnknown = excluded === null;
     const exclude = excluded ?? new Set<string>();
 
+    const oneWay = scope === "creators" && !blocksUnknown ? await oneWayFollows(db, viewerId, ties) : null;
     const tied = new Set<string>(
-      blocksUnknown ? [] : scope === "friends" ? ties.friends : scope === "following" ? ties.following : [...ties.friends, ...ties.following, ...ties.chats],
+      blocksUnknown ? [] : oneWay ? oneWay : scope === "friends" ? ties.friends : scope === "following" ? ties.following : [...ties.friends, ...ties.following, ...ties.chats],
     );
-    if (viewerId) tied.add(viewerId);
+    // Explore's creators row is other people only; every other scope starts with your own ring
+    if (viewerId && scope !== "creators") tied.add(viewerId);
     for (const id of exclude) tied.delete(id);
 
     // B2: the tied authors' stories, read by author — never crowded out by anyone else's

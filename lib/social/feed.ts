@@ -134,6 +134,14 @@ export async function getFeed(opts: {
   kind?: PostCard["mediaKind"] | null;
   /** Mature posts for a viewer who hasn't turned them on: covered (the apps) or left out (default, the website). */
   matureMode?: MatureMode;
+  /**
+   * "new": only people outside the viewer's circle — never the viewer, anyone they follow, or a friend (the app's
+   * Explore, owner 2026-12-19: "other tab should be people outside their following friend and all, new people").
+   * Ignored when signed out (everyone is new).
+   */
+  circle?: "new" | null;
+  /** Which page of the ranked list (0-based): each page reads the next window of ranked rows. */
+  page?: number;
 }): Promise<PostCard[]> {
   if (!hasSupabase) return [];
   const limit = opts.limit ?? 24;
@@ -142,8 +150,10 @@ export async function getFeed(opts: {
   const since = opts.sinceDays ?? null;
   const kind = opts.kind ?? null;
   const mode = opts.matureMode ?? "drop";
-  const key = `feed:${opts.sort}:${category ?? "all"}:${limit}:${cap ?? "d"}:${since ?? "-"}:${kind ?? "any"}:${opts.viewerId ?? "anon"}:${mode}`;
-  return getCached(key, 45, () => loadFeed(opts.sort, category, opts.viewerId, limit, cap, since, kind, mode));
+  const circle = opts.viewerId && opts.circle === "new" ? "new" : null;
+  const page = Math.max(0, Math.min(50, Math.floor(opts.page ?? 0)));
+  const key = `feed:${opts.sort}:${category ?? "all"}:${limit}:${cap ?? "d"}:${since ?? "-"}:${kind ?? "any"}:${opts.viewerId ?? "anon"}:${mode}:${circle ?? "-"}:${page}`;
+  return getCached(key, 45, () => loadFeed(opts.sort, category, opts.viewerId, limit, cap, since, kind, mode, circle, page));
 }
 
 async function loadFeed(
@@ -155,9 +165,13 @@ async function loadFeed(
   sinceDays: number | null = null,
   kind: PostCard["mediaKind"] | null = null,
   matureMode: MatureMode = "drop",
+  circle: "new" | null = null,
+  page = 0,
 ): Promise<PostCard[]> {
   try {
     const db = createAdminClient();
+    // outside the circle drops more rows, so it reads a wider window
+    const window = limit * (circle ? 6 : 4);
     const settings = await getTrendingSettings();
     const diversityCap = diversityCapOverride ?? settings.diversityCap;
     const seesMature = await viewerSeesMature(viewerId);
@@ -167,7 +181,7 @@ async function loadFeed(
       .select("id, publisher_id, title, platform, media_kind, thumbnail_url, media_url, category, views_count, likes_count, comments_count, created_at, is_nsfw")
       .eq("status", "published")
       .eq("visibility", "public")
-      .limit(limit * 4); // over-fetch for filtering + diversity
+      .range(page * window, page * window + window - 1); // over-fetch for filtering + diversity
     if (category) q = q.eq("category", category);
     if (kind) q = q.eq("media_kind", kind);
     if (sinceDays) q = q.gte("created_at", new Date(Date.now() - sinceDays * 86_400_000).toISOString());
@@ -185,14 +199,21 @@ async function loadFeed(
     const publisherIds = [...new Set(rows.map((r) => r.publisher_id))];
     // friendIdSet rides IN the batch — it only needs viewerId, so awaiting it
     // after this was a free extra round trip on the feed's critical path.
-    const [{ data: profs }, { data: privs }, blocks, friends] = await Promise.all([
+    const [{ data: profs }, { data: privs }, blocks, friends, follows] = await Promise.all([
       db.from("profiles").select("id, handle, display_name, avatar_url, is_suspended, is_hidden, trust_score").in("id", publisherIds),
       db.from("privacy_settings").select("user_id, show_in_recommendations").in("user_id", publisherIds),
       viewerId
         ? db.from("blocks").select("blocker_id, blocked_id").or(`blocker_id.eq.${viewerId},blocked_id.eq.${viewerId}`)
         : Promise.resolve({ data: [] as { blocker_id: string; blocked_id: string }[] }),
       friendIdSet(viewerId),
+      circle && viewerId
+        ? db.from("follows").select("following_id").eq("follower_id", viewerId).in("following_id", publisherIds)
+        : Promise.resolve({ data: [] as { following_id: string }[] }),
     ]);
+    // outside the circle: never the viewer, someone they follow, or a friend
+    const inCircle = new Set<string>(
+      circle && viewerId ? [viewerId, ...friends, ...((follows.data ?? []) as { following_id: string }[]).map((f) => f.following_id)] : [],
+    );
 
     const profRows = (profs ?? []) as { id: string; handle: string | null; display_name: string | null; avatar_url: string | null; is_suspended: boolean; is_hidden: boolean; trust_score: number }[];
     const profById = new Map(profRows.map((p) => [p.id, p]));
@@ -225,7 +246,8 @@ async function loadFeed(
         suspended.has(r.publisher_id) ||
         lowTrust.has(r.publisher_id) ||
         hidden.has(r.publisher_id) ||
-        blocked.has(r.publisher_id)
+        blocked.has(r.publisher_id) ||
+        inCircle.has(r.publisher_id)
       )
         continue;
       const n = perPublisher.get(r.publisher_id) ?? 0;

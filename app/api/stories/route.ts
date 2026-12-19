@@ -21,7 +21,7 @@ import { getRequestSupabase } from "@/lib/supabase/request-client";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET /api/stories?scope=all|friends|following — active stories grouped by author. */
+/** GET /api/stories?scope=all|friends|following|creators — active stories grouped by author (creators: people you follow who don't follow you back). */
 export async function GET(request: Request) {
   let viewerId: string | null = null;
   try {
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     /* anon */
   }
   const raw = new URL(request.url).searchParams.get("scope");
-  const scope: StoryScope = raw === "friends" || raw === "following" ? raw : "all";
+  const scope: StoryScope = raw === "friends" || raw === "following" || raw === "creators" ? raw : "all";
 
   // Cached 20s per (viewer, scope). Measured 2026-07-16: getActiveStories costs
   // ~850-1200ms for a ~1.3KB payload — it's round-trip-bound (several sequential
@@ -330,7 +330,7 @@ export async function POST(request: Request) {
   // need clearing — everyone else's entries are ≤20s stale by construction.
   if (storyId) {
     await Promise.all(
-      (["all", "friends", "following"] as const).map((s) => cacheDelete(`stories:${user.id}:${s}`)),
+      (["all", "friends", "following", "creators"] as const).map((s) => cacheDelete(`stories:${user.id}:${s}`)),
     ).catch(() => {});
   }
 

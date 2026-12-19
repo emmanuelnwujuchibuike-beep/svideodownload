@@ -77,6 +77,19 @@ describe("B1 · who sees whose story", () => {
     expect(handles(await getActiveStories(ME, 100, "following")).sort()).toEqual(["followed", "me"]);
   });
 
+  it("Explore's creators row: people you follow who don't follow you back — never a friend, a follower-back or you", async () => {
+    // FOLLOWED: one-way. FRIEND: followed too, but a friend. STRANGER: followed, and follows back.
+    db.tables.follows = [
+      { follower_id: ME, following_id: FOLLOWED },
+      { follower_id: ME, following_id: FRIEND },
+      { follower_id: ME, following_id: STRANGER },
+      { follower_id: STRANGER, following_id: ME },
+    ];
+    expect(handles(await getActiveStories(ME, 100, "creators"))).toEqual(["followed"]);
+    // a failed follow-back read shows nobody (fewer rings, never more)
+    expect(handles(await getActiveStories(null, 100, "creators"))).toEqual([]);
+  });
+
   it("the author always sees their own active story — even with a private profile", async () => {
     expect(handles(await getActiveStories(ME, 50, "all"))[0]).toBe("me");
   });

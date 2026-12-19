@@ -636,6 +636,10 @@ export interface ExploreQuery {
   /** "week": only the last 7 days' posts. */
   window?: "week" | null;
   limit?: number;
+  /** "new": only people outside your follows and friends (the app's Explore discovery). */
+  circle?: "new" | null;
+  /** The next window of the ranking (0-based). */
+  page?: number;
 }
 
 export interface FriendUser {

@@ -260,7 +260,7 @@ describe("Part 3 · what the view POST answers", () => {
     db.rpc.story_view_access = vi.fn(() => ({ data: "ok", error: null }));
     expect((await (await view()).json()).recorded).toBe(true);
     expect(rows()).toHaveLength(1);
-    expect(vi.mocked(cacheDelete).mock.calls.map((c) => c[0]).sort()).toEqual([`stories:${ME}:all`, `stories:${ME}:following`, `stories:${ME}:friends`]);
+    expect(vi.mocked(cacheDelete).mock.calls.map((c) => c[0]).sort()).toEqual([`stories:${ME}:all`, `stories:${ME}:creators`, `stories:${ME}:following`, `stories:${ME}:friends`]);
   });
 
   it("🔴 a duplicate view: still one row, written ON CONFLICT DO NOTHING, no cache traffic", async () => {

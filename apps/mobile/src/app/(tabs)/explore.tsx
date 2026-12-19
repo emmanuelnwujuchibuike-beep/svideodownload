@@ -9,17 +9,18 @@
  */
 import type { PersonCard, SuggestionFilter } from "@frenzsave/sdk";
 import { useIsFocused, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Animated, FlatList, LayoutAnimation, RefreshControl, ScrollView, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Animated, AppState, FlatList, RefreshControl, ScrollView, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { GlassButton } from "@/components/Glass";
 import { AppText, Button, Card, EmptyState, Notice } from "@/components/ui";
 import { CATEGORIES, topicTarget, topicLabel, trendingRanks, type DiscoverVideo, type ExploreCategory } from "@/features/explore/discover";
-import { CategoryBar, CreatorCard, DiscoverSkeleton, FeaturedVideo, SectionTitle, SIDE, TopicChip, VideoPair, VideoRail } from "@/features/explore/DiscoverParts";
+import { setRunning, setVisible } from "@/features/explore/autoplay";
+import { CategoryBar, CreatorCard, CreatorStories, DiscoverSkeleton, FeaturedVideo, SectionTitle, SIDE, TallPair, TopicChip, VideoPair, VideoRail } from "@/features/explore/DiscoverParts";
 import type { FriendStates } from "@/features/explore/friend-state";
 import { PersonRow, SearchField, useFriendActions } from "@/features/explore/PeopleParts";
-import { useForYou, usePeople, useVideoList } from "@/features/explore/use-explore";
+import { prefetchCreatorStories, prefetchPeople, prefetchTab, useCreatorStories, useForYou, usePeople, useVideoList } from "@/features/explore/use-explore";
 import { WatchList } from "@/features/explore/watch-queue";
 import { warmPlayer } from "@/features/video/player-pool";
 import { compactCount } from "@/lib/format";
@@ -35,6 +36,9 @@ const PEOPLE_FILTERS: { key: SuggestionFilter; label: string }[] = [
 ];
 
 type Row = { type: "pair"; key: string; row: DiscoverVideo[] } | { type: "person"; key: string; p: PersonCard };
+
+/** A row counts as on screen when most of it shows (the autoplay order). */
+const VIEWABILITY = { itemVisiblePercentThreshold: 60, minimumViewTime: 150 };
 
 const pairs = (items: DiscoverVideo[]): Row[] => {
   const out: Row[] = [];
@@ -59,6 +63,17 @@ export default function ExploreScreen() {
   const shownAbove = useMemo(() => new Set([fy?.featured?.id, ...(fy?.trending ?? []).map((v) => v.id), ...(fy?.week ?? []).map((v) => v.id)].filter((x): x is string => !!x)), [fy]);
   const videos = useVideoList(category, userKey, nonce, category === "for_you" ? shownAbove : new Set(), category !== "for_you" || !forYou.loading || !!fy);
   const people = usePeople(peopleFilter, signedIn && category === "people", selfId, nonce);
+  const creatorStories = useCreatorStories(signedIn, selfId, nonce);
+
+  // Every tab warms the moment Explore opens (owner 2026-12-19: "all tabs should warm up immediately"): their first
+  // pages load side by side and wait in memory, so a tab switch draws at once.
+  useEffect(() => {
+    for (const c of ["videos", "popular", ...(signedIn ? (["following"] as const) : [])] as const) void prefetchTab(c, userKey, nonce);
+    if (signedIn) {
+      void prefetchPeople("all", selfId, nonce);
+      void prefetchCreatorStories(selfId, nonce);
+    }
+  }, [userKey, signedIn, selfId, nonce]);
   const merged: FriendStates = { ...(fy?.states ?? {}), ...(people.data?.states ?? {}), ...friends.states };
 
   const busy = forYou.loading || videos.loading;
@@ -70,9 +85,9 @@ export default function ExploreScreen() {
     Animated.timing(enter, { toValue: 1, duration: 320, useNativeDriver: true }).start();
   }, [enter]);
 
+  // a tab switch is instant: no layout animation to wait for, the content is already in memory
   const pick = (c: ExploreCategory) => {
     if (c === category) return;
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setCategory(c);
   };
   const openTopic = (t: { tag: string; source: "hashtag" | "category" }) => {
@@ -251,6 +266,7 @@ export default function ExploreScreen() {
       <View style={{ paddingHorizontal: SIDE }}>
         <SearchField placeholder="Search videos, creators and topics" onPress={() => router.push("/search")} />
       </View>
+      {signedIn ? <CreatorStories rings={creatorStories} myId={selfId} /> : null}
       <CategoryBar value={category} options={categories} onChange={pick} />
       {friends.error ? (
         <View style={{ paddingHorizontal: SIDE }}>
@@ -279,6 +295,35 @@ export default function ExploreScreen() {
     for (const v of watchList.slice(0, 2)) if (v.mediaUrl) warmPlayer(v.mediaUrl);
   }, [focused, watchList]);
 
+  // The grid plays one card at a time, in order (features/explore/autoplay.ts), only while Explore is on screen and
+  // the app is in front. The cards on screen are read from the list; with the top of For You showing, Trending's
+  // cards lead the order.
+  const [appActive, setAppActive] = useState(AppState.currentState === "active");
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (st) => setAppActive(st === "active"));
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    setRunning(focused && appActive);
+    return () => setRunning(false);
+  }, [focused, appActive]);
+  const trendingIds = useMemo(() => (category === "for_you" ? (fy?.trending ?? []).filter((v) => v.mediaUrl && !v.covered).map((v) => v.id) : []), [category, fy]);
+  const trendingRef = useRef(trendingIds);
+  useEffect(() => {
+    trendingRef.current = trendingIds;
+  }, [trendingIds]);
+  // FlatList wants one stable callback for its whole life
+  const onViewable = useCallback(({ viewableItems }: { viewableItems: { item: Row; index?: number | null; isViewable: boolean }[] }) => {
+    const rows = viewableItems.filter((t) => t.isViewable && t.item?.type === "pair").sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+    const ids = rows.flatMap((t) => (t.item.type === "pair" ? t.item.row.filter((v: DiscoverVideo) => v.mediaUrl && !v.covered).map((v: DiscoverVideo) => v.id) : []));
+    const headerShowing = rows.length === 0 || (rows[0]?.index ?? 0) === 0;
+    setVisible(headerShowing ? [...trendingRef.current, ...ids] : ids);
+  }, []);
+  useEffect(() => {
+    // a new tab: its own cards take over the order straight away
+    setVisible(category === "for_you" ? trendingIds : []);
+  }, [category, trendingIds]);
+
   const data: Row[] =
     category === "people"
       ? signedIn
@@ -298,7 +343,7 @@ export default function ExploreScreen() {
         keyExtractor={(r) => r.key}
         renderItem={({ item }) =>
           item.type === "pair" ? (
-            <VideoPair row={item.row} />
+            category === "following" ? <TallPair row={item.row} /> : <VideoPair row={item.row} />
           ) : (
             <View style={{ paddingHorizontal: SIDE }}>
               <PersonRow
@@ -324,6 +369,8 @@ export default function ExploreScreen() {
             </AppText>
           ) : undefined
         }
+        onViewableItemsChanged={onViewable}
+        viewabilityConfig={VIEWABILITY}
         onEndReached={() => void videos.loadMore()}
         onEndReachedThreshold={0.8}
         refreshControl={<RefreshControl {...pull} tintColor={theme.colors.accentInk} />}

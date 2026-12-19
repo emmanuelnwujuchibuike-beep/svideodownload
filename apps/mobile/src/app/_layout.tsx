@@ -1,6 +1,6 @@
 import { setAudioModeAsync } from "expo-audio";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
+import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
@@ -9,6 +9,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AuthProvider, useAuth } from "@/auth/AuthProvider";
 import { AppLoader } from "@/components/AppLoader";
+import { useAge } from "@/features/exclusive/age-store";
+import { needsAgeScreen } from "@/features/exclusive/exclusive-rules";
 import { hydrateFeeds } from "@/features/feed/feed-disk";
 import { loaderReady } from "@/lib/app-loader-rules";
 import { canDrawLiquidGlass } from "@/components/Glass";
@@ -27,10 +29,27 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 const IOS = Platform.OS === "ios";
 const GLASS = canDrawLiquidGlass();
 
+/*
+  Frenz is 18+ (owner, 2026-12-19): a signed-in member who hasn't confirmed their age answers the check before using
+  the app. Unknown (the read failed or is on its way) never blocks: the server refuses Mature content on its own.
+*/
+function AgeGate() {
+  const auth = useAuth();
+  const router = useRouter();
+  const segments = useSegments();
+  const age = useAge(auth.status === "signed-in" ? (auth.session?.user.id ?? null) : null);
+  const onAge = segments[0] === "age";
+  useEffect(() => {
+    if (needsAgeScreen(age) && !onAge) router.replace("/age");
+  }, [age, onAge, router]);
+  return null;
+}
+
 function RootStack() {
   const { theme } = useTheme();
   return (
     <>
+      <AgeGate />
       <StatusBar style={theme.scheme === "dark" ? "light" : "dark"} />
       <Stack
         screenOptions={{
@@ -82,6 +101,9 @@ function RootStack() {
         {/* Explore's videos: a quick fade straight into the already-playing video (app/watch.tsx) */}
         <Stack.Screen name="watch" options={{ headerShown: false, animation: "fade", animationDuration: 160 }} />
         <Stack.Screen name="history" options={{ title: "" }} />
+        <Stack.Screen name="age" options={{ headerShown: false, gestureEnabled: false, animation: "fade" }} />
+        <Stack.Screen name="exclusive" options={{ title: "" }} />
+        <Stack.Screen name="exclusive-post" options={{ headerShown: false, presentation: "fullScreenModal", animation: "fade" }} />
         <Stack.Screen name="story" options={{ headerShown: false, presentation: "fullScreenModal", animation: "fade", animationDuration: 140 }} />
         <Stack.Screen name="history-view" options={{ headerShown: false, presentation: "fullScreenModal", animation: "fade" }} />
         <Stack.Screen

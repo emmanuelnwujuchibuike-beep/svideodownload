@@ -1109,3 +1109,95 @@ export interface BankTransferInfo {
   holdHours: number;
   recent: { id: string; paidMinor: number; currency: string; amountCents: number | null; status: "unmatched" | "credited" | "rejected"; receivedAt: string }[];
 }
+
+/* ── Exclusive (website /api/age, /api/sub/*; lib/sub/feed.ts, lib/sub/posts.ts). Exclusive is specially made content
+   people pay for (AI movies, series, lessons …). "Mature" means suggestive, violent or strong language — never sexually
+   explicit, which Frenz never allows. ── */
+
+/** GET /api/age — the 18+ check: adult, minor (and the day they may answer again) or not answered yet. */
+export interface AgeState {
+  status: "adult" | "minor" | "none";
+  eligibleOn: string | null;
+}
+
+/** A creator as the Exclusive feed names them. */
+export interface ExclusiveCreator {
+  id: string;
+  handle: string;
+  name: string;
+  avatarUrl: string | null;
+  verified: boolean;
+  /** when the viewer's paid access ends */
+  accessUntil?: string | null;
+  /** the viewer's own account */
+  self?: true;
+}
+
+/** A creator offered in discover, with the server's own price (the one checkout charges). */
+export interface ExclusiveDiscoverCreator extends ExclusiveCreator {
+  priceCents: number;
+  feeCents: number;
+  feePercent: number;
+  totalCents: number;
+  periodDays: number;
+  totalPosts?: number | null;
+  /** price on inquiry: the prices are 0 and the member asks in a chat */
+  inquiry?: boolean;
+}
+
+/** A post of a creator the viewer subscribes to (or their own). */
+export interface ExclusivePost {
+  id: string;
+  creatorId: string;
+  createdAt: string;
+  caption: string | null;
+  items: number;
+  hasVideo: boolean;
+  previewUrl: string | null;
+  hidden: boolean;
+  mediaKind?: "image" | "video";
+  mediaUrl?: string | null;
+  mediaWidth?: number | null;
+  mediaHeight?: number | null;
+  viewerLiked?: boolean;
+  mature?: true;
+  /** Mature and the viewer hasn't confirmed they're 18+: no preview or caption was sent */
+  ageLocked?: true;
+}
+
+/** A locked post of a creator the viewer doesn't subscribe to: a teaser, never the file. */
+export interface ExclusiveDiscoverCard {
+  id: string;
+  creatorId: string;
+  createdAt: string;
+  coverUrl: string | null;
+  items: number;
+  hasVideo: boolean;
+  mature?: true;
+  /** a tiny blurred image (a data URL) */
+  blurUrl?: string;
+}
+
+/** GET /api/sub/feed */
+export interface ExclusiveFeedPage {
+  posts: ExclusivePost[];
+  creators: Record<string, ExclusiveCreator>;
+  next: string | null;
+  subscriptions: number;
+  discover?: { cards: ExclusiveDiscoverCard[]; creators: Record<string, ExclusiveDiscoverCreator> };
+  ready: boolean;
+  issuedAt: number;
+  previewTtl: number;
+  mediaTtl?: number;
+  seed?: string;
+}
+
+/** GET /api/sub/posts/[id] — the post's files, for a viewer with access. Links expire at `expiresAt`. */
+export interface ExclusivePostOpen {
+  caption: string | null;
+  media: { kind: "image" | "video"; url: string; width: number | null; height: number | null }[];
+  expiresAt: string;
+  watermark: string | null;
+  creatorHandle: string | null;
+  mature?: boolean;
+}

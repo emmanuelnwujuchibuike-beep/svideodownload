@@ -25,13 +25,16 @@ import {
   type StorySettings,
 } from "@frenzsave/sdk";
 import { File, Paths } from "expo-file-system";
+import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, Share, Switch, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, Share, Switch, TextInput, View } from "react-native";
 
 import { useAuth } from "@/auth/AuthProvider";
 import { Field, FormGroup, SwitchRow } from "@/components/forms";
 import { AppText, Avatar, Button, Icon, Notice, Segmented } from "@/components/ui";
 import { PeoplePickerSheet } from "@/features/chat/ChatSheets";
+import { useAge } from "@/features/exclusive/age-store";
+import { MATURE_ABOUT, MATURE_WEB_NOTE, matureSwitchInApp } from "@/features/exclusive/exclusive-rules";
 import { getApi } from "@/lib/api";
 import { choose } from "@/lib/choose";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -927,6 +930,58 @@ export function DiscoverySection() {
       <FormGroup>
         <SwitchRow title="List me in the public directory" detail="Appear in the browsable directory for your category. Off by default." value={settings.directoryListed} disabled={off} onChange={(v) => save({ directoryListed: v })} last />
       </FormGroup>
+    </View>
+  );
+}
+
+/* ───────────────────────────── Mature content ───────────────────────────── */
+
+/*
+  "Show mature content" (website features/account/discovery-controls.tsx → /api/home-preferences sensitiveContent).
+  Off by default and 18+ only. Mature = suggestive, violent or strong language; never sexually explicit. On iPhone the
+  switch lives on the website (owner, 2026-12-19); the app only says where.
+*/
+export function MatureSection() {
+  const { theme } = useTheme();
+  const router = useRouter();
+  const auth = useAuth();
+  const age = useAge(auth.status === "signed-in" ? (auth.session?.user.id ?? null) : null);
+  const { data, error, loading, reload } = useLoad((s) => getApi().matureContent(s));
+  const [local, setLocal] = useState<boolean | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const on = local ?? data ?? null;
+  if (loading || on === null) return <Loading error={error} onRetry={reload} />;
+  const adult = age?.status === "adult";
+
+  const save = (next: boolean) => {
+    if (next && !adult) return router.push("/age");
+    setLocal(next);
+    setMsg(null);
+    getApi()
+      .setMatureContent(next)
+      .catch((e: unknown) => {
+        setLocal(!next);
+        setMsg(errText(e, "That didn't save. Try again."));
+      });
+  };
+
+  return (
+    <View style={{ gap: theme.spacing.xl }}>
+      {msg ? <Notice tone="error">{msg}</Notice> : null}
+      {matureSwitchInApp(Platform.OS) ? (
+        <FormGroup note={MATURE_ABOUT}>
+          <SwitchRow title="Show mature content" detail="18+ only. Off by default." value={on} onChange={save} last />
+        </FormGroup>
+      ) : (
+        <FormGroup note={MATURE_ABOUT}>
+          <View style={{ padding: theme.spacing.lg, gap: theme.spacing.xs }}>
+            <AppText variant="bodyStrong">{on ? "Mature content is on" : "Mature content is off"}</AppText>
+            <AppText variant="caption" tone="secondary">
+              {MATURE_WEB_NOTE}
+            </AppText>
+          </View>
+        </FormGroup>
+      )}
     </View>
   );
 }

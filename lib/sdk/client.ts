@@ -17,7 +17,7 @@
  * typed FrenzsaveError, retries transient failures with backoff, dedupes
  * identical in-flight GETs, and supports timeouts/cancellation.
  */
-import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiQuoteAnswer, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish, StoryRing } from "./types";
+import type { ApiEnvelope, FeedItem, PostReaction, CommentsResponse, FriendshipState, FriendsList, PersonCard, ExplorePost, ExploreQuery, ExploreTopic, SuggestionFilter, ChatSettings, ChatTheme, ChatAttachmentInput, ChatShareMeta, ChatMediaTab, ChatMediaPage, StorySettings, StoryHiddenPerson, DiscoverySettings, AiTextToVideoInput, AiQuoteAnswer, AiJob, ReportTarget, MessageNotifyPrefs, PersonProfile, CoinWallet, CoinDepositStart, CoinDepositCheck, StoreProduct, StoreOrder, StoreBuyInput, StoreCode, TopupLookup, TopupPlan, TopupBuyInput, BankTransferInfo, AdDraftInput, AdUploadTicket, AdUploadResult, AdSubmitInput, AdQuote, AdPaymentStart, AdPaymentView, CoinEntry, GiftGallery, GiftBox, GiftHistoryItem, GiftSendInput, GiftSendResult, ConversionRules, ConversionDirection, ConversionResult, SearchResults, AppConfig, AppMediaPreview, FeedResponse, FeedSort, InboxResponse, AccountSession, DeletionState, MemberLocation, NotificationSettings, PresenceStatus, PrivacySettings, ChatMember, ChatPoll, ChatPrefs, ChatReactor, ChatSearchHit, MeResponse, OwnProfile, Page, ProfileEdit, ThreadResponse, ComposeDraft, ComposeFields, ComposeMedia, ComposeMediaKind, ComposeUploadPlan, MediaUploadPlan, StoryPublish, StoryRing, AgeState, ExclusiveFeedPage, ExclusivePostOpen } from "./types";
 
 export type TokenProvider = () => string | null | undefined | Promise<string | null | undefined>;
 
@@ -387,6 +387,43 @@ export class FrenzsaveClient {
   /** Record that I watched a story. `recorded` is true only when the view row exists (the ring then counts as seen). */
   viewStory(storyId: string): Promise<{ ok: true; recorded: boolean; available: boolean }> {
     return this.action(`/api/stories/${enc(storyId)}/views`, { method: "POST" });
+  }
+
+  /* ── Exclusive (website /api/age, /api/home-preferences, /api/sub/*). Mature = suggestive, violent or strong language; never explicit. ── */
+
+  /** My 18+ check: adult, minor or not answered yet. */
+  ageState(signal?: AbortSignal): Promise<AgeState> {
+    return this.action("/api/age", { signal });
+  }
+  /** Answer the 18+ check once: the server keeps only the outcome (and the birthday's month and day), never the full date. */
+  confirmAge(birthDate: string, confirm: boolean): Promise<{ ok: true } & AgeState> {
+    return this.action("/api/age", { method: "POST", body: { birthDate, confirm } });
+  }
+  /** Whether posts labelled Mature are shown to me (off by default; 18+ only). */
+  async matureContent(signal?: AbortSignal): Promise<boolean> {
+    return (await this.action<{ preferences?: { sensitiveContent?: boolean } }>("/api/home-preferences", { signal })).preferences?.sensitiveContent === true;
+  }
+  setMatureContent(on: boolean): Promise<unknown> {
+    return this.action("/api/home-preferences", { method: "PATCH", body: { sensitiveContent: on } });
+  }
+  /** The Exclusive feed: my subscriptions' posts, and (first page) creators to discover. */
+  exclusiveFeed(opts: { cursor?: string | null; seed?: string | null; signal?: AbortSignal } = {}): Promise<ExclusiveFeedPage> {
+    const q = new URLSearchParams();
+    if (opts.cursor) q.set("cursor", opts.cursor);
+    if (opts.seed) q.set("seed", opts.seed);
+    const qs = q.toString();
+    return this.action(`/api/sub/feed${qs ? `?${qs}` : ""}`, { signal: opts.signal });
+  }
+  /**
+   * Open an Exclusive post's files. Refusals carry `details.code`: "age_required" (answer the 18+ check first) or
+   * "mature_off" (Mature is turned off in my settings); a 403 without a code means I don't have access.
+   */
+  openExclusivePost(postId: string, signal?: AbortSignal): Promise<ExclusivePostOpen> {
+    return this.action(`/api/sub/posts/${enc(postId)}`, { signal });
+  }
+  /** Ask a "price on inquiry" creator: opens the chat with my opener and their auto message. */
+  inquire(creatorId: string): Promise<{ conversationId: string; autoSent: boolean }> {
+    return this.action("/api/sub/inquire", { method: "POST", body: { creatorId } });
   }
 
   /* ── Create (the website's composers; app/api/compose/* and POST /api/stories) ── */

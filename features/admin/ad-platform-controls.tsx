@@ -33,6 +33,14 @@ interface Platform {
   formats?: FormatRow[];
   /** 0240: null until the migration runs */
   views?: ViewsAdmin | null;
+  /** 0363: promote a post — null until the migration runs */
+  everywhere?: EverywhereAdmin | null;
+}
+interface EverywhereAdmin {
+  enabled: boolean;
+  viewsRatePer1000Minor: number | null;
+  durations: { id: string; name: string; days: number; enabled: boolean }[];
+  prices: { durationId: string; priceMinor: number; enabled: boolean }[];
 }
 /** 0208: a creative format's media limits (columns added by 0208 are absent until it runs) */
 interface FormatRow {
@@ -200,6 +208,11 @@ export function AdPlatformControls() {
         <ViewsPricing v={p.views} busy={busy} setBusy={setBusy} setNote={setNote} onSaved={(views) => setP((x) => (x ? { ...x, views } : x))} />
       ) : p ? (
         <p className="text-xs text-muted-foreground">Views-based campaigns appear here once migration 0240 has run.</p>
+      ) : null}
+      {p?.everywhere ? (
+        <EverywherePricing e={p.everywhere} baseRate={p.views?.settings.views_rate_per_1000_minor ?? null} busy={busy} setBusy={setBusy} setNote={setNote} onSaved={(everywhere) => setP((x) => (x ? { ...x, everywhere } : x))} />
+      ) : p ? (
+        <p className="text-xs text-muted-foreground">Promote a post appears here once migration 0363 has run.</p>
       ) : null}
       {p?.formats?.length ? <CreativeFormats formats={p.formats} busy={busy} send={send} reload={load} /> : null}
       {p ? <BlockedDomains list={p.blocked} busy={busy} send={send} reload={load} /> : null}
@@ -760,5 +773,67 @@ function NewDuration({ disabled, existing, onAdd }: { disabled: boolean; existin
       </button>
       {days && existing.includes(n) ? <span className="text-muted-foreground">That length exists — switch it on above.</span> : null}
     </div>
+  );
+}
+
+/**
+ * Promote a post (0363, owner 2026-12-19): a member's own post becomes the ad in every placement that fits it — one
+ * Everywhere price, split across those placements when it's quoted. Off until a price is set and it's switched on.
+ * Applies to new quotes only; every change is audited.
+ */
+function EverywherePricing({ e, baseRate, busy, setBusy, setNote, onSaved }: { e: EverywhereAdmin; baseRate: number | null; busy: boolean; setBusy: (b: boolean) => void; setNote: (n: Note) => void; onSaved: (next: EverywhereAdmin) => void }) {
+  const save = async (patch: Record<string, unknown>, label: string) => {
+    setBusy(true);
+    setNote(null);
+    const res = await fetch("/api/admin/ads/platform", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ everywhere: patch }) }).catch(() => null);
+    const j = (await res?.json().catch(() => null)) as { everywhere?: EverywhereAdmin | null; error?: string } | null;
+    setBusy(false);
+    if (res?.ok && j?.everywhere) {
+      onSaved(j.everywhere);
+      setNote({ tone: "ok", text: `Saved: ${label}.` });
+    } else setNote({ tone: "bad", text: j?.error ?? "Couldn't save that. Nothing changed." });
+  };
+  const rate = e.viewsRatePer1000Minor;
+  return (
+    <section className={box}>
+      <h3 className="text-sm font-semibold">Promote a post (Everywhere)</h3>
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        A member&apos;s own post becomes the ad in every placement that fits it — nothing uploaded. One price for all of them, split across the placements when quoted. A long video plays up to each format&apos;s limit, then &ldquo;Watch full video&rdquo; opens the post.
+      </p>
+      <div className="mt-2 flex items-center gap-3 py-1.5">
+        <span className="flex-1 text-sm font-medium">Sell Promote a post (website and app)</span>
+        <Switch on={e.enabled} label="Sell Promote a post" disabled={busy} onChange={(on) => void save({ enabled: on }, on ? "Promote a post on sale" : "Promote a post off")} />
+      </div>
+      <h4 className="mt-3 text-xs font-semibold">Price by days (US dollars)</h4>
+      <ul className="mt-1 divide-y divide-border/60">
+        {e.durations.map((d) => {
+          const row = e.prices.find((p) => p.durationId === d.id);
+          return (
+            <li key={d.id} className="flex items-center gap-3 py-1.5">
+              <span className={cn("flex-1 text-sm", !d.enabled && "text-muted-foreground")}>
+                {d.name}
+                {!d.enabled ? " (length switched off)" : ""}
+              </span>
+              <PriceCell row={row ? { placementId: "", durationId: d.id, currency: "USD", priceMinor: row.priceMinor, enabled: row.enabled } : undefined} busy={busy} onSave={(minor, enabled) => void save({ price: { durationId: d.id, priceMinor: minor, enabled } }, `${d.name} price`)} />
+            </li>
+          );
+        })}
+      </ul>
+      <h4 className="mt-3 text-xs font-semibold">By views</h4>
+      <div className="mt-1 flex items-end gap-3">
+        <div className="flex-1">
+          {rate !== null ? (
+            <NumberField label="Rate per 1,000 views (US cents)" min={1} max={1000000} value={rate} disabled={busy} onSave={(n) => void save({ viewsRatePer1000Minor: n }, "views rate")} />
+          ) : (
+            <p className="text-[11.5px] text-muted-foreground">Not sold by views.</p>
+          )}
+        </div>
+        {/* starts at the views base rate (Advertising Pricing & Delivery); edit it after */}
+        <button type="button" disabled={busy || (rate === null && !baseRate)} onClick={() => void save({ viewsRatePer1000Minor: rate === null ? baseRate : null }, rate === null ? "sold by views" : "not sold by views")} className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold disabled:opacity-40">
+          {rate === null ? "Sell by views" : "Stop selling by views"}
+        </button>
+      </div>
+      <p className="mt-2 text-[11.5px] text-muted-foreground">Views use the minimum, maximum, step, discounts and lengths set under Advertising Pricing &amp; Delivery. A views target is shared evenly across the placements.</p>
+    </section>
   );
 }

@@ -13,6 +13,7 @@ import {
   FolderPlus,
   Heart,
   Link as LinkIcon,
+  Megaphone,
   Music,
   Pencil,
   Play,
@@ -802,6 +803,10 @@ function FeedPostCardImpl({
                       />
                       {item.isOwner ? (
                         <MenuItem icon={Pencil} label="Edit post" onClick={() => { setMenuOpen(false); setEditReady(true); setEditOpen(true); }} />
+                      ) : null}
+                      {item.isOwner && (item.mediaKind === "video" || item.mediaKind === "image") ? (
+                        // 0363 (owner, 2026-12-19): your post becomes the ad, everywhere it fits — nothing to upload
+                        <MenuItem icon={Megaphone} label="Promote" onClick={() => { setMenuOpen(false); window.location.href = `/advertise/promote?post=${encodeURIComponent(item.id)}`; }} />
                       ) : null}
                       {!item.isOwner ? (
                         <>

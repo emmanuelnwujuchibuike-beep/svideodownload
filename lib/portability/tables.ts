@@ -79,6 +79,7 @@ export const NOT_EXPORTED: Record<string, string> = {
   ad_platform_settings: "The ad platform switches. Not personal data.",
   ad_formats: "Ad format configuration. Not personal data.",
   ad_placements: "Ad placement configuration. Not personal data.",
+  ad_everywhere_prices: "The admin's Promote-a-post price per campaign period (0363). Not personal data.",
   ad_durations: "The campaign lengths on sale. Not personal data.",
   ad_pricing_plans: "The ad price list. Not personal data.",
   ad_promotions: "Ad promotions on offer. Not personal data.",
